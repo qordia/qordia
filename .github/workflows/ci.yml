@@ -239,6 +239,8 @@ jobs:
           - { crate: qordia-workspace, target: document }
           - { crate: qordia-policy, target: policy }
           - { crate: qordia-policy, target: signature }
+          - { crate: qordia-theme, target: tokens }
+          - { crate: qordia-theme, target: resolver }
     steps:
       - uses: actions/checkout@v7
 

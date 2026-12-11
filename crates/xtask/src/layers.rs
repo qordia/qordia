@@ -15,7 +15,7 @@ pub(crate) enum Layer {
     Tooling,
 }
 
-const DOMAIN: [&str; 9] = [
+const DOMAIN: [&str; 10] = [
     "qordia-audit",
     "qordia-manifest",
     "qordia-fdc3",
@@ -25,6 +25,7 @@ const DOMAIN: [&str; 9] = [
     "qordia-workspace",
     "qordia-modules",
     "qordia-policy",
+    "qordia-theme",
 ];
 
 // Crate families some layers must not reach. A trailing `*` matches a prefix.

@@ -1,0 +1,23 @@
+[package]
+name = "qordia-theme"
+description = "Themes: packages of design tokens (W3C format and resolver 2025.10), resolved in layers for the mode the desk shows, and checked against Qordia's token contract."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+qordia-core = { workspace = true }
+qordia-manifest = { workspace = true }
+qordia-types = { workspace = true }
+semver = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+proptest = { workspace = true }
+
+[lints]
+workspace = true

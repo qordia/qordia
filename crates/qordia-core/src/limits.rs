@@ -204,11 +204,27 @@ pub enum Limit {
     CrashFolderBytes,
     /// Largest crash dump sent, in bytes (64 MiB). A larger one is kept, and never sent.
     CrashDumpBytes,
+    /// Most JSON files read for a theme: its manifest, resolver and token files.
+    ThemeFiles,
+    /// Most bytes of JSON read for a theme, in all (4 MiB).
+    ThemeBytes,
+    /// Most tokens in a theme, its layers merged and its groups extended.
+    ThemeTokens,
+    /// Deepest a token sits in nested groups.
+    TokenDepth,
+    /// Longest chain of aliases followed to a token's value.
+    AliasChain,
+    /// Most sets and modifiers a theme's resolver merges, and sources of one set or context.
+    ResolverEntries,
+    /// Most font files a theme gives.
+    ThemeFonts,
+    /// Largest image, font or sound of a theme (1 MiB).
+    ThemeAssetBytes,
 }
 
 impl Limit {
     /// Every limit, so tests can hit each one.
-    pub const ALL: [Self; 90] = [
+    pub const ALL: [Self; 98] = [
         Self::ContextPayloadBytes,
         Self::ListenersPerChannel,
         Self::WindowsPerApp,
@@ -299,6 +315,14 @@ impl Limit {
         Self::CrashDumps,
         Self::CrashFolderBytes,
         Self::CrashDumpBytes,
+        Self::ThemeFiles,
+        Self::ThemeBytes,
+        Self::ThemeTokens,
+        Self::TokenDepth,
+        Self::AliasChain,
+        Self::ResolverEntries,
+        Self::ThemeFonts,
+        Self::ThemeAssetBytes,
     ];
 
     /// The largest allowed value.

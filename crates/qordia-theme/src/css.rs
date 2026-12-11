@@ -1,0 +1,55 @@
+//! Tokens as CSS: the custom property of each, and the strings in their values.
+
+use crate::tree::ROOT;
+
+/// The CSS custom property of the token at `path`: `--q-` and its path, with `.` as `-` and
+/// camelCase as kebab case, a group's own token (`$root`) taking the group's name. So
+/// `color.textMuted` is `--q-color-text-muted`. A character CSS names cannot hold is escaped.
+#[must_use]
+pub fn variable(path: &str) -> String {
+    let mut name = String::from("--q");
+    for part in path.split('.').filter(|part| *part != ROOT) {
+        name.push('-');
+        for c in part.chars() {
+            match c {
+                'A'..='Z' => {
+                    name.push('-');
+                    name.push(c.to_ascii_lowercase());
+                }
+                'a'..='z' | '0'..='9' | '-' | '_' => name.push(c),
+                c if !c.is_ascii() => name.push(c),
+                c if c.is_ascii_control() => name.push_str(&hex(c)),
+                c => {
+                    name.push('\\');
+                    name.push(c);
+                }
+            }
+        }
+    }
+    name
+}
+
+/// `text` as a CSS string, in double quotes. `"` and `\` are escaped, and control characters,
+/// `<` and `>` are hex escapes, so it cannot end the string, its declaration or a `<style>`
+/// element it is written in.
+pub(crate) fn string(text: &str) -> String {
+    let mut out = String::with_capacity(text.len() + 2);
+    out.push('"');
+    for c in text.chars() {
+        match c {
+            '"' | '\\' => {
+                out.push('\\');
+                out.push(c);
+            }
+            c if c.is_control() || matches!(c, '<' | '>') => out.push_str(&hex(c)),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
+/// `c` as a CSS hex escape, which the space after it ends.
+fn hex(c: char) -> String {
+    format!("\\{:x} ", u32::from(c))
+}

@@ -1,0 +1,8 @@
+{
+  "$schema": "https://qordia.dev/schemas/theme.v1.json",
+  "id": "qordia.default",
+  "version": "1.0.0",
+  "engine": "*",
+  "name": "Qordia",
+  "tokens": "default.resolver.json"
+}

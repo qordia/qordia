@@ -1,0 +1,33 @@
+# cargo-fuzz targets for the theme parsers (docs/adr/0002, 0014). Run one with
+# `cargo +nightly fuzz run tokens` from crates/qordia-theme. They are not workspace members: they
+# need nightly and libFuzzer, and libFuzzer's entry point needs unsafe code.
+[package]
+name = "qordia-theme-fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+qordia-theme = { path = ".." }
+serde_json = "1"
+
+[[bin]]
+name = "tokens"
+path = "fuzz_targets/tokens.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "resolver"
+path = "fuzz_targets/resolver.rs"
+test = false
+doc = false
+bench = false
+
+[workspace]
+members = ["."]

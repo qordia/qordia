@@ -12,7 +12,8 @@ impl Limit {
             | Self::ManifestBytes
             | Self::IconBytes
             | Self::PolicyBytes
-            | Self::ProxyRefusalBytes => 1024 * 1024,
+            | Self::ProxyRefusalBytes
+            | Self::ThemeAssetBytes => 1024 * 1024,
             Self::CrashFolderBytes => 256 * 1024 * 1024,
             Self::AuditFolderBytes | Self::LogFolderBytes | Self::CrashDumpBytes => {
                 64 * 1024 * 1024
@@ -20,7 +21,7 @@ impl Limit {
             Self::BundleFileBytes | Self::ModuleBytes => 32 * 1024 * 1024,
             Self::DiagnosticsBytes => 16 * 1024 * 1024,
             Self::AuditFileBytes | Self::LogFileBytes => 8 * 1024 * 1024,
-            Self::DocumentBytes => 4 * 1024 * 1024,
+            Self::DocumentBytes | Self::ThemeBytes => 4 * 1024 * 1024,
             Self::StateBytes | Self::NotificationBytes | Self::DockIconBytes => 64 * 1024,
             Self::MessageBytes => 1024 * 1024 + 64 * 1024,
             Self::ProviderBytes => 256 * 1024,
@@ -40,6 +41,7 @@ impl Limit {
     /// test checks that each has a cap.
     pub(super) const fn count(self) -> usize {
         match self {
+            Self::ThemeTokens => 4096,
             Self::QueueDepth | Self::DocumentsPerPlace | Self::ProxyBypassEntries => 1024,
             Self::PolicyEntries | Self::ModuleFiles | Self::AuditFiles | Self::LogFiles => 1000,
             Self::ListenersPerChannel
@@ -65,13 +67,16 @@ impl Limit {
             | Self::ValuesPerRole
             | Self::KeysPerApp
             | Self::CachedTokens
-            | Self::PendingTokens => 64,
+            | Self::PendingTokens
+            | Self::ResolverEntries => 64,
             Self::WindowsPerApp
             | Self::ContextTypesPerIntent
             | Self::ContextTypesPerListener
             | Self::ContributionsPerModule
             | Self::Roles
-            | Self::CrashDumps => 32,
+            | Self::CrashDumps
+            | Self::ThemeFiles
+            | Self::AliasChain => 32,
             Self::ManifestIssues => 20,
             Self::ImagesPerApp
             | Self::Modules
@@ -80,8 +85,12 @@ impl Limit {
             | Self::PendingSaves
             | Self::LiveStreamsPerUser
             | Self::PendingNotifications
-            | Self::ProxyLookups => 16,
-            Self::InterceptorsPerChain | Self::ProxiesPerAnswer | Self::AuditDestinations => 8,
+            | Self::ProxyLookups
+            | Self::TokenDepth => 16,
+            Self::InterceptorsPerChain
+            | Self::ProxiesPerAnswer
+            | Self::AuditDestinations
+            | Self::ThemeFonts => 8,
             Self::AuditRepeats => 10,
             Self::Redirects
             | Self::SystemNotifications

@@ -1,0 +1,92 @@
+//! What a theme package, or a string package, may hold: data, never code.
+
+use qordia_manifest::{Issue, Issues, utf8_text};
+use serde_json::Value as Json;
+
+use crate::source::{Listed, ThemeFile};
+
+/// The extensions of the data a package may hold: JSON, images, fonts, sounds and text.
+const DATA: [&str; 16] = [
+    "json", "png", "svg", "webp", "ico", "jpg", "jpeg", "woff2", "woff", "ttf", "otf", "wav",
+    "ogg", "mp3", "md", "txt",
+];
+
+/// The names, in any case, of the files without an extension that npm puts in packages.
+const NOTES: [&str; 5] = ["license", "licence", "readme", "changelog", "notice"];
+
+/// The scripts npm runs when it installs a package, from the registry or from git.
+const INSTALL_SCRIPTS: [&str; 8] = [
+    "preinstall",
+    "install",
+    "postinstall",
+    "preprepare",
+    "prepare",
+    "postprepare",
+    "prepack",
+    "postpack",
+];
+
+/// The JSON of a file, or why it has none, for people.
+pub(crate) fn json(bytes: &[u8]) -> Result<Json, String> {
+    let text = utf8_text(bytes).map_err(|error| format!("it is not UTF-8 text: {error}"))?;
+    serde_json::from_str(text).map_err(|error| format!("it is not JSON: {error}"))
+}
+
+/// Whether a package may hold `file`: data of a type it allows, never code.
+#[must_use]
+pub fn is_data(file: &ThemeFile) -> bool {
+    let extension = file.extension();
+    if extension.is_empty() {
+        let name = file.name().to_ascii_lowercase();
+        return NOTES.iter().any(|note| name.starts_with(note));
+    }
+    DATA.contains(&extension.as_str())
+}
+
+/// Reports each file of `listed` a package may not hold.
+pub fn check_files(listed: &[Listed], issues: &mut Issues) {
+    for Listed { file, .. } in listed.iter().filter(|l| !is_data(&l.file)) {
+        let problem = "a theme or string package holds only JSON, images, fonts, sounds and text";
+        issues.push(Issue::new(
+            file.as_str(),
+            problem,
+            format!("remove `{file}`"),
+        ));
+    }
+}
+
+/// Reports a `package.json` that gives commands (`bin` or `directories.bin`) or a script npm
+/// runs when it installs the package.
+pub fn check_package_json(bytes: &[u8], issues: &mut Issues) {
+    let at = "package.json";
+    let Ok(package) = json(bytes) else {
+        issues.push(Issue::new(at, "it is not JSON", "fix package.json"));
+        return;
+    };
+    let directories = package.get("directories").and_then(|d| d.get("bin"));
+    for (field, given) in [
+        ("bin", package.get("bin")),
+        ("directories.bin", directories),
+    ] {
+        if given.is_some() {
+            let fix = format!("remove `{field}`");
+            issues.push(Issue::new(
+                format!("{at}#{field}"),
+                "a theme gives no commands",
+                fix,
+            ));
+        }
+    }
+    let scripts = package.get("scripts").and_then(Json::as_object);
+    for script in INSTALL_SCRIPTS
+        .iter()
+        .filter(|s| scripts.is_some_and(|all| all.contains_key(**s)))
+    {
+        let problem = "a theme runs nothing when it is installed";
+        issues.push(Issue::new(
+            format!("{at}#scripts.{script}"),
+            problem,
+            format!("remove `{script}`"),
+        ));
+    }
+}

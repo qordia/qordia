@@ -1,5 +1,6 @@
 //! The one rule for whether a URL is inside a place: a folder, or one URL. The manifest keeps its
 //! files inside its own folder by it, and policy allows desks, modules and state services by it.
+//! And the one rule for a part of a path inside a package or a bundle.
 
 use url::{Position, Url};
 
@@ -37,6 +38,33 @@ pub fn hides_separator(path: &str) -> bool {
     path.contains('\\') || path.as_bytes().windows(3).any(encoded)
 }
 
+/// Whether `name`, a part of a path in a bundle or a module, names a file or folder plainly on
+/// every system: not empty; no separator, drive, wildcard or control character; not ending in a
+/// dot, as `.` and `..` do, or in a space, which Windows drops; and not a device of Windows, such
+/// as `con.js` or `com1`.
+#[must_use]
+pub fn is_plain_name(name: &str) -> bool {
+    let odd = |c: char| c.is_control() || r#"\/:*?"<>|"#.contains(c);
+    let stem = name.split('.').next().unwrap_or(name);
+    !name.is_empty() && !name.ends_with(['.', ' ']) && !name.chars().any(odd) && !is_device(stem)
+}
+
+/// Whether `stem`, a name up to its first dot, names a device of Windows.
+fn is_device(stem: &str) -> bool {
+    let stem = stem.trim_end().to_ascii_lowercase();
+    let port = stem
+        .strip_prefix("com")
+        .or_else(|| stem.strip_prefix("lpt"));
+    let mut number = port.unwrap_or_default().chars();
+    let is_port = matches!((number.next(), number.next()),
+        (Some(digit), None) if digit.is_ascii_digit() || "¹²³".contains(digit));
+    is_port
+        || matches!(
+            stem.as_str(),
+            "con" | "prn" | "aux" | "nul" | "conin$" | "conout$"
+        )
+}
+
 /// A `file:` path's drive letter on Windows, in upper case, and the rest of the path. Elsewhere,
 /// `/c:` is a folder like any other.
 fn drive(path: &str, file: bool) -> (Option<u8>, &str) {
@@ -55,6 +83,32 @@ mod tests {
 
     fn allows(place: &str, url: &str) -> bool {
         inside(&Url::parse(place).unwrap(), &Url::parse(url).unwrap())
+    }
+
+    #[test]
+    fn names_like_devices_are_plain_unless_they_are_one() {
+        for name in [
+            "con1.js",
+            "comma.js",
+            "com10",
+            "lpt",
+            "x.con",
+            "a. b",
+            "my file.json",
+        ] {
+            assert!(is_plain_name(name), "{name}");
+        }
+        for name in [
+            "aux",
+            "Nul.txt",
+            "com0",
+            "LPT9.js",
+            "com\u{b3}",
+            "con .js",
+            "CONIN$",
+        ] {
+            assert!(!is_plain_name(name), "{name}");
+        }
     }
 
     #[test]

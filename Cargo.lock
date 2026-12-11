@@ -4678,6 +4678,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "qordia-theme"
+version = "0.0.0"
+dependencies = [
+ "proptest",
+ "qordia-core",
+ "qordia-manifest",
+ "qordia-types",
+ "semver",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "qordia-types"
 version = "0.0.0"
 dependencies = [

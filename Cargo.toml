@@ -29,6 +29,7 @@ qordia-permissions = { path = "crates/qordia-permissions" }
 qordia-policy = { path = "crates/qordia-policy" }
 qordia-runtime = { path = "crates/qordia-runtime" }
 qordia-sys-windows = { path = "crates/qordia-sys-windows" }
+qordia-theme = { path = "crates/qordia-theme" }
 qordia-types = { path = "crates/qordia-types" }
 qordia-windows = { path = "crates/qordia-windows" }
 qordia-workspace = { path = "crates/qordia-workspace" }
