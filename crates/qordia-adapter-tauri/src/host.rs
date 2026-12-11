@@ -328,6 +328,9 @@ fn build<R: Runtime>(
     }
     match kind {
         Kind::App => opened(&window).map_err(failed),
-        Kind::Module => Ok(()),
+        Kind::Module => {
+            crate::frame::module_ready(&window);
+            Ok(())
+        }
     }
 }

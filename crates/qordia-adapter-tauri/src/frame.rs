@@ -1,14 +1,16 @@
 //! The desk's frame on every window: its scheme as the app's theme, which the event loop gives
 //! every window and each webview takes from its window; its colours on each title bar and
-//! border, where the system lets the desk choose them; and its backdrop behind module windows.
-//! All are drawn on the event loop, so whoever sets the frame never waits for it.
+//! border, where the system lets the desk choose them; and its backdrop behind module windows,
+//! whose webviews are clear only while it shows. All are drawn on the event loop, so whoever sets
+//! the frame never waits for it.
 
 use std::sync::Mutex;
 
 use qordia_core::lock;
 use qordia_types::theme_v1::Backdrop;
 use qordia_windows::{Frame, FrameColors, Kind, Scheme};
-use tauri::{AppHandle, Manager, Runtime, Theme, Window};
+use tauri::window::Color;
+use tauri::{AppHandle, Manager, Runtime, Theme, Webview, WebviewWindow, Window};
 
 /// The frame the desk's windows draw.
 #[derive(Default)]
@@ -30,7 +32,11 @@ pub(crate) fn set_frame<R: Runtime>(app: &AppHandle<R>, frame: Frame) {
             Scheme::Dark => Some(Theme::Dark),
         });
         for window in handle.webview_windows().values() {
-            draw(&window.as_ref().window(), frame);
+            let webview: &Webview<R> = window.as_ref();
+            draw(&webview.window(), frame);
+            if is_module(window.label()) {
+                clear(webview, frame.backdrop);
+            }
         }
     });
     if let Err(error) = drawn {
@@ -44,11 +50,22 @@ pub(crate) fn window_ready<R: Runtime>(window: &Window<R>) {
     draw(window, frame);
 }
 
+/// Clears the webview of `window`, a module's that the host has just built, as the desk's frame
+/// asks.
+pub(crate) fn module_ready<R: Runtime>(window: &WebviewWindow<R>) {
+    let backdrop = lock(&window.state::<DeskFrame>().0).backdrop;
+    clear(window.as_ref(), backdrop);
+}
+
+/// Whether the window labelled `label` is a module's.
+fn is_module(label: &str) -> bool {
+    matches!(crate::page_of(label), Some((Kind::Module, _)))
+}
+
 /// Draws `frame` on `window`, and its backdrop if it is a module's window, whose title bar then
 /// shows the backdrop rather than the frame's colours.
 fn draw<R: Runtime>(window: &Window<R>, frame: Frame) {
-    let module = matches!(crate::page_of(window.label()), Some((Kind::Module, _)));
-    let backdrop = if module {
+    let backdrop = if is_module(window.label()) {
         frame.backdrop
     } else {
         Backdrop::None
@@ -88,6 +105,15 @@ fn paint<R: Runtime>(window: &Window<R>, colors: Option<FrameColors>, backdrop: 
     });
     if let Err(error) = painted {
         tracing::debug!(label = window.label(), %error, "the system draws the title bar");
+    }
+}
+
+/// Makes a module's `webview` clear, for `backdrop` to show through, or opaque as any webview's
+/// while there is none, so its window never shows what is behind it.
+fn clear<R: Runtime>(webview: &Webview<R>, backdrop: Backdrop) {
+    let clear = (backdrop != Backdrop::None).then_some(Color(0, 0, 0, 0));
+    if let Err(error) = webview.set_background_color(clear) {
+        tracing::debug!(label = webview.label(), %error, "cannot clear the webview");
     }
 }
 
