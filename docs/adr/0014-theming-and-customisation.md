@@ -1,0 +1,170 @@
+# 0014: Themes, settings and the desk's look
+
+- Status: accepted
+- Date: 2026-12-10
+- Milestone: E5
+- Changes: ADR 0001 (new crate `qordia-theme`), ADR 0009 (themes and string packages load as
+  modules do; modules fill slots), ADR 0010 (the window's caption colours in
+  `qordia-sys-windows`), ADR 0011 (`LockedSettings`)
+
+## Context
+
+A bank puts its brand on the desktop its traders use: the name, the logo, the colours and the font,
+on the runtime's own windows, on every first-party module and, if an app wants it, on the app. It
+does so with configuration and an npm package, not with a fork or a build. Users switch between
+light and dark, and some need high contrast or less motion, which the operating system already
+knows about. IT may want to fix some choices. Modules have settings, which users need one place to
+change, and keys, which must not clash.
+
+## Decision
+
+### A theme is data in the W3C design tokens format
+
+Themes use the Design Tokens Community Group's Format 2025.10 and Resolver 2025.10, both final
+Community Group reports since 28 October 2025. Tokens live in `*.tokens.json` files; a resolver
+document (`*.resolver.json`) names them in sets and in one modifier, `mode`, whose contexts are
+`light`, `dark` and, optionally, `high-contrast`. Designers export tokens from their tools, and
+Style Dictionary reads them; it does not apply resolver documents yet, so Qordia applies them
+itself.
+
+A theme package holds `qordia-theme.json` (`schemas/theme.v1.json`): its id, version, `engine`
+range, name, the product name the runtime shows, its resolver document, whether `color.accent`
+follows the system's accent colour, the backdrop of module windows, and its assets (logo, app and
+tray icons, splash, fonts, the notification sound) and strings. A package may hold only JSON,
+images, fonts, sounds and text: any other file type, so any script or page, refuses it, as does a
+`package.json` with `bin` or an install script. The runtime serves a theme's assets by a fixed
+content type with a content security policy that runs no script, so an SVG cannot run one either.
+
+Supported from the format: `$value`, `$type` (its own, else the token it refers to, else its
+group's, never guessed), `$description`, `$extensions`, `$deprecated`, groups with `$extends` and
+`$root`, aliases `{group.token}`, every simple and composite type, and every colour space of the
+Color module. JSON Pointer `$ref` inside a token's value is refused with a fix, to use an alias: the
+format says both that tools may and that they must support it, and no token Qordia needs requires
+it. References between resolver documents and token files are supported.
+
+### One token contract
+
+`schemas/theme-tokens.v1.json` is a JSON Schema of the resolved tokens a page receives, one
+property per token Qordia defines, with its DTCG type, its CSS system colour under forced colours,
+and the pairs whose contrast must meet WCAG 2.2 AA. Codegen makes from it the Rust table
+`qordia-theme` checks against, the TypeScript types and everything in `@qordia/theme`. A token's
+CSS variable is `--q-` and its path, with `.` as `-` and camelCase as kebab case
+(`color.textMuted` is `--q-color-text-muted`); one Rust function makes the name. First-party code
+uses only contract tokens. A theme fills every one in `light` and `dark`, and in `high-contrast`
+if it has that context, and may add its own, which reach pages too. A contract token added in a
+later runtime carries `x-since`, and a theme whose `engine` range starts before it gets the
+default theme's value.
+
+### `qordia-theme` resolves; nothing else does
+
+The runtime needs the theme before any webview opens, for title bars, the tray and the splash, so
+Rust owns resolution and TypeScript only reads what it resolved. `qordia-theme` is a pure domain
+crate. It reads a package through its `ThemeSource` port, resolves it, checks it, and works out
+contrast. `qordia theme validate` and the runtime run the same check, the CLI through the crate
+compiled to WebAssembly.
+
+The layers, lowest first: the default theme built into the runtime, the theme package the desk's
+manifest names, the manifest's `theme.overrides`, the team's theme (see "Team defaults"). Each
+layer's resolver is applied with the mode as its input, a later layer's token replaces an earlier
+one whole and groups merge, and aliases resolve across the merged tree, so overriding
+`color.brand` reaches every alias of it. Circular aliases and `$extends`, a value of the wrong
+type, and a missing contract token refuse the theme. Contrast below AA fails `validate` but is
+only logged at run time, so a brand is not refused for one pair at 4.4:1. A desk whose theme is
+refused starts with the default theme, tells the user once, as for a module left out, and records
+`theme.rejected`.
+
+The mode shown is `high-contrast` whenever the system asks for it; otherwise the user's choice of
+`system`, `light` or `dark`, or the team's, or the desk's, with `system` following the system. In
+`high-contrast`, every colour token is its forced colour (`Canvas`, `CanvasText`, `Highlight` and
+so on): on Windows, WebView2 forces the user's contrast colours on every page anyway, and the
+runtime leaves title bars and the tray to the system. When the system asks for less motion, every
+duration is 0 ms. When the theme follows the system's accent, `color.accent` is that colour and
+the text on it black or white, whichever contrasts more.
+
+Every walk of a token tree uses a bounded work-list, never recursion, within new limits on files,
+bytes, tokens, nesting, alias chains, resolver entries, fonts and asset size.
+
+### Where a theme comes from
+
+`theme.source` takes what a module's `source` takes, except a folder URL: an npm package, found as
+modules are; a folder beside the manifest; or a `.tgz`, by path or https URL, pinned by
+`integrity`, which the module code fetches, checks and unpacks. So every theme is read from a
+local folder, which the runtime first lists to refuse files of other types. A folder URL is not
+allowed: it cannot be listed, and could change under a desk that pins everything else. Machine
+policy judges a theme's origin as a module's (`AllowedModuleRegistries`,
+`RequireModuleIntegrity`). String packages follow the same rules.
+
+### Following the system
+
+The `SystemAppearance` port says what the system asks for: dark or light, high contrast, its
+accent colour, less motion and whether it allows transparency. On Windows the adapter reads WinRT's
+`UISettings` and `AccessibilitySettings`, which are safe to call, and re-reads them on their change
+events. Tauri does not do this for us: it reports Light under any contrast theme, and it sets each
+webview's `prefers-color-scheme` from its window's theme. So the runtime sets each window's theme to
+the mode it shows, which also tells each page, then publishes `theme.changed`.
+
+### Apps get variables, and nothing else
+
+The preload gives an app's own pages one adopted stylesheet, `@layer qordia.theme { :root { … } }`,
+of the resolved variables, and `@font-face` rules for the theme's fonts under names of their own, so
+an app's own font faces never change. It sets no other property, not even `color-scheme`, so an app
+that ignores the variables looks as it did, and an app's own rules for a `--q-*` variable win over
+the layer. Values come with the preload when the window opens, and `theme.changed` keeps them
+current. An app with `theme.inject` `off` gets nothing injected.
+
+WebView2 keeps `prefers-color-scheme` per profile, and a desk's webviews share one, so the last
+window's theme sets it for every page (tried on Windows 11 with WebView2 158). So every page, an
+`off` app's too, sees the mode the desk shows; with the desk on `system`, the default, that is the
+system's, as before. Once E6 gives each app a profile of its own, an `off` app can keep the
+system's scheme whatever the desk shows.
+
+`@qordia/platform` adds `theme` (get, onChange, setMode), `@qordia/react` adds `useTheme()`, and
+`@qordia/theme` gives apps the default theme as CSS, a Tailwind v4 file of `@theme inline`
+variables, and the contract's types.
+
+### The window's chrome
+
+Title bars take `chrome.titleBar.*` through the window's caption, text and border colours, which
+Windows 11 lets an app set; `qordia-sys-windows` gains that one call. Elsewhere the title bar is
+light or dark. A theme may give module windows Mica or Acrylic on Windows 11, never app windows,
+whose pages would show through. The tray icon, the splash shown while the desk starts, the About
+box and the icon of system notifications come from the theme's assets; the desk's own
+`platform.icon` still wins over the theme's icons. A frameless window with a themed title bar
+needs a second webview in the window, which Tauri keeps behind its `unstable` feature, so custom
+title bars wait for E9's multi-webview work.
+
+### Settings, keys and slots
+
+A setting's value is, lowest first: its declared default, the desk's, the team's, the user's. A
+setting declares a `scope`: `user` values follow the user to other computers through the state
+service, and `machine` values stay on this computer. The runtime declares its own settings the
+same way, as module `qordia.desk` (`qordia.desk.themeMode`, `qordia.desk.locale`), an id no module
+may take. Keys follow the same order: a command's own, the desk's `hotkeys`, the user's, each
+checked for clashes.
+
+Machine policy's `LockedSettings` names settings, commands (for their keys) and prefixes such as
+`qordia.dock.*` that users may not change. A locked setting keeps the desk's or the team's value;
+the user's is kept but unused, and the SDK refuses to change it with `permission_denied`. Users
+cannot choose a theme or change its tokens, only the mode, so a locked brand needs no setting.
+
+`modules/settings` renders every module's settings from their declarations, with no code for any
+one module, through the new permission `settings.manage`. A module may fill a slot: the sign-in
+screen, the splash or the screen of an empty desk; the first in the desk's order wins, and the
+default stays otherwise. First-party strings go through `@qordia/i18n`; a theme or a string
+package may add to them or replace them.
+
+### Team defaults
+
+Until E6's admin service, a desk's manifest may name a team file (`team`, a path or https URL, with
+optional `integrity`) of settings, keys and theme tokens. It loads with the manifest, before the
+splash and sign-in, and policy judges its URL as it judges the manifest's. E6 replaces it with
+defaults chosen by role.
+
+## Consequences
+
+- The brand is set once, in a package that cannot run code, and the same runtime shows any brand.
+- One Rust crate owns tokens, so the runtime, the CLI and the generated CSS cannot disagree.
+- `@qordia/ui-kit`'s variables are renamed to the contract's (`--q-surface` is now
+  `--q-color-surface`).
+- Custom title bars, and macOS's accent, contrast and motion settings, wait for E9; publishing team
+  defaults waits for E6, and the branded installer for M8.
