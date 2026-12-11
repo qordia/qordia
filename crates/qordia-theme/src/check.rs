@@ -6,8 +6,9 @@ use qordia_types::theme_contract::PAIRS;
 
 use crate::color;
 use crate::look::Mode;
-use crate::package::ThemePackage;
+use crate::package::{ThemePackage, load};
 use crate::resolve::{self, Tokens};
+use crate::source::ThemeSource;
 use crate::value::TokenValue;
 
 /// What a check finds.
@@ -19,6 +20,19 @@ pub struct Report {
     /// Problems the runtime logs and `qordia theme validate` refuses: text whose contrast is below
     /// WCAG 2.2 AA.
     pub warnings: Vec<Issue>,
+}
+
+/// What `qordia theme validate` reports for the theme `source` holds: what [`load`] finds, or
+/// when it loads, what [`check`] finds.
+#[must_use]
+pub fn validate(source: &dyn ThemeSource) -> Report {
+    load(source).map_or_else(
+        |error| Report {
+            errors: error.issues().to_vec(),
+            warnings: Vec::new(),
+        },
+        |package| check(&package),
+    )
 }
 
 /// Checks `package` on its own, in light and dark, and in high contrast when it has that mode:

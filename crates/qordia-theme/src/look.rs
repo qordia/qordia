@@ -26,6 +26,12 @@ impl Mode {
             Self::HighContrast => "high-contrast",
         }
     }
+
+    /// The mode named `name`.
+    #[must_use]
+    pub fn parse(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|mode| mode.name() == name)
+    }
 }
 
 /// The mode a user, a team or a desk chooses.

@@ -3,14 +3,11 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use qordia_theme::{ThemeFile, check, default_files, load};
+use qordia_theme::{check, default_files, load};
 
 fuzz_target!(|data: &[u8]| {
     let mut theme = default_files();
-    let Ok(resolver) = ThemeFile::parse("default.resolver.json") else {
-        return;
-    };
-    theme.insert(resolver, data);
+    theme.insert("default.resolver.json", data);
     // Accepting or rejecting are both fine; only a crash is a finding.
     if let Ok(package) = load(&theme) {
         let _report = check(&package);

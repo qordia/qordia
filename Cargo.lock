@@ -4432,6 +4432,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "qordia-adapter-theme-wasm"
+version = "0.0.0"
+dependencies = [
+ "qordia-manifest",
+ "qordia-theme",
+ "serde",
+ "serde_json",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "qordia-adapter-wasm"
 version = "0.0.0"
 dependencies = [

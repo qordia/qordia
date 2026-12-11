@@ -77,11 +77,12 @@ impl fmt::Display for ThemeFile {
     }
 }
 
-/// A file of a theme, and its size.
+/// A file as its source lists it: its path from the folder of `qordia-theme.json`, with `/`
+/// between parts, and its size. [`load`](crate::load) refuses a path no theme may hold.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Listed {
-    /// The file.
-    pub file: ThemeFile,
+    /// The path.
+    pub path: String,
     /// Its size, in bytes.
     pub bytes: u64,
 }
@@ -117,14 +118,14 @@ pub trait ThemeSource {
     fn read(&self, file: &ThemeFile, max: usize) -> Result<Vec<u8>, SourceError>;
 }
 
-/// A theme in memory, such as the default theme built into the runtime.
+/// A theme in memory, such as the default theme built into the runtime: each file by its path.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct MemoryTheme(BTreeMap<ThemeFile, Vec<u8>>);
+pub struct MemoryTheme(BTreeMap<String, Vec<u8>>);
 
 impl MemoryTheme {
-    /// Adds `file`, or replaces it.
-    pub fn insert(&mut self, file: ThemeFile, bytes: impl Into<Vec<u8>>) {
-        self.0.insert(file, bytes.into());
+    /// Adds the file at `path`, or replaces it.
+    pub fn insert(&mut self, path: impl Into<String>, bytes: impl Into<Vec<u8>>) {
+        self.0.insert(path.into(), bytes.into());
     }
 }
 
@@ -133,15 +134,15 @@ impl ThemeSource for MemoryTheme {
         if self.0.len() > max {
             return Err(SourceError::TooLarge);
         }
-        let listed = self.0.iter().map(|(file, bytes)| Listed {
-            file: file.clone(),
+        let listed = self.0.iter().map(|(path, bytes)| Listed {
+            path: path.clone(),
             bytes: u64::try_from(bytes.len()).unwrap_or(u64::MAX),
         });
         Ok(listed.collect())
     }
 
     fn read(&self, file: &ThemeFile, max: usize) -> Result<Vec<u8>, SourceError> {
-        let bytes = self.0.get(file).ok_or(SourceError::Missing)?;
+        let bytes = self.0.get(file.as_str()).ok_or(SourceError::Missing)?;
         if bytes.len() > max {
             return Err(SourceError::TooLarge);
         }

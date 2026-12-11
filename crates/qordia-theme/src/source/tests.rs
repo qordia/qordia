@@ -53,16 +53,16 @@ fn extensions_and_names() {
 #[test]
 fn memory_themes_list_and_read_within_their_caps() {
     let mut theme = MemoryTheme::default();
-    let file = ThemeFile::parse("a.json").unwrap();
-    theme.insert(file.clone(), b"{}".to_vec());
+    theme.insert("a.json", b"{}".to_vec());
     let listed = theme.list(1).unwrap();
     assert_eq!(
         listed,
         [Listed {
-            file: file.clone(),
+            path: "a.json".to_owned(),
             bytes: 2
         }]
     );
+    let file = ThemeFile::parse("a.json").unwrap();
     assert_eq!(theme.list(0), Err(SourceError::TooLarge));
     assert_eq!(theme.read(&file, 2).unwrap(), b"{}");
     assert_eq!(theme.read(&file, 1), Err(SourceError::TooLarge));

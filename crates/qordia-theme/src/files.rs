@@ -43,15 +43,26 @@ pub fn is_data(file: &ThemeFile) -> bool {
     DATA.contains(&extension.as_str())
 }
 
-/// Reports each file of `listed` a package may not hold.
+/// Reports each file of `listed` a package may not hold: code, and a path no package may hold.
 pub fn check_files(listed: &[Listed], issues: &mut Issues) {
-    for Listed { file, .. } in listed.iter().filter(|l| !is_data(&l.file)) {
-        let problem = "a theme or string package holds only JSON, images, fonts, sounds and text";
-        issues.push(Issue::new(
-            file.as_str(),
-            problem,
-            format!("remove `{file}`"),
-        ));
+    for Listed { path, .. } in listed {
+        match ThemeFile::parse(path) {
+            Err(problem) => issues.push(Issue::new(
+                path.as_str(),
+                problem,
+                "rename the file, or leave it out of the package",
+            )),
+            Ok(file) if !is_data(&file) => {
+                let problem =
+                    "a theme or string package holds only JSON, images, fonts, sounds and text";
+                issues.push(Issue::new(
+                    path.as_str(),
+                    problem,
+                    format!("remove `{file}`"),
+                ));
+            }
+            Ok(_) => {}
+        }
     }
 }
 

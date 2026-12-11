@@ -12,7 +12,7 @@ fuzz_target!(|data: &[u8]| {
     let (Ok(tree), Ok(default)) = (TokenTree::parse(&document, "fuzz"), default_theme()) else {
         return;
     };
-    let layers = Layers { default: &default, package: None, desk: Some(&tree), team: None };
+    let layers = Layers { desk: Some(&tree), ..Layers::new(&default) };
     // Accepting or rejecting are both fine; only a crash is a finding.
     let _outcome = resolve(&layers, Mode::Light, &SystemLook::default());
 });

@@ -1,11 +1,12 @@
 //! Themes (ADR 0014). A theme is a package of data: `qordia-theme.json`, a resolver document and
 //! token files in the W3C design tokens format 2025.10, and images, fonts and sounds. [`load`]
-//! reads one through its [`ThemeSource`], [`check`] finds what `qordia theme validate` reports,
+//! reads one through its [`ThemeSource`], [`validate`] finds what `qordia theme validate` reports,
 //! and [`resolve`] merges the desk's [`Layers`] for the [`Mode`] shown, as the system's
 //! [`SystemLook`] asks.
 //!
 //! Every token of Qordia's contract (`schemas/theme-tokens.v1.json`) is in every resolved theme,
 //! and reaches pages as a CSS custom property named by [`css_variable`].
+//! [`stylesheet`] writes a theme as CSS for pages outside the desk.
 //!
 //! Domain crate: pure Rust with no I/O. Every walk of a token tree uses a bounded work-list.
 #![forbid(unsafe_code)]
@@ -25,11 +26,12 @@ mod package;
 mod resolve;
 mod resolver;
 mod source;
+mod stylesheet;
 mod tree;
 mod value;
 
 pub use assets::{Assets, Font};
-pub use check::{Report, check};
+pub use check::{Report, check, validate};
 pub use color::Srgb8;
 pub use css::variable as css_variable;
 pub use error::ThemeError;
@@ -39,6 +41,7 @@ pub use package::{MANIFEST_FILE, ThemePackage, load};
 pub use qordia_types::theme_v1::Backdrop;
 pub use resolve::{Layers, Resolved, resolve};
 pub use source::{Listed, MemoryTheme, SourceError, ThemeFile, ThemeSource};
+pub use stylesheet::stylesheet;
 pub use tree::TokenTree;
 
 /// The default theme's files, built into the runtime.
@@ -78,11 +81,8 @@ pub fn default_theme() -> Result<ThemePackage, ThemeError> {
 #[must_use]
 pub fn default_files() -> MemoryTheme {
     let mut files = MemoryTheme::default();
-    // The paths are fixed, and a test loads every file.
-    for (file, bytes) in DEFAULT.map(|(path, bytes)| (ThemeFile::parse(path), bytes)) {
-        if let Ok(file) = file {
-            files.insert(file, bytes);
-        }
+    for (path, bytes) in DEFAULT {
+        files.insert(path, bytes);
     }
     files
 }

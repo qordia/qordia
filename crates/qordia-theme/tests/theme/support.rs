@@ -21,7 +21,7 @@ impl Files {
 
     /// Adds or replaces a file.
     pub(crate) fn set(mut self, path: &str, bytes: impl Into<Vec<u8>>) -> Self {
-        self.0.insert(ThemeFile::parse(path).unwrap(), bytes);
+        self.0.insert(path, bytes);
         self
     }
 
@@ -51,7 +51,7 @@ impl Files {
 }
 
 /// The default theme, loaded once for every test.
-static DEFAULT: LazyLock<ThemePackage> = LazyLock::new(|| default_theme().unwrap());
+pub(crate) static DEFAULT: LazyLock<ThemePackage> = LazyLock::new(|| default_theme().unwrap());
 
 /// Resolves `package`, `desk` and `team` over the default theme.
 pub(crate) fn over_default(

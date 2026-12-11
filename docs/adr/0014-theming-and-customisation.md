@@ -128,7 +128,10 @@ system's scheme whatever the desk shows.
 
 `@qordia/platform` adds `theme` (get, onChange, setMode), `@qordia/react` adds `useTheme()`, and
 `@qordia/theme` gives apps the default theme as CSS, a Tailwind v4 file of `@theme inline`
-variables, and the contract's types.
+variables, and the contract's types and custom properties. Codegen makes all three from the
+contract through `qordia-theme`. Its `engine` entry, for Node.js, is `qordia-theme` compiled to
+WebAssembly, which the CLI checks themes with; the main entry stays free of it, so pages and
+bundles that only name tokens never load it.
 
 ### The window's chrome
 

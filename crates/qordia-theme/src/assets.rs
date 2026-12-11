@@ -133,7 +133,7 @@ fn file(
             return None;
         }
     };
-    let Some(found) = listed.iter().find(|l| l.file == file) else {
+    let Some(found) = listed.iter().find(|l| l.path == file.as_str()) else {
         issues.push(Issue::new(
             at,
             format!("the theme has no file `{file}`"),

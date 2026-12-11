@@ -389,6 +389,12 @@ importers:
         specifier: workspace:*
         version: link:../sdk-fdc3
 
+  packages/theme:
+    dependencies:
+      '@qordia/protocol':
+        specifier: workspace:*
+        version: link:../protocol
+
   packages/ui-kit: {}
 
 packages:

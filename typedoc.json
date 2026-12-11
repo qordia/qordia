@@ -6,6 +6,7 @@
     "packages/platform",
     "packages/react",
     "packages/testing",
+    "packages/theme",
     "packages/sdk-fdc3",
     "packages/protocol",
     "packages/storage-provider-kit",

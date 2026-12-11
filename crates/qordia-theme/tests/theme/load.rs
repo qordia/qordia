@@ -8,7 +8,12 @@ use crate::support::{Files, has};
 
 #[test]
 #[cfg_attr(miri, ignore = "loads themes, slow under Miri; the test step runs it")]
-fn a_theme_that_holds_code_is_refused() {
+fn a_theme_that_holds_code_or_a_path_no_theme_may_hold_is_refused() {
+    let problems = Files::default_theme().set("con.json", "{}").problems();
+    has(
+        &problems,
+        "con.json: `con.json` is not a path inside the theme",
+    );
     for code in [
         "index.js",
         "assets/run.mjs",

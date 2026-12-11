@@ -100,8 +100,9 @@ pub fn load(source: &dyn ThemeSource) -> Result<ThemePackage, ThemeError> {
     let manifest =
         ThemeFile::parse(MANIFEST_FILE).map_err(|p| Issue::new(".", p, "report this"))?;
     let mut reader = Reader::new(source);
-    if let Some(package) = listed.iter().find(|l| l.file.as_str() == "package.json") {
-        let bytes = reader.bytes(&package.file, &mut issues);
+    let package_json = listed.iter().find(|l| l.path == "package.json");
+    if let Some(file) = package_json.and_then(|l| ThemeFile::parse(&l.path).ok()) {
+        let bytes = reader.bytes(&file, &mut issues);
         files::check_package_json(&bytes.unwrap_or_default(), &mut issues);
     }
     let record = reader

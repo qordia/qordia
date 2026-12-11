@@ -16,6 +16,7 @@ mod hygiene;
 mod layers;
 mod miri;
 mod policy;
+mod postgres;
 mod process;
 mod protocol;
 mod purity;

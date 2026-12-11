@@ -1,0 +1,105 @@
+/**
+ * Qordia's theme engine for Node.js: the Rust crate the runtime runs, compiled to WebAssembly. It
+ * checks a theme package as `qordia theme validate` does, and resolves it as a desk would.
+ *
+ * @packageDocumentation
+ */
+import { readFile } from 'node:fs/promises';
+
+import type { ThemeTokens } from '@qordia/protocol';
+
+import { Theme, initSync } from '../wasm/theme.js';
+
+/** A theme package's files, each by its path from `qordia-theme.json` with `/` between folders. */
+export type ThemeFiles = Readonly<Record<string, Uint8Array>>;
+
+/** One problem with a theme. */
+export interface ThemeIssue {
+  /** The file and the place in it, such as `tokens/light.tokens.json#color.text`. */
+  readonly path: string;
+  readonly problem: string;
+  readonly fix: string;
+}
+
+/** What a check finds. */
+export interface ThemeReport {
+  /** Problems the runtime refuses the theme for. */
+  readonly errors: readonly ThemeIssue[];
+  /** Problems the runtime logs and `qordia theme validate` refuses: contrast below WCAG 2.2 AA. */
+  readonly warnings: readonly ThemeIssue[];
+}
+
+/** A mode a desk shows. */
+export type ThemeMode = 'light' | 'dark' | 'high-contrast';
+
+/** What the system asks for, as a desk sees it. */
+export interface ResolveOptions {
+  readonly mode: ThemeMode;
+  /** Whether the system is dark, which high contrast follows when the theme has no tokens for it. */
+  readonly dark?: boolean;
+  /** Whether the system asks for less motion, which makes every time 0. */
+  readonly reducedMotion?: boolean;
+}
+
+/** A theme over the default theme in one mode, as a desk gives it to pages. */
+export interface ResolvedTheme {
+  /** Each token's CSS value by its path. */
+  readonly tokens: ThemeTokens;
+  /** Each token as a CSS custom property, a declaration a line. */
+  readonly declarations: string;
+}
+
+/** A theme that does not load or resolve, with every problem found. */
+export class ThemeError extends Error {
+  constructor(readonly issues: readonly ThemeIssue[]) {
+    super(issues.map((issue) => `${issue.path}: ${issue.problem}`).join('\n'));
+    this.name = 'ThemeError';
+  }
+}
+
+/** Checks a theme package as the runtime and `qordia theme validate` do. */
+export async function validateTheme(files: ThemeFiles): Promise<ThemeReport> {
+  return withTheme(files, (theme) => JSON.parse(theme.validate()) as ThemeReport);
+}
+
+/**
+ * Resolves a theme package over the default theme, as a desk with it shows `options.mode`.
+ * Rejects with {@link ThemeError} when the theme does not load or resolve.
+ */
+export async function resolveTheme(
+  files: ThemeFiles,
+  options: ResolveOptions,
+): Promise<ResolvedTheme> {
+  const { mode, dark = false, reducedMotion = false } = options;
+  return withTheme(files, (theme) => {
+    try {
+      return JSON.parse(theme.resolve(mode, dark, reducedMotion)) as ResolvedTheme;
+    } catch (thrown) {
+      if (typeof thrown !== 'string') {
+        throw thrown;
+      }
+      throw new ThemeError(JSON.parse(thrown) as ThemeIssue[]);
+    }
+  });
+}
+
+/** The engine, next to this module. Not a literal in `new URL`, which Vite would rewrite. */
+const ENGINE = '../wasm/theme_bg.wasm';
+let loaded: Promise<void> | undefined;
+
+/** Runs `use` on a theme of `files`, loading the engine the first time. */
+async function withTheme<T>(files: ThemeFiles, use: (theme: Theme) => T): Promise<T> {
+  loaded ??= readFile(new URL(ENGINE, import.meta.url)).then((module) => {
+    initSync({ module });
+  });
+  await loaded;
+  const theme = new Theme();
+  try {
+    for (const [path, bytes] of Object.entries(files)) {
+      theme.add(path, bytes);
+    }
+    return use(theme);
+  } finally {
+    theme.free();
+  }
+}

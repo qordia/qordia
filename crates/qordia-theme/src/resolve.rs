@@ -37,6 +37,19 @@ pub struct Layers<'a> {
     pub team: Option<&'a TokenTree>,
 }
 
+impl<'a> Layers<'a> {
+    /// The default theme alone.
+    #[must_use]
+    pub const fn new(default: &'a ThemePackage) -> Self {
+        Self {
+            default,
+            package: None,
+            desk: None,
+            team: None,
+        }
+    }
+}
+
 /// Every token of the desk's theme in one mode: its type and value.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Resolved {
@@ -70,6 +83,14 @@ impl Resolved {
             .iter()
             .map(|(path, (_, value))| format!("{}: {};\n", css::variable(path), value.css()));
         lines.collect()
+    }
+
+    /// The same with every time 0, as when the system asks for less motion.
+    pub(crate) fn still(mut self) -> Self {
+        for (_, value) in self.tokens.values_mut() {
+            value.still();
+        }
+        self
     }
 
     /// The colour of the token at `path` in sRGB, for native chrome, its alpha left out. `None`
@@ -110,17 +131,16 @@ pub fn resolve(layers: &Layers<'_>, mode: Mode, look: &SystemLook) -> Result<Res
     }
     contract(&tokens, "theme", &mut issues);
     clashes(&tokens, "theme", &mut issues);
-    if look.reduced_motion {
-        for (_, value) in tokens.values_mut() {
-            value.still();
-        }
-    }
     if mode == Mode::HighContrast {
         force_colors(&mut tokens);
     }
-    issues
-        .finish(Some(Resolved { mode, tokens }))
-        .map_err(ThemeError::from)
+    let resolved = Resolved { mode, tokens };
+    let resolved = if look.reduced_motion {
+        resolved.still()
+    } else {
+        resolved
+    };
+    issues.finish(Some(resolved)).map_err(ThemeError::from)
 }
 
 /// The layers' tokens for `mode`, merged lowest first, with `accent` just above the theme.
