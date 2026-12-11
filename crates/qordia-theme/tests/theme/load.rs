@@ -207,6 +207,30 @@ fn assets_are_files_of_the_theme_of_the_right_type_and_size() {
 
 #[test]
 #[cfg_attr(miri, ignore = "loads themes, slow under Miri; the test step runs it")]
+fn the_desk_serves_a_themes_assets_and_no_other_file() {
+    let assets = json!({
+        "logo": "assets/logo.svg", "sounds": { "notification": "assets/ping.wav" },
+        "fonts": [{ "family": "Acme", "src": "assets/acme.woff2" }]
+    });
+    let theme = Files::default_theme()
+        .set("assets/logo.svg", "<svg/>")
+        .set("assets/ping.wav", "x")
+        .set("assets/acme.woff2", "x")
+        .set("assets/notes.txt", "x")
+        .edit("qordia-theme.json", |m| m["assets"] = assets)
+        .load()
+        .unwrap();
+    let assets = theme.assets();
+    for asset in ["assets/logo.svg", "assets/ping.wav", "assets/acme.woff2"] {
+        assert_eq!(assets.file(asset).map(ThemeFile::as_str), Some(asset));
+    }
+    for other in ["assets/notes.txt", "qordia-theme.json", "/assets/logo.svg"] {
+        assert!(assets.file(other).is_none(), "{other} is no asset");
+    }
+}
+
+#[test]
+#[cfg_attr(miri, ignore = "loads themes, slow under Miri; the test step runs it")]
 fn a_theme_gives_at_most_theme_fonts_fonts() {
     let font = json!({ "family": "Acme", "src": "acme.woff2" });
     let fonts = |count: usize| json!({ "fonts": vec![font.clone(); count] });

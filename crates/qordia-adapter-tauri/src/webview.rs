@@ -2,10 +2,12 @@
 //! pages, and the pages it may go to.
 
 use qordia_windows::{Content, HostError, Kind, WindowSpec};
+use serde_json::{Value, json};
 use tauri::WebviewUrl;
 use url::Url;
 
-use crate::{bundle_scheme, prefix};
+use crate::theme::{THEME_SCHEME, theme_file_url};
+use crate::{bundle_scheme, prefix, scheme_origin};
 
 /// The `window.fdc3` preload, bundled from `@qordia/sdk-fdc3` by `cargo xtask codegen`.
 const PRELOAD: &str = include_str!("generated/preload.js");
@@ -31,9 +33,9 @@ pub(crate) fn may_visit(kind: Kind, home: &str, url: &Url) -> bool {
     at_home.is_some_and(|rest| rest.starts_with('/')) || (kind == Kind::App && !served_here(url))
 }
 
-/// Whether `url` is on one of the runtime's schemes: Tauri's own, or an app's or a module's. On
-/// Windows and Android, Tauri serves scheme `x` as `http://x.localhost`, and goes by the first
-/// part of the name.
+/// Whether `url` is on one of the runtime's schemes: Tauri's own, the theme's, or an app's or a
+/// module's. On Windows and Android, Tauri serves scheme `x` as `http://x.localhost`, and goes by
+/// the first part of the name.
 fn served_here(url: &Url) -> bool {
     let scheme = if cfg!(any(windows, target_os = "android")) {
         let name = url
@@ -49,38 +51,51 @@ fn served_here(url: &Url) -> bool {
             .strip_prefix(prefix(kind))
             .is_some_and(|r| r.starts_with('-'))
     };
-    matches!(scheme, "tauri" | "ipc" | "asset") || bundle(Kind::App) || bundle(Kind::Module)
+    matches!(scheme, "tauri" | "ipc" | "asset" | THEME_SCHEME)
+        || bundle(Kind::App)
+        || bundle(Kind::Module)
 }
 
 /// The preload for the window of `spec`. It runs before the page's own scripts, on every page
 /// the window loads, but installs `window.fdc3`, and the desk's theme, only on the app's own
 /// origin: not on a sign-in page or a site the app links to. It finds the window's app instance
-/// as `QORDIA_IDENTITY` in the function around it, and the theme's custom properties as
-/// `QORDIA_VARIABLES`, null when its pages get none, so it leaves no globals behind but
-/// `window.fdc3` and the page's connection, `window.__QORDIA__`.
+/// as `QORDIA_IDENTITY` in the function around it, and the desk's theme as `QORDIA_THEME`, null
+/// when its pages get none, so it leaves no globals behind but `window.fdc3` and the page's
+/// connection, `window.__QORDIA__`.
 pub(crate) fn preload(spec: &WindowSpec) -> String {
-    let origin = serde_json::Value::String(origin(spec));
-    let identity = serde_json::json!({
+    let origin = Value::String(origin(spec));
+    let identity = json!({
         "appId": spec.app.as_str(),
         "instanceId": spec.instance.to_string(),
     });
-    let variables = serde_json::json!(spec.variables);
+    let theme = page_theme(spec);
     format!(
-        "(function () {{\n\"use strict\";\nif (location.origin !== {origin}) return;\nconst QORDIA_IDENTITY = {identity};\nconst QORDIA_VARIABLES = {variables};\n{PRELOAD}\n}})();\n"
+        "(function () {{\n\"use strict\";\nif (location.origin !== {origin}) return;\nconst QORDIA_IDENTITY = {identity};\nconst QORDIA_THEME = {theme};\n{PRELOAD}\n}})();\n"
     )
 }
 
-/// The origin of the app's pages, as `location.origin` gives it. Tauri serves a custom scheme
-/// as `http://<scheme>.localhost` on Windows and Android, and as `<scheme>://localhost`
-/// elsewhere.
+/// The desk's theme for the pages of `spec`, as the preload takes it: its custom properties, and
+/// its fonts, each at its address on the theme's scheme. Null when they get none.
+fn page_theme(spec: &WindowSpec) -> Value {
+    let Some(theme) = &spec.theme else {
+        return Value::Null;
+    };
+    let fonts = theme.fonts.iter().filter_map(|font| {
+        Some(json!({
+            "family": font.family,
+            "src": theme_file_url(&font.file)?,
+            "weight": font.weight,
+            "style": if font.italic { "italic" } else { "normal" },
+        }))
+    });
+    json!({ "variables": theme.variables, "fonts": fonts.collect::<Vec<_>>() })
+}
+
+/// The origin of the app's pages, as `location.origin` gives it.
 pub(crate) fn origin(spec: &WindowSpec) -> String {
-    let scheme = bundle_scheme(spec.kind, &spec.key);
     match &spec.content {
         Content::Remote(url) => url.origin().ascii_serialization(),
-        Content::Bundle { .. } if cfg!(any(windows, target_os = "android")) => {
-            format!("http://{scheme}.localhost")
-        }
-        Content::Bundle { .. } => format!("{scheme}://localhost"),
+        Content::Bundle { .. } => scheme_origin(&bundle_scheme(spec.kind, &spec.key)),
     }
 }
 
@@ -89,7 +104,7 @@ mod tests {
     use super::*;
     use qordia_core::fakes::SequentialIdGen;
     use qordia_core::{AppId, AppKey, InstanceId};
-    use qordia_windows::{Size, Style};
+    use qordia_windows::{PageFont, PageTheme, Size, Style};
 
     fn spec(content: Content) -> WindowSpec {
         let app = AppId::parse("Blotter").unwrap();
@@ -105,7 +120,7 @@ mod tests {
             resizable: true,
             focusable: true,
             style: Style::NORMAL,
-            variables: None,
+            theme: None,
             translucent: false,
         }
     }
@@ -138,21 +153,33 @@ mod tests {
         assert!(script.starts_with("(function () {"), "{}", &script[..40]);
         assert!(script.contains(r#"if (location.origin !== "https://a.example:8443") return;"#));
         assert!(script.contains(&identity));
-        assert!(script.contains("const QORDIA_VARIABLES = null;"));
+        assert!(script.contains("const QORDIA_THEME = null;"));
         assert!(script.contains(PRELOAD.trim_end()));
         assert!(script.ends_with("})();\n"));
     }
 
     #[test]
-    fn the_preload_holds_the_themes_custom_properties() {
+    fn the_preload_holds_the_themes_custom_properties_and_fonts() {
         let mut spec = spec(Content::Bundle {
             path: "/".to_owned(),
         });
         let quoted = r#"u"x"</script>"#.to_owned();
-        spec.variables = Some([("--q-color-text".to_owned(), quoted)].into());
+        let font = PageFont {
+            family: "Acme Sans (acme.brand)".to_owned(),
+            file: "assets/acme sans.woff2".to_owned(),
+            weight: "400 700".to_owned(),
+            italic: true,
+        };
+        spec.theme = Some(PageTheme {
+            variables: [("--q-color-text".to_owned(), quoted)].into(),
+            fonts: vec![font],
+        });
         let script = preload(&spec);
-        let embedded = r#"const QORDIA_VARIABLES = {"--q-color-text":"u\"x\"</script>"};"#;
-        assert!(script.contains(embedded), "{script}");
+        let src = served(THEME_SCHEME, "/assets/acme%20sans.woff2");
+        let embedded = format!(
+            r#"const QORDIA_THEME = {{"fonts":[{{"family":"Acme Sans (acme.brand)","src":"{src}","style":"italic","weight":"400 700"}}],"variables":{{"--q-color-text":"u\"x\"</script>"}}}};"#
+        );
+        assert!(script.contains(&embedded), "{script}");
     }
 
     #[test]
@@ -170,11 +197,7 @@ mod tests {
 
     /// The address of `path` on `scheme`, as Tauri serves it on this platform.
     fn served(scheme: &str, path: &str) -> String {
-        if cfg!(windows) {
-            format!("http://{scheme}.localhost{path}")
-        } else {
-            format!("{scheme}://localhost{path}")
-        }
+        format!("{}{path}", scheme_origin(scheme))
     }
 
     #[test]
@@ -189,7 +212,7 @@ mod tests {
             |kind, home: &str, page: &str| may_visit(kind, home, &Url::parse(page).unwrap());
         for (kind, home) in [(Kind::App, &app), (Kind::Module, &module)] {
             assert!(visits(kind, home, &format!("{home}/index.html?x=1")));
-            for scheme in ["app-chart", "module-acme-dock", "tauri"] {
+            for scheme in ["app-chart", "module-acme-dock", "tauri", THEME_SCHEME] {
                 assert!(!visits(kind, home, &served(scheme, "/")), "{scheme}");
             }
         }

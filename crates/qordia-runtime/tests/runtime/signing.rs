@@ -57,7 +57,7 @@ pub(crate) fn open_asked(desk: &Desk) -> Vec<WindowSpec> {
     for request in desk.host.take() {
         if let Request::Open(spec) = request {
             desk.opened(&spec.instance);
-            opened.push(spec);
+            opened.push(*spec);
         }
     }
     opened

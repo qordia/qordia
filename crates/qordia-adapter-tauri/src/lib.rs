@@ -24,6 +24,7 @@ mod plugin;
 mod reports;
 mod sign_in;
 mod system;
+mod theme;
 mod webview;
 
 use std::path::PathBuf;
@@ -45,6 +46,7 @@ pub use pages::{Pages, manage_pages};
 pub use plugin::plugin;
 pub use sign_in::SIGN_IN;
 pub use system::{OsPresence, OsRandom, SystemClock};
+pub use theme::serve_theme;
 
 /// What the labels, schemes and capabilities of windows of `kind` start with. An app and a module
 /// with the same key never share one.
@@ -100,6 +102,16 @@ fn desk<R: Runtime>(app: &AppHandle<R>) -> Option<Arc<qordia_runtime::Runtime>> 
 /// names their capability too.
 fn bundle_scheme(kind: Kind, key: &AppKey) -> String {
     format!("{}-{key}", prefix(kind))
+}
+
+/// The origin of the runtime's scheme `scheme`. Tauri serves a custom scheme as
+/// `http://<scheme>.localhost` on Windows and Android, and as `<scheme>://localhost` elsewhere.
+fn scheme_origin(scheme: &str) -> String {
+    if cfg!(any(windows, target_os = "android")) {
+        format!("http://{scheme}.localhost")
+    } else {
+        format!("{scheme}://localhost")
+    }
 }
 
 /// Why the adapter could not set an app up.

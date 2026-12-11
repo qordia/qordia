@@ -46,6 +46,24 @@ impl Assets {
         let dark = self.tray_icon_dark.as_ref().filter(|_| look.dark_taskbar);
         dark.or(self.tray_icon.as_ref()).or(self.app_icon.as_ref())
     }
+
+    /// The file at `path` if it is one of these assets, as the desk serves no other file of a
+    /// theme.
+    #[must_use]
+    pub fn file(&self, path: &str) -> Option<&ThemeFile> {
+        let named = [
+            &self.logo,
+            &self.logo_dark,
+            &self.app_icon,
+            &self.tray_icon,
+            &self.tray_icon_dark,
+            &self.splash,
+            &self.notification_sound,
+        ];
+        let fonts = self.fonts.iter().map(|font| &font.file);
+        let mut files = named.into_iter().flatten().chain(fonts);
+        files.find(|file| file.as_str() == path)
+    }
 }
 
 /// One file of a font.

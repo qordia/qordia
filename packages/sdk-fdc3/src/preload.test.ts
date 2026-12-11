@@ -11,7 +11,7 @@ beforeEach(() => {
   commands = [];
   vi.resetModules();
   vi.stubGlobal('QORDIA_IDENTITY', { appId: 'chart', instanceId: 'c1' });
-  vi.stubGlobal('QORDIA_VARIABLES', null);
+  vi.stubGlobal('QORDIA_THEME', null);
   vi.stubGlobal('__TAURI_INTERNALS__', {
     transformCallback: () => 1,
     invoke: (command: string) => {
@@ -52,7 +52,7 @@ describe('the preload', () => {
   });
 
   it('gives a themed page the desk theme, and keeps it current', async () => {
-    vi.stubGlobal('QORDIA_VARIABLES', { '--q-color-text': '#111' });
+    vi.stubGlobal('QORDIA_THEME', { variables: { '--q-color-text': '#111' }, fonts: [] });
     const sheets = stubLayeredSheets();
 
     await import('./preload');

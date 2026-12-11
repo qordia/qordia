@@ -23,7 +23,7 @@ use qordia_runtime::{Answer, Caller, Hotkeys, Ports, Runtime};
 use qordia_theme::fakes::SetLook;
 use qordia_types::PlatformError;
 use qordia_windows::fakes::{FakeWindowHost, Request};
-use qordia_windows::{HostEvent, Kind, WindowSpec};
+use qordia_windows::{HostEvent, Kind};
 use qordia_workspace::fakes::MemoryStore;
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -324,13 +324,15 @@ impl Desk {
 
     /// What a desktop would report after `request`. A window that opens has the keyboard.
     fn reports(&self, request: &Request) -> impl Iterator<Item = HostEvent> {
-        let focused = match request {
-            Request::Open(WindowSpec { instance, .. }) | Request::Focus(instance) => {
-                let last = self.focused.replace(Some(instance.clone()));
-                last.filter(|last| last != instance)
-            }
+        let opened = match request {
+            Request::Open(spec) => Some(&spec.instance),
+            Request::Focus(instance) => Some(instance),
             _ => None,
         };
+        let focused = opened.and_then(|instance| {
+            let last = self.focused.replace(Some(instance.clone()));
+            last.filter(|last| last != instance)
+        });
         let blurred = focused.map(|instance| HostEvent::Focused {
             instance,
             focused: false,

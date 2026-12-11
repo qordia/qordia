@@ -3,7 +3,7 @@
 //! user has signed out. A window keeps the edge of the screen its module asks for only while it
 //! shows. They have a registry of their own, so apps never see them.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::sync::MutexGuard;
 
 use qordia_core::{AppId, InstanceId, lock};
@@ -13,7 +13,9 @@ use qordia_types::ModuleInfo;
 use qordia_types::choice_requested_v1::ChoiceApp;
 use qordia_types::monitor_v1 as wire;
 use qordia_types::windows_v1::WindowEventType;
-use qordia_windows::{Change, Content, HostEvent, Kind, Size, Style, WindowRegistry, WindowSpec};
+use qordia_windows::{
+    Change, Content, HostEvent, Kind, PageTheme, Size, Style, WindowRegistry, WindowSpec,
+};
 
 use super::Runtime;
 use crate::error::RuntimeError;
@@ -45,8 +47,12 @@ impl Runtime {
             .module_windows()
             .registry
             .reserve(app, &*self.ports.ids)?;
-        let variables = self.page_variables();
-        let window = spec(loaded, instance.clone(), variables, self.translucent());
+        let window = spec(
+            loaded,
+            instance.clone(),
+            self.page_theme(),
+            self.translucent(),
+        );
         let asked = self.ports.host.open(window);
         if asked.is_err() {
             // A refused request gets no report from the host, so free the slot here.
@@ -271,12 +277,12 @@ impl Runtime {
     }
 }
 
-/// The window of `loaded`, as `instance`, its pages given `variables`. The host makes its page,
-/// which runs the module's script.
+/// The window of `loaded`, as `instance`, its pages given `theme`. The host makes its page, which
+/// runs the module's script.
 fn spec(
     loaded: &Loaded,
     instance: InstanceId,
-    variables: Option<BTreeMap<String, String>>,
+    theme: Option<PageTheme>,
     translucent: bool,
 ) -> WindowSpec {
     let module = &loaded.module;
@@ -295,7 +301,7 @@ fn spec(
         resizable: window.is_none_or(|window| window.resizable),
         focusable: window.is_none_or(|window| window.focusable),
         style: window.map_or(Style::NORMAL, |window| window.style),
-        variables,
+        theme,
         translucent,
     }
 }

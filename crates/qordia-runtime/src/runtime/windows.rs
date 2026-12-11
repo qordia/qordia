@@ -79,11 +79,7 @@ impl Runtime {
             resizable: app.resizable,
             focusable: true,
             style: Style::NORMAL,
-            variables: if app.themed {
-                self.page_variables()
-            } else {
-                None
-            },
+            theme: if app.themed { self.page_theme() } else { None },
             // Apps paint their own pages, as they do anywhere else.
             translucent: false,
         };

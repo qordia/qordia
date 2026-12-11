@@ -1,12 +1,25 @@
 //! The layers of a desk's theme, owned, as a running desk keeps them.
 
+use std::collections::BTreeMap;
+
+use crate::assets::Font;
 use crate::error::ThemeError;
 use crate::look::{Mode, SystemLook};
 use crate::package::ThemePackage;
-use crate::resolve::{Layers, resolve};
+use crate::resolve::{Layers, Resolved, resolve};
 use crate::source::ThemeFiles;
 use crate::tree::TokenTree;
 use qordia_core::Srgb8;
+
+/// A font the desk gives its pages: one of its theme's, under a family of its own.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Face<'a> {
+    /// The family pages know it by: the theme's, then the theme's id, such as
+    /// `Acme Sans (acme.brand)`, so that a page's own faces of the theme's family never change.
+    pub family: String,
+    /// The font.
+    pub font: &'a Font,
+}
 
 /// The default theme, the theme package over it and the desk's tokens over both, which resolve in
 /// every mode.
@@ -89,5 +102,33 @@ impl ThemeStack {
     #[must_use]
     pub fn package(&self) -> &ThemePackage {
         self.package.as_ref().unwrap_or(&self.default)
+    }
+
+    /// The fonts the desk gives its pages: its package's, when it can read their files.
+    #[must_use]
+    pub fn faces(&self) -> Vec<Face<'_>> {
+        if self.files.is_none() {
+            return Vec::new();
+        }
+        let package = self.package();
+        let faces = package.assets().fonts.iter().map(|font| Face {
+            family: format!("{} ({})", font.family, package.id()),
+            font,
+        });
+        faces.collect()
+    }
+
+    /// Its tokens in `mode` for `look`, with each family of [`Self::faces`] after the name pages
+    /// know it by, which goes before it.
+    ///
+    /// # Errors
+    ///
+    /// [`ThemeError`] when its layers do not resolve there.
+    pub fn resolve(&self, mode: Mode, look: &SystemLook) -> Result<Resolved, ThemeError> {
+        let faces = self.faces().into_iter();
+        let renamed: BTreeMap<String, String> = faces
+            .map(|face| (face.font.family.to_ascii_lowercase(), face.family))
+            .collect();
+        Ok(resolve(&self.layers(), mode, look)?.renamed(&renamed))
     }
 }

@@ -1,6 +1,8 @@
 //! A token's type and its value, read from the design tokens format and written as CSS: the seven
 //! simple types here, the six composite ones in `composite`.
 
+use std::collections::BTreeMap;
+
 use serde_json::Value as Json;
 
 use crate::color::Color;
@@ -163,6 +165,24 @@ impl TokenValue {
             Self::Shadow(layers) => composite::shadow_css(layers),
             Self::Gradient(stops) => composite::gradient_css(stops),
             Self::Typography(typography) => typography.css(),
+        }
+    }
+
+    /// Puts before each font family of the value that `renamed` holds, by its name in lower case,
+    /// the name there: so the family still stands behind it where that face is missing. CSS
+    /// matches families ignoring ASCII case, and so does this.
+    pub(crate) fn rename(&mut self, renamed: &BTreeMap<String, String>) {
+        let families = match self {
+            Self::FontFamily(families) => families,
+            Self::Typography(typography) => typography.families_mut(),
+            _ => return,
+        };
+        let named = core::mem::take(families);
+        for family in named {
+            if let Some(name) = renamed.get(&family.to_ascii_lowercase()) {
+                families.push(name.clone());
+            }
+            families.push(family);
         }
     }
 

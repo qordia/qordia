@@ -22,7 +22,7 @@ use qordia_adapter_keyring::OsKeyring;
 use qordia_adapter_policy::{Place, StoredPolicy};
 use qordia_adapter_tauri::{
     SystemClock, confirm_link, keep_running_in_tray, plugin, report_failure, serve_bundles,
-    serve_modules, with_desk,
+    serve_modules, serve_theme, with_desk,
 };
 use qordia_audit::Auditor;
 use qordia_auth::desk_of;
@@ -187,6 +187,7 @@ fn run(
         .plugin(tauri_plugin_deep_link::init())
         .plugin(plugin());
     let builder = serve_bundles(builder, desk.manifest.apps()).map_err(|e| e.to_string())?;
+    let builder = serve_theme(builder, desk.theme.as_ref());
     let audit = Arc::clone(&desk.audit);
     let app = serve_modules(builder, desk.modules.modules())
         .map_err(|e| e.to_string())?

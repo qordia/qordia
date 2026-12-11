@@ -19,7 +19,7 @@ pub(crate) const CHANNEL: &str = "fdc3.channel.1";
 /// The windows `requests` open, in order.
 pub(crate) fn opened(requests: &[Request]) -> Vec<&WindowSpec> {
     let specs = requests.iter().filter_map(|request| match request {
-        Request::Open(spec) => Some(spec),
+        Request::Open(spec) => Some(&**spec),
         _ => None,
     });
     specs.collect()

@@ -239,6 +239,11 @@ pub(crate) fn typography(value: &Json) -> Result<Typography, String> {
 }
 
 impl Typography {
+    /// Its font families, which a desk may rename.
+    pub(crate) const fn families_mut(&mut self) -> &mut Vec<String> {
+        &mut self.families
+    }
+
     /// The `font` shorthand, which has no letter spacing.
     pub(crate) fn css(&self) -> String {
         let family = value::font_family_css(&self.families);

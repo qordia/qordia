@@ -15,7 +15,7 @@ use crate::monitor::{Area, Monitor};
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Request {
     /// `WindowHost::open`.
-    Open(WindowSpec),
+    Open(Box<WindowSpec>),
     /// `WindowHost::close`.
     Close(InstanceId),
     /// `WindowHost::move_to`.
@@ -179,7 +179,7 @@ impl FakeWindowHost {
 
 impl WindowHost for FakeWindowHost {
     fn open(&self, spec: WindowSpec) -> Result<(), HostError> {
-        self.record(Request::Open(spec))
+        self.record(Request::Open(Box::new(spec)))
     }
 
     fn close(&self, instance: &InstanceId) -> Result<(), HostError> {
@@ -270,14 +270,17 @@ mod tests {
             resizable: true,
             focusable: true,
             style: Style::NORMAL,
-            variables: None,
+            theme: None,
             translucent: false,
         };
         host.open(spec.clone()).unwrap();
         host.close(&instance).unwrap();
         assert_eq!(
             host.requests(),
-            [Request::Open(spec), Request::Close(instance.clone())]
+            [
+                Request::Open(Box::new(spec)),
+                Request::Close(instance.clone())
+            ]
         );
         assert_eq!(host.frame(), Frame::default());
         let dark = Frame {

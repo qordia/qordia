@@ -1,17 +1,15 @@
 //! The desk's look: its theme, resolved for the mode it shows, which the system's look and the
 //! user's choice of mode change, and telling every page when it does.
 
-use std::collections::BTreeMap;
-
 use qordia_core::{AppId, AppKey, CoreError, lock};
 use qordia_manifest::ModeChoice;
 use qordia_modules::{DESK_ID, setting_id};
-use qordia_theme::{Backdrop, Mode, Resolved, SystemLook, ThemeFile, ThemeStack, resolve};
+use qordia_theme::{Backdrop, Mode, Resolved, SystemLook, ThemeFile, ThemeStack};
 use qordia_types::theme_changed_v1::{
     ThemeChanged, ThemeChangedType, ThemeInfo, ThemeMode, ThemeState,
 };
 use qordia_types::theme_tokens_v1::ThemeTokens;
-use qordia_windows::{Frame, FrameColors, Scheme};
+use qordia_windows::{Frame, FrameColors, PageFont, PageTheme, Scheme};
 use qordia_workspace::{SettingKey, UserKey};
 use serde::Deserialize;
 use serde_json::Value;
@@ -66,7 +64,7 @@ impl Runtime {
         let look = lock(&self.appearance).look.clone();
         let choice = self.mode_choice();
         let mode = qordia_theme::mode(choice, &look);
-        let resolved = resolve(&theme.layers(), mode, &look);
+        let resolved = theme.resolve(mode, &look);
         let resolved = resolved.map_err(|error| RuntimeError::Theme(error.to_string()))?;
         let package = theme.package();
         let backdrop = qordia_theme::backdrop(package.backdrop(), &look);
@@ -154,12 +152,22 @@ impl Runtime {
     }
 
     /// The desk's theme for the pages of a new window.
-    pub(super) fn page_variables(&self) -> Option<BTreeMap<String, String>> {
-        let appearance = lock(&self.appearance);
-        appearance
-            .shown
-            .as_ref()
-            .map(|state| state.variables.clone())
+    pub(super) fn page_theme(&self) -> Option<PageTheme> {
+        let variables = {
+            let appearance = lock(&self.appearance);
+            appearance.shown.as_ref()?.variables.clone()
+        };
+        let faces = self.theme.as_ref().map(ThemeStack::faces);
+        let fonts = faces.unwrap_or_default().into_iter().map(|face| PageFont {
+            family: face.family,
+            file: face.font.file.as_str().to_owned(),
+            weight: face.font.weight.clone(),
+            italic: face.font.italic,
+        });
+        Some(PageTheme {
+            variables,
+            fonts: fonts.collect(),
+        })
     }
 
     /// Tells every page the desk's look, if it is not what they last heard, and draws every

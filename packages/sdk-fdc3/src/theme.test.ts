@@ -3,7 +3,7 @@ import type { Connection, DeskEvent, ThemeState } from '@qordia/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { type LayeredSheet, stubLayeredSheets } from './sheet.fixture';
-import { installTheme } from './theme';
+import { type Font, installFonts, installTheme } from './theme';
 
 /** A connection whose `get_theme` answers with what `answer` gives, and whose watcher the test
  * calls. */
@@ -119,5 +119,48 @@ describe('the theme in an older browser', () => {
 
     expect(document.adoptedStyleSheets).toEqual([]);
     expect(watch).not.toHaveBeenCalled();
+  });
+});
+
+describe("the theme's fonts", () => {
+  const acme: Font = {
+    family: 'Acme Sans (acme.brand)',
+    src: 'http://qordia-theme.localhost/assets/acme%20sans.woff2',
+    weight: '400 700',
+    style: 'italic',
+  };
+
+  it("adds each to the page's fonts as a face of the renamed family", () => {
+    const faces: unknown[] = [];
+    vi.stubGlobal(
+      'FontFace',
+      class {
+        constructor(
+          readonly family: string,
+          readonly source: string,
+          readonly descriptors: FontFaceDescriptors,
+        ) {}
+      },
+    );
+    const page = { fonts: { add: (face: unknown) => faces.push(face) } } as unknown as Document;
+
+    installFonts(page, [acme]);
+
+    expect(faces).toEqual([
+      {
+        family: 'Acme Sans (acme.brand)',
+        source: 'url("http://qordia-theme.localhost/assets/acme%20sans.woff2")',
+        descriptors: { weight: '400 700', style: 'italic' },
+      },
+    ]);
+  });
+
+  it('adds none in a browser without script-made faces', () => {
+    vi.stubGlobal('FontFace', undefined);
+    const add = vi.fn();
+
+    installFonts({ fonts: { add } } as unknown as Document, [acme]);
+
+    expect(add).not.toHaveBeenCalled();
   });
 });

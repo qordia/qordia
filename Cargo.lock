@@ -4409,6 +4409,7 @@ dependencies = [
  "image",
  "notify-rust",
  "objc2-core-graphics",
+ "percent-encoding",
  "qordia-auth",
  "qordia-core",
  "qordia-fdc3",

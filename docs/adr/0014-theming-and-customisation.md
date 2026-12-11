@@ -34,8 +34,12 @@ images, fonts, sounds and text: any other file type, so any script or page, refu
 `package.json` with `bin` or an install script. npm runs a package's scripts when it installs it,
 so `qordia add theme` checks a package before installing it, and installs it with
 `--ignore-scripts`. Every path in a theme stays inside its folder. The runtime serves a theme's
-assets by a fixed
-content type with a content security policy that runs no script, so an SVG cannot run one either.
+assets on a scheme of its own, `qordia-theme`, and only the files its manifest names as assets, each
+with a fixed content type and a content security policy that runs no script, so an SVG cannot run
+one either. No window may go to that scheme. Only fonts are served to other origins, to any origin
+as a web font is, so a site a desk window visits can read them too. Pages of an https origin load
+them from WebView2's `http://qordia-theme.localhost`, a secure origin to it (tried on Windows 11
+with WebView2 158); that WebKit loads them from `qordia-theme://localhost` is not yet tried.
 
 Supported from the format: `$value`, `$type` (its own, else the token it refers to, else its
 group's, never guessed), `$description`, `$extensions`, `$deprecated`, groups with `$extends` and
@@ -117,16 +121,20 @@ and every window it builds after, the sign-in page's too, and not a frame for ea
 ### Apps get variables, and nothing else
 
 The preload gives an app's own pages one adopted stylesheet, `@layer qordia.theme { :root { … } }`,
-of the resolved variables, and `@font-face` rules for the theme's fonts under names of their own, so
-an app's own font faces never change. It sets each variable as a property, so no value can end the
-rule; `ThemeState.variables` holds them by the names `qordia-theme` gives them, so the preload
+of the resolved variables, and the theme's fonts as `FontFace`s under families of their own, the
+theme's family then the theme's id (`Acme Sans (acme.brand)`), so an app's own faces of that family
+never change. When the desk can serve the fonts, its tokens name each renamed family before the
+theme's own, matched ignoring case as CSS matches them, in `ThemeState.tokens` as in the variables,
+so where a face does not load, an installed font of the family still shows. It sets each variable as a property, and gives each
+face its address as a string, so no value can end the rule or add one; `ThemeState.variables` holds them by the names `qordia-theme` gives them, so the preload
 repeats none of its naming. It sets no other property, not even `color-scheme`, so an app
 that ignores the variables looks as it did, and an app's own rules for a `--q-*` variable win over
 the layer when they are in no layer. An adopted sheet comes after the page's own, so the layer it
 names would beat the page's layers; a page that keeps such rules in layers names `qordia.theme`
-first (`@layer qordia.theme, app;`). Values come with the preload when the window opens; then the page watches
-`theme.changed`, and asks `get_theme` once, as the look may have changed since the window opened,
-keeping an event over an older answer. An app with `theme.inject` `off` gets nothing injected.
+first (`@layer qordia.theme, app;`). Values come with the preload when the window opens; then the
+page watches `theme.changed`, and asks `get_theme` once, as the look may have changed since the
+window opened, keeping an event over an older answer. An app with `theme.inject` `off` gets nothing
+injected, so a font token it reads shows the theme's family only where that font is installed.
 
 WebView2 keeps `prefers-color-scheme` per profile, and a desk's webviews share one, so the last
 window's theme sets it for every page (tried on Windows 11 with WebView2 158). So every page, an

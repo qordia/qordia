@@ -9,7 +9,7 @@ use qordia_theme::{
     Backdrop, MemoryTheme, SystemLook, ThemeFiles, ThemeStack, default_theme, load,
 };
 use qordia_types::ErrorCode;
-use qordia_windows::{Frame, Scheme};
+use qordia_windows::{Frame, PageFont, Scheme};
 use serde_json::{Value, json};
 
 use crate::choosing::{desk_of, desk_with_modules, signed_in_with, start, started, window};
@@ -168,7 +168,7 @@ fn windows_draw_the_desks_frame_and_themed_pages_get_its_variables() {
     let opened = opened(&requests);
     let variables = |app: &str| {
         let spec = opened.iter().find(|spec| spec.app.as_str() == app);
-        spec.unwrap().variables.clone()
+        spec.unwrap().theme.clone().map(|theme| theme.variables)
     };
     assert_eq!(
         variables("blotter").unwrap()["--q-color-surface"],
@@ -238,6 +238,36 @@ fn module_windows_show_the_themes_backdrop_while_the_system_shows_one() {
     });
     desk.runtime.tick();
     assert_eq!(shown(&desk), none, "high contrast shows none");
+}
+
+#[test]
+fn themed_pages_load_the_themes_fonts_under_families_of_their_own() {
+    let font = json!({ "family": "Acme Sans", "src": "assets/acme.woff2", "weight": "400 700" });
+    let mut files = default_with(|manifest| manifest["assets"] = json!({ "fonts": [font] }));
+    files.insert("assets/acme.woff2", b"font".to_vec());
+    let package = load(&files).unwrap();
+    let stack = ThemeStack::new(default_theme().unwrap(), Some(package), None).unwrap();
+    let family = format!("Acme Sans ({})", stack.package().id());
+    let manifest =
+        fixture_with(|manifest| manifest["apps"][1]["theme"] = json!({ "inject": "off" }));
+    let mut desk = desk_with_modules(manifest, &[]);
+    let files = Some(ThemeFiles::new(files));
+    desk.runtime = desk.runtime.with_theme(stack.with_files(files));
+    desk.runtime.start();
+    let requests = desk.serve();
+    let opened = opened(&requests);
+    let theme = |app: &str| {
+        let spec = opened.iter().find(|spec| spec.app.as_str() == app);
+        spec.unwrap().theme.clone()
+    };
+    let font = PageFont {
+        family,
+        file: "assets/acme.woff2".to_owned(),
+        weight: "400 700".to_owned(),
+        italic: false,
+    };
+    assert_eq!(theme("blotter").unwrap().fonts, [font]);
+    assert_eq!(theme("chart"), None, "no fonts either");
 }
 
 /// Qordia's default theme with tray icons for a light and a dark taskbar.

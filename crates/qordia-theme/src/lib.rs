@@ -44,7 +44,7 @@ pub use qordia_core::Srgb8;
 pub use qordia_types::theme_v1::Backdrop;
 pub use resolve::{Layers, Resolved, resolve};
 pub use source::{Listed, MemoryTheme, SourceError, ThemeFile, ThemeFiles, ThemeSource};
-pub use stack::ThemeStack;
+pub use stack::{Face, ThemeStack};
 pub use stylesheet::stylesheet;
 pub use tree::TokenTree;
 

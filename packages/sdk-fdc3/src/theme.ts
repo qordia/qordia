@@ -1,11 +1,25 @@
 /**
  * The desk's theme on an app's own pages: each token as a CSS custom property on `:root`, in the
- * cascade layer `qordia.theme`, kept as the desk's look changes.
+ * cascade layer `qordia.theme`, kept as the desk's look changes, and the theme's fonts.
  */
-import type { Connection, ThemeState } from '@qordia/protocol';
+import type { Connection, FontStyle, ThemeState } from '@qordia/protocol';
 
 /** Each token's CSS value by its custom property, such as `--q-color-text`. */
 export type Variables = ThemeState['variables'];
+
+/** One of the theme's fonts: its family, the address of its file, and what it holds. */
+export interface Font {
+  family: string;
+  src: string;
+  weight: string;
+  style: FontStyle;
+}
+
+/** The desk's theme for a page, as the runtime gives it when the window opens. */
+export interface PageTheme {
+  variables: Variables;
+  fonts: Font[];
+}
 
 /**
  * Gives `document` the theme's `variables`, then keeps them current over `connection`: from each
@@ -68,4 +82,22 @@ function adoptRoot(document: Document): CSSStyleDeclaration | undefined {
   }
   document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
   return root.style;
+}
+
+/**
+ * Adds the theme's `fonts` to `document`'s, each loaded once the page uses it. Their families are
+ * the theme's renamed after it, as the variables name them, so they never join a page's own faces.
+ * A face takes the address as a string, so no font can add a rule to the page. A browser without
+ * script-made faces gets none.
+ */
+export function installFonts(document: Document, fonts: readonly Font[]): void {
+  if (typeof FontFace === 'undefined' || !('fonts' in document)) {
+    return;
+  }
+  for (const font of fonts) {
+    const source = `url(${JSON.stringify(font.src)})`;
+    document.fonts.add(
+      new FontFace(font.family, source, { weight: font.weight, style: font.style }),
+    );
+  }
 }

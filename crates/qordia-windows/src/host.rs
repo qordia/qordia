@@ -219,12 +219,33 @@ pub struct WindowSpec {
     pub focusable: bool,
     /// How it looks.
     pub style: Style,
-    /// The desk's theme for its pages, each token's CSS value by its custom property, or `None`
-    /// when its pages get none.
-    pub variables: Option<BTreeMap<String, String>>,
+    /// The desk's theme for its pages, or `None` when they get none.
+    pub theme: Option<PageTheme>,
     /// Whether it is built see-through where the system can draw a backdrop, for the frame's to
     /// show behind its page. Only a module's window may be.
     pub translucent: bool,
+}
+
+/// The desk's theme, as a window's pages get it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PageTheme {
+    /// Each token's CSS value by its custom property, such as `--q-color-text`.
+    pub variables: BTreeMap<String, String>,
+    /// The theme's fonts, which pages load from the host.
+    pub fonts: Vec<PageFont>,
+}
+
+/// One of the theme's fonts, as a page loads it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PageFont {
+    /// The family pages know it by.
+    pub family: String,
+    /// Its file in the theme, such as `assets/acme-sans.woff2`, which the host serves.
+    pub file: String,
+    /// The weights it holds, such as `400` or `400 700`.
+    pub weight: String,
+    /// Whether it is italic.
+    pub italic: bool,
 }
 
 /// How the title bars and borders of the desk's windows look, which follow the look it shows.

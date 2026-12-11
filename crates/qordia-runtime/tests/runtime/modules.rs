@@ -29,7 +29,7 @@ fn audit() -> Value {
 /// The module window that `requests` open.
 fn module_open(requests: &[Request]) -> Option<&WindowSpec> {
     requests.iter().find_map(|request| match request {
-        Request::Open(spec) if spec.kind == Kind::Module => Some(spec),
+        Request::Open(spec) if spec.kind == Kind::Module => Some(&**spec),
         _ => None,
     })
 }

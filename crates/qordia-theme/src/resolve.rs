@@ -97,6 +97,15 @@ impl Resolved {
         lines.collect()
     }
 
+    /// The same with each font family that `renamed` holds, by its name in lower case, after its
+    /// name there.
+    pub(crate) fn renamed(mut self, renamed: &BTreeMap<String, String>) -> Self {
+        for (_, value) in self.tokens.values_mut() {
+            value.rename(renamed);
+        }
+        self
+    }
+
     /// The same with every time 0, as when the system asks for less motion.
     pub(crate) fn still(mut self) -> Self {
         for (_, value) in self.tokens.values_mut() {
