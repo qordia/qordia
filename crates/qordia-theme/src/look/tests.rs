@@ -17,6 +17,26 @@ fn high_contrast_wins_else_the_choice_else_the_system() {
 }
 
 #[test]
+fn the_themes_backdrop_shows_while_the_system_shows_one_outside_high_contrast() {
+    let look = |transparency, high_contrast| SystemLook {
+        high_contrast,
+        transparency,
+        ..SystemLook::default()
+    };
+    assert_eq!(backdrop(Backdrop::Mica, &look(true, false)), Backdrop::Mica);
+    assert_eq!(
+        backdrop(Backdrop::Acrylic, &look(true, false)),
+        Backdrop::Acrylic
+    );
+    assert_eq!(
+        backdrop(Backdrop::Mica, &look(false, false)),
+        Backdrop::None
+    );
+    assert_eq!(backdrop(Backdrop::Mica, &look(true, true)), Backdrop::None);
+    assert_eq!(backdrop(Backdrop::None, &look(true, false)), Backdrop::None);
+}
+
+#[test]
 fn modes_are_named_as_resolvers_name_them() {
     let names = Mode::ALL.map(Mode::name);
     assert_eq!(names, ["light", "dark", "high-contrast"]);

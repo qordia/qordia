@@ -104,8 +104,9 @@ policy judges a theme's origin as a module's (`AllowedModuleRegistries`,
 ### Following the system
 
 The `SystemAppearance` port says what the system asks for: dark or light, high contrast, its
-accent colour, less motion and whether it allows transparency. On Windows the adapter reads WinRT's
-`UISettings` and `AccessibilitySettings`, which are safe to call. The runtime polls them on its
+accent colour, less motion and whether windows may show its backdrops. On Windows the adapter
+reads WinRT's `UISettings` and `AccessibilitySettings`, which are safe to call, and backdrops need
+Windows 11 22H2 with transparency effects on. The runtime polls them on its
 500 ms tick, as it polls the monitors: a read takes about 30 µs, and their change events would need
 callbacks on another thread to reach the runtime, for no faster change anyone sees. Tauri does not do this for us: it reports Light under any contrast theme, and it sets each
 webview's `prefers-color-scheme` from its window's theme. So the runtime sets each window's theme to
@@ -144,10 +145,13 @@ bundles that only name tokens never load it.
 
 Title bars take `chrome.titleBar.*` through the window's caption, text and border colours, which
 Windows 11 lets an app set; winsafe wraps that call safely, so `qordia-sys-windows` gains none.
-Elsewhere the title bar is light or dark. A theme may give module windows Mica or Acrylic on
-Windows 11, never app windows, whose pages would show through. The tray icon, the splash shown while the desk starts, the About
-box and the icon of system notifications come from the theme's assets; the desk's own
-`platform.icon` still wins over the theme's icons. A frameless window with a themed title bar
+Elsewhere the title bar is light or dark. A theme may put Mica or Acrylic behind module windows
+and their title bars, from Windows 11 22H2 while its transparency effects are on and outside high
+contrast. Those windows are built see-through, and their pages leave their background clear while
+`ThemeState.backdrop` names one. App windows never get one, as their pages would show through.
+The tray icon, the splash shown while the desk starts, the About box and the icon of system
+notifications come from the theme's assets; the desk's own `platform.icon` still wins over the
+theme's icons. A frameless window with a themed title bar
 needs a second webview in the window, which Tauri keeps behind its `unstable` feature, so custom
 title bars wait for E9's multi-webview work.
 

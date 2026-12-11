@@ -8,7 +8,7 @@
  */
 export type ThemeAccent = 'theme' | 'system';
 /**
- * What module windows show behind their pages and title bars. `none`, the default, colours title bars from `chrome.titleBar.*`. `mica` and `acrylic` are Windows 11's backdrops, on module windows only; elsewhere, and while Windows turns transparency off, they are `none`.
+ * What module windows show behind their pages and title bars. `none`, the default, colours title bars from `chrome.titleBar.*`. `mica` and `acrylic` are Windows 11's backdrops, on module windows only; elsewhere, while Windows turns transparency off, and in high contrast, they are `none`.
  *
  * This interface was referenced by `ThemeManifest`'s JSON-Schema
  * via the `definition` "Backdrop".

@@ -260,6 +260,7 @@ mod tests {
             focusable: true,
             style: Style::NORMAL,
             variables: None,
+            translucent: false,
         };
         host.open(spec.clone()).unwrap();
         host.close(&instance).unwrap();
@@ -270,7 +271,7 @@ mod tests {
         assert_eq!(host.frame(), Frame::default());
         let dark = Frame {
             scheme: Scheme::Dark,
-            colors: None,
+            ..Frame::default()
         };
         host.set_frame(dark);
         assert_eq!(host.frame(), dark);

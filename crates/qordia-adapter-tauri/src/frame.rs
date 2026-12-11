@@ -1,12 +1,13 @@
 //! The desk's frame on every window: its scheme as the app's theme, which the event loop gives
-//! every window and each webview takes from its window, and its colours on each title bar and
-//! border, where the system lets the desk choose them. Both are drawn on the event loop, so whoever
-//! sets the frame never waits for it.
+//! every window and each webview takes from its window; its colours on each title bar and
+//! border, where the system lets the desk choose them; and its backdrop behind module windows.
+//! All are drawn on the event loop, so whoever sets the frame never waits for it.
 
 use std::sync::Mutex;
 
 use qordia_core::lock;
-use qordia_windows::{Frame, FrameColors, Scheme};
+use qordia_types::theme_v1::Backdrop;
+use qordia_windows::{Frame, FrameColors, Kind, Scheme};
 use tauri::{AppHandle, Manager, Runtime, Theme, Window};
 
 /// The frame the desk's windows draw.
@@ -29,7 +30,7 @@ pub(crate) fn set_frame<R: Runtime>(app: &AppHandle<R>, frame: Frame) {
             Scheme::Dark => Some(Theme::Dark),
         });
         for window in handle.webview_windows().values() {
-            color(&window.as_ref().window(), frame.colors);
+            draw(&window.as_ref().window(), frame);
         }
     });
     if let Err(error) = drawn {
@@ -37,40 +38,58 @@ pub(crate) fn set_frame<R: Runtime>(app: &AppHandle<R>, frame: Frame) {
     }
 }
 
-/// Colours `window`, which the event loop has just built, as the desk's frame is.
+/// Draws `window`, which the event loop has just built, as the desk's frame is.
 pub(crate) fn window_ready<R: Runtime>(window: &Window<R>) {
-    let colors = lock(&window.state::<DeskFrame>().0).colors;
-    color(window, colors);
+    let frame = *lock(&window.state::<DeskFrame>().0);
+    draw(window, frame);
 }
 
-/// Colours `window`'s title bar and border, or gives them back to the system with `None`.
-/// Windows before 11 keep their own.
+/// Draws `frame` on `window`, and its backdrop if it is a module's window, whose title bar then
+/// shows the backdrop rather than the frame's colours.
+fn draw<R: Runtime>(window: &Window<R>, frame: Frame) {
+    let module = matches!(crate::page_of(window.label()), Some((Kind::Module, _)));
+    let backdrop = if module {
+        frame.backdrop
+    } else {
+        Backdrop::None
+    };
+    let colors = frame.colors.filter(|_| backdrop == Backdrop::None);
+    paint(window, colors, backdrop);
+}
+
+/// Colours `window`'s title bar and border, or gives them back to the system with `None`, and
+/// puts `backdrop` behind it. Windows before 11 keep their own colours, and those before 11 22H2
+/// show no backdrop.
 #[cfg(windows)]
-fn color<R: Runtime>(window: &Window<R>, colors: Option<FrameColors>) {
-    use winsafe::{COLORREF, co};
+fn paint<R: Runtime>(window: &Window<R>, colors: Option<FrameColors>, backdrop: Backdrop) {
+    use winsafe::{COLORREF, DwmAttr, co};
 
     let rgb = |color: qordia_core::Srgb8| COLORREF::from_rgb(color.red, color.green, color.blue);
     let system = COLORREF::from(co::CLR::NONE);
     let attributes = [
-        colors.map_or(system, |colors| rgb(colors.background)),
-        colors.map_or(system, |colors| rgb(colors.text)),
-        colors.map_or(system, |colors| rgb(colors.border)),
+        DwmAttr::CaptionColor(colors.map_or(system, |c| rgb(c.background))),
+        DwmAttr::TextColor(colors.map_or(system, |c| rgb(c.text))),
+        DwmAttr::BorderColor(colors.map_or(system, |c| rgb(c.border))),
+        DwmAttr::SystemBackdropType(match backdrop {
+            Backdrop::None => co::DWMSBT::NONE,
+            Backdrop::Mica => co::DWMSBT::MAINWINDOW,
+            Backdrop::Acrylic => co::DWMSBT::TRANSIENTWINDOW,
+        }),
     ];
-    let colored = window
+    let painted = window
         .hwnd()
         .and_then(|ours| crate::host::system_handle(ours.0));
-    let colored = colored.map_err(|error| error.to_string()).and_then(|hwnd| {
+    let painted = painted.map_err(|error| error.to_string()).and_then(|hwnd| {
         let Some(hwnd) = hwnd else { return Ok(()) };
-        let [caption, text, border] = attributes;
-        hwnd.DwmSetWindowAttribute(winsafe::DwmAttr::CaptionColor(caption))
-            .and_then(|()| hwnd.DwmSetWindowAttribute(winsafe::DwmAttr::TextColor(text)))
-            .and_then(|()| hwnd.DwmSetWindowAttribute(winsafe::DwmAttr::BorderColor(border)))
-            .map_err(|error| error.to_string())
+        let set = attributes
+            .into_iter()
+            .try_for_each(|attribute| hwnd.DwmSetWindowAttribute(attribute));
+        set.map_err(|error| error.to_string())
     });
-    if let Err(error) = colored {
-        tracing::debug!(label = window.label(), %error, "the system colours the title bar");
+    if let Err(error) = painted {
+        tracing::debug!(label = window.label(), %error, "the system draws the title bar");
     }
 }
 
 #[cfg(not(windows))]
-const fn color<R: Runtime>(_: &Window<R>, _: Option<FrameColors>) {}
+const fn paint<R: Runtime>(_: &Window<R>, _: Option<FrameColors>, _: Backdrop) {}

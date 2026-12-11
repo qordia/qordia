@@ -106,6 +106,7 @@ mod tests {
             focusable: true,
             style: Style::NORMAL,
             variables: None,
+            translucent: false,
         }
     }
 

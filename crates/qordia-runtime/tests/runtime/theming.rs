@@ -5,18 +5,19 @@ use qordia_auth::SecretStore;
 use qordia_core::{InstanceId, Srgb8};
 use qordia_manifest::Manifest;
 use qordia_permissions::Command;
-use qordia_theme::SystemLook;
+use qordia_theme::{Backdrop, SystemLook, ThemeStack, default_theme, load};
 use qordia_types::ErrorCode;
 use qordia_windows::{Frame, Scheme};
 use serde_json::{Value, json};
 
-use crate::choosing::{desk_with_modules, signed_in_with, start, started, window};
+use crate::choosing::{desk_of, desk_with_modules, signed_in_with, start, started, window};
 use crate::layouts::opened;
 use crate::settings::toasts;
 use crate::support::{
     Answered, Desk, ISSUER, desk_for, fixture_with, open_asked, session_entry, sign_in, sign_out,
     signed_in_on,
 };
+use crate::themes::default_with;
 
 pub(crate) fn theme(desk: &Desk, from: &InstanceId) -> Value {
     desk.call(from, Command::GetTheme, &json!({})).ok()
@@ -173,6 +174,8 @@ fn windows_draw_the_desks_frame_and_themed_pages_get_its_variables() {
     );
     assert_eq!(variables("chart"), None, "its pages take none of the theme");
     assert!(variables("acme.toasts").is_some());
+    let opaque = opened.iter().all(|spec| !spec.translucent);
+    assert!(opaque, "the default theme has no backdrop");
     let title_bar = |desk: &Desk| {
         let frame = desk.host.frame();
         (frame.scheme, frame.colors.map(|colors| colors.background))
@@ -192,4 +195,45 @@ fn windows_draw_the_desks_frame_and_themed_pages_get_its_variables() {
     });
     desk.runtime.tick();
     assert_eq!(desk.host.frame(), Frame::default(), "the system draws it");
+}
+
+/// Qordia's default theme with `backdrop` behind module windows.
+fn with_backdrop(backdrop: &str) -> ThemeStack {
+    let files = default_with(|manifest| manifest["chrome"] = json!({ "backdrop": backdrop }));
+    let package = load(&files).unwrap();
+    ThemeStack::new(default_theme().unwrap(), Some(package), None).unwrap()
+}
+
+#[test]
+fn module_windows_show_the_themes_backdrop_while_the_system_shows_one() {
+    let mut desk = desk_of(&[toasts()]);
+    desk.runtime = desk.runtime.with_theme(with_backdrop("mica"));
+    desk.look.set(SystemLook {
+        transparency: true,
+        ..SystemLook::default()
+    });
+    desk.runtime.start();
+    let requests = desk.serve();
+    let opened = opened(&requests);
+    let spec = |app: &str| opened.iter().find(|spec| spec.app.as_str() == app).unwrap();
+    assert!(spec("acme.toasts").translucent);
+    assert!(!spec("blotter").translucent, "apps paint their own pages");
+    let blotter = spec("blotter").instance.clone();
+    let shown = |desk: &Desk| {
+        let told = theme(desk, &blotter)["backdrop"].clone();
+        (desk.host.frame().backdrop, told)
+    };
+    assert_eq!(shown(&desk), (Backdrop::Mica, json!("mica")));
+
+    desk.look.set(SystemLook::default());
+    desk.runtime.tick();
+    let none = (Backdrop::None, json!("none"));
+    assert_eq!(shown(&desk), none, "the system shows none");
+    desk.look.set(SystemLook {
+        transparency: true,
+        high_contrast: true,
+        ..SystemLook::default()
+    });
+    desk.runtime.tick();
+    assert_eq!(shown(&desk), none, "high contrast shows none");
 }

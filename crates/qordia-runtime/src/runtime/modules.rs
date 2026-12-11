@@ -45,7 +45,8 @@ impl Runtime {
             .module_windows()
             .registry
             .reserve(app, &*self.ports.ids)?;
-        let window = spec(loaded, instance.clone(), self.page_variables());
+        let variables = self.page_variables();
+        let window = spec(loaded, instance.clone(), variables, self.translucent());
         let asked = self.ports.host.open(window);
         if asked.is_err() {
             // A refused request gets no report from the host, so free the slot here.
@@ -276,6 +277,7 @@ fn spec(
     loaded: &Loaded,
     instance: InstanceId,
     variables: Option<BTreeMap<String, String>>,
+    translucent: bool,
 ) -> WindowSpec {
     let module = &loaded.module;
     let window = module.window;
@@ -294,6 +296,7 @@ fn spec(
         focusable: window.is_none_or(|window| window.focusable),
         style: window.map_or(Style::NORMAL, |window| window.style),
         variables,
+        translucent,
     }
 }
 

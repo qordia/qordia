@@ -127,6 +127,8 @@ windows-sys = { version = "0.61", features = [
     "Win32_System_SystemServices",
     "Win32_UI_Shell",
 ] }
+# Which build of Windows runs the desk, as window-vibrancy reads it.
+windows-version = "0.1"
 # OTLP's protobuf messages, which the runtime sends itself (ADR 0013).
 opentelemetry-proto = { version = "0.33", default-features = false, features = ["gen-tonic-messages", "logs", "metrics", "trace"] }
 prost = "0.14"

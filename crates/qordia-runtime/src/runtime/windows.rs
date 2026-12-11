@@ -84,6 +84,8 @@ impl Runtime {
             } else {
                 None
             },
+            // Apps paint their own pages, as they do anywhere else.
+            translucent: false,
         };
         let asked = self.user().and_then(|user| {
             if self.is_layout_due() {

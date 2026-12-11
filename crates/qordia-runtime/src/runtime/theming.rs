@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use qordia_core::{AppId, AppKey, CoreError, lock};
 use qordia_manifest::ModeChoice;
 use qordia_modules::{DESK_ID, setting_id};
-use qordia_theme::{Mode, Resolved, SystemLook, ThemeStack, resolve};
+use qordia_theme::{Backdrop, Mode, Resolved, SystemLook, ThemeStack, resolve};
 use qordia_types::theme_changed_v1::{
     ThemeChanged, ThemeChangedType, ThemeInfo, ThemeMode, ThemeState,
 };
@@ -59,11 +59,13 @@ impl Runtime {
         let resolved = resolve(&theme.layers(), mode, &look);
         let resolved = resolved.map_err(|error| RuntimeError::Theme(error.to_string()))?;
         let package = theme.package();
+        let backdrop = qordia_theme::backdrop(package.backdrop(), &look);
         let state = ThemeState {
             mode: wire_mode(mode),
             choice,
             locked: self.mode_locked(),
             reduced_motion: look.reduced_motion,
+            backdrop,
             tokens: tokens(&resolved)?,
             variables: resolved.variables(),
             theme: ThemeInfo {
@@ -72,7 +74,7 @@ impl Runtime {
                 product_name: package.product_name().unwrap_or(PRODUCT).to_owned(),
             },
         };
-        Ok((state, frame_of(mode, &resolved)))
+        Ok((state, frame_of(mode, &resolved, backdrop)))
     }
 
     /// `set_theme_mode`, with `args`: the signed-in user's mode, on their other computers too.
@@ -125,11 +127,18 @@ impl Runtime {
                 dark = look.dark,
                 high_contrast = look.high_contrast,
                 reduced_motion = look.reduced_motion,
+                transparency = look.transparency,
                 "the system's look changed"
             );
             appearance.look = look;
         }
         self.theme_changed();
+    }
+
+    /// Whether module windows are built see-through, for the theme's backdrop to show behind them.
+    pub(super) fn translucent(&self) -> bool {
+        let theme = self.theme.as_ref();
+        theme.is_some_and(|theme| theme.package().backdrop() != Backdrop::None)
     }
 
     /// The desk's theme for the pages of a new window.
@@ -207,9 +216,9 @@ const fn wire_mode(mode: Mode) -> ThemeMode {
     }
 }
 
-/// The frame of the desk's windows in `mode`, coloured as `resolved`'s `chrome.titleBar.*`, but
-/// the system's under high contrast.
-fn frame_of(mode: Mode, resolved: &Resolved) -> Frame {
+/// The frame of the desk's windows in `mode`, coloured as `resolved`'s `chrome.titleBar.*`, with
+/// `backdrop` behind module windows, but the system's under high contrast.
+fn frame_of(mode: Mode, resolved: &Resolved, backdrop: Backdrop) -> Frame {
     let scheme = match mode {
         Mode::Light => Scheme::Light,
         Mode::Dark => Scheme::Dark,
@@ -218,6 +227,7 @@ fn frame_of(mode: Mode, resolved: &Resolved) -> Frame {
     Frame {
         scheme,
         colors: title_bar(resolved),
+        backdrop,
     }
 }
 

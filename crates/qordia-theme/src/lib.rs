@@ -38,7 +38,7 @@ pub use check::{Report, check, validate};
 pub use css::{property as css_property, variable as css_variable};
 pub use error::ThemeError;
 pub use files::{check_files, check_package_json, is_data};
-pub use look::{Mode, ModeChoice, SystemAppearance, SystemLook, mode};
+pub use look::{Mode, ModeChoice, SystemAppearance, SystemLook, backdrop, mode};
 pub use package::{MANIFEST_FILE, ThemePackage, load};
 pub use qordia_core::Srgb8;
 pub use qordia_types::theme_v1::Backdrop;

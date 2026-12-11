@@ -170,7 +170,7 @@ fn package(
             .chrome
             .as_ref()
             .and_then(|c| c.backdrop)
-            .unwrap_or(Backdrop::None),
+            .unwrap_or_default(),
         assets,
         modes,
     })

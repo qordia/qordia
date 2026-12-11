@@ -21,7 +21,8 @@ impl SystemAppearance for SystemLookReader {
 }
 
 /// What Windows asks for: a dark mode where its text is light, its accent and the shades of it
-/// the desk may choose from, the accent first, then darker ones, then lighter ones.
+/// the desk may choose from, the accent first, then darker ones, then lighter ones; and whether
+/// its windows may show a backdrop.
 #[cfg(windows)]
 fn windows_look() -> windows::core::Result<SystemLook> {
     use qordia_theme::Srgb8;
@@ -53,9 +54,18 @@ fn windows_look() -> windows::core::Result<SystemLook> {
         high_contrast: or_default("high contrast", contrast),
         accent: or_default("accent", SHADES.into_iter().map(rgb).collect()),
         reduced_motion: or_default("animations", ui.AnimationsEnabled().map(|on| !on)),
-        // Nothing uses it before the windows' own backdrop does.
-        transparency: false,
+        transparency: draws_backdrops()
+            && or_default("transparency effects", ui.AdvancedEffectsEnabled()),
     })
+}
+
+/// Whether the system can draw a backdrop behind a window at all: from Windows 11 22H2, build
+/// 22621. Elsewhere a see-through window would show the desktop through its page.
+pub(crate) fn draws_backdrops() -> bool {
+    #[cfg(windows)]
+    return windows_version::OsVersion::current().build >= 22_621;
+    #[cfg(not(windows))]
+    false
 }
 
 /// What Windows answers of `what`, else as if it has no such setting.

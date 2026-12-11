@@ -304,6 +304,7 @@ fn build<R: Runtime>(
         .min_inner_size(min_width, min_height)
         .resizable(spec.resizable)
         .decorations(spec.style.frame)
+        .transparent(spec.translucent && crate::appearance::draws_backdrops())
         .always_on_top(spec.style.always_on_top)
         .skip_taskbar(!spec.style.taskbar)
         .focusable(spec.focusable)

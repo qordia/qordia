@@ -3,6 +3,7 @@
 pub use qordia_types::manifest_v1::ModeChoice;
 
 use qordia_core::Srgb8;
+use qordia_types::theme_v1::Backdrop;
 
 /// The mode the desk shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -51,7 +52,7 @@ pub struct SystemLook {
     pub accent: Vec<Srgb8>,
     /// Less motion.
     pub reduced_motion: bool,
-    /// Whether windows may be translucent.
+    /// Whether windows may show the system's translucent backdrops.
     pub transparency: bool,
 }
 
@@ -63,6 +64,17 @@ pub const fn mode(choice: ModeChoice, look: &SystemLook) -> Mode {
         (true, _, _) => Mode::HighContrast,
         (false, ModeChoice::Light, _) | (false, ModeChoice::System, false) => Mode::Light,
         (false, ModeChoice::Dark, _) | (false, ModeChoice::System, true) => Mode::Dark,
+    }
+}
+
+/// What module windows show behind their pages: the theme's `chosen` backdrop, unless the
+/// system shows none or asks for high contrast.
+#[must_use]
+pub const fn backdrop(chosen: Backdrop, look: &SystemLook) -> Backdrop {
+    if look.transparency && !look.high_contrast {
+        chosen
+    } else {
+        Backdrop::None
     }
 }
 

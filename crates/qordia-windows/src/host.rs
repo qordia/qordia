@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 
 use qordia_core::{AppId, AppKey, InstanceId, Srgb8};
+use qordia_types::theme_v1::Backdrop;
 use url::Url;
 
 use crate::edge::Strip;
@@ -98,8 +99,8 @@ pub trait WindowHost: Send + Sync {
     fn raise_sign_in(&self);
 
     /// Draws the title bar and border of every window of the desk, and of every window it opens
-    /// from now on, as `frame`. On some systems its scheme also tells their pages which colour
-    /// scheme to prefer.
+    /// from now on, as `frame`, and its backdrop behind module windows. On some systems its
+    /// scheme also tells their pages which colour scheme to prefer.
     fn set_frame(&self, frame: Frame);
 
     /// Ends the desk.
@@ -218,6 +219,9 @@ pub struct WindowSpec {
     /// The desk's theme for its pages, each token's CSS value by its custom property, or `None`
     /// when its pages get none.
     pub variables: Option<BTreeMap<String, String>>,
+    /// Whether it is built see-through where the system can draw a backdrop, for the frame's to
+    /// show behind its page. Only a module's window may be.
+    pub translucent: bool,
 }
 
 /// How the title bars and borders of the desk's windows look, which follow the look it shows.
@@ -226,8 +230,10 @@ pub struct Frame {
     /// The colour scheme they are drawn in.
     pub scheme: Scheme,
     /// Their colours, where the system lets the desk choose them; `None` leaves them to it, as
-    /// under high contrast.
+    /// under high contrast. A module window's title bar shows its backdrop instead, if any.
     pub colors: Option<FrameColors>,
+    /// What module windows show behind their pages and title bars.
+    pub backdrop: Backdrop,
 }
 
 /// The colour scheme of the desk's windows.

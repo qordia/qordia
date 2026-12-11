@@ -37,6 +37,7 @@ qordia-sys-windows = { workspace = true }
 # WinRT's UI and accessibility settings, which tell the desk how Windows asks apps to look.
 windows = { workspace = true, features = ["Foundation", "UI_ViewManagement"] }
 winsafe = { workspace = true }
+windows-version = { workspace = true }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2-core-graphics = { workspace = true }
