@@ -16,7 +16,8 @@ use crate::support::{Answered, Desk, app, desk, desk_for, sign_in, sign_out, sig
 const SAVED: Duration = Duration::from_millis(500);
 pub(crate) const CHANNEL: &str = "fdc3.channel.1";
 
-fn opened(requests: &[Request]) -> Vec<&WindowSpec> {
+/// The windows `requests` open, in order.
+pub(crate) fn opened(requests: &[Request]) -> Vec<&WindowSpec> {
     let specs = requests.iter().filter_map(|request| match request {
         Request::Open(spec) => Some(spec),
         _ => None,

@@ -7,9 +7,12 @@ use qordia_manifest::Manifest;
 use qordia_permissions::Command;
 use qordia_theme::SystemLook;
 use qordia_types::ErrorCode;
+use qordia_windows::Frame;
 use serde_json::{Value, json};
 
 use crate::choosing::{desk_with_modules, signed_in_with, start, started, window};
+use crate::layouts::opened;
+use crate::settings::toasts;
 use crate::support::{
     Answered, Desk, ISSUER, desk_for, fixture_with, open_asked, session_entry, sign_in, sign_out,
     signed_in_on,
@@ -150,4 +153,38 @@ fn a_desk_that_starts_signed_in_shows_the_users_mode_and_hears_them_change_it() 
     pick(&next, &window, "system").ok();
     let modes: Vec<Value> = told(&next).into_iter().map(|(mode, _)| mode).collect();
     assert_eq!(modes, ["light"], "back to the system's light");
+}
+
+#[test]
+fn windows_draw_the_desks_frame_and_themed_pages_get_its_variables() {
+    let manifest =
+        fixture_with(|manifest| manifest["apps"][1]["theme"] = json!({ "inject": "off" }));
+    let desk = desk_with_modules(manifest, &[toasts()]);
+    desk.runtime.start();
+    let requests = desk.serve();
+    let opened = opened(&requests);
+    let variables = |app: &str| {
+        let spec = opened.iter().find(|spec| spec.app.as_str() == app);
+        spec.unwrap().variables.clone()
+    };
+    assert_eq!(
+        variables("blotter").unwrap()["--q-color-surface"],
+        "#ffffff"
+    );
+    assert_eq!(variables("chart"), None, "its pages take none of the theme");
+    assert!(variables("acme.toasts").is_some());
+    assert_eq!(desk.host.frame(), Frame::Light);
+
+    desk.look.set(SystemLook {
+        dark: true,
+        ..SystemLook::default()
+    });
+    desk.runtime.tick();
+    assert_eq!(desk.host.frame(), Frame::Dark);
+    desk.look.set(SystemLook {
+        high_contrast: true,
+        ..SystemLook::default()
+    });
+    desk.runtime.tick();
+    assert_eq!(desk.host.frame(), Frame::System, "the system draws it");
 }

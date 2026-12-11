@@ -1,5 +1,7 @@
 //! The `WindowHost` port and what flows across it.
 
+use std::collections::BTreeMap;
+
 use qordia_core::{AppId, AppKey, InstanceId};
 use url::Url;
 
@@ -94,6 +96,11 @@ pub trait WindowHost: Send + Sync {
 
     /// Brings the sign-in page to the front as it is, so a sign-in under way goes on, or opens it.
     fn raise_sign_in(&self);
+
+    /// Draws the title bar and border of every window of the desk, and of every window it opens
+    /// from now on, as `frame`. On some systems it also tells their pages which colour scheme to
+    /// prefer.
+    fn set_frame(&self, frame: Frame);
 
     /// Ends the desk.
     fn quit(&self);
@@ -208,6 +215,21 @@ pub struct WindowSpec {
     pub focusable: bool,
     /// How it looks.
     pub style: Style,
+    /// The desk's theme for its pages, each token's CSS value by its custom property, or `None`
+    /// when its pages get none.
+    pub variables: Option<BTreeMap<String, String>>,
+}
+
+/// How a window's title bar and border look, which follow the mode the desk shows.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Frame {
+    /// As the system draws it, as under high contrast.
+    #[default]
+    System,
+    /// Light.
+    Light,
+    /// Dark.
+    Dark,
 }
 
 /// Whose a window is.

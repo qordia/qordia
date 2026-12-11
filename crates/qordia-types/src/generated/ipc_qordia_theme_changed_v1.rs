@@ -136,6 +136,8 @@ pub struct ThemeState {
     pub reduced_motion: bool,
     pub theme: ThemeInfo,
     pub tokens: super::theme_tokens_v1::ThemeTokens,
+    ///The same tokens as the CSS custom properties the desk sets on the pages it themes, by name as a script sets one (`style.setProperty`), unescaped, such as `{"--q-color-text": "#1b1f24"}`.
+    pub variables: ::std::collections::BTreeMap<::std::string::String, ::std::string::String>,
 }
 /// Error types.
 pub mod error {

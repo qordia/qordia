@@ -110,16 +110,23 @@ accent colour, less motion and whether it allows transparency. On Windows the ad
 500 ms tick, as it polls the monitors: a read takes about 30 µs, and their change events would need
 callbacks on another thread to reach the runtime, for no faster change anyone sees. Tauri does not do this for us: it reports Light under any contrast theme, and it sets each
 webview's `prefers-color-scheme` from its window's theme. So the runtime sets each window's theme to
-the mode it shows, which also tells each page, then publishes `theme.changed`.
+the mode it shows, which also tells each page, then publishes `theme.changed`. The frame is one for
+the whole desk, so the window port has `set_frame`, which the host applies to every window it has
+and every window it builds after, the sign-in page's too, and not a frame for each window.
 
 ### Apps get variables, and nothing else
 
 The preload gives an app's own pages one adopted stylesheet, `@layer qordia.theme { :root { … } }`,
 of the resolved variables, and `@font-face` rules for the theme's fonts under names of their own, so
-an app's own font faces never change. It sets no other property, not even `color-scheme`, so an app
+an app's own font faces never change. It sets each variable as a property, so no value can end the
+rule; `ThemeState.variables` holds them by the names `qordia-theme` gives them, so the preload
+repeats none of its naming. It sets no other property, not even `color-scheme`, so an app
 that ignores the variables looks as it did, and an app's own rules for a `--q-*` variable win over
-the layer. Values come with the preload when the window opens, and `theme.changed` keeps them
-current. An app with `theme.inject` `off` gets nothing injected.
+the layer when they are in no layer. An adopted sheet comes after the page's own, so the layer it
+names would beat the page's layers; a page that keeps such rules in layers names `qordia.theme`
+first (`@layer qordia.theme, app;`). Values come with the preload when the window opens; then the page watches
+`theme.changed`, and asks `get_theme` once, as the look may have changed since the window opened,
+keeping an event over an older answer. An app with `theme.inject` `off` gets nothing injected.
 
 WebView2 keeps `prefers-color-scheme` per profile, and a desk's webviews share one, so the last
 window's theme sets it for every page (tried on Windows 11 with WebView2 158). So every page, an

@@ -1,6 +1,8 @@
 //! The desk's look: its theme, resolved for the mode it shows, which the system's look and the
 //! user's choice of mode change, and telling every page when it does.
 
+use std::collections::BTreeMap;
+
 use qordia_core::{AppId, AppKey, CoreError, lock};
 use qordia_manifest::ModeChoice;
 use qordia_modules::{DESK_ID, setting_id};
@@ -9,6 +11,7 @@ use qordia_types::theme_changed_v1::{
     ThemeChanged, ThemeChangedType, ThemeInfo, ThemeMode, ThemeState,
 };
 use qordia_types::theme_tokens_v1::ThemeTokens;
+use qordia_windows::Frame;
 use qordia_workspace::{SettingKey, UserKey};
 use serde::Deserialize;
 use serde_json::Value;
@@ -62,6 +65,7 @@ impl Runtime {
             locked: self.mode_locked(),
             reduced_motion: look.reduced_motion,
             tokens: tokens(&resolved)?,
+            variables: resolved.variables(),
             theme: ThemeInfo {
                 id: package.id().to_owned(),
                 name: package.name().to_owned(),
@@ -92,15 +96,19 @@ impl Runtime {
         Ok(())
     }
 
-    /// Reads what the system asks for as the desk starts, so its first pages get the look it
-    /// shows. From then on, pages hear of the look when it changes.
+    /// Reads what the system asks for as the desk starts, so its first windows and pages get the
+    /// look it shows. From then on, pages hear of the look when it changes.
     pub(super) fn start_theme(&self) {
+        // A tick may look at the system meanwhile; its look comes after this one.
+        let _turn = lock(&self.telling);
         let look = self.ports.appearance.look();
         lock(&self.appearance).look = look;
         let state = self.theme_state();
         let state =
             state.inspect_err(|error| tracing::warn!(%error, "cannot resolve the desk's theme"));
-        lock(&self.appearance).shown = state.ok();
+        let shown = state.ok();
+        self.ports.host.set_frame(frame_of(shown.as_ref()));
+        lock(&self.appearance).shown = shown;
     }
 
     /// Looks at what the system asks for, and tells every page if the desk's look changes. Runs
@@ -123,7 +131,17 @@ impl Runtime {
         self.theme_changed();
     }
 
-    /// Tells every page the desk's look, if it is not what they last heard.
+    /// The desk's theme for the pages of a new window.
+    pub(super) fn page_variables(&self) -> Option<BTreeMap<String, String>> {
+        let appearance = lock(&self.appearance);
+        appearance
+            .shown
+            .as_ref()
+            .map(|state| state.variables.clone())
+    }
+
+    /// Tells every page the desk's look, if it is not what they last heard, and draws every
+    /// window's frame in its mode.
     pub(super) fn theme_changed(&self) {
         // Each event reads the look in its turn, so the last one has the look that stays.
         let _turn = lock(&self.telling);
@@ -138,11 +156,13 @@ impl Runtime {
             }
             appearance.shown = Some(state.clone());
         }
+        let frame = frame_of(Some(&state));
         let event = Event::ThemeChanged(Box::new(ThemeChanged {
             type_: ThemeChangedType::ThemeChanged,
             theme: state,
         }));
         self.announce(&event, &self.audience(|_| true));
+        self.ports.host.set_frame(frame);
     }
 
     /// Whether machine policy locks the user's mode.
@@ -184,6 +204,16 @@ const fn wire_mode(mode: Mode) -> ThemeMode {
         Mode::Light => ThemeMode::Light,
         Mode::Dark => ThemeMode::Dark,
         Mode::HighContrast => ThemeMode::HighContrast,
+    }
+}
+
+/// The frame of the desk's windows when it shows `shown`: the system's under high contrast, or
+/// before the desk has a look.
+fn frame_of(shown: Option<&ThemeState>) -> Frame {
+    match shown.map(|state| state.mode) {
+        Some(ThemeMode::Light) => Frame::Light,
+        Some(ThemeMode::Dark) => Frame::Dark,
+        Some(ThemeMode::HighContrast) | None => Frame::System,
     }
 }
 

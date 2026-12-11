@@ -79,6 +79,11 @@ impl Runtime {
             resizable: app.resizable,
             focusable: true,
             style: Style::NORMAL,
+            variables: if app.themed {
+                self.page_variables()
+            } else {
+                None
+            },
         };
         let asked = self.user().and_then(|user| {
             if self.is_layout_due() {

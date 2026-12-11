@@ -74,14 +74,25 @@ impl Resolved {
         css.collect()
     }
 
+    /// Each token's CSS value by its custom property, such as `--q-color-text`, as the desk sets
+    /// them on its pages: by [`css::property`], unescaped.
+    #[must_use]
+    pub fn variables(&self) -> BTreeMap<String, String> {
+        let named = self
+            .tokens
+            .iter()
+            .map(|(path, (_, value))| (css::property(path), value.css()));
+        named.collect()
+    }
+
     /// Each token as a CSS custom property, one declaration a line, such as
     /// `--q-color-text: #1b1f24;`.
     #[must_use]
     pub fn declarations(&self) -> String {
-        let lines = self
-            .tokens
+        let variables = self.variables();
+        let lines = variables
             .iter()
-            .map(|(path, (_, value))| format!("{}: {};\n", css::variable(path), value.css()));
+            .map(|(name, value)| format!("{}: {value};\n", css::escaped(name)));
         lines.collect()
     }
 

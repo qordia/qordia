@@ -4,11 +4,12 @@ use std::sync::{Arc, Mutex};
 
 use qordia_core::{InstanceId, lock};
 use qordia_windows::{
-    Area, Corner, HostError, Kind, Monitor, Position, Size, Spot, Strip, WindowHost, WindowSpec,
+    Area, Corner, Frame, HostError, Kind, Monitor, Position, Size, Spot, Strip, WindowHost,
+    WindowSpec,
 };
 use tauri::{
     AppHandle, LogicalPosition, LogicalSize, Manager, PhysicalPosition, PhysicalSize, Runtime,
-    WebviewUrl, WebviewWindow, WebviewWindowBuilder,
+    Theme, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
 };
 
 use crate::edges;
@@ -175,6 +176,16 @@ impl<R: Runtime> WindowHost for TauriWindowHost<R> {
 
     fn raise_sign_in(&self) {
         raise(&self.app);
+    }
+
+    fn set_frame(&self, frame: Frame) {
+        // The event loop draws every window with the app's theme, those it builds later too, and
+        // each webview takes its window's.
+        self.app.set_theme(match frame {
+            Frame::System => None,
+            Frame::Light => Some(Theme::Light),
+            Frame::Dark => Some(Theme::Dark),
+        });
     }
 
     fn quit(&self) {

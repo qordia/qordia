@@ -53,18 +53,20 @@ fn served_here(url: &Url) -> bool {
 }
 
 /// The preload for the window of `spec`. It runs before the page's own scripts, on every page
-/// the window loads, but installs `window.fdc3` only on the app's own origin: not on a sign-in
-/// page or a site the app links to. It finds the window's app instance as `QORDIA_IDENTITY` in
-/// the function around it, so it leaves no globals behind but `window.fdc3` and the page's
-/// connection, `window.__QORDIA__`.
+/// the window loads, but installs `window.fdc3`, and the desk's theme, only on the app's own
+/// origin: not on a sign-in page or a site the app links to. It finds the window's app instance
+/// as `QORDIA_IDENTITY` in the function around it, and the theme's custom properties as
+/// `QORDIA_VARIABLES`, null when its pages get none, so it leaves no globals behind but
+/// `window.fdc3` and the page's connection, `window.__QORDIA__`.
 pub(crate) fn preload(spec: &WindowSpec) -> String {
     let origin = serde_json::Value::String(origin(spec));
     let identity = serde_json::json!({
         "appId": spec.app.as_str(),
         "instanceId": spec.instance.to_string(),
     });
+    let variables = serde_json::json!(spec.variables);
     format!(
-        "(function () {{\n\"use strict\";\nif (location.origin !== {origin}) return;\nconst QORDIA_IDENTITY = {identity};\n{PRELOAD}\n}})();\n"
+        "(function () {{\n\"use strict\";\nif (location.origin !== {origin}) return;\nconst QORDIA_IDENTITY = {identity};\nconst QORDIA_VARIABLES = {variables};\n{PRELOAD}\n}})();\n"
     )
 }
 
@@ -103,6 +105,7 @@ mod tests {
             resizable: true,
             focusable: true,
             style: Style::NORMAL,
+            variables: None,
         }
     }
 
@@ -134,8 +137,21 @@ mod tests {
         assert!(script.starts_with("(function () {"), "{}", &script[..40]);
         assert!(script.contains(r#"if (location.origin !== "https://a.example:8443") return;"#));
         assert!(script.contains(&identity));
+        assert!(script.contains("const QORDIA_VARIABLES = null;"));
         assert!(script.contains(PRELOAD.trim_end()));
         assert!(script.ends_with("})();\n"));
+    }
+
+    #[test]
+    fn the_preload_holds_the_themes_custom_properties() {
+        let mut spec = spec(Content::Bundle {
+            path: "/".to_owned(),
+        });
+        let quoted = r#"u"x"</script>"#.to_owned();
+        spec.variables = Some([("--q-color-text".to_owned(), quoted)].into());
+        let script = preload(&spec);
+        let embedded = r#"const QORDIA_VARIABLES = {"--q-color-text":"u\"x\"</script>"};"#;
+        assert!(script.contains(embedded), "{script}");
     }
 
     #[test]

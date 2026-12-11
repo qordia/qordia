@@ -2,6 +2,8 @@
 import { connection } from '@qordia/protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { stubLayeredSheets } from './sheet.fixture';
+
 /** Every command the page called. */
 let commands: string[] = [];
 
@@ -9,6 +11,7 @@ beforeEach(() => {
   commands = [];
   vi.resetModules();
   vi.stubGlobal('QORDIA_IDENTITY', { appId: 'chart', instanceId: 'c1' });
+  vi.stubGlobal('QORDIA_VARIABLES', null);
   vi.stubGlobal('__TAURI_INTERNALS__', {
     transformCallback: () => 1,
     invoke: (command: string) => {
@@ -21,6 +24,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  document.adoptedStyleSheets = [];
 });
 
 describe('the preload', () => {
@@ -44,5 +48,19 @@ describe('the preload', () => {
     await vi.waitFor(() => {
       expect(commands).toContain('plugin:qordia|fdc3_connect');
     });
+    expect(commands).not.toContain('plugin:qordia|get_theme');
+  });
+
+  it('gives a themed page the desk theme, and keeps it current', async () => {
+    vi.stubGlobal('QORDIA_VARIABLES', { '--q-color-text': '#111' });
+    const sheets = stubLayeredSheets();
+
+    await import('./preload');
+
+    expect(sheets[0]?.root.style.getPropertyValue('--q-color-text')).toBe('#111');
+    await vi.waitFor(() => {
+      expect(commands).toContain('plugin:qordia|get_theme');
+    });
+    expect(commands).toContain('plugin:qordia|watch_events');
   });
 });

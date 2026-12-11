@@ -36,7 +36,7 @@ mod value;
 pub use assets::{Assets, Font};
 pub use check::{Report, check, validate};
 pub use color::Srgb8;
-pub use css::variable as css_variable;
+pub use css::{property as css_property, variable as css_variable};
 pub use error::ThemeError;
 pub use files::{check_files, check_package_json, is_data};
 pub use look::{Mode, ModeChoice, SystemAppearance, SystemLook, mode};

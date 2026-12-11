@@ -82,6 +82,8 @@ pub struct App {
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub support_email: ::std::option::Option<::std::string::String>,
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub theme: ::std::option::Option<AppTheme>,
     ///Display title.
     pub title: ::std::string::String,
     ///Short tooltip text.
@@ -122,6 +124,65 @@ pub struct AppChannelUse {
         skip_serializing_if = "::std::vec::Vec::is_empty"
     )]
     pub listens_for: ::std::vec::Vec<::std::string::String>,
+}
+///How the desk's theme reaches the app's pages.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Default, Eq, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct AppTheme {
+    ///`vars`, the default: the app's own pages get every token of the desk's theme as a CSS custom property, such as `--q-color-surface`, which follows the mode the desk shows. `off`: nothing is injected, so the pages look as they would anywhere else.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub inject: ::std::option::Option<AppThemeInject>,
+}
+///`vars`, the default: the app's own pages get every token of the desk's theme as a CSS custom property, such as `--q-color-surface`, which follows the mode the desk shows. `off`: nothing is injected, so the pages look as they would anywhere else.
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd,
+)]
+pub enum AppThemeInject {
+    #[serde(rename = "vars")]
+    Vars,
+    #[serde(rename = "off")]
+    Off,
+}
+impl ::std::fmt::Display for AppThemeInject {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Vars => f.write_str("vars"),
+            Self::Off => f.write_str("off"),
+        }
+    }
+}
+impl ::std::str::FromStr for AppThemeInject {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "vars" => Ok(Self::Vars),
+            "off" => Ok(Self::Off),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str> for AppThemeInject {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for AppThemeInject {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
 }
 ///The FDC3 app type. Qordia runs web apps.
 #[derive(

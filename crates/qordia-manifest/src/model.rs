@@ -279,6 +279,9 @@ pub struct App {
     /// The intents it handles (`interop.intents.listensFor`), by name. Each names at least one
     /// context type.
     pub intents: BTreeMap<String, IntentHandler>,
+    /// Whether its pages get the desk's theme as CSS custom properties: unless `theme.inject` is
+    /// `off`.
+    pub themed: bool,
     /// The entry as the manifest has it.
     pub record: manifest_v1::App,
 }

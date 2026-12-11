@@ -1,6 +1,8 @@
 //! Resolving the desk's theme: its layers, and what the system asks for.
 
-use qordia_theme::{Mode, Resolved, Srgb8, SystemLook, ThemePackage, TokenTree, css_variable};
+use qordia_theme::{
+    Mode, Resolved, Srgb8, SystemLook, ThemePackage, TokenTree, css_property, css_variable,
+};
 use serde_json::json;
 
 use crate::support::{Files, has, lines, over_default, rgb, tree};
@@ -254,7 +256,7 @@ fn layers_that_break_the_contract_or_clash_are_refused() {
 }
 
 #[test]
-fn pages_get_values_by_path_and_as_declarations() {
+fn pages_get_values_by_path_by_custom_property_and_as_declarations() {
     let resolved = resolved(None, None, None, Mode::Light, &SystemLook::default());
     assert_eq!(
         token(&resolved, "font.family.body"),
@@ -265,6 +267,9 @@ fn pages_get_values_by_path_and_as_declarations() {
             .declarations()
             .contains("--q-color-text-muted: #5a6470;\n")
     );
+    let variables = resolved.variables();
+    assert_eq!(variables["--q-color-text-muted"], "#5a6470");
+    assert_eq!(variables.len(), resolved.tokens().len());
     assert_eq!(
         resolved.srgb("color.accent"),
         Some(Srgb8 {
@@ -287,6 +292,8 @@ fn css_variables_follow_the_path() {
     assert_eq!(css_variable("acid green.é"), "--q-acid\\ green-é");
     assert_eq!(css_variable("a_b-c9"), "--q-a_b-c9");
     assert_eq!(css_variable("a</b\u{7}"), "--q-a\\<\\/b\\7 ");
+    assert_eq!(css_property("acid green.é"), "--q-acid green-é");
+    assert_eq!(css_property("color.textMuted"), "--q-color-text-muted");
 }
 
 #[test]

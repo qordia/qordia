@@ -83,7 +83,7 @@ are optional; apps that look for handlers see the `displayName`. An app handles 
 intents. Apps raise intents and send context types by exact name, so names must not be blank
 or have spaces at either end.
 
-Qordia adds three fields:
+Qordia adds four fields:
 - `window`: `width` and `height` in logical pixels (200 to 16384 wide, 150 to 16384 high;
   1024 by 768 by default), and `resizable` (default `true`).
 - `permissions`: what the app may do beyond FDC3 and its own windows, from its own windows and
@@ -96,6 +96,11 @@ Qordia adds three fields:
   - `channels.manage`: put the window of any app on a user channel, or take it off.
 - `auth.scopes`: the OAuth scopes the app may get access tokens for. `openid`, `profile` and `email`
   also let it know the user's id, name and email address.
+- `theme.inject`: `vars`, the default, gives the app's own pages every token of the desk's
+  [theme](#theme) as a CSS custom property, such as `--q-color-surface`, in the cascade layer
+  `qordia.theme`, kept current as the mode changes. The page's own rules for those properties win
+  if they are in no layer; a page that keeps them in layers names `qordia.theme` first, as in
+  `@layer qordia.theme, app;`. `off` gives them nothing.
 
 ### Modules
 
@@ -196,6 +201,10 @@ contrast, when the system asks for it, wins over any of them.
 - `integrity`: pins the theme to one `.tgz`, as for a module.
 - `mode`: `system` (the default), `light` or `dark`: the desk's mode until the user picks theirs.
 - `overrides`: tokens over the theme's, in every mode, in the W3C design tokens format 2025.10.
+
+Every window's title bar follows the mode the desk shows, and so does the colour scheme every page
+prefers (`prefers-color-scheme`), an app's with `theme.inject` `off` too: the desk's webviews share
+one profile, which keeps one scheme for them all. With `mode` `system`, that is the system's.
 
 A theme that holds code, does not resolve in every mode, or needs another version of the runtime
 is left out: the desk shows the default theme, the user gets a notification, and the log and the

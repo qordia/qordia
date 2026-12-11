@@ -21,7 +21,7 @@
       "description": "The desk's look: its theme, resolved for the mode it shows. `get_theme` answers with it.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["mode", "choice", "locked", "reducedMotion", "tokens", "theme"],
+      "required": ["mode", "choice", "locked", "reducedMotion", "tokens", "variables", "theme"],
       "properties": {
         "mode": {
           "$ref": "#/definitions/ThemeMode"
@@ -40,6 +40,11 @@
         },
         "tokens": {
           "$ref": "../../theme-tokens.v1.json"
+        },
+        "variables": {
+          "description": "The same tokens as the CSS custom properties the desk sets on the pages it themes, by name as a script sets one (`style.setProperty`), unescaped, such as `{\"--q-color-text\": \"#1b1f24\"}`.",
+          "type": "object",
+          "additionalProperties": { "type": "string" }
         },
         "theme": {
           "$ref": "#/definitions/ThemeInfo"

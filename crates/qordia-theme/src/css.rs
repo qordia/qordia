@@ -4,29 +4,45 @@ use crate::tree::ROOT;
 
 /// The CSS custom property of the token at `path`: `--q-` and its path, with `.` as `-` and
 /// camelCase as kebab case, a group's own token (`$root`) taking the group's name. So
-/// `color.textMuted` is `--q-color-text-muted`. A character CSS names cannot hold is escaped.
+/// `color.textMuted` is `--q-color-text-muted`. This is the name a script sets, through the
+/// CSSOM; CSS text writes it as [`variable`] does.
 #[must_use]
-pub fn variable(path: &str) -> String {
+pub fn property(path: &str) -> String {
     let mut name = String::from("--q");
     for part in path.split('.').filter(|part| *part != ROOT) {
         name.push('-');
         for c in part.chars() {
-            match c {
-                'A'..='Z' => {
-                    name.push('-');
-                    name.push(c.to_ascii_lowercase());
-                }
-                'a'..='z' | '0'..='9' | '-' | '_' => name.push(c),
-                c if !c.is_ascii() => name.push(c),
-                c if c.is_ascii_control() => name.push_str(&hex(c)),
-                c => {
-                    name.push('\\');
-                    name.push(c);
-                }
+            if c.is_ascii_uppercase() {
+                name.push('-');
             }
+            name.push(c.to_ascii_lowercase());
         }
     }
     name
+}
+
+/// The CSS custom property of the token at `path` as CSS text writes it: its [`property`], with
+/// each character a CSS name cannot hold escaped.
+#[must_use]
+pub fn variable(path: &str) -> String {
+    escaped(&property(path))
+}
+
+/// The custom property `name` as CSS text writes it.
+pub(crate) fn escaped(name: &str) -> String {
+    let mut text = String::with_capacity(name.len());
+    for c in name.chars() {
+        match c {
+            'a'..='z' | '0'..='9' | '-' | '_' => text.push(c),
+            c if !c.is_ascii() => text.push(c),
+            c if c.is_ascii_control() => text.push_str(&hex(c)),
+            c => {
+                text.push('\\');
+                text.push(c);
+            }
+        }
+    }
+    text
 }
 
 /// `text` as a CSS string, in double quotes. `"` and `\` are escaped, and control characters,

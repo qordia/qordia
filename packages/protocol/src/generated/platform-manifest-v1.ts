@@ -194,6 +194,7 @@ export interface App {
    */
   permissions?: Permission[];
   auth?: AppAuth;
+  theme?: AppTheme;
 }
 /**
  * Where a web app loads from.
@@ -382,6 +383,18 @@ export interface AppAuth {
    * OAuth scopes the app may request tokens for. A request for any other scope is denied.
    */
   scopes?: string[];
+}
+/**
+ * How the desk's theme reaches the app's pages.
+ *
+ * This interface was referenced by `PlatformManifest`'s JSON-Schema
+ * via the `definition` "AppTheme".
+ */
+export interface AppTheme {
+  /**
+   * `vars`, the default: the app's own pages get every token of the desk's theme as a CSS custom property, such as `--q-color-surface`, which follows the mode the desk shows. `off`: nothing is injected, so the pages look as they would anywhere else.
+   */
+  inject?: 'vars' | 'off';
 }
 /**
  * A named set of apps to open together.

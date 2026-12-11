@@ -183,6 +183,22 @@
         },
         "auth": {
           "$ref": "#/definitions/AppAuth"
+        },
+        "theme": {
+          "$ref": "#/definitions/AppTheme"
+        }
+      }
+    },
+    "AppTheme": {
+      "title": "AppTheme",
+      "description": "How the desk's theme reaches the app's pages.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "inject": {
+          "description": "`vars`, the default: the app's own pages get every token of the desk's theme as a CSS custom property, such as `--q-color-surface`, which follows the mode the desk shows. `off`: nothing is injected, so the pages look as they would anywhere else.",
+          "type": "string",
+          "enum": ["vars", "off"]
         }
       }
     },

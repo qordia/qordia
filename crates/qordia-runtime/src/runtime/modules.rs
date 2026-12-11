@@ -3,7 +3,7 @@
 //! user has signed out. A window keeps the edge of the screen its module asks for only while it
 //! shows. They have a registry of their own, so apps never see them.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::MutexGuard;
 
 use qordia_core::{AppId, InstanceId, lock};
@@ -45,7 +45,8 @@ impl Runtime {
             .module_windows()
             .registry
             .reserve(app, &*self.ports.ids)?;
-        let asked = self.ports.host.open(spec(loaded, instance.clone()));
+        let window = spec(loaded, instance.clone(), self.page_variables());
+        let asked = self.ports.host.open(window);
         if asked.is_err() {
             // A refused request gets no report from the host, so free the slot here.
             self.module_windows().registry.release(&instance)?;
@@ -269,9 +270,13 @@ impl Runtime {
     }
 }
 
-/// The window of `loaded`, as `instance`. The host makes its page, which runs the module's
-/// script.
-fn spec(loaded: &Loaded, instance: InstanceId) -> WindowSpec {
+/// The window of `loaded`, as `instance`, its pages given `variables`. The host makes its page,
+/// which runs the module's script.
+fn spec(
+    loaded: &Loaded,
+    instance: InstanceId,
+    variables: Option<BTreeMap<String, String>>,
+) -> WindowSpec {
     let module = &loaded.module;
     let window = module.window;
     WindowSpec {
@@ -288,6 +293,7 @@ fn spec(loaded: &Loaded, instance: InstanceId) -> WindowSpec {
         resizable: window.is_none_or(|window| window.resizable),
         focusable: window.is_none_or(|window| window.focusable),
         style: window.map_or(Style::NORMAL, |window| window.style),
+        variables,
     }
 }
 

@@ -8,7 +8,7 @@ use qordia_core::{InstanceId, lock};
 
 use crate::edge::Strip;
 use crate::geometry::{Corner, Position, Size};
-use crate::host::{HostError, HostEvent, Spot, WindowHost, WindowSpec, WindowState};
+use crate::host::{Frame, HostError, HostEvent, Spot, WindowHost, WindowSpec, WindowState};
 use crate::monitor::{Area, Monitor};
 
 /// A request the fake host received.
@@ -97,6 +97,7 @@ pub struct FakeWindowHost {
     requests: Mutex<Vec<Request>>,
     refuse: Mutex<Option<HostError>>,
     monitors: Mutex<Vec<Monitor>>,
+    frame: Mutex<Frame>,
 }
 
 /// A monitor of 1920 by 1080 pixels with nothing on it.
@@ -130,7 +131,13 @@ impl FakeWindowHost {
             requests: Mutex::default(),
             refuse: Mutex::default(),
             monitors: Mutex::new(vec![monitor()]),
+            frame: Mutex::default(),
         }
+    }
+
+    /// The frame the desk's windows were last asked to draw.
+    pub fn frame(&self) -> Frame {
+        *lock(&self.frame)
     }
 
     /// Makes every later request fail with `error`.
@@ -220,6 +227,10 @@ impl WindowHost for FakeWindowHost {
     fn quit(&self) {
         lock(&self.requests).push(Request::Quit);
     }
+
+    fn set_frame(&self, frame: Frame) {
+        *lock(&self.frame) = frame;
+    }
 }
 
 #[cfg(test)]
@@ -248,6 +259,7 @@ mod tests {
             resizable: true,
             focusable: true,
             style: Style::NORMAL,
+            variables: None,
         };
         host.open(spec.clone()).unwrap();
         host.close(&instance).unwrap();
@@ -255,6 +267,9 @@ mod tests {
             host.requests(),
             [Request::Open(spec), Request::Close(instance.clone())]
         );
+        assert_eq!(host.frame(), Frame::System);
+        host.set_frame(Frame::Dark);
+        assert_eq!(host.frame(), Frame::Dark);
         let refusal = HostError::Failed("closing down".to_owned());
         host.refuse_with(refusal.clone());
         assert_eq!(host.close(&instance), Err(refusal));
