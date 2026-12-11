@@ -58,7 +58,9 @@ pub(crate) struct Desk {
 /// Starts `desk`'s runtime in `app`, with the threads that keep it up.
 pub(crate) fn setup(app: &mut App, desk: Desk) -> Result<(), Box<dyn Error>> {
     let (ports, dues, reported) = ports(app, &desk)?;
-    let runtime = Runtime::new(desk.manifest, desk.modules, ports).with_dev(desk.dev);
+    let runtime = Runtime::new(desk.manifest, desk.modules, ports)
+        .with_dev(desk.dev)
+        .with_own_icon(desk.icon.is_some());
     let runtime = Arc::new(match desk.theme {
         Some(theme) => runtime.with_theme(theme),
         None => runtime,

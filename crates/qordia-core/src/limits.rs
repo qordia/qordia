@@ -220,11 +220,13 @@ pub enum Limit {
     ThemeFonts,
     /// Largest image, font or sound of a theme (1 MiB).
     ThemeAssetBytes,
+    /// Widest or tallest icon the desk decodes for its windows or its tray, in pixels.
+    IconSide,
 }
 
 impl Limit {
     /// Every limit, so tests can hit each one.
-    pub const ALL: [Self; 98] = [
+    pub const ALL: [Self; 99] = [
         Self::ContextPayloadBytes,
         Self::ListenersPerChannel,
         Self::WindowsPerApp,
@@ -323,6 +325,7 @@ impl Limit {
         Self::ResolverEntries,
         Self::ThemeFonts,
         Self::ThemeAssetBytes,
+        Self::IconSide,
     ];
 
     /// The largest allowed value.

@@ -183,6 +183,10 @@ impl<R: Runtime> WindowHost for TauriWindowHost<R> {
         frame::set_frame(&self.app, frame);
     }
 
+    fn set_tray_icon(&self, png: Option<Vec<u8>>) {
+        crate::desk::set_tray_icon(&self.app, png);
+    }
+
     fn quit(&self) {
         self.app.exit(0);
     }

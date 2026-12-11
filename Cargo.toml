@@ -47,6 +47,8 @@ getrandom = "0.4"
 # reads them.
 httparse = "1"
 hyper-util = { version = "0.1", default-features = false, features = ["client-proxy"] }
+# Decodes the desk's icons with a cap on their size, at the version Tauri uses.
+image = { version = "0.25", default-features = false, features = ["ico", "png"] }
 jsonwebtoken = { version = "12", default-features = false, features = ["rust_crypto"] }
 keyring-core = "1.1"
 native-tls = "0.2"

@@ -47,7 +47,7 @@ runs does not change it.
 |---|---|---|
 | `platform.id` | yes | The desk's id: lowercase letters, digits and hyphens, starting and ending with a letter or digit. Each desk keeps its own data and storage under it. For a manifest loaded from a URL, the desk is named after this id and the manifest's origin, and the two together are at most 100 characters. |
 | `platform.name` | yes | Display name for the tray, the sign-in page and prompts. |
-| `platform.icon` | no | PNG icon for the tray and windows: a path relative to the manifest, or an https URL. |
+| `platform.icon` | no | PNG icon for the tray and windows, at most 1024 pixels on a side: a path relative to the manifest, or an https URL. |
 | `platform.startWorkspace` | no | The workspace to open at start-up. Without it, no app opens, and the user opens apps from the dock or the launcher. |
 | `apps` | yes | The desk's apps, as FDC3 App Directory v2 records (below). |
 | `workspaces` | no | Named sets of apps to open together: `{ "id", "title", "apps": [{ "appId" }] }`. |

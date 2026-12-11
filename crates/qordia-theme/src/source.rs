@@ -3,6 +3,7 @@
 
 use core::fmt;
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use qordia_core::Limit;
 use qordia_manifest::is_plain_name;
@@ -116,6 +117,33 @@ pub trait ThemeSource {
     ///
     /// [`SourceError::TooLarge`] when it is larger than `max` bytes, or why it cannot be read.
     fn read(&self, file: &ThemeFile, max: usize) -> Result<Vec<u8>, SourceError>;
+}
+
+/// A theme's files once it has loaded, shared, to read its assets from.
+#[derive(Clone)]
+pub struct ThemeFiles(Arc<dyn ThemeSource + Send + Sync>);
+
+impl ThemeFiles {
+    /// The files `source` holds.
+    #[must_use]
+    pub fn new(source: impl ThemeSource + Send + Sync + 'static) -> Self {
+        Self(Arc::new(source))
+    }
+
+    /// The bytes of the asset `file`.
+    ///
+    /// # Errors
+    ///
+    /// [`SourceError::TooLarge`] past [`Limit::ThemeAssetBytes`], or why it cannot be read.
+    pub fn asset(&self, file: &ThemeFile) -> Result<Vec<u8>, SourceError> {
+        self.0.read(file, Limit::ThemeAssetBytes.max())
+    }
+}
+
+impl fmt::Debug for ThemeFiles {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("ThemeFiles")
+    }
 }
 
 /// A theme in memory, such as the default theme built into the runtime: each file by its path.

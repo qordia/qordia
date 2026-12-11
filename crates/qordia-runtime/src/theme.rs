@@ -12,8 +12,8 @@ use qordia_manifest::{Issue, Manifest, ModuleSource};
 use qordia_modules::engine_problem;
 use qordia_policy::Policies;
 use qordia_theme::{
-    Listed, SourceError, ThemeError, ThemeFile, ThemePackage, ThemeSource, ThemeStack, TokenTree,
-    check, default_theme, load,
+    Listed, SourceError, ThemeError, ThemeFile, ThemeFiles, ThemePackage, ThemeSource, ThemeStack,
+    TokenTree, check, default_theme, load,
 };
 use semver::Version;
 use serde_json::Value;
@@ -143,7 +143,10 @@ pub async fn load_theme(
         }
         None => Ok(None),
     };
-    let stack = package.and_then(|package| stacked(manifest, package));
+    let stack = package.and_then(|loaded| {
+        let (package, files) = loaded.unzip();
+        stacked(manifest, package).map(|stack| stack.with_files(files))
+    });
     let (id, error) = match stack {
         Ok(stack) => {
             if let Some(from) = from {
@@ -173,7 +176,8 @@ pub async fn load_theme(
 /// Why the theme was refused, with the package's id once its manifest was read.
 type Refusal = (Option<String>, Box<LoadError>);
 
-/// The package listed at `from`, once it loads, checks clean and is made for `version`.
+/// The package listed at `from`, once it loads, checks clean and is made for `version`, with its
+/// files.
 async fn package(
     manifest: &Manifest,
     from: &ModuleSource,
@@ -182,7 +186,7 @@ async fn package(
     folders: ModuleFolders<'_>,
     policies: &Policies,
     secrets: &dyn SecretStore,
-) -> Result<ThemePackage, Refusal> {
+) -> Result<(ThemePackage, ThemeFiles), Refusal> {
     let folder = folder(manifest, from, fetch, folders, policies, secrets).await;
     let folder = folder.map_err(|error| (None, Box::new(error)))?;
     let invalid = |source: ThemeError| {
@@ -205,7 +209,7 @@ async fn package(
         let issue = Issue::new("qordia-theme.json#engine", problem, fix);
         return Err((id, invalid(issue.into())));
     }
-    Ok(package)
+    Ok((package, ThemeFiles::new(source)))
 }
 
 /// The folder of this computer the package listed at `from` is in, once policy lets it come

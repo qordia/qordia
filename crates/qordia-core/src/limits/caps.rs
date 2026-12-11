@@ -3,7 +3,7 @@
 use super::Limit;
 
 impl Limit {
-    /// The cap of a limit on a size, in bytes or characters, or 0 for one on a count.
+    /// The cap of a limit on a size, in bytes, characters or pixels, or 0 for one on a count.
     pub(super) const fn size(self) -> usize {
         match self {
             Self::ContextPayloadBytes
@@ -27,7 +27,7 @@ impl Limit {
             Self::ProviderBytes => 256 * 1024,
             Self::SignatureBytes | Self::ProxyHeadBytes => 16 * 1024,
             Self::PolicyEntryBytes => 4096,
-            Self::BundlePathBytes | Self::ErrorMessageChars => 1024,
+            Self::BundlePathBytes | Self::ErrorMessageChars | Self::IconSide => 1024,
             Self::IdLength | Self::DocumentKeyBytes => 256,
             Self::DeskIdLength => 100,
             Self::SettingNameLength => 64,

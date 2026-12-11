@@ -5,7 +5,9 @@ use qordia_auth::SecretStore;
 use qordia_core::{InstanceId, Srgb8};
 use qordia_manifest::Manifest;
 use qordia_permissions::Command;
-use qordia_theme::{Backdrop, SystemLook, ThemeStack, default_theme, load};
+use qordia_theme::{
+    Backdrop, MemoryTheme, SystemLook, ThemeFiles, ThemeStack, default_theme, load,
+};
 use qordia_types::ErrorCode;
 use qordia_windows::{Frame, Scheme};
 use serde_json::{Value, json};
@@ -236,4 +238,76 @@ fn module_windows_show_the_themes_backdrop_while_the_system_shows_one() {
     });
     desk.runtime.tick();
     assert_eq!(shown(&desk), none, "high contrast shows none");
+}
+
+/// Qordia's default theme with tray icons for a light and a dark taskbar.
+fn with_tray_icons() -> ThemeStack {
+    let assets = json!({ "trayIcon": "assets/tray.png", "trayIconDark": "assets/tray-dark.png" });
+    let mut files = default_with(|manifest| manifest["assets"] = assets);
+    files.insert("assets/tray.png", b"light".to_vec());
+    files.insert("assets/tray-dark.png", b"dark".to_vec());
+    let package = load(&files).unwrap();
+    let stack = ThemeStack::new(default_theme().unwrap(), Some(package), None).unwrap();
+    stack.with_files(Some(ThemeFiles::new(files)))
+}
+
+#[test]
+fn the_tray_shows_the_themes_icon_for_the_taskbar() {
+    let mut desk = desk_of(&[]);
+    desk.runtime = desk.runtime.with_theme(with_tray_icons());
+    let (desk, opened) = start(desk);
+    assert_eq!(desk.host.tray_icons(), [Some(b"light".to_vec())]);
+    pick(&desk, &window(&opened, "blotter"), "dark").ok();
+    assert_eq!(
+        desk.host.tray_icons(),
+        [],
+        "the mode leaves the tray as it is"
+    );
+    desk.events.take();
+
+    desk.look.set(SystemLook {
+        dark_taskbar: true,
+        ..SystemLook::default()
+    });
+    desk.runtime.tick();
+    assert_eq!(desk.host.tray_icons(), [Some(b"dark".to_vec())]);
+    assert_eq!(told(&desk), [], "the pages' look is the same");
+    desk.runtime.tick();
+    assert_eq!(desk.host.tray_icons(), [], "nothing changed");
+    desk.look.set(SystemLook {
+        high_contrast: true,
+        dark_taskbar: true,
+        ..SystemLook::default()
+    });
+    desk.runtime.tick();
+    assert_eq!(desk.host.tray_icons(), [None], "the desk's own icon");
+}
+
+#[test]
+fn a_tray_icon_that_cannot_be_read_is_read_again_at_the_next_change() {
+    let unread = Some(ThemeFiles::new(MemoryTheme::default()));
+    let mut desk = desk_of(&[]);
+    desk.runtime = desk
+        .runtime
+        .with_theme(with_tray_icons().with_files(unread));
+    let (desk, opened) = start(desk);
+    assert_eq!(desk.host.tray_icons(), [None], "the desk's own icon");
+    pick(&desk, &window(&opened, "blotter"), "dark").ok();
+    assert_eq!(desk.host.tray_icons(), [None], "read again");
+}
+
+#[test]
+fn a_desk_with_an_icon_of_its_own_keeps_it_in_the_tray() {
+    let mut desk = desk_of(&[]);
+    desk.runtime = desk
+        .runtime
+        .with_theme(with_tray_icons())
+        .with_own_icon(true);
+    desk.runtime.start();
+    desk.look.set(SystemLook {
+        dark_taskbar: true,
+        ..SystemLook::default()
+    });
+    desk.runtime.tick();
+    assert_eq!(desk.host.tray_icons(), []);
 }

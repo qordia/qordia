@@ -8,12 +8,15 @@ use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, RunEvent, Runtime};
 
+use qordia_core::Limit;
 use qordia_manifest::Manifest;
 use qordia_runtime::Runtime as Desk;
 use qordia_types::CommandInfo;
 
 use crate::desk;
 
+/// The id of the desk's tray icon.
+const TRAY: &str = "desk";
 /// How the tray menu's item of a module's command starts its id; the command's id follows.
 const COMMAND: &str = "command:";
 const DIAGNOSTICS: &str = "diagnostics";
@@ -53,7 +56,7 @@ pub fn tray<R: Runtime, M: Manager<R>>(
     } else {
         name.clone()
     };
-    let mut tray = TrayIconBuilder::with_id("desk")
+    let mut tray = TrayIconBuilder::with_id(TRAY)
         .tooltip(tooltip)
         .menu(&menu)
         .show_menu_on_left_click(false)
@@ -87,6 +90,26 @@ pub fn tray<R: Runtime, M: Manager<R>>(
     }
     tray.build(manager)?;
     Ok(())
+}
+
+/// Shows the PNG image `png` in the tray of `app`, or the desk's own icon with `None`. Posted to
+/// the event loop, which Tauri would otherwise wait for, once decoded.
+pub(crate) fn set_tray_icon<R: Runtime>(app: &AppHandle<R>, png: Option<Vec<u8>>) {
+    // Here, so the event loop only swaps the icon.
+    let theirs = png.and_then(|png| icon(&png));
+    let handle = app.clone();
+    let posted = app.run_on_main_thread(move || {
+        let Some(tray) = handle.tray_by_id(TRAY) else {
+            return;
+        };
+        let shown = theirs.or_else(|| handle.default_window_icon().cloned());
+        if let Err(error) = tray.set_icon(shown) {
+            tracing::warn!(%error, "cannot change the tray icon");
+        }
+    });
+    if let Err(error) = posted {
+        tracing::warn!(%error, "cannot change the tray icon");
+    }
 }
 
 /// The tray menu's items, in order: each module command's id and title, a line (`None`) after
@@ -123,12 +146,25 @@ pub fn with_desk<R: Runtime>(app: &AppHandle<R>, this: impl FnOnce(&Desk) + Send
     }
 }
 
-/// The desk's icon from PNG or ICO bytes, or `None` to keep the runtime's own icon.
+/// An icon of the desk from PNG or ICO bytes, or `None` to keep the runtime's own icon. One wider
+/// or taller than [`Limit::IconSide`] is refused before it is decoded.
 #[must_use]
 pub fn icon(bytes: &[u8]) -> Option<Image<'static>> {
-    Image::from_bytes(bytes)
-        .inspect_err(|error| tracing::warn!(%error, "cannot decode the desk icon"))
+    decoded(bytes)
+        .inspect_err(|error| tracing::warn!(%error, "cannot decode an icon of the desk"))
         .ok()
+}
+
+fn decoded(bytes: &[u8]) -> image::ImageResult<Image<'static>> {
+    let side = u32::try_from(Limit::IconSide.max()).unwrap_or(u32::MAX);
+    let mut limits = image::Limits::default();
+    limits.max_image_width = Some(side);
+    limits.max_image_height = Some(side);
+    let mut reader = image::ImageReader::new(std::io::Cursor::new(bytes)).with_guessed_format()?;
+    reader.limits(limits);
+    let rgba = reader.decode()?.into_rgba8();
+    let (width, height) = rgba.dimensions();
+    Ok(Image::new_owned(rgba.into_raw(), width, height))
 }
 
 /// Asks whether to open a desk that came from a `qordia://` link, which any web page can
@@ -187,6 +223,24 @@ pub fn keep_running_in_tray<R: Runtime>(_app: &AppHandle<R>, event: RunEvent) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A PNG image of `width` by `height` transparent pixels.
+    fn png(width: u32, height: u32) -> Vec<u8> {
+        let mut bytes = std::io::Cursor::new(Vec::new());
+        let image = image::RgbaImage::new(width, height);
+        image.write_to(&mut bytes, image::ImageFormat::Png).unwrap();
+        bytes.into_inner()
+    }
+
+    #[test]
+    fn icons_decode_up_to_the_limit_on_their_side() {
+        let side = u32::try_from(Limit::IconSide.max()).unwrap();
+        let decoded = icon(&png(side, 2)).unwrap();
+        assert_eq!((decoded.width(), decoded.height()), (side, 2));
+        assert!(icon(&png(side + 1, 2)).is_none());
+        assert!(icon(&png(2, side + 1)).is_none());
+        assert!(icon(b"not an image").is_none());
+    }
 
     #[test]
     fn the_tray_lists_the_commands_then_diagnostics_sign_out_and_quit() {

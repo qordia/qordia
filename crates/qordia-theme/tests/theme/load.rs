@@ -1,7 +1,7 @@
 //! Loading a theme package: what it may hold, its manifest, its assets and the limits.
 
 use qordia_core::Limit;
-use qordia_theme::{Backdrop, ThemeFile};
+use qordia_theme::{Assets, Backdrop, SystemLook, ThemeFile};
 use serde_json::json;
 
 use crate::support::{Files, has};
@@ -299,4 +299,35 @@ fn a_missing_or_broken_token_file_is_reported() {
         &bad.problems(),
         "tokens/light.tokens.json#color.a.b: `a.b` is not a token name",
     );
+}
+
+#[test]
+fn the_tray_takes_the_icon_for_its_taskbar_but_none_in_high_contrast() {
+    let file = |path: &str| Some(ThemeFile::parse(path).unwrap());
+    let look = |dark_taskbar, high_contrast| SystemLook {
+        high_contrast,
+        dark_taskbar,
+        ..SystemLook::default()
+    };
+    let only_app = Assets {
+        app_icon: file("app.png"),
+        ..Assets::default()
+    };
+    let light = Assets {
+        tray_icon: file("tray.png"),
+        ..only_app.clone()
+    };
+    let both = Assets {
+        tray_icon_dark: file("tray-dark.png"),
+        ..light.clone()
+    };
+    assert_eq!(both.tray(&look(false, false)), file("tray.png").as_ref());
+    assert_eq!(
+        both.tray(&look(true, false)),
+        file("tray-dark.png").as_ref()
+    );
+    assert_eq!(both.tray(&look(true, true)), None);
+    assert_eq!(light.tray(&look(true, false)), file("tray.png").as_ref());
+    assert_eq!(only_app.tray(&look(true, false)), file("app.png").as_ref());
+    assert_eq!(Assets::default().tray(&look(false, false)), None);
 }

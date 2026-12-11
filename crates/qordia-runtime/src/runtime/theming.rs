@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use qordia_core::{AppId, AppKey, CoreError, lock};
 use qordia_manifest::ModeChoice;
 use qordia_modules::{DESK_ID, setting_id};
-use qordia_theme::{Backdrop, Mode, Resolved, SystemLook, ThemeStack, resolve};
+use qordia_theme::{Backdrop, Mode, Resolved, SystemLook, ThemeFile, ThemeStack, resolve};
 use qordia_types::theme_changed_v1::{
     ThemeChanged, ThemeChangedType, ThemeInfo, ThemeMode, ThemeState,
 };
@@ -32,6 +32,8 @@ const PRODUCT: &str = "Qordia";
 pub(super) struct Appearance {
     look: SystemLook,
     shown: Option<ThemeState>,
+    /// The theme's icon the tray was given, or `None` for the desk's own, which it starts with.
+    tray: Option<ThemeFile>,
 }
 
 impl Runtime {
@@ -39,6 +41,14 @@ impl Runtime {
     #[must_use]
     pub fn with_theme(mut self, theme: ThemeStack) -> Self {
         self.theme = Some(theme);
+        self
+    }
+
+    /// Whether the desk's own icon, its manifest's `platform.icon`, `loaded`: if it did, the tray
+    /// keeps it, whatever the theme's.
+    #[must_use]
+    pub const fn with_own_icon(mut self, loaded: bool) -> Self {
+        self.own_icon = loaded;
         self
     }
 
@@ -112,6 +122,7 @@ impl Runtime {
         let (shown, frame) = now.ok().unzip();
         self.ports.host.set_frame(frame.unwrap_or_default());
         lock(&self.appearance).shown = shown;
+        self.show_tray();
     }
 
     /// Looks at what the system asks for, and tells every page if the desk's look changes. Runs
@@ -128,6 +139,7 @@ impl Runtime {
                 high_contrast = look.high_contrast,
                 reduced_motion = look.reduced_motion,
                 transparency = look.transparency,
+                dark_taskbar = look.dark_taskbar,
                 "the system's look changed"
             );
             appearance.look = look;
@@ -151,10 +163,11 @@ impl Runtime {
     }
 
     /// Tells every page the desk's look, if it is not what they last heard, and draws every
-    /// window's frame in its mode.
+    /// window's frame in its mode and the tray's icon for the taskbar.
     pub(super) fn theme_changed(&self) {
         // Each event reads the look in its turn, so the last one has the look that stays.
         let _turn = lock(&self.telling);
+        self.show_tray();
         let (state, frame) = match self.look_now() {
             Ok(look) => look,
             Err(error) => return tracing::warn!(%error, "cannot resolve the desk's theme"),
@@ -172,6 +185,34 @@ impl Runtime {
         }));
         self.announce(&event, &self.audience(|_| true));
         self.ports.host.set_frame(frame);
+    }
+
+    /// Shows the theme's icon for the taskbar in the tray, if it is not the one there: the desk's
+    /// own icon wins over the theme's, as under high contrast.
+    fn show_tray(&self) {
+        let Some(theme) = self.theme.as_ref() else {
+            return;
+        };
+        if self.own_icon {
+            return;
+        }
+        let file = {
+            let appearance = lock(&self.appearance);
+            let file = theme.package().assets().tray(&appearance.look);
+            if appearance.tray.as_ref() == file {
+                return;
+            }
+            file
+        };
+        tracing::debug!(icon = ?file, "the tray's icon changes");
+        let png = file.and_then(|file| {
+            let read = theme.files()?.asset(file);
+            read.inspect_err(|error| tracing::warn!(%error, %file, "cannot read the tray icon"))
+                .ok()
+        });
+        // What it shows, so a file that could not be read is read again at the next change.
+        lock(&self.appearance).tray = png.as_ref().and(file.cloned());
+        self.ports.host.set_tray_icon(png);
     }
 
     /// Whether machine policy locks the user's mode.

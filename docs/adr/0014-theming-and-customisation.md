@@ -151,9 +151,11 @@ contrast. Those windows are built see-through, and their pages leave their backg
 `ThemeState.backdrop` names one. App windows never get one, as their pages would show through.
 The tray icon, the splash shown while the desk starts, the About box and the icon of system
 notifications come from the theme's assets; the desk's own `platform.icon` still wins over the
-theme's icons. A frameless window with a themed title bar
-needs a second webview in the window, which Tauri keeps behind its `unstable` feature, so custom
-title bars wait for E9's multi-webview work.
+theme's icons. The tray's icon follows the taskbar, light or dark, which Windows keeps apart from
+the apps' mode. Its tooltip stays the desk's name rather than the theme's product name, as several
+desks may run side by side under one theme. A frameless window with a themed title bar needs a
+second webview in the window, which Tauri keeps behind its `unstable` feature, so custom title
+bars wait for E9's multi-webview work.
 
 ### Settings, keys and slots
 

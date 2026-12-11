@@ -4406,6 +4406,7 @@ name = "qordia-adapter-tauri"
 version = "0.0.0"
 dependencies = [
  "getrandom 0.4.3",
+ "image",
  "notify-rust",
  "objc2-core-graphics",
  "qordia-auth",

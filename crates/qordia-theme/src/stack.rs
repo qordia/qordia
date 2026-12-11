@@ -4,6 +4,7 @@ use crate::error::ThemeError;
 use crate::look::{Mode, SystemLook};
 use crate::package::ThemePackage;
 use crate::resolve::{Layers, resolve};
+use crate::source::ThemeFiles;
 use crate::tree::TokenTree;
 use qordia_core::Srgb8;
 
@@ -14,6 +15,7 @@ pub struct ThemeStack {
     default: ThemePackage,
     package: Option<ThemePackage>,
     desk: Option<TokenTree>,
+    files: Option<ThemeFiles>,
 }
 
 impl ThemeStack {
@@ -33,6 +35,7 @@ impl ThemeStack {
             default,
             package,
             desk,
+            files: None,
         };
         // Dark too, which a theme without high-contrast tokens shows under high contrast.
         let accented = SystemLook {
@@ -55,7 +58,21 @@ impl ThemeStack {
             default,
             package: None,
             desk: None,
+            files: None,
         }
+    }
+
+    /// The stack, its package's assets read from `files`, if it has any.
+    #[must_use]
+    pub fn with_files(mut self, files: Option<ThemeFiles>) -> Self {
+        self.files = files;
+        self
+    }
+
+    /// The files its package's assets are read from, if they can be.
+    #[must_use]
+    pub const fn files(&self) -> Option<&ThemeFiles> {
+        self.files.as_ref()
     }
 
     /// Its layers.

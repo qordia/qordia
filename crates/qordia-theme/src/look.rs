@@ -54,6 +54,8 @@ pub struct SystemLook {
     pub reduced_motion: bool,
     /// Whether windows may show the system's translucent backdrops.
     pub transparency: bool,
+    /// Whether the taskbar, which holds the tray, is dark.
+    pub dark_taskbar: bool,
 }
 
 /// The mode shown: high contrast whenever the system asks for it, else `choice`, with

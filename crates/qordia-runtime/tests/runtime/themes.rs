@@ -101,11 +101,22 @@ fn a_desk_that_names_no_theme_loads_none() {
 #[test]
 fn a_theme_in_a_folder_loads_with_the_desks_tokens_and_is_recorded() {
     let root = tempfile::tempdir().unwrap();
-    write_theme(&root.path().join("desk/themes/acme"), "acme.brand", &[]);
+    let tray = ("assets/tray.png", "png");
+    write_theme(&root.path().join("desk/themes/acme"), "acme.brand", &[tray]);
     let theme = json!({"source": "./themes/acme",
         "overrides": {"color": {"accent": {"$value": {"colorSpace": "srgb", "components": [0.04, 0.36, 0.68]}}}}});
     let (loaded, sink) = load(root.path(), &theme, &no_fetch(), &unmanaged());
-    assert_eq!(loaded.unwrap().unwrap().package().id(), "acme.brand");
+    let loaded = loaded.unwrap().unwrap();
+    assert_eq!(loaded.package().id(), "acme.brand");
+    let asset = loaded
+        .files()
+        .unwrap()
+        .asset(&ThemeFile::parse(tray.0).unwrap());
+    assert_eq!(
+        asset.unwrap(),
+        b"png",
+        "its assets are read from its folder"
+    );
     assert_eq!(sink.types(), [AuditType::ThemeLoaded]);
     let recorded = sink.records()[0].theme.clone().unwrap();
     assert_eq!(recorded.id.as_deref(), Some("acme.brand"));

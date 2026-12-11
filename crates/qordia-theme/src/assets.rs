@@ -5,6 +5,7 @@ use qordia_core::Limit;
 use qordia_manifest::{Issue, Issues, not_blank, within};
 use qordia_types::theme_v1::{FontStyle, ThemeAssets, ThemeFont};
 
+use crate::look::SystemLook;
 use crate::source::{Listed, ThemeFile};
 
 const IMAGES: [&str; 3] = ["svg", "png", "webp"];
@@ -31,6 +32,20 @@ pub struct Assets {
     pub fonts: Vec<Font>,
     /// The sound of a new notification.
     pub notification_sound: Option<ThemeFile>,
+}
+
+impl Assets {
+    /// The tray's icon on the taskbar `look` describes: `trayIconDark` on a dark one, else
+    /// `trayIcon`, else `appIcon`. `None` under high contrast, which leaves the tray to the desk's
+    /// own icon.
+    #[must_use]
+    pub fn tray(&self, look: &SystemLook) -> Option<&ThemeFile> {
+        if look.high_contrast {
+            return None;
+        }
+        let dark = self.tray_icon_dark.as_ref().filter(|_| look.dark_taskbar);
+        dark.or(self.tray_icon.as_ref()).or(self.app_icon.as_ref())
+    }
 }
 
 /// One file of a font.

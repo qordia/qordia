@@ -21,8 +21,8 @@ impl SystemAppearance for SystemLookReader {
 }
 
 /// What Windows asks for: a dark mode where its text is light, its accent and the shades of it
-/// the desk may choose from, the accent first, then darker ones, then lighter ones; and whether
-/// its windows may show a backdrop.
+/// the desk may choose from, the accent first, then darker ones, then lighter ones; whether its
+/// windows may show a backdrop; and whether its taskbar is dark.
 #[cfg(windows)]
 fn windows_look() -> windows::core::Result<SystemLook> {
     use qordia_theme::Srgb8;
@@ -56,7 +56,22 @@ fn windows_look() -> windows::core::Result<SystemLook> {
         reduced_motion: or_default("animations", ui.AnimationsEnabled().map(|on| !on)),
         transparency: draws_backdrops()
             && or_default("transparency effects", ui.AdvancedEffectsEnabled()),
+        dark_taskbar: dark_taskbar(),
     })
+}
+
+/// Whether the taskbar is dark: unless Windows says it uses a light theme, as Windows 10 before
+/// 1903 never does.
+#[cfg(windows)]
+fn dark_taskbar() -> bool {
+    use winsafe::{HKEY, RegistryValue, co};
+
+    let light = HKEY::CURRENT_USER.RegGetValue(
+        Some(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"),
+        Some("SystemUsesLightTheme"),
+        co::RRF::RT_REG_DWORD,
+    );
+    !matches!(light, Ok(RegistryValue::Dword(on)) if on != 0)
 }
 
 /// Whether the system can draw a backdrop behind a window at all: from Windows 11 22H2, build

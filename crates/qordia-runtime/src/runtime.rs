@@ -145,6 +145,8 @@ pub struct Runtime {
     telling: Mutex<()>,
     /// The desk's theme: Qordia's default unless the desk names another.
     theme: Option<ThemeStack>,
+    /// Whether the desk's own icon loaded, which wins over the theme's in the tray.
+    own_icon: bool,
     /// What the system last asked for, and the look pages last heard of. Held only to read or
     /// write it.
     appearance: Mutex<theming::Appearance>,
@@ -201,6 +203,7 @@ impl Runtime {
             monitors: Mutex::new(Monitors::default()),
             telling: Mutex::new(()),
             theme: default_theme().ok().map(ThemeStack::plain),
+            own_icon: false,
             appearance: Mutex::default(),
             keyboard: Mutex::default(),
             uncleared: AtomicBool::new(false),
