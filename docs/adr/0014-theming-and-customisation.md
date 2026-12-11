@@ -32,7 +32,10 @@ range, name, the product name the runtime shows, its resolver document, whether 
 follows the system's accent colour, the backdrop of module windows, and its assets (logo, app and
 tray icons, splash, fonts, the notification sound) and strings. A package may hold only JSON,
 images, fonts, sounds and text: any other file type, so any script or page, refuses it, as does a
-`package.json` with `bin` or an install script. The runtime serves a theme's assets by a fixed
+`package.json` with `bin` or an install script. npm runs a package's scripts when it installs it,
+so `qordia add theme` checks a package before installing it, and installs it with
+`--ignore-scripts`. Every path in a theme stays inside its folder. The runtime serves a theme's
+assets by a fixed
 content type with a content security policy that runs no script, so an SVG cannot run one either.
 
 Supported from the format: `$value`, `$type` (its own, else the token it refers to, else its
@@ -49,7 +52,8 @@ property per token Qordia defines, with its DTCG type, its CSS system colour und
 and the pairs whose contrast must meet WCAG 2.2 AA. Codegen makes from it the Rust table
 `qordia-theme` checks against, the TypeScript types and everything in `@qordia/theme`. A token's
 CSS variable is `--q-` and its path, with `.` as `-` and camelCase as kebab case
-(`color.textMuted` is `--q-color-text-muted`); one Rust function makes the name. First-party code
+(`color.textMuted` is `--q-color-text-muted`); one Rust function makes the name, and two tokens
+with one name refuse the theme. First-party code
 uses only contract tokens. A theme fills every one in `light` and `dark`, and in `high-contrast`
 if it has that context, and may add its own, which reach pages too. A contract token added in a
 later runtime carries `x-since`, and a theme whose `engine` range starts before it gets the
@@ -67,19 +71,23 @@ The layers, lowest first: the default theme built into the runtime, the theme pa
 manifest names, the manifest's `theme.overrides`, the team's theme (see "Team defaults"). Each
 layer's resolver is applied with the mode as its input, a later layer's token replaces an earlier
 one whole and groups merge, and aliases resolve across the merged tree, so overriding
-`color.brand` reaches every alias of it. Circular aliases and `$extends`, a value of the wrong
-type, and a missing contract token refuse the theme. Contrast below AA fails `validate` but is
-only logged at run time, so a brand is not refused for one pair at 4.4:1. A desk whose theme is
-refused starts with the default theme, tells the user once, as for a module left out, and records
-`theme.rejected`.
+`color.brand` reaches every alias of it. Circular aliases and `$extends`, and a value of the wrong
+type refuse the theme. So does a missing contract token, which the check finds in the theme
+package resolved on its own, before the default theme is under it. Contrast below AA fails
+`validate` but is only logged at run time, so a brand is not refused for one pair at 4.4:1. A desk
+whose theme is refused starts with the default theme, tells the user once, as for a module left
+out, and records `theme.rejected`.
 
 The mode shown is `high-contrast` whenever the system asks for it; otherwise the user's choice of
 `system`, `light` or `dark`, or the team's, or the desk's, with `system` following the system. In
-`high-contrast`, every colour token is its forced colour (`Canvas`, `CanvasText`, `Highlight` and
-so on): on Windows, WebView2 forces the user's contrast colours on every page anyway, and the
-runtime leaves title bars and the tray to the system. When the system asks for less motion, every
-duration is 0 ms. When the theme follows the system's accent, `color.accent` is that colour and
-the text on it black or white, whichever contrasts more.
+`high-contrast`, every colour token of the contract is its forced colour (`Canvas`, `CanvasText`,
+`Highlight` and so on); a theme's own colours keep theirs, as WebView2 forces the user's contrast
+colours on every page anyway, and the runtime leaves title bars and the tray to the system. When
+the system asks for less motion, every duration is 0 ms. When the theme follows the system's
+accent, `color.accent` is that colour, or the first of its shades with a contrast of 4.5:1 on
+`color.surface`, and the text on it black or white, whichever contrasts more; when no shade has
+that contrast, the theme's accent stays. The accent is a layer just above the theme, so every
+alias of it follows, and a `color.accent` in the manifest's overrides or the team's tokens wins.
 
 Every walk of a token tree uses a bounded work-list, never recursion, within new limits on files,
 bytes, tokens, nesting, alias chains, resolver entries, fonts and asset size.
@@ -157,7 +165,9 @@ package may add to them or replace them.
 
 Until E6's admin service, a desk's manifest may name a team file (`team`, a path or https URL, with
 optional `integrity`) of settings, keys and theme tokens. It loads with the manifest, before the
-splash and sign-in, and policy judges its URL as it judges the manifest's. E6 replaces it with
+splash and sign-in, and policy judges its URL as it judges the manifest's. When policy requires
+signed manifests or pinned modules, the team file needs `integrity`, which the signed manifest
+then covers. E6 replaces it with
 defaults chosen by role.
 
 ## Consequences

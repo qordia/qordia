@@ -34,4 +34,6 @@ pub use generated::platform_manifest_v1 as manifest_v1;
 pub use generated::policy_settings;
 pub use generated::policy_v1;
 pub use generated::state_v1;
+pub use generated::theme_contract;
+pub use generated::theme_v1;
 pub use generated::workspace_v1;

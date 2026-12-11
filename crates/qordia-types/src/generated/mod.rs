@@ -30,4 +30,7 @@ pub mod platform_manifest_v1;
 pub mod policy_settings;
 pub mod policy_v1;
 pub mod state_v1;
+pub mod theme_contract;
+pub mod theme_tokens_v1;
+pub mod theme_v1;
 pub mod workspace_v1;

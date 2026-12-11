@@ -1,0 +1,267 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://qordia.dev/schemas/theme-tokens.v1.json",
+  "title": "ThemeTokens",
+  "description": "The desk's theme as pages get it: each token by its path, as a CSS value. Every token of Qordia's contract is here, which first-party modules use and every theme fills, and so are the theme's own. A token's CSS variable is `--q-` and its path, with `.` as `-` and camelCase as kebab case, such as `--q-color-text-muted`; two tokens with one name refuse the theme. `x-token-type` is the token's type in the W3C design tokens format, `x-forced-color` the CSS system colour it takes in high contrast, and `x-contrast` the pairs whose contrast must meet WCAG 2.2 AA in every mode.",
+  "type": "object",
+  "additionalProperties": { "type": "string" },
+  "x-contrast": [
+    { "text": "color.text", "on": "color.surface", "ratio": 4.5 },
+    { "text": "color.text", "on": "color.surfaceRaised", "ratio": 4.5 },
+    { "text": "color.textMuted", "on": "color.surface", "ratio": 4.5 },
+    { "text": "color.textMuted", "on": "color.surfaceRaised", "ratio": 4.5 },
+    { "text": "color.text", "on": "color.surfaceHover", "ratio": 4.5 },
+    { "text": "color.accent", "on": "color.surface", "ratio": 4.5 },
+    { "text": "color.accent", "on": "color.surfaceRaised", "ratio": 4.5 },
+    { "text": "color.textOnAccent", "on": "color.accent", "ratio": 4.5 },
+    { "text": "color.textOnSelected", "on": "color.surfaceSelected", "ratio": 4.5 },
+    { "text": "color.danger", "on": "color.surface", "ratio": 4.5 },
+    { "text": "color.danger", "on": "color.surfaceRaised", "ratio": 4.5 },
+    { "text": "chrome.titleBar.text", "on": "chrome.titleBar.background", "ratio": 4.5 },
+    { "text": "color.focus", "on": "color.surface", "ratio": 3 },
+    { "text": "color.focus", "on": "color.surfaceRaised", "ratio": 3 },
+    { "text": "color.border", "on": "color.surface", "ratio": 3 },
+    { "text": "color.border", "on": "color.surfaceRaised", "ratio": 3 }
+  ],
+  "required": [
+    "color.surface",
+    "color.surfaceRaised",
+    "color.surfaceHover",
+    "color.surfaceSelected",
+    "color.text",
+    "color.textMuted",
+    "color.textOnAccent",
+    "color.textOnSelected",
+    "color.border",
+    "color.accent",
+    "color.focus",
+    "color.danger",
+    "color.warning",
+    "color.success",
+    "chrome.titleBar.background",
+    "chrome.titleBar.text",
+    "chrome.titleBar.border",
+    "space.xs",
+    "space.sm",
+    "space.md",
+    "space.lg",
+    "space.xl",
+    "radius.sm",
+    "radius.md",
+    "radius.lg",
+    "font.family.body",
+    "font.family.mono",
+    "font.size.sm",
+    "font.size.md",
+    "font.size.lg",
+    "font.weight.regular",
+    "font.weight.strong",
+    "font.lineHeight",
+    "elevation.raised",
+    "elevation.overlay",
+    "motion.duration.fast",
+    "motion.duration.normal",
+    "motion.easing.standard"
+  ],
+  "properties": {
+    "color.surface": {
+      "description": "The background of windows and pages.",
+      "type": "string",
+      "x-token-type": "color",
+      "x-forced-color": "Canvas"
+    },
+    "color.surfaceRaised": {
+      "description": "The background of what sits above a page: toasts, menus, cards.",
+      "type": "string",
+      "x-token-type": "color",
+      "x-forced-color": "Canvas"
+    },
+    "color.surfaceHover": {
+      "description": "The background of a row or button under the pointer.",
+      "type": "string",
+      "x-token-type": "color",
+      "x-forced-color": "Canvas"
+    },
+    "color.surfaceSelected": {
+      "description": "The background of the selected item.",
+      "type": "string",
+      "x-token-type": "color",
+      "x-forced-color": "Highlight"
+    },
+    "color.text": {
+      "description": "Text.",
+      "type": "string",
+      "x-token-type": "color",
+      "x-forced-color": "CanvasText"
+    },
+    "color.textMuted": {
+      "description": "Secondary text, such as a detail under a title.",
+      "type": "string",
+      "x-token-type": "color",
+      "x-forced-color": "GrayText"
+    },
+    "color.textOnAccent": {
+      "description": "Text on the accent colour.",
+      "type": "string",
+      "x-token-type": "color",
+      "x-forced-color": "HighlightText"
+    },
+    "color.textOnSelected": {
+      "description": "Text on the selected item.",
+      "type": "string",
+      "x-token-type": "color",
+      "x-forced-color": "HighlightText"
+    },
+    "color.border": {
+      "description": "The borders of controls and panels.",
+      "type": "string",
+      "x-token-type": "color",
+      "x-forced-color": "CanvasText"
+    },
+    "color.accent": {
+      "description": "The main action, links and what is active.",
+      "type": "string",
+      "x-token-type": "color",
+      "x-forced-color": "Highlight"
+    },
+    "color.focus": {
+      "description": "The ring around what has the keyboard.",
+      "type": "string",
+      "x-token-type": "color",
+      "x-forced-color": "Highlight"
+    },
+    "color.danger": {
+      "description": "Errors, and actions that destroy something.",
+      "type": "string",
+      "x-token-type": "color",
+      "x-forced-color": "CanvasText"
+    },
+    "color.warning": {
+      "description": "Warnings.",
+      "type": "string",
+      "x-token-type": "color",
+      "x-forced-color": "CanvasText"
+    },
+    "color.success": {
+      "description": "Success.",
+      "type": "string",
+      "x-token-type": "color",
+      "x-forced-color": "CanvasText"
+    },
+    "chrome.titleBar.background": {
+      "description": "The background of the system's title bar, where the system lets the desk colour it.",
+      "type": "string",
+      "x-token-type": "color",
+      "x-forced-color": "Canvas"
+    },
+    "chrome.titleBar.text": {
+      "description": "The title in the system's title bar.",
+      "type": "string",
+      "x-token-type": "color",
+      "x-forced-color": "CanvasText"
+    },
+    "chrome.titleBar.border": {
+      "description": "The border of the desk's windows.",
+      "type": "string",
+      "x-token-type": "color",
+      "x-forced-color": "CanvasText"
+    },
+    "space.xs": {
+      "description": "The smallest space, such as between an icon and its label.",
+      "type": "string",
+      "x-token-type": "dimension"
+    },
+    "space.sm": { "description": "A small space.", "type": "string", "x-token-type": "dimension" },
+    "space.md": {
+      "description": "The usual space inside controls.",
+      "type": "string",
+      "x-token-type": "dimension"
+    },
+    "space.lg": {
+      "description": "The usual space at the edge of a panel.",
+      "type": "string",
+      "x-token-type": "dimension"
+    },
+    "space.xl": {
+      "description": "The space between sections.",
+      "type": "string",
+      "x-token-type": "dimension"
+    },
+    "radius.sm": {
+      "description": "The corners of small things, such as a swatch.",
+      "type": "string",
+      "x-token-type": "dimension"
+    },
+    "radius.md": {
+      "description": "The corners of controls.",
+      "type": "string",
+      "x-token-type": "dimension"
+    },
+    "radius.lg": {
+      "description": "The corners of panels and toasts.",
+      "type": "string",
+      "x-token-type": "dimension"
+    },
+    "font.family.body": {
+      "description": "The font of text.",
+      "type": "string",
+      "x-token-type": "fontFamily"
+    },
+    "font.family.mono": {
+      "description": "The font of code and figures that line up.",
+      "type": "string",
+      "x-token-type": "fontFamily"
+    },
+    "font.size.sm": {
+      "description": "Small text, such as a detail.",
+      "type": "string",
+      "x-token-type": "dimension"
+    },
+    "font.size.md": { "description": "Text.", "type": "string", "x-token-type": "dimension" },
+    "font.size.lg": {
+      "description": "Headings.",
+      "type": "string",
+      "x-token-type": "dimension"
+    },
+    "font.weight.regular": {
+      "description": "The weight of text.",
+      "type": "string",
+      "x-token-type": "fontWeight"
+    },
+    "font.weight.strong": {
+      "description": "The weight of headings and what stands out.",
+      "type": "string",
+      "x-token-type": "fontWeight"
+    },
+    "font.lineHeight": {
+      "description": "The height of a line of text, as a multiple of its size.",
+      "type": "string",
+      "x-token-type": "number"
+    },
+    "elevation.raised": {
+      "description": "The shadow of what sits above a page.",
+      "type": "string",
+      "x-token-type": "shadow"
+    },
+    "elevation.overlay": {
+      "description": "The shadow of what floats over everything, such as a palette or a toast.",
+      "type": "string",
+      "x-token-type": "shadow"
+    },
+    "motion.duration.fast": {
+      "description": "A short movement, such as a hover. 0 ms when the system asks for less motion.",
+      "type": "string",
+      "x-token-type": "duration"
+    },
+    "motion.duration.normal": {
+      "description": "A movement that shows or hides something. 0 ms when the system asks for less motion.",
+      "type": "string",
+      "x-token-type": "duration"
+    },
+    "motion.easing.standard": {
+      "description": "How a movement starts and stops.",
+      "type": "string",
+      "x-token-type": "cubicBezier"
+    }
+  }
+}

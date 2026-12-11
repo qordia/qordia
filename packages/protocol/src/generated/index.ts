@@ -26,4 +26,6 @@ export type * from './module-manifest-v1';
 export type * from './platform-manifest-v1';
 export type * from './policy-v1';
 export type * from './state-v1';
+export type * from './theme-tokens-v1';
+export type * from './theme-v1';
 export type * from './workspace-v1';

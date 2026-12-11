@@ -17,7 +17,7 @@ use typespace::settings::ContainerType;
 
 use crate::failure::{self, Context, Failure, Result};
 use crate::repo::{self, extension};
-use crate::{dacp, policy, process, protocol, shared};
+use crate::{dacp, policy, process, protocol, shared, theme};
 
 const RUST_DIR: &str = "crates/qordia-types/src/generated";
 const TS_DIR: &str = "packages/protocol/src/generated";
@@ -147,21 +147,14 @@ fn render(root: &Path, files: &[String]) -> Result<Vec<Output>> {
         path: format!("{POSTGRES_DIR}/sql.ts"),
         text: postgres_sql(root)?,
     });
-    // TypeScript takes the FDC3 types from `@finos/fdc3-schema`, so they are Rust only.
-    let bundle = serde_json::from_value(dacp::bundle(root, files)?)
-        .context("the bundled FDC3 schema is not a valid JSON Schema")?;
-    let rust = without_examples(&rust_types(dacp::DIR, bundle, &[])?);
-    outputs.push(Output {
-        path: format!("{RUST_DIR}/{}.rs", dacp::MODULE),
-        text: rustfmt(root, dacp::MODULE, &rust)?,
-    });
-    modules.push(dacp::MODULE.to_owned());
-    let (templates, settings) = policy::render(root)?;
-    outputs.push(Output {
-        path: format!("{RUST_DIR}/{}.rs", policy::MODULE),
-        text: rustfmt(root, policy::MODULE, &settings)?,
-    });
-    modules.push(policy::MODULE.to_owned());
+    let (tables, templates) = tables(root, files)?;
+    for (module, source) in tables {
+        outputs.push(Output {
+            path: format!("{RUST_DIR}/{module}.rs"),
+            text: rustfmt(root, module, &source)?,
+        });
+        modules.push(module.to_owned());
+    }
     modules.sort();
     outputs.push(Output {
         path: format!("{RUST_DIR}/mod.rs"),
@@ -179,6 +172,24 @@ fn render(root: &Path, files: &[String]) -> Result<Vec<Output>> {
         });
     }
     Ok(outputs)
+}
+
+/// A Rust module of `qordia-types` and its source.
+type Table = (&'static str, String);
+
+/// The Rust modules not made from one schema each, and policy's templates.
+fn tables(root: &Path, files: &[String]) -> Result<([Table; 3], Vec<Output>)> {
+    // TypeScript takes the FDC3 types from `@finos/fdc3-schema`, so they are Rust only.
+    let bundle = serde_json::from_value(dacp::bundle(root, files)?)
+        .context("the bundled FDC3 schema is not a valid JSON Schema")?;
+    let fdc3 = without_examples(&rust_types(dacp::DIR, bundle, &[])?);
+    let (templates, settings) = policy::render(root)?;
+    let tables = [
+        (dacp::MODULE, fdc3),
+        (policy::MODULE, settings),
+        (theme::MODULE, theme::rust(root)?),
+    ];
+    Ok((tables, templates))
 }
 
 /// The names of the first-party modules: each folder in `modules/` with a `qordia-module.json`.
