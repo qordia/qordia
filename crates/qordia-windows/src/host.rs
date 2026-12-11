@@ -103,7 +103,7 @@ pub trait WindowHost: Send + Sync {
     /// scheme also tells their pages which colour scheme to prefer.
     fn set_frame(&self, frame: Frame);
 
-    /// Shows the PNG image `png` as the desk's tray icon, or the desk's own icon with `None`.
+    /// Shows the PNG image `png` as the desk's tray icon, or its windows' icon with `None`.
     fn set_tray_icon(&self, png: Option<Vec<u8>>);
 
     /// Ends the desk.

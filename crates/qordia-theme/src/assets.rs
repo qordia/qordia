@@ -36,8 +36,8 @@ pub struct Assets {
 
 impl Assets {
     /// The tray's icon on the taskbar `look` describes: `trayIconDark` on a dark one, else
-    /// `trayIcon`, else `appIcon`. `None` under high contrast, which leaves the tray to the desk's
-    /// own icon.
+    /// `trayIcon`, else `appIcon`. `None` under high contrast, which leaves the tray to the icon of
+    /// the desk's windows, so `appIcon` there too when the desk has no icon of its own.
     #[must_use]
     pub fn tray(&self, look: &SystemLook) -> Option<&ThemeFile> {
         if look.high_contrast {

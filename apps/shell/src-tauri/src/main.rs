@@ -34,8 +34,9 @@ use qordia_policy::{PolicySource, Read};
 use qordia_runtime::{
     AUDIT_WAIT, ManifestSource, ModuleFolders, Oversight, admit_runtime, dev_flag, forget_unpinned,
     load_bytes, load_manifest, load_modules, load_theme, manifest_source, read_policy,
-    sign_in_link,
+    sign_in_link, theme_app_icon,
 };
+use qordia_theme::ThemeStack;
 use tauri::image::Image;
 use tauri::plugin::TauriPlugin;
 use url::Url;
@@ -148,8 +149,8 @@ fn open(
         left_out.push(reason);
         None
     });
-    if let Some(icon) = &icon {
-        context.set_default_window_icon(Some(icon.clone()));
+    if let Some(icon) = windows_icon(icon.as_ref(), theme.as_ref()) {
+        context.set_default_window_icon(Some(icon));
     }
     let desk = Desk {
         manifest,
@@ -287,6 +288,16 @@ fn identify<R: tauri::Runtime>(mut context: tauri::Context<R>, desk_id: &str) ->
 /// Info.plist under a fixed symbol, so a second expansion (as in the tests) would not link.
 fn context<R: tauri::Runtime>() -> tauri::Context<R> {
     tauri::generate_context!()
+}
+
+/// The icon of the desk's windows: its own, else its theme's app icon, else `None` for the
+/// runtime's.
+fn windows_icon(
+    own: Option<&Image<'static>>,
+    theme: Option<&ThemeStack>,
+) -> Option<Image<'static>> {
+    own.cloned()
+        .or_else(|| qordia_adapter_tauri::icon(&theme_app_icon(theme?)?))
 }
 
 /// The desk's icon, or `None` to keep the runtime's own when there is none or it is unusable.

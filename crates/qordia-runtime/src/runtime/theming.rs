@@ -30,7 +30,7 @@ const PRODUCT: &str = "Qordia";
 pub(super) struct Appearance {
     look: SystemLook,
     shown: Option<ThemeState>,
-    /// The theme's icon the tray was given, or `None` for the desk's own, which it starts with.
+    /// The theme's icon the tray was given, or `None` for the windows' icon, which it starts with.
     tray: Option<ThemeFile>,
 }
 
@@ -213,11 +213,7 @@ impl Runtime {
             file
         };
         tracing::debug!(icon = ?file, "the tray's icon changes");
-        let png = file.and_then(|file| {
-            let read = theme.files()?.asset(file);
-            read.inspect_err(|error| tracing::warn!(%error, %file, "cannot read the tray icon"))
-                .ok()
-        });
+        let png = file.and_then(|file| asset(theme, file));
         // What it shows, so a file that could not be read is read again at the next change.
         lock(&self.appearance).tray = png.as_ref().and(file.cloned());
         self.ports.host.set_tray_icon(png);
@@ -294,4 +290,17 @@ fn tokens(resolved: &Resolved) -> Result<ThemeTokens, RuntimeError> {
     let tokens = serde_json::to_value(resolved.tokens());
     let tokens = tokens.and_then(serde_json::from_value);
     tokens.map_err(|error| RuntimeError::Theme(error.to_string()))
+}
+
+/// The PNG image of `theme`'s app icon: `None` when it gives none, or it cannot be read.
+#[must_use]
+pub fn theme_app_icon(theme: &ThemeStack) -> Option<Vec<u8>> {
+    asset(theme, theme.package().assets().app_icon.as_ref()?)
+}
+
+/// The bytes of `theme`'s asset `file`, or `None`, logged, when they cannot be read.
+fn asset(theme: &ThemeStack, file: &ThemeFile) -> Option<Vec<u8>> {
+    let read = theme.files()?.asset(file);
+    read.inspect_err(|error| tracing::warn!(%error, %file, "cannot read the theme's asset"))
+        .ok()
 }

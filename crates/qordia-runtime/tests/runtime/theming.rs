@@ -5,6 +5,7 @@ use qordia_auth::SecretStore;
 use qordia_core::{InstanceId, Srgb8};
 use qordia_manifest::Manifest;
 use qordia_permissions::Command;
+use qordia_runtime::theme_app_icon;
 use qordia_theme::{
     Backdrop, MemoryTheme, SystemLook, ThemeFiles, ThemeStack, default_theme, load,
 };
@@ -310,7 +311,25 @@ fn the_tray_shows_the_themes_icon_for_the_taskbar() {
         ..SystemLook::default()
     });
     desk.runtime.tick();
-    assert_eq!(desk.host.tray_icons(), [None], "the desk's own icon");
+    assert_eq!(desk.host.tray_icons(), [None], "the windows' icon");
+}
+
+#[test]
+fn the_themes_app_icon_is_read_from_its_files() {
+    let assets = json!({ "appIcon": "assets/app.png" });
+    let mut files = default_with(|manifest| manifest["assets"] = assets);
+    files.insert("assets/app.png", b"app".to_vec());
+    let package = load(&files).unwrap();
+    let stack = ThemeStack::new(default_theme().unwrap(), Some(package), None).unwrap();
+    assert_eq!(theme_app_icon(&stack), None, "no files to read it from");
+    let unread = stack
+        .clone()
+        .with_files(Some(ThemeFiles::new(MemoryTheme::default())));
+    assert_eq!(theme_app_icon(&unread), None);
+    let stack = stack.with_files(Some(ThemeFiles::new(files)));
+    assert_eq!(theme_app_icon(&stack), Some(b"app".to_vec()));
+    let plain = ThemeStack::plain(default_theme().unwrap());
+    assert_eq!(theme_app_icon(&plain), None, "the default gives none");
 }
 
 #[test]
@@ -321,7 +340,7 @@ fn a_tray_icon_that_cannot_be_read_is_read_again_at_the_next_change() {
         .runtime
         .with_theme(with_tray_icons().with_files(unread));
     let (desk, opened) = start(desk);
-    assert_eq!(desk.host.tray_icons(), [None], "the desk's own icon");
+    assert_eq!(desk.host.tray_icons(), [None], "the windows' icon");
     pick(&desk, &window(&opened, "blotter"), "dark").ok();
     assert_eq!(desk.host.tray_icons(), [None], "read again");
 }

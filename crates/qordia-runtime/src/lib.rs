@@ -46,7 +46,9 @@ pub use load::{
 pub use pinned::forget_unpinned;
 #[cfg(not(target_arch = "wasm32"))]
 pub use policy::{admit_runtime, read_policy};
-pub use runtime::{AUDIT_WAIT, Answer, Caller, Chosen, Ports, Reply, Runtime, TICK};
+pub use runtime::{
+    AUDIT_WAIT, Answer, Caller, Chosen, Ports, Reply, Runtime, TICK, theme_app_icon,
+};
 #[cfg(not(target_arch = "wasm32"))]
 pub use startup::{
     ManifestSource, StartupError, dev_flag, diagnostics_file, manifest_source, sign_in_link,

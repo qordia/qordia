@@ -45,6 +45,7 @@ use qordia_workspace::{Documents, StateStore};
 pub use answers::{Answer, Reply};
 pub use calls::Caller;
 pub use choosing::Chosen;
+pub use theming::theme_app_icon;
 
 use crate::activity::Activity;
 use crate::error::RuntimeError;

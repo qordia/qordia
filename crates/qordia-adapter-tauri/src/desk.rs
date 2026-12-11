@@ -92,8 +92,8 @@ pub fn tray<R: Runtime, M: Manager<R>>(
     Ok(())
 }
 
-/// Shows the PNG image `png` in the tray of `app`, or the desk's own icon with `None`. Posted to
-/// the event loop, which Tauri would otherwise wait for, once decoded.
+/// Shows the PNG image `png` in the tray of `app`, or the icon of its windows with `None`. Posted
+/// to the event loop, which Tauri would otherwise wait for, once decoded.
 pub(crate) fn set_tray_icon<R: Runtime>(app: &AppHandle<R>, png: Option<Vec<u8>>) {
     // Here, so the event loop only swaps the icon.
     let theirs = png.and_then(|png| icon(&png));
