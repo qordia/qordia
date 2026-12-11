@@ -8,6 +8,7 @@
 //! rules. Generic over the Tauri runtime, so tests drive the same code on the mock runtime.
 #![forbid(unsafe_code)]
 
+mod appearance;
 mod bundle;
 mod calls;
 mod capability;
@@ -31,6 +32,7 @@ use qordia_core::{AppId, AppKey, InstanceId};
 use qordia_windows::Kind;
 use tauri::{AppHandle, Manager, Runtime, WebviewWindow};
 
+pub use appearance::SystemLookReader;
 pub use bundle::{serve_bundles, serve_modules};
 pub use capability::grant;
 pub use desk::{confirm_link, icon, keep_running_in_tray, report_failure, tell, tray, with_desk};

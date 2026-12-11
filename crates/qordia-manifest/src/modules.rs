@@ -17,7 +17,7 @@ use crate::model::{ModuleEntry, ModuleSource};
 /// npm's own cap on a package name, in bytes.
 const PACKAGE_NAME_BYTES: usize = 214;
 
-const PIN_FIX: &str = "give the URL of the module's .tgz as `source`, and its `integrity`, as `npm view <package> dist.tarball dist.integrity` prints them";
+const PIN_FIX: &str = "give the URL of the package's .tgz as `source`, and its `integrity`, as `npm view <package> dist.tarball dist.integrity` prints them";
 
 /// The packages of Qordia's own modules, which a desk without a `modules` list gets, in order.
 /// The launcher is first, so its command is the desk's home: the first in the tray menu.
@@ -72,11 +72,12 @@ fn module(
     let fix = "set only what the module declares";
     within(&at("settings"), record.settings.len(), limit, fix, issues);
     within(&at("hotkeys"), record.hotkeys.len(), limit, fix, issues);
-    let source = match record.integrity.as_deref() {
-        Some(integrity) => pinned(&record.source, integrity, at, base),
-        None => source(&record.source, &at("source"), base),
-    };
-    let source = issues.keep(source)?;
+    let source = issues.keep(entry_source(
+        &record.source,
+        record.integrity.as_deref(),
+        at,
+        base,
+    ))?;
     let permissions = record
         .permissions
         .as_ref()
@@ -115,6 +116,20 @@ fn hotkeys(
     parsed
 }
 
+/// Where the package listed as `raw` comes from: pinned by `integrity` if given, else as
+/// [`source`] reads it. `at` gives the JSON path of a field of its entry.
+pub(crate) fn entry_source(
+    raw: &str,
+    integrity: Option<&str>,
+    at: impl Fn(&str) -> String,
+    base: &Base,
+) -> Result<ModuleSource, Issue> {
+    match integrity {
+        Some(integrity) => pinned(raw, integrity, at, base),
+        None => source(raw, &at("source"), base),
+    }
+}
+
 /// A package name as it is; a path or URL resolved against the manifest, as a folder.
 fn source(raw: &str, path: &str, base: &Base) -> Result<ModuleSource, Issue> {
     if !is_path_or_url(raw) {
@@ -130,7 +145,7 @@ fn source(raw: &str, path: &str, base: &Base) -> Result<ModuleSource, Issue> {
     let mut url = base.resolve(raw, path)?;
     if url.path().to_ascii_lowercase().ends_with(".tgz") {
         let problem =
-            format!("`{raw}` is a module's .tgz, which runs only pinned by its integrity");
+            format!("`{raw}` is a package's .tgz, which loads only pinned by its integrity");
         return Err(Issue::new(path, problem, PIN_FIX));
     }
     if !url.path().ends_with('/') {
@@ -290,7 +305,9 @@ mod tests {
         assert_eq!(issue.path, "modules[0].integrity");
         let issue = source(tarball, "modules[0].source", &desk).unwrap_err();
         assert!(
-            issue.problem.ends_with("runs only pinned by its integrity"),
+            issue
+                .problem
+                .ends_with("loads only pinned by its integrity"),
             "{issue}"
         );
     }

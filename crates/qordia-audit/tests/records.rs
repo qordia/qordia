@@ -29,7 +29,7 @@ fn each_type_has_an_event_whose_record_reads_back() {
     let about = about().unwrap();
     let events = one_of_each(&about);
     let types: BTreeSet<AuditType> = events.iter().map(Event::kind).collect();
-    assert_eq!(types.len(), 20, "one event of each type");
+    assert_eq!(types.len(), 22, "one event of each type");
     for event in &events {
         let made = made(event);
         assert_eq!(made.type_, event.kind());
@@ -160,4 +160,27 @@ proptest! {
             prop_assert!(!json.contains(&long), "{json}");
         }
     }
+}
+
+#[test]
+fn a_theme_record_says_which_package_and_where_from_if_the_desk_names_one() {
+    let package = ModuleSource::Package("@acme/qordia-theme".to_owned());
+    let loaded = made(&Event::ThemeLoaded {
+        id: "acme.brand",
+        version: "1.2.0",
+        from: &package,
+    });
+    let theme = loaded.theme.unwrap();
+    assert_eq!(theme.from.as_deref(), Some("@acme/qordia-theme"));
+    assert_eq!(theme.id.as_deref(), Some("acme.brand"));
+    assert_eq!(theme.version.as_deref(), Some("1.2.0"));
+    assert!(loaded.module.is_none());
+    let reason = "theme.overrides#color.accent: `{color.nope}` names nothing";
+    let tokens = made(&Event::ThemeRejected {
+        id: None,
+        from: None,
+        why: refused(reason),
+    });
+    assert_eq!(tokens.theme, None);
+    assert_eq!(tokens.reason.as_deref(), Some(reason));
 }

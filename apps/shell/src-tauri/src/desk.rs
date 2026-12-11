@@ -11,8 +11,8 @@ use qordia_adapter_http::{HttpIdp, HttpStateService, Network, SystemBrowser};
 use qordia_adapter_keyring::OsKeyring;
 use qordia_adapter_sqlite::SqliteStore;
 use qordia_adapter_tauri::{
-    OsNotifier, OsPresence, OsRandom, SystemClock, TauriWindowHost, grant, hotkeys, manage_pages,
-    tray, webview_crash_reports,
+    OsNotifier, OsPresence, OsRandom, SystemClock, SystemLookReader, TauriWindowHost, grant,
+    hotkeys, manage_pages, tray, webview_crash_reports,
 };
 use qordia_audit::Auditor;
 use qordia_auth::Report;
@@ -21,6 +21,7 @@ use qordia_manifest::{LocalMode, Manifest};
 use qordia_modules::Registry;
 use qordia_policy::TelemetryPolicy;
 use qordia_runtime::{Ports, Runtime, StateSync};
+use qordia_theme::ThemeStack;
 use tauri::image::Image;
 use tauri::{App, Manager};
 use url::Url;
@@ -32,8 +33,10 @@ use crate::{audit, crashes, diagnostics};
 pub(crate) struct Desk {
     pub(crate) manifest: Manifest,
     pub(crate) modules: Registry,
-    /// The modules left out, to tell the user of.
+    /// The modules, and the theme, left out, to tell the user of.
     pub(crate) left_out: Vec<String>,
+    /// The desk's theme, unless it has Qordia's default.
+    pub(crate) theme: Option<ThemeStack>,
     pub(crate) icon: Option<Image<'static>>,
     pub(crate) network: Network,
     /// The keyring, which keeps the user's tokens and the tokens of module registries.
@@ -55,7 +58,11 @@ pub(crate) struct Desk {
 /// Starts `desk`'s runtime in `app`, with the threads that keep it up.
 pub(crate) fn setup(app: &mut App, desk: Desk) -> Result<(), Box<dyn Error>> {
     let (ports, dues, reported) = ports(app, &desk)?;
-    let runtime = Arc::new(Runtime::new(desk.manifest, desk.modules, ports).with_dev(desk.dev));
+    let runtime = Runtime::new(desk.manifest, desk.modules, ports).with_dev(desk.dev);
+    let runtime = Arc::new(match desk.theme {
+        Some(theme) => runtime.with_theme(theme),
+        None => runtime,
+    });
     grant(app, &runtime.access(), &runtime.module_access())?;
     app.manage(Arc::clone(&runtime));
     let (origin, keyring) = (desk.audit.origin(), &desk.secrets);
@@ -135,6 +142,7 @@ fn ports(app: &mut App, desk: &Desk) -> Result<Wired, Box<dyn Error>> {
         }),
         audit: Arc::clone(&desk.audit),
         telemetry: spans,
+        appearance: Arc::new(SystemLookReader),
     };
     Ok((ports, dues, reported))
 }

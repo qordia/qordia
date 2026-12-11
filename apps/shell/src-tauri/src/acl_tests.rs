@@ -16,6 +16,7 @@ use qordia_modules::Registry;
 use qordia_modules::fakes::listed;
 use qordia_runtime::fakes::{RecordingHotkeys, RecordingNotifier};
 use qordia_runtime::{ManifestSource, Ports, Runtime, manifest_source};
+use qordia_theme::fakes::SetLook;
 use qordia_windows::Kind;
 use qordia_windows::fakes::{FakeWindowHost, Request};
 use qordia_workspace::fakes::MemoryStore;
@@ -112,6 +113,7 @@ fn desk() -> App<MockRuntime> {
         entropy: Arc::new(FakeEntropy::default()),
         audit: Arc::new(Auditor::new(origin(), Arc::new(SystemClock), Vec::new())),
         telemetry: None,
+        appearance: Arc::new(SetLook::default()),
     };
     let runtime = Arc::new(Runtime::new(manifest, modules, ports));
     grant(&app, &runtime.access(), &runtime.module_access()).unwrap();
@@ -380,4 +382,5 @@ fn the_link_scheme_matches_the_deep_link_config() {
     ));
 }
 
+mod look;
 mod modules;

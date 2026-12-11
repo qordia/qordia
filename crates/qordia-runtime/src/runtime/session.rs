@@ -50,6 +50,8 @@ impl Runtime {
             let kept = kept.inspect_err(|error| tracing::warn!(%error, "cannot read the session"));
             self.act(&mut broker, Input::Start(kept.ok().flatten()));
         }
+        // Once the session is back, so the look is in the user's mode.
+        self.start_theme();
         self.arrange(true);
         self.open_next();
     }
@@ -183,6 +185,8 @@ impl Runtime {
                 state,
             });
             self.announce(&event, &self.audience(|_| true));
+            // Each user has a mode of their own.
+            self.theme_changed();
             if state == SessionState::SignedOut {
                 let user = lock(&self.session).user.clone();
                 self.save(user, None);

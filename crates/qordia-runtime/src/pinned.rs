@@ -1,5 +1,6 @@
-//! Modules pinned by their integrity: each one's `.tgz` is checked against its hash on every start
-//! and unpacked afresh, so that nothing changed since, on the server or on this computer, runs.
+//! Modules and themes pinned by their integrity: each one's `.tgz` is checked against its hash on
+//! every start and unpacked afresh, so that nothing changed since, on the server or on this
+//! computer, runs.
 
 use std::fs;
 use std::io::{self, Read};
@@ -15,19 +16,18 @@ use url::Url;
 
 use crate::files::read_file;
 use crate::folders::refused;
-use crate::load::{Fetch, LoadError, load_with};
+use crate::load::{Fetch, LoadError, Package, load_with};
 
 /// Most files and folders [`forget_unpinned`] removes at once.
 const FORGOTTEN: usize = 64;
 
-/// The folder in `cache` where the module pinned to `tarball` by `integrity` is unpacked for this
-/// process, so that starting a desk that runs already changes nothing it uses. `policies` must
-/// allow the `.tgz` where the desk lists it, and where it loads from after any redirect. The copy
-/// of it kept in `cache` is used while it matches; otherwise it is loaded again, with the token
-/// `secrets` keep for its registry, if any.
+/// The folder in `cache` where the `package` pinned to `tarball` by `integrity` is unpacked for
+/// this process, so that starting a desk that runs already changes nothing it uses. `policies`
+/// must allow the `.tgz` where the desk lists it, and where it loads from after any redirect. The
+/// copy of it kept in `cache` is used while it matches; otherwise it is loaded again, with the
+/// token `secrets` keep for its registry, if any.
 pub(crate) async fn unpack_pinned(
-    tarball: &Url,
-    integrity: &Integrity,
+    (tarball, integrity, package): (&Url, &Integrity, Package),
     cache: Option<&Path>,
     fetch: &impl Fetch,
     policies: &Policies,
@@ -37,10 +37,11 @@ pub(crate) async fn unpack_pinned(
         let origin = ModuleOrigin::Pinned(url);
         policies
             .check_module_origin(origin)
-            .map_err(|source| refused(url, source))
+            .map_err(|source| refused(package, url, source))
     };
     admits(tarball)?;
     let failed = |reason: &str| LoadError::Unpack {
+        package,
         location: tarball.clone(),
         reason: reason.to_owned(),
     };
@@ -48,7 +49,7 @@ pub(crate) async fn unpack_pinned(
     let [copy, folder] = names(&integrity.key()).map(|name| cache.join(name));
     let bytes = match read_file(&copy, Limit::ModuleBytes.max()) {
         Ok(bytes) if integrity.matches(&bytes) => bytes,
-        _ => load_pinned(tarball, integrity, &copy, fetch, secrets, admits).await?,
+        _ => load_pinned((tarball, integrity, package), &copy, fetch, secrets, admits).await?,
     };
     unpack(&bytes, &folder).map_err(|reason| failed(&reason))?;
     Url::from_directory_path(&folder).map_err(|()| failed("its folder has no URL"))
@@ -63,14 +64,14 @@ fn names(key: &str) -> [String; 2] {
     ]
 }
 
-/// What removes from `cache` what no module of `manifest` pins any more, and what other processes
-/// unpacked, some of it each time. Only the desk that runs should run it, once it is sure to, and
+/// What removes from `cache` what no module or theme of `manifest` pins any more, and what other
+/// processes unpacked, some of it each time. Only the desk that runs should run it, once it is sure to, and
 /// away from the thread that shows its windows.
 pub fn forget_unpinned(manifest: &Manifest, cache: &Path) -> impl FnOnce() + Send + 'static {
-    let kept: Vec<String> = manifest
-        .modules()
-        .iter()
-        .filter_map(|entry| match &entry.source {
+    let listed = manifest.modules().iter().map(|entry| &entry.source);
+    let kept: Vec<String> = listed
+        .chain(manifest.theme().source.as_ref())
+        .filter_map(|source| match source {
             ModuleSource::Pinned { integrity, .. } => Some(integrity.key()),
             _ => None,
         })
@@ -91,7 +92,7 @@ pub fn forget_unpinned(manifest: &Manifest, cache: &Path) -> impl FnOnce() + Sen
                 _ => fs::remove_file(&path),
             };
             if let Err(error) = removed {
-                tracing::warn!(%error, path = %path.display(), "cannot remove a module no longer pinned");
+                tracing::warn!(%error, path = %path.display(), "cannot remove a package no longer pinned");
             }
         }
     }
@@ -106,17 +107,17 @@ fn registry_authorization(tarball: &Url, secrets: &dyn SecretStore) -> Option<Se
     }
     let entry = registry_entry(&tarball.origin().ascii_serialization());
     let kept = secrets.load(&entry).unwrap_or_else(|error| {
-        tracing::warn!(%error, entry, "cannot read a registry's token, so the module is fetched without it");
+        tracing::warn!(%error, entry, "cannot read a registry's token, so the package is fetched without it");
         None
     })?;
     authorization(&kept, "Bearer")
 }
 
-/// The `.tgz` at `tarball`, fetched with the token `secrets` keep for its registry, if any, once
-/// `admits` allows where it loaded from and it matches `integrity`, keeping a copy at `copy`.
+/// The `.tgz` of the `package` at `tarball`, fetched with the token `secrets` keep for its
+/// registry, if any, once `admits` allows where it loaded from and it matches `integrity`, keeping
+/// a copy at `copy`.
 async fn load_pinned(
-    tarball: &Url,
-    integrity: &Integrity,
+    (tarball, integrity, package): (&Url, &Integrity, Package),
     copy: &Path,
     fetch: &impl Fetch,
     secrets: &dyn SecretStore,
@@ -128,6 +129,7 @@ async fn load_pinned(
     admits(&loaded.url)?;
     if !integrity.matches(&loaded.body) {
         return Err(LoadError::Tampered {
+            package,
             location: tarball.clone(),
         });
     }
@@ -136,7 +138,7 @@ async fn load_pinned(
         .map_or(Ok(()), fs::create_dir_all)
         .and_then(|()| fs::write(copy, &loaded.body));
     if let Err(error) = kept {
-        tracing::warn!(%error, copy = %copy.display(), "cannot keep a copy of a module's .tgz");
+        tracing::warn!(%error, copy = %copy.display(), "cannot keep a copy of a package's .tgz");
     }
     Ok(loaded.body)
 }

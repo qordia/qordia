@@ -69,6 +69,10 @@ pub enum Command {
     GetSetting,
     /// Give one of the calling module's settings the user's value, or take it back.
     SetSetting,
+    /// Read the desk's look: its theme, resolved for the mode it shows.
+    GetTheme,
+    /// Pick the user's mode: light, dark, or following the system.
+    SetThemeMode,
     /// Hear what happens to the windows the app may control.
     WatchEvents,
     /// Read the value of a state key.
@@ -107,7 +111,7 @@ pub enum Command {
 
 impl Command {
     /// Every command.
-    pub const ALL: [Self; 48] = [
+    pub const ALL: [Self; 50] = [
         Self::ListApps,
         Self::LaunchApp,
         Self::Fdc3Connect,
@@ -139,6 +143,8 @@ impl Command {
         Self::ListDockItems,
         Self::GetSetting,
         Self::SetSetting,
+        Self::GetTheme,
+        Self::SetThemeMode,
         Self::WatchEvents,
         Self::GetState,
         Self::SetState,
@@ -193,6 +199,8 @@ impl Command {
             Self::ReserveEdge => "reserve_edge",
             Self::GetSetting => "get_setting",
             Self::SetSetting => "set_setting",
+            Self::GetTheme => "get_theme",
+            Self::SetThemeMode => "set_theme_mode",
             Self::WatchEvents => "watch_events",
             Self::GetState => "get_state",
             Self::SetState => "set_state",
@@ -288,7 +296,9 @@ impl Command {
             | Self::ListWindows
             | Self::MoveWindow
             | Self::ResizeWindow
-            | Self::WatchEvents => Grant::Everyone,
+            | Self::WatchEvents
+            | Self::GetTheme
+            | Self::SetThemeMode => Grant::Everyone,
         }
     }
 }

@@ -1,8 +1,8 @@
 //! Themes (ADR 0014). A theme is a package of data: `qordia-theme.json`, a resolver document and
 //! token files in the W3C design tokens format 2025.10, and images, fonts and sounds. [`load`]
 //! reads one through its [`ThemeSource`], [`validate`] finds what `qordia theme validate` reports,
-//! and [`resolve`] merges the desk's [`Layers`] for the [`Mode`] shown, as the system's
-//! [`SystemLook`] asks.
+//! and [`resolve`] merges the desk's [`Layers`], which a running desk keeps as a [`ThemeStack`],
+//! for the [`Mode`] shown, as the system's [`SystemLook`] asks.
 //!
 //! Every token of Qordia's contract (`schemas/theme-tokens.v1.json`) is in every resolved theme,
 //! and reaches pages as a CSS custom property named by [`css_variable`].
@@ -19,6 +19,8 @@ mod composite;
 mod css;
 mod error;
 mod extend;
+#[cfg(any(test, feature = "fakes"))]
+pub mod fakes;
 mod files;
 mod look;
 mod matrix;
@@ -26,6 +28,7 @@ mod package;
 mod resolve;
 mod resolver;
 mod source;
+mod stack;
 mod stylesheet;
 mod tree;
 mod value;
@@ -41,6 +44,7 @@ pub use package::{MANIFEST_FILE, ThemePackage, load};
 pub use qordia_types::theme_v1::Backdrop;
 pub use resolve::{Layers, Resolved, resolve};
 pub use source::{Listed, MemoryTheme, SourceError, ThemeFile, ThemeSource};
+pub use stack::ThemeStack;
 pub use stylesheet::stylesheet;
 pub use tree::TokenTree;
 

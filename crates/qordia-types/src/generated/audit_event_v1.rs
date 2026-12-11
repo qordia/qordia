@@ -44,7 +44,7 @@ pub struct AuditManifest {
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub url: ::std::option::Option<::std::string::String>,
 }
-///The module.
+///The module, or the theme package.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Default, Eq, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct AuditModule {
@@ -181,6 +181,9 @@ pub struct AuditRecord {
     ///Where in a storage service.
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub storage: ::std::option::Option<AuditStorage>,
+    ///The theme package the desk's manifest names, which it is about.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub theme: ::std::option::Option<AuditModule>,
     ///When it happened, in UTC to the millisecond, such as 2026-12-10T09:30:00.123Z. For a record with `count`, when the last of them happened.
     pub time: ::std::string::String,
     ///What happened.
@@ -298,6 +301,10 @@ pub enum AuditType {
     ModuleLoaded,
     #[serde(rename = "module.rejected")]
     ModuleRejected,
+    #[serde(rename = "theme.loaded")]
+    ThemeLoaded,
+    #[serde(rename = "theme.rejected")]
+    ThemeRejected,
     #[serde(rename = "auth.signIn")]
     AuthSignIn,
     #[serde(rename = "auth.signOut")]
@@ -337,6 +344,8 @@ impl ::std::fmt::Display for AuditType {
             Self::ManifestRejected => f.write_str("manifest.rejected"),
             Self::ModuleLoaded => f.write_str("module.loaded"),
             Self::ModuleRejected => f.write_str("module.rejected"),
+            Self::ThemeLoaded => f.write_str("theme.loaded"),
+            Self::ThemeRejected => f.write_str("theme.rejected"),
             Self::AuthSignIn => f.write_str("auth.signIn"),
             Self::AuthSignOut => f.write_str("auth.signOut"),
             Self::AuthSessionLocked => f.write_str("auth.sessionLocked"),
@@ -364,6 +373,8 @@ impl ::std::str::FromStr for AuditType {
             "manifest.rejected" => Ok(Self::ManifestRejected),
             "module.loaded" => Ok(Self::ModuleLoaded),
             "module.rejected" => Ok(Self::ModuleRejected),
+            "theme.loaded" => Ok(Self::ThemeLoaded),
+            "theme.rejected" => Ok(Self::ThemeRejected),
             "auth.signIn" => Ok(Self::AuthSignIn),
             "auth.signOut" => Ok(Self::AuthSignOut),
             "auth.sessionLocked" => Ok(Self::AuthSessionLocked),

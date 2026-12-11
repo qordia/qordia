@@ -20,6 +20,7 @@ use qordia_modules::fakes::listed;
 use qordia_permissions::Command;
 use qordia_runtime::fakes::{RecordingEvents, RecordingNotifier};
 use qordia_runtime::{Answer, Caller, Hotkeys, Ports, Runtime};
+use qordia_theme::fakes::SetLook;
 use qordia_types::PlatformError;
 use qordia_windows::fakes::{FakeWindowHost, Request};
 use qordia_windows::{HostEvent, Kind, WindowSpec};
@@ -148,6 +149,7 @@ impl Desk {
                 Vec::new(),
             )),
             telemetry: None,
+            appearance: Arc::new(SetLook::default()),
         };
         let desk = Self {
             runtime: Runtime::new(manifest, modules, ports).with_dev(dev),

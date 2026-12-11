@@ -192,6 +192,16 @@ pub fn one_of_each(about: &About) -> Vec<Event<'_>> {
             from: &about.folder,
             why: refused,
         },
+        Event::ThemeLoaded {
+            id: "acme.brand",
+            version: "1.2.0",
+            from: &about.package,
+        },
+        Event::ThemeRejected {
+            id: None,
+            from: None,
+            why: refused,
+        },
         Event::SignedIn,
         Event::SignedOut,
         Event::SessionLocked,

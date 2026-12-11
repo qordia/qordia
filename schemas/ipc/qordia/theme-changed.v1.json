@@ -1,0 +1,73 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://qordia.dev/schemas/ipc/qordia/theme-changed.v1.json",
+  "title": "ThemeChanged",
+  "description": "The desk's look changed: the system turned dark, light or high contrast, asked for less motion or changed its accent, the user picked another mode, or another user signed in. Every page hears of it, with the look the desk now has.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["type", "theme"],
+  "properties": {
+    "type": {
+      "type": "string",
+      "enum": ["theme.changed"]
+    },
+    "theme": {
+      "$ref": "#/definitions/ThemeState"
+    }
+  },
+  "definitions": {
+    "ThemeState": {
+      "title": "ThemeState",
+      "description": "The desk's look: its theme, resolved for the mode it shows. `get_theme` answers with it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mode", "choice", "reducedMotion", "tokens", "theme"],
+      "properties": {
+        "mode": {
+          "$ref": "#/definitions/ThemeMode"
+        },
+        "choice": {
+          "$ref": "../../platform-manifest.v1.json#/definitions/ModeChoice",
+          "description": "The mode the user picked, else the desk's."
+        },
+        "reducedMotion": {
+          "description": "Whether the system asks for less motion, which makes every time in `tokens` 0.",
+          "type": "boolean"
+        },
+        "tokens": {
+          "$ref": "../../theme-tokens.v1.json"
+        },
+        "theme": {
+          "$ref": "#/definitions/ThemeInfo"
+        }
+      }
+    },
+    "ThemeMode": {
+      "title": "ThemeMode",
+      "description": "The mode the desk shows: the user's choice, or the system's with `system`, but `high-contrast` whenever the system asks for it.",
+      "type": "string",
+      "enum": ["light", "dark", "high-contrast"]
+    },
+    "ThemeInfo": {
+      "title": "ThemeInfo",
+      "description": "The theme package the desk shows: the one its manifest names, else Qordia's default.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "productName"],
+      "properties": {
+        "id": {
+          "description": "Its id, such as `acme.brand`.",
+          "type": "string"
+        },
+        "name": {
+          "description": "Its name for people.",
+          "type": "string"
+        },
+        "productName": {
+          "description": "What the desk calls itself under this theme: in its About box, tray and splash. `Qordia` unless the theme names another.",
+          "type": "string"
+        }
+      }
+    }
+  }
+}

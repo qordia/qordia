@@ -5,6 +5,7 @@ use qordia_manifest::{Issue, Issues};
 use qordia_types::theme_contract::PAIRS;
 
 use crate::color;
+use crate::error::ThemeError;
 use crate::look::Mode;
 use crate::package::{ThemePackage, load};
 use crate::resolve::{self, Tokens};
@@ -20,6 +21,21 @@ pub struct Report {
     /// Problems the runtime logs and `qordia theme validate` refuses: text whose contrast is below
     /// WCAG 2.2 AA.
     pub warnings: Vec<Issue>,
+}
+
+impl Report {
+    /// Its warnings, which a desk that shows the theme logs, when it has no errors.
+    ///
+    /// # Errors
+    ///
+    /// [`ThemeError`] with the errors.
+    pub fn warnings_only(self) -> Result<Vec<Issue>, ThemeError> {
+        let mut errors = Issues::default();
+        for error in self.errors {
+            errors.push(error);
+        }
+        Ok(errors.finish(Some(self.warnings))?)
+    }
 }
 
 /// What `qordia theme validate` reports for the theme `source` holds: what [`load`] finds, or

@@ -28,5 +28,7 @@ mod signing;
 mod state;
 mod support;
 mod sync;
+mod themes;
+mod theming;
 mod traces;
 mod trusting;

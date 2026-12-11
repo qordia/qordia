@@ -154,17 +154,17 @@ impl Runtime {
         }
     }
 
-    /// Tells the user, through the operating system, why the desk does without the modules of
-    /// `reasons`, in one notification, and keeps them for a developer to inspect.
+    /// Tells the user, through the operating system, why the desk does without the modules, or the
+    /// theme, of `reasons`, in one notification, and keeps them for a developer to inspect.
     pub fn left_out(&self, reasons: &[String]) {
         reasons.clone_into(&mut lock(&self.left_out));
         let Some(first) = reasons.first() else {
             return;
         };
         let (title, body) = match reasons.len() {
-            1 => ("A module was left out".to_owned(), first.clone()),
+            1 => ("Part of the desk was left out".to_owned(), first.clone()),
             count => (
-                format!("{count} modules were left out"),
+                format!("{count} parts of the desk were left out"),
                 format!("{first}\nThe log says why the others were."),
             ),
         };

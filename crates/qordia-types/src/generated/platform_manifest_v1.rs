@@ -208,6 +208,22 @@ pub struct ChannelUse {
     )]
     pub listens_for: ::std::vec::Vec<::std::string::String>,
 }
+///The desk's look: a theme package, the mode it shows unless the user picks another, and tokens over the theme's. With none, the desk has Qordia's default theme. A theme holds only data: tokens, images, fonts and sounds.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Default, Eq, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct DeskTheme {
+    ///Pins the theme to one `.tgz`, given as `source`: its sha512 hash as npm writes `dist.integrity`. The theme is used only if the file matches.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub integrity: ::std::option::Option<::std::string::String>,
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub mode: ::std::option::Option<ModeChoice>,
+    ///Tokens over the theme's, in every mode, as a token document of the W3C design tokens format 2025.10, such as `{ "color": { "accent": { "$value": { "colorSpace": "srgb", "components": [0.04, 0.36, 0.68] } } } }`. An alias in the theme to a token given here gets this value.
+    #[serde(default, skip_serializing_if = "::serde_json::Map::is_empty")]
+    pub overrides: ::serde_json::Map<::std::string::String, ::serde_json::Value>,
+    ///Where the theme comes from: an npm package name such as `@acme/qordia-theme`, installed beside this manifest, or the path of its folder relative to this manifest, each holding a `qordia-theme.json`; or, with `integrity`, the path or https URL of the theme's `.tgz`. A theme is never loaded from the URL of a folder, which could change under the desk.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub source: ::std::option::Option<::std::string::String>,
+}
 ///An image for the app.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]
 #[serde(deny_unknown_fields)]
@@ -351,6 +367,66 @@ pub struct LocalState {
     pub autosave_seconds: ::std::option::Option<i64>,
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub mode: ::std::option::Option<LocalMode>,
+}
+///Light or dark, or `system` to follow the operating system. High contrast, when the system asks for it, wins over any of them.
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd,
+)]
+pub enum ModeChoice {
+    #[serde(rename = "system")]
+    System,
+    #[serde(rename = "light")]
+    Light,
+    #[serde(rename = "dark")]
+    Dark,
+}
+impl ::std::fmt::Display for ModeChoice {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::System => f.write_str("system"),
+            Self::Light => f.write_str("light"),
+            Self::Dark => f.write_str("dark"),
+        }
+    }
+}
+impl ::std::str::FromStr for ModeChoice {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "system" => Ok(Self::System),
+            "light" => Ok(Self::Light),
+            "dark" => Ok(Self::Dark),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str> for ModeChoice {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for ModeChoice {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::default::Default for ModeChoice {
+    fn default() -> Self {
+        ModeChoice::System
+    }
 }
 ///A module that extends the desk, such as its dock or its launcher.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]
@@ -529,7 +605,7 @@ pub struct Platform {
     )]
     pub start_workspace: ::std::option::Option<::std::string::String>,
 }
-///A Qordia desk: its branding, apps, workspaces, modules, sign-in and state service. The runtime reads it at start-up, so the same runtime binary runs any desk. Relative paths and URLs in it resolve against the manifest's own location.
+///A Qordia desk: its branding, theme, apps, workspaces, modules, sign-in and state service. The runtime reads it at start-up, so the same runtime binary runs any desk. Relative paths and URLs in it resolve against the manifest's own location.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct PlatformManifest {
@@ -548,6 +624,8 @@ pub struct PlatformManifest {
     pub schema: ::std::option::Option<::std::string::String>,
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub state: ::std::option::Option<State>,
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub theme: ::std::option::Option<DeskTheme>,
     ///Named sets of apps to open together.
     #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
     pub workspaces: ::std::vec::Vec<Workspace>,

@@ -207,7 +207,7 @@ fn the_modules_left_out_are_named_in_one_system_notification() {
     desk.runtime
         .left_out(&["module `acme.one`: it needs Qordia ^9".to_owned()]);
     let one = (
-        "A module was left out".to_owned(),
+        "Part of the desk was left out".to_owned(),
         "module `acme.one`: it needs Qordia ^9".to_owned(),
     );
     assert_eq!(desk.notifier.take(), [one]);
@@ -217,7 +217,7 @@ fn the_modules_left_out_are_named_in_one_system_notification() {
     ];
     desk.runtime.left_out(&reasons);
     let both = (
-        "2 modules were left out".to_owned(),
+        "2 parts of the desk were left out".to_owned(),
         "module `acme.one`: it needs Qordia ^9\nThe log says why the others were.".to_owned(),
     );
     assert_eq!(desk.notifier.take(), [both]);

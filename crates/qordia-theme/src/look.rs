@@ -1,5 +1,7 @@
 //! What the operating system asks apps to look like, and the mode the desk shows.
 
+pub use qordia_types::manifest_v1::ModeChoice;
+
 use crate::color::Srgb8;
 
 /// The mode the desk shows.
@@ -31,39 +33,6 @@ impl Mode {
     #[must_use]
     pub fn parse(name: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|mode| mode.name() == name)
-    }
-}
-
-/// The mode a user, a team or a desk chooses.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub enum ModeChoice {
-    /// The system's mode.
-    #[default]
-    System,
-    /// Light, whatever the system shows.
-    Light,
-    /// Dark, whatever the system shows.
-    Dark,
-}
-
-impl ModeChoice {
-    /// Every choice.
-    pub const ALL: [Self; 3] = [Self::System, Self::Light, Self::Dark];
-
-    /// Its name, as settings and the manifest give it.
-    #[must_use]
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::System => "system",
-            Self::Light => "light",
-            Self::Dark => "dark",
-        }
-    }
-
-    /// The choice named `name`.
-    #[must_use]
-    pub fn parse(name: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|choice| choice.name() == name)
     }
 }
 

@@ -162,3 +162,7 @@ of it runs, if it has one.
 `RequireModuleIntegrity` runs only the runtime's own modules and those the desk's manifest pins to
 a `.tgz` by its `integrity`. The hash is checked every time the desk starts, so a changed file never
 runs. [The manifest](manifest.md#modules) says how to pin a module.
+
+The desk's [theme](manifest.md#theme) is judged as a module is: where it comes from against
+`AllowedModuleRegistries`, and under `RequireModuleIntegrity` it loads only pinned. A refused theme
+leaves the desk with Qordia's default.

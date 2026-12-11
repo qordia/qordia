@@ -11,7 +11,7 @@ use qordia_windows::fakes::{Request, monitor};
 use qordia_windows::{Area, Corner, HostEvent, Spot, WindowSpec};
 use serde_json::{Value, json};
 
-use crate::support::{Answered, Desk, app, desk, desk_for, sign_in, sign_in_page, signed_in};
+use crate::support::{Answered, Desk, app, desk, desk_for, sign_in, sign_out, signed_in};
 
 const SAVED: Duration = Duration::from_millis(500);
 pub(crate) const CHANNEL: &str = "fdc3.channel.1";
@@ -253,19 +253,14 @@ fn each_user_gets_their_own_desk() {
     let desk = signed_in();
     let chart = joined(&desk, "chart");
     broadcast(&desk, &chart, &instrument("IBM"));
-    let sign_out = || {
-        sign_in_page(&desk, Command::SignOut);
-        desk.wait(Duration::from_secs(1));
-        desk.serve()
-    };
-    sign_out();
+    sign_out(&desk);
     desk.user.set("bob");
     sign_in(&desk);
     let requests = desk.serve();
     assert_eq!(apps(&requests), ["blotter", "chart"]);
     let chart = joined(&desk, "chart");
     assert_eq!(current(&desk, &chart)["context"], Value::Null);
-    sign_out();
+    sign_out(&desk);
     desk.user.set("alice");
     sign_in(&desk);
     assert_eq!(apps(&desk.serve()), ["blotter", "chart", "chart"]);

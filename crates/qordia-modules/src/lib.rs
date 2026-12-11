@@ -22,11 +22,11 @@ pub use chain::{
     CHAIN_BUDGET, Chain, Expired, Outcome, STOP_TIMEOUT, STRIKES, Step, Stop, Strikes, Verdict,
 };
 pub use contributions::{Command, Contributions, DockItem, image_type};
-pub use id::ModuleId;
+pub use id::{DESK_ID, ModuleId};
 pub use interception::{Interception, Question, TimedOut};
 pub use module::{MANIFEST_FILE, Module, Window, parse};
 pub use qordia_types::module_manifest_v1::{
     InterceptionPoint, Interceptor, NotificationAction, Setting,
 };
 pub use registry::{Contributed, Listed, Loaded, Problem, Registry};
-pub use resolve::admits;
+pub use resolve::{admits, engine_problem};

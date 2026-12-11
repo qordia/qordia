@@ -127,3 +127,13 @@ fn validating_reports_what_loading_finds_or_else_what_checking_finds() {
     );
     assert_eq!(report.warnings, []);
 }
+
+#[test]
+#[cfg_attr(miri, ignore = "loads themes, slow under Miri; the test step runs it")]
+fn a_report_with_errors_refuses_and_one_without_gives_its_warnings() {
+    let clean = check(&Files::default_theme().load().unwrap());
+    assert_eq!(clean.clone().warnings_only().unwrap(), clean.warnings);
+    let missing = Files::default_theme().edit(LIGHT, |t| t["color"] = json!({}));
+    let error = check(&missing.load().unwrap()).warnings_only().unwrap_err();
+    has(&lines(error.issues()), "light mode");
+}

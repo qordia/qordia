@@ -118,6 +118,10 @@ impl EventSink for Pages {
             }
             Event::CommandRun(run) => tracing::info!(command = run.command, "command run"),
             Event::MonitorsChanged(_) => tracing::info!("the monitors changed"),
+            Event::ThemeChanged(changed) => {
+                let theme = &changed.theme;
+                tracing::info!(mode = %theme.mode, choice = %theme.choice, "the desk's look changed");
+            }
             Event::State(_)
             | Event::Workspace(_)
             | Event::ChoiceCancelled(_)

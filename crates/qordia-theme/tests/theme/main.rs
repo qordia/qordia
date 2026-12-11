@@ -10,5 +10,6 @@ mod load;
 mod properties;
 mod resolve;
 mod resolver;
+mod stack;
 mod stylesheet;
 mod support;

@@ -88,6 +88,25 @@ pub enum Event<'a> {
         /// Why.
         why: Failure<'a>,
     },
+    /// The theme package the desk's manifest names was loaded.
+    ThemeLoaded {
+        /// Its id.
+        id: &'a str,
+        /// Its version.
+        version: &'a str,
+        /// Where the desk lists it.
+        from: &'a ModuleSource,
+    },
+    /// The desk's theme was refused, so the desk shows Qordia's default: the package its manifest
+    /// names, or the manifest's own tokens over it.
+    ThemeRejected {
+        /// The package's id, once its manifest was read.
+        id: Option<&'a str>,
+        /// Where the desk lists the package, if it names one.
+        from: Option<&'a ModuleSource>,
+        /// Why.
+        why: Failure<'a>,
+    },
     /// The user signed in: who is the desk's [`Context`](crate::Context).
     SignedIn,
     /// The user signed out.
@@ -165,6 +184,8 @@ impl Event<'_> {
             Self::ManifestRejected { .. } => AuditType::ManifestRejected,
             Self::ModuleLoaded { .. } => AuditType::ModuleLoaded,
             Self::ModuleRejected { .. } => AuditType::ModuleRejected,
+            Self::ThemeLoaded { .. } => AuditType::ThemeLoaded,
+            Self::ThemeRejected { .. } => AuditType::ThemeRejected,
             Self::SignedIn => AuditType::AuthSignIn,
             Self::SignedOut => AuditType::AuthSignOut,
             Self::SessionLocked => AuditType::AuthSessionLocked,
@@ -199,6 +220,10 @@ impl Event<'_> {
                 why: Failure { code, reason },
                 ..
             }
+            | Self::ThemeRejected {
+                why: Failure { code, reason },
+                ..
+            }
             | Self::BridgeRejected {
                 why: Failure { code, reason },
                 ..
@@ -214,6 +239,7 @@ impl Event<'_> {
             Self::PolicyApplied { refused: None, .. }
             | Self::ManifestLoaded { .. }
             | Self::ModuleLoaded { .. }
+            | Self::ThemeLoaded { .. }
             | Self::SignedIn
             | Self::SignedOut
             | Self::SessionLocked
@@ -238,9 +264,17 @@ impl Event<'_> {
             Self::AppLaunched(app, _) | Self::AppClosed(app, _) | Self::BridgeConnected(app) => {
                 (app.as_str(), "")
             }
-            Self::ModuleLoaded { id, .. } | Self::ModuleRejected { id: Some(id), .. } => (id, ""),
-            // A module whose manifest was not read is the one listed at `from`.
-            Self::ModuleRejected { id: None, from, .. } => (listed(from), ""),
+            Self::ModuleLoaded { id, .. }
+            | Self::ModuleRejected { id: Some(id), .. }
+            | Self::ThemeLoaded { id, .. }
+            | Self::ThemeRejected { id: Some(id), .. } => (id, ""),
+            // A package whose manifest was not read is the one listed at `from`.
+            Self::ModuleRejected { id: None, from, .. }
+            | Self::ThemeRejected {
+                id: None,
+                from: Some(from),
+                ..
+            } => (listed(from), ""),
             Self::WorkspacePublished { name } => (name, ""),
             Self::StorageWritten(place)
             | Self::StorageDeleted(place)
@@ -257,6 +291,11 @@ impl Event<'_> {
             | Self::BridgeRejected { .. }
             | Self::UpdateApplied { .. }
             | Self::UpdateRejected { .. }
+            | Self::ThemeRejected {
+                id: None,
+                from: None,
+                ..
+            }
             | Self::StorageRefused { place: None, .. } => ("", ""),
         }
     }

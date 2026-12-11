@@ -14,6 +14,8 @@ export type AuditType =
   | 'manifest.rejected'
   | 'module.loaded'
   | 'module.rejected'
+  | 'theme.loaded'
+  | 'theme.rejected'
   | 'auth.signIn'
   | 'auth.signOut'
   | 'auth.sessionLocked'
@@ -108,6 +110,10 @@ export interface AuditRecord {
    * The module it is about.
    */
   module?: AuditModule;
+  /**
+   * The theme package the desk's manifest names, which it is about.
+   */
+  theme?: AuditModule;
   /**
    * The desk manifest it is about.
    */
@@ -218,7 +224,7 @@ export interface AuditApp {
   instance?: string;
 }
 /**
- * The module.
+ * The module, or the theme package.
  *
  * This interface was referenced by `AuditRecord`'s JSON-Schema
  * via the `definition` "AuditModule".

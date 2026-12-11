@@ -19,6 +19,7 @@ qordia-manifest = { workspace = true }
 qordia-modules = { workspace = true }
 qordia-permissions = { workspace = true }
 qordia-runtime = { workspace = true }
+qordia-theme = { workspace = true }
 qordia-types = { workspace = true }
 qordia-windows = { workspace = true }
 rfd = { workspace = true }
@@ -33,6 +34,8 @@ url = { workspace = true }
 
 [target.'cfg(windows)'.dependencies]
 qordia-sys-windows = { workspace = true }
+# WinRT's UI and accessibility settings, which tell the desk how Windows asks apps to look.
+windows = { workspace = true, features = ["Foundation", "UI_ViewManagement"] }
 winsafe = { workspace = true }
 
 [target.'cfg(target_os = "macos")'.dependencies]

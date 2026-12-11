@@ -1,0 +1,153 @@
+//! The desk's look: its theme in the mode the system and the user choose, which every page hears
+//! of when it changes.
+
+use qordia_auth::SecretStore;
+use qordia_core::InstanceId;
+use qordia_manifest::Manifest;
+use qordia_permissions::Command;
+use qordia_theme::SystemLook;
+use qordia_types::ErrorCode;
+use serde_json::{Value, json};
+
+use crate::choosing::{desk_with_modules, signed_in_with, start, started, window};
+use crate::support::{
+    Answered, Desk, ISSUER, desk_for, fixture_with, open_asked, session_entry, sign_in, sign_out,
+    signed_in_on,
+};
+
+fn theme(desk: &Desk, from: &InstanceId) -> Value {
+    desk.call(from, Command::GetTheme, &json!({})).ok()
+}
+
+fn pick(desk: &Desk, from: &InstanceId, mode: &str) -> Answered {
+    desk.call(from, Command::SetThemeMode, &json!({ "mode": mode }))
+}
+
+/// The modes every page was told of since the last look, with how many pages heard each.
+fn told(desk: &Desk) -> Vec<(Value, usize)> {
+    let events = desk.events.take().into_iter();
+    let told = events.filter(|(event, _)| event["type"] == "theme.changed");
+    told.map(|(event, to)| (event["theme"]["mode"].clone(), to.len()))
+        .collect()
+}
+
+/// The fixture desk with `theme` as its manifest's.
+fn manifest_with(theme: &Value) -> Manifest {
+    fixture_with(|manifest| manifest["theme"] = theme.clone())
+}
+
+#[test]
+fn a_desk_shows_the_default_theme_in_the_mode_the_system_asks_for() {
+    let (desk, opened) = started(&[]);
+    let blotter = window(&opened, "blotter");
+    let light = theme(&desk, &blotter);
+    assert_eq!(light["mode"], "light");
+    assert_eq!(light["choice"], "system");
+    assert_eq!(light["reducedMotion"], false);
+    assert_eq!(light["theme"]["productName"], "Qordia");
+    assert_eq!(light["tokens"]["color.surface"], "#ffffff");
+
+    desk.look.set(SystemLook {
+        dark: true,
+        ..SystemLook::default()
+    });
+    desk.runtime.tick();
+    assert_eq!(told(&desk), [(json!("dark"), opened.len())]);
+    desk.runtime.tick();
+    assert_eq!(told(&desk), [], "nothing changed");
+    desk.look.set(SystemLook {
+        high_contrast: true,
+        reduced_motion: true,
+        ..SystemLook::default()
+    });
+    desk.runtime.tick();
+    assert_eq!(told(&desk), [(json!("high-contrast"), opened.len())]);
+    let contrast = theme(&desk, &blotter);
+    assert_eq!(contrast["tokens"]["color.surface"], "Canvas");
+    assert_eq!(contrast["tokens"]["motion.duration.fast"], "0ms");
+    assert_eq!(contrast["reducedMotion"], true);
+}
+
+#[test]
+fn a_desk_that_starts_dark_shows_dark_from_its_first_page() {
+    let desk = desk_with_modules(manifest_with(&json!({})), &[]);
+    desk.look.set(SystemLook {
+        dark: true,
+        ..SystemLook::default()
+    });
+    let (desk, opened) = start(desk);
+    assert_eq!(theme(&desk, &window(&opened, "blotter"))["mode"], "dark");
+    desk.runtime.tick();
+    assert_eq!(told(&desk), []);
+}
+
+#[test]
+fn the_users_mode_beats_the_desks_and_high_contrast_beats_both() {
+    let desk = desk_with_modules(manifest_with(&json!({ "mode": "dark" })), &[]);
+    let (desk, opened) = start(desk);
+    let blotter = window(&opened, "blotter");
+    let state = theme(&desk, &blotter);
+    assert_eq!(
+        (&state["choice"], &state["mode"]),
+        (&json!("dark"), &json!("dark"))
+    );
+
+    assert!(pick(&desk, &blotter, "light").ok().is_null());
+    assert_eq!(told(&desk), [(json!("light"), opened.len())]);
+    assert_eq!(theme(&desk, &blotter)["choice"], "light");
+    pick(&desk, &blotter, "light").ok();
+    assert_eq!(told(&desk), [], "the mode the user has");
+
+    desk.look.set(SystemLook {
+        high_contrast: true,
+        ..SystemLook::default()
+    });
+    desk.runtime.tick();
+    let state = theme(&desk, &blotter);
+    assert_eq!(
+        (&state["choice"], &state["mode"]),
+        (&json!("light"), &json!("high-contrast"))
+    );
+    assert_eq!(
+        pick(&desk, &blotter, "dim").error().0,
+        ErrorCode::InvalidInput
+    );
+}
+
+#[test]
+fn each_user_has_their_own_mode() {
+    let (desk, opened) = signed_in_with(&[]);
+    pick(&desk, &window(&opened, "blotter"), "dark").ok();
+    assert_eq!(told(&desk).len(), 1);
+    // `user` signs in once the last has signed out: the first window the desk opens for them.
+    let next = |user: &'static str| {
+        sign_out(&desk);
+        desk.user.set(user);
+        sign_in(&desk);
+        open_asked(&desk).swap_remove(0).instance
+    };
+    assert_eq!(theme(&desk, &next("bob"))["mode"], "light");
+    assert_eq!(theme(&desk, &next("alice"))["mode"], "dark");
+}
+
+#[test]
+fn a_desk_that_starts_signed_in_shows_the_users_mode_and_hears_them_change_it() {
+    // A desk that keeps its session for the next start, as one that never locks does.
+    let auth = json!({"issuer": ISSUER, "clientId": "desk", "scopes": ["trades"]});
+    let manifest = || fixture_with(|manifest| manifest["auth"] = auth.clone());
+    let desk = desk_with_modules(manifest(), &[]);
+    let opened = signed_in_on(&desk);
+    pick(&desk, &opened[0].instance, "dark").ok();
+    let entry = session_entry(&desk);
+    let kept = desk.secrets.load(&entry).unwrap().unwrap();
+
+    let next = desk_for(manifest(), desk.store.clone());
+    next.secrets.save(&entry, &kept).unwrap();
+    next.runtime.start();
+    let window = open_asked(&next).swap_remove(0).instance;
+    assert_eq!(theme(&next, &window)["mode"], "dark");
+    next.events.take();
+    pick(&next, &window, "system").ok();
+    let modes: Vec<Value> = told(&next).into_iter().map(|(mode, _)| mode).collect();
+    assert_eq!(modes, ["light"], "back to the system's light");
+}

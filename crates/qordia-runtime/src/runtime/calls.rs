@@ -302,6 +302,8 @@ impl Runtime {
         match command {
             Command::ListWindows => return Ok(Answer::Windows(self.windows_for(who)?)),
             Command::ListMonitors => return Ok(Answer::Monitors(self.monitors_seen_by(me))),
+            Command::GetTheme => return Ok(Answer::Theme(Box::new(self.get_theme()?))),
+            Command::SetThemeMode => self.set_theme_mode(all)?,
             Command::ReserveEdge => {
                 return Ok(Answer::Whether(self.reserve_edge(me, args.reserved)?));
             }

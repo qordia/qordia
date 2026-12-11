@@ -1,5 +1,6 @@
 //! Why loading failed.
 
+use core::fmt;
 use std::io::ErrorKind;
 use std::path::PathBuf;
 use std::time::Duration;
@@ -7,6 +8,7 @@ use std::time::Duration;
 use qordia_core::{Classify, ErrorCode};
 use qordia_manifest::{ManifestError, NetworkRefusal};
 use qordia_policy::PolicyError;
+use qordia_theme::ThemeError;
 use url::Url;
 
 /// Why a fetch failed.
@@ -30,6 +32,24 @@ pub enum FetchError {
     /// A redirect to a URL that may not be loaded, or too many redirects.
     #[error("refused redirect: {0}")]
     Redirect(String),
+}
+
+/// What a desk loads from a package of its own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Package {
+    /// One of its modules.
+    Module,
+    /// Its theme.
+    Theme,
+}
+
+impl fmt::Display for Package {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Module => "module",
+            Self::Theme => "theme",
+        })
+    }
 }
 
 /// Why the manifest could not be loaded.
@@ -79,27 +99,41 @@ pub enum LoadError {
     /// Machine policy does not let the desk open.
     #[error(transparent)]
     Refused(#[from] PolicyError),
-    /// Machine policy does not let a module run.
-    #[error("the module at {location} may not run: {source}")]
-    ModuleRefused {
+    /// Machine policy does not let a module or the theme load.
+    #[error("the {package} at {location} may not run: {source}")]
+    PackageRefused {
+        /// What it is.
+        package: Package,
         /// Its folder.
         location: String,
         /// Why.
         source: PolicyError,
     },
-    /// A module's `.tgz` does not match the integrity that pins it.
-    #[error("{location} is not the module the desk pins: it does not match its integrity")]
+    /// A package's `.tgz` does not match the integrity that pins it.
+    #[error("{location} is not the {package} the desk pins: it does not match its integrity")]
     Tampered {
+        /// What it is.
+        package: Package,
         /// The `.tgz`.
         location: Url,
     },
-    /// A module's `.tgz` could not be unpacked.
-    #[error("cannot unpack the module {location}: {reason}")]
+    /// A package's `.tgz` could not be unpacked.
+    #[error("cannot unpack the {package} {location}: {reason}")]
     Unpack {
+        /// What it is.
+        package: Package,
         /// The `.tgz`.
         location: Url,
         /// Why.
         reason: String,
+    },
+    /// The desk's theme was read but is not valid, or not for this runtime.
+    #[error("invalid theme {location}\n{source}")]
+    Theme {
+        /// Where it came from.
+        location: String,
+        /// Every problem found.
+        source: ThemeError,
     },
 }
 
@@ -128,10 +162,11 @@ impl Classify for LoadError {
             Self::Read { .. } => ErrorCode::Unavailable,
             Self::Fetch { source, .. } => source.code(),
             Self::TooLarge { .. } => ErrorCode::LimitExceeded,
-            Self::Invalid { .. } | Self::Tampered { .. } | Self::Unpack { .. } => {
-                ErrorCode::InvalidInput
-            }
-            Self::Refused(error) | Self::ModuleRefused { source: error, .. } => error.code(),
+            Self::Invalid { .. }
+            | Self::Tampered { .. }
+            | Self::Unpack { .. }
+            | Self::Theme { .. } => ErrorCode::InvalidInput,
+            Self::Refused(error) | Self::PackageRefused { source: error, .. } => error.code(),
         }
     }
 }

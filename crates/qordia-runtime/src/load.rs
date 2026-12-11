@@ -23,7 +23,7 @@ use crate::startup::ManifestSource;
 
 mod error;
 
-pub use error::{FetchError, LoadError};
+pub use error::{FetchError, LoadError, Package};
 
 /// A fetched response.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -301,7 +301,8 @@ async fn load_module(
     let (loaded, named) = match &entry.source {
         ModuleSource::Pinned { tarball, integrity } => {
             let cache = folders.pinned;
-            let folder = unpack_pinned(tarball, integrity, cache, fetch, policies, secrets).await?;
+            let pinned = (tarball, integrity, Package::Module);
+            let folder = unpack_pinned(pinned, cache, fetch, policies, secrets).await?;
             let location = manifest_in(&folder);
             let loaded = load_bytes(&location, Limit::ManifestBytes.max(), fetch).await?;
             (loaded, tarball.clone())
@@ -318,7 +319,7 @@ async fn load_module(
     let module = parsed(&loaded, qordia_modules::parse)?;
     policies
         .check_module(&module.id)
-        .map_err(|source| refused(&named, source))?;
+        .map_err(|source| refused(Package::Module, &named, source))?;
     Ok(module)
 }
 

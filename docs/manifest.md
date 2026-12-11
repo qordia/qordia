@@ -54,6 +54,7 @@ runs does not change it.
 | `auth` | no | How users sign in ([below](#sign-in)). Without it, nobody does. |
 | `state` | no | How layouts and app state are kept ([below](#layouts-and-state)). |
 | `modules` | no | Modules that extend the desk ([below](#modules)). Without it, the desk gets Qordia's own. |
+| `theme` | no | The desk's look ([below](#theme)). Without it, the desk has Qordia's default theme. |
 
 ### Apps
 
@@ -170,6 +171,35 @@ Five permissions are for modules only, and a manifest that gives one to an app i
 - `screen.reserve`: keep a strip along an edge of the primary monitor for the module's window while
   it shows, so other windows maximise beside it. Only Windows keeps one (see
   [its window](modules.md#its-window)).
+
+### Theme
+
+A desk has Qordia's default theme unless its manifest names another: a package of design tokens,
+images, fonts and sounds, with no code. Users pick light, dark or the system's mode, and high
+contrast, when the system asks for it, wins over any of them.
+
+```json
+"theme": {
+  "source": "@acme/qordia-theme",
+  "mode": "system",
+  "overrides": {
+    "color": { "accent": { "$value": { "colorSpace": "srgb", "components": [0.04, 0.36, 0.68] } } }
+  }
+}
+```
+
+- `source`: an npm package name installed beside the manifest, or the path of the theme's folder
+  relative to it (starting with `./`), each holding a `qordia-theme.json`. With `integrity`, it is
+  the path or URL of the theme's `.tgz`, pinned and kept as a module's is. A theme is never loaded
+  from the URL of a folder. [Machine policy](policy.md#modules) judges where it comes from as it
+  judges a module.
+- `integrity`: pins the theme to one `.tgz`, as for a module.
+- `mode`: `system` (the default), `light` or `dark`: the desk's mode until the user picks theirs.
+- `overrides`: tokens over the theme's, in every mode, in the W3C design tokens format 2025.10.
+
+A theme that holds code, does not resolve in every mode, or needs another version of the runtime
+is left out: the desk shows the default theme, the user gets a notification, and the log and the
+[audit records](telemetry.md) say why. A contrast below WCAG 2.2 AA is only logged.
 
 ### Sign-in
 

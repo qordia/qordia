@@ -106,8 +106,9 @@ policy judges a theme's origin as a module's (`AllowedModuleRegistries`,
 
 The `SystemAppearance` port says what the system asks for: dark or light, high contrast, its
 accent colour, less motion and whether it allows transparency. On Windows the adapter reads WinRT's
-`UISettings` and `AccessibilitySettings`, which are safe to call, and re-reads them on their change
-events. Tauri does not do this for us: it reports Light under any contrast theme, and it sets each
+`UISettings` and `AccessibilitySettings`, which are safe to call. The runtime polls them on its
+500 ms tick, as it polls the monitors: a read takes about 30 µs, and their change events would need
+callbacks on another thread to reach the runtime, for no faster change anyone sees. Tauri does not do this for us: it reports Light under any contrast theme, and it sets each
 webview's `prefers-color-scheme` from its window's theme. So the runtime sets each window's theme to
 the mode it shows, which also tells each page, then publishes `theme.changed`.
 

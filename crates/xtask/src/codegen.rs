@@ -313,7 +313,7 @@ fn rust_mod(modules: &[String]) -> String {
     let mut text = String::from(
         "//! Generated from `schemas/` by `cargo xtask codegen`. Do not edit.\n\
          // typify's output follows its own conventions; lints are relaxed for generated code only.\n\
-         #![allow(missing_docs, clippy::pedantic, clippy::large_enum_variant)]\n\n",
+         #![allow(\n    missing_docs,\n    clippy::pedantic,\n    clippy::large_enum_variant,\n    clippy::derivable_impls\n)]\n\n",
     );
     text.extend(modules.iter().map(|m| format!("pub mod {m};\n")));
     text

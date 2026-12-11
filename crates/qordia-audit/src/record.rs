@@ -62,6 +62,7 @@ pub fn record(
         desk: context.desk.clone(),
         app: None,
         module: None,
+        theme: None,
         manifest: None,
         permission: None,
         policy: None,
@@ -106,6 +107,13 @@ fn fill(record: &mut AuditRecord, event: &Event<'_>) {
         }
         Event::ModuleRejected { id, from, .. } => {
             record.module = Some(module(id, None, Some(from)));
+        }
+        Event::ThemeLoaded { id, version, from } => {
+            record.theme = Some(module(Some(id), Some(version), Some(from)));
+        }
+        // With no package, it is about the manifest's own tokens, which the reason names.
+        Event::ThemeRejected { id, from, .. } => {
+            record.theme = from.map(|from| module(id, None, Some(from)));
         }
         Event::PermissionDenied {
             caller,

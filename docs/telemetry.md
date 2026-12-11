@@ -18,6 +18,7 @@ and the requests they refused, by place but never by content.
 | `policy.applied` | The runtime read machine policy: the levels and the names of the settings set, never their values. A failure when policy stopped the runtime. |
 | `manifest.loaded`, `manifest.rejected` | The desk's manifest loaded, with the key that signed it, or was refused. |
 | `module.loaded`, `module.rejected` | A module loaded, or was left out. |
+| `theme.loaded`, `theme.rejected` | The theme package the desk's manifest names loaded, or the desk's theme was refused and the desk shows Qordia's default. |
 | `auth.signIn`, `auth.signOut`, `auth.sessionLocked`, `auth.sessionExpired` | The user's session changed. |
 | `permission.denied` | An app or a module made a call it has no permission for. |
 | `app.launched`, `app.closed` | An app's instance started or closed. |

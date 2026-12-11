@@ -9,6 +9,7 @@ import type {
   NotificationCreated,
   SessionEvent,
   StateEvent,
+  ThemeChanged,
   WindowEvent,
   WorkspaceEvent,
 } from './generated/index';
@@ -25,7 +26,8 @@ export type DeskEvent =
   | CommandRun
   | SettingChanged
   | InterceptionRequested
-  | MonitorsChanged;
+  | MonitorsChanged
+  | ThemeChanged;
 
 /** The IPC that carries a page's calls, such as Tauri's. Calls reject with a `QordiaError`. */
 export interface Ipc {

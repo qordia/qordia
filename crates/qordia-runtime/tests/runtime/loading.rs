@@ -85,8 +85,7 @@ pub(crate) fn load_listed(
     policies: &Policies,
     secrets: &dyn SecretStore,
 ) -> (Manifest, Registry, Vec<String>) {
-    let location = Url::from_file_path(at).unwrap();
-    let manifest = qordia_manifest::parse(desk.to_string().as_bytes(), &location).unwrap();
+    let manifest = manifest_at(at, desk);
     let version = VERSION;
     let pinned = at.with_file_name("pinned");
     let folders = ModuleFolders {
@@ -106,6 +105,12 @@ pub(crate) fn write_module(root: &Path, at: &str, id: &str, engine: &str) {
     let module = json!({"id": id, "version": "1.0.0", "engine": engine, "title": id,
         "main": "index.js"});
     std::fs::write(folder.join("qordia-module.json"), module.to_string()).unwrap();
+}
+
+/// The manifest `desk`, as if read from `at`.
+pub(crate) fn manifest_at(at: &Path, desk: &Value) -> Manifest {
+    let location = Url::from_file_path(at).unwrap();
+    qordia_manifest::parse(desk.to_string().as_bytes(), &location).unwrap()
 }
 
 /// What a desk in `root/desk` that lists `modules` loads, as [`load_listed`] does, with its

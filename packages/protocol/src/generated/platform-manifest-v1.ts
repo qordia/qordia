@@ -46,9 +46,16 @@ export type Modules = Module[];
  * via the `definition` "LocalMode".
  */
 export type LocalMode = 'cache' | 'memory';
+/**
+ * Light or dark, or `system` to follow the operating system. High contrast, when the system asks for it, wins over any of them.
+ *
+ * This interface was referenced by `PlatformManifest`'s JSON-Schema
+ * via the `definition` "ModeChoice".
+ */
+export type ModeChoice = 'system' | 'light' | 'dark';
 
 /**
- * A Qordia desk: its branding, apps, workspaces, modules, sign-in and state service. The runtime reads it at start-up, so the same runtime binary runs any desk. Relative paths and URLs in it resolve against the manifest's own location.
+ * A Qordia desk: its branding, theme, apps, workspaces, modules, sign-in and state service. The runtime reads it at start-up, so the same runtime binary runs any desk. Relative paths and URLs in it resolve against the manifest's own location.
  */
 export interface PlatformManifest {
   /**
@@ -67,6 +74,7 @@ export interface PlatformManifest {
   modules?: Modules;
   auth?: Auth;
   state?: State;
+  theme?: DeskTheme;
 }
 /**
  * The desk's identity and branding.
@@ -551,4 +559,27 @@ export interface StateDefaults {
    * The team's saved workspace for users who have no last session and no default of their own.
    */
   workspace?: string;
+}
+/**
+ * The desk's look: a theme package, the mode it shows unless the user picks another, and tokens over the theme's. With none, the desk has Qordia's default theme. A theme holds only data: tokens, images, fonts and sounds.
+ *
+ * This interface was referenced by `PlatformManifest`'s JSON-Schema
+ * via the `definition` "DeskTheme".
+ */
+export interface DeskTheme {
+  /**
+   * Where the theme comes from: an npm package name such as `@acme/qordia-theme`, installed beside this manifest, or the path of its folder relative to this manifest, each holding a `qordia-theme.json`; or, with `integrity`, the path or https URL of the theme's `.tgz`. A theme is never loaded from the URL of a folder, which could change under the desk.
+   */
+  source?: string;
+  /**
+   * Pins the theme to one `.tgz`, given as `source`: its sha512 hash as npm writes `dist.integrity`. The theme is used only if the file matches.
+   */
+  integrity?: string;
+  mode?: ModeChoice;
+  /**
+   * Tokens over the theme's, in every mode, as a token document of the W3C design tokens format 2025.10, such as `{ "color": { "accent": { "$value": { "colorSpace": "srgb", "components": [0.04, 0.36, 0.68] } } } }`. An alias in the theme to a token given here gets this value.
+   */
+  overrides?: {
+    [k: string]: unknown;
+  };
 }

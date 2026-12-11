@@ -1,0 +1,186 @@
+//! The desk's look: its theme, resolved for the mode it shows, which the system's look and the
+//! user's choice of mode change, and telling every page when it does.
+
+use qordia_core::{AppId, AppKey, CoreError, lock};
+use qordia_manifest::ModeChoice;
+use qordia_modules::DESK_ID;
+use qordia_theme::{Mode, Resolved, SystemLook, ThemeStack, resolve};
+use qordia_types::theme_changed_v1::{
+    ThemeChanged, ThemeChangedType, ThemeInfo, ThemeMode, ThemeState,
+};
+use qordia_types::theme_tokens_v1::ThemeTokens;
+use qordia_workspace::{SettingKey, UserKey};
+use serde::Deserialize;
+use serde_json::Value;
+
+use super::Runtime;
+use super::calls::read;
+use crate::error::RuntimeError;
+use crate::events::Event;
+
+/// The user's mode, among them.
+const THEME_MODE: &str = "themeMode";
+
+/// What the desk calls itself when its theme names nothing else.
+const PRODUCT: &str = "Qordia";
+
+/// What the desk last saw of the system, and last told pages.
+#[derive(Default)]
+pub(super) struct Appearance {
+    look: SystemLook,
+    shown: Option<ThemeState>,
+}
+
+impl Runtime {
+    /// The desk's theme is `theme`, in place of Qordia's default.
+    #[must_use]
+    pub fn with_theme(mut self, theme: ThemeStack) -> Self {
+        self.theme = Some(theme);
+        self
+    }
+
+    /// `get_theme`: the desk's look, as pages last heard of it, else as it is now.
+    pub(super) fn get_theme(&self) -> Result<ThemeState, RuntimeError> {
+        let shown = lock(&self.appearance).shown.clone();
+        shown.map_or_else(|| self.theme_state(), Ok)
+    }
+
+    /// The desk's look now.
+    fn theme_state(&self) -> Result<ThemeState, RuntimeError> {
+        let theme = self.theme.as_ref();
+        let built_in = || RuntimeError::Theme("the built-in theme did not load".to_owned());
+        let theme = theme.ok_or_else(built_in)?;
+        let look = lock(&self.appearance).look.clone();
+        let choice = self.mode_choice();
+        let mode = qordia_theme::mode(choice, &look);
+        let resolved = resolve(&theme.layers(), mode, &look);
+        let resolved = resolved.map_err(|error| RuntimeError::Theme(error.to_string()))?;
+        let package = theme.package();
+        Ok(ThemeState {
+            mode: wire_mode(mode),
+            choice,
+            reduced_motion: look.reduced_motion,
+            tokens: tokens(&resolved)?,
+            theme: ThemeInfo {
+                id: package.id().to_owned(),
+                name: package.name().to_owned(),
+                product_name: package.product_name().unwrap_or(PRODUCT).to_owned(),
+            },
+        })
+    }
+
+    /// `set_theme_mode`, with `args`: the signed-in user's mode, on their other computers too.
+    /// Picking the mode they have changes nothing.
+    pub(super) fn set_theme_mode(&self, args: &Value) -> Result<(), RuntimeError> {
+        #[derive(Deserialize)]
+        struct ModeCall {
+            mode: ModeChoice,
+        }
+        let ModeCall { mode } = read(args)?;
+        let at = self.mode_key(self.user()?)?;
+        let value = Some(Value::from(mode.to_string()));
+        if self.documents.setting(&at)? == value {
+            return Ok(());
+        }
+        self.documents
+            .set_setting(&at, value, self.ports.clock.now())?;
+        self.theme_changed();
+        Ok(())
+    }
+
+    /// Reads what the system asks for as the desk starts, so its first pages get the look it
+    /// shows. From then on, pages hear of the look when it changes.
+    pub(super) fn start_theme(&self) {
+        let look = self.ports.appearance.look();
+        lock(&self.appearance).look = look;
+        let state = self.theme_state();
+        let state =
+            state.inspect_err(|error| tracing::warn!(%error, "cannot resolve the desk's theme"));
+        lock(&self.appearance).shown = state.ok();
+    }
+
+    /// Looks at what the system asks for, and tells every page if the desk's look changes. Runs
+    /// every tick.
+    pub(super) fn check_appearance(&self) {
+        let look = self.ports.appearance.look();
+        {
+            let mut appearance = lock(&self.appearance);
+            if appearance.look == look {
+                return;
+            }
+            tracing::info!(
+                dark = look.dark,
+                high_contrast = look.high_contrast,
+                reduced_motion = look.reduced_motion,
+                "the system's look changed"
+            );
+            appearance.look = look;
+        }
+        self.theme_changed();
+    }
+
+    /// Tells every page the desk's look, if it is not what they last heard.
+    pub(super) fn theme_changed(&self) {
+        // Each event reads the look in its turn, so the last one has the look that stays.
+        let _turn = lock(&self.telling);
+        let state = match self.theme_state() {
+            Ok(state) => state,
+            Err(error) => return tracing::warn!(%error, "cannot resolve the desk's theme"),
+        };
+        {
+            let mut appearance = lock(&self.appearance);
+            if appearance.shown.as_ref() == Some(&state) {
+                return;
+            }
+            appearance.shown = Some(state.clone());
+        }
+        let event = Event::ThemeChanged(Box::new(ThemeChanged {
+            type_: ThemeChangedType::ThemeChanged,
+            theme: state,
+        }));
+        self.announce(&event, &self.audience(|_| true));
+    }
+
+    /// The signed-in user's mode, else the desk's.
+    fn mode_choice(&self) -> ModeChoice {
+        let user = self.user().ok();
+        let kept = user.and_then(|user| self.documents.setting(&self.mode_key(user).ok()?).ok());
+        let chosen = kept
+            .flatten()
+            .and_then(|value| serde_json::from_value(value).ok());
+        chosen.unwrap_or(self.manifest.theme().mode)
+    }
+
+    /// Where `user`'s mode is kept.
+    fn mode_key(&self, user: UserKey) -> Result<SettingKey, RuntimeError> {
+        let desk = self.manifest.platform().id.clone();
+        Ok(SettingKey::new(desk, user, &desk_settings()?, THEME_MODE)?)
+    }
+}
+
+/// Whether a user's mode is kept at `at`.
+pub(super) fn is_theme_mode(at: &SettingKey) -> bool {
+    let (module, name) = at.name();
+    name == THEME_MODE && desk_settings().is_ok_and(|key| key.as_str() == module)
+}
+
+/// The key the runtime's own settings are kept under.
+fn desk_settings() -> Result<AppKey, CoreError> {
+    AppKey::of(&AppId::parse(DESK_ID)?)
+}
+
+/// `mode` as pages get it.
+const fn wire_mode(mode: Mode) -> ThemeMode {
+    match mode {
+        Mode::Light => ThemeMode::Light,
+        Mode::Dark => ThemeMode::Dark,
+        Mode::HighContrast => ThemeMode::HighContrast,
+    }
+}
+
+/// Every token of `resolved` as pages get it. A resolved theme fills the whole contract.
+fn tokens(resolved: &Resolved) -> Result<ThemeTokens, RuntimeError> {
+    let tokens = serde_json::to_value(resolved.tokens());
+    let tokens = tokens.and_then(serde_json::from_value);
+    tokens.map_err(|error| RuntimeError::Theme(error.to_string()))
+}

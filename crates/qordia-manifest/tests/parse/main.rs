@@ -3,6 +3,7 @@
 
 mod modules;
 mod support;
+mod theme;
 
 use qordia_core::{AppId, Limit};
 use qordia_manifest::{AppSource, Permission, parse};

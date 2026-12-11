@@ -33,7 +33,8 @@ use qordia_policy::{Policies, PolicyError};
 use qordia_policy::{PolicySource, Read};
 use qordia_runtime::{
     AUDIT_WAIT, ManifestSource, ModuleFolders, Oversight, admit_runtime, dev_flag, forget_unpinned,
-    load_bytes, load_manifest, load_modules, manifest_source, read_policy, sign_in_link,
+    load_bytes, load_manifest, load_modules, load_theme, manifest_source, read_policy,
+    sign_in_link,
 };
 use tauri::image::Image;
 use tauri::plugin::TauriPlugin;
@@ -130,21 +131,23 @@ fn open(
     // At once, so a slow server holds the desk up for two fetch timeouts at most: the modules'
     // manifests, then their icons. Only a large pinned module, loaded for the first time, takes
     // longer.
-    let (icon, (modules, left_out)) = tauri::async_runtime::block_on(futures_util::future::join(
-        desk_icon(&manifest, &fetch),
-        load_modules(
-            &manifest,
-            &version,
-            &fetch,
-            folders,
-            dev,
-            oversight,
-            secrets.as_ref(),
-        ),
-    ));
+    let keyring = secrets.as_ref();
+    let (icon, (modules, mut left_out), theme) =
+        tauri::async_runtime::block_on(futures_util::future::join3(
+            desk_icon(&manifest, &fetch),
+            load_modules(
+                &manifest, &version, &fetch, folders, dev, oversight, keyring,
+            ),
+            load_theme(&manifest, &version, &fetch, folders, oversight, keyring),
+        ));
     for reason in &left_out {
         tracing::warn!(%reason, "a module is left out");
     }
+    let theme = theme.unwrap_or_else(|reason| {
+        tracing::warn!(%reason, "the desk's theme is left out");
+        left_out.push(reason);
+        None
+    });
     if let Some(icon) = &icon {
         context.set_default_window_icon(Some(icon.clone()));
     }
@@ -152,6 +155,7 @@ fn open(
         manifest,
         modules,
         left_out,
+        theme,
         icon,
         network,
         secrets,

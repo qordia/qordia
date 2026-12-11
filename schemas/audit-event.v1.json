@@ -69,6 +69,10 @@
       "description": "The module it is about.",
       "$ref": "#/definitions/AuditModule"
     },
+    "theme": {
+      "description": "The theme package the desk's manifest names, which it is about.",
+      "$ref": "#/definitions/AuditModule"
+    },
     "manifest": {
       "description": "The desk manifest it is about.",
       "$ref": "#/definitions/AuditManifest"
@@ -105,6 +109,8 @@
         "manifest.rejected",
         "module.loaded",
         "module.rejected",
+        "theme.loaded",
+        "theme.rejected",
         "auth.signIn",
         "auth.signOut",
         "auth.sessionLocked",
@@ -219,7 +225,7 @@
     },
     "AuditModule": {
       "title": "AuditModule",
-      "description": "The module.",
+      "description": "The module, or the theme package.",
       "type": "object",
       "additionalProperties": false,
       "properties": {

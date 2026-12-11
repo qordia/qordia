@@ -22,6 +22,7 @@ mod session;
 mod settings;
 mod state;
 mod sync;
+mod theming;
 mod traces;
 mod windows;
 
@@ -37,6 +38,7 @@ use qordia_fdc3::{Agent, Directory, Transport};
 use qordia_manifest::{App, Manifest};
 use qordia_modules::Registry;
 use qordia_permissions::{Access, Principal};
+use qordia_theme::{SystemAppearance, ThemeStack, default_theme};
 use qordia_windows::{Kind, WindowError, WindowHost, WindowRegistry};
 use qordia_workspace::{Documents, StateStore};
 
@@ -104,6 +106,8 @@ pub struct Ports {
     pub audit: Arc<Auditor>,
     /// Where spans go, if policy wants traces.
     pub telemetry: Option<Arc<dyn Telemetry>>,
+    /// How the operating system asks apps to look.
+    pub appearance: Arc<dyn SystemAppearance>,
 }
 
 /// One running desk: its manifest and modules, its windows, its FDC3 desktop agent and the ports
@@ -137,8 +141,13 @@ pub struct Runtime {
     layout: Mutex<Layout>,
     /// Held only to read or write it.
     monitors: Mutex<Monitors>,
-    /// Held while apps hear what a state key has become.
+    /// Held while apps hear what a state key or the desk's look has become.
     telling: Mutex<()>,
+    /// The desk's theme: Qordia's default unless the desk names another.
+    theme: Option<ThemeStack>,
+    /// What the system last asked for, and the look pages last heard of. Held only to read or
+    /// write it.
+    appearance: Mutex<theming::Appearance>,
     /// Which desk window has the keyboard. Held while the hotkeys port is told, so the system
     /// hears of each change in order; taken before the session and the window registries, never
     /// after.
@@ -191,6 +200,8 @@ impl Runtime {
             layout: Mutex::new(Layout::default()),
             monitors: Mutex::new(Monitors::default()),
             telling: Mutex::new(()),
+            theme: default_theme().ok().map(ThemeStack::plain),
+            appearance: Mutex::default(),
             keyboard: Mutex::default(),
             uncleared: AtomicBool::new(false),
             activity: None,
@@ -238,6 +249,7 @@ impl Runtime {
     pub fn tick(&self) {
         self.layout_tick();
         self.check_monitors();
+        self.check_appearance();
         self.session_tick();
         self.interceptors_tick();
         self.fdc3_tick();

@@ -116,6 +116,9 @@ pub enum RuntimeError {
     /// The window a call waited for has not opened in time.
     #[error("the window has not opened in time")]
     OpenTimeout,
+    /// The desk's theme does not resolve, which its checks as the desk starts rule out.
+    #[error("the desk's theme does not resolve: {0}")]
+    Theme(String),
 }
 
 impl Classify for RuntimeError {
@@ -143,6 +146,7 @@ impl Classify for RuntimeError {
             | Self::NotDev => ErrorCode::PermissionDenied,
             Self::BadCall(_) => ErrorCode::InvalidInput,
             Self::OpenTimeout => ErrorCode::Timeout,
+            Self::Theme(_) => ErrorCode::Internal,
         }
     }
 }

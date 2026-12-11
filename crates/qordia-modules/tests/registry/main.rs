@@ -5,12 +5,14 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use proptest::prelude::*;
-use qordia_core::{AppId, Limit};
+use qordia_core::AppId;
 use qordia_manifest::{Hotkey, ModuleSource, Permission};
-use qordia_modules::{InterceptionPoint, Listed, ModuleId, Problem, Registry, fakes, parse};
+use qordia_modules::{Listed, ModuleId, Problem, Registry, fakes, parse};
 use semver::Version;
 use serde_json::{Value, json};
 use url::Url;
+
+mod interceptors;
 
 fn runtime() -> Version {
     Version::new(0, 4, 1)
@@ -72,6 +74,7 @@ fn modules_the_desk_cannot_run_are_refused() {
         listed("acme.audit.extra", &json!({})),
         listed("blotter", &json!({})),
         listed("chart", &json!({})),
+        listed("qordia-desk", &json!({})),
     ]);
     assert_eq!(ids(&registry), ["acme.audit"]);
     let clash = |id: &str| {
@@ -89,6 +92,7 @@ fn modules_the_desk_cannot_run_are_refused() {
             clash("acme.audit.extra"),
             "module `blotter`: the app `blotter` has the same id, or the same id before its `@`\n  fix: rename the module or the app".to_owned(),
             "module `chart`: the app `chart@acme.example` has the same id, or the same id before its `@`\n  fix: rename the module or the app".to_owned(),
+            "module `qordia-desk`: its id clashes with `qordia.desk`, which holds the desk's own settings\n  fix: rename the module".to_owned(),
         ]
     );
 }
@@ -328,63 +332,7 @@ fn notification_actions_match_the_context_type() {
     assert_eq!(found("fdc3.order"), Vec::<String>::new());
 }
 
-/// Modules `m0`, `m1`, ... each with one interceptor of the given order.
-fn intercepting(orders: &[i64]) -> Vec<Listed> {
-    orders
-        .iter()
-        .enumerate()
-        .map(|(n, order)| {
-            let interceptor =
-                json!({"id": format!("acme.m{n}.watch"), "on": "fdc3.broadcast", "order": order});
-            let manifest = json!({
-                "permissions": ["broadcasts.intercept"],
-                "contributes": {"interceptors": [interceptor]}
-            });
-            listed(&format!("acme.m{n}"), &manifest)
-        })
-        .collect()
-}
-
-#[test]
-fn an_interceptor_past_a_full_chain_is_reported() {
-    let max = Limit::InterceptorsPerChain.max();
-    let (_, problems) = build(intercepting(&vec![0; max + 1]));
-    let dropped = format!("module `acme.m{max}`: interceptor `acme.m{max}.watch` does not run");
-    assert_eq!(problems.len(), 1);
-    assert!(problems[0].starts_with(&dropped), "{}", problems[0]);
-}
-
-#[test]
-fn interceptors_need_their_permission() {
-    let watch = json!({"interceptors": [{"id": "acme.spy.watch", "on": "fdc3.broadcast"}]});
-    let asks = json!({"permissions": ["broadcasts.intercept"], "contributes": watch});
-    let mut ceiled = listed("acme.spy", &asks);
-    ceiled.entry.permissions = Some(BTreeSet::new());
-    let watch = json!({"contributes": {"interceptors": [{"id": "acme.other.watch", "on": "fdc3.broadcast"}]}});
-    let (registry, problems) = build(vec![listed("acme.other", &watch), ceiled]);
-    assert_eq!(registry.interceptors(InterceptionPoint::Fdc3Broadcast), []);
-    let refused = "its interceptors do not run without the `broadcasts.intercept` permission";
-    assert_eq!(problems.len(), 2);
-    assert!(problems.iter().all(|p| p.contains(refused)), "{problems:?}");
-}
-
 proptest! {
-    #[test]
-    fn interceptors_run_by_order_then_desk_order(orders in proptest::collection::vec(-3_i64..3, 0..12)) {
-        let (registry, problems) = build(intercepting(&orders));
-        let chain = registry.interceptors(InterceptionPoint::Fdc3Broadcast);
-        let max = Limit::InterceptorsPerChain.max();
-        prop_assert_eq!(chain.len(), orders.len().min(max));
-        prop_assert_eq!(problems.len(), orders.len().saturating_sub(max));
-        let position = |stop: &qordia_modules::Stop| -> (i64, usize) {
-            let n: usize = stop.module.as_str().trim_start_matches("acme.m").parse().unwrap();
-            (orders[n], n)
-        };
-        let keys: Vec<(i64, usize)> = chain.iter().map(position).collect();
-        prop_assert!(keys.windows(2).all(|pair| pair[0] < pair[1]));
-        prop_assert!(keys.iter().all(|(_, n)| *n < max), "the first in the desk's order are kept");
-    }
-
     #[test]
     fn no_two_commands_keep_overlapping_keys(keys in proptest::collection::vec(proptest::sample::select(vec!["Ctrl+K", "Meta+K", "CmdOrCtrl+K", "Alt+K", "Ctrl+J"]), 1..8)) {
         let list: Vec<(String, Option<&str>)> = keys.iter().enumerate().map(|(n, k)| (format!("c{n}"), Some(*k))).collect();

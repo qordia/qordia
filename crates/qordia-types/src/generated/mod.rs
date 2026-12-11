@@ -1,6 +1,11 @@
 //! Generated from `schemas/` by `cargo xtask codegen`. Do not edit.
 // typify's output follows its own conventions; lints are relaxed for generated code only.
-#![allow(missing_docs, clippy::pedantic, clippy::large_enum_variant)]
+#![allow(
+    missing_docs,
+    clippy::pedantic,
+    clippy::large_enum_variant,
+    clippy::derivable_impls
+)]
 
 pub mod audit_event_v1;
 pub mod error_v1;
@@ -21,6 +26,7 @@ pub mod ipc_qordia_reserved_edge_v1;
 pub mod ipc_qordia_session_v1;
 pub mod ipc_qordia_setting_changed_v1;
 pub mod ipc_qordia_state_event_v1;
+pub mod ipc_qordia_theme_changed_v1;
 pub mod ipc_qordia_user_v1;
 pub mod ipc_qordia_windows_v1;
 pub mod ipc_qordia_workspace_event_v1;

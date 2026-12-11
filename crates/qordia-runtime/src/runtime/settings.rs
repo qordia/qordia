@@ -12,6 +12,7 @@ use serde_json::Value;
 use super::Runtime;
 use super::answers::Answer;
 use super::calls::read;
+use super::theming;
 use crate::error::RuntimeError;
 use crate::events::Event;
 
@@ -70,6 +71,9 @@ impl Runtime {
             return;
         }
         let (module, name) = at.name();
+        if theming::is_theme_mode(at) {
+            return self.theme_changed();
+        }
         let mut modules = self.modules.modules().iter();
         let Some(loaded) = modules.find(|l| l.module.id.key().as_str() == module) else {
             return;

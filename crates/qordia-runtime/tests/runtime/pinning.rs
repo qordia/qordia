@@ -24,14 +24,20 @@ fn tgz(id: &str, script: &str) -> Vec<u8> {
     let module = json!({"id": id, "version": "1.0.0", "engine": "*", "title": id,
         "main": "index.js"})
     .to_string();
+    packed(&[
+        ("qordia-module.json", module.as_bytes()),
+        ("index.js", script.as_bytes()),
+    ])
+}
+
+/// A `.tgz` of `files`, by path, as npm packs a package.
+pub(crate) fn packed(files: &[(&str, &[u8])]) -> Vec<u8> {
     let mut builder = tar::Builder::new(GzEncoder::new(Vec::new(), Compression::fast()));
-    for (path, data) in [
-        ("package/qordia-module.json", module.as_bytes()),
-        ("package/index.js", script.as_bytes()),
-    ] {
+    for (path, data) in files {
+        let path = format!("package/{path}");
         let mut header = tar::Header::new_gnu();
         header.set_size(u64::try_from(data.len()).unwrap());
-        builder.append_data(&mut header, path, data).unwrap();
+        builder.append_data(&mut header, path, *data).unwrap();
     }
     builder.into_inner().unwrap().finish().unwrap()
 }
@@ -41,7 +47,7 @@ fn served(bytes: &[u8]) -> CannedFetch {
 }
 
 /// A fetch that answers `bytes` from `url`, after any redirect.
-fn served_from(url: &str, bytes: &[u8]) -> CannedFetch {
+pub(crate) fn served_from(url: &str, bytes: &[u8]) -> CannedFetch {
     CannedFetch(Ok(Fetched {
         url: Url::parse(url).unwrap(),
         body: bytes.to_vec(),
@@ -53,13 +59,13 @@ fn pinned(source: &str, bytes: &[u8]) -> Value {
 }
 
 /// Where the desk of `load_desk` in `root` keeps pinned modules.
-fn cache(root: &Path) -> PathBuf {
+pub(crate) fn cache(root: &Path) -> PathBuf {
     root.join("desk/pinned")
 }
 
 /// Where the desk of `load_desk` in `root`, in this process, unpacks the module pinned to `bytes`,
 /// and its copy of them.
-fn kept(root: &Path, bytes: &[u8]) -> (PathBuf, PathBuf) {
+pub(crate) fn kept(root: &Path, bytes: &[u8]) -> (PathBuf, PathBuf) {
     let key = Integrity::of(bytes).key();
     let unpacked = format!("{key}-{}", std::process::id());
     (
