@@ -2,7 +2,7 @@
 
 pub use qordia_types::manifest_v1::ModeChoice;
 
-use crate::color::Srgb8;
+use qordia_core::Srgb8;
 
 /// The mode the desk shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]

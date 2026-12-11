@@ -288,7 +288,7 @@ mod shell {
         let at = winsafe::POINT::with(area.x, area.y);
         let size = winsafe::SIZE::with(length(area.width), length(area.height));
         let quietly = winsafe::co::SWP::NOZORDER | winsafe::co::SWP::NOACTIVATE;
-        let Some(hwnd) = crate::host::system_handle(window)? else {
+        let Some(hwnd) = crate::host::system_handle(window.hwnd()?.0)? else {
             return Ok(());
         };
         let set = hwnd.SetWindowPos(winsafe::HwndPlace::None, at, size, quietly);

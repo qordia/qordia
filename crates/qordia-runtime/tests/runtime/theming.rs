@@ -2,12 +2,12 @@
 //! of when it changes.
 
 use qordia_auth::SecretStore;
-use qordia_core::InstanceId;
+use qordia_core::{InstanceId, Srgb8};
 use qordia_manifest::Manifest;
 use qordia_permissions::Command;
 use qordia_theme::SystemLook;
 use qordia_types::ErrorCode;
-use qordia_windows::Frame;
+use qordia_windows::{Frame, Scheme};
 use serde_json::{Value, json};
 
 use crate::choosing::{desk_with_modules, signed_in_with, start, started, window};
@@ -173,18 +173,23 @@ fn windows_draw_the_desks_frame_and_themed_pages_get_its_variables() {
     );
     assert_eq!(variables("chart"), None, "its pages take none of the theme");
     assert!(variables("acme.toasts").is_some());
-    assert_eq!(desk.host.frame(), Frame::Light);
+    let title_bar = |desk: &Desk| {
+        let frame = desk.host.frame();
+        (frame.scheme, frame.colors.map(|colors| colors.background))
+    };
+    let rgb = |red, green, blue| Some(Srgb8 { red, green, blue });
+    assert_eq!(title_bar(&desk), (Scheme::Light, rgb(0xf3, 0xf4, 0xf6)));
 
     desk.look.set(SystemLook {
         dark: true,
         ..SystemLook::default()
     });
     desk.runtime.tick();
-    assert_eq!(desk.host.frame(), Frame::Dark);
+    assert_eq!(title_bar(&desk), (Scheme::Dark, rgb(0x20, 0x23, 0x28)));
     desk.look.set(SystemLook {
         high_contrast: true,
         ..SystemLook::default()
     });
     desk.runtime.tick();
-    assert_eq!(desk.host.frame(), Frame::System, "the system draws it");
+    assert_eq!(desk.host.frame(), Frame::default(), "the system draws it");
 }

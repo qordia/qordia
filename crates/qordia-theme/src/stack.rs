@@ -1,11 +1,11 @@
 //! The layers of a desk's theme, owned, as a running desk keeps them.
 
-use crate::color::Srgb8;
 use crate::error::ThemeError;
 use crate::look::{Mode, SystemLook};
 use crate::package::ThemePackage;
 use crate::resolve::{Layers, resolve};
 use crate::tree::TokenTree;
+use qordia_core::Srgb8;
 
 /// The default theme, the theme package over it and the desk's tokens over both, which resolve in
 /// every mode.

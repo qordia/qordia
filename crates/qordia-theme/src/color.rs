@@ -2,6 +2,7 @@
 //! written to CSS in their own space, and converted to sRGB for contrast and native chrome by the
 //! CSS Color 4 conversions.
 
+use qordia_core::Srgb8;
 use serde_json::{Map, Value};
 
 use crate::matrix::{self, Matrix, Triple};
@@ -121,33 +122,9 @@ pub(crate) struct Color {
     alpha: f64,
 }
 
-/// A colour in sRGB, each channel from 0 to 255, as native chrome takes it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct Srgb8 {
-    /// Red.
-    pub red: u8,
-    /// Green.
-    pub green: u8,
-    /// Blue.
-    pub blue: u8,
-}
-
-impl Srgb8 {
-    pub(crate) const BLACK: Self = Self::gray(0);
-    pub(crate) const WHITE: Self = Self::gray(255);
-
-    const fn gray(level: u8) -> Self {
-        Self {
-            red: level,
-            green: level,
-            blue: level,
-        }
-    }
-
-    /// Each channel from 0 to 1.
-    pub(crate) fn unit(self) -> Triple {
-        [self.red, self.green, self.blue].map(|c| f64::from(c) / 255.0)
-    }
+/// Each channel of `color` from 0 to 1.
+pub(crate) fn unit(color: Srgb8) -> Triple {
+    [color.red, color.green, color.blue].map(|c| f64::from(c) / 255.0)
 }
 
 impl Color {

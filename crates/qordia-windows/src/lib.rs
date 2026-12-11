@@ -19,7 +19,8 @@ use qordia_core::{Classify, CoreError, ErrorCode, InstanceId};
 pub use edge::{Strip, along};
 pub use geometry::{Corner, Position, Size};
 pub use host::{
-    Content, Frame, HostError, HostEvent, Kind, Spot, Style, WindowHost, WindowSpec, WindowState,
+    Content, Frame, FrameColors, HostError, HostEvent, Kind, Scheme, Spot, Style, WindowHost,
+    WindowSpec, WindowState,
 };
 pub use monitor::{Area, Monitor, bring_back, fitted, locate, restore};
 pub use registry::{Change, Window, WindowRegistry};

@@ -8,7 +8,7 @@ use qordia_types::theme_contract::TOKENS;
 use serde_json::json;
 
 use crate::alias;
-use crate::color::{self, Srgb8};
+use crate::color;
 use crate::css;
 use crate::error::ThemeError;
 use crate::extend;
@@ -17,6 +17,7 @@ use crate::package::ThemePackage;
 use crate::resolver::Modes;
 use crate::tree::{TokenTree, place};
 use crate::value::{TokenType, TokenValue};
+use qordia_core::Srgb8;
 
 /// Resolved tokens by path: each one's type and value.
 pub(crate) type Tokens = BTreeMap<String, (TokenType, TokenValue)>;
@@ -104,14 +105,17 @@ impl Resolved {
         self
     }
 
-    /// The colour of the token at `path` in sRGB, for native chrome, its alpha left out. `None`
-    /// when it is not a colour, or is a system colour in high contrast.
+    /// The colour of the token at `path` in sRGB, for native chrome, which has no alpha: a
+    /// translucent colour as it shows over `color.surface`, as the theme's contrast check
+    /// measures it. `None` when it is not a colour, or is a system colour in high contrast.
     #[must_use]
     pub fn srgb(&self, path: &str) -> Option<Srgb8> {
-        match self.tokens.get(path) {
-            Some((_, TokenValue::Color(color))) => Some(color::to_8bit(color.srgb())),
+        let color = |path: &str| match self.tokens.get(path) {
+            Some((_, TokenValue::Color(color))) => Some(color),
             _ => None,
-        }
+        };
+        let surface = color("color.surface").map_or([1.0; 3], color::Color::srgb);
+        color(path).map(|top| color::to_8bit(color::over(top, surface)))
     }
 }
 
@@ -268,15 +272,15 @@ fn system_accent(tokens: &Tokens, shades: &[Srgb8]) -> Option<TokenTree> {
     let surface = surface.srgb();
     let accent = *shades
         .iter()
-        .find(|shade| color::contrast(shade.unit(), surface) >= AA_TEXT)?;
-    let on = |text: Srgb8| color::contrast(accent.unit(), text.unit());
+        .find(|shade| color::contrast(color::unit(**shade), surface) >= AA_TEXT)?;
+    let on = |text: Srgb8| color::contrast(color::unit(accent), color::unit(text));
     let text = if on(Srgb8::WHITE) >= on(Srgb8::BLACK) {
         Srgb8::WHITE
     } else {
         Srgb8::BLACK
     };
     let token = |rgb: Srgb8| {
-        let value = json!({ "colorSpace": "srgb", "components": rgb.unit() });
+        let value = json!({ "colorSpace": "srgb", "components": color::unit(rgb) });
         json!({ "$type": "color", "$value": value })
     };
     let layer = json!({ "color": { "accent": token(accent), "textOnAccent": token(text) } });

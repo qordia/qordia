@@ -18,6 +18,7 @@ use tauri::webview::PageLoadEvent;
 use tauri::{AppHandle, Manager, RunEvent, Runtime, State, Webview, WindowEvent};
 
 use crate::edges::{self, Edges};
+use crate::frame::{self, DeskFrame};
 use crate::host::Hidden;
 use crate::pages::{self, Pages};
 use crate::reports::{self, News, Reports};
@@ -34,12 +35,14 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
         .invoke_handler(invoked)
         .setup(|app, _api| {
             app.manage(Hidden::default());
+            app.manage(DeskFrame::default());
             app.manage(Edges::default());
             calls::start(app)?;
             reports::start(app.clone())?;
             tick(app.clone())?;
             Ok(())
         })
+        .on_window_ready(|window| frame::window_ready(&window))
         .on_page_load(|webview, page| {
             if let Some(instance) = instance_of(webview.label())
                 && page.event() == PageLoadEvent::Started

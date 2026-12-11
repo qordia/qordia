@@ -4,8 +4,7 @@
 - Date: 2026-12-10
 - Milestone: E5
 - Changes: ADR 0001 (new crate `qordia-theme`), ADR 0009 (themes and string packages load as
-  modules do; modules fill slots), ADR 0010 (the window's caption colours in
-  `qordia-sys-windows`), ADR 0011 (`LockedSettings`)
+  modules do; modules fill slots), ADR 0011 (`LockedSettings`)
 
 ## Context
 
@@ -144,9 +143,9 @@ bundles that only name tokens never load it.
 ### The window's chrome
 
 Title bars take `chrome.titleBar.*` through the window's caption, text and border colours, which
-Windows 11 lets an app set; `qordia-sys-windows` gains that one call. Elsewhere the title bar is
-light or dark. A theme may give module windows Mica or Acrylic on Windows 11, never app windows,
-whose pages would show through. The tray icon, the splash shown while the desk starts, the About
+Windows 11 lets an app set; winsafe wraps that call safely, so `qordia-sys-windows` gains none.
+Elsewhere the title bar is light or dark. A theme may give module windows Mica or Acrylic on
+Windows 11, never app windows, whose pages would show through. The tray icon, the splash shown while the desk starts, the About
 box and the icon of system notifications come from the theme's assets; the desk's own
 `platform.icon` still wins over the theme's icons. A frameless window with a themed title bar
 needs a second webview in the window, which Tauri keeps behind its `unstable` feature, so custom

@@ -9,11 +9,12 @@ use qordia_windows::{
 };
 use tauri::{
     AppHandle, LogicalPosition, LogicalSize, Manager, PhysicalPosition, PhysicalSize, Runtime,
-    Theme, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
+    WebviewUrl, WebviewWindow, WebviewWindowBuilder,
 };
 
 use crate::edges;
 use crate::environment::build_window;
+use crate::frame;
 use crate::reports::{News, Reports};
 use crate::sign_in::{SIGN_IN, raise};
 use crate::webview::{may_visit, origin, preload, webview_url};
@@ -179,13 +180,7 @@ impl<R: Runtime> WindowHost for TauriWindowHost<R> {
     }
 
     fn set_frame(&self, frame: Frame) {
-        // The event loop draws every window with the app's theme, those it builds later too, and
-        // each webview takes its window's.
-        self.app.set_theme(match frame {
-            Frame::System => None,
-            Frame::Light => Some(Theme::Light),
-            Frame::Dark => Some(Theme::Dark),
-        });
+        frame::set_frame(&self.app, frame);
     }
 
     fn quit(&self) {
@@ -223,7 +218,7 @@ fn system_show<R: Runtime>(
     window: &WebviewWindow<R>,
     command: winsafe::co::SW,
 ) -> tauri::Result<bool> {
-    let Some(hwnd) = system_handle(window)? else {
+    let Some(hwnd) = system_handle(window.hwnd()?.0)? else {
         return Ok(false);
     };
     // It answers whether the window was visible before.
@@ -231,14 +226,11 @@ fn system_show<R: Runtime>(
     Ok(true)
 }
 
-/// The system's handle of `window`, or none when the system does not list it, as in tests. It
-/// looks for the window among the system's, since making a handle of its own from tao's takes
-/// `unsafe`.
+/// The system's handle of the window tao's handle `ours` names, or none when the system does not
+/// list it, as in tests. It looks for the window among the system's, since making a handle of its
+/// own from tao's takes `unsafe`.
 #[cfg(windows)]
-pub(crate) fn system_handle<R: Runtime>(
-    window: &WebviewWindow<R>,
-) -> tauri::Result<Option<winsafe::HWND>> {
-    let ours = window.hwnd()?.0;
+pub(crate) fn system_handle(ours: *mut core::ffi::c_void) -> tauri::Result<Option<winsafe::HWND>> {
     let mut found = None;
     let listed = winsafe::EnumWindows(|hwnd| {
         let ending = hwnd.ptr() == ours;

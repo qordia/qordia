@@ -282,6 +282,23 @@ fn pages_get_values_by_path_by_custom_property_and_as_declarations() {
 }
 
 #[test]
+fn native_chrome_gets_a_translucent_colour_as_it_shows_over_the_surface() {
+    let mut black = rgb(0, 0, 0);
+    black["alpha"] = json!(0.25);
+    let desk = tree(&json!({ "chrome": { "titleBar": { "background": {
+        "$type": "color", "$value": black
+    } } } }));
+    let resolved = resolved(None, Some(&desk), None, Mode::Light, &SystemLook::default());
+    // A quarter black over the default light theme's white surface.
+    let gray = Some(Srgb8 {
+        red: 0xbf,
+        green: 0xbf,
+        blue: 0xbf,
+    });
+    assert_eq!(resolved.srgb("chrome.titleBar.background"), gray);
+}
+
+#[test]
 fn css_variables_follow_the_path() {
     assert_eq!(css_variable("color.textMuted"), "--q-color-text-muted");
     assert_eq!(

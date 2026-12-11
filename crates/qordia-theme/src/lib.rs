@@ -35,12 +35,12 @@ mod value;
 
 pub use assets::{Assets, Font};
 pub use check::{Report, check, validate};
-pub use color::Srgb8;
 pub use css::{property as css_property, variable as css_variable};
 pub use error::ThemeError;
 pub use files::{check_files, check_package_json, is_data};
 pub use look::{Mode, ModeChoice, SystemAppearance, SystemLook, mode};
 pub use package::{MANIFEST_FILE, ThemePackage, load};
+pub use qordia_core::Srgb8;
 pub use qordia_types::theme_v1::Backdrop;
 pub use resolve::{Layers, Resolved, resolve};
 pub use source::{Listed, MemoryTheme, SourceError, ThemeFile, ThemeSource};

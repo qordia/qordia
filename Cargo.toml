@@ -137,7 +137,7 @@ minidumper-child = "0.7"
 # Names the computer and its system in audit records; on Windows the account comes from the token.
 sysinfo = { version = "0.40", default-features = false, features = ["system"] }
 whoami = "2"
-winsafe = { version = "0.0.29", features = ["advapi", "user"] }
+winsafe = { version = "0.0.29", features = ["advapi", "dwm", "user"] }
 # Reads certificates: that a CA in policy is one, and a client certificate's validity and usage.
 x509-cert = { version = "0.3", default-features = false, features = ["std"] }
 

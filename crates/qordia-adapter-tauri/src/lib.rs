@@ -15,6 +15,7 @@ mod capability;
 mod desk;
 mod edges;
 mod environment;
+mod frame;
 mod host;
 mod hotkeys;
 mod notifier;

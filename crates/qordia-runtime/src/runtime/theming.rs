@@ -11,7 +11,7 @@ use qordia_types::theme_changed_v1::{
     ThemeChanged, ThemeChangedType, ThemeInfo, ThemeMode, ThemeState,
 };
 use qordia_types::theme_tokens_v1::ThemeTokens;
-use qordia_windows::Frame;
+use qordia_windows::{Frame, FrameColors, Scheme};
 use qordia_workspace::{SettingKey, UserKey};
 use serde::Deserialize;
 use serde_json::Value;
@@ -45,11 +45,11 @@ impl Runtime {
     /// `get_theme`: the desk's look, as pages last heard of it, else as it is now.
     pub(super) fn get_theme(&self) -> Result<ThemeState, RuntimeError> {
         let shown = lock(&self.appearance).shown.clone();
-        shown.map_or_else(|| self.theme_state(), Ok)
+        shown.map_or_else(|| self.look_now().map(|(state, _)| state), Ok)
     }
 
-    /// The desk's look now.
-    fn theme_state(&self) -> Result<ThemeState, RuntimeError> {
+    /// The desk's look now, and the frame of its windows in it.
+    fn look_now(&self) -> Result<(ThemeState, Frame), RuntimeError> {
         let theme = self.theme.as_ref();
         let built_in = || RuntimeError::Theme("the built-in theme did not load".to_owned());
         let theme = theme.ok_or_else(built_in)?;
@@ -59,7 +59,7 @@ impl Runtime {
         let resolved = resolve(&theme.layers(), mode, &look);
         let resolved = resolved.map_err(|error| RuntimeError::Theme(error.to_string()))?;
         let package = theme.package();
-        Ok(ThemeState {
+        let state = ThemeState {
             mode: wire_mode(mode),
             choice,
             locked: self.mode_locked(),
@@ -71,7 +71,8 @@ impl Runtime {
                 name: package.name().to_owned(),
                 product_name: package.product_name().unwrap_or(PRODUCT).to_owned(),
             },
-        })
+        };
+        Ok((state, frame_of(mode, &resolved)))
     }
 
     /// `set_theme_mode`, with `args`: the signed-in user's mode, on their other computers too.
@@ -103,11 +104,11 @@ impl Runtime {
         let _turn = lock(&self.telling);
         let look = self.ports.appearance.look();
         lock(&self.appearance).look = look;
-        let state = self.theme_state();
-        let state =
-            state.inspect_err(|error| tracing::warn!(%error, "cannot resolve the desk's theme"));
-        let shown = state.ok();
-        self.ports.host.set_frame(frame_of(shown.as_ref()));
+        let now = self.look_now();
+        let now =
+            now.inspect_err(|error| tracing::warn!(%error, "cannot resolve the desk's theme"));
+        let (shown, frame) = now.ok().unzip();
+        self.ports.host.set_frame(frame.unwrap_or_default());
         lock(&self.appearance).shown = shown;
     }
 
@@ -145,8 +146,8 @@ impl Runtime {
     pub(super) fn theme_changed(&self) {
         // Each event reads the look in its turn, so the last one has the look that stays.
         let _turn = lock(&self.telling);
-        let state = match self.theme_state() {
-            Ok(state) => state,
+        let (state, frame) = match self.look_now() {
+            Ok(look) => look,
             Err(error) => return tracing::warn!(%error, "cannot resolve the desk's theme"),
         };
         {
@@ -156,7 +157,6 @@ impl Runtime {
             }
             appearance.shown = Some(state.clone());
         }
-        let frame = frame_of(Some(&state));
         let event = Event::ThemeChanged(Box::new(ThemeChanged {
             type_: ThemeChangedType::ThemeChanged,
             theme: state,
@@ -207,14 +207,27 @@ const fn wire_mode(mode: Mode) -> ThemeMode {
     }
 }
 
-/// The frame of the desk's windows when it shows `shown`: the system's under high contrast, or
-/// before the desk has a look.
-fn frame_of(shown: Option<&ThemeState>) -> Frame {
-    match shown.map(|state| state.mode) {
-        Some(ThemeMode::Light) => Frame::Light,
-        Some(ThemeMode::Dark) => Frame::Dark,
-        Some(ThemeMode::HighContrast) | None => Frame::System,
+/// The frame of the desk's windows in `mode`, coloured as `resolved`'s `chrome.titleBar.*`, but
+/// the system's under high contrast.
+fn frame_of(mode: Mode, resolved: &Resolved) -> Frame {
+    let scheme = match mode {
+        Mode::Light => Scheme::Light,
+        Mode::Dark => Scheme::Dark,
+        Mode::HighContrast => return Frame::default(),
+    };
+    Frame {
+        scheme,
+        colors: title_bar(resolved),
     }
+}
+
+/// The colours of the title bars, as `resolved`'s `chrome.titleBar.*`.
+fn title_bar(resolved: &Resolved) -> Option<FrameColors> {
+    Some(FrameColors {
+        background: resolved.srgb("chrome.titleBar.background")?,
+        text: resolved.srgb("chrome.titleBar.text")?,
+        border: resolved.srgb("chrome.titleBar.border")?,
+    })
 }
 
 /// Every token of `resolved` as pages get it. A resolved theme fills the whole contract.

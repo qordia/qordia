@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use qordia_core::{AppId, AppKey, InstanceId};
+use qordia_core::{AppId, AppKey, InstanceId, Srgb8};
 use url::Url;
 
 use crate::edge::Strip;
@@ -98,8 +98,8 @@ pub trait WindowHost: Send + Sync {
     fn raise_sign_in(&self);
 
     /// Draws the title bar and border of every window of the desk, and of every window it opens
-    /// from now on, as `frame`. On some systems it also tells their pages which colour scheme to
-    /// prefer.
+    /// from now on, as `frame`. On some systems its scheme also tells their pages which colour
+    /// scheme to prefer.
     fn set_frame(&self, frame: Frame);
 
     /// Ends the desk.
@@ -220,16 +220,37 @@ pub struct WindowSpec {
     pub variables: Option<BTreeMap<String, String>>,
 }
 
-/// How a window's title bar and border look, which follow the mode the desk shows.
+/// How the title bars and borders of the desk's windows look, which follow the look it shows.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Frame {
-    /// As the system draws it, as under high contrast.
+pub struct Frame {
+    /// The colour scheme they are drawn in.
+    pub scheme: Scheme,
+    /// Their colours, where the system lets the desk choose them; `None` leaves them to it, as
+    /// under high contrast.
+    pub colors: Option<FrameColors>,
+}
+
+/// The colour scheme of the desk's windows.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Scheme {
+    /// The system's, as under high contrast.
     #[default]
     System,
     /// Light.
     Light,
     /// Dark.
     Dark,
+}
+
+/// The colours of a title bar and the border around its window.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FrameColors {
+    /// The title bar's background.
+    pub background: Srgb8,
+    /// Its text.
+    pub text: Srgb8,
+    /// The border.
+    pub border: Srgb8,
 }
 
 /// Whose a window is.

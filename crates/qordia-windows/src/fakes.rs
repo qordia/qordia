@@ -236,7 +236,7 @@ impl WindowHost for FakeWindowHost {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Content, Kind, Style};
+    use crate::{Content, Kind, Scheme, Style};
     use qordia_core::fakes::SequentialIdGen;
     use qordia_core::{AppId, AppKey};
 
@@ -267,9 +267,13 @@ mod tests {
             host.requests(),
             [Request::Open(spec), Request::Close(instance.clone())]
         );
-        assert_eq!(host.frame(), Frame::System);
-        host.set_frame(Frame::Dark);
-        assert_eq!(host.frame(), Frame::Dark);
+        assert_eq!(host.frame(), Frame::default());
+        let dark = Frame {
+            scheme: Scheme::Dark,
+            colors: None,
+        };
+        host.set_frame(dark);
+        assert_eq!(host.frame(), dark);
         let refusal = HostError::Failed("closing down".to_owned());
         host.refuse_with(refusal.clone());
         assert_eq!(host.close(&instance), Err(refusal));
