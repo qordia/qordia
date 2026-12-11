@@ -17,6 +17,7 @@ mod intercepting;
 mod launching;
 mod layouts;
 mod loading;
+mod locking;
 mod modules;
 mod monitors;
 mod notifications;

@@ -3,7 +3,7 @@
 
 use qordia_core::{AppId, AppKey, CoreError, lock};
 use qordia_manifest::ModeChoice;
-use qordia_modules::DESK_ID;
+use qordia_modules::{DESK_ID, setting_id};
 use qordia_theme::{Mode, Resolved, SystemLook, ThemeStack, resolve};
 use qordia_types::theme_changed_v1::{
     ThemeChanged, ThemeChangedType, ThemeInfo, ThemeMode, ThemeState,
@@ -59,6 +59,7 @@ impl Runtime {
         Ok(ThemeState {
             mode: wire_mode(mode),
             choice,
+            locked: self.mode_locked(),
             reduced_motion: look.reduced_motion,
             tokens: tokens(&resolved)?,
             theme: ThemeInfo {
@@ -70,13 +71,16 @@ impl Runtime {
     }
 
     /// `set_theme_mode`, with `args`: the signed-in user's mode, on their other computers too.
-    /// Picking the mode they have changes nothing.
+    /// Picking the mode they have changes nothing, and policy may lock it.
     pub(super) fn set_theme_mode(&self, args: &Value) -> Result<(), RuntimeError> {
         #[derive(Deserialize)]
         struct ModeCall {
             mode: ModeChoice,
         }
         let ModeCall { mode } = read(args)?;
+        if self.mode_locked() {
+            return Err(RuntimeError::Locked(setting_id(DESK_ID, THEME_MODE)));
+        }
         let at = self.mode_key(self.user()?)?;
         let value = Some(Value::from(mode.to_string()));
         if self.documents.setting(&at)? == value {
@@ -141,9 +145,14 @@ impl Runtime {
         self.announce(&event, &self.audience(|_| true));
     }
 
-    /// The signed-in user's mode, else the desk's.
+    /// Whether machine policy locks the user's mode.
+    fn mode_locked(&self) -> bool {
+        self.modules.is_locked(&setting_id(DESK_ID, THEME_MODE))
+    }
+
+    /// The signed-in user's mode, else the desk's, which alone counts when policy locks it.
     fn mode_choice(&self) -> ModeChoice {
-        let user = self.user().ok();
+        let user = self.user().ok().filter(|_| !self.mode_locked());
         let kept = user.and_then(|user| self.documents.setting(&self.mode_key(user).ok()?).ok());
         let chosen = kept
             .flatten()

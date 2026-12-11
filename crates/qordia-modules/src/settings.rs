@@ -129,7 +129,8 @@ fn bound(value: i64) -> Option<f64> {
     i32::try_from(value).ok().map(f64::from)
 }
 
-fn is_name(name: &str) -> bool {
+/// Whether `name` may name a setting.
+pub(crate) fn is_name(name: &str) -> bool {
     let allowed = |b: u8| b.is_ascii_alphanumeric() || b"._-".contains(&b);
     let first = name
         .bytes()

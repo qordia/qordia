@@ -12,8 +12,8 @@ use qordia_audit::{Auditor, fakes::origin};
 use qordia_auth::fakes::{FakeBrowser, FakeEntropy, FakeIdp, FakePresence, MemorySecrets};
 use qordia_core::fakes::SequentialIdGen;
 use qordia_core::{AppId, AppKey};
-use qordia_modules::Registry;
 use qordia_modules::fakes::listed;
+use qordia_modules::{Locks, Registry};
 use qordia_runtime::fakes::{RecordingHotkeys, RecordingNotifier};
 use qordia_runtime::{ManifestSource, Ports, Runtime, manifest_source};
 use qordia_theme::fakes::SetLook;
@@ -89,8 +89,14 @@ fn modules(manifest: &qordia_manifest::Manifest) -> Registry {
 }
 
 fn desk() -> App<MockRuntime> {
+    desk_locking(Locks::default())
+}
+
+/// The desk, where machine policy locks `locks`.
+fn desk_locking(locks: Locks) -> App<MockRuntime> {
     let manifest = manifest();
-    let modules = modules(&manifest);
+    let mut modules = modules(&manifest);
+    modules.set_locks(locks);
     let builder = mock_builder().plugin(plugin());
     let builder = serve_modules(builder, modules.modules()).unwrap();
     let app = builder.build(crate::context()).unwrap();

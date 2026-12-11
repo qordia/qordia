@@ -120,6 +120,12 @@
       "x-machine-only": true,
       "type": "string",
       "examples": ["https://sentry.acme.example/api/12/minidump/?sentry_key=0a1b2c3d"]
+    },
+    "LockedSettings": {
+      "description": "Settings users may not change: each the id of a setting, its module's id then its name, such as qordia.desk.themeMode for the user's light or dark mode, or a prefix such as qordia.dock.* for every setting of the dock. A locked setting has the desk's value, or its default; the value a user gave is kept but not used, and a change through the SDK is refused. Users cannot choose a theme or change its tokens, so a desk's brand needs no lock. What the computer's policy and the user's lock are both locked. A list, or an entry of it, that cannot be read locks every setting.",
+      "x-display-name": "Settings users may not change",
+      "$ref": "#/definitions/Strings",
+      "examples": [["qordia.desk.themeMode", "qordia.dock.*"]]
     }
   },
   "definitions": {

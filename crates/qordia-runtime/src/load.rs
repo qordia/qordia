@@ -228,6 +228,7 @@ pub async fn load_modules(
     let apps: Vec<AppId> = manifest.apps().iter().map(|app| app.id.clone()).collect();
     let (mut registry, problems) = Registry::build(listed, &apps, version);
     registry.set_icons(crate::icons::read_icons(&registry, fetch).await);
+    registry.set_locks(policies.locked_settings());
     for problem in problems {
         let Some(from) = &problem.left_out else {
             tracing::warn!(%problem, "the desk does without a module's contribution");

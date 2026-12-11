@@ -102,9 +102,13 @@ impl Answered {
     }
 
     pub(crate) fn error(&self) -> (ErrorCode, String) {
-        let answer = self.0.lock().unwrap().clone();
-        let error = answer.expect("an answer").expect_err("an error");
+        let error = self.refusal();
         (error.code, error.message)
+    }
+
+    pub(crate) fn refusal(&self) -> PlatformError {
+        let answer = self.0.lock().unwrap().clone();
+        answer.expect("an answer").expect_err("an error")
     }
 }
 

@@ -31,6 +31,7 @@ fn a_setting_that_cannot_be_read_counts_as_its_strictest() {
     assert!(policies.check_runtime(&Version::new(0, 4, 0)).is_err());
     assert!(!policies.dev(true));
     assert!(policies.check_module(&module("qordia.dock")).is_err());
+    assert!(policies.locked_settings().locks("qordia.desk.themeMode"));
     assert!(policies.check_module_origin(ModuleOrigin::Package).is_err());
     let tarball = url("https://registry.npmjs.org/@acme/audit/-/audit-1.0.0.tgz");
     assert!(

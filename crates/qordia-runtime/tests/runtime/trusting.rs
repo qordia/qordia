@@ -348,10 +348,12 @@ fn policy_names_the_modules_a_desk_may_run_and_where_they_come_from() {
     let modules = json!([{"source": "./modules/audit"}, {"source": "./modules/blotter"},
         {"source": "https://modules.other.example/tools/", "permissions": []}]);
     let policies = machine_policy(json!({"AllowedModules": ["acme.audit", "qordia.*"],
-        "AllowedModuleRegistries": ["https://modules.acme.example/"]}));
+        "AllowedModuleRegistries": ["https://modules.acme.example/"],
+        "LockedSettings": ["acme.audit.*"]}));
 
     let (registry, left_out) = load_desk(root.path(), &modules, &no_fetch(), false, &policies);
     assert_eq!(ids(&registry), ["acme.audit"]);
+    assert!(registry.is_locked("acme.audit.level"));
     assert!(left_out[0].contains("/desk/modules/blotter/ may not run: machine policy, AllowedModules: it does not allow the module acme.blotter"), "{left_out:?}");
     // Refused before it is fetched: fetching it would fail.
     assert_eq!(

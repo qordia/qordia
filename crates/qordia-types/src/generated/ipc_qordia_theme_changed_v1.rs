@@ -128,6 +128,8 @@ impl ::std::convert::TryFrom<::std::string::String> for ThemeMode {
 pub struct ThemeState {
     ///The mode the user picked, else the desk's.
     pub choice: super::platform_manifest_v1::ModeChoice,
+    ///Whether machine policy locks the mode, so the desk's applies and `set_theme_mode` is refused with `permission_denied`.
+    pub locked: bool,
     pub mode: ThemeMode,
     ///Whether the system asks for less motion, which makes every time in `tokens` 0.
     #[serde(rename = "reducedMotion")]

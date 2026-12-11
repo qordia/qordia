@@ -21,7 +21,7 @@
       "description": "The desk's look: its theme, resolved for the mode it shows. `get_theme` answers with it.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["mode", "choice", "reducedMotion", "tokens", "theme"],
+      "required": ["mode", "choice", "locked", "reducedMotion", "tokens", "theme"],
       "properties": {
         "mode": {
           "$ref": "#/definitions/ThemeMode"
@@ -29,6 +29,10 @@
         "choice": {
           "$ref": "../../platform-manifest.v1.json#/definitions/ModeChoice",
           "description": "The mode the user picked, else the desk's."
+        },
+        "locked": {
+          "description": "Whether machine policy locks the mode, so the desk's applies and `set_theme_mode` is refused with `permission_denied`.",
+          "type": "boolean"
         },
         "reducedMotion": {
           "description": "Whether the system asks for less motion, which makes every time in `tokens` 0.",

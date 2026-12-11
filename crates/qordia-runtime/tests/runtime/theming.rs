@@ -15,11 +15,11 @@ use crate::support::{
     signed_in_on,
 };
 
-fn theme(desk: &Desk, from: &InstanceId) -> Value {
+pub(crate) fn theme(desk: &Desk, from: &InstanceId) -> Value {
     desk.call(from, Command::GetTheme, &json!({})).ok()
 }
 
-fn pick(desk: &Desk, from: &InstanceId, mode: &str) -> Answered {
+pub(crate) fn pick(desk: &Desk, from: &InstanceId, mode: &str) -> Answered {
     desk.call(from, Command::SetThemeMode, &json!({ "mode": mode }))
 }
 
@@ -32,7 +32,7 @@ fn told(desk: &Desk) -> Vec<(Value, usize)> {
 }
 
 /// The fixture desk with `theme` as its manifest's.
-fn manifest_with(theme: &Value) -> Manifest {
+pub(crate) fn manifest_with(theme: &Value) -> Manifest {
     fixture_with(|manifest| manifest["theme"] = theme.clone())
 }
 

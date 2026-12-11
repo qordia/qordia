@@ -30,6 +30,10 @@ export interface ThemeState {
    */
   choice: ModeChoice;
   /**
+   * Whether machine policy locks the mode, so the desk's applies and `set_theme_mode` is refused with `permission_denied`.
+   */
+  locked: boolean;
+  /**
    * Whether the system asks for less motion, which makes every time in `tokens` 0.
    */
   reducedMotion: boolean;

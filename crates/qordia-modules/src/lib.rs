@@ -13,6 +13,7 @@ mod contributions;
 pub mod fakes;
 mod id;
 mod interception;
+mod locks;
 mod module;
 mod registry;
 mod resolve;
@@ -24,6 +25,7 @@ pub use chain::{
 pub use contributions::{Command, Contributions, DockItem, image_type};
 pub use id::{DESK_ID, ModuleId};
 pub use interception::{Interception, Question, TimedOut};
+pub use locks::{Lock, Locks, setting_id};
 pub use module::{MANIFEST_FILE, Module, Window, parse};
 pub use qordia_types::module_manifest_v1::{
     InterceptionPoint, Interceptor, NotificationAction, Setting,

@@ -5,7 +5,7 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use qordia_core::Limit;
 use qordia_manifest::{Issue, Issues, LocalMode};
-use qordia_modules::ModuleId;
+use qordia_modules::{Lock, ModuleId};
 use qordia_types::policy_settings::{Kind, MACHINE_ONLY, SETTINGS};
 use semver::VersionReq;
 use serde::de::DeserializeOwned;
@@ -83,6 +83,7 @@ pub(crate) struct Settings {
     pub(crate) telemetry_endpoint: Option<Url>,
     pub(crate) audit_destinations: Vec<AuditDestination>,
     pub(crate) crash_report_url: Option<Url>,
+    pub(crate) locks: Vec<Lock>,
 }
 
 impl Settings {
@@ -135,6 +136,7 @@ impl Settings {
             telemetry_endpoint: reader.web("TelemetryEndpoint"),
             audit_destinations: reader.destinations(sink_fix),
             crash_report_url: reader.web("CrashReportUrl"),
+            locks: reader.locks(),
         };
         Ok(settings)
     }
@@ -148,7 +150,7 @@ impl Settings {
     }
 }
 
-struct Reader<'a> {
+pub(crate) struct Reader<'a> {
     level: Level,
     map: &'a Map<String, Value>,
     issues: &'a mut Issues,
@@ -165,7 +167,7 @@ impl<'a> Reader<'a> {
             .unwrap_or_default()
     }
 
-    fn issue(&mut self, at: &str, problem: String, fix: &str) {
+    pub(crate) fn issue(&mut self, at: &str, problem: String, fix: &str) {
         let path = format!("{}: {at}", self.level);
         self.issues.push(Issue::new(path, problem, fix));
     }
@@ -187,7 +189,7 @@ impl<'a> Reader<'a> {
 
     /// What this level sets `key` to. A setting that grants trust is the computer's alone: a
     /// user's is reported and ignored.
-    fn get(&mut self, key: &str) -> Option<&'a Value> {
+    pub(crate) fn get(&mut self, key: &str) -> Option<&'a Value> {
         let map = self.map;
         let value = map.get(key)?;
         if self.level == Level::User && MACHINE_ONLY.contains(&key) {
@@ -355,7 +357,7 @@ fn issuer(raw: &str) -> Result<String, String> {
 }
 
 /// The text of a list's entry, or of a setting that holds text.
-fn entry(item: &Value) -> Result<&str, String> {
+pub(crate) fn entry(item: &Value) -> Result<&str, String> {
     let text = item
         .as_str()
         .ok_or_else(|| format!("{} is not text", shown(item)))?;

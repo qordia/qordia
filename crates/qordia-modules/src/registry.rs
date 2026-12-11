@@ -14,6 +14,7 @@ use url::Url;
 use crate::chain::Stop;
 use crate::contributions::{Command, DockItem};
 use crate::id::ModuleId;
+use crate::locks::{Locks, setting_id};
 use crate::module::Module;
 use crate::resolve;
 use crate::settings::check_value;
@@ -114,6 +115,7 @@ pub struct Registry {
     /// The dock items' icons the runtime has read, as `data:` URLs, by item id.
     icons: BTreeMap<String, Url>,
     broadcast: Vec<Stop>,
+    locks: Locks,
 }
 
 impl Registry {
@@ -140,6 +142,7 @@ impl Registry {
             dock_items,
             icons: BTreeMap::new(),
             broadcast,
+            locks: Locks::default(),
         };
         (registry, problems)
     }
@@ -185,6 +188,18 @@ impl Registry {
     pub fn set_icons(&mut self, mut icons: BTreeMap<String, Url>) {
         icons.retain(|id, _| self.dock_items.iter().any(|d| d.item.id == *id));
         self.icons = icons;
+    }
+
+    /// Keeps the settings machine policy locks.
+    pub fn set_locks(&mut self, locks: Locks) {
+        self.locks = locks;
+    }
+
+    /// Whether machine policy locks the setting `id`, such as `qordia.dock.position`, so the user
+    /// may not change it.
+    #[must_use]
+    pub fn is_locked(&self, id: &str) -> bool {
+        self.locks.locks(id)
     }
 
     /// The notification actions for a context of type `context_type`, in the desk's order.
@@ -239,15 +254,16 @@ impl Registry {
         holder.map(|m| &m.module.id)
     }
 
-    /// The value of a module's setting: the user's value when it is one the setting allows,
-    /// else the desk's when it is, else the default. `None` when the module declares no such
-    /// setting.
+    /// The value of a module's setting: the user's value when it is one the setting allows and
+    /// policy does not lock the setting, else the desk's when it is allowed, else the default.
+    /// `None` when the module declares no such setting.
     #[must_use]
     pub fn setting(&self, module: &ModuleId, name: &str, user: Option<&Value>) -> Option<Value> {
         let (loaded, setting) = self.declared(module, name)?;
         let allowed = |value: &&Value| check_value(setting, value).is_ok();
         let desk = || loaded.entry.settings.get(name).filter(allowed);
         let value = user
+            .filter(|_| !self.is_locked(&setting_id(module.as_str(), name)))
             .filter(allowed)
             .or_else(desk)
             .unwrap_or(&setting.default);

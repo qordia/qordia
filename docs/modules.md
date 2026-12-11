@@ -275,6 +275,11 @@ A user's values are theirs alone, and follow them to other computers through the
 service. `onChange` hears of each new value, also one set on another computer. A module reads
 and sets only its own settings, and only while someone may use the desk.
 
+IT may lock a setting by its id, the module's id, a `.` and its name, such as
+`acme.toasts.seconds` (see [locked settings](policy.md#locked-settings)). Then `get` has the
+desk's value or the default, and `set` rejects with `permission_denied`, its `details.lockedBy`
+`policy`.
+
 ## Intercepting broadcasts
 
 A module granted `broadcasts.intercept` may see each context an app broadcasts before any app gets

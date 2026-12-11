@@ -17,7 +17,7 @@ pub(crate) fn toasts() -> Value {
             "place": {"type": "string", "default": "corner", "enum": ["corner", "top"]}}}})
 }
 
-fn get(desk: &Desk, from: &InstanceId, setting: &str) -> Answered {
+pub(crate) fn get(desk: &Desk, from: &InstanceId, setting: &str) -> Answered {
     desk.call_module(from, Command::GetSetting, &json!({ "setting": setting }))
 }
 

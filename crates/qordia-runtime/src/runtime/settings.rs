@@ -2,7 +2,7 @@
 //! telling a module's page when one changes.
 
 use qordia_core::lock;
-use qordia_modules::Loaded;
+use qordia_modules::{Loaded, setting_id};
 use qordia_permissions::Command;
 use qordia_types::setting_changed_v1::{SettingChanged, SettingChangedType};
 use qordia_workspace::{Owner, SettingKey};
@@ -19,7 +19,8 @@ use crate::events::Event;
 impl Runtime {
     /// `get_setting` and `set_setting`, from a page of `loaded`, with `args`. A `value` of null
     /// takes the user's value back, so the desk's applies again. Setting the value the user has
-    /// changes nothing, so nothing syncs and no page hears of it.
+    /// changes nothing, so nothing syncs and no page hears of it. Policy may lock a setting, and
+    /// then the user may not set it at all.
     pub(super) fn run_settings(
         &self,
         loaded: &Loaded,
@@ -45,6 +46,10 @@ impl Runtime {
                 Ok(Answer::Value(value))
             }
             Command::SetSetting => {
+                let setting = setting_id(id.as_str(), &name);
+                if self.modules.is_locked(&setting) {
+                    return Err(RuntimeError::Locked(setting));
+                }
                 if let Some(value) = &value {
                     let checked = self.modules.check_setting(id, &name, value);
                     checked.map_err(RuntimeError::BadCall)?;
@@ -62,7 +67,7 @@ impl Runtime {
     }
 
     /// Tells the pages of the module whose setting `at` is what its value has become, when it is
-    /// the signed-in user's.
+    /// the signed-in user's and policy does not lock it, as then the user's value is not used.
     pub(super) fn setting_changed(&self, at: &SettingKey) {
         if !self
             .user()
@@ -78,6 +83,12 @@ impl Runtime {
         let Some(loaded) = modules.find(|l| l.module.id.key().as_str() == module) else {
             return;
         };
+        if self
+            .modules
+            .is_locked(&setting_id(loaded.module.id.as_str(), name))
+        {
+            return;
+        }
         let audience = self.module_instances(|l| l.module.id == loaded.module.id);
         // Each event reads the value in its turn, so the last one has the value that stays.
         let _turn = lock(&self.telling);

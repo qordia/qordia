@@ -37,7 +37,7 @@ pub enum ModuleOrigin<'a> {
 #[derive(Clone, Debug)]
 pub struct Policies {
     /// Highest first: the machine's, then the user's.
-    levels: Vec<Settings>,
+    pub(crate) levels: Vec<Settings>,
     issues: Vec<Issue>,
     /// The settings Qordia knows that each level sets.
     set: Vec<(Level, &'static str)>,

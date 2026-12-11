@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use proptest::prelude::*;
 use qordia_core::AppId;
 use qordia_manifest::{Hotkey, ModuleSource, Permission};
-use qordia_modules::{Listed, ModuleId, Problem, Registry, fakes, parse};
+use qordia_modules::{Listed, Lock, Locks, ModuleId, Problem, Registry, fakes, parse};
 use semver::Version;
 use serde_json::{Value, json};
 use url::Url;
@@ -266,7 +266,7 @@ fn settings_come_from_the_user_then_the_desk_then_the_default() {
         ("position".to_owned(), json!("bottom")),
         ("colour".to_owned(), json!("red")),
     ]);
-    let (registry, problems) = build(vec![module]);
+    let (mut registry, problems) = build(vec![module]);
     assert_eq!(problems.len(), 2);
     // By setting name.
     assert!(problems[0].contains("it has no setting `colour`"));
@@ -287,6 +287,16 @@ fn settings_come_from_the_user_then_the_desk_then_the_default() {
         Some(json!("top"))
     );
     assert_eq!(registry.setting(&toasts, "colour", None), None);
+    registry.set_locks(Locks::new(vec![
+        Lock::parse("acme.toasts.seconds").unwrap(),
+    ]));
+    assert!(registry.is_locked("acme.toasts.seconds"));
+    let locked = registry.setting(&toasts, "seconds", Some(&json!(3)));
+    assert_eq!(
+        locked,
+        Some(json!(8)),
+        "the desk's value, as policy locks it"
+    );
     assert_eq!(
         registry.check_setting(&toasts, "seconds", &json!(2)),
         Ok(())

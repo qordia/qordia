@@ -46,6 +46,7 @@ impl Runtime {
             | RuntimeError::NotAnApp(_)
             | RuntimeError::NotOwnCommand { .. }
             | RuntimeError::NotDev
+            | RuntimeError::Locked(_)
             | RuntimeError::Auth(AuthError::Undeclared { .. }) => None,
             _ => return,
         };
