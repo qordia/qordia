@@ -1,6 +1,12 @@
 import type { DesktopAgent } from '@finos/fdc3-standard';
-import { createPlatform } from '@qordia/platform';
-import { type Connection, type ModuleInfo, QordiaError, connection } from '@qordia/protocol';
+import { createPlatform, theme } from '@qordia/platform';
+import {
+  type Connection,
+  type ModuleInfo,
+  QordiaError,
+  type ThemeState,
+  connection,
+} from '@qordia/protocol';
 
 import { createContext, type ModuleContext } from './context';
 
@@ -62,7 +68,24 @@ async function start(definition: ModuleDefinition, fdc3: DesktopAgent): Promise<
       throw error;
     });
   if (module !== null) {
+    theme.subscribe(markBackdrop).catch((error: unknown) => {
+      console.error('Qordia: the module page cannot follow the backdrop', error);
+    });
     await run(definition, module, connection, fdc3);
+  }
+}
+
+/**
+ * Keeps `data-q-backdrop` on a module page's root element while the desk shows a backdrop behind
+ * module windows, naming it, such as `mica`: the page then leaves its background clear, and paints
+ * it otherwise. `@qordia/ui-kit` does so.
+ */
+function markBackdrop({ backdrop }: ThemeState): void {
+  const root = document.documentElement;
+  if (backdrop === 'none') {
+    root.removeAttribute('data-q-backdrop');
+  } else {
+    root.setAttribute('data-q-backdrop', backdrop);
   }
 }
 

@@ -5,20 +5,24 @@
  * @packageDocumentation
  */
 import { type ModuleContext, type Monitor, type Placement, defineModule } from '@qordia/module';
-import { type PickItem, adoptKit, failures, pickList, serially } from '@qordia/ui-kit';
+import { type PickItem, adoptKit, failures, pickList, serially, tokenVar } from '@qordia/ui-kit';
 
 import manifest from '../qordia-module.json';
 
 /** Something the launcher finds, with what kind of thing it is as its detail, and what picking it does. */
 type Found = PickItem & { readonly run: () => Promise<unknown> };
 
+const border = tokenVar('color.border');
+const sm = tokenVar('space.sm');
+
 const STYLE = `
 html, body, main { height: 100%; }
-main { box-sizing: border-box; display: flex; flex-direction: column; padding-top: 12px;
-  border: 1px solid var(--q-border, GrayText); }
-.q-launcher-search { margin: 0 16px 8px; padding: 8px 10px; border: 1px solid var(--q-border, GrayText);
-  border-radius: var(--q-radius, 6px); background: none; color: inherit; font: inherit; }
-.q-launcher-search:focus-visible { outline: 2px solid var(--q-accent, Highlight); outline-offset: 1px; }
+main { box-sizing: border-box; display: flex; flex-direction: column; padding-top: ${tokenVar('space.md')};
+  border: 1px solid ${border}; }
+.q-launcher-search { margin: 0 ${tokenVar('space.lg')} ${sm}; padding: ${sm} 10px; border: 1px solid ${border};
+  border-radius: ${tokenVar('radius.md')}; background: none; color: inherit; font: inherit; }
+.q-launcher-search:focus-visible { outline: 2px solid ${tokenVar('color.focus')};
+  outline-offset: 1px; }
 .q-launcher-results { flex: 1; overflow: auto; }
 `;
 

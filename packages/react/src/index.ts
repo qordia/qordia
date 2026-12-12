@@ -96,24 +96,7 @@ export function useWindow(): WindowInfo | null {
 /** The desk's look, as it is now. */
 export function useTheme(): ThemeState | null {
   const [state, setState] = useState<ThemeState | null>(null);
-  useListener(async () => {
-    // An event is newer than an answer that comes after it.
-    let heard = false as boolean;
-    const listener = await theme.onChange((next) => {
-      heard = true;
-      setState(next);
-    });
-    try {
-      const current = await theme.get();
-      if (!heard) {
-        setState(current);
-      }
-    } catch (error) {
-      await listener.unsubscribe();
-      throw error;
-    }
-    return listener;
-  }, []);
+  useListener(() => theme.subscribe(setState), []);
   return state;
 }
 

@@ -138,21 +138,21 @@ A page in a window of the desk has every token of its theme as a CSS custom prop
 chart drawn on a canvas, `theme` gives the same tokens:
 
 ```ts
-import { type ThemeState, theme } from '@qordia/platform';
+import { theme } from '@qordia/platform';
 
-const draw = ({ variables }: ThemeState) => chart.redraw(variables['--q-color-accent']);
-await theme.onChange(draw);
-draw(await theme.get());
+// With the look now, and each time it changes.
+await theme.subscribe(({ variables }) => chart.redraw(variables['--q-color-accent']));
 await theme.setMode('dark');
 ```
 
 `mode` is what the desk shows: `light`, `dark`, or `high-contrast` whenever the system asks for it.
 `choice` is the mode the user picked, `system` to follow the system, else the desk's. `setMode`
 picks the user's, which follows them to their other computers, and rejects with
-`permission_denied` when machine policy locks it, as `locked` says. `onChange` hears each new
-look: the system turns dark, light or high contrast, asks for less motion or changes its accent,
-the user picks another mode, or another user signs in. With `reducedMotion`, every time in
-`tokens` is 0. In React, `useTheme()` gives the look as it is now.
+`permission_denied` when machine policy locks it, as `locked` says. `get` gives the look now,
+`onChange` each new one, and `subscribe` both. A new look comes when the system turns dark, light
+or high contrast, asks for less motion or changes its accent, the user picks another mode, or
+another user signs in. With `reducedMotion`, every time in `tokens` is 0. In React, `useTheme()`
+gives the look as it is now.
 
 ## Errors
 

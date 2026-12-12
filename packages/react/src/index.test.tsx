@@ -1,7 +1,6 @@
 // @vitest-environment happy-dom
-import { theme } from '@qordia/platform';
 import { type TestApp, type TestDesk, createDesk } from '@qordia/testing';
-import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
+import { cleanup, renderHook, waitFor } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -176,25 +175,6 @@ describe('useTheme', () => {
     await waitFor(() => {
       expect(result.current?.mode).toBe('high-contrast');
     });
-  });
-
-  it('stops listening when it cannot read the look', async () => {
-    const report = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const refused = new Error('refused');
-    const get = vi.spyOn(theme, 'get').mockRejectedValueOnce(refused);
-    const { result } = renderHook(() => useTheme(), strict);
-    await waitFor(() => {
-      expect(report).toHaveBeenCalledWith('Qordia: a hook could not follow the runtime', refused);
-    });
-
-    await act(async () => {
-      desk.setSystemLook({ dark: true });
-      await expect(theme.get()).resolves.toMatchObject({ mode: 'dark' });
-    });
-
-    expect(result.current).toBeNull();
-    get.mockRestore();
-    report.mockRestore();
   });
 });
 

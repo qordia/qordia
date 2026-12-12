@@ -1,6 +1,8 @@
 import type { Listener } from '@finos/fdc3-standard';
 import type { Connection, StateScope } from '@qordia/protocol';
 
+import { follow } from './follow';
+
 export interface StateOptions {
   /**
    * Who shares the key: `app` by default. The others need the `state.shared` permission, and the
@@ -40,24 +42,16 @@ export function createState(connection: Connection): State {
     set: (key, value, { scope, sensitive } = {}) =>
       connection.invoke('set_state', { key, value, scope, sensitive }),
     delete: (key, { scope } = {}) => connection.invoke('delete_state', { key, scope }),
-    subscribe: async (key, handler, { scope = 'app' } = {}) => {
-      let changed = false as boolean;
-      const listener = await connection.watch((event) => {
-        if (event.type === 'state.changed' && event.key === key && event.scope === scope) {
-          changed = true;
-          handler(event.value ?? null);
-        }
-      });
-      try {
-        const value: unknown = await connection.invoke('get_state', { key, scope });
-        if (!changed) {
-          handler(value);
-        }
-      } catch (error) {
-        await listener.unsubscribe();
-        throw error;
-      }
-      return listener;
-    },
+    subscribe: (key, handler, { scope = 'app' } = {}) =>
+      follow<unknown>(
+        (heard) =>
+          connection.watch((event) => {
+            if (event.type === 'state.changed' && event.key === key && event.scope === scope) {
+              heard(event.value ?? null);
+            }
+          }),
+        () => connection.invoke('get_state', { key, scope }),
+        handler,
+      ),
   };
 }

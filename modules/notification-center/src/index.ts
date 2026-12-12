@@ -15,7 +15,7 @@ import {
   type ShownNotification,
   defineModule,
 } from '@qordia/module';
-import { adoptKit, failures, onScaleChange, serially } from '@qordia/ui-kit';
+import { adoptKit, failures, onScaleChange, serially, tokenVar } from '@qordia/ui-kit';
 
 import manifest from '../qordia-module.json';
 import { type History, type Press, card, createHistory } from './history';
@@ -27,12 +27,17 @@ const MARGIN = 12;
 /** The smallest window a module may ask for. */
 const LEAST = 32;
 
+const sm = tokenVar('space.sm');
+const md = tokenVar('space.md');
+
+/** The history's header keeps a background, as the history scrolls under it. */
 const STYLE = `
-main { display: flex; flex-direction: column; gap: 8px; }
-.q-history > header { position: sticky; top: 0; display: flex; align-items: center; gap: 8px;
-  padding: 0 12px 8px 0; background: var(--q-surface, Canvas); }
+main { display: flex; flex-direction: column; gap: ${sm}; }
+.q-history > header { position: sticky; top: 0; display: flex; align-items: center; gap: ${sm};
+  padding: 0 ${md} ${sm} 0; background: ${tokenVar('color.surface')}; }
 .q-history .q-heading { flex: 1; }
-.q-history ol { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0 12px 12px; list-style: none; }
+.q-history ol { display: flex; flex-direction: column; gap: ${sm}; margin: 0; padding: 0 ${md} ${md};
+  list-style: none; }
 `;
 
 /** Raises the intent of `action` on `notification`, with its context and metadata. */

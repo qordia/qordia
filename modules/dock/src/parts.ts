@@ -1,6 +1,8 @@
 import type { Channel, Icon } from '@finos/fdc3-standard';
 import type { WindowInfo } from '@qordia/module';
-import { button } from '@qordia/ui-kit';
+import { button, tokenVar } from '@qordia/ui-kit';
+
+const border = tokenVar('color.border');
 
 export const CSS = `
 main {
@@ -20,12 +22,12 @@ main.q-dock-side { flex-direction: column; }
 .q-dock-windows { flex: 1 0 auto; }
 .q-dock-group + .q-dock-group {
   padding-inline-start: 4px;
-  border-inline-start: 1px solid var(--q-border, GrayText);
+  border-inline-start: 1px solid ${border};
 }
 main.q-dock-side .q-dock-group + .q-dock-group {
   padding: 4px 0 0;
   border: 0;
-  border-top: 1px solid var(--q-border, GrayText);
+  border-top: 1px solid ${border};
 }
 .q-dock-window { display: flex; flex-direction: inherit; align-items: center; gap: 2px; }
 .q-dock-channels { gap: 2px; }
@@ -36,7 +38,7 @@ main.q-dock-side .q-dock-group + .q-dock-group {
   width: 36px;
   height: 36px;
   padding: 0;
-  font-weight: 600;
+  font-weight: ${tokenVar('font.weight.strong')};
 }
 .q-dock-tile img { width: 24px; height: 24px; }
 .q-dock-tile svg { width: 20px; height: 20px; }
@@ -46,21 +48,24 @@ main.q-dock-side .q-dock-session { flex-direction: column-reverse; }
 .q-dock-confirm {
   font-size: 10px;
   line-height: 1.1;
-  box-shadow: inset 0 0 0 1px var(--q-border, GrayText);
+  box-shadow: inset 0 0 0 1px ${border};
 }
 .q-dock-swatch {
   flex: none;
   width: 14px;
   height: 14px;
   padding: 0;
-  border: 2px solid var(--q-border, GrayText);
+  border: 2px solid ${border};
   box-sizing: border-box;
   border-radius: 50%;
-  background: var(--q-swatch, transparent);
+  background: var(--dock-swatch, transparent);
 }
 button.q-dock-swatch { cursor: pointer; }
 .q-dock-swatch[aria-pressed='true'] { outline: 2px solid currentColor; outline-offset: 1px; }
-.q-dock-swatch:focus-visible { outline: 2px solid var(--q-accent, Highlight); outline-offset: 1px; }
+.q-dock-swatch:focus-visible {
+  outline: 2px solid ${tokenVar('color.focus')};
+  outline-offset: 1px;
+}
 `;
 
 /** What the dock does when the user presses a window's parts. */
@@ -190,7 +195,7 @@ function swatch(channel: Channel | undefined, label: string, onClick?: () => voi
   const made = onClick === undefined ? picture(label) : labelled('q-dock-swatch', label, onClick);
   const color = channel?.displayMetadata?.color;
   if (color !== undefined) {
-    made.style.setProperty('--q-swatch', color);
+    made.style.setProperty('--dock-swatch', color);
   }
   return made;
 }

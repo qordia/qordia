@@ -7,17 +7,26 @@ import type {
   WindowInfo,
 } from '@qordia/module';
 
+import { tokenVar } from '@qordia/ui-kit';
+
 import { Channels } from './channels';
 import { type Cell, element, lines, section, table } from './dom';
 
+const strong = tokenVar('font.weight.strong');
+const xs = tokenVar('space.xs');
+
 export const CSS = `
-.q-inspector-section { padding: 0 16px 12px; }
-.q-inspector-section h2 { margin: 12px 0 4px; font-size: 1em; font-weight: 600; }
-.q-inspector-section table { width: 100%; border-collapse: collapse; font-size: 0.9em; }
+.q-inspector-section { padding: 0 ${tokenVar('space.lg')} ${tokenVar('space.md')}; }
+.q-inspector-section h2 { margin: ${tokenVar('space.md')} 0 ${xs}; font-size: 1em; font-weight: ${strong}; }
+.q-inspector-section table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: ${tokenVar('font.size.sm')};
+}
 .q-inspector-section th,
-.q-inspector-section td { padding: 2px 8px 2px 0; text-align: start; vertical-align: top; }
-.q-inspector-section th { font-weight: 600; opacity: 0.7; }
-.q-inspector-section pre { margin: 4px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.q-inspector-section td { padding: 2px ${tokenVar('space.sm')} 2px 0; text-align: start; vertical-align: top; }
+.q-inspector-section th { font-weight: ${strong}; color: ${tokenVar('color.textMuted')}; }
+.q-inspector-section pre { margin: ${xs} 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .q-inspector-lines > div { white-space: pre-line; }
 `;
 

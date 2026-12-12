@@ -395,7 +395,11 @@ importers:
         specifier: workspace:*
         version: link:../protocol
 
-  packages/ui-kit: {}
+  packages/ui-kit:
+    dependencies:
+      '@qordia/theme':
+        specifier: workspace:*
+        version: link:../theme
 
 packages:
 

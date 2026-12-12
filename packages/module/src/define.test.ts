@@ -1,5 +1,6 @@
+// @vitest-environment happy-dom
 import type { DesktopAgent } from '@finos/fdc3-standard';
-import { type ModuleInfo, QordiaError } from '@qordia/protocol';
+import { type ModuleInfo, QordiaError, type ThemeState } from '@qordia/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { defineModule, runModule } from './define';
@@ -9,7 +10,7 @@ const fdc3 = {} as DesktopAgent;
 
 /** The page of `module`, or of an app: its connection, and the user signing out. */
 function modulePage(module: ModuleInfo | null = audit) {
-  const page = fakePage({ current_module: module });
+  const page = fakePage({ current_module: module, get_theme: { backdrop: 'none' } });
   const signOut = (): void => {
     page.hear({ type: 'session.changed', state: 'signedOut' });
   };
@@ -80,5 +81,25 @@ describe('defineModule', () => {
     await vi.waitFor(() => {
       expect(failed).toHaveBeenCalledWith('Qordia: the module failed to start', denied);
     });
+  });
+
+  it("marks the page's root while the desk shows a backdrop behind module windows", async () => {
+    const page = modulePage();
+    vi.stubGlobal('fdc3', fdc3);
+    vi.stubGlobal('__QORDIA__', page.connection);
+    const root = document.documentElement;
+    const look = (backdrop: ThemeState['backdrop']): void => {
+      page.hear({ type: 'theme.changed', theme: { backdrop } as ThemeState });
+    };
+
+    defineModule({ activate: vi.fn() });
+    await vi.waitFor(() => {
+      expect(page.calls).toContainEqual(['get_theme', undefined]);
+    });
+    expect(root.hasAttribute('data-q-backdrop')).toBe(false);
+    look('mica');
+    expect(root.getAttribute('data-q-backdrop')).toBe('mica');
+    look('none');
+    expect(root.hasAttribute('data-q-backdrop')).toBe(false);
   });
 });

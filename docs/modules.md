@@ -362,9 +362,17 @@ it:
   to another monitor.
 - `failures(who)` answers how to log what `who` could not do: `failures('the dock')('hide')` is an
   error handler that logs "Qordia: the dock could not hide" and the error.
+- `tokenVar(token)` is the CSS value of one of the desk's
+  [theme tokens](platform.md#the-desks-look), with the kit's fallback: `tokenVar('color.border')`
+  is `var(--q-color-border, GrayText)`. `cssVar(token)` in `@qordia/theme` gives the property alone.
 
-Its colours, font and corners follow the system unless the page sets the `--q-*` CSS variables,
-such as `--q-accent`.
+Its colours, fonts, spacing and corners are the desk's theme's. On a page without the desk's theme,
+such as an app's with `theme.inject` off, they are the system's colours and the default theme's
+sizes. While the theme shows a backdrop behind module windows, such as Windows 11's Mica, a module
+page's root element has `data-q-backdrop`, naming it, and the kit leaves the page's background
+clear for it; otherwise the kit paints it. A module that paints its page's background does so only
+under `:root:not([data-q-backdrop])`; a part that the page scrolls under, such as a sticky header,
+keeps its own.
 
 ## Qordia's own modules
 
