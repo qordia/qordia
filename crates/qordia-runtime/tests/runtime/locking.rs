@@ -14,25 +14,40 @@ use crate::settings::{changed, get, set, toasts};
 use crate::support::{Answered, Desk, desk_with};
 use crate::theming::{manifest_with, pick, theme};
 
-/// The fixture desk, dark, with the module `acme.toasts`, whose `seconds` the desk sets to 9, its
-/// state in `store`, and what policy locks of `locked`: started, with its windows.
-fn desk(locked: &[&str], store: Arc<MemoryStore>) -> (Desk, Vec<(String, InstanceId)>) {
+/// What policy locks of `locked`.
+pub(crate) fn locks(locked: &[&str]) -> Locks {
+    Locks::new(locked.iter().map(|raw| Lock::parse(raw).unwrap()).collect())
+}
+
+/// The fixture desk, dark, with the module `acme.toasts`, whose `seconds` the desk sets to 9, then
+/// the modules `others`, its state in `store`, and what policy locks of `locked`: started, with
+/// its windows.
+pub(crate) fn desk_with_toasts(
+    locked: &[&str],
+    store: Arc<MemoryStore>,
+    others: &[Value],
+) -> (Desk, Vec<(String, InstanceId)>) {
     let manifest = manifest_with(&json!({ "mode": "dark" }));
     let mut toasts = listed_of(&toasts());
     toasts.entry.settings.insert("seconds".to_owned(), json!(9));
-    let mut registry = registry_from(&manifest, vec![toasts]);
-    let locks = locked.iter().map(|raw| Lock::parse(raw).unwrap());
-    registry.set_locks(Locks::new(locks.collect()));
+    let mut listed = vec![toasts];
+    listed.extend(others.iter().map(listed_of));
+    let mut registry = registry_from(&manifest, listed);
+    registry.set_locks(locks(locked));
     start(desk_with(manifest, registry, store, None))
 }
 
+fn desk(locked: &[&str], store: Arc<MemoryStore>) -> (Desk, Vec<(String, InstanceId)>) {
+    desk_with_toasts(locked, store, &[])
+}
+
 /// That the call was refused as one policy locks.
-fn refused_by_policy(answer: &Answered, setting: &str) {
+pub(crate) fn refused_by_policy(answer: &Answered, setting: &str) {
     let refusal = answer.refusal();
     assert_eq!(refusal.code, ErrorCode::PermissionDenied);
     assert_eq!(
         refusal.message,
-        format!("machine policy locks the setting `{setting}`, so it cannot be changed")
+        format!("machine policy locks `{setting}`, so it cannot be changed")
     );
     assert_eq!(refusal.details["lockedBy"], "policy");
 }

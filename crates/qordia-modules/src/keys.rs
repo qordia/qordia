@@ -84,8 +84,9 @@ fn give(
     }
 }
 
-/// The command other than `command` whose key overlaps `hotkey`, if any.
-pub(crate) fn key_holder<'a>(
+/// The command of `commands` other than `command` whose key overlaps `hotkey`, if any.
+#[must_use]
+pub fn key_holder<'a>(
     commands: &'a [Contributed<Command>],
     hotkey: &Hotkey,
     command: &str,

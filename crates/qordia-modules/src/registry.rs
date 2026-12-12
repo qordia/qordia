@@ -6,22 +6,25 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use qordia_core::{AppId, Limit};
 use qordia_manifest::{Hotkey, ModuleEntry, ModuleSource, Permission};
-use qordia_types::module_manifest_v1::{InterceptionPoint, NotificationAction, Setting};
+use qordia_types::module_manifest_v1::{InterceptionPoint, NotificationAction};
 use semver::Version;
 use serde_json::Value;
 use url::Url;
 
 use crate::chain::Stop;
 use crate::contributions::{Command, DockItem};
-use crate::desk::own_declaration;
-use crate::id::{DESK_ID, ModuleId};
+use crate::id::ModuleId;
 use crate::keys::{self, Clash};
-use crate::locks::{Locks, setting_id};
+use crate::locks::Locks;
 use crate::module::Module;
 use crate::resolve;
-use crate::settings::check_value;
 
+mod settings;
+mod shortcuts;
 mod team;
+
+pub use settings::{Declared, Source};
+pub use shortcuts::Shortcut;
 
 /// A module the desk lists, with its manifest loaded.
 #[derive(Clone, Debug)]
@@ -264,83 +267,6 @@ impl Registry {
             .iter()
             .find(|m| m.granted.contains(&permission));
         holder.map(|m| &m.module.id)
-    }
-
-    /// Every command, in the desk's order, with the key that runs it for a user whose own keys are
-    /// `user`, by command id: the user's, else as [`Self::commands`] has it. A command policy
-    /// locks keeps its key; then a user's key goes before the team's, the desk's and the commands'
-    /// own, and one that another command has already is left out.
-    #[must_use]
-    pub fn keyed(&self, user: &BTreeMap<String, Hotkey>) -> Vec<Contributed<Command>> {
-        let locked = self.commands.iter().filter(|c| self.is_locked(&c.item.id));
-        let locked = locked.filter_map(|c| Some((c.item.id.clone(), c.item.hotkey.clone()?)));
-        let locked: BTreeMap<String, Hotkey> = locked.collect();
-        let unlocked = user.iter().filter(|(command, _)| !self.is_locked(command));
-        let unlocked: BTreeMap<String, Hotkey> =
-            unlocked.map(|(c, k)| (c.clone(), k.clone())).collect();
-        let layers = [&locked, &unlocked, &self.team_keys];
-        keys::commands(&self.modules, &layers, &mut |_| {})
-    }
-
-    /// The value of a module's setting: the user's value when it is one the setting allows and
-    /// policy does not lock the setting, else the team's, else the desk's when it is allowed,
-    /// else the default. `None` when the module declares no such setting.
-    #[must_use]
-    pub fn setting(&self, module: &ModuleId, name: &str, user: Option<&Value>) -> Option<Value> {
-        let (loaded, setting) = self.declared(module, name)?;
-        let desk = loaded.entry.settings.get(name);
-        Some(self.layered(module.as_str(), name, setting, user, desk))
-    }
-
-    /// The value of the runtime's own setting `name`, such as [`THEME_MODE`](crate::THEME_MODE),
-    /// as [`Self::setting`] finds a module's, with `desk` the value the desk's manifest gives it.
-    #[must_use]
-    pub fn own_setting(&self, name: &str, user: Option<&Value>, desk: &Value) -> Option<Value> {
-        let setting = own_declaration(name)?;
-        Some(self.layered(DESK_ID, name, setting, user, Some(desk)))
-    }
-
-    fn layered(
-        &self,
-        module: &str,
-        name: &str,
-        setting: &Setting,
-        user: Option<&Value>,
-        desk: Option<&Value>,
-    ) -> Value {
-        let id = setting_id(module, name);
-        let allowed = |value: &&Value| check_value(setting, value).is_ok();
-        let value = user
-            .filter(|_| !self.is_locked(&id))
-            .filter(allowed)
-            .or_else(|| self.team.get(&id))
-            .or_else(|| desk.filter(allowed))
-            .unwrap_or(&setting.default);
-        value.clone()
-    }
-
-    /// Checks a value a user gives a module's setting.
-    ///
-    /// # Errors
-    ///
-    /// Why the setting does not allow it, for people.
-    pub fn check_setting(
-        &self,
-        module: &ModuleId,
-        name: &str,
-        value: &Value,
-    ) -> Result<(), String> {
-        let (_, setting) = self
-            .declared(module, name)
-            .ok_or_else(|| format!("module `{module}` has no setting `{name}`"))?;
-        check_value(setting, value)
-    }
-
-    /// The module, and its setting `name`, when it declares one.
-    fn declared(&self, module: &ModuleId, name: &str) -> Option<(&Loaded, &Setting)> {
-        let loaded = self.module(module)?;
-        let setting = loaded.module.contributes.settings.get(name)?;
-        Some((loaded, setting))
     }
 }
 

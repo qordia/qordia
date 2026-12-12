@@ -6,6 +6,7 @@ mod calls;
 mod choices;
 mod choosing;
 mod commanding;
+mod desk_settings;
 mod edges;
 mod fdc3;
 mod gauges;

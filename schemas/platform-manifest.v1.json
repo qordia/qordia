@@ -475,6 +475,10 @@
         {
           "description": "Modules only: keep a strip along an edge of the primary monitor for the module's window while it shows, which other windows maximise beside. Only on Windows.",
           "const": "screen.reserve"
+        },
+        {
+          "description": "See every setting of the desk and the key of each command, and give the user's own values and keys or take them back, as a settings page does. What machine policy locks stays as it is.",
+          "const": "settings.manage"
         }
       ]
     },

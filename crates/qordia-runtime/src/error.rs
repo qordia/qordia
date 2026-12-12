@@ -119,9 +119,21 @@ pub enum RuntimeError {
     /// The desk's theme does not resolve, which its checks as the desk starts rule out.
     #[error("the desk's theme does not resolve: {0}")]
     Theme(String),
-    /// Machine policy locks the setting with this id, so the user may not change it.
-    #[error("machine policy locks the setting `{0}`, so it cannot be changed")]
+    /// Machine policy locks the setting, or the key of the command, with this id, so the user
+    /// may not change it.
+    #[error("machine policy locks `{0}`, so it cannot be changed")]
     Locked(String),
+    /// The desk has no setting with this id.
+    #[error("the desk has no setting `{0}`")]
+    UnknownSetting(String),
+    /// Another command has a key that overlaps the one a user gives a command.
+    #[error("`{key}` is already the key of `{holder}`: give that command another key first")]
+    KeyTaken {
+        /// The key.
+        key: String,
+        /// The command that has it.
+        holder: String,
+    },
 }
 
 impl Classify for RuntimeError {
@@ -132,8 +144,9 @@ impl Classify for RuntimeError {
             | Self::NoWorkspace(_)
             | Self::NoCommand(_)
             | Self::NoSetting { .. }
+            | Self::UnknownSetting(_)
             | Self::NoInterceptor { .. } => ErrorCode::NotFound,
-            Self::Unsettled => ErrorCode::Conflict,
+            Self::Unsettled | Self::KeyTaken { .. } => ErrorCode::Conflict,
             Self::Auth(error) => error.code(),
             Self::Core(error) => error.code(),
             Self::Store(error) => error.code(),
@@ -156,8 +169,12 @@ impl Classify for RuntimeError {
 
     fn details(&self) -> serde_json::Map<String, serde_json::Value> {
         let mut details = serde_json::Map::new();
-        if matches!(self, Self::Locked(_)) {
-            details.insert("lockedBy".to_owned(), "policy".into());
+        match self {
+            Self::Locked(_) => drop(details.insert("lockedBy".to_owned(), "policy".into())),
+            Self::KeyTaken { holder, .. } => {
+                drop(details.insert("command".to_owned(), holder.as_str().into()));
+            }
+            _ => {}
         }
         details
     }

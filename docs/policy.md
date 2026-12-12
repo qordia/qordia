@@ -172,8 +172,9 @@ leaves the desk with Qordia's default.
 
 `LockedSettings` names the settings users may not change. A setting's id is its module's id, a `.`
 and its name as the module's `qordia-module.json` declares it, such as `qordia.dock.position`. A
-command's id, such as `qordia.launcher.show`, locks its key. A prefix such as `qordia.dock.*`
-locks every setting and command whose id starts with `qordia.dock.`. The desk's own settings are
+command's id, such as `qordia.launcher.show`, locks its key; a setting and a command with the same
+id are locked together. A prefix such as `qordia.dock.*` locks every setting and command whose id
+starts with `qordia.dock.`. The desk's own settings are
 under `qordia.desk`: `qordia.desk.themeMode` is the user's light or dark mode.
 
 A locked setting has the value its [team's defaults](manifest.md#team-defaults) give, else the

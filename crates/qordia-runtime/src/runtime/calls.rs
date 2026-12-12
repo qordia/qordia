@@ -142,6 +142,10 @@ impl Runtime {
             }
             // The other session calls are for the sign-in page only.
             Command::GetSession | Command::SignOut => self.run_session(command),
+            Command::ListSettings
+            | Command::SetAnySetting
+            | Command::ListShortcuts
+            | Command::SetShortcut => self.run_desk_settings(command, all).map(Next::Answer),
             command => self.run_as(me, who, command, args, all),
         }
     }

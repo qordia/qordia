@@ -16,9 +16,15 @@ pub const THEME_MODE: &str = "themeMode";
 /// `theme.mode`.
 static OWN: LazyLock<BTreeMap<&str, Setting>> = LazyLock::new(declare);
 
-/// The declaration of the runtime's own setting `name`.
-pub(crate) fn own_declaration(name: &str) -> Option<&'static Setting> {
-    OWN.get(name)
+/// The runtime's own setting `name`, and its declaration.
+pub(crate) fn own_declaration(name: &str) -> Option<(&'static str, &'static Setting)> {
+    OWN.get_key_value(name)
+        .map(|(name, setting)| (*name, setting))
+}
+
+/// Each of the runtime's own settings, by name, and its declaration.
+pub(crate) fn own_declarations() -> impl Iterator<Item = (&'static str, &'static Setting)> {
+    OWN.iter().map(|(name, setting)| (*name, setting))
 }
 
 fn declare() -> BTreeMap<&'static str, Setting> {
@@ -43,7 +49,7 @@ mod tests {
 
     #[test]
     fn the_desk_declares_its_mode_as_a_module_would() {
-        let mode = own_declaration(THEME_MODE).unwrap();
+        let (_, mode) = own_declaration(THEME_MODE).unwrap();
         assert_eq!(check_value(mode, &mode.default), Ok(()));
         assert!(check_value(mode, &Value::from("dark")).is_ok());
         assert!(check_value(mode, &Value::from("high-contrast")).is_err());

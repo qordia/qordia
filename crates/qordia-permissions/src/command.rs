@@ -69,6 +69,14 @@ pub enum Command {
     GetSetting,
     /// Give one of the calling module's settings the user's value, or take it back.
     SetSetting,
+    /// List every setting of the desk, with its value for the user and where it comes from.
+    ListSettings,
+    /// Give any setting of the desk the user's value, or take it back.
+    SetAnySetting,
+    /// List every command of the desk, with the key that runs it for the user.
+    ListShortcuts,
+    /// Give a command the user's key, or take it back.
+    SetShortcut,
     /// Read the desk's look: its theme, resolved for the mode it shows.
     GetTheme,
     /// Pick the user's mode: light, dark, or following the system.
@@ -111,7 +119,7 @@ pub enum Command {
 
 impl Command {
     /// Every command.
-    pub const ALL: [Self; 50] = [
+    pub const ALL: [Self; 54] = [
         Self::ListApps,
         Self::LaunchApp,
         Self::Fdc3Connect,
@@ -143,6 +151,10 @@ impl Command {
         Self::ListDockItems,
         Self::GetSetting,
         Self::SetSetting,
+        Self::ListSettings,
+        Self::SetAnySetting,
+        Self::ListShortcuts,
+        Self::SetShortcut,
         Self::GetTheme,
         Self::SetThemeMode,
         Self::WatchEvents,
@@ -199,6 +211,10 @@ impl Command {
             Self::ReserveEdge => "reserve_edge",
             Self::GetSetting => "get_setting",
             Self::SetSetting => "set_setting",
+            Self::ListSettings => "list_settings",
+            Self::SetAnySetting => "set_any_setting",
+            Self::ListShortcuts => "list_shortcuts",
+            Self::SetShortcut => "set_shortcut",
             Self::GetTheme => "get_theme",
             Self::SetThemeMode => "set_theme_mode",
             Self::WatchEvents => "watch_events",
@@ -267,6 +283,9 @@ impl Command {
             }
             Self::InspectDesk => Grant::Listed(Permission::DeskInspect),
             Self::ReserveEdge => Grant::Listed(Permission::ScreenReserve),
+            Self::ListSettings | Self::SetAnySetting | Self::ListShortcuts | Self::SetShortcut => {
+                Grant::Listed(Permission::SettingsManage)
+            }
             Self::SignIn | Self::CancelSignIn => Grant::BuiltIn,
             Self::CurrentWindow
             | Self::DeleteState

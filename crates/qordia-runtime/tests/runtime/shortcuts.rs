@@ -5,7 +5,6 @@ use std::sync::Arc;
 
 use qordia_core::Timestamp;
 use qordia_manifest::TeamDefaults;
-use qordia_modules::{Lock, Locks};
 use qordia_permissions::Command;
 use qordia_workspace::{Documents, SettingKey, UserKey};
 use serde_json::json;
@@ -14,6 +13,7 @@ use crate::choosing::{by_app, heard_by, registry_of, start, window};
 use crate::commands::{audit, handle, told};
 use crate::hotkeys::{hotkey, launcher};
 use crate::loading::fixture_manifest;
+use crate::locking::locks;
 use crate::roaming::with;
 use crate::signing::{open_asked, sign_in, sign_out, signed_in_on};
 use crate::support::{Desk, ISSUER, desk_with, manifest_with_sign_in};
@@ -45,8 +45,7 @@ fn desk(team: &[(&str, &str)], locked: &[&str]) -> Desk {
         ..TeamDefaults::default()
     };
     assert_eq!(modules.set_team(&team), []);
-    let locks = locked.iter().map(|raw| Lock::parse(raw).unwrap());
-    modules.set_locks(Locks::new(locks.collect()));
+    modules.set_locks(locks(locked));
     desk_with(manifest, modules, Arc::default(), None)
 }
 

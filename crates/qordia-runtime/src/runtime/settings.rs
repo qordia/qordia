@@ -1,129 +1,211 @@
-//! The settings modules declare: the value each has for the user, the user's own values, and
-//! telling a module's page when one changes.
+//! The settings of the desk, its own and its modules': the value each has for the user, the
+//! user's own values, and telling pages when one changes.
 
-use qordia_core::lock;
-use qordia_modules::{Loaded, setting_id};
-use qordia_permissions::Command;
+use qordia_core::{AppId, AppKey, CoreError, lock};
+use qordia_modules::{DESK_ID, Declared, Loaded, Source, THEME_MODE};
+use qordia_permissions::{Command, check_command};
+use qordia_types::desk_setting_changed_v1::{DeskSettingChanged, DeskSettingChangedType};
 use qordia_types::setting_changed_v1::{SettingChanged, SettingChangedType};
-use qordia_workspace::{Owner, SettingKey, SettingOf};
+use qordia_workspace::{Owner, SettingKey, SettingOf, UserKey};
 use serde::Deserialize;
 use serde_json::Value;
 
 use super::Runtime;
 use super::answers::Answer;
 use super::calls::read;
-use super::theming;
 use crate::error::RuntimeError;
 use crate::events::Event;
 
+/// A call naming a setting, with the user's new value of it.
+#[derive(Deserialize)]
+pub(super) struct SettingCall {
+    pub(super) setting: String,
+    /// None takes the user's value back.
+    pub(super) value: Option<Value>,
+}
+
 impl Runtime {
-    /// `get_setting` and `set_setting`, from a page of `loaded`, with `args`. A `value` of null
-    /// takes the user's value back, so the desk's applies again. Setting the value the user has
-    /// changes nothing, so nothing syncs and no page hears of it. Policy may lock a setting, and
-    /// then the user may not set it at all.
+    /// `get_setting` and `set_setting`, from a page of `loaded`, with `args`, as
+    /// [`Self::set_user_setting`] sets one.
     pub(super) fn run_settings(
         &self,
         loaded: &Loaded,
         call: Command,
         args: &Value,
     ) -> Result<Answer, RuntimeError> {
-        #[derive(Deserialize)]
-        struct SettingCall {
-            setting: String,
-            /// The user's new value; none takes theirs back.
-            value: Option<Value>,
-        }
-        let SettingCall {
-            setting: name,
-            value,
-        } = read(args)?;
-        let at = self.setting_key(loaded, &name)?;
+        let SettingCall { setting, value } = read(args)?;
         let id = &loaded.module.id;
-        let user = self.documents.setting(&at)?;
+        let Some(declared) = self.modules.declared(id, &setting) else {
+            let module = id.clone();
+            return Err(RuntimeError::NoSetting { module, setting });
+        };
         match call {
             Command::GetSetting => {
-                let value = self.modules.setting(id, &name, user.as_ref());
-                Ok(Answer::Value(value))
+                let user = self
+                    .documents
+                    .setting(&self.key_of(&declared, self.user()?)?)?;
+                let (value, _) = self.value_of(&declared, user.as_ref());
+                Ok(Answer::Value(Some(value)))
             }
             Command::SetSetting => {
-                let setting = setting_id(id.as_str(), &name);
-                if self.modules.is_locked(&setting) {
-                    return Err(RuntimeError::Locked(setting));
-                }
-                if let Some(value) = &value {
-                    let checked = self.modules.check_setting(id, &name, value);
-                    checked.map_err(RuntimeError::BadCall)?;
-                }
-                if user == value {
-                    return Ok(Answer::Passed);
-                }
-                let now = self.ports.clock.now();
-                self.documents.set_setting(&at, value, now)?;
-                self.setting_changed(&at);
+                self.set_user_setting(&declared, value)?;
                 Ok(Answer::Passed)
             }
             other => Err(RuntimeError::NotAnApp(other)),
         }
     }
 
-    /// Tells the pages of the module whose setting `at` is what its value has become, when it is
-    /// the signed-in user's, kept where the module's setting is now, and policy does not lock it,
-    /// as then the user's value is not used.
+    /// Gives `declared` the signed-in user's `value`, or with `None` takes theirs back, so that
+    /// the team's or the desk's applies again. Setting the value the user has changes nothing, so
+    /// nothing syncs and no page hears of it. Policy may lock a setting, and then the user may not
+    /// set it at all.
+    pub(super) fn set_user_setting(
+        &self,
+        declared: &Declared<'_>,
+        value: Option<Value>,
+    ) -> Result<(), RuntimeError> {
+        let id = declared.id();
+        if self.modules.is_locked(&id) {
+            return Err(RuntimeError::Locked(id));
+        }
+        if let Some(value) = &value {
+            declared.check(value).map_err(RuntimeError::BadCall)?;
+        }
+        let at = self.key_of(declared, self.user()?)?;
+        if self.keep_users(&at, value)? {
+            self.setting_changed(&at);
+        }
+        Ok(())
+    }
+
+    /// Keeps `value` at `at` as the user's, or with `None` takes theirs back. Whether that changes
+    /// it: keeping the value it has changes nothing, so nothing syncs.
+    pub(super) fn keep_users(
+        &self,
+        at: &SettingKey,
+        value: Option<Value>,
+    ) -> Result<bool, RuntimeError> {
+        if self.documents.setting(at)? == value {
+            return Ok(false);
+        }
+        self.documents
+            .set_setting(at, value, self.ports.clock.now())?;
+        Ok(true)
+    }
+
+    /// The value of `declared` for a user whose own is `user`, and where it comes from.
+    pub(super) fn value_of(
+        &self,
+        declared: &Declared<'_>,
+        user: Option<&Value>,
+    ) -> (Value, Source) {
+        let own_desk = declared
+            .module
+            .is_none()
+            .then(|| self.own_desk(declared.name));
+        self.modules
+            .valued(declared, user, own_desk.flatten().as_ref())
+    }
+
+    /// Tells pages what the value of the setting at `at` has become, when it is the signed-in
+    /// user's, kept where the setting is now, and policy does not lock it, as then the user's
+    /// value is not used: the pages with `settings.manage`, and the pages of its module, or for
+    /// the desk's mode, every page.
     pub(super) fn setting_changed(&self, at: &SettingKey) {
-        if !self
-            .user()
-            .is_ok_and(|user| *at.owner() == Owner::User(user))
-        {
+        let Ok(user) = self.user() else { return };
+        if *at.owner() != Owner::User(user.clone()) {
             return;
         }
         let SettingOf::Module { module, name } = at.of() else {
             return;
         };
-        if theming::is_theme_mode(at) {
-            return self.theme_changed();
-        }
-        let mut modules = self.modules.modules().iter();
-        let Some(loaded) = modules.find(|l| l.module.id.key().as_str() == module) else {
+        let Some(declared) = self.declared_at(module, name) else {
             return;
         };
         // A copy kept elsewhere, from when the setting had another scope, is not the user's value.
-        if self.setting_key(loaded, name).ok().as_ref() != Some(at) {
-            return;
-        }
-        if self
-            .modules
-            .is_locked(&setting_id(loaded.module.id.as_str(), name))
+        if self.key_of(&declared, user.clone()).ok().as_ref() != Some(at)
+            || self.modules.is_locked(&declared.id())
         {
             return;
         }
-        let audience = self.module_instances(|l| l.module.id == loaded.module.id);
+        self.tell_managers(&declared, &user);
+        match declared.module {
+            Some(loaded) => self.tell_module(loaded, &declared, at),
+            None if declared.name == THEME_MODE => self.theme_changed(),
+            None => {}
+        }
+    }
+
+    /// Tells the pages with `settings.manage` the value of `declared` for `user` now.
+    fn tell_managers(&self, declared: &Declared<'_>, user: &UserKey) {
+        let audience = self.audience(|who| check_command(who, Command::ListSettings).is_ok());
+        if audience.is_empty() {
+            return;
+        }
         // Each event reads the value in its turn, so the last one has the value that stays.
+        let _turn = lock(&self.telling);
+        let setting = match self.setting_info(declared, user) {
+            Ok(setting) => setting,
+            Err(error) => return tracing::warn!(%error, "cannot read a setting that changed"),
+        };
+        let event = Event::DeskSettingChanged(Box::new(DeskSettingChanged {
+            type_: DeskSettingChangedType::DeskSettingChanged,
+            setting,
+        }));
+        self.announce(&event, &audience);
+    }
+
+    /// Tells the pages of `loaded` the value of its setting `declared`, whose user's value is at
+    /// `at`.
+    fn tell_module(&self, loaded: &Loaded, declared: &Declared<'_>, at: &SettingKey) {
+        let audience = self.module_instances(|l| l.module.id == loaded.module.id);
         let _turn = lock(&self.telling);
         let user = match self.documents.setting(at) {
             Ok(user) => user,
             Err(error) => return tracing::warn!(%error, "cannot read a setting that changed"),
         };
-        let Some(value) = self.modules.setting(&loaded.module.id, name, user.as_ref()) else {
-            return;
-        };
+        let (value, _) = self.value_of(declared, user.as_ref());
         let event = SettingChanged {
             type_: SettingChangedType::SettingChanged,
-            setting: name.to_owned(),
+            setting: declared.name.to_owned(),
             value,
         };
         self.announce(&Event::SettingChanged(event), &audience);
     }
 
-    /// Where the signed-in user's value of the setting `name` of `loaded` is, which the module
-    /// must declare.
-    fn setting_key(&self, loaded: &Loaded, name: &str) -> Result<SettingKey, RuntimeError> {
-        let id = &loaded.module.id;
-        let Some(setting) = loaded.module.contributes.settings.get(name) else {
-            let (module, setting) = (id.clone(), name.to_owned());
-            return Err(RuntimeError::NoSetting { module, setting });
-        };
-        let desk = self.manifest.platform().id.clone();
-        let scope = setting.scope.unwrap_or_default();
-        Ok(SettingKey::new(desk, self.user()?, id.key(), name, scope)?)
+    /// The setting `name` of the module whose key is `module`, or of the desk's own.
+    fn declared_at(&self, module: &str, name: &str) -> Option<Declared<'_>> {
+        if own_key().is_ok_and(|key| key.as_str() == module) {
+            return self.modules.own(name);
+        }
+        let mut modules = self.modules.modules().iter();
+        let loaded = modules.find(|l| l.module.id.key().as_str() == module)?;
+        self.modules.declared(&loaded.module.id, name)
     }
+
+    /// Where `user`'s value of `declared` is kept.
+    pub(super) fn key_of(
+        &self,
+        declared: &Declared<'_>,
+        user: UserKey,
+    ) -> Result<SettingKey, RuntimeError> {
+        let desk = self.manifest.platform().id.clone();
+        let module = match declared.module {
+            Some(loaded) => loaded.module.id.key().clone(),
+            None => own_key()?,
+        };
+        let scope = declared.setting.scope.unwrap_or_default();
+        Ok(SettingKey::new(desk, user, &module, declared.name, scope)?)
+    }
+
+    /// The desk's value of its own setting `name`, if its manifest gives one where it keeps it.
+    fn own_desk(&self, name: &str) -> Option<Value> {
+        let mode = self.manifest.theme().mode.filter(|_| name == THEME_MODE);
+        mode.map(|mode| Value::from(mode.to_string()))
+    }
+}
+
+/// The key the runtime's own settings are kept under.
+fn own_key() -> Result<AppKey, CoreError> {
+    AppKey::of(&AppId::parse(DESK_ID)?)
 }

@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 use url::Url;
 
 mod interceptors;
+mod listing;
 mod team;
 
 fn runtime() -> Version {
@@ -50,6 +51,18 @@ fn ids(registry: &Registry) -> Vec<&str> {
         .iter()
         .map(|m| m.module.id.as_str())
         .collect()
+}
+
+/// The value of the setting `name` of `module`, as the registry finds it for a user whose own is
+/// `user`.
+fn value(
+    registry: &Registry,
+    module: &ModuleId,
+    name: &str,
+    user: Option<&Value>,
+) -> Option<Value> {
+    let declared = registry.declared(module, name)?;
+    Some(registry.valued(&declared, user, None).0)
 }
 
 fn id(raw: &str) -> ModuleId {
@@ -279,44 +292,34 @@ fn settings_come_from_the_user_then_the_desk_then_the_default() {
     let not_allowed = "setting `position`: the value is not one of those the setting allows";
     assert!(problems[1].contains(not_allowed));
     let toasts = id("acme.toasts");
-    assert_eq!(registry.setting(&toasts, "seconds", None), Some(json!(8)));
+    assert_eq!(value(&registry, &toasts, "seconds", None), Some(json!(8)));
     assert_eq!(
-        registry.setting(&toasts, "seconds", Some(&json!(3))),
+        value(&registry, &toasts, "seconds", Some(&json!(3))),
         Some(json!(3))
     );
     assert_eq!(
-        registry.setting(&toasts, "seconds", Some(&json!(0))),
+        value(&registry, &toasts, "seconds", Some(&json!(0))),
         Some(json!(8))
     );
     assert_eq!(
-        registry.setting(&toasts, "position", None),
+        value(&registry, &toasts, "position", None),
         Some(json!("top"))
     );
-    assert_eq!(registry.setting(&toasts, "colour", None), None);
+    assert_eq!(value(&registry, &toasts, "colour", None), None);
     registry.set_locks(Locks::new(vec![
         Lock::parse("acme.toasts.seconds").unwrap(),
     ]));
     assert!(registry.is_locked("acme.toasts.seconds"));
-    let locked = registry.setting(&toasts, "seconds", Some(&json!(3)));
+    let locked = value(&registry, &toasts, "seconds", Some(&json!(3)));
     assert_eq!(
         locked,
         Some(json!(8)),
         "the desk's value, as policy locks it"
     );
-    assert_eq!(
-        registry.check_setting(&toasts, "seconds", &json!(2)),
-        Ok(())
-    );
-    assert!(
-        registry
-            .check_setting(&toasts, "seconds", &json!("2"))
-            .is_err()
-    );
-    let unknown = registry.check_setting(&id("acme.none"), "seconds", &json!(2));
-    assert_eq!(
-        unknown,
-        Err("module `acme.none` has no setting `seconds`".to_owned())
-    );
+    let seconds = registry.declared(&toasts, "seconds").unwrap();
+    assert_eq!(seconds.check(&json!(2)), Ok(()));
+    assert!(seconds.check(&json!("2")).is_err());
+    assert_eq!(registry.declared(&id("acme.none"), "seconds"), None);
 }
 
 #[test]

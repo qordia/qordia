@@ -54,7 +54,7 @@ impl Runtime {
     }
 
     /// The keys `user` gave commands, by command id. A key that cannot be read is passed over.
-    fn users_keys(&self, user: &UserKey) -> BTreeMap<String, Hotkey> {
+    pub(super) fn users_keys(&self, user: &UserKey) -> BTreeMap<String, Hotkey> {
         let desk = self.manifest.platform().id.clone();
         let commands = self.modules.commands().iter().map(|c| c.item.id.as_str());
         let given = commands.filter_map(|command| {

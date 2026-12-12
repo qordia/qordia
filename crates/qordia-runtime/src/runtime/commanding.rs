@@ -152,7 +152,7 @@ impl Runtime {
 }
 
 /// What pages are told of `command`.
-fn info(command: &Contributed<qordia_modules::Command>) -> CommandInfo {
+pub(super) fn info(command: &Contributed<qordia_modules::Command>) -> CommandInfo {
     let Contributed { module, item } = command;
     CommandInfo {
         id: item.id.clone(),

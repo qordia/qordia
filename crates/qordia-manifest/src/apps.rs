@@ -160,7 +160,8 @@ pub const fn for_modules_only(permission: Permission) -> bool {
         | Permission::StateShared
         | Permission::WorkspacesManage
         | Permission::AuthSignOut
-        | Permission::ChannelsManage => false,
+        | Permission::ChannelsManage
+        | Permission::SettingsManage => false,
     }
 }
 

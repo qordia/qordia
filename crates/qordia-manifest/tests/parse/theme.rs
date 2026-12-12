@@ -9,7 +9,7 @@ use crate::support::{issues, local, manifest};
 fn a_desk_without_a_theme_has_the_default_following_the_system() {
     let parsed = parse(manifest("", "", "").as_bytes(), &local()).unwrap();
     assert_eq!(parsed.theme(), &DeskTheme::default());
-    assert_eq!(parsed.theme().mode, ModeChoice::System);
+    assert_eq!(parsed.theme().mode, None);
 }
 
 #[test]
@@ -28,7 +28,7 @@ fn a_theme_comes_from_a_package_a_folder_or_a_pinned_tgz() {
     ));
     let name = "@acme/qordia-theme".to_owned();
     assert_eq!(package.source, Some(ModuleSource::Package(name)));
-    assert_eq!(package.mode, ModeChoice::Dark);
+    assert_eq!(package.mode, Some(ModeChoice::Dark));
     let accent = &package.overrides["color"]["accent"]["$value"];
     assert_eq!(accent["colorSpace"], "srgb");
     let folder = theme(r#"{"source": "./themes/acme"}"#);

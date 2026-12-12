@@ -14,8 +14,9 @@ pub struct DeskTheme {
     /// Where the theme package comes from, a package, a folder of this computer or a pinned
     /// `.tgz`; none for Qordia's default theme.
     pub source: Option<ModuleSource>,
-    /// The mode the desk shows unless the user picks another.
-    pub mode: ModeChoice,
+    /// The mode the desk shows unless the team or the user picks another; none leaves it to the
+    /// default, `system`.
+    pub mode: Option<ModeChoice>,
     /// Tokens over the theme's, in every mode: a token document of the design tokens format, which
     /// the runtime reads with the theme.
     pub overrides: Map<String, Value>,
@@ -42,7 +43,7 @@ pub(crate) fn theme(
     };
     DeskTheme {
         source,
-        mode: record.mode.unwrap_or_default(),
+        mode: record.mode,
         overrides: record.overrides.clone(),
     }
 }

@@ -95,6 +95,9 @@ Qordia adds four fields:
   - `workspaces.manage`: save, restore, list and delete the user's workspaces.
   - `auth.signOut`: sign the user out of the desk.
   - `channels.manage`: put the window of any app on a user channel, or take it off.
+  - `settings.manage`: see every setting of the desk and the key of each command, and give the
+    user's own values and keys or take them back, as a settings page does. What machine policy
+    locks stays as it is.
 - `auth.scopes`: the OAuth scopes the app may get access tokens for. `openid`, `profile` and `email`
   also let it know the user's id, name and email address.
 - `theme.inject`: `vars`, the default, gives the app's own pages every token of the desk's

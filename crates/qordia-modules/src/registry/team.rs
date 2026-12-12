@@ -3,12 +3,9 @@
 use std::collections::BTreeMap;
 
 use qordia_manifest::{Hotkey, Issue, TeamDefaults, key_path};
-use qordia_types::module_manifest_v1::Setting;
 use serde_json::Value;
 
 use super::Registry;
-use crate::desk::own_declaration;
-use crate::id::DESK_ID;
 use crate::keys::{self, Clash};
 use crate::settings::check_value;
 
@@ -42,26 +39,13 @@ impl Registry {
     /// Checks the team's `value` for the setting `id`.
     fn team_value(&self, id: &str, value: &Value) -> Result<(), Issue> {
         let at = key_path("settings", id);
-        let Some(setting) = self.declaration(id) else {
+        let Some(declared) = self.declaration(id) else {
             let problem = "no module of the desk declares the setting";
             let fix = "use the id of a setting, the module's id, a `.` and its name, such as `qordia.dock.position`";
             return Err(Issue::new(at, problem, fix));
         };
-        check_value(setting, value)
+        check_value(declared.setting, value)
             .map_err(|problem| Issue::new(at, problem, "give a value the setting allows"))
-    }
-
-    /// The declaration of the setting `id`: a module's, or the runtime's own.
-    fn declaration(&self, id: &str) -> Option<&Setting> {
-        let name = |module: &str| id.strip_prefix(module)?.strip_prefix('.');
-        if let Some(name) = name(DESK_ID) {
-            return own_declaration(name);
-        }
-        let mut modules = self.modules.iter();
-        modules.find_map(|loaded| {
-            let settings = &loaded.module.contributes.settings;
-            settings.get(name(loaded.module.id.as_str())?)
-        })
     }
 }
 

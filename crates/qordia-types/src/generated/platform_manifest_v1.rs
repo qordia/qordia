@@ -587,6 +587,9 @@ pub enum Permission {
     ///Modules only: keep a strip along an edge of the primary monitor for the module's window while it shows, which other windows maximise beside. Only on Windows.
     #[serde(rename = "screen.reserve")]
     ScreenReserve,
+    ///See every setting of the desk and the key of each command, and give the user's own values and keys or take them back, as a settings page does. What machine policy locks stays as it is.
+    #[serde(rename = "settings.manage")]
+    SettingsManage,
 }
 impl ::std::fmt::Display for Permission {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -602,6 +605,7 @@ impl ::std::fmt::Display for Permission {
             Self::BroadcastsIntercept => f.write_str("broadcasts.intercept"),
             Self::DeskInspect => f.write_str("desk.inspect"),
             Self::ScreenReserve => f.write_str("screen.reserve"),
+            Self::SettingsManage => f.write_str("settings.manage"),
         }
     }
 }
@@ -620,6 +624,7 @@ impl ::std::str::FromStr for Permission {
             "broadcasts.intercept" => Ok(Self::BroadcastsIntercept),
             "desk.inspect" => Ok(Self::DeskInspect),
             "screen.reserve" => Ok(Self::ScreenReserve),
+            "settings.manage" => Ok(Self::SettingsManage),
             _ => Err("invalid value".into()),
         }
     }

@@ -5,6 +5,7 @@ use qordia_manifest::Hotkey;
 use qordia_types::choice_cancelled_v1::ChoiceCancelled;
 use qordia_types::choice_requested_v1::ChoiceRequested;
 use qordia_types::command_run_v1::CommandRun;
+use qordia_types::desk_setting_changed_v1::DeskSettingChanged;
 use qordia_types::interception_requested_v1::InterceptionRequested;
 use qordia_types::monitors_changed_v1::MonitorsChanged;
 use qordia_types::notification_created_v1::NotificationCreated;
@@ -44,6 +45,8 @@ pub enum Event {
     MonitorsChanged(MonitorsChanged),
     /// The desk's look changed.
     ThemeChanged(Box<ThemeChanged>),
+    /// A setting of the desk has a new value for the user.
+    DeskSettingChanged(Box<DeskSettingChanged>),
 }
 
 impl Event {
@@ -63,6 +66,7 @@ impl Event {
             Self::InterceptionRequested(event) => event.type_.to_string(),
             Self::MonitorsChanged(event) => event.type_.to_string(),
             Self::ThemeChanged(event) => event.type_.to_string(),
+            Self::DeskSettingChanged(event) => event.type_.to_string(),
         }
     }
 }

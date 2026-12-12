@@ -28,10 +28,11 @@ pub use contributions::{Command, Contributions, DockItem, image_type};
 pub use desk::THEME_MODE;
 pub use id::{DESK_ID, ModuleId};
 pub use interception::{Interception, Question, TimedOut};
+pub use keys::key_holder;
 pub use locks::{Lock, Locks, setting_id};
 pub use module::{MANIFEST_FILE, Module, Window, parse};
 pub use qordia_types::module_manifest_v1::{
     InterceptionPoint, Interceptor, NotificationAction, Setting,
 };
-pub use registry::{Contributed, Listed, Loaded, Problem, Registry};
+pub use registry::{Contributed, Declared, Listed, Loaded, Problem, Registry, Shortcut, Source};
 pub use resolve::{admits, engine_problem};

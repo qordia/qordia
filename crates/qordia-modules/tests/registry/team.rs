@@ -7,7 +7,7 @@ use qordia_manifest::{Hotkey, TeamDefaults};
 use qordia_modules::{Command, Contributed, Lock, Locks, THEME_MODE};
 use serde_json::json;
 
-use super::{build, commands, desk_keys, id, listed, toasts};
+use super::{build, commands, desk_keys, id, listed, toasts, value};
 
 /// The key of each of `commands`, in their order.
 fn keys_of(commands: &[Contributed<Command>]) -> Vec<Option<String>> {
@@ -47,22 +47,24 @@ fn the_teams_values_come_between_the_users_and_the_desks() {
     ];
     assert_eq!(paths, left_out);
     let toasts = id("acme.toasts");
-    let seconds = |user| registry.setting(&toasts, "seconds", user);
+    let seconds = |user| value(&registry, &toasts, "seconds", user);
     assert_eq!(seconds(None), Some(json!(6)), "the team's over the desk's");
     assert_eq!(
         seconds(Some(&json!(3))),
         Some(json!(3)),
         "the user's over it"
     );
-    let position = registry.setting(&toasts, "position", None);
+    let position = value(&registry, &toasts, "position", None);
     assert_eq!(
         position,
         Some(json!("top")),
         "a value it does not allow is left out"
     );
 
+    let theme_mode = registry.own(THEME_MODE).unwrap();
+    let light = json!("light");
     let mode =
-        |user: Option<&serde_json::Value>| registry.own_setting(THEME_MODE, user, &json!("light"));
+        |user: Option<&serde_json::Value>| Some(registry.valued(&theme_mode, user, Some(&light)).0);
     assert_eq!(
         mode(None),
         Some(json!("dark")),
@@ -78,7 +80,7 @@ fn the_teams_values_come_between_the_users_and_the_desks() {
     registry.set_locks(Locks::new(vec![
         Lock::parse("acme.toasts.seconds").unwrap(),
     ]));
-    let locked = registry.setting(&toasts, "seconds", Some(&json!(3)));
+    let locked = value(&registry, &toasts, "seconds", Some(&json!(3)));
     assert_eq!(locked, Some(json!(6)), "the team's, as policy locks it");
 }
 

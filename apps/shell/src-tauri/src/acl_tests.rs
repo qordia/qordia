@@ -34,8 +34,9 @@ const DEV: &str = "http://localhost:5173";
 const IPV6: &str = "http://[::1]:3000";
 const DOCK: &str = "https://dock.acme.example";
 
-/// `chart`, `dev`, `ipv6` and `acme-dock` may list and launch apps; `news` lists no permissions.
-/// The app `acme-dock` has the key of the module `acme.dock`.
+/// `chart`, `dev`, `ipv6` and `acme-dock` may list and launch apps, and `chart` may manage the
+/// desk's settings; `news` lists no permissions. The app `acme-dock` has the key of the module
+/// `acme.dock`.
 fn manifest() -> qordia_manifest::Manifest {
     let app = |id: &str, url: &str, permissions: &str| {
         format!(
@@ -44,7 +45,7 @@ fn manifest() -> qordia_manifest::Manifest {
     };
     let launch = r#""apps.launch""#;
     let apps = [
-        app("chart", CHART, launch),
+        app("chart", CHART, r#""apps.launch", "settings.manage""#),
         app("news", NEWS, ""),
         app("dev", DEV, launch),
         app("ipv6", IPV6, launch),
@@ -390,3 +391,4 @@ fn the_link_scheme_matches_the_deep_link_config() {
 
 mod look;
 mod modules;
+mod settings;

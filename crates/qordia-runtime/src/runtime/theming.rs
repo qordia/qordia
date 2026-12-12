@@ -1,17 +1,15 @@
 //! The desk's look: its theme, resolved for the mode it shows, which the system's look and the
 //! user's choice of mode change, and telling every page when it does.
 
-use qordia_core::{AppId, AppKey, CoreError, lock};
+use qordia_core::lock;
 use qordia_manifest::ModeChoice;
-use qordia_modules::{DESK_ID, THEME_MODE, setting_id};
+use qordia_modules::{DESK_ID, Declared, THEME_MODE, setting_id};
 use qordia_theme::{Backdrop, Mode, Resolved, SystemLook, ThemeFile, ThemeStack};
-use qordia_types::module_manifest_v1::SettingScope;
 use qordia_types::theme_changed_v1::{
     ThemeChanged, ThemeChangedType, ThemeInfo, ThemeMode, ThemeState,
 };
 use qordia_types::theme_tokens_v1::ThemeTokens;
 use qordia_windows::{Frame, FrameColors, PageFont, PageTheme, Scheme};
-use qordia_workspace::{SettingKey, SettingOf, UserKey};
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -93,18 +91,8 @@ impl Runtime {
             mode: ModeChoice,
         }
         let ModeCall { mode } = read(args)?;
-        if self.mode_locked() {
-            return Err(RuntimeError::Locked(setting_id(DESK_ID, THEME_MODE)));
-        }
-        let at = self.mode_key(self.user()?)?;
         let value = Some(Value::from(mode.to_string()));
-        if self.documents.setting(&at)? == value {
-            return Ok(());
-        }
-        self.documents
-            .set_setting(&at, value, self.ports.clock.now())?;
-        self.theme_changed();
-        Ok(())
+        self.set_user_setting(&self.mode_setting()?, value)
     }
 
     /// Reads what the system asks for as the desk starts, so its first windows and pages get the
@@ -226,43 +214,22 @@ impl Runtime {
 
     /// The signed-in user's mode, unless policy locks it, else the team's, else the desk's.
     fn mode_choice(&self) -> ModeChoice {
+        let desk = self.manifest.theme().mode.unwrap_or_default();
+        let Ok(declared) = self.mode_setting() else {
+            return desk;
+        };
         let user = self.user().ok();
-        let kept = user.and_then(|user| self.documents.setting(&self.mode_key(user).ok()?).ok());
-        let desk = self.manifest.theme().mode;
-        let value = self.modules.own_setting(
-            THEME_MODE,
-            kept.flatten().as_ref(),
-            &Value::from(desk.to_string()),
-        );
-        let chosen = value.and_then(|value| serde_json::from_value(value).ok());
-        chosen.unwrap_or(desk)
+        let at = user.and_then(|user| self.key_of(&declared, user).ok());
+        let kept = at.and_then(|at| self.documents.setting(&at).ok()).flatten();
+        let (value, _) = self.value_of(&declared, kept.as_ref());
+        serde_json::from_value(value).unwrap_or(desk)
     }
 
-    /// Where `user`'s mode is kept.
-    fn mode_key(&self, user: UserKey) -> Result<SettingKey, RuntimeError> {
-        let desk = self.manifest.platform().id.clone();
-        let module = desk_settings()?;
-        Ok(SettingKey::new(
-            desk,
-            user,
-            &module,
-            THEME_MODE,
-            SettingScope::User,
-        )?)
+    /// The desk's own setting of its mode.
+    fn mode_setting(&self) -> Result<Declared<'_>, RuntimeError> {
+        let own = self.modules.own(THEME_MODE);
+        own.ok_or_else(|| RuntimeError::UnknownSetting(setting_id(DESK_ID, THEME_MODE)))
     }
-}
-
-/// Whether a user's mode is kept at `at`.
-pub(super) fn is_theme_mode(at: &SettingKey) -> bool {
-    let SettingOf::Module { module, name } = at.of() else {
-        return false;
-    };
-    name == THEME_MODE && desk_settings().is_ok_and(|key| key.as_str() == module)
-}
-
-/// The key the runtime's own settings are kept under.
-fn desk_settings() -> Result<AppKey, CoreError> {
-    AppKey::of(&AppId::parse(DESK_ID)?)
 }
 
 /// `mode` as pages get it.
