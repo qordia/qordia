@@ -1,8 +1,6 @@
 import type { Listener } from '@finos/fdc3-standard';
-import type { Connection, SettingChanged } from '@qordia/protocol';
-
-/** A setting's value, of the type its module's manifest declares. */
-export type SettingValue = SettingChanged['value'];
+import type { SettingValue } from '@qordia/platform';
+import type { Connection } from '@qordia/protocol';
 
 /** The settings the module's `qordia-module.json` declares, for the signed-in user. */
 export interface Settings {

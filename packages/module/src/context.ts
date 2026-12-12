@@ -1,6 +1,7 @@
 import type { DesktopAgent, Listener } from '@finos/fdc3-standard';
 import {
   type Auth,
+  type DeskSettings,
   type Events,
   type Placement,
   type Theme,
@@ -66,6 +67,11 @@ export interface ModuleContext {
   readonly settings: Settings;
   /** The desk's look, and the user's mode. */
   readonly theme: Theme;
+  /**
+   * Every setting of the desk and the key of each command, and the user's own, as a settings page
+   * shows them. Needs `settings.manage`.
+   */
+  readonly deskSettings: DeskSettings;
   /** Putting app windows on user channels, as a channel picker does. Needs `channels.manage`. */
   readonly channels: UserChannels;
   /** What the desk is doing, for a developer. Needs `desk.inspect`, on a desk started with `--dev`. */
@@ -127,44 +133,20 @@ export function createContext(
   connection: Connection,
   fdc3: DesktopAgent,
 ): ModuleContext {
-  const { windows, events, workspaces, auth, notifications, channels, theme } =
-    createPlatform(connection);
+  const {
+    windows,
+    events,
+    workspaces,
+    auth,
+    notifications,
+    channels,
+    theme,
+    settings: deskSettings,
+  } = createPlatform(connection);
   return {
     module,
     fdc3,
-    window: {
-      show: ({ focus = false } = {}) => connection.invoke('show_window', { shown: true, focus }),
-      hide: () => connection.invoke('show_window', { shown: false }),
-      async setBounds({ position, size }) {
-        if (position) {
-          await connection.invoke('move_window', { position: wholePosition(position) });
-        }
-        if (size) {
-          await connection.invoke('resize_window', { size: wholeSize(size) });
-        }
-      },
-      monitors: () => connection.invoke('list_monitors'),
-      reserveEdge: (reserved) => connection.invoke('reserve_edge', { reserved }),
-      onMonitorsChange: (changed) =>
-        connection.watch((event) => {
-          if (event.type === 'monitors.changed') {
-            Promise.resolve(changed()).catch((error: unknown) => {
-              console.error('Qordia: a monitors change handler failed', error);
-            });
-          }
-        }),
-      async place(where) {
-        const moving = where(await this.monitors());
-        if (moving === undefined) {
-          return;
-        }
-        await this.setBounds({ position: moving.position });
-        const there = where(await this.monitors());
-        if (there !== undefined) {
-          await this.setBounds(there);
-        }
-      },
-    },
+    window: createWindow(connection),
     windows,
     events,
     workspaces,
@@ -176,7 +158,45 @@ export function createContext(
     interceptors: createInterceptors(connection),
     settings: createSettings(connection),
     theme,
+    deskSettings,
     channels,
     inspector: { snapshot: () => connection.invoke('inspect_desk') },
+  };
+}
+
+/** The module's own window, over `connection`. */
+function createWindow(connection: Connection): ThisWindow {
+  return {
+    show: ({ focus = false } = {}) => connection.invoke('show_window', { shown: true, focus }),
+    hide: () => connection.invoke('show_window', { shown: false }),
+    async setBounds({ position, size }) {
+      if (position) {
+        await connection.invoke('move_window', { position: wholePosition(position) });
+      }
+      if (size) {
+        await connection.invoke('resize_window', { size: wholeSize(size) });
+      }
+    },
+    monitors: () => connection.invoke('list_monitors'),
+    reserveEdge: (reserved) => connection.invoke('reserve_edge', { reserved }),
+    onMonitorsChange: (changed) =>
+      connection.watch((event) => {
+        if (event.type === 'monitors.changed') {
+          Promise.resolve(changed()).catch((error: unknown) => {
+            console.error('Qordia: a monitors change handler failed', error);
+          });
+        }
+      }),
+    async place(where) {
+      const moving = where(await this.monitors());
+      if (moving === undefined) {
+        return;
+      }
+      await this.setBounds({ position: moving.position });
+      const there = where(await this.monitors());
+      if (there !== undefined) {
+        await this.setBounds(there);
+      }
+    },
   };
 }

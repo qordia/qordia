@@ -1,7 +1,7 @@
 # The platform SDK
 
 `@qordia/platform` adds to FDC3 what it leaves out: the desk's windows, its user, state that apps keep,
-workspaces, notifications and its look. `@qordia/react` has hooks for FDC3, windows and the look. Every call is async, and needs only the
+workspaces, notifications, its look and its settings. `@qordia/react` has hooks for FDC3, windows and the look. Every call is async, and needs only the
 runtime and npm. `pnpm reference` builds the full reference into `docs/api`.
 
 ```ts
@@ -156,6 +156,37 @@ package (`id`, `name`, `productName`) and, when it has one, the address of its s
 notification, `notificationSound`, for a page to play. In React, `useTheme()` gives the look as it
 is now.
 
+## The desk's settings
+
+With `settings.manage` in its [manifest permissions](manifest.md), a page lists every setting of the
+desk and the key of each command, and gives the user's own, as a settings page does:
+
+```ts
+import { settings } from '@qordia/platform';
+
+await settings.onChange(render); // Before listing, so no change is missed.
+for (const setting of await settings.list()) render(setting);
+await settings.set('acme.toasts.seconds', 12); // `null` takes the user's value back.
+await settings.setShortcut('acme.audit.show', 'Alt+A'); // `null` takes the user's key back.
+```
+
+`list` gives the desk's own settings first, such as `qordia.desk.themeMode`, then each module's in
+the desk's order. Each has its `id`, the `module` that declares it (`id` and `title`), its `name`,
+its `declaration` from that module's manifest (`type`, `default`, `enum` and so on, enough to draw
+a form for any module's settings), its `value` for the user, where that comes from (`from`:
+`default`, `desk`, `team` or `user`), and whether machine policy has `locked` it. `onChange` hears
+of each setting whose value for the user changes or comes from elsewhere, here or, unless its
+`scope` is `machine`, on another computer; when another user signs in, list the settings again. `set` rejects with
+`not_found` for an id no module declares, `invalid_input` for a value its declaration does not
+allow, and `permission_denied` when policy locks the setting, its `details.lockedBy` `policy`.
+
+`shortcuts` gives each command as `command` (its `id`, `title`, `module` and `hotkey`, the key that
+runs it for the user), where the key comes from (`module`, `desk`, `team` or `user`) and whether
+policy locks it. The user's keys follow them to their other computers. `setShortcut` rejects with
+`conflict` when another command has the key the command would have, naming that command in
+`details.command`, and with `permission_denied` when policy locks the command's key. No event tells
+of a key that changes: list the shortcuts again.
+
 ## Errors
 
 A call that fails rejects with a `QordiaError`. Act on its `code`: `permission_denied` when the
@@ -174,4 +205,6 @@ window system has been asked, and it may refuse. Events tell when something has 
 same API, run by the real runtime. If the manifest has `auth`, the user `alice` has signed in. The
 desk's system asks for no dark mode, high contrast or less motion until
 `desk.setSystemLook({ dark, highContrast, reducedMotion })` says what it asks for, and every page
-hears of the look that follows.
+hears of the look that follows. `createDesk(manifest, { locked })` has machine policy lock the
+settings and keys it names as `LockedSettings` entries, by id or by prefix such as `qordia.dock.*`;
+an entry that names neither fails the desk, where policy would lock every setting.

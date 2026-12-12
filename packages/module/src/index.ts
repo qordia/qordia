@@ -26,16 +26,20 @@ export {
   type Rect,
   type ReservedEdge,
   type SessionState,
+  type SettingInfo,
+  type ShortcutInfo,
   type Size,
   type ThemeMode,
   type ThemeState,
   type WindowInfo,
 } from '@qordia/protocol';
 export type {
+  DeskSettings,
   NewNotification,
   NotificationAction,
   Notifications,
   Placement,
+  SettingValue,
   Theme,
   UserChannels,
 } from '@qordia/platform';
@@ -45,4 +49,4 @@ export { type ModuleDefinition, defineModule, runModule } from './define';
 export type { ChoiceRequest, IntentChoices } from './intents';
 export type { Broadcast, Interceptors, Verdict } from './interceptors';
 export type { ModuleNotifications, ShownNotification } from './notifications';
-export type { SettingValue, Settings } from './settings';
+export type { Settings } from './settings';

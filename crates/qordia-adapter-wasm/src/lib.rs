@@ -3,6 +3,7 @@
 //! cross the boundary, so the same code runs in native tests.
 #![forbid(unsafe_code)]
 
+mod modules;
 mod monitors;
 mod sign_in;
 
@@ -12,11 +13,9 @@ use std::sync::{Arc, Mutex};
 use qordia_audit::Auditor;
 use qordia_auth::fakes::{FakeEntropy, FakePresence, MemorySecrets};
 use qordia_core::fakes::{FakeClock, SequentialIdGen};
-use qordia_core::{AppId, Clock, InstanceId, Limit, Timestamp, lock};
+use qordia_core::{AppId, Clock, InstanceId, Timestamp, lock};
 use qordia_fdc3::fakes::RecordingTransport;
-use qordia_manifest::{Hotkey, Manifest};
-use qordia_modules::Registry;
-use qordia_modules::fakes::listed;
+use qordia_manifest::Hotkey;
 use qordia_permissions::Command;
 use qordia_runtime::fakes::{RecordingEvents, RecordingNotifier};
 use qordia_runtime::{Answer, Caller, Hotkeys, Ports, Runtime};
@@ -31,6 +30,7 @@ use serde_json::{Value, json};
 use url::Url;
 use wasm_bindgen::prelude::wasm_bindgen;
 
+use modules::{locks, registry};
 use sign_in::Provider;
 
 /// Where a test desk's manifest claims to come from. Relative URLs, such as image paths,
@@ -108,21 +108,29 @@ impl From<(Value, Vec<InstanceId>)> for Happened {
 #[wasm_bindgen]
 impl Desk {
     /// A desk for `manifest`, a platform manifest (`qordia.json`) as JSON, with the modules of
-    /// `modules`, a JSON array of module manifests (`qordia-module.json`), at `now`, and with
-    /// `dev` as `--dev` starts one. [`start`] starts it.
+    /// `modules`, a JSON array of module manifests (`qordia-module.json`), what machine policy
+    /// locks of `locked`, a JSON array of `LockedSettings` entries, at `now`, and with `dev` as
+    /// `--dev` starts one. [`start`] starts it.
     ///
     /// [`start`]: Desk::start
     ///
     /// # Errors
     ///
-    /// The manifests' problems, each with its fix, or the problems of the modules when the desk
-    /// would leave one out.
+    /// The manifests' problems, each with its fix, the problems of the modules when the desk
+    /// would leave one out, or an entry of `locked` that names no setting or command.
     #[wasm_bindgen(constructor)]
-    pub fn new(manifest: &str, modules: &str, now: u64, dev: bool) -> Result<Desk, String> {
+    pub fn new(
+        manifest: &str,
+        modules: &str,
+        locked: &str,
+        now: u64,
+        dev: bool,
+    ) -> Result<Desk, String> {
         let location = Url::parse(LOCATION).map_err(|e| e.to_string())?;
         let manifest =
             qordia_manifest::parse(manifest.as_bytes(), &location).map_err(|e| e.to_string())?;
-        let modules = registry(&manifest, modules, &location)?;
+        let mut modules = registry(&manifest, modules, &location)?;
+        modules.set_locks(locks(locked)?);
         let host = Arc::new(FakeWindowHost::new());
         let sent = Arc::new(RecordingTransport::new());
         let events = Arc::new(RecordingEvents::default());
@@ -365,35 +373,5 @@ impl Desk {
             focused: false,
         });
         blurred.into_iter().chain(request.report())
-    }
-}
-
-/// The registry of `modules`, a JSON array of module manifests, for the desk of `manifest` at
-/// `location`. Each is listed as if from npm, with no ceiling, and checked against this runtime's
-/// version. As in the runtime, a module keeps running when one of its contributions is dropped.
-fn registry(manifest: &Manifest, modules: &str, location: &Url) -> Result<Registry, String> {
-    let modules: Vec<Value> = serde_json::from_str(modules).map_err(|e| e.to_string())?;
-    Limit::Modules
-        .check(modules.len())
-        .map_err(|e| e.to_string())?;
-    let mut list = Vec::new();
-    for (n, module) in modules.iter().enumerate() {
-        let at = location.join(&format!("modules/{n}/qordia-module.json"));
-        let at = at.map_err(|e| e.to_string())?;
-        let parsed = qordia_modules::parse(module.to_string().as_bytes(), &at);
-        list.push(listed(parsed.map_err(|e| e.to_string())?));
-    }
-    let apps: Vec<AppId> = manifest.apps().iter().map(|app| app.id.clone()).collect();
-    let version = semver::Version::parse(env!("CARGO_PKG_VERSION")).map_err(|e| e.to_string())?;
-    let (registry, problems) = Registry::build(list, &apps, &version);
-    let left_out: Vec<String> = problems
-        .iter()
-        .filter(|problem| problem.left_out.is_some())
-        .map(ToString::to_string)
-        .collect();
-    if left_out.is_empty() {
-        Ok(registry)
-    } else {
-        Err(left_out.join("\n"))
     }
 }

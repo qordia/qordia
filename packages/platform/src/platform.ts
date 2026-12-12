@@ -5,6 +5,7 @@ import { type Auth, createAuth } from './auth';
 import { type UserChannels, createChannels } from './channels';
 import type { Events } from './events';
 import { type Notifications, createNotifications } from './notifications';
+import { type DeskSettings, createDeskSettings } from './settings';
 import { type State, createState } from './state';
 import { type Theme, createTheme } from './theme';
 import { type Windows, createWindows } from './windows';
@@ -21,6 +22,7 @@ export interface Platform {
   notifications: Notifications;
   channels: UserChannels;
   theme: Theme;
+  settings: DeskSettings;
 }
 
 /** The platform over `connection`, for tests. Apps use their page's, which this package exports. */
@@ -42,5 +44,6 @@ export function createPlatform(connection: Connection): Platform {
     notifications: createNotifications(connection),
     channels: createChannels(connection),
     theme: createTheme(connection),
+    settings: createDeskSettings(connection),
   };
 }

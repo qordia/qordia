@@ -100,6 +100,11 @@ export interface DeskOptions {
    * runs only the modules given: unlike `--dev`, it adds no inspector.
    */
   dev?: boolean;
+  /**
+   * What machine policy locks, as its `LockedSettings` lists them: a setting's id such as
+   * `qordia.dock.position`, a command's id for its key, or a prefix such as `qordia.dock.*`.
+   */
+  locked?: string[];
 }
 
 /** A module of a test desk. */
@@ -151,7 +156,16 @@ export async function createDesk(
   await loadRuntime();
   const modules = JSON.stringify((options.modules ?? []).map((module) => module.manifest));
   const desk = new WasmDesk(
-    deskCall(() => new Desk(JSON.stringify(manifest), modules, now(), options.dev ?? false)),
+    deskCall(
+      () =>
+        new Desk(
+          JSON.stringify(manifest),
+          modules,
+          JSON.stringify(options.locked ?? []),
+          now(),
+          options.dev ?? false,
+        ),
+    ),
     options,
   );
   await desk.start();

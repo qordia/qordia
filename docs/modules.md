@@ -143,6 +143,9 @@ window, such as in a test, it only returns `definition`. The context has:
 - `settings`: see [below](#settings).
 - `theme`: the desk's look, and the user's mode, as in
   [`@qordia/platform`](platform.md#the-desks-look).
+- `deskSettings`: every setting of the desk and the key of each command, and the user's own, as a
+  settings page shows them, which needs `settings.manage`: `settings` in
+  [`@qordia/platform`](platform.md#the-desks-settings).
 - `interceptors`: `handle(id, handler)`, which needs `broadcasts.intercept`: see
   [below](#intercepting-broadcasts).
 - `inspector`: `snapshot()`, which needs `desk.inspect`, on a desk started with `--dev`: see
@@ -243,7 +246,9 @@ of a second after the keyboard goes to another program, where the key then does 
 does. Inside the desk the key is the command's, so the apps in its windows do not get it: where
 people need Ctrl+Space to switch their input method or for an editor's completion, the desk gives
 the command another key (`modules[].hotkeys` in its manifest), or its
-[team's defaults](manifest.md#team-defaults) do. A key the system refuses, as when
+[team's defaults](manifest.md#team-defaults) do. Each user may give a command a key of their own on
+a settings page: it goes before the desk's and the team's and follows them to their other
+computers, unless [machine policy](policy.md#locked-settings) locks the command's key. A key the system refuses, as when
 another program or desk has it, is logged once, and the desk asks for it again for two seconds and
 each time it gets the keyboard. macOS has no F21 to F24, and on Linux without X11 there are no
 hotkeys.
@@ -285,7 +290,8 @@ depends on the computer, as on its screens, declares `"scope": "machine"`: a use
 stays on the computer they set it on, and is still theirs alone, unlike state in the `machine`
 scope, which everyone on the computer shares. A module that changes a setting's scope leaves its
 users' values behind, so each takes the desk's value until they set it again. A module reads and
-sets only its own settings, and only while someone may use the desk.
+sets only its own settings, and only while someone may use the desk; a settings page with
+`settings.manage` reads and sets every module's, through `deskSettings`.
 
 IT may lock a setting by its id, the module's id, a `.` and its name, such as
 `acme.toasts.seconds` (see [locked settings](policy.md#locked-settings)). Then `get` has the
@@ -475,7 +481,8 @@ const { fdc3 } = await desk.connect('blotter');
 
 Each module is on the desk as if its package were installed, with no ceiling. Its window opens as
 the desk starts, and `createDesk` resolves once every module has activated, or rejects with the
-error of one that failed. `{ dev: true }` starts the desk as `--dev` does. The desk starts with one
+error of one that failed. `{ dev: true }` starts the desk as `--dev` does, and
+`{ locked: ['acme.toasts.seconds'] }` has machine policy lock the settings and keys it names. The desk starts with one
 monitor of 1920 by 1080 at 96 dpi, with no taskbar. `desk.setMonitors(monitors)` changes them, the
 primary one first, in physical pixels as the system has them, and lets the change settle, so
 modules hear it as they do in the runtime, though a strip a module keeps leaves the test desk's
