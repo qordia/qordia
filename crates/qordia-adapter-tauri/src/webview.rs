@@ -7,7 +7,7 @@ use tauri::WebviewUrl;
 use url::Url;
 
 use crate::theme::{THEME_SCHEME, theme_file_url};
-use crate::{bundle_scheme, prefix, scheme_origin};
+use crate::{bundle_scheme, prefix, scheme_origin, scheme_url};
 
 /// The `window.fdc3` preload, bundled from `@qordia/sdk-fdc3` by `cargo xtask codegen`.
 const PRELOAD: &str = include_str!("generated/preload.js");
@@ -18,7 +18,7 @@ pub(crate) fn webview_url(spec: &WindowSpec) -> Result<WebviewUrl, HostError> {
         Content::Remote(url) => Ok(WebviewUrl::External(url.clone())),
         Content::Bundle { path } => {
             let scheme = bundle_scheme(spec.kind, &spec.key);
-            Url::parse(&format!("{scheme}://localhost{path}"))
+            scheme_url(&scheme, path)
                 .map(WebviewUrl::CustomProtocol)
                 .map_err(|error| HostError::Failed(error.to_string()))
         }

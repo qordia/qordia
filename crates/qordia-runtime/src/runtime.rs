@@ -20,6 +20,7 @@ mod refusals;
 mod saving;
 mod session;
 mod settings;
+mod splash;
 mod state;
 mod sync;
 mod theming;
@@ -33,7 +34,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use core::time::Duration;
 use qordia_audit::{Auditor, Telemetry};
 use qordia_auth::{Broker, Browser, Entropy, IdpClient, Presence, SecretStore};
-use qordia_core::{AppId, AppKey, Clock, IdGen, InstanceId, lock};
+use qordia_core::{AppId, AppKey, Clock, IdGen, InstanceId, Timestamp, lock};
 use qordia_fdc3::{Agent, Directory, Transport};
 use qordia_manifest::{App, Manifest};
 use qordia_modules::Registry;
@@ -151,6 +152,8 @@ pub struct Runtime {
     /// What the system last asked for, and the look pages last heard of. Held only to read or
     /// write it.
     appearance: Mutex<theming::Appearance>,
+    /// When the splash began to show, while it shows. Held only to read or write it.
+    splash: Mutex<Option<Timestamp>>,
     /// Which desk window has the keyboard. Held while the hotkeys port is told, so the system
     /// hears of each change in order; taken before the session and the window registries, never
     /// after.
@@ -206,6 +209,7 @@ impl Runtime {
             theme: default_theme().ok().map(ThemeStack::plain),
             own_icon: false,
             appearance: Mutex::default(),
+            splash: Mutex::default(),
             keyboard: Mutex::default(),
             uncleared: AtomicBool::new(false),
             activity: None,
@@ -252,6 +256,7 @@ impl Runtime {
     /// Lets time pass, which fails what has waited too long. The host calls it every [`TICK`].
     pub fn tick(&self) {
         self.layout_tick();
+        self.splash_tick();
         self.check_monitors();
         self.check_appearance();
         self.session_tick();

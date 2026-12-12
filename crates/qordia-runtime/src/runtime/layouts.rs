@@ -147,6 +147,7 @@ impl Runtime {
         }
         drop(layout);
         self.ports.host.show_sign_in(false);
+        self.check_splash();
     }
 
     fn take_next(&self, user: &UserKey, now: Timestamp) -> Option<Next> {

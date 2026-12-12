@@ -99,6 +99,7 @@ pub struct FakeWindowHost {
     monitors: Mutex<Vec<Monitor>>,
     frame: Mutex<Frame>,
     tray_icons: Mutex<Vec<Option<Vec<u8>>>>,
+    splashes: Mutex<Vec<bool>>,
 }
 
 /// A monitor of 1920 by 1080 pixels with nothing on it.
@@ -134,6 +135,7 @@ impl FakeWindowHost {
             monitors: Mutex::new(vec![monitor()]),
             frame: Mutex::default(),
             tray_icons: Mutex::default(),
+            splashes: Mutex::default(),
         }
     }
 
@@ -145,6 +147,11 @@ impl FakeWindowHost {
     /// The tray icons the desk was asked to show since the last look, in order.
     pub fn tray_icons(&self) -> Vec<Option<Vec<u8>>> {
         core::mem::take(&mut *lock(&self.tray_icons))
+    }
+
+    /// Whether the splash was asked to show or close, in order, since the last look.
+    pub fn splashes(&self) -> Vec<bool> {
+        core::mem::take(&mut *lock(&self.splashes))
     }
 
     /// Makes every later request fail with `error`.
@@ -242,6 +249,10 @@ impl WindowHost for FakeWindowHost {
     fn set_tray_icon(&self, png: Option<Vec<u8>>) {
         lock(&self.tray_icons).push(png);
     }
+
+    fn show_splash(&self, shown: bool) {
+        lock(&self.splashes).push(shown);
+    }
 }
 
 #[cfg(test)]
@@ -293,6 +304,10 @@ mod tests {
         host.set_tray_icon(None);
         assert_eq!(host.tray_icons(), [Some(b"png".to_vec()), None]);
         assert_eq!(host.tray_icons(), Vec::<Option<Vec<u8>>>::new());
+        host.show_splash(true);
+        host.show_splash(false);
+        assert_eq!(host.splashes(), [true, false]);
+        assert_eq!(host.splashes(), Vec::<bool>::new());
         let refusal = HostError::Failed("closing down".to_owned());
         host.refuse_with(refusal.clone());
         assert_eq!(host.close(&instance), Err(refusal));

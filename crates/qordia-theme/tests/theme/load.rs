@@ -136,7 +136,7 @@ fn what_the_manifest_says_is_kept() {
         .unwrap();
     assert_eq!(theme.version().to_string(), "1.0.0");
     assert!(theme.engine().matches(&semver::Version::new(0, 5, 0)));
-    assert_eq!(theme.product_name(), Some("Acme Desk"));
+    assert_eq!(theme.product(), "Acme Desk");
     assert!(theme.system_accent());
     assert_eq!(theme.backdrop(), Backdrop::Mica);
 }

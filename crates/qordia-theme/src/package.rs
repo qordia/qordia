@@ -59,10 +59,10 @@ impl ThemePackage {
         &self.name
     }
 
-    /// What the runtime calls itself under this theme, if not `Qordia`.
+    /// What the runtime calls itself under this theme: its product name, else `Qordia`.
     #[must_use]
-    pub fn product_name(&self) -> Option<&str> {
-        self.product_name.as_deref()
+    pub fn product(&self) -> &str {
+        self.product_name.as_deref().unwrap_or("Qordia")
     }
 
     /// Whether `color.accent` is the system's accent colour.

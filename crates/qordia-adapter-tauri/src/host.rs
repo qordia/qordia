@@ -12,6 +12,7 @@ use tauri::{
     WebviewUrl, WebviewWindow, WebviewWindowBuilder,
 };
 
+use crate::brand;
 use crate::edges;
 use crate::environment::build_window;
 use crate::frame;
@@ -148,9 +149,9 @@ impl<R: Runtime> WindowHost for TauriWindowHost<R> {
         let mut hidden = lock(&hidden.0);
         *hidden = !shown;
         let mut windows = self.app.webview_windows();
-        windows.remove(SIGN_IN);
-        // Modules' windows show only when their modules want them shown.
-        windows.retain(|label, _| !matches!(page_of(label), Some((Kind::Module, _))));
+        // Modules' windows show only when their modules want them shown, and the desk's own pages
+        // when it shows them.
+        windows.retain(|label, _| matches!(page_of(label), Some((Kind::App, _))));
         if shown {
             edges::look_later(&self.app);
         }
@@ -177,6 +178,10 @@ impl<R: Runtime> WindowHost for TauriWindowHost<R> {
 
     fn raise_sign_in(&self) {
         raise(&self.app);
+    }
+
+    fn show_splash(&self, shown: bool) {
+        brand::show_splash(&self.app, shown);
     }
 
     fn set_frame(&self, frame: Frame) {

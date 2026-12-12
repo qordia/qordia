@@ -98,6 +98,9 @@ pub trait WindowHost: Send + Sync {
     /// Brings the sign-in page to the front as it is, so a sign-in under way goes on, or opens it.
     fn raise_sign_in(&self);
 
+    /// Shows the splash the desk shows while it starts, or closes it.
+    fn show_splash(&self, shown: bool);
+
     /// Draws the title bar and border of every window of the desk, and of every window it opens
     /// from now on, as `frame`, and its backdrop behind module windows. On some systems its
     /// scheme also tells their pages which colour scheme to prefer.

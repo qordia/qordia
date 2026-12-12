@@ -22,9 +22,6 @@ use crate::events::Event;
 /// The user's mode, among them.
 const THEME_MODE: &str = "themeMode";
 
-/// What the desk calls itself when its theme names nothing else.
-const PRODUCT: &str = "Qordia";
-
 /// What the desk last saw of the system, and last told pages.
 #[derive(Default)]
 pub(super) struct Appearance {
@@ -79,7 +76,7 @@ impl Runtime {
             theme: ThemeInfo {
                 id: package.id().to_owned(),
                 name: package.name().to_owned(),
-                product_name: package.product_name().unwrap_or(PRODUCT).to_owned(),
+                product_name: package.product().to_owned(),
             },
         };
         Ok((state, frame_of(mode, &resolved, backdrop)))

@@ -188,7 +188,9 @@ fn run(
         .plugin(tauri_plugin_deep_link::init())
         .plugin(plugin());
     let builder = serve_bundles(builder, desk.manifest.apps()).map_err(|e| e.to_string())?;
-    let builder = serve_theme(builder, desk.theme.as_ref());
+    let version = context.package_info().version.to_string();
+    let name = &desk.manifest.platform().name;
+    let builder = serve_theme(builder, desk.theme.as_ref(), name, &version);
     let audit = Arc::clone(&desk.audit);
     let app = serve_modules(builder, desk.modules.modules())
         .map_err(|e| e.to_string())?

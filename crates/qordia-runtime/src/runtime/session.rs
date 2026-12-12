@@ -52,6 +52,10 @@ impl Runtime {
         }
         // Once the session is back, so the look is in the user's mode.
         self.start_theme();
+        // Not for a sign-in page that shows at once.
+        if self.user().is_ok() {
+            self.show_splash();
+        }
         self.arrange(true);
         self.open_next();
     }
@@ -269,6 +273,7 @@ impl Runtime {
             host.show_apps(false);
             self.show_modules(false);
             self.recheck_keyboard();
+            self.end_splash();
             return host.show_sign_in(true);
         };
         if new {

@@ -1,14 +1,12 @@
 //! The desk's look: its theme in the mode the system and the user choose, which every page hears
 //! of when it changes.
 
-use qordia_auth::SecretStore;
 use qordia_core::{InstanceId, Srgb8};
 use qordia_manifest::Manifest;
 use qordia_permissions::Command;
 use qordia_runtime::theme_app_icon;
-use qordia_theme::{
-    Backdrop, MemoryTheme, SystemLook, ThemeFiles, ThemeStack, default_theme, load,
-};
+use qordia_theme::fakes::{default_with, stacked};
+use qordia_theme::{Backdrop, MemoryTheme, SystemLook, ThemeFiles, ThemeStack, default_theme};
 use qordia_types::ErrorCode;
 use qordia_windows::{Frame, PageFont, Scheme};
 use serde_json::{Value, json};
@@ -17,10 +15,8 @@ use crate::choosing::{desk_of, desk_with_modules, signed_in_with, start, started
 use crate::layouts::opened;
 use crate::settings::toasts;
 use crate::support::{
-    Answered, Desk, ISSUER, desk_for, fixture_with, open_asked, session_entry, sign_in, sign_out,
-    signed_in_on,
+    Answered, Desk, ISSUER, fixture_with, open_asked, sign_in, sign_out, signed_in_on,
 };
-use crate::themes::default_with;
 
 pub(crate) fn theme(desk: &Desk, from: &InstanceId) -> Value {
     desk.call(from, Command::GetTheme, &json!({})).ok()
@@ -145,12 +141,8 @@ fn a_desk_that_starts_signed_in_shows_the_users_mode_and_hears_them_change_it() 
     let desk = desk_with_modules(manifest(), &[]);
     let opened = signed_in_on(&desk);
     pick(&desk, &opened[0].instance, "dark").ok();
-    let entry = session_entry(&desk);
-    let kept = desk.secrets.load(&entry).unwrap().unwrap();
 
-    let next = desk_for(manifest(), desk.store.clone());
-    next.secrets.save(&entry, &kept).unwrap();
-    next.runtime.start();
+    let next = desk.again_on(manifest());
     let window = open_asked(&next).swap_remove(0).instance;
     assert_eq!(theme(&next, &window)["mode"], "dark");
     next.events.take();
@@ -202,9 +194,8 @@ fn windows_draw_the_desks_frame_and_themed_pages_get_its_variables() {
 
 /// Qordia's default theme with `backdrop` behind module windows.
 fn with_backdrop(backdrop: &str) -> ThemeStack {
-    let files = default_with(|manifest| manifest["chrome"] = json!({ "backdrop": backdrop }));
-    let package = load(&files).unwrap();
-    ThemeStack::new(default_theme().unwrap(), Some(package), None).unwrap()
+    let chrome = json!({ "backdrop": backdrop });
+    stacked(default_with(|manifest| manifest["chrome"] = chrome)).unwrap()
 }
 
 #[test]
@@ -246,14 +237,12 @@ fn themed_pages_load_the_themes_fonts_under_families_of_their_own() {
     let font = json!({ "family": "Acme Sans", "src": "assets/acme.woff2", "weight": "400 700" });
     let mut files = default_with(|manifest| manifest["assets"] = json!({ "fonts": [font] }));
     files.insert("assets/acme.woff2", b"font".to_vec());
-    let package = load(&files).unwrap();
-    let stack = ThemeStack::new(default_theme().unwrap(), Some(package), None).unwrap();
+    let stack = stacked(files).unwrap();
     let family = format!("Acme Sans ({})", stack.package().id());
     let manifest =
         fixture_with(|manifest| manifest["apps"][1]["theme"] = json!({ "inject": "off" }));
     let mut desk = desk_with_modules(manifest, &[]);
-    let files = Some(ThemeFiles::new(files));
-    desk.runtime = desk.runtime.with_theme(stack.with_files(files));
+    desk.runtime = desk.runtime.with_theme(stack);
     desk.runtime.start();
     let requests = desk.serve();
     let opened = opened(&requests);
@@ -277,9 +266,7 @@ fn with_tray_icons() -> ThemeStack {
     let mut files = default_with(|manifest| manifest["assets"] = assets);
     files.insert("assets/tray.png", b"light".to_vec());
     files.insert("assets/tray-dark.png", b"dark".to_vec());
-    let package = load(&files).unwrap();
-    let stack = ThemeStack::new(default_theme().unwrap(), Some(package), None).unwrap();
-    stack.with_files(Some(ThemeFiles::new(files)))
+    stacked(files).unwrap()
 }
 
 #[test]
@@ -319,14 +306,13 @@ fn the_themes_app_icon_is_read_from_its_files() {
     let assets = json!({ "appIcon": "assets/app.png" });
     let mut files = default_with(|manifest| manifest["assets"] = assets);
     files.insert("assets/app.png", b"app".to_vec());
-    let package = load(&files).unwrap();
-    let stack = ThemeStack::new(default_theme().unwrap(), Some(package), None).unwrap();
-    assert_eq!(theme_app_icon(&stack), None, "no files to read it from");
+    let stack = stacked(files).unwrap();
+    let unfiled = stack.clone().with_files(None);
+    assert_eq!(theme_app_icon(&unfiled), None, "no files to read it from");
     let unread = stack
         .clone()
         .with_files(Some(ThemeFiles::new(MemoryTheme::default())));
     assert_eq!(theme_app_icon(&unread), None);
-    let stack = stack.with_files(Some(ThemeFiles::new(files)));
     assert_eq!(theme_app_icon(&stack), Some(b"app".to_vec()));
     let plain = ThemeStack::plain(default_theme().unwrap());
     assert_eq!(theme_app_icon(&plain), None, "the default gives none");

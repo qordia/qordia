@@ -11,8 +11,8 @@ use std::task::{Context, Poll, Waker};
 use std::time::Duration;
 
 use qordia_audit::fakes::{RecordedAudit, RecordedTelemetry, recorded};
-use qordia_auth::SecretString;
 use qordia_auth::fakes::{FakeBrowser, FakeEntropy, FakeIdp, FakePresence, MemorySecrets};
+use qordia_auth::{SecretStore, SecretString};
 use qordia_core::fakes::{FakeClock, SequentialIdGen};
 use qordia_core::{AppId, InstanceId, Timestamp};
 use qordia_fdc3::fakes::RecordingTransport;
@@ -142,6 +142,16 @@ impl Desk {
     /// A new run of this desk.
     pub(crate) fn again(&self) -> Self {
         let next = desk_on(self.store.clone());
+        next.runtime.start();
+        next
+    }
+
+    /// A new run of this desk, on `manifest`, with the session it kept for the next start.
+    pub(crate) fn again_on(&self, manifest: Manifest) -> Self {
+        let entry = session_entry(self);
+        let kept = self.secrets.load(&entry).unwrap().unwrap();
+        let next = desk_for(manifest, self.store.clone());
+        next.secrets.save(&entry, &kept).unwrap();
         next.runtime.start();
         next
     }

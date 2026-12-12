@@ -48,7 +48,8 @@ pub(crate) fn escaped(name: &str) -> String {
 /// `text` as a CSS string, in double quotes. `"` and `\` are escaped, and control characters,
 /// `<` and `>` are hex escapes, so it cannot end the string, its declaration or a `<style>`
 /// element it is written in.
-pub(crate) fn string(text: &str) -> String {
+#[must_use]
+pub fn string(text: &str) -> String {
     let mut out = String::with_capacity(text.len() + 2);
     out.push('"');
     for c in text.chars() {

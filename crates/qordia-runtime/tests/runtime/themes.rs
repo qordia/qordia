@@ -11,9 +11,8 @@ use qordia_core::ErrorCode;
 use qordia_manifest::{Integrity, Manifest};
 use qordia_policy::Policies;
 use qordia_runtime::{ModuleFolders, Oversight, forget_unpinned, load_theme};
-use qordia_theme::{
-    Listed, MANIFEST_FILE, MemoryTheme, ThemeFile, ThemeSource, ThemeStack, default_files,
-};
+use qordia_theme::fakes::default_with;
+use qordia_theme::{Listed, ThemeFile, ThemeSource, ThemeStack};
 use qordia_types::audit_event_v1::AuditType;
 use serde_json::{Value, json};
 
@@ -23,17 +22,6 @@ use crate::pinning::{cache, kept, packed, served_from};
 use crate::support::{CannedFetch, no_fetch, now};
 
 const TARBALL: &str = "https://themes.acme.example/brand/-/brand-1.2.0.tgz";
-
-/// Qordia's default theme, its manifest changed by `edit`.
-pub(crate) fn default_with(edit: impl FnOnce(&mut Value)) -> MemoryTheme {
-    let mut files = default_files();
-    let at = ThemeFile::parse(MANIFEST_FILE).unwrap();
-    let mut manifest: Value =
-        serde_json::from_slice(&files.read(&at, usize::MAX).unwrap()).unwrap();
-    edit(&mut manifest);
-    files.insert(MANIFEST_FILE, manifest.to_string());
-    files
-}
 
 /// Qordia's default theme with `id` as its id, and `extra` files, by path.
 fn theme_files(id: &str, extra: &[(&str, &str)]) -> Vec<(String, Vec<u8>)> {

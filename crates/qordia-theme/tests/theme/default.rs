@@ -9,6 +9,11 @@ use crate::support::over_default;
 fn the_default_theme_loads_and_checks_clean() {
     let theme = default_theme().unwrap();
     assert_eq!((theme.id(), theme.name()), ("qordia.default", "Qordia"));
+    assert_eq!(
+        theme.product(),
+        "Qordia",
+        "the runtime's name, as it names no other"
+    );
     let report = check(&theme);
     assert_eq!(report.errors, vec![], "{report:#?}");
     assert_eq!(report.warnings, vec![], "{report:#?}");

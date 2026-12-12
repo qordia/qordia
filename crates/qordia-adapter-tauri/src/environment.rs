@@ -5,9 +5,46 @@
 
 use std::path::PathBuf;
 
-use tauri::{AppHandle, Manager, Runtime, WebviewWindow, WebviewWindowBuilder};
+use tauri::{AppHandle, Manager, Runtime, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 #[cfg(windows)]
 use {qordia_sys_windows::WebViewEnvironment, std::sync::mpsc::sync_channel};
+
+/// A window of one of the desk's own pages.
+pub(crate) struct OwnPage {
+    /// Its label.
+    pub(crate) label: &'static str,
+    /// What it shows.
+    pub(crate) url: WebviewUrl,
+    /// Its title.
+    pub(crate) title: String,
+    /// The size of its content.
+    pub(crate) size: (f64, f64),
+}
+
+/// Brings the window of `page` to the front, or opens it. Safe in event handlers: a new window is
+/// built on a worker, because building one inside a handler deadlocks on Windows.
+pub(crate) fn raise_page<R: Runtime>(app: &AppHandle<R>, page: OwnPage) {
+    if let Some(window) = app.get_webview_window(page.label) {
+        let shown = window
+            .unminimize()
+            .and_then(|()| window.show())
+            .and_then(|()| window.set_focus());
+        if let Err(error) = shown {
+            tracing::warn!(label = page.label, %error, "cannot show a page of the desk");
+        }
+        return;
+    }
+    let app = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let (width, height) = page.size;
+        let builder = WebviewWindowBuilder::new(&app, page.label, page.url)
+            .title(page.title)
+            .inner_size(width, height);
+        if let Err(error) = build_window(builder, &app) {
+            tracing::warn!(label = page.label, %error, "cannot open a page of the desk");
+        }
+    });
+}
 
 /// Builds the window `builder` describes, in an environment of its own. As wry would, it makes a
 /// new one for each window, on the main thread, which it waits for: it shares the browser process

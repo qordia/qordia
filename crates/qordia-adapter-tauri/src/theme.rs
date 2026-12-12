@@ -1,54 +1,91 @@
-//! Serves the desk's theme under the scheme `qordia-theme`: only the files its package names as
-//! assets, each with a content type fixed by its extension and a policy under which nothing runs,
-//! so that an SVG runs no script even when a window opens it.
+//! Serves the desk's theme under the scheme `qordia-theme`: the desk's own pages in it, and only
+//! the files its package names as assets, each with a content type fixed by its extension and a
+//! policy under which nothing runs, so that an SVG runs no script even when a window opens it.
 
 use std::path::Path;
 use std::sync::Arc;
 
 use percent_encoding::percent_decode_str;
-use qordia_theme::{Assets, SourceError, ThemeFiles, ThemeStack};
+use qordia_theme::{Assets, SourceError, ThemeFile, ThemeFiles, ThemeStack, default_theme};
 use tauri::http::{HeaderValue, Method, StatusCode, header};
 use tauri::{Builder, Runtime};
 use url::Url;
 
-use crate::bundle::{Served, content_type, found, register, status};
+use crate::brand::{Brand, OwnPages, own_pages};
+use crate::bundle::{HTML, Served, content_type, found, register, status};
 use crate::scheme_origin;
 
-/// The scheme of the theme's assets.
+/// The scheme of the theme's assets and the desk's own pages.
 pub(crate) const THEME_SCHEME: &str = "qordia-theme";
 
 /// What every asset is served under: no script, no other file.
 const POLICY: &str = "default-src 'none'; style-src 'unsafe-inline'";
+/// What the desk's pages are served under: no script, and only the theme's images and fonts.
+const PAGE_POLICY: &str = "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; \
+                           font-src 'self'; frame-ancestors 'none'";
 
-/// Registers the scheme of the theme's assets: those of `theme`'s package, when it can read
-/// their files; else the scheme serves nothing.
-pub fn serve_theme<R: Runtime>(builder: Builder<R>, theme: Option<&ThemeStack>) -> Builder<R> {
-    let served = theme.and_then(|theme| {
-        let files = theme.files()?.clone();
-        Some(Arc::new((theme.package().assets().clone(), files)))
+/// What the scheme serves.
+struct Shown {
+    pages: OwnPages,
+    assets: Option<(Assets, ThemeFiles)>,
+}
+
+/// Registers the scheme of the theme: the pages of the desk named `desk`, on the runtime at
+/// `version`, in `theme`, or Qordia's default theme when it has none; and the assets of `theme`'s
+/// package, when it can read their files. Manages the [`Brand`] that the splash and the tray's
+/// About item need, so neither shows without it.
+pub fn serve_theme<R: Runtime>(
+    builder: Builder<R>,
+    theme: Option<&ThemeStack>,
+    desk: &str,
+    version: &str,
+) -> Builder<R> {
+    let plain = theme.is_none().then(default_theme).and_then(Result::ok);
+    let plain = plain.map(ThemeStack::plain);
+    let Some(theme) = theme.or(plain.as_ref()) else {
+        return builder;
+    };
+    let shown = Arc::new(Shown {
+        pages: own_pages(theme, desk, version),
+        assets: theme
+            .files()
+            .map(|files| (theme.package().assets().clone(), files.clone())),
     });
+    let builder = builder.manage(Brand::new(theme));
     register(builder, THEME_SCHEME.to_owned(), move |method, path| {
-        serve(served.as_deref(), method, path)
+        serve(&shown, method, path)
     })
 }
 
 /// The address of the theme's file at `file`, such as `assets/acme sans.woff2`, as pages load it.
 pub(crate) fn theme_file_url(file: &str) -> Option<String> {
+    theme_file(file).map(String::from)
+}
+
+/// The path of the theme's file `file` on its scheme, as the desk's pages there load it.
+pub(crate) fn theme_file_path(file: &ThemeFile) -> Option<String> {
+    theme_file(file.as_str()).map(|url| url.path().to_owned())
+}
+
+fn theme_file(file: &str) -> Option<Url> {
     let mut url = Url::parse(&scheme_origin(THEME_SCHEME)).ok()?;
     url.path_segments_mut()
         .ok()?
         .clear()
         .extend(file.split('/'));
-    Some(url.into())
+    Some(url)
 }
 
-/// The response to one request for the asset at `path` of `served`.
-fn serve(served: Option<&(Assets, ThemeFiles)>, method: &Method, path: &str) -> Served {
+/// The response to one request for the page or asset at `path` of `shown`.
+fn serve(shown: &Shown, method: &Method, path: &str) -> Served {
     if method != Method::GET {
         return status(StatusCode::METHOD_NOT_ALLOWED);
     }
+    if let Some(page) = shown.pages.at(path) {
+        return found_under(page.as_bytes().to_vec(), HTML, PAGE_POLICY);
+    }
     // Only a path the theme's assets name matches, so none leaves its folder, however long.
-    let asked = served.and_then(|(assets, files)| {
+    let asked = shown.assets.as_ref().and_then(|(assets, files)| {
         let path = percent_decode_str(path.strip_prefix('/')?)
             .decode_utf8()
             .ok()?;
@@ -65,15 +102,23 @@ fn serve(served: Option<&(Assets, ThemeFiles)>, method: &Method, path: &str) -> 
             return status(StatusCode::NOT_FOUND);
         }
     };
-    let mut response = found(body, content_type(Path::new(file.as_str())));
-    let headers = response.headers_mut();
-    let policy = HeaderValue::from_static(POLICY);
-    headers.insert(header::CONTENT_SECURITY_POLICY, policy);
+    let mut response = found_under(body, content_type(Path::new(file.as_str())), POLICY);
     // Pages of other origins load fonts, so these alone are served to any origin.
     if assets.fonts.iter().any(|font| &font.file == file) {
         let anyone = HeaderValue::from_static("*");
+        let headers = response.headers_mut();
         headers.insert(header::ACCESS_CONTROL_ALLOW_ORIGIN, anyone);
     }
+    response
+}
+
+/// `body` found, of `content_type`, under the content security policy `policy`.
+fn found_under(body: Vec<u8>, content_type: &'static str, policy: &'static str) -> Served {
+    let mut response = found(body, content_type);
+    let policy = HeaderValue::from_static(policy);
+    response
+        .headers_mut()
+        .insert(header::CONTENT_SECURITY_POLICY, policy);
     response
 }
 
@@ -102,14 +147,21 @@ mod tests {
         (assets, ThemeFiles::new(files))
     }
 
+    /// What the scheme serves with `assets`, and the default theme's pages.
+    fn with_assets(assets: Option<(Assets, ThemeFiles)>) -> Shown {
+        let theme = ThemeStack::plain(default_theme().unwrap());
+        let pages = own_pages(&theme, "Test Desk", "1.2.3");
+        Shown { pages, assets }
+    }
+
     fn header(response: &Served, name: header::HeaderName) -> Option<&str> {
         response.headers().get(name).and_then(|v| v.to_str().ok())
     }
 
     #[test]
     fn only_the_themes_assets_are_served_and_nothing_in_them_runs() {
-        let served = served();
-        let get = |path: &str| serve(Some(&served), &Method::GET, path);
+        let shown = with_assets(Some(served()));
+        let get = |path: &str| serve(&shown, &Method::GET, path);
         let logo = get("/assets/logo.svg");
         assert_eq!(logo.status(), StatusCode::OK);
         assert_eq!(logo.body().as_ref(), b"<svg/>");
@@ -123,9 +175,9 @@ mod tests {
         for other in ["/assets/extra.js", "/qordia-theme.json", "/", "/../x"] {
             assert_eq!(get(other).status(), StatusCode::NOT_FOUND, "{other}");
         }
-        let post = serve(Some(&served), &Method::POST, "/assets/logo.svg");
+        let post = serve(&shown, &Method::POST, "/assets/logo.svg");
         assert_eq!(post.status(), StatusCode::METHOD_NOT_ALLOWED);
-        let none = serve(None, &Method::GET, "/assets/logo.svg");
+        let none = serve(&with_assets(None), &Method::GET, "/assets/logo.svg");
         assert_eq!(none.status(), StatusCode::NOT_FOUND, "no theme's files");
     }
 
@@ -136,8 +188,8 @@ mod tests {
         let mut files = MemoryTheme::default();
         let huge = vec![0; qordia_core::Limit::ThemeAssetBytes.max() + 1];
         files.insert("assets/huge.png", huge);
-        let served = (assets, ThemeFiles::new(files));
-        let get = |path: &str| serve(Some(&served), &Method::GET, path).status();
+        let shown = with_assets(Some((assets, ThemeFiles::new(files))));
+        let get = |path: &str| serve(&shown, &Method::GET, path).status();
         assert_eq!(get("/assets/huge.png"), StatusCode::PAYLOAD_TOO_LARGE);
         assert_eq!(get("/assets/logo.svg"), StatusCode::NOT_FOUND);
     }
@@ -147,6 +199,12 @@ mod tests {
         let url = theme_file_url("assets/acme sans#1.woff2").unwrap();
         let origin = scheme_origin(THEME_SCHEME);
         assert_eq!(url, format!("{origin}/assets/acme%20sans%231.woff2"));
+        let file = ThemeFile::parse("assets/acme sans#1.woff2").unwrap();
+        let path = theme_file_path(&file).unwrap();
+        assert_eq!(
+            path, "/assets/acme%20sans%231.woff2",
+            "for pages on the scheme"
+        );
 
         let name = "フ".repeat(300);
         let long = format!("assets/{name}.woff2");
@@ -155,9 +213,31 @@ mod tests {
         assets.splash = Some(ThemeFile::parse(&long).unwrap());
         let mut files = MemoryTheme::default();
         files.insert(long.clone(), b"long".to_vec());
-        let served = (assets, ThemeFiles::new(files));
+        let shown = with_assets(Some((assets, ThemeFiles::new(files))));
         let url = Url::parse(&theme_file_url(&long).unwrap()).unwrap();
-        let response = serve(Some(&served), &Method::GET, url.path());
+        let response = serve(&shown, &Method::GET, url.path());
         assert_eq!(response.body().as_ref(), b"long");
+    }
+
+    #[test]
+    fn the_desks_pages_are_served_with_no_script_and_only_the_themes_images_and_fonts() {
+        let shown = with_assets(None);
+        for path in ["/splash", "/about"] {
+            let page = serve(&shown, &Method::GET, path);
+            assert_eq!(page.status(), StatusCode::OK, "{path}");
+            assert!(page.body().starts_with(b"<!doctype html>"), "{path}");
+            assert_eq!(header(&page, header::CONTENT_TYPE), Some(HTML));
+            let policy = header(&page, header::CONTENT_SECURITY_POLICY).unwrap();
+            let no_script = policy.starts_with("default-src 'none';") && !policy.contains("script");
+            assert!(no_script, "nothing but what it names loads: {policy}");
+            assert!(policy.contains("frame-ancestors 'none'"), "{policy}");
+            assert_eq!(header(&page, header::ACCESS_CONTROL_ALLOW_ORIGIN), None);
+            let post = serve(&shown, &Method::POST, path);
+            assert_eq!(post.status(), StatusCode::METHOD_NOT_ALLOWED);
+        }
+        assert_eq!(
+            serve(&shown, &Method::GET, "/splash/").status(),
+            StatusCode::NOT_FOUND
+        );
     }
 }

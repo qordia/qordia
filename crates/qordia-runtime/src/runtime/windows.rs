@@ -271,6 +271,7 @@ impl Runtime {
             Change::Ignored => {}
         }
         self.open_next();
+        self.check_splash();
         Ok(())
     }
 

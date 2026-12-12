@@ -9,7 +9,7 @@ repository.workspace = true
 publish.workspace = true
 
 [features]
-# A fake of the SystemAppearance port, whose look a test sets.
+# A fake of the SystemAppearance port, whose look a test sets, and themes made from the default.
 fakes = []
 
 [dependencies]

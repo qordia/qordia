@@ -9,6 +9,7 @@
 #![forbid(unsafe_code)]
 
 mod appearance;
+mod brand;
 mod bundle;
 mod calls;
 mod capability;
@@ -114,6 +115,12 @@ fn scheme_origin(scheme: &str) -> String {
     }
 }
 
+/// The address of `path`, which starts with `/`, on the runtime's scheme `scheme`, as a webview
+/// opens it: Tauri maps it to the scheme's origin.
+fn scheme_url(scheme: &str, path: &str) -> Result<url::Url, url::ParseError> {
+    url::Url::parse(&format!("{scheme}://localhost{path}"))
+}
+
 /// Why the adapter could not set an app up.
 #[derive(Debug, thiserror::Error)]
 pub enum AdapterError {
@@ -140,6 +147,7 @@ pub enum AdapterError {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::brand::{ABOUT, SPLASH};
     use qordia_core::fakes::SequentialIdGen;
 
     #[test]
@@ -156,7 +164,7 @@ mod tests {
         assert_eq!(page_of(&label), Some((Kind::Module, instance)));
         assert_eq!(window_pattern(Kind::Module, &key), "module:chart:*");
         assert_eq!(bundle_scheme(Kind::Module, &key), "module-chart");
-        for other in [SIGN_IN, "app:chart", "app:chart:", "main"] {
+        for other in [SIGN_IN, SPLASH, ABOUT, "app:chart", "app:chart:", "main"] {
             assert_eq!(page_of(other), None, "{other}");
         }
     }

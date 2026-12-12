@@ -26,6 +26,7 @@ mod reloading;
 mod session;
 mod settings;
 mod signing;
+mod splashing;
 mod state;
 mod support;
 mod sync;

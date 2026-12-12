@@ -166,6 +166,16 @@ than the theme's product name, as several desks may run side by side under one t
 window with a themed title bar needs a second webview in the window, which Tauri keeps behind its
 `unstable` feature, so custom title bars wait for E9's multi-webview work.
 
+The splash and the About page are the runtime's own pages on the theme's scheme, under a policy
+that runs no script and loads only the theme's images and fonts. Each takes the theme as the
+stylesheet of a page without the desk's tokens, which follows the scheme the desk sets on its
+windows, so the user's mode as well as the system's. The splash shows the theme's splash image,
+else its logo and product name, from the start until the first layout shows a window or opens
+none, or sign-in shows, for at most 10 s; a desk that opens on its sign-in page skips it, and it
+does not come back in that run. The tray's About item opens the other page: the theme's logo and
+product name, the desk's name, the runtime's version and the theme's. A desk with no theme shows
+both in Qordia's default theme.
+
 ### Settings, keys and slots
 
 A setting's value is, lowest first: its declared default, the desk's, the team's, the user's. A

@@ -13,6 +13,7 @@ use qordia_manifest::Manifest;
 use qordia_runtime::Runtime as Desk;
 use qordia_types::CommandInfo;
 
+use crate::brand::{self, Brand};
 use crate::desk;
 
 /// The id of the desk's tray icon.
@@ -20,13 +21,14 @@ const TRAY: &str = "desk";
 /// How the tray menu's item of a module's command starts its id; the command's id follows.
 const COMMAND: &str = "command:";
 const DIAGNOSTICS: &str = "diagnostics";
+const ABOUT: &str = "about";
 const SIGN_OUT: &str = "sign-out";
 const QUIT: &str = "quit";
 
 /// Adds the tray icon of the desk `manifest` describes: its name, with "(unmanaged)" when the
 /// computer is `unmanaged` by machine policy, its `icon` (or the runtime's own), and a menu of the
 /// modules' `commands`, then Collect diagnostics, which has `diagnose` collect them off the event
-/// loop, then Sign out if users sign in, then Quit. A click shows the desk's home, and a
+/// loop, then About, then Sign out if users sign in, then Quit. A click shows the desk's home, and a
 /// right-click the menu.
 ///
 /// # Errors
@@ -42,7 +44,8 @@ pub fn tray<R: Runtime, M: Manager<R>>(
 ) -> tauri::Result<()> {
     let diagnose = Arc::new(diagnose);
     let menu = Menu::new(manager)?;
-    for item in items(commands, manifest.auth().is_some()) {
+    let about = manager.try_state::<Brand>().map(|brand| brand.about());
+    for item in items(commands, about, manifest.auth().is_some()) {
         match item {
             Some((id, title)) => {
                 menu.append(&MenuItem::with_id(manager, id, title, true, None::<&str>)?)?;
@@ -75,6 +78,7 @@ pub fn tray<R: Runtime, M: Manager<R>>(
                 let diagnose = Arc::clone(&diagnose);
                 with_desk(app, move |desk| diagnose(desk));
             }
+            ABOUT => brand::show_about(app),
             SIGN_OUT => with_desk(app, Desk::sign_out),
             QUIT => with_desk(app, Desk::quit),
             id => {
@@ -113,12 +117,17 @@ pub(crate) fn set_tray_icon<R: Runtime>(app: &AppHandle<R>, png: Option<Vec<u8>>
 }
 
 /// The tray menu's items, in order: each module command's id and title, a line (`None`) after
-/// them, then Collect diagnostics, then Sign out if users sign in, then Quit. A `&` in a title
-/// shows as itself, rather than marking the key that picks the item.
-fn items(commands: &[CommandInfo], signs_in: bool) -> Vec<Option<(String, String)>> {
+/// them, then Collect diagnostics, then `about`, the About page's title, then Sign out if users
+/// sign in, then Quit. A `&` in a title shows as itself, rather than marking the key that picks
+/// the item.
+fn items(
+    commands: &[CommandInfo],
+    about: Option<String>,
+    signs_in: bool,
+) -> Vec<Option<(String, String)>> {
     let mut items: Vec<_> = commands
         .iter()
-        .map(|c| Some((format!("{COMMAND}{}", c.id), c.title.replace('&', "&&"))))
+        .map(|c| Some((format!("{COMMAND}{}", c.id), c.title.clone())))
         .collect();
     if !items.is_empty() {
         items.push(None);
@@ -127,11 +136,15 @@ fn items(commands: &[CommandInfo], signs_in: bool) -> Vec<Option<(String, String
         DIAGNOSTICS.to_owned(),
         "Collect diagnostics".to_owned(),
     )));
+    if let Some(about) = about {
+        items.push(Some((ABOUT.to_owned(), about)));
+    }
     if signs_in {
         items.push(Some((SIGN_OUT.to_owned(), "Sign out".to_owned())));
     }
     items.push(Some((QUIT.to_owned(), "Quit".to_owned())));
-    items
+    let shown = |(id, title): (String, String)| (id, title.replace('&', "&&"));
+    items.into_iter().map(|item| item.map(shown)).collect()
 }
 
 /// The command whose tray menu item is `id`, if it is a command's.
@@ -243,7 +256,7 @@ mod tests {
     }
 
     #[test]
-    fn the_tray_lists_the_commands_then_diagnostics_sign_out_and_quit() {
+    fn the_tray_lists_the_commands_then_diagnostics_about_sign_out_and_quit() {
         let tools = CommandInfo {
             id: "acme.tools.show".to_owned(),
             title: "R&D tools".to_owned(),
@@ -255,11 +268,14 @@ mod tests {
             item("command:acme.tools.show", "R&&D tools"),
             None,
             item("diagnostics", "Collect diagnostics"),
+            item("about", "About R&&D Desk"),
             item("sign-out", "Sign out"),
             item("quit", "Quit"),
         ];
-        assert_eq!(items(&[tools], true), listed);
-        assert_eq!(items(&[], false), [listed[2].clone(), item("quit", "Quit")]);
+        let about = Some("About R&D Desk".to_owned());
+        assert_eq!(items(&[tools], about, true), listed);
+        let plain = [listed[2].clone(), item("quit", "Quit")];
+        assert_eq!(items(&[], None, false), plain, "no theme to show");
         assert_eq!(
             command_of("command:acme.tools.show"),
             Some("acme.tools.show")

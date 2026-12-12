@@ -18,7 +18,7 @@ use crate::{AdapterError, bundle_scheme};
 
 pub(crate) type Served = Response<Cow<'static, [u8]>>;
 
-const HTML: &str = "text/html; charset=utf-8";
+pub(crate) const HTML: &str = "text/html; charset=utf-8";
 
 /// Content types by file extension; anything else is `application/octet-stream`.
 const TYPES: [(&str, &str); 24] = [
@@ -110,13 +110,17 @@ fn source(module: &Module) -> Result<(Option<PathBuf>, String), AdapterError> {
 
 /// The page of a module's window, which loads the script at `script` as an ES module.
 fn page(script: &str) -> String {
-    let src = script
-        .replace('&', "&amp;")
-        .replace('"', "&quot;")
-        .replace('<', "&lt;");
+    let src = html_escaped(script);
     format!(
         "<!doctype html>\n<meta charset=\"utf-8\">\n<script type=\"module\" src=\"{src}\"></script>\n"
     )
+}
+
+/// `text` as HTML text or a quoted attribute's value, which cannot end either.
+pub(crate) fn html_escaped(text: &str) -> String {
+    text.replace('&', "&amp;")
+        .replace('"', "&quot;")
+        .replace('<', "&lt;")
 }
 
 /// The response to one request on a module's scheme: its page, or a file in its folder `root`.
