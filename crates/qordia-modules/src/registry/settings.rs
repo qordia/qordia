@@ -5,7 +5,7 @@ use qordia_types::module_manifest_v1::Setting;
 use serde_json::Value;
 
 use super::{Loaded, Registry};
-use crate::desk::{own_declaration, own_declarations};
+use crate::desk;
 use crate::id::{DESK_ID, ModuleId};
 use crate::locks::setting_id;
 use crate::settings::check_value;
@@ -63,7 +63,7 @@ impl Registry {
     /// name.
     #[must_use]
     pub fn declarations(&self) -> Vec<Declared<'_>> {
-        let own = own_declarations().map(|(name, setting)| Declared {
+        let own = self.own.0.iter().map(|(name, setting)| Declared {
             module: None,
             name,
             setting,
@@ -133,13 +133,20 @@ impl Registry {
     /// The runtime's own setting `name`, such as [`THEME_MODE`](crate::THEME_MODE).
     #[must_use]
     pub fn own(&self, name: &str) -> Option<Declared<'_>> {
-        let (name, setting) = own_declaration(name)?;
+        let (name, setting) = self.own.0.get_key_value(name)?;
         let module = None;
         Some(Declared {
             module,
             name,
             setting,
         })
+    }
+
+    /// Offers `locales`, each a locale the desk has strings for, as values of the runtime's own
+    /// setting [`LOCALE`](crate::LOCALE). Before [`set_team`](Self::set_team), so the team may
+    /// pick one of them.
+    pub fn set_locales<'a>(&mut self, locales: impl IntoIterator<Item = &'a str>) {
+        self.own = desk::declare(locales);
     }
 
     /// The setting `name` of the module `module`, when it declares one.

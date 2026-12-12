@@ -21,12 +21,14 @@ qordia-manifest = { workspace = true }
 qordia-modules = { workspace = true }
 qordia-permissions = { workspace = true }
 qordia-runtime = { workspace = true }
+qordia-strings = { workspace = true }
 qordia-theme = { workspace = true }
 qordia-types = { workspace = true }
 qordia-windows = { workspace = true }
 rfd = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
+sys-locale = { workspace = true }
 tauri = { workspace = true, features = ["tray-icon", "image-png", "image-ico"] }
 tauri-plugin-global-shortcut = { workspace = true }
 thiserror = { workspace = true }

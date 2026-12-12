@@ -13,6 +13,7 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 qordia-manifest = { workspace = true }
+qordia-strings = { workspace = true }
 qordia-theme = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }

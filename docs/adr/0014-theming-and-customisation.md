@@ -3,8 +3,8 @@
 - Status: accepted
 - Date: 2026-12-10
 - Milestone: E5
-- Changes: ADR 0001 (new crate `qordia-theme`), ADR 0009 (themes and string packages load as
-  modules do; modules fill slots), ADR 0011 (`LockedSettings`)
+- Changes: ADR 0001 (new crates `qordia-theme` and `qordia-strings`), ADR 0009 (themes and string
+  packages load as modules do; modules fill slots), ADR 0011 (`LockedSettings`)
 
 ## Context
 
@@ -208,7 +208,36 @@ cannot choose a theme or change its tokens, only the mode, so a locked brand nee
 one module, through the new permission `settings.manage`. A module may fill a slot: the sign-in
 screen, the splash or the screen of an empty desk; the first in the desk's order wins, and the
 default stays otherwise. First-party strings go through `@qordia/i18n`; a theme or a string
-package may add to them or replace them.
+package may add to them or replace them ([below](#strings)).
+
+### Strings
+
+A string package holds `qordia-strings.json` (`schemas/strings.v1.json`: its id, version, `engine`
+range, name and the folder of its strings) and, in that folder, one catalog per locale, named for
+it, such as `fr.json` (`schemas/catalog.v1.json`). A theme may have such a folder too. The rules
+for files are a theme's, so a string package holds no code either, and it loads as a theme does:
+from a folder or a pinned `.tgz` that policy allows, recorded as `strings.loaded` or
+`strings.rejected`. The manifest lists string packages under `strings`, in order.
+
+A catalog's keys are a module's id, a `.` and a name of the module's, such as
+`qordia.dock.position`, and each value is a text or a plural, by CLDR category (`zero`, `one`,
+`two`, `few`, `many`, `other`). A module's own English strings are in its code, so a desk needs no
+package to work. The desk's strings go, lowest first: the theme's, then each package's in the
+manifest's order, a later one replacing an earlier one's text for the same key and locale.
+
+The new domain crate `qordia-strings` owns locales, catalogs and their merging. The runtime owns
+the locale: the user's setting `qordia.desk.locale`, whose values are `system`, English and each
+locale the desk has strings for, so `settle` gives it those locales before the team's values are
+checked. `system` is the locale the system shows, read once as the desk starts with `sys-locale`,
+else English. A module's page asks `get_strings` for its own strings, for the locale and each more
+general one, then English (`fr-CA`, `fr`, `en`; a system's `zh-Hans-CN` also tries `zh-CN` before
+`zh`), before its module starts, so a module reads them without waiting. `@qordia/i18n` only fills
+placeholders, picks plurals with `Intl.PluralRules` and gives a text's direction. A page takes its
+strings as it starts, so when the locales pages were given change, every module's page loads again
+where it is, rather than each page being told to redraw; the resolver's window hides first, as the
+choices it was asked are cancelled. The runtime's own windows (the
+tray, About, the sign-in page) look up their strings the same way; the desk's error messages, for
+developers and the log, stay in English.
 
 ### Team defaults
 
@@ -226,7 +255,8 @@ the desk gives wrongly. E6 replaces it with defaults chosen by role.
 ## Consequences
 
 - The brand is set once, in a package that cannot run code, and the same runtime shows any brand.
-- One Rust crate owns tokens, so the runtime, the CLI and the generated CSS cannot disagree.
+- One Rust crate owns tokens, so the runtime, the CLI and the generated CSS cannot disagree, and
+  one owns strings and locales.
 - `@qordia/ui-kit`'s variables are renamed to the contract's (`--q-surface` is now
   `--q-color-surface`).
 - Custom title bars, and macOS's accent, contrast and motion settings, wait for E9; publishing team

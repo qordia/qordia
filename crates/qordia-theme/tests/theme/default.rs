@@ -8,7 +8,10 @@ use crate::support::over_default;
 #[test]
 fn the_default_theme_loads_and_checks_clean() {
     let theme = default_theme().unwrap();
-    assert_eq!((theme.id(), theme.name()), ("qordia.default", "Qordia"));
+    assert_eq!(
+        (theme.about().id(), theme.about().name()),
+        ("qordia.default", "Qordia")
+    );
     assert_eq!(
         theme.product(),
         "Qordia",

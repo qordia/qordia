@@ -27,7 +27,7 @@ impl ThemeFile {
             Ok(Self(path.to_owned()))
         } else {
             Err(format!(
-                "`{path}` is not a path inside the theme, such as `assets/logo.svg`"
+                "`{path}` is not a path inside the package, such as `assets/logo.svg`"
             ))
         }
     }

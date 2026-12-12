@@ -25,7 +25,7 @@ pub use chain::{
     CHAIN_BUDGET, Chain, Expired, Outcome, STOP_TIMEOUT, STRIKES, Step, Stop, Strikes, Verdict,
 };
 pub use contributions::{Command, Contributions, DockItem, image_type};
-pub use desk::THEME_MODE;
+pub use desk::{LOCALE, SYSTEM_LOCALE, THEME_MODE};
 pub use id::{DESK_ID, ModuleId};
 pub use interception::{Interception, Question, TimedOut};
 pub use keys::key_holder;

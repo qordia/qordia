@@ -63,6 +63,7 @@ pub fn record(
         app: None,
         module: None,
         theme: None,
+        strings: None,
         team: None,
         manifest: None,
         permission: None,
@@ -115,6 +116,12 @@ fn fill(record: &mut AuditRecord, event: &Event<'_>) {
         // With no package, it is about the manifest's own tokens, which the reason names.
         Event::ThemeRejected { id, from, .. } => {
             record.theme = from.map(|from| module(id, None, Some(from)));
+        }
+        Event::StringsLoaded { id, version, from } => {
+            record.strings = Some(module(Some(id), Some(version), Some(from)));
+        }
+        Event::StringsRejected { id, from, .. } => {
+            record.strings = Some(module(id, None, Some(from)));
         }
         Event::TeamLoaded { url } | Event::TeamRejected { url, .. } => {
             record.team = Some(AuditTeam {

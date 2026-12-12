@@ -6,11 +6,13 @@ use qordia_core::Classify;
 use qordia_manifest::{DeskTeam, Manifest, TeamDefaults, parse_team};
 use qordia_modules::Registry;
 use qordia_policy::Policies;
+use qordia_strings::{Catalogs, Locale, Strings, StringsPackage};
 use qordia_theme::{ThemeError, ThemeStack, TokenTree, default_theme};
 use serde_json::{Map, Value};
 use url::Url;
 
 use crate::load::{Fetch, LoadError, Oversight, read_checked};
+use crate::strings::desk_strings;
 
 /// The team's defaults the desk's `manifest` names, once policy lets them come from where they
 /// are, after any redirect, and they match the integrity that pins them, if any. `None` when the
@@ -67,22 +69,29 @@ async fn team_file(
     Ok((defaults, loaded.url))
 }
 
-/// The desk's theme, once what loads alongside its modules has: the one `theme` loaded, or none
-/// when it is refused, with the team's defaults that `team` loaded laid over it and over
-/// `modules`. Adds what the desk does without to `left_out`, for people, each also logged.
+/// The desk's theme and strings, once what loads alongside its modules has: the one `theme`
+/// loaded, or none when it is refused, with the team's defaults that `team` loaded laid over it
+/// and over `modules`; and its strings with those of each of the string packages `strings`
+/// loaded over them, whose locales `modules` offers. Adds what the desk does without to `left_out`, for people, each
+/// also logged.
 pub fn settle(
     modules: &mut Registry,
-    theme: Result<Option<ThemeStack>, String>,
+    theme: Result<Option<(ThemeStack, Catalogs)>, String>,
+    strings: Vec<Result<StringsPackage, String>>,
     team: Result<Option<TeamDefaults>, String>,
     left_out: &mut Vec<String>,
-) -> Option<ThemeStack> {
-    let mut theme = theme.unwrap_or_else(|reason| {
+) -> (Option<ThemeStack>, Strings) {
+    let loaded = theme.unwrap_or_else(|reason| {
         tracing::warn!(%reason, "the desk's theme is left out");
         left_out.push(reason);
         None
     });
+    let (mut theme, theirs) = loaded.unzip();
+    let strings = desk_strings(theirs.unwrap_or_default(), strings, left_out);
+    // Before the team's values, whose locale is one of these.
+    modules.set_locales(strings.locales().map(Locale::as_str));
     left_out.extend(apply_team(team, modules, &mut theme));
-    theme
+    (theme, strings)
 }
 
 /// Gives `modules` the team's values for settings and keys for commands, and lays its tokens over

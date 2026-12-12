@@ -280,4 +280,9 @@ impl Runtime {
     fn choosing(&self) -> MutexGuard<'_, Choosing> {
         lock(&self.choosing)
     }
+
+    /// The resolver's page that asks the user, once it listens.
+    pub(super) fn asking_page(&self) -> Option<InstanceId> {
+        self.choosing().listener.clone()
+    }
 }

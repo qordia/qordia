@@ -16,7 +16,7 @@ use serde_json::{Map, Value};
 
 use super::Runtime;
 use super::answers::{Answer, Reply};
-use super::modules::module_info;
+use super::modules::{module_info, of};
 use super::windows::Start;
 use crate::error::{RuntimeError, to_platform_error};
 
@@ -190,10 +190,10 @@ impl Runtime {
             }
             (Command::SaveWorkspace, _) => Ok(Next::Save(need(args.name, "name")?)),
             (Command::CurrentWindow, Principal::App(_)) => Ok(Next::Describe(me.clone())),
-            (Command::CurrentModule, Principal::Module(loaded)) => {
-                Ok(Next::Answer(Answer::Module(Some(module_info(loaded)))))
+            (Command::CurrentModule, _) => {
+                Ok(Next::Answer(Answer::Module(of(who).map(module_info))))
             }
-            (Command::CurrentModule, Principal::App(_)) => Ok(Next::Answer(Answer::Module(None))),
+            (Command::GetStrings, _) => Ok(Next::Answer(self.strings_for(who))),
             // A module's window hides rather than closes, so its module goes on.
             (Command::CloseWindow, Principal::Module(_)) if args.instance_id.is_none() => {
                 self.show_window(me, false, false)?;

@@ -72,8 +72,8 @@ impl Runtime {
             tokens: tokens(&resolved)?,
             variables: resolved.variables(),
             theme: ThemeInfo {
-                id: package.id().to_owned(),
-                name: package.name().to_owned(),
+                id: package.about().id().to_owned(),
+                name: package.about().name().to_owned(),
                 product_name: package.product().to_owned(),
                 logo: served(assets.logo_on(mode, &look)),
                 notification_sound: served(assets.notification_sound.as_ref()),
@@ -214,14 +214,10 @@ impl Runtime {
     /// The signed-in user's mode, unless policy locks it, else the team's, else the desk's.
     fn mode_choice(&self) -> ModeChoice {
         let desk = self.manifest.theme().mode.unwrap_or_default();
-        let Ok(declared) = self.mode_setting() else {
-            return desk;
-        };
-        let user = self.user().ok();
-        let at = user.and_then(|user| self.key_of(&declared, user).ok());
-        let kept = at.and_then(|at| self.documents.setting(&at).ok()).flatten();
-        let (value, _) = self.value_of(&declared, kept.as_ref());
-        serde_json::from_value(value).unwrap_or(desk)
+        let value = self.own_value(THEME_MODE);
+        value
+            .and_then(|value| serde_json::from_value(value).ok())
+            .unwrap_or(desk)
     }
 
     /// The desk's own setting of its mode.

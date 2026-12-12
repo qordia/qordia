@@ -1,13 +1,14 @@
 //! `qordia-theme` compiled to WebAssembly for `@qordia/theme/engine`, so `qordia theme validate`
-//! checks a theme as the runtime does. Only strings and bytes cross the boundary, so the same code
-//! runs in native tests.
+//! checks a theme as the runtime does, its strings with `qordia-strings`. Only strings and bytes
+//! cross the boundary, so the same code runs in native tests.
 #![forbid(unsafe_code)]
 
 use std::collections::BTreeMap;
 
 use qordia_manifest::Issue;
+use qordia_strings::catalogs_in;
 use qordia_theme::{
-    Layers, MemoryTheme, Mode, SystemLook, ThemeError, default_theme, load, resolve, validate,
+    Layers, MemoryTheme, Mode, SystemLook, ThemeError, check, default_theme, load, resolve,
 };
 use serde::Serialize;
 use wasm_bindgen::prelude::wasm_bindgen;
@@ -63,13 +64,24 @@ impl Theme {
     }
 
     /// What `qordia theme validate` reports, as JSON `{ "errors": [...], "warnings": [...] }` of
-    /// `{ "path", "problem", "fix" }` each.
+    /// `{ "path", "problem", "fix" }` each: what loading the theme finds, or when it loads, what
+    /// checking it and its strings finds.
     #[must_use]
     pub fn validate(&self) -> String {
-        let report = validate(&self.files);
+        let (errors, warnings) = match load(&self.files) {
+            Ok(package) => {
+                let mut report = check(&package);
+                let strings = package.strings().map(|at| catalogs_in(&self.files, at));
+                if let Some(Err(error)) = strings {
+                    report.errors.extend_from_slice(error.issues());
+                }
+                (report.errors, report.warnings)
+            }
+            Err(error) => (error.issues().to_vec(), Vec::new()),
+        };
         json(&Report {
-            errors: report.errors.iter().map(Finding::from).collect(),
-            warnings: report.warnings.iter().map(Finding::from).collect(),
+            errors: errors.iter().map(Finding::from).collect(),
+            warnings: warnings.iter().map(Finding::from).collect(),
         })
     }
 

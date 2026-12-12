@@ -8,6 +8,7 @@
 )]
 
 pub mod audit_event_v1;
+pub mod catalog_v1;
 pub mod error_v1;
 pub mod fdc3;
 pub mod ipc_qordia_choice_cancelled_v1;
@@ -28,6 +29,7 @@ pub mod ipc_qordia_session_v1;
 pub mod ipc_qordia_setting_changed_v1;
 pub mod ipc_qordia_shortcut_info_v1;
 pub mod ipc_qordia_state_event_v1;
+pub mod ipc_qordia_strings_v1;
 pub mod ipc_qordia_theme_changed_v1;
 pub mod ipc_qordia_user_v1;
 pub mod ipc_qordia_windows_v1;
@@ -38,6 +40,7 @@ pub mod platform_manifest_v1;
 pub mod policy_settings;
 pub mod policy_v1;
 pub mod state_v1;
+pub mod strings_v1;
 pub mod team_v1;
 pub mod theme_contract;
 pub mod theme_tokens_v1;

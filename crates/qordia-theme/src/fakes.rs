@@ -65,7 +65,7 @@ mod tests {
         });
         files.insert("assets/app.png", b"app".to_vec());
         let stack = stacked(files).unwrap();
-        assert_eq!(stack.package().id(), "acme.brand");
+        assert_eq!(stack.package().about().id(), "acme.brand");
         let icon = stack.package().assets().app_icon.as_ref().unwrap();
         assert_eq!(stack.files().unwrap().asset(icon).unwrap(), b"app");
         let unloadable = default_with(|manifest| manifest["id"] = json!(1));

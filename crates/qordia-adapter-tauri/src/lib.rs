@@ -19,6 +19,7 @@ mod environment;
 mod frame;
 mod host;
 mod hotkeys;
+mod locale;
 mod notifier;
 mod pages;
 mod plugin;
@@ -42,6 +43,7 @@ pub use desk::{confirm_link, icon, keep_running_in_tray, report_failure, tell, t
 pub use environment::webview_crash_reports;
 pub use host::TauriWindowHost;
 pub use hotkeys::hotkeys;
+pub use locale::system_locale;
 pub use notifier::OsNotifier;
 pub use pages::{Pages, manage_pages};
 pub use plugin::plugin;

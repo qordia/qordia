@@ -202,18 +202,18 @@ pub fn one_of_each(about: &About) -> Vec<Event<'_>> {
             from: None,
             why: refused,
         },
+        Event::StringsLoaded {
+            id: "acme.strings-fr",
+            version: "1.0.0",
+            from: &about.package,
+        },
+        Event::StringsRejected {
+            id: None,
+            from: &about.folder,
+            why: refused,
+        },
         Event::TeamLoaded { url },
         Event::TeamRejected { url, why: refused },
-        Event::SignedIn,
-        Event::SignedOut,
-        Event::SessionLocked,
-        Event::SessionExpired,
-        Event::PermissionDenied {
-            caller: Caller::App(app, instance),
-            command: "apps.launch",
-            needs: Some("apps.launch"),
-            reason: "not granted",
-        },
     ];
     events.extend(the_rest(app, instance, refused));
     events
@@ -226,6 +226,16 @@ fn the_rest<'a>(app: &'a AppId, instance: &'a InstanceId, refused: Failure<'a>) 
         key: "trading",
     };
     vec![
+        Event::SignedIn,
+        Event::SignedOut,
+        Event::SessionLocked,
+        Event::SessionExpired,
+        Event::PermissionDenied {
+            caller: Caller::App(app, instance),
+            command: "apps.launch",
+            needs: Some("apps.launch"),
+            reason: "not granted",
+        },
         Event::AppLaunched(app, instance),
         Event::AppClosed(app, instance),
         Event::BridgeConnected(app),

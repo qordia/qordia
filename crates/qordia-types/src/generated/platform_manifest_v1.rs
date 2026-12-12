@@ -700,6 +700,9 @@ pub struct PlatformManifest {
     pub schema: ::std::option::Option<::std::string::String>,
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub state: ::std::option::Option<State>,
+    ///String packages, each holding strings in one locale or more that add to or replace the strings of the desk's modules and of the runtime, over the theme's. A later package's string replaces an earlier one's. The user picks the locale with the setting `qordia.desk.locale`, which offers every locale the desk has strings for.
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub strings: ::std::vec::Vec<StringPackage>,
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub team: ::std::option::Option<DeskTeam>,
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
@@ -785,6 +788,16 @@ pub struct StateDefaults {
     ///The team's saved workspace for users who have no last session and no default of their own.
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub workspace: ::std::option::Option<::std::string::String>,
+}
+///A string package: a `qordia-strings.json` and its strings, and only data, never code.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct StringPackage {
+    ///Pins the package to one `.tgz`, given as `source`: its sha512 hash as npm writes `dist.integrity`. The package is used only if the file matches.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub integrity: ::std::option::Option<::std::string::String>,
+    ///Where the package comes from: an npm package name such as `@acme/qordia-strings-fr`, installed beside this manifest, or the path of its folder relative to this manifest, each holding a `qordia-strings.json`; or, with `integrity`, the path or https URL of the package's `.tgz`. A package is never loaded from the URL of a folder, which could change under the desk.
+    pub source: ::std::string::String,
 }
 ///Where a web app loads from.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]

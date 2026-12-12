@@ -5,20 +5,19 @@ use std::fs;
 use std::path::Path;
 use std::sync::Arc;
 
-use qordia_audit::fakes::{RecordedAudit, recorded};
-use qordia_auth::fakes::MemorySecrets;
+use qordia_audit::fakes::RecordedAudit;
 use qordia_core::ErrorCode;
 use qordia_manifest::Integrity;
 use qordia_policy::Policies;
-use qordia_runtime::{ModuleFolders, Oversight, forget_unpinned, load_theme};
+use qordia_runtime::{forget_unpinned, load_theme};
+use qordia_strings::Catalogs;
 use qordia_theme::fakes::default_with;
 use qordia_theme::{Listed, ThemeFile, ThemeSource, ThemeStack};
 use qordia_types::audit_event_v1::AuditType;
 use serde_json::{Value, json};
 
-use crate::auditing::clock;
 use crate::loading::{VERSION, desk_in, machine_policy, unmanaged};
-use crate::pinning::{cache, kept, packed, served_from};
+use crate::pinning::{PackageLoad, cache, kept, packed, served_from};
 use crate::support::{CannedFetch, no_fetch, now};
 
 const TARBALL: &str = "https://themes.acme.example/brand/-/brand-1.2.0.tgz";
@@ -47,28 +46,37 @@ fn write_theme(folder: &Path, id: &str, extra: &[(&str, &str)]) {
     }
 }
 
-/// What the desk in `root/desk` that gives `theme` loads through `fetch` under `policies`, and what its auditor
-/// recorded.
+/// Changes the manifest of the theme in `folder` with `change`.
+fn edit_manifest(folder: &Path, change: impl FnOnce(&mut Value)) {
+    let at = folder.join("qordia-theme.json");
+    let mut manifest: Value = serde_json::from_slice(&fs::read(&at).unwrap()).unwrap();
+    change(&mut manifest);
+    fs::write(at, manifest.to_string()).unwrap();
+}
+
+/// The desk's theme with its strings, or why it is refused.
+type Loaded = Result<Option<(ThemeStack, Catalogs)>, String>;
+
+/// What the desk in `root/desk` that gives `theme` loads through `fetch` under `policies`, and
+/// what its auditor recorded.
 fn load(
     root: &Path,
     theme: &Value,
     fetch: &CannedFetch,
     policies: &Policies,
-) -> (Result<Option<ThemeStack>, String>, Arc<RecordedAudit>) {
-    let manifest = desk_in(root, "theme", theme);
-    let (audit, sink) = recorded(clock());
-    let oversight = Oversight {
-        policies,
-        audit: &audit,
-    };
-    let pinned = cache(root);
-    let folders = ModuleFolders {
-        own: None,
-        pinned: Some(&pinned),
-    };
-    let (secrets, version) = (MemorySecrets::default(), VERSION);
-    let loading = load_theme(&manifest, &version, fetch, folders, oversight, &secrets);
-    (now(loading), sink)
+) -> (Loaded, Arc<RecordedAudit>) {
+    let (manifest, version) = (desk_in(root, "theme", theme), VERSION);
+    let with = PackageLoad::new(root);
+    let (folders, oversight) = (with.folders(), with.oversight(policies));
+    let loading = load_theme(
+        &manifest,
+        &version,
+        fetch,
+        folders,
+        oversight,
+        &with.secrets,
+    );
+    (now(loading), with.sink)
 }
 
 #[test]
@@ -87,8 +95,8 @@ fn a_theme_in_a_folder_loads_with_the_desks_tokens_and_is_recorded() {
     let theme = json!({"source": "./themes/acme",
         "overrides": {"color": {"accent": {"$value": {"colorSpace": "srgb", "components": [0.04, 0.36, 0.68]}}}}});
     let (loaded, sink) = load(root.path(), &theme, &no_fetch(), &unmanaged());
-    let loaded = loaded.unwrap().unwrap();
-    assert_eq!(loaded.package().id(), "acme.brand");
+    let (loaded, _) = loaded.unwrap().unwrap();
+    assert_eq!(loaded.package().about().id(), "acme.brand");
     let asset = loaded
         .files()
         .unwrap()
@@ -120,10 +128,7 @@ fn a_theme_that_holds_code_does_not_resolve_or_needs_another_runtime_is_left_out
     assert_eq!(sink.records()[0].code, Some(ErrorCode::InvalidInput));
 
     fs::remove_file(folder.join("index.js")).unwrap();
-    let mut manifest: Value =
-        serde_json::from_slice(&fs::read(folder.join("qordia-theme.json")).unwrap()).unwrap();
-    manifest["engine"] = json!(">=9");
-    fs::write(folder.join("qordia-theme.json"), manifest.to_string()).unwrap();
+    edit_manifest(&folder, |manifest| manifest["engine"] = json!(">=9"));
     let (loaded, sink) = load(root.path(), &theme, &no_fetch(), &unmanaged());
     assert!(loaded.unwrap_err().contains("it needs Qordia >=9"));
     let recorded = sink.records()[0].theme.clone().unwrap();
@@ -137,6 +142,32 @@ fn a_theme_that_holds_code_does_not_resolve_or_needs_another_runtime_is_left_out
     let (loaded, sink) = load(root.path(), &tokens, &no_fetch(), &unmanaged());
     assert!(loaded.unwrap_err().contains("`{color.nope}` names nothing"));
     assert_eq!(sink.records()[0].theme, None, "the desk names no package");
+}
+
+#[test]
+fn a_theme_gives_its_strings_and_one_whose_strings_are_not_valid_is_left_out() {
+    let root = tempfile::tempdir().unwrap();
+    let folder = root.path().join("desk/themes/acme");
+    let french = ("strings/fr.json", r#"{"qordia.dock.pin": "Épingler"}"#);
+    write_theme(&folder, "acme.brand", &[french]);
+    edit_manifest(&folder, |manifest| {
+        manifest["strings"] = json!("./strings/");
+    });
+    let theme = json!({"source": "./themes/acme"});
+    let (loaded, _) = load(root.path(), &theme, &no_fetch(), &unmanaged());
+    let (_, strings) = loaded.unwrap().unwrap();
+    let locales: Vec<&str> = strings.iter().map(|(locale, _)| locale.as_str()).collect();
+    assert_eq!(locales, ["fr"]);
+    assert_eq!(strings[0].1.keys().collect::<Vec<_>>(), ["qordia.dock.pin"]);
+
+    fs::write(folder.join("strings/fr.json"), r#"{"pin": "Épingler"}"#).unwrap();
+    let (loaded, sink) = load(root.path(), &theme, &no_fetch(), &unmanaged());
+    let refused = loaded.unwrap_err();
+    assert!(
+        refused.contains("`pin` is not the key of a module's string"),
+        "{refused}"
+    );
+    assert_eq!(sink.types(), [AuditType::ThemeRejected]);
 }
 
 #[test]
@@ -159,7 +190,10 @@ fn policy_judges_where_a_theme_comes_from_as_a_modules() {
     let theme = json!({"source": TARBALL, "integrity": Integrity::of(&tgz).to_string()});
     let fetch = served_from(TARBALL, &tgz);
     let (loaded, _) = load(root.path(), &theme, &fetch, &pinned_only);
-    assert_eq!(loaded.unwrap().unwrap().package().id(), "acme.brand");
+    assert_eq!(
+        loaded.unwrap().unwrap().0.package().about().id(),
+        "acme.brand"
+    );
 
     // The desk keeps the theme it pins, as it keeps its modules'.
     let (unpacked, copy) = kept(root.path(), &tgz);

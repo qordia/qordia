@@ -4417,6 +4417,7 @@ dependencies = [
  "qordia-modules",
  "qordia-permissions",
  "qordia-runtime",
+ "qordia-strings",
  "qordia-sys-windows",
  "qordia-theme",
  "qordia-types",
@@ -4424,6 +4425,7 @@ dependencies = [
  "rfd",
  "serde",
  "serde_json",
+ "sys-locale",
  "tauri",
  "tauri-plugin",
  "tauri-plugin-global-shortcut",
@@ -4442,6 +4444,7 @@ name = "qordia-adapter-theme-wasm"
 version = "0.0.0"
 dependencies = [
  "qordia-manifest",
+ "qordia-strings",
  "qordia-theme",
  "serde",
  "serde_json",
@@ -4616,6 +4619,7 @@ dependencies = [
  "qordia-permissions",
  "qordia-policy",
  "qordia-runtime",
+ "qordia-strings",
  "qordia-theme",
  "qordia-types",
  "qordia-windows",
@@ -4649,6 +4653,7 @@ dependencies = [
  "qordia-modules",
  "qordia-policy",
  "qordia-runtime",
+ "qordia-strings",
  "qordia-theme",
  "qordia-windows",
  "qordia-workspace",
@@ -4686,6 +4691,17 @@ dependencies = [
  "tracing-subscriber",
  "url",
  "whoami",
+]
+
+[[package]]
+name = "qordia-strings"
+version = "0.0.0"
+dependencies = [
+ "proptest",
+ "qordia-core",
+ "qordia-manifest",
+ "qordia-theme",
+ "qordia-types",
 ]
 
 [[package]]
@@ -6022,6 +6038,15 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.10",
+]
+
+[[package]]
+name = "sys-locale"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8eab9a99a024a169fe8a903cf9d4a3b3601109bcc13bd9e3c6fff259138626c4"
+dependencies = [
+ "libc",
 ]
 
 [[package]]

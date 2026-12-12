@@ -16,6 +16,8 @@ export type AuditType =
   | 'module.rejected'
   | 'theme.loaded'
   | 'theme.rejected'
+  | 'strings.loaded'
+  | 'strings.rejected'
   | 'team.loaded'
   | 'team.rejected'
   | 'auth.signIn'
@@ -116,6 +118,10 @@ export interface AuditRecord {
    * The theme package the desk's manifest names, which it is about.
    */
   theme?: AuditModule;
+  /**
+   * The string package the desk's manifest lists, which it is about.
+   */
+  strings?: AuditModule;
   /**
    * The team's defaults the desk's manifest names, which it is about.
    */

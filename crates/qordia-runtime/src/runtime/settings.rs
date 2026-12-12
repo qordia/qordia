@@ -2,7 +2,7 @@
 //! user's own values, and telling pages when one changes.
 
 use qordia_core::{AppId, AppKey, CoreError, lock};
-use qordia_modules::{DESK_ID, Declared, Loaded, Source, THEME_MODE};
+use qordia_modules::{DESK_ID, Declared, LOCALE, Loaded, Source, THEME_MODE};
 use qordia_permissions::{Command, check_command};
 use qordia_types::desk_setting_changed_v1::{DeskSettingChanged, DeskSettingChangedType};
 use qordia_types::setting_changed_v1::{SettingChanged, SettingChangedType};
@@ -107,6 +107,16 @@ impl Runtime {
             .valued(declared, user, own_desk.flatten().as_ref())
     }
 
+    /// The value of the runtime's own setting `name` as it is now: the signed-in user's, unless
+    /// policy locks it, else the team's, the desk's or its default.
+    pub(super) fn own_value(&self, name: &str) -> Option<Value> {
+        let declared = self.modules.own(name)?;
+        let user = self.user().ok();
+        let at = user.and_then(|user| self.key_of(&declared, user).ok());
+        let kept = at.and_then(|at| self.documents.setting(&at).ok()).flatten();
+        Some(self.value_of(&declared, kept.as_ref()).0)
+    }
+
     /// Tells pages what the value of the setting at `at` has become, when it is the signed-in
     /// user's, kept where the setting is now, and policy does not lock it, as then the user's
     /// value is not used: the pages with `settings.manage`, and the pages of its module, or for
@@ -132,6 +142,7 @@ impl Runtime {
         match declared.module {
             Some(loaded) => self.tell_module(loaded, &declared, at),
             None if declared.name == THEME_MODE => self.theme_changed(),
+            None if declared.name == LOCALE => self.locale_changed(),
             None => {}
         }
     }

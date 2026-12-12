@@ -77,6 +77,10 @@ export interface PlatformManifest {
   state?: State;
   theme?: DeskTheme;
   team?: DeskTeam;
+  /**
+   * String packages, each holding strings in one locale or more that add to or replace the strings of the desk's modules and of the runtime, over the theme's. A later package's string replaces an earlier one's. The user picks the locale with the setting `qordia.desk.locale`, which offers every locale the desk has strings for.
+   */
+  strings?: StringPackage[];
 }
 /**
  * The desk's identity and branding.
@@ -611,6 +615,22 @@ export interface DeskTeam {
   source: string;
   /**
    * Pins the file: its sha512 hash, as `sha512-<base64>`, as npm writes `dist.integrity`. The file is used only if it matches. A file from a place machine policy does not allow by itself, or any file when policy wants manifests signed, needs it.
+   */
+  integrity?: string;
+}
+/**
+ * A string package: a `qordia-strings.json` and its strings, and only data, never code.
+ *
+ * This interface was referenced by `PlatformManifest`'s JSON-Schema
+ * via the `definition` "StringPackage".
+ */
+export interface StringPackage {
+  /**
+   * Where the package comes from: an npm package name such as `@acme/qordia-strings-fr`, installed beside this manifest, or the path of its folder relative to this manifest, each holding a `qordia-strings.json`; or, with `integrity`, the path or https URL of the package's `.tgz`. A package is never loaded from the URL of a folder, which could change under the desk.
+   */
+  source: string;
+  /**
+   * Pins the package to one `.tgz`, given as `source`: its sha512 hash as npm writes `dist.integrity`. The package is used only if the file matches.
    */
   integrity?: string;
 }

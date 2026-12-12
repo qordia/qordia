@@ -40,6 +40,7 @@ pub struct Manifest {
     pub(crate) modules: Vec<ModuleEntry>,
     pub(crate) theme: DeskTheme,
     pub(crate) team: Option<DeskTeam>,
+    pub(crate) strings: Vec<ModuleSource>,
 }
 
 /// The bytes a manifest was parsed from, of which `Debug` shows only how many there are, as
@@ -148,6 +149,12 @@ impl Manifest {
     #[must_use]
     pub const fn team(&self) -> Option<&DeskTeam> {
         self.team.as_ref()
+    }
+
+    /// Where each of its string packages comes from, in its order.
+    #[must_use]
+    pub fn strings(&self) -> &[ModuleSource] {
+        &self.strings
     }
 }
 

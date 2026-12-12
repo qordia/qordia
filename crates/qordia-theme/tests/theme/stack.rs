@@ -16,10 +16,10 @@ fn a_stack_shows_its_package_and_refuses_tokens_that_do_not_resolve() {
         .load()
         .unwrap();
     let stack = ThemeStack::new(DEFAULT.clone(), Some(brand), None).unwrap();
-    assert_eq!(stack.package().id(), "acme.brand");
+    assert_eq!(stack.package().about().id(), "acme.brand");
     assert_eq!(
-        ThemeStack::plain(DEFAULT.clone()).package().id(),
-        DEFAULT.id()
+        ThemeStack::plain(DEFAULT.clone()).package().about().id(),
+        DEFAULT.about().id()
     );
     assert!(matches!(stack.layers(), Layers { desk: None, .. }));
 

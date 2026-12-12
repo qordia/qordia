@@ -239,7 +239,7 @@ fn themed_pages_load_the_themes_fonts_under_families_of_their_own() {
     let mut files = default_with(|manifest| manifest["assets"] = json!({ "fonts": [font] }));
     files.insert("assets/acme.woff2", b"font".to_vec());
     let stack = stacked(files).unwrap();
-    let family = format!("Acme Sans ({})", stack.package().id());
+    let family = format!("Acme Sans ({})", stack.package().about().id());
     let manifest =
         fixture_with(|manifest| manifest["apps"][1]["theme"] = json!({ "inject": "off" }));
     let mut desk = desk_with_modules(manifest, &[]);

@@ -8,6 +8,7 @@ use std::time::Duration;
 use qordia_core::{Classify, ErrorCode};
 use qordia_manifest::{ManifestError, NetworkRefusal};
 use qordia_policy::PolicyError;
+use qordia_strings::StringsError;
 use qordia_theme::ThemeError;
 use url::Url;
 
@@ -41,6 +42,8 @@ pub enum Package {
     Module,
     /// Its theme.
     Theme,
+    /// One of its string packages.
+    Strings,
 }
 
 impl fmt::Display for Package {
@@ -48,6 +51,7 @@ impl fmt::Display for Package {
         f.write_str(match self {
             Self::Module => "module",
             Self::Theme => "theme",
+            Self::Strings => "string package",
         })
     }
 }
@@ -149,6 +153,24 @@ pub enum LoadError {
         /// Every problem found.
         source: ThemeError,
     },
+    /// A string package was read but is not valid, or not for this runtime.
+    #[error("invalid string package {location}\n{source}")]
+    Strings {
+        /// Where it came from.
+        location: String,
+        /// Every problem found.
+        source: StringsError,
+    },
+    /// A theme or string package is named by a folder that is not on this computer.
+    #[error(
+        "the {package} at {location} is not in a folder of this computer: install it beside the manifest, or pin its .tgz with `integrity`"
+    )]
+    NotLocal {
+        /// What it is.
+        package: Package,
+        /// Where the manifest names it.
+        location: String,
+    },
 }
 
 impl Classify for FetchError {
@@ -181,7 +203,9 @@ impl Classify for LoadError {
             | Self::Unpack { .. }
             | Self::Team { .. }
             | Self::TeamTampered { .. }
-            | Self::Theme { .. } => ErrorCode::InvalidInput,
+            | Self::Theme { .. }
+            | Self::Strings { .. }
+            | Self::NotLocal { .. } => ErrorCode::InvalidInput,
             Self::Refused(error) | Self::PackageRefused { source: error, .. } => error.code(),
         }
     }

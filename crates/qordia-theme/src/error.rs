@@ -32,13 +32,7 @@ impl From<Issue> for ThemeError {
 
 impl fmt::Display for ThemeError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let count = self.issues().len();
-        let plural = if count == 1 { "" } else { "s" };
-        write!(f, "the theme has {count} problem{plural}")?;
-        for issue in self.issues() {
-            write!(f, "\n{issue}")?;
-        }
-        Ok(())
+        self.0.write_as(f, "the theme")
     }
 }
 

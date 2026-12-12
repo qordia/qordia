@@ -81,6 +81,8 @@ pub enum Command {
     GetTheme,
     /// Pick the user's mode: light, dark, or following the system.
     SetThemeMode,
+    /// Read the strings the desk gives the module, in the user's locale.
+    GetStrings,
     /// Hear what happens to the windows the app may control.
     WatchEvents,
     /// Read the value of a state key.
@@ -119,7 +121,7 @@ pub enum Command {
 
 impl Command {
     /// Every command.
-    pub const ALL: [Self; 54] = [
+    pub const ALL: [Self; 55] = [
         Self::ListApps,
         Self::LaunchApp,
         Self::Fdc3Connect,
@@ -157,6 +159,7 @@ impl Command {
         Self::SetShortcut,
         Self::GetTheme,
         Self::SetThemeMode,
+        Self::GetStrings,
         Self::WatchEvents,
         Self::GetState,
         Self::SetState,
@@ -217,6 +220,7 @@ impl Command {
             Self::SetShortcut => "set_shortcut",
             Self::GetTheme => "get_theme",
             Self::SetThemeMode => "set_theme_mode",
+            Self::GetStrings => "get_strings",
             Self::WatchEvents => "watch_events",
             Self::GetState => "get_state",
             Self::SetState => "set_state",
@@ -304,7 +308,8 @@ impl Command {
             | Self::RunCommand
             | Self::ListDockItems
             | Self::GetSetting
-            | Self::SetSetting => Grant::Modules,
+            | Self::SetSetting
+            | Self::GetStrings => Grant::Modules,
             Self::CreateNotification
             | Self::CurrentModule
             | Self::Fdc3Connect

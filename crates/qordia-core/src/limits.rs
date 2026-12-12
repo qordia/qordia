@@ -224,11 +224,21 @@ pub enum Limit {
     IconSide,
     /// Most entries in each list of a team's defaults, such as its settings.
     TeamEntries,
+    /// Most string packages a desk loads.
+    StringPackages,
+    /// Most locales a string package or a theme gives strings for.
+    StringLocales,
+    /// Most strings of one locale in a string package or a theme.
+    StringEntries,
+    /// Most bytes of strings read for a string package or a theme, in all (4 MiB).
+    StringBytes,
+    /// Longest name of a string, in bytes, such as `pin` in `qordia.dock.pin`.
+    StringNameLength,
 }
 
 impl Limit {
     /// Every limit, so tests can hit each one.
-    pub const ALL: [Self; 100] = [
+    pub const ALL: [Self; 105] = [
         Self::ContextPayloadBytes,
         Self::ListenersPerChannel,
         Self::WindowsPerApp,
@@ -329,6 +339,11 @@ impl Limit {
         Self::ThemeAssetBytes,
         Self::IconSide,
         Self::TeamEntries,
+        Self::StringPackages,
+        Self::StringLocales,
+        Self::StringEntries,
+        Self::StringBytes,
+        Self::StringNameLength,
     ];
 
     /// The largest allowed value.

@@ -27,6 +27,7 @@ qordia-manifest = { workspace = true }
 qordia-modules = { workspace = true }
 qordia-policy = { workspace = true }
 qordia-runtime = { workspace = true }
+qordia-strings = { workspace = true }
 qordia-theme = { workspace = true }
 semver = { workspace = true }
 serde_json = { workspace = true }

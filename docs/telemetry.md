@@ -19,6 +19,7 @@ and the requests they refused, by place but never by content.
 | `manifest.loaded`, `manifest.rejected` | The desk's manifest loaded, with the key that signed it, or was refused. |
 | `module.loaded`, `module.rejected` | A module loaded, or was left out. |
 | `theme.loaded`, `theme.rejected` | The theme package the desk's manifest names loaded, or the desk's theme was refused and the desk shows Qordia's default. |
+| `strings.loaded`, `strings.rejected` | A string package the desk's manifest lists loaded, or was refused and the desk does without its strings. |
 | `team.loaded`, `team.rejected` | The team's defaults the desk's manifest names loaded, or were refused and the desk does without them. |
 | `auth.signIn`, `auth.signOut`, `auth.sessionLocked`, `auth.sessionExpired` | The user's session changed. |
 | `permission.denied` | An app or a module made a call it has no permission for. |

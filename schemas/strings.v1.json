@@ -1,0 +1,35 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://qordia.dev/schemas/strings.v1.json",
+  "title": "StringsManifest",
+  "description": "A string package's `qordia-strings.json`: strings, in one locale or more, that add to or replace the strings of the desk's modules and of the runtime. A string package holds only data, never code.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "version", "engine", "name", "strings"],
+  "properties": {
+    "$schema": {
+      "description": "This schema's URL, for editor completion and validation.",
+      "type": "string"
+    },
+    "id": {
+      "description": "The package's id, such as `acme.strings-fr`: lowercase letters and digits, with `.` and `-` inside, as a module's.",
+      "type": "string"
+    },
+    "version": {
+      "description": "The package's version, in semantic versioning, such as `1.2.0`.",
+      "type": "string"
+    },
+    "engine": {
+      "description": "The versions of the Qordia runtime the package works with, as a semantic versioning range such as `^0.4.0`.",
+      "type": "string"
+    },
+    "name": {
+      "description": "The package's name for people, such as `Acme French`.",
+      "type": "string"
+    },
+    "strings": {
+      "description": "The folder of its strings, relative to this file, such as `strings`: one file for each locale, named for it, such as `fr.json` (`catalog.v1.json`).",
+      "type": "string"
+    }
+  }
+}

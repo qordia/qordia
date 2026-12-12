@@ -17,7 +17,7 @@ use crate::support::{Answered, Desk};
 use crate::theming::theme;
 
 /// A module whose page shows the desk's settings.
-fn settings_page() -> Value {
+pub(crate) fn settings_page() -> Value {
     json!({"id": "acme.settings", "version": "1.0.0", "engine": "*", "title": "Settings",
         "main": "index.js", "permissions": ["settings.manage"]})
 }
@@ -29,7 +29,7 @@ fn desk(locked: &[&str]) -> (Desk, Vec<(String, InstanceId)>) {
     desk_with_toasts(locked, Arc::default(), &others)
 }
 
-fn set_any(desk: &Desk, from: &InstanceId, setting: &str, value: &Value) -> Answered {
+pub(crate) fn set_any(desk: &Desk, from: &InstanceId, setting: &str, value: &Value) -> Answered {
     let args = json!({ "setting": setting, "value": value });
     desk.call_module(from, Command::SetAnySetting, &args)
 }
@@ -99,15 +99,16 @@ fn a_settings_page_lists_every_setting_and_gives_the_users_values() {
         json!({ "id": "qordia.desk", "title": "Desk" })
     );
     assert_eq!(
-        listed[0]["declaration"]["enum"],
+        listed[1]["declaration"]["enum"],
         json!(["system", "light", "dark"])
     );
     assert_eq!(
-        listed[2]["module"],
+        listed[3]["module"],
         json!({ "id": "acme.toasts", "title": "Toasts" })
     );
-    assert_eq!(listed[2]["declaration"]["minimum"], 1);
+    assert_eq!(listed[3]["declaration"]["minimum"], 1);
     let before = [
+        row("qordia.desk.locale", json!("system"), "default", false),
         row("qordia.desk.themeMode", json!("dark"), "desk", false),
         row("acme.toasts.place", json!("corner"), "default", false),
         row("acme.toasts.seconds", json!(9), "desk", false),
@@ -198,7 +199,7 @@ fn what_policy_locks_shows_as_locked_and_the_user_cannot_change_it() {
     let page = window(&opened, "acme.settings");
     let listed = settings(&desk, &page);
     let locks: Vec<bool> = listed.iter().map(|setting| setting.3).collect();
-    assert_eq!(locks, [true, false, true]);
+    assert_eq!(locks, [false, true, false, true]);
     for (id, value) in [
         ("qordia.desk.themeMode", json!("light")),
         ("acme.toasts.seconds", Value::Null),

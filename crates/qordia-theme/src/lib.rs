@@ -1,7 +1,7 @@
 //! Themes (ADR 0014). A theme is a package of data: `qordia-theme.json`, a resolver document and
 //! token files in the W3C design tokens format 2025.10, and images, fonts and sounds. [`load`]
-//! reads one through its [`ThemeSource`], [`validate`] finds what `qordia theme validate` reports,
-//! and [`resolve`] merges the desk's [`Layers`], which a running desk keeps as a [`ThemeStack`],
+//! reads one through its [`ThemeSource`], [`check`] finds what `qordia theme validate` reports of
+//! one that loads, and [`resolve`] merges the desk's [`Layers`], which a running desk keeps as a [`ThemeStack`],
 //! for the [`Mode`] shown, as the system's [`SystemLook`] asks.
 //!
 //! Every token of Qordia's contract (`schemas/theme-tokens.v1.json`) is in every resolved theme,
@@ -22,6 +22,7 @@ mod extend;
 #[cfg(any(test, feature = "fakes"))]
 pub mod fakes;
 mod files;
+mod header;
 mod look;
 mod matrix;
 mod package;
@@ -34,10 +35,11 @@ mod tree;
 mod value;
 
 pub use assets::{Assets, Font};
-pub use check::{Report, check, validate};
+pub use check::{Report, check};
 pub use css::{property as css_property, string as css_string, variable as css_variable};
 pub use error::ThemeError;
-pub use files::{check_files, check_package_json, is_data};
+pub use files::{check_files, check_package_json, is_data, list_package, open_package};
+pub use header::{About, Header, check_header, strings_folder};
 pub use look::{Mode, ModeChoice, SystemAppearance, SystemLook, backdrop, mode};
 pub use package::{MANIFEST_FILE, ThemePackage, load};
 pub use qordia_core::Srgb8;

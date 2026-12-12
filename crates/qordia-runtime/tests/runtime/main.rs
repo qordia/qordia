@@ -31,6 +31,7 @@ mod shortcuts;
 mod signing;
 mod splashing;
 mod state;
+mod strings;
 mod support;
 mod sync;
 mod teams;

@@ -13,6 +13,7 @@ use url::Url;
 
 use crate::chain::Stop;
 use crate::contributions::{Command, DockItem};
+use crate::desk::Own;
 use crate::id::ModuleId;
 use crate::keys::{self, Clash};
 use crate::locks::Locks;
@@ -127,6 +128,8 @@ pub struct Registry {
     team: BTreeMap<String, Value>,
     /// The team's keys for commands, by command id.
     team_keys: BTreeMap<String, Hotkey>,
+    /// The runtime's own settings, by name.
+    own: Own,
 }
 
 impl Registry {
@@ -158,6 +161,7 @@ impl Registry {
             locks: Locks::default(),
             team: BTreeMap::new(),
             team_keys: BTreeMap::new(),
+            own: Own::default(),
         };
         (registry, problems)
     }

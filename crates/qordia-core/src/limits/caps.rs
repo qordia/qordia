@@ -21,7 +21,7 @@ impl Limit {
             Self::BundleFileBytes | Self::ModuleBytes => 32 * 1024 * 1024,
             Self::DiagnosticsBytes => 16 * 1024 * 1024,
             Self::AuditFileBytes | Self::LogFileBytes => 8 * 1024 * 1024,
-            Self::DocumentBytes | Self::ThemeBytes => 4 * 1024 * 1024,
+            Self::DocumentBytes | Self::ThemeBytes | Self::StringBytes => 4 * 1024 * 1024,
             Self::StateBytes | Self::NotificationBytes | Self::DockIconBytes => 64 * 1024,
             Self::MessageBytes => 1024 * 1024 + 64 * 1024,
             Self::ProviderBytes => 256 * 1024,
@@ -30,7 +30,7 @@ impl Limit {
             Self::BundlePathBytes | Self::ErrorMessageChars | Self::IconSide => 1024,
             Self::IdLength | Self::DocumentKeyBytes => 256,
             Self::DeskIdLength => 100,
-            Self::SettingNameLength => 64,
+            Self::SettingNameLength | Self::StringNameLength => 64,
             Self::AppKeyLength => 59,
             Self::ModuleIdLength => 56,
             _ => 0,
@@ -41,7 +41,7 @@ impl Limit {
     /// test checks that each has a cap.
     pub(super) const fn count(self) -> usize {
         match self {
-            Self::ThemeTokens | Self::TeamEntries => 4096,
+            Self::ThemeTokens | Self::TeamEntries | Self::StringEntries => 4096,
             Self::QueueDepth | Self::DocumentsPerPlace | Self::ProxyBypassEntries => 1024,
             Self::PolicyEntries | Self::ModuleFiles | Self::AuditFiles | Self::LogFiles => 1000,
             Self::ListenersPerChannel
@@ -54,7 +54,7 @@ impl Limit {
             | Self::Tunnels
             | Self::CachedRoutes
             | Self::AuditSubjects => 256,
-            Self::DocumentDepth => 120,
+            Self::DocumentDepth | Self::StringLocales => 120,
             Self::StateDepth | Self::ClientCertificates | Self::SendBatch => 100,
             Self::Workspaces
             | Self::AppChannels
@@ -77,7 +77,7 @@ impl Limit {
             | Self::CrashDumps
             | Self::ThemeFiles
             | Self::AliasChain => 32,
-            Self::ManifestIssues => 20,
+            Self::ManifestIssues | Self::StringPackages => 20,
             Self::ImagesPerApp
             | Self::Modules
             | Self::CallsPerOpeningWindow

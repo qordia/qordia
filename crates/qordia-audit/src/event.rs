@@ -107,6 +107,25 @@ pub enum Event<'a> {
         /// Why.
         why: Failure<'a>,
     },
+    /// A string package the desk's manifest lists was loaded.
+    StringsLoaded {
+        /// Its id.
+        id: &'a str,
+        /// Its version.
+        version: &'a str,
+        /// Where the desk lists it.
+        from: &'a ModuleSource,
+    },
+    /// A string package the desk's manifest lists was refused, so the desk does without its
+    /// strings.
+    StringsRejected {
+        /// Its id, once its manifest was read.
+        id: Option<&'a str>,
+        /// Where the desk lists it.
+        from: &'a ModuleSource,
+        /// Why.
+        why: Failure<'a>,
+    },
     /// The team's defaults the desk's manifest names were loaded.
     TeamLoaded {
         /// Where from.
@@ -198,6 +217,8 @@ impl Event<'_> {
             Self::ModuleRejected { .. } => AuditType::ModuleRejected,
             Self::ThemeLoaded { .. } => AuditType::ThemeLoaded,
             Self::ThemeRejected { .. } => AuditType::ThemeRejected,
+            Self::StringsLoaded { .. } => AuditType::StringsLoaded,
+            Self::StringsRejected { .. } => AuditType::StringsRejected,
             Self::TeamLoaded { .. } => AuditType::TeamLoaded,
             Self::TeamRejected { .. } => AuditType::TeamRejected,
             Self::SignedIn => AuditType::AuthSignIn,
@@ -238,6 +259,10 @@ impl Event<'_> {
                 why: Failure { code, reason },
                 ..
             }
+            | Self::StringsRejected {
+                why: Failure { code, reason },
+                ..
+            }
             | Self::TeamRejected {
                 why: Failure { code, reason },
                 ..
@@ -258,6 +283,7 @@ impl Event<'_> {
             | Self::ManifestLoaded { .. }
             | Self::ModuleLoaded { .. }
             | Self::ThemeLoaded { .. }
+            | Self::StringsLoaded { .. }
             | Self::TeamLoaded { .. }
             | Self::SignedIn
             | Self::SignedOut
@@ -286,9 +312,12 @@ impl Event<'_> {
             Self::ModuleLoaded { id, .. }
             | Self::ModuleRejected { id: Some(id), .. }
             | Self::ThemeLoaded { id, .. }
-            | Self::ThemeRejected { id: Some(id), .. } => (id, ""),
+            | Self::ThemeRejected { id: Some(id), .. }
+            | Self::StringsLoaded { id, .. }
+            | Self::StringsRejected { id: Some(id), .. } => (id, ""),
             // A package whose manifest was not read is the one listed at `from`.
             Self::ModuleRejected { id: None, from, .. }
+            | Self::StringsRejected { id: None, from, .. }
             | Self::ThemeRejected {
                 id: None,
                 from: Some(from),

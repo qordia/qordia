@@ -84,10 +84,11 @@ describe('desk settings', () => {
     await deskSettings.onChange(({ id, value, from }) => heard.push([id, value, from]));
     const listed = await deskSettings.list();
     expect(listed.map(({ id, value, from }) => [id, value, from])).toEqual([
+      ['qordia.desk.locale', 'system', 'default'],
       ['qordia.desk.themeMode', 'system', 'default'],
       ['acme.toasts.seconds', 5, 'default'],
     ]);
-    expect(listed[1]?.module).toEqual({ id: 'acme.toasts', title: 'Toasts' });
+    expect(listed[2]?.module).toEqual({ id: 'acme.toasts', title: 'Toasts' });
 
     await deskSettings.set('acme.toasts.seconds', 8);
     await deskSettings.set('acme.toasts.seconds', null);
@@ -108,11 +109,14 @@ describe('desk settings', () => {
     const policy = ['acme.toasts.seconds', 'acme.settings.*'];
     const { deskSettings } = await contextOf(page, [toasts], { locked: policy });
     const locks = async () => (await deskSettings.list()).map(({ id, locked }) => [id, locked]);
-    const unlocked = ['qordia.desk.themeMode', false];
-    await expect(locks()).resolves.toEqual([unlocked, ['acme.toasts.seconds', true]]);
+    const unlocked = [
+      ['qordia.desk.locale', false],
+      ['qordia.desk.themeMode', false],
+    ];
+    await expect(locks()).resolves.toEqual([...unlocked, ['acme.toasts.seconds', true]]);
     const refused = { code: 'permission_denied', details: { lockedBy: 'policy' } };
     await expect(deskSettings.set('acme.toasts.seconds', 8)).rejects.toMatchObject(refused);
-    const [, seconds] = await deskSettings.list();
+    const [, , seconds] = await deskSettings.list();
     expect(seconds?.value).toBe(5);
     const keys = await deskSettings.shortcuts();
     expect(keys.map(({ locked }) => locked)).toEqual([true, true]);

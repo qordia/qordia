@@ -7,6 +7,7 @@
 pub mod generated;
 
 pub use generated::audit_event_v1;
+pub use generated::catalog_v1;
 pub use generated::error_v1::{ErrorCode, PlatformError};
 pub use generated::fdc3;
 pub use generated::ipc_qordia_choice_cancelled_v1 as choice_cancelled_v1;
@@ -27,6 +28,7 @@ pub use generated::ipc_qordia_session_v1 as session_v1;
 pub use generated::ipc_qordia_setting_changed_v1 as setting_changed_v1;
 pub use generated::ipc_qordia_shortcut_info_v1 as shortcut_info_v1;
 pub use generated::ipc_qordia_state_event_v1 as state_event_v1;
+pub use generated::ipc_qordia_strings_v1::StringsInfo;
 pub use generated::ipc_qordia_theme_changed_v1 as theme_changed_v1;
 pub use generated::ipc_qordia_user_v1::User;
 pub use generated::ipc_qordia_windows_v1 as windows_v1;
@@ -37,6 +39,7 @@ pub use generated::platform_manifest_v1 as manifest_v1;
 pub use generated::policy_settings;
 pub use generated::policy_v1;
 pub use generated::state_v1;
+pub use generated::strings_v1;
 pub use generated::team_v1;
 pub use generated::theme_contract;
 pub use generated::theme_tokens_v1;

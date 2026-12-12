@@ -10,7 +10,8 @@ use qordia_types::shortcut_info_v1::ShortcutInfo;
 use qordia_types::theme_changed_v1::ThemeState;
 use qordia_types::windows_v1 as wire;
 use qordia_types::{
-    CommandInfo, DockItemInfo, ModuleInfo, PlatformError, User, WorkspaceInfo, manifest_v1,
+    CommandInfo, DockItemInfo, ModuleInfo, PlatformError, StringsInfo, User, WorkspaceInfo,
+    manifest_v1,
 };
 use serde::{Serialize, Serializer};
 use serde_json::Value;
@@ -64,6 +65,8 @@ pub enum Answer {
     Settings(Vec<SettingInfo>),
     /// `list_shortcuts`.
     Shortcuts(Vec<ShortcutInfo>),
+    /// `get_strings`.
+    Strings(Box<StringsInfo>),
 }
 
 /// Writes a token, for the app that asked for it.

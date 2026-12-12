@@ -96,7 +96,10 @@ pub(crate) fn own_pages(theme: &ThemeStack, desk: &str, version: &str) -> OwnPag
     for (term, value) in [
         ("Desk", desk.to_owned()),
         ("Runtime", format!("Qordia {version}")),
-        ("Theme", format!("{} {}", package.name(), package.version())),
+        (
+            "Theme",
+            format!("{} {}", package.about().name(), package.about().version()),
+        ),
     ] {
         let _written = write!(rows, "<dt>{term}</dt><dd>{}</dd>", html_escaped(&value));
     }

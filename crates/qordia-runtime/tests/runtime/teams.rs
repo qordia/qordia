@@ -119,7 +119,7 @@ fn the_teams_values_and_tokens_apply_until_the_user_gives_their_own() {
         "theme": {"color": {"accent": {"$value": {"colorSpace": "srgb", "components": [0.6, 0, 0]}}}}}"#;
     let mut left_out = Vec::new();
     let team = Ok(Some(parse_team(team).unwrap()));
-    let stack = settle(&mut modules, Ok(None), team, &mut left_out);
+    let (stack, _) = settle(&mut modules, Ok(None), Vec::new(), team, &mut left_out);
     assert_eq!(left_out.len(), 1);
     assert!(left_out[0].starts_with("in the team's defaults, at settings[\"acme.toasts.colour\"]"));
     let mut desk = desk_with(manifest, modules, Arc::default(), None);
@@ -147,7 +147,8 @@ fn the_desk_does_without_a_theme_or_team_that_is_refused_or_tokens_that_do_not_r
     let mut left_out = vec!["a module".to_owned()];
     let team = Ok(Some(parse_team(team).unwrap()));
     let refused = Err("the theme holds code".to_owned());
-    assert!(settle(&mut modules, refused, team, &mut left_out).is_none());
+    let (stack, _) = settle(&mut modules, refused, Vec::new(), team, &mut left_out);
+    assert!(stack.is_none());
     assert_eq!(left_out[..2], ["a module", "the theme holds code"]);
     assert!(
         left_out[2].starts_with("the team's theme is left out\n"),
@@ -156,6 +157,7 @@ fn the_desk_does_without_a_theme_or_team_that_is_refused_or_tokens_that_do_not_r
 
     let unfetched = Err("cannot fetch it".to_owned());
     let mut left_out = Vec::new();
-    assert!(settle(&mut modules, Ok(None), unfetched, &mut left_out).is_none());
+    let (stack, _) = settle(&mut modules, Ok(None), Vec::new(), unfetched, &mut left_out);
+    assert!(stack.is_none());
     assert_eq!(left_out, ["cannot fetch it"]);
 }

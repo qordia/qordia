@@ -50,6 +50,21 @@ impl ManifestError {
     pub fn issues(&self) -> &[Issue] {
         &self.issues
     }
+
+    /// Writes how many problems `subject`, such as `the theme`, has, then each on a line.
+    ///
+    /// # Errors
+    ///
+    /// When `f` cannot be written.
+    pub fn write_as(&self, f: &mut fmt::Formatter<'_>, subject: &str) -> fmt::Result {
+        let count = self.issues.len();
+        let plural = if count == 1 { "" } else { "s" };
+        write!(f, "{subject} has {count} problem{plural}")?;
+        for issue in &self.issues {
+            write!(f, "\n{issue}")?;
+        }
+        Ok(())
+    }
 }
 
 impl From<Issue> for ManifestError {
@@ -62,13 +77,7 @@ impl From<Issue> for ManifestError {
 
 impl fmt::Display for ManifestError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let count = self.issues.len();
-        let plural = if count == 1 { "" } else { "s" };
-        write!(f, "the manifest has {count} problem{plural}")?;
-        for issue in &self.issues {
-            write!(f, "\n{issue}")?;
-        }
-        Ok(())
+        self.write_as(f, "the manifest")
     }
 }
 

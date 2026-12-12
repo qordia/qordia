@@ -33,7 +33,10 @@ pub(crate) fn theme(
     };
     let integrity = record.integrity.as_deref();
     let source = match (record.source.as_deref(), integrity) {
-        (Some(raw), integrity) => issues.keep(package(raw, integrity, base)),
+        (Some(raw), integrity) => {
+            let at = |field: &str| format!("theme.{field}");
+            issues.keep(data_package(raw, integrity, at, base, "theme"))
+        }
         (None, Some(_)) => {
             let fix = "give the theme's .tgz as `source`, or remove `integrity`";
             issues.push(Issue::new("theme.integrity", "it pins no theme", fix));
@@ -48,15 +51,24 @@ pub(crate) fn theme(
     }
 }
 
-/// Where the theme package listed as `raw`, pinned by `integrity` if given, comes from. Never the
-/// URL of a folder, which the runtime cannot list for code, and which could change under the desk.
-fn package(raw: &str, integrity: Option<&str>, base: &Base) -> Result<ModuleSource, Issue> {
-    let source = entry_source(raw, integrity, |field| format!("theme.{field}"), base)?;
+/// Where the package of data `what`, such as a theme, listed as `raw`, pinned by `integrity` if
+/// given, comes from; `at` gives the path of a field of its entry. Never the URL of a folder, which
+/// the runtime cannot list for code, and which could change under the desk.
+pub(crate) fn data_package(
+    raw: &str,
+    integrity: Option<&str>,
+    at: impl Fn(&str) -> String,
+    base: &Base,
+    what: &str,
+) -> Result<ModuleSource, Issue> {
+    let source = entry_source(raw, integrity, &at, base)?;
     if let ModuleSource::Remote(url) = &source {
         return Err(Issue::new(
-            "theme.source",
+            at("source"),
             format!("`{url}` is the URL of a folder, whose files could change under the desk"),
-            "give the URL of the theme's .tgz with its `integrity`, or install the theme beside the manifest and give its package name",
+            format!(
+                "give the URL of the {what}'s .tgz with its `integrity`, or install the {what} beside the manifest and give its package name"
+            ),
         ));
     }
     Ok(source)

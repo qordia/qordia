@@ -29,6 +29,7 @@ fn every_setting_is_listed_with_its_value_and_where_it_comes_from() {
     let declared = registry.declarations();
     let ids: Vec<String> = declared.iter().map(Declared::id).collect();
     let order = [
+        "qordia.desk.locale",
         "qordia.desk.themeMode",
         "acme.toasts.position",
         "acme.toasts.seconds",
@@ -45,14 +46,14 @@ fn every_setting_is_listed_with_its_value_and_where_it_comes_from() {
         let light = json!("light");
         registry.valued(&declared[at], user.as_ref(), Some(&light))
     };
-    assert_eq!(value(0, None), (json!("light"), Source::Desk));
-    assert_eq!(value(0, Some(json!("dark"))), (json!("dark"), Source::User));
-    assert_eq!(value(1, None), (json!("left"), Source::Team));
-    assert_eq!(value(1, Some(json!("top"))), (json!("top"), Source::User));
-    assert_eq!(value(1, Some(json!("up"))), (json!("left"), Source::Team));
-    let locked = value(2, Some(json!(3)));
+    assert_eq!(value(1, None), (json!("light"), Source::Desk));
+    assert_eq!(value(1, Some(json!("dark"))), (json!("dark"), Source::User));
+    assert_eq!(value(2, None), (json!("left"), Source::Team));
+    assert_eq!(value(2, Some(json!("top"))), (json!("top"), Source::User));
+    assert_eq!(value(2, Some(json!("up"))), (json!("left"), Source::Team));
+    let locked = value(3, Some(json!(3)));
     assert_eq!(locked, (json!(8), Source::Desk), "as policy locks it");
-    assert_eq!(value(3, None), (json!("list"), Source::Declared));
+    assert_eq!(value(4, None), (json!("list"), Source::Declared));
 }
 
 #[test]

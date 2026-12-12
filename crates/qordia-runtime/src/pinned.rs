@@ -64,13 +64,14 @@ fn names(key: &str) -> [String; 2] {
     ]
 }
 
-/// What removes from `cache` what no module or theme of `manifest` pins any more, and what other
-/// processes unpacked, some of it each time. Only the desk that runs should run it, once it is sure to, and
-/// away from the thread that shows its windows.
+/// What removes from `cache` what no module, theme or string package of `manifest` pins any more,
+/// and what other processes unpacked, some of it each time. Only the desk that runs should run it,
+/// once it is sure to, and away from the thread that shows its windows.
 pub fn forget_unpinned(manifest: &Manifest, cache: &Path) -> impl FnOnce() + Send + 'static {
     let listed = manifest.modules().iter().map(|entry| &entry.source);
     let kept: Vec<String> = listed
         .chain(manifest.theme().source.as_ref())
+        .chain(manifest.strings())
         .filter_map(|source| match source {
             ModuleSource::Pinned { integrity, .. } => Some(integrity.key()),
             _ => None,

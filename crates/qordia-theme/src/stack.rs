@@ -134,7 +134,7 @@ impl ThemeStack {
         }
         let package = self.package();
         let faces = package.assets().fonts.iter().map(|font| Face {
-            family: format!("{} ({})", font.family, package.id()),
+            family: format!("{} ({})", font.family, package.about().id()),
             font,
         });
         faces.collect()

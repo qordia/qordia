@@ -2,7 +2,6 @@
 //! [`DESK_ID`](crate::DESK_ID).
 
 use std::collections::BTreeMap;
-use std::sync::LazyLock;
 
 use qordia_manifest::ModeChoice;
 use qordia_types::module_manifest_v1::{Setting, SettingType};
@@ -12,34 +11,62 @@ use serde_json::Value;
 /// `light` or `dark`.
 pub const THEME_MODE: &str = "themeMode";
 
+/// The name of the locale of the desk's strings: [`SYSTEM_LOCALE`], or one the desk has strings
+/// for, such as `fr-CA`.
+pub const LOCALE: &str = "locale";
+
+/// The value of [`LOCALE`] that takes the system's locale.
+pub const SYSTEM_LOCALE: &str = "system";
+
+/// The locale every module has its strings in.
+const ENGLISH: &str = "en";
+
 /// The runtime's own settings, by name. The desk's own value of each is in its manifest, such as
 /// `theme.mode`.
-static OWN: LazyLock<BTreeMap<&str, Setting>> = LazyLock::new(declare);
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Own(pub(crate) BTreeMap<&'static str, Setting>);
 
-/// The runtime's own setting `name`, and its declaration.
-pub(crate) fn own_declaration(name: &str) -> Option<(&'static str, &'static Setting)> {
-    OWN.get_key_value(name)
-        .map(|(name, setting)| (*name, setting))
+impl Default for Own {
+    /// Those of a desk with no strings but English.
+    fn default() -> Self {
+        declare([])
+    }
 }
 
-/// Each of the runtime's own settings, by name, and its declaration.
-pub(crate) fn own_declarations() -> impl Iterator<Item = (&'static str, &'static Setting)> {
-    OWN.iter().map(|(name, setting)| (*name, setting))
-}
-
-fn declare() -> BTreeMap<&'static str, Setting> {
+/// The runtime's own settings, for a desk with strings in `locales` besides English.
+pub(crate) fn declare<'a>(locales: impl IntoIterator<Item = &'a str>) -> Own {
     let modes = [ModeChoice::System, ModeChoice::Light, ModeChoice::Dark];
-    let theme_mode = Setting {
+    let theme_mode = choice(
+        ModeChoice::default().to_string(),
+        "Theme",
+        "Light or dark, or as the system is.",
+        modes.map(|mode| mode.to_string()).into(),
+    );
+    let mut offered: Vec<&str> = locales.into_iter().filter(|l| *l != ENGLISH).collect();
+    offered.sort_unstable();
+    offered.dedup();
+    let values = [SYSTEM_LOCALE, ENGLISH].into_iter().chain(offered);
+    let locale = choice(
+        SYSTEM_LOCALE.to_owned(),
+        "Language",
+        "The language of the desk's own windows, or the system's.",
+        values.map(str::to_owned).collect(),
+    );
+    Own(BTreeMap::from([(THEME_MODE, theme_mode), (LOCALE, locale)]))
+}
+
+/// A setting whose value is one of `values`, `default` unless set.
+fn choice(default: String, title: &str, about: &str, values: Vec<String>) -> Setting {
+    Setting {
         type_: SettingType::String,
-        default: Value::from(ModeChoice::default().to_string()),
-        title: Some("Theme".to_owned()),
-        description: Some("Light or dark, or as the system is.".to_owned()),
-        enum_: modes.map(|mode| Value::from(mode.to_string())).into(),
+        default: Value::from(default),
+        title: Some(title.to_owned()),
+        description: Some(about.to_owned()),
+        enum_: values.into_iter().map(Value::from).collect(),
         minimum: None,
         maximum: None,
         scope: None,
-    };
-    BTreeMap::from([(THEME_MODE, theme_mode)])
+    }
 }
 
 #[cfg(test)]
@@ -49,9 +76,20 @@ mod tests {
 
     #[test]
     fn the_desk_declares_its_mode_as_a_module_would() {
-        let (_, mode) = own_declaration(THEME_MODE).unwrap();
+        let own = Own::default().0;
+        let mode = &own[THEME_MODE];
         assert_eq!(check_value(mode, &mode.default), Ok(()));
         assert!(check_value(mode, &Value::from("dark")).is_ok());
         assert!(check_value(mode, &Value::from("high-contrast")).is_err());
+    }
+
+    #[test]
+    fn the_desk_offers_the_system_s_locale_english_and_each_it_has_strings_for() {
+        let own = declare(["fr", "en", "de-CH", "fr"]).0;
+        let locale = &own[LOCALE];
+        let offered = ["system", "en", "de-CH", "fr"].map(Value::from);
+        assert_eq!(locale.enum_, offered);
+        assert_eq!(locale.default, Value::from("system"));
+        assert!(check_value(locale, &Value::from("es")).is_err());
     }
 }

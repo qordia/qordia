@@ -12,7 +12,7 @@ fn a_theme_that_holds_code_or_a_path_no_theme_may_hold_is_refused() {
     let problems = Files::default_theme().set("con.json", "{}").problems();
     has(
         &problems,
-        "con.json: `con.json` is not a path inside the theme",
+        "con.json: `con.json` is not a path inside the package",
     );
     for code in [
         "index.js",
@@ -55,19 +55,14 @@ fn a_package_json_that_runs_something_is_refused() {
     let problems = Files::default_theme()
         .set("package.json", package)
         .problems();
-    has(&problems, "package.json#bin: a theme gives no commands");
-    has(
-        &problems,
-        "package.json#scripts.postinstall: a theme runs nothing",
-    );
-    has(
-        &problems,
-        "package.json#scripts.prepack: a theme runs nothing",
-    );
-    has(
-        &problems,
-        "package.json#directories.bin: a theme gives no commands",
-    );
+    for problem in [
+        "#bin: a theme or string package gives no commands",
+        "#scripts.postinstall: a theme or string package runs nothing",
+        "#scripts.prepack: a theme or string package runs nothing",
+        "#directories.bin: a theme or string package gives no commands",
+    ] {
+        has(&problems, &format!("package.json{problem}"));
+    }
     assert_eq!(problems.len(), 4, "{problems:#?}");
     has(
         &Files::default_theme().set("package.json", "{").problems(),
@@ -134,8 +129,9 @@ fn what_the_manifest_says_is_kept() {
         })
         .load()
         .unwrap();
-    assert_eq!(theme.version().to_string(), "1.0.0");
-    assert!(theme.engine().matches(&semver::Version::new(0, 5, 0)));
+    let about = theme.about();
+    assert_eq!(about.version().to_string(), "1.0.0");
+    assert!(about.engine().matches(&semver::Version::new(0, 5, 0)));
     assert_eq!(theme.product(), "Acme Desk");
     assert!(theme.system_accent());
     assert_eq!(theme.backdrop(), Backdrop::Mica);
@@ -174,7 +170,7 @@ fn assets_are_files_of_the_theme_of_the_right_type_and_size() {
     has(&problems, "assets.splash: theme_asset_bytes");
     has(
         &problems,
-        "assets.logoDark: `../logo.svg` is not a path inside the theme",
+        "assets.logoDark: `../logo.svg` is not a path inside the package",
     );
     has(&problems, "assets.fonts[1].family: it is empty");
     has(

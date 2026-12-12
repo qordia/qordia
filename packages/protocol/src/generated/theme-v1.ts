@@ -57,6 +57,10 @@ export interface ThemeManifest {
   accent?: ThemeAccent;
   chrome?: ThemeChrome;
   assets?: ThemeAssets;
+  /**
+   * The folder of the theme's strings, such as `strings`: one file for each locale, named for it, such as `en.json` (`catalog.v1.json`), with strings that add to or replace the strings of the desk's modules and of the runtime, as a string package's do. The desk's string packages come after them.
+   */
+  strings?: string;
 }
 /**
  * How the desk's windows look around their pages.

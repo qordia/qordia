@@ -181,6 +181,9 @@ pub struct AuditRecord {
     ///Where in a storage service.
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub storage: ::std::option::Option<AuditStorage>,
+    ///The string package the desk's manifest lists, which it is about.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub strings: ::std::option::Option<AuditModule>,
     ///The team's defaults the desk's manifest names, which it is about.
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub team: ::std::option::Option<AuditTeam>,
@@ -316,6 +319,10 @@ pub enum AuditType {
     ThemeLoaded,
     #[serde(rename = "theme.rejected")]
     ThemeRejected,
+    #[serde(rename = "strings.loaded")]
+    StringsLoaded,
+    #[serde(rename = "strings.rejected")]
+    StringsRejected,
     #[serde(rename = "team.loaded")]
     TeamLoaded,
     #[serde(rename = "team.rejected")]
@@ -361,6 +368,8 @@ impl ::std::fmt::Display for AuditType {
             Self::ModuleRejected => f.write_str("module.rejected"),
             Self::ThemeLoaded => f.write_str("theme.loaded"),
             Self::ThemeRejected => f.write_str("theme.rejected"),
+            Self::StringsLoaded => f.write_str("strings.loaded"),
+            Self::StringsRejected => f.write_str("strings.rejected"),
             Self::TeamLoaded => f.write_str("team.loaded"),
             Self::TeamRejected => f.write_str("team.rejected"),
             Self::AuthSignIn => f.write_str("auth.signIn"),
@@ -392,6 +401,8 @@ impl ::std::str::FromStr for AuditType {
             "module.rejected" => Ok(Self::ModuleRejected),
             "theme.loaded" => Ok(Self::ThemeLoaded),
             "theme.rejected" => Ok(Self::ThemeRejected),
+            "strings.loaded" => Ok(Self::StringsLoaded),
+            "strings.rejected" => Ok(Self::StringsRejected),
             "team.loaded" => Ok(Self::TeamLoaded),
             "team.rejected" => Ok(Self::TeamRejected),
             "auth.signIn" => Ok(Self::AuthSignIn),

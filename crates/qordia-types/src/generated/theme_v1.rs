@@ -251,6 +251,9 @@ pub struct ThemeManifest {
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub schema: ::std::option::Option<::std::string::String>,
+    ///The folder of the theme's strings, such as `strings`: one file for each locale, named for it, such as `en.json` (`catalog.v1.json`), with strings that add to or replace the strings of the desk's modules and of the runtime, as a string package's do. The desk's string packages come after them.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub strings: ::std::option::Option<::std::string::String>,
     ///The theme's resolver document, in the W3C design tokens Resolver format 2025.10, such as `acme.resolver.json`. Its modifier `mode` has the contexts `light` and `dark`, and may have `high-contrast`. Any other modifier needs a `default`.
     pub tokens: ::std::string::String,
     ///The theme's version, in semantic versioning, such as `1.2.0`.

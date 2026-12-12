@@ -2,6 +2,7 @@
 #![cfg(test)]
 
 mod modules;
+mod strings;
 mod support;
 mod team;
 mod theme;

@@ -1,4 +1,4 @@
-use qordia_theme::default_files;
+use qordia_theme::{ThemeFile, ThemeSource, default_files};
 use serde_json::Value;
 
 use super::*;
@@ -34,6 +34,27 @@ fn code_and_paths_no_theme_may_hold_are_errors() {
     assert_eq!(paths, ["con.json", "tokens/x.js"]);
     let problem = report["errors"][1]["problem"].as_str().unwrap();
     assert!(problem.contains("holds only JSON"), "{problem}");
+}
+
+#[test]
+fn strings_the_runtime_would_refuse_the_theme_for_are_errors() {
+    let mut theme = default();
+    let file = ThemeFile::parse("qordia-theme.json").unwrap();
+    let manifest = theme.files.read(&file, usize::MAX).unwrap();
+    let mut manifest: Value = serde_json::from_slice(&manifest).unwrap();
+    manifest["strings"] = "strings".into();
+    theme.add("qordia-theme.json", manifest.to_string().as_bytes());
+    theme.add(
+        "strings/fr.json",
+        r#"{"qordia.dock.pin": "Épingler"}"#.as_bytes(),
+    );
+    assert_eq!(theme.validate(), r#"{"errors":[],"warnings":[]}"#);
+    theme.add("strings/fr.json", r#"{"pin": "Épingler"}"#.as_bytes());
+    let report = parse(&theme.validate());
+    assert_eq!(
+        report["errors"][0]["path"], r#"strings/fr.json["pin"]"#,
+        "{report}"
+    );
 }
 
 #[test]

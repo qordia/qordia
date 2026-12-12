@@ -3,17 +3,21 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use flate2::Compression;
 use flate2::write::GzEncoder;
+use qordia_audit::Auditor;
+use qordia_audit::fakes::{RecordedAudit, recorded};
 use qordia_auth::fakes::MemorySecrets;
 use qordia_auth::{ExposeSecret, SecretStore, SecretString, StoreError};
 use qordia_manifest::Integrity;
-use qordia_runtime::{Fetch, FetchError, Fetched, forget_unpinned};
+use qordia_policy::Policies;
+use qordia_runtime::{Fetch, FetchError, Fetched, ModuleFolders, Oversight, forget_unpinned};
 use serde_json::{Value, json};
 use url::Url;
 
+use crate::auditing::clock;
 use crate::loading::{ids, listing, load_desk, load_listed, machine_policy, unmanaged};
 use crate::support::{CannedFetch, no_fetch};
 
@@ -61,6 +65,42 @@ fn pinned(source: &str, bytes: &[u8]) -> Value {
 /// Where the desk of `load_desk` in `root` keeps pinned modules.
 pub(crate) fn cache(root: &Path) -> PathBuf {
     root.join("desk/pinned")
+}
+
+/// What the desk in `root/desk` loads a theme or string package with: an auditor whose records
+/// `sink` keeps, the folder it unpacks what it pins into, and a keyring.
+pub(crate) struct PackageLoad {
+    audit: Arc<Auditor>,
+    pub(crate) sink: Arc<RecordedAudit>,
+    pinned: PathBuf,
+    pub(crate) secrets: MemorySecrets,
+}
+
+impl PackageLoad {
+    pub(crate) fn new(root: &Path) -> Self {
+        let (audit, sink) = recorded(clock());
+        let (pinned, secrets) = (cache(root), MemorySecrets::default());
+        Self {
+            audit,
+            sink,
+            pinned,
+            secrets,
+        }
+    }
+
+    pub(crate) fn folders(&self) -> ModuleFolders<'_> {
+        ModuleFolders {
+            own: None,
+            pinned: Some(&self.pinned),
+        }
+    }
+
+    pub(crate) fn oversight<'a>(&'a self, policies: &'a Policies) -> Oversight<'a> {
+        Oversight {
+            policies,
+            audit: &self.audit,
+        }
+    }
 }
 
 /// Where the desk of `load_desk` in `root`, in this process, unpacks the module pinned to `bytes`,

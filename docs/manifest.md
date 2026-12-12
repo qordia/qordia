@@ -55,6 +55,7 @@ runs does not change it.
 | `state` | no | How layouts and app state are kept ([below](#layouts-and-state)). |
 | `modules` | no | Modules that extend the desk ([below](#modules)). Without it, the desk gets Qordia's own. |
 | `theme` | no | The desk's look ([below](#theme)). Without it, the desk has Qordia's default theme. |
+| `strings` | no | String packages that translate the desk's modules or change their words ([below](#strings)). |
 | `team` | no | The team's defaults for settings, keys and the theme's tokens ([below](#team-defaults)). |
 
 ### Apps
@@ -213,6 +214,50 @@ one profile, which keeps one scheme for them all. With `mode` `system`, that is 
 A theme that holds code, does not resolve in every mode, or needs another version of the runtime
 is left out: the desk shows the default theme, the user gets a notification, and the log and the
 [audit records](telemetry.md) say why. A contrast below WCAG 2.2 AA is only logged.
+
+### Strings
+
+The desk's modules show English unless the desk has strings in the user's language: from its theme,
+and from the string packages it lists, in order, each over those before it.
+
+```json
+"strings": [
+  { "source": "@acme/qordia-strings-fr" },
+  { "source": "./strings/trading" }
+]
+```
+
+Each entry's `source` and `integrity` are as a theme's: an npm package installed beside the
+manifest, the path of a folder relative to it, or with `integrity` the path or URL of a pinned
+`.tgz`. A desk lists at most 20.
+
+A package holds `qordia-strings.json` (`schemas/strings.v1.json`), which names the folder of its
+strings, and in that folder one file per locale, such as `fr.json` or `fr-CA.json`
+(`schemas/catalog.v1.json`). Each key is a module's id, a `.` and one of its strings' names; each
+value is the text, or a plural by CLDR category:
+
+```json
+{
+  "qordia.dock.title": "Barre d'applications",
+  "qordia.notification-center.unread": { "one": "{count} non lue", "other": "{count} non lues" }
+}
+```
+
+```json
+{
+  "id": "acme.strings-fr",
+  "version": "1.0.0",
+  "engine": "*",
+  "name": "Acme French",
+  "strings": "strings"
+}
+```
+
+Users pick the language in the settings (`qordia.desk.locale`): the system's (the default),
+English, or any locale the desk has strings for. A text missing in that locale comes from the more
+general one (`fr` for `fr-CA`), then from English. A package that holds code or needs another
+version of the runtime is left out, as a theme is. A theme whose strings are not valid is left out
+whole, as one with any other file that is not valid is.
 
 ### Team defaults
 

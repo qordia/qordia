@@ -22,6 +22,8 @@ mod icons;
 #[cfg(not(target_arch = "wasm32"))]
 mod load;
 #[cfg(not(target_arch = "wasm32"))]
+mod package_files;
+#[cfg(not(target_arch = "wasm32"))]
 mod pinned;
 #[cfg(not(target_arch = "wasm32"))]
 mod policy;
@@ -30,6 +32,8 @@ mod runtime;
 #[cfg(not(target_arch = "wasm32"))]
 mod startup;
 mod state;
+#[cfg(not(target_arch = "wasm32"))]
+mod strings;
 #[cfg(not(target_arch = "wasm32"))]
 mod team;
 #[cfg(not(target_arch = "wasm32"))]
@@ -56,6 +60,8 @@ pub use startup::{
     ManifestSource, StartupError, dev_flag, diagnostics_file, manifest_source, sign_in_link,
 };
 pub use state::{StateService, StateSync};
+#[cfg(not(target_arch = "wasm32"))]
+pub use strings::load_strings;
 #[cfg(not(target_arch = "wasm32"))]
 pub use team::{load_team, settle};
 #[cfg(not(target_arch = "wasm32"))]

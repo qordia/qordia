@@ -12,7 +12,7 @@ use qordia_adapter_keyring::OsKeyring;
 use qordia_adapter_sqlite::SqliteStore;
 use qordia_adapter_tauri::{
     OsNotifier, OsPresence, OsRandom, SystemClock, SystemLookReader, TauriWindowHost, grant,
-    hotkeys, manage_pages, tray, webview_crash_reports,
+    hotkeys, manage_pages, system_locale, tray, webview_crash_reports,
 };
 use qordia_audit::Auditor;
 use qordia_auth::Report;
@@ -21,6 +21,7 @@ use qordia_manifest::{LocalMode, Manifest};
 use qordia_modules::Registry;
 use qordia_policy::TelemetryPolicy;
 use qordia_runtime::{Ports, Runtime, StateSync};
+use qordia_strings::Strings;
 use qordia_theme::ThemeStack;
 use tauri::image::Image;
 use tauri::{App, Manager};
@@ -37,6 +38,8 @@ pub(crate) struct Desk {
     pub(crate) left_out: Vec<String>,
     /// The desk's theme, unless it has Qordia's default.
     pub(crate) theme: Option<ThemeStack>,
+    /// The strings of its theme and string packages.
+    pub(crate) strings: Strings,
     pub(crate) icon: Option<Image<'static>>,
     pub(crate) network: Network,
     /// The keyring, which keeps the user's tokens and the tokens of module registries.
@@ -60,7 +63,8 @@ pub(crate) fn setup(app: &mut App, desk: Desk) -> Result<(), Box<dyn Error>> {
     let (ports, dues, reported) = ports(app, &desk)?;
     let runtime = Runtime::new(desk.manifest, desk.modules, ports)
         .with_dev(desk.dev)
-        .with_own_icon(desk.icon.is_some());
+        .with_own_icon(desk.icon.is_some())
+        .with_strings(desk.strings, system_locale());
     let runtime = Arc::new(match desk.theme {
         Some(theme) => runtime.with_theme(theme),
         None => runtime,

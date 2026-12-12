@@ -14,6 +14,7 @@ mod hotkeys;
 mod inspecting;
 mod intercepting;
 mod layouts;
+mod locales;
 mod modules;
 mod monitors;
 mod notifying;
@@ -40,6 +41,7 @@ use qordia_fdc3::{Agent, Directory, Transport};
 use qordia_manifest::{App, Manifest};
 use qordia_modules::{Command, Contributed, Registry};
 use qordia_permissions::{Access, Principal};
+use qordia_strings::{Locale, Strings};
 use qordia_theme::{SystemAppearance, ThemeStack, default_theme};
 use qordia_windows::{Kind, WindowError, WindowHost, WindowRegistry};
 use qordia_workspace::{Documents, StateStore};
@@ -150,6 +152,13 @@ pub struct Runtime {
     theme: Option<ThemeStack>,
     /// Whether the desk's own icon loaded, which wins over the theme's in the tray.
     own_icon: bool,
+    /// The strings of the desk's theme and string packages.
+    strings: Strings,
+    /// The system's locale, if known.
+    system_locale: Option<Locale>,
+    /// The locales of the strings module pages were given, once one asked for its strings. Held
+    /// only to read or write it.
+    given_locales: Mutex<Option<Vec<Locale>>>,
     /// What the system last asked for, and the look pages last heard of. Held only to read or
     /// write it.
     appearance: Mutex<theming::Appearance>,
@@ -213,6 +222,9 @@ impl Runtime {
             telling: Mutex::new(()),
             theme: default_theme().ok().map(ThemeStack::plain),
             own_icon: false,
+            strings: Strings::default(),
+            system_locale: None,
+            given_locales: Mutex::default(),
             appearance: Mutex::default(),
             splash: Mutex::default(),
             keyboard: Mutex::default(),

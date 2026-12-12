@@ -22,6 +22,7 @@ qordia-fdc3 = { workspace = true }
 qordia-manifest = { workspace = true }
 qordia-modules = { workspace = true }
 qordia-permissions = { workspace = true }
+qordia-strings = { workspace = true }
 qordia-theme = { workspace = true }
 qordia-types = { workspace = true }
 qordia-windows = { workspace = true }

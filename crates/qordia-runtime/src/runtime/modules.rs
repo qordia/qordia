@@ -72,12 +72,14 @@ impl Runtime {
         }
     }
 
-    /// Closes every module's window.
+    /// Closes every module's window. The next pages, of the next user, are given their strings
+    /// afresh.
     pub(super) fn close_modules(&self) {
         let mut windows = self.module_windows();
         windows.shown.clear();
         let closing = windows.registry.close_all();
         drop(windows);
+        *lock(&self.given_locales) = None;
         self.edges_gone(&closing);
         self.close_windows(&closing);
     }
@@ -314,6 +316,14 @@ pub(super) fn module_info(loaded: &Loaded) -> ModuleInfo {
         version: module.version.to_string(),
         title: module.title.clone(),
         permissions: loaded.granted.iter().copied().collect(),
+    }
+}
+
+/// The module of `who`, if it is one's page.
+pub(super) const fn of(who: Principal<'_>) -> Option<&Loaded> {
+    match who {
+        Principal::Module(loaded) => Some(loaded),
+        Principal::App(_) => None,
     }
 }
 

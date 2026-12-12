@@ -1,6 +1,6 @@
 //! What `qordia theme validate` and the runtime find in a theme.
 
-use qordia_theme::{Report, check, default_files, validate};
+use qordia_theme::check;
 use serde_json::json;
 
 use crate::support::{Files, has, lines, rgb};
@@ -112,20 +112,6 @@ fn tokens_that_do_not_resolve_are_errors() {
         "light mode#color.focus: `{color.nowhere}` names nothing",
     );
     has(&errors, "light mode#color.danger: a colour has no `unit`");
-}
-
-#[test]
-#[cfg_attr(miri, ignore = "loads themes, slow under Miri; the test step runs it")]
-fn validating_reports_what_loading_finds_or_else_what_checking_finds() {
-    assert_eq!(validate(&default_files()), Report::default());
-    let mut code = default_files();
-    code.insert("x.js", "x");
-    let report = validate(&code);
-    has(
-        &lines(&report.errors),
-        "x.js: a theme or string package holds only JSON",
-    );
-    assert_eq!(report.warnings, []);
 }
 
 #[test]

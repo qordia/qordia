@@ -4,14 +4,14 @@
 use std::collections::BTreeMap;
 
 use qordia_core::Limit;
-use qordia_manifest::{Issue, Issues, decode, is_lowercase_name, not_blank};
+use qordia_manifest::{Issue, Issues, decode, not_blank};
 use qordia_types::theme_v1::{Backdrop, ThemeAccent, ThemeManifest};
-use semver::{Version, VersionReq};
 use serde_json::Value as Json;
 
 use crate::assets::{self, Assets};
 use crate::error::ThemeError;
 use crate::files;
+use crate::header::{About, Header, check_header, strings_folder};
 use crate::resolver::{self, Modes};
 use crate::source::{Listed, SourceError, ThemeFile, ThemeSource};
 use crate::tree::TokenTree;
@@ -23,40 +23,20 @@ const SCHEMA: &str = "schemas/theme.v1.json";
 /// A theme, read and checked: what it says of itself, its assets, and its tokens in each mode.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ThemePackage {
-    id: String,
-    version: Version,
-    engine: VersionReq,
-    name: String,
+    about: About,
     product_name: Option<String>,
     system_accent: bool,
     backdrop: Backdrop,
     assets: Assets,
+    strings: Option<ThemeFile>,
     pub(crate) modes: Modes,
 }
 
 impl ThemePackage {
-    /// Its id, such as `acme.brand`.
+    /// What it says of itself.
     #[must_use]
-    pub fn id(&self) -> &str {
-        &self.id
-    }
-
-    /// Its version.
-    #[must_use]
-    pub const fn version(&self) -> &Version {
-        &self.version
-    }
-
-    /// The runtime versions it works with.
-    #[must_use]
-    pub const fn engine(&self) -> &VersionReq {
-        &self.engine
-    }
-
-    /// Its name for people.
-    #[must_use]
-    pub fn name(&self) -> &str {
-        &self.name
+    pub const fn about(&self) -> &About {
+        &self.about
     }
 
     /// What the runtime calls itself under this theme: its product name, else `Qordia`.
@@ -82,6 +62,12 @@ impl ThemePackage {
     pub const fn assets(&self) -> &Assets {
         &self.assets
     }
+
+    /// The folder of its strings, if it gives some.
+    #[must_use]
+    pub const fn strings(&self) -> Option<&ThemeFile> {
+        self.strings.as_ref()
+    }
 }
 
 /// Reads and checks the theme `source` holds.
@@ -91,23 +77,10 @@ impl ThemePackage {
 /// [`ThemeError`] with every problem found: a file that is not data, a `package.json` that runs
 /// something, a manifest or token file that is not valid, or more than the limits allow.
 pub fn load(source: &dyn ThemeSource) -> Result<ThemePackage, ThemeError> {
-    let listed = source.list(Limit::ModuleFiles.max()).map_err(|error| {
-        let fix = format!("keep the theme to {} files", Limit::ModuleFiles.max());
-        Issue::new(".", format!("its files cannot be listed: {error}"), fix)
-    })?;
-    let mut issues = Issues::default();
-    files::check_files(&listed, &mut issues);
-    let manifest =
-        ThemeFile::parse(MANIFEST_FILE).map_err(|p| Issue::new(".", p, "report this"))?;
-    let mut reader = Reader::new(source);
-    let package_json = listed.iter().find(|l| l.path == "package.json");
-    if let Some(file) = package_json.and_then(|l| ThemeFile::parse(&l.path).ok()) {
-        let bytes = reader.bytes(&file, &mut issues);
-        files::check_package_json(&bytes.unwrap_or_default(), &mut issues);
-    }
-    let record = reader
-        .bytes(&manifest, &mut issues)
-        .and_then(|bytes| issues.keep(decode::<ThemeManifest>(&bytes, SCHEMA)));
+    let (mut issues, mut reader) = (Issues::default(), Reader::new(source));
+    let read = |file: &ThemeFile, issues: &mut Issues| reader.bytes(file, issues);
+    let (listed, bytes) = files::open_package(source, MANIFEST_FILE, &mut issues, read)?;
+    let record = bytes.and_then(|bytes| issues.keep(decode::<ThemeManifest>(&bytes, SCHEMA)));
     let package = record.and_then(|record| package(&record, &listed, &mut reader, &mut issues));
     issues.finish(package).map_err(ThemeError::from)
 }
@@ -118,34 +91,15 @@ fn package(
     reader: &mut Reader<'_>,
     issues: &mut Issues,
 ) -> Option<ThemePackage> {
-    let id_fine = is_lowercase_name(&record.id, b".-")
-        && Limit::ModuleIdLength.check(record.id.len()).is_ok();
-    if !id_fine {
-        let fix = format!(
-            "use lowercase letters and digits with `.` and `-` inside, at most {} characters, such as `acme.brand`",
-            Limit::ModuleIdLength.max()
-        );
-        issues.push(Issue::new(
-            "id",
-            format!("`{}` is not a theme id", record.id),
-            fix,
-        ));
-    }
-    let version = issues.keep(Version::parse(&record.version).map_err(|error| {
-        Issue::new(
-            "version",
-            format!("`{}` is not a version: {error}", record.version),
-            "use a version such as `1.2.0`",
-        )
-    }));
-    let engine = issues.keep(VersionReq::parse(&record.engine).map_err(|error| {
-        Issue::new(
-            "engine",
-            format!("`{}` is not a range of versions: {error}", record.engine),
-            "use a range such as `^0.5.0`",
-        )
-    }));
-    let named = not_blank(&record.name, "name".to_owned(), "name the theme", issues);
+    let header = Header {
+        kind: "theme",
+        example: "acme.brand",
+        id: &record.id,
+        version: &record.version,
+        engine: &record.engine,
+        name: &record.name,
+    };
+    let about = check_header(header, issues);
     let product = record.product_name.as_ref();
     let product_fine = product.is_none_or(|p| {
         not_blank(
@@ -156,14 +110,15 @@ fn package(
         )
     });
     let assets = assets::assets(record.assets.as_ref(), listed, issues);
+    let strings = record
+        .strings
+        .as_deref()
+        .map(|folder| strings_folder(folder, issues));
     let modes = tokens(&record.tokens, reader, issues);
-    let fine = id_fine && named && product_fine;
-    let (version, engine, modes) = (version?, engine?, modes?);
-    fine.then(|| ThemePackage {
-        id: record.id.clone(),
-        version,
-        engine,
-        name: record.name.clone(),
+    let (about, modes) = (about?, modes?);
+    let strings_fine = strings.as_ref().is_none_or(Option::is_some);
+    (product_fine && strings_fine).then(|| ThemePackage {
+        about,
         product_name: record.product_name.clone(),
         system_accent: record.accent == Some(ThemeAccent::System),
         backdrop: record
@@ -172,6 +127,7 @@ fn package(
             .and_then(|c| c.backdrop)
             .unwrap_or_default(),
         assets,
+        strings: strings.flatten(),
         modes,
     })
 }
