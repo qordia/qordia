@@ -238,10 +238,14 @@ value is the text, or a plural by CLDR category:
 
 ```json
 {
-  "qordia.dock.title": "Barre d'applications",
-  "qordia.notification-center.unread": { "one": "{count} non lue", "other": "{count} non lues" }
+  "qordia.dock.apps": "Applications",
+  "qordia.notification-center.clearAll": "Tout effacer",
+  "acme.audit.entries": { "one": "{count} entrée", "other": "{count} entrées" }
 }
 ```
+
+The names of Qordia's own modules' strings, with their English, are in each module's
+`src/strings.ts`.
 
 ```json
 {

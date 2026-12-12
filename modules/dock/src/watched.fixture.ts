@@ -26,6 +26,7 @@ export async function watchedEdge(
   const shows: unknown[] = [];
   let context: ModuleContext | undefined;
   const watched = defineModule({
+    ...dock,
     activate(ctx) {
       context = ctx;
       const window = {

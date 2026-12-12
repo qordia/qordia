@@ -61,6 +61,7 @@ describe("the dock's edge", () => {
   it('keeps no edge when the desk does not grant it screen.reserve', async () => {
     const reserveEdge = vi.fn();
     const watched = defineModule({
+      ...dock,
       activate: (ctx) => dock.activate({ ...ctx, window: { ...ctx.window, reserveEdge } }),
     });
     await createDesk(desk, {

@@ -1,5 +1,5 @@
 import type { DesktopAgent } from '@finos/fdc3-standard';
-import { type Catalogs, type Strings, createStrings } from '@qordia/i18n';
+import { type Catalogs, type OwnCatalogs, type Strings, createStrings } from '@qordia/i18n';
 import { createPlatform, theme } from '@qordia/platform';
 import {
   type Connection,
@@ -12,13 +12,13 @@ import {
 
 import { createContext, type ModuleContext } from './context';
 
-/** A module's code. */
-export interface ModuleDefinition {
+/** A module's code, whose own strings have the names `Name`. */
+export interface ModuleDefinition<Name extends string = string> {
   /**
    * Runs once, as the module's window loads. Its window opens when someone signs in to the desk, or
    * as the desk starts if it has no sign-in, and starts hidden.
    */
-  activate(context: ModuleContext): void | Promise<void>;
+  activate(context: ModuleContext<Name>): void | Promise<void>;
   /**
    * Runs once, after `activate` has, when the user signs out, whose session's module windows close
    * a second later, or when the page goes away, as when the desk quits. The page may be gone before
@@ -27,18 +27,20 @@ export interface ModuleDefinition {
   deactivate?(): void | Promise<void>;
   /**
    * The module's own strings, by locale, then by name: English (`en`) at least, such as
-   * `{ en: { pin: 'Pin' } }`. The desk's theme and string packages may give others over them, by
-   * the module's id and the name, such as `qordia.dock.pin`. The module reads them as
-   * `ctx.strings`.
+   * `{ en: { apps: 'Apps' } }`. The desk's theme and string packages may give others over them, by
+   * the module's id and the name, such as `qordia.dock.apps`. The module reads them as
+   * `ctx.strings`, which takes only the names of the English.
    */
-  strings?: Catalogs;
+  strings?: OwnCatalogs<Name>;
 }
 
 /**
  * Runs `definition` in a module's window. Anywhere else, such as in an app's window or a test, it
  * only returns `definition`.
  */
-export function defineModule(definition: ModuleDefinition): ModuleDefinition {
+export function defineModule<Name extends string = string>(
+  definition: ModuleDefinition<Name>,
+): ModuleDefinition<Name> {
   const { fdc3 } = globalThis as { fdc3?: DesktopAgent };
   if (fdc3 !== undefined) {
     start(definition, fdc3).catch((error: unknown) => {

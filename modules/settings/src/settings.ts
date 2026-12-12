@@ -2,6 +2,7 @@ import type { DeskSettings, SettingInfo, SettingValue } from '@qordia/module';
 import { redraw } from '@qordia/ui-kit';
 
 import { problemOf, replace, row, sections } from './page';
+import type { OwnStrings } from './strings';
 
 /** Gives a setting the user's new value. */
 type Give = (value: SettingValue) => void;
@@ -74,9 +75,12 @@ function control(
 export class SettingsList {
   readonly element = document.createElement('div');
   readonly #desk: DeskSettings;
+  readonly #strings: OwnStrings;
 
-  constructor(desk: DeskSettings) {
+  /** The settings of `desk`, their rows in `strings`. */
+  constructor(desk: DeskSettings, strings: OwnStrings) {
     this.#desk = desk;
+    this.#strings = strings;
   }
 
   /** Lists every setting again. */
@@ -110,21 +114,24 @@ export class SettingsList {
       );
     };
     const notNumber = (): void => {
-      shown.problem('Enter a number.');
+      shown.problem(this.#strings.text('notNumber'));
     };
     const { declaration, id, name, from, locked } = setting;
-    const shown = row({
-      id,
-      key: `setting-${id}`,
-      title: declaration.title ?? name,
-      about: declaration.description,
-      control: control(setting, give, notNumber),
-      from,
-      locked,
-      reset: () => {
-        give(null);
+    const shown = row(
+      {
+        id,
+        key: `setting-${id}`,
+        title: declaration.title ?? name,
+        about: declaration.description,
+        control: control(setting, give, notNumber),
+        from,
+        locked,
+        reset: () => {
+          give(null);
+        },
       },
-    });
+      this.#strings,
+    );
     return shown.element;
   }
 }

@@ -1,4 +1,7 @@
+import { readFileSync, readdirSync } from 'node:fs';
+
 import { type ModuleContext, type ModuleManifest, defineModule } from '@qordia/module';
+import type { Catalog } from '@qordia/protocol';
 import { describe, expect, it, vi } from 'vitest';
 
 import { createDesk } from './index';
@@ -49,7 +52,29 @@ describe('strings', () => {
     const strings = { fr: { title: 'Réglages' } };
     await expect(createDesk(manifest, { strings })).rejects.toThrow('`strings`: ');
   });
+
+  it("takes Qordia's own modules' English strings, as a string package would give them", async () => {
+    const folders = readdirSync(new URL('../../../modules/', import.meta.url));
+    const en = (await Promise.all(folders.map(english))).flat();
+
+    expect(folders).toContain('dock');
+    await expect(
+      createDesk(manifest, { strings: { en: Object.fromEntries(en) } }),
+    ).resolves.toBeDefined();
+  });
 });
+
+/** The English strings of Qordia's module in `folder`, under their keys in a string package. */
+async function english(folder: string): Promise<[string, Catalog[string]][]> {
+  const module = new URL(`../../../modules/${folder}/`, import.meta.url);
+  const { id } = JSON.parse(
+    readFileSync(new URL('qordia-module.json', module), 'utf8'),
+  ) as ModuleManifest;
+  const { english: own } = (await import(new URL('src/strings.ts', module).href)) as {
+    english: Catalog;
+  };
+  return Object.entries(own).map(([name, message]) => [`${id}.${name}`, message]);
+}
 
 describe('a module page loaded again', () => {
   it('ends before it starts again, one still starting included', async () => {

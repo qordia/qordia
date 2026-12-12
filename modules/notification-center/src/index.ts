@@ -19,6 +19,7 @@ import { adoptKit, failures, onScaleChange, serially, tokenVar } from '@qordia/u
 
 import manifest from '../qordia-module.json';
 import { type History, type Press, card, createHistory } from './history';
+import { type OwnStrings, english } from './strings';
 
 /** How many notifications show at once. */
 const SHOWN = 3;
@@ -34,7 +35,7 @@ const md = tokenVar('space.md');
 const STYLE = `
 main { display: flex; flex-direction: column; gap: ${sm}; }
 .q-history > header { position: sticky; top: 0; display: flex; align-items: center; gap: ${sm};
-  padding: 0 ${md} ${sm} 0; background: ${tokenVar('color.surface')}; }
+  padding: 0 0 ${sm}; padding-inline-end: ${md}; background: ${tokenVar('color.surface')}; }
 .q-history .q-heading { flex: 1; }
 .q-history ol { display: flex; flex-direction: column; gap: ${sm}; margin: 0; padding: 0 ${md} ${md};
   list-style: none; }
@@ -76,6 +77,11 @@ function corner(
 
 const failed = failures('the notification center');
 
+/** What the center uses of its module's context. */
+type CenterContext = Pick<ModuleContext, 'fdc3' | 'notifications' | 'window'> & {
+  strings: OwnStrings;
+};
+
 /** The center: its toasts, or its history panel, and its settings. */
 class Center {
   /** How long each toast shows, in seconds. */
@@ -88,7 +94,7 @@ class Center {
   sound = manifest.contributes.settings.sound.default;
   /** The theme's sound for a new notification, one at a time, when it has one. */
   #chime: HTMLAudioElement | undefined;
-  readonly #ctx: Pick<ModuleContext, 'fdc3' | 'notifications' | 'window'>;
+  readonly #ctx: CenterContext;
   readonly #toasts = document.createElement('main');
   readonly #history: History;
   /** Whether the window takes the keyboard when it next shows. */
@@ -104,17 +110,20 @@ class Center {
     this.#press(notification, action);
   };
 
-  constructor(ctx: Pick<ModuleContext, 'fdc3' | 'notifications' | 'window'>) {
+  constructor(ctx: CenterContext) {
     this.#ctx = ctx;
-    this.#history = createHistory({
-      press: this.#pressing,
-      close: () => {
-        this.show(false);
+    this.#history = createHistory(
+      {
+        press: this.#pressing,
+        close: () => {
+          this.show(false);
+        },
+        changed: () => {
+          this.#refresh();
+        },
       },
-      changed: () => {
-        this.#refresh();
-      },
-    });
+      ctx.strings,
+    );
     this.#history.panel.hidden = true;
     document.body.replaceChildren(this.#toasts, this.#history.panel);
     // Like a flyout, the panel closes once the user goes to another window.
@@ -218,7 +227,7 @@ class Center {
       return;
     }
     const { id, app } = notification;
-    const made = card(notification, app.title, this.#pressing, () => {
+    const made = card(notification, app.title, this.#ctx.strings, this.#pressing, () => {
       this.#forget(id);
     });
     this.#toasts.prepend(made);
@@ -251,6 +260,7 @@ class Center {
 }
 
 export default defineModule({
+  strings: { en: english },
   async activate(ctx) {
     adoptKit(STYLE);
     const center = new Center(ctx);

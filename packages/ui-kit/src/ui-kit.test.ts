@@ -53,7 +53,10 @@ describe('toast', () => {
   it('shows who it is from, its text and its buttons, and calls back when one is pressed', () => {
     const [closed, pressed] = [vi.fn(), vi.fn()];
     const actions = [{ title: 'Ticket', onClick: pressed }];
-    const card = toast({ from: 'Blotter', title: 'Filled', body: '100 AAPL', actions }, closed);
+    const card = toast(
+      { from: 'Blotter', title: 'Filled', body: '100 AAPL', actions, close: 'Close' },
+      closed,
+    );
     const parts = ['.q-toast-from', 'h2', 'p', '.q-button'].map(
       (part) => card.querySelector(part)?.textContent,
     );
@@ -67,7 +70,10 @@ describe('toast', () => {
   });
 
   it('leaves out the body and the row of buttons it does not have', () => {
-    const card = toast({ from: 'Blotter', title: 'Rejected', actions: [] }, vi.fn());
+    const card = toast(
+      { from: 'Blotter', title: 'Rejected', actions: [], close: 'Close' },
+      vi.fn(),
+    );
     expect(card.querySelector('p')).toBeNull();
     expect(card.querySelector('.q-actions')).toBeNull();
   });

@@ -1,24 +1,34 @@
-import type { Plural, StringsInfo } from '@qordia/protocol';
+import type { Message, Plural, StringsInfo } from '@qordia/protocol';
 
 /** Strings by locale, then by name, such as `{ en: { pin: 'Pin' } }`. */
 export type Catalogs = Readonly<StringsInfo['strings']>;
 
+/** Strings by locale, then by name, English among them: their names are those of the English. */
+export type OwnCatalogs<Name extends string> = Catalogs & {
+  readonly en: Readonly<Record<Name, Message>>;
+};
+
 /** What fills a string's placeholders, by name: `{ count: 3 }` fills `{count}`. */
 export type Values = Readonly<Record<string, string | number>>;
 
-/** Strings in the user's locale, as a page shows them. */
-export interface Strings {
+/** Strings in the user's locale, as a page shows them, of the names `Name`. */
+export interface Strings<Name extends string = string> {
   /** The locale the page shows: the first of the chain with any strings, such as `fr`. */
   readonly locale: string;
+  /**
+   * The user's own locale, the first of the chain, such as `en-GB`, which dates and numbers
+   * follow, though no strings may be in it.
+   */
+  readonly userLocale: string;
   /** The direction the locale's script runs in. */
   readonly dir: 'ltr' | 'rtl';
   /**
    * The string named `name`, from the first locale of the chain that has it, with each
-   * `{placeholder}` filled from `values`, a number as that locale writes it. A plural takes the
-   * form that locale has for `values.count`, else `other`. A name with no string comes back as it
-   * is.
+   * `{placeholder}` filled from `values`, a number as the user's locale writes it. A plural takes
+   * the form the string's locale has for `values.count`, else `other`. A name with no string comes
+   * back as it is, with a warning the first time.
    */
-  text(name: string, values?: Values): string;
+  text(name: Name, values?: Values): string;
 }
 
 /** The scripts written right to left, by their ISO 15924 codes. */
@@ -42,10 +52,13 @@ export function createStrings(chain: readonly string[], given: Catalogs, own: Ca
   }));
   const shown = found.find(({ catalogs }) => catalogs.some((c) => Object.keys(c).length > 0));
   const locale = shown?.at ?? 'en';
+  const userLocale = chain[0] ?? locale;
   const plurals = cached((at) => new Intl.PluralRules(at));
-  const numbers = cached((at) => new Intl.NumberFormat(at));
+  const numbers = new Intl.NumberFormat(userLocale);
+  const missing = new Set<string>();
   return {
     locale,
+    userLocale,
     dir: RIGHT_TO_LEFT.has(new Intl.Locale(locale).maximize().script ?? '') ? 'rtl' : 'ltr',
     text(name, values = {}) {
       for (const { at, catalogs } of found) {
@@ -53,9 +66,13 @@ export function createStrings(chain: readonly string[], given: Catalogs, own: Ca
           const message = Object.hasOwn(catalog, name) ? catalog[name] : undefined;
           if (message !== undefined) {
             const text = typeof message === 'string' ? message : form(message, plurals(at), values);
-            return fill(text, numbers(at), values);
+            return fill(text, numbers, values);
           }
         }
+      }
+      if (!missing.has(name)) {
+        missing.add(name);
+        console.warn(`Qordia: no string is named ${name}`);
       }
       return name;
     },

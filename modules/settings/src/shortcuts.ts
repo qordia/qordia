@@ -2,6 +2,7 @@ import { type DeskSettings, QordiaError, type ShortcutInfo } from '@qordia/modul
 import { redraw } from '@qordia/ui-kit';
 
 import { problemOf, row, sections } from './page';
+import type { OwnStrings } from './strings';
 
 /**
  * Every command of the desk, by module, each with the key that runs it for the user, who types
@@ -12,15 +13,20 @@ export class ShortcutList {
   readonly element = document.createElement('div');
   readonly #desk: DeskSettings;
   readonly #changed: () => void;
+  readonly #strings: OwnStrings;
   readonly #hint = document.createElement('p');
   #shown: ShortcutInfo[] = [];
 
-  /** The keys of `desk`. `changed` is called once a key is given or taken back. */
-  constructor(desk: DeskSettings, changed: () => void) {
+  /**
+   * The keys of `desk`, their rows in `strings`. `changed` is called once a key is given or taken
+   * back.
+   */
+  constructor(desk: DeskSettings, changed: () => void, strings: OwnStrings) {
     this.#desk = desk;
     this.#changed = changed;
+    this.#strings = strings;
     this.#hint.className = 'q-settings-about';
-    this.#hint.textContent = 'Type the keys for a command, such as Ctrl+Shift+K, then press Enter.';
+    this.#hint.textContent = strings.text('keysHint');
   }
 
   /** Lists every command again. */
@@ -38,10 +44,13 @@ export class ShortcutList {
   #refusal(error: unknown, key: string | null): string {
     const refused = QordiaError.from(error);
     const holder = refused.code === 'conflict' ? refused.details['command'] : undefined;
-    const title = this.#shown.find(({ command }) => command.id === holder)?.command.title;
-    return title === undefined
-      ? problemOf(error)
-      : `${key ?? 'Its own key'} already runs “${title}”. Give that command another key first.`;
+    const command = this.#shown.find((shown) => shown.command.id === holder)?.command.title;
+    if (command === undefined) {
+      return problemOf(error);
+    }
+    return key === null
+      ? this.#strings.text('ownKeyTaken', { command })
+      : this.#strings.text('keyTaken', { key, command });
   }
 
   #row(shortcut: ShortcutInfo): HTMLElement {
@@ -54,7 +63,7 @@ export class ShortcutList {
     const input = document.createElement('input');
     input.type = 'text';
     input.value = command.hotkey ?? '';
-    input.placeholder = 'None';
+    input.placeholder = this.#strings.text('noKey');
     input.addEventListener('change', () => {
       const typed = input.value.trim();
       if (typed !== '') {
@@ -63,19 +72,22 @@ export class ShortcutList {
       }
       // A command keeps a key once it has one; Reset takes the user's back.
       input.value = command.hotkey ?? '';
-      shown.problem('Type a key, such as Ctrl+Shift+K.');
+      shown.problem(this.#strings.text('keyMissing'));
     });
-    const shown = row({
-      id: command.id,
-      key: `key-${command.id}`,
-      title: command.title,
-      control: input,
-      from,
-      locked,
-      reset: () => {
-        give(null);
+    const shown = row(
+      {
+        id: command.id,
+        key: `key-${command.id}`,
+        title: command.title,
+        control: input,
+        from,
+        locked,
+        reset: () => {
+          give(null);
+        },
       },
-    });
+      this.#strings,
+    );
     return shown.element;
   }
 }

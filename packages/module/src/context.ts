@@ -31,9 +31,9 @@ import { type Settings, createSettings } from './settings';
 /**
  * What a module's code gets. Every call rejects with a `QordiaError`. One that needs a permission
  * the module lacks rejects with `permission_denied`, naming the permission and the file to add it
- * to.
+ * to. `Name` is the names of the module's own strings.
  */
-export interface ModuleContext {
+export interface ModuleContext<Name extends string = string> {
   /**
    * The module: its id, version and title from its `qordia-module.json`, and the permissions the
    * desk granted it.
@@ -73,7 +73,7 @@ export interface ModuleContext {
    * it, over its own from `defineModule`. The module's page loads again when the user picks
    * another locale.
    */
-  readonly strings: Strings;
+  readonly strings: Strings<Name>;
   /**
    * Every setting of the desk and the key of each command, and the user's own, as a settings page
    * shows them. Needs `settings.manage`.

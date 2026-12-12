@@ -20,6 +20,7 @@
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
+    "@qordia/i18n": "workspace:*",
     "@qordia/module": "workspace:*",
     "@qordia/testing": "workspace:*",
     "@qordia/ui-kit": "workspace:*"

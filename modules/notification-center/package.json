@@ -22,6 +22,7 @@
   },
   "devDependencies": {
     "@finos/fdc3-standard": "3.0.0",
+    "@qordia/i18n": "workspace:*",
     "@qordia/module": "workspace:*",
     "@qordia/testing": "workspace:*",
     "@qordia/ui-kit": "workspace:*"

@@ -8,12 +8,33 @@ import { type ModuleContext, type Monitor, type Placement, defineModule } from '
 import { type PickItem, adoptKit, failures, pickList, serially, tokenVar } from '@qordia/ui-kit';
 
 import manifest from '../qordia-module.json';
+import { english } from './strings';
+
+type Context = ModuleContext<keyof typeof english>;
 
 /** Something the launcher finds, with what kind of thing it is as its detail, and what picking it does. */
 type Found = PickItem & { readonly run: () => Promise<unknown> };
 
-/** How the placeholder lists what the launcher searches. */
-const LIST = new Intl.ListFormat('en-GB');
+/** Whether the launcher searches each kind of thing. */
+interface Searches {
+  apps: boolean;
+  workspaces: boolean;
+  commands: boolean;
+}
+
+/** The search box's placeholder, saying what the launcher `searches`. */
+function placeholder({ apps, workspaces, commands }: Searches): keyof typeof english {
+  if (apps && workspaces) {
+    return commands ? 'searchEverything' : 'searchAppsAndWorkspaces';
+  }
+  if (apps) {
+    return commands ? 'searchAppsAndCommands' : 'searchApps';
+  }
+  if (workspaces) {
+    return commands ? 'searchWorkspacesAndCommands' : 'searchWorkspaces';
+  }
+  return commands ? 'searchCommands' : 'search';
+}
 
 const border = tokenVar('color.border');
 const sm = tokenVar('space.sm');
@@ -42,17 +63,17 @@ function top(monitors: Monitor[]): Required<Placement> | undefined {
 
 const failed = failures('the launcher');
 
-/** What the launcher finds now, and the names of the kinds of thing it searched for them. */
+/** What the launcher finds now, and the placeholder saying what it searched for them. */
 interface Finds {
   found: Found[];
-  searched: string[];
+  placeholder: keyof typeof english;
 }
 
 /**
  * What the launcher's settings say it searches, of the apps, the workspaces and the commands. It
  * searches apps and workspaces only with the permissions for them.
  */
-async function sources({ module, settings }: ModuleContext) {
+async function sources({ module, settings }: Context): Promise<Searches> {
   // A setting it cannot read is as by default, so the launcher still opens.
   const read = (name: string) =>
     settings.get<boolean>(name).catch((error: unknown) => {
@@ -72,8 +93,8 @@ async function sources({ module, settings }: ModuleContext) {
 }
 
 /** Everything the launcher can find now, of what it searches: the apps, the workspaces, the commands. */
-async function everything(ctx: ModuleContext): Promise<Finds> {
-  const { windows, workspaces, commands, module } = ctx;
+async function everything(ctx: Context): Promise<Finds> {
+  const { windows, workspaces, commands, module, strings } = ctx;
   const none = (doing: string) => (error: unknown) => {
     failed(doing)(error);
     return [];
@@ -87,29 +108,28 @@ async function everything(ctx: ModuleContext): Promise<Finds> {
   const found = [
     ...apps.map((app) => ({
       title: app.title ?? app.appId,
-      detail: 'App',
+      detail: strings.text('app'),
       run: () => windows.open(app.appId),
     })),
     ...saved.map((workspace) => ({
       title: workspace.name,
-      detail: workspace.team ? 'Team workspace' : 'Workspace',
+      detail: strings.text(workspace.team ? 'teamWorkspace' : 'workspace'),
       run: () => workspaces.restore(workspace.name),
     })),
     ...runnable
       .filter((command) => command.module !== module.id)
       .map((command) => ({
         title: command.title,
-        detail: 'Command',
+        detail: strings.text('command'),
         run: () => commands.execute(command.id),
       })),
   ];
-  const searched = Object.entries(searches).flatMap(([kind, on]) => (on ? [kind] : []));
-  return { found, searched };
+  return { found, placeholder: placeholder(searches) };
 }
 
 /** The launcher's page: the search box, what matches it, and a line about the last pick. */
 class Launcher {
-  readonly #ctx: ModuleContext;
+  readonly #ctx: Context;
   readonly #search = document.createElement('input');
   readonly #results = document.createElement('div');
   readonly #note = document.createElement('p');
@@ -117,11 +137,12 @@ class Launcher {
   /** Whether a pick is opening or running, so a second Enter or click does not run it again. */
   #picking = false;
 
-  constructor(ctx: ModuleContext) {
+  constructor(ctx: Context) {
     this.#ctx = ctx;
+    const { strings } = ctx;
     this.#search.type = 'search';
     this.#search.className = 'q-launcher-search';
-    this.#search.setAttribute('aria-label', 'Search');
+    this.#search.setAttribute('aria-label', strings.text('search'));
     this.#search.addEventListener('input', () => {
       this.#filter();
     });
@@ -157,9 +178,12 @@ class Launcher {
   /** Shows the launcher, with the keyboard, over what it finds now. */
   async show(): Promise<void> {
     const { window } = this.#ctx;
-    const [{ found, searched }] = await Promise.all([everything(this.#ctx), window.place(top)]);
+    const [{ found, placeholder: says }] = await Promise.all([
+      everything(this.#ctx),
+      window.place(top),
+    ]);
     this.#found = found;
-    this.#search.placeholder = `Search ${LIST.format(searched)}`.trimEnd();
+    this.#search.placeholder = this.#ctx.strings.text(says);
     this.#search.value = '';
     this.#note.textContent = '';
     this.#filter();
@@ -175,7 +199,7 @@ class Launcher {
   #filter(): void {
     const query = this.#search.value.trim().toLowerCase();
     const matches = this.#found.filter((found) => found.title.toLowerCase().includes(query));
-    const list = pickList(matches, 'Results', (index) => {
+    const list = pickList(matches, this.#ctx.strings.text('results'), (index) => {
       const found = matches[index];
       if (found !== undefined) {
         this.#pick(found);
@@ -190,7 +214,7 @@ class Launcher {
       return;
     }
     this.#picking = true;
-    this.#note.textContent = `Opening ${found.title}…`;
+    this.#note.textContent = this.#ctx.strings.text('opening', { title: found.title });
     found
       .run()
       .then(
@@ -213,6 +237,7 @@ class Launcher {
 }
 
 export default defineModule({
+  strings: { en: english },
   async activate(ctx) {
     adoptKit(STYLE);
     const launcher = new Launcher(ctx);

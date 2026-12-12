@@ -21,6 +21,7 @@ import { adoptKit, failures, focusKey, onScaleChange, redraw, serially } from '@
 import { type Hider, hider } from './hide';
 import { CSS, type WindowActions, grip, group, signOutTile, tile, windowEntry } from './parts';
 import { type DockSize, THICKNESS, type Where, along, floating, isSide, parked } from './place';
+import { type OwnStrings, english } from './strings';
 
 /** The events after which the dock lists the open windows again. */
 const CHANGES = ['app.launched', 'app.closed', 'window.channelChanged'] as const;
@@ -32,6 +33,9 @@ const GROUPS = ['showApps', 'showWindows', 'showTools'] as const;
 const SETTINGS = [...PLACING, ...GROUPS, 'showChannels'] as const;
 
 const failed = failures('the dock');
+
+/** What the dock's code gets, its own strings named. */
+type Context = ModuleContext<keyof typeof english>;
 
 /** The dock's settings, by name. */
 interface Look extends Record<
@@ -85,17 +89,22 @@ function onScreenChange(changed: () => void): void {
  * The name of `window` for people: its app's title, and when `all` has more windows of the app,
  * its place among them, counting those up to it in `before`.
  */
-function nameOf(window: WindowInfo, before: readonly WindowInfo[], all: readonly WindowInfo[]) {
+function nameOf(
+  strings: OwnStrings,
+  window: WindowInfo,
+  before: readonly WindowInfo[],
+  all: readonly WindowInfo[],
+) {
   const ofApp = (w: WindowInfo) => w.appId === window.appId;
   if (all.filter(ofApp).length < 2) {
     return window.title;
   }
-  return `${window.title}, window ${String(before.filter(ofApp).length)}`;
+  return strings.text('windowOfApp', { app: window.title, number: before.filter(ofApp).length });
 }
 
 /** A tile for each of the desk's apps, which opens a window of it. */
-function appTiles({ windows }: ModuleContext, apps: readonly AppMetadata[]): HTMLElement {
-  const tiles = group('Apps');
+function appTiles({ windows, strings }: Context, apps: readonly AppMetadata[]): HTMLElement {
+  const tiles = group(strings.text('apps'));
   for (const { appId, title, icons } of apps) {
     const open = (): void => {
       windows.open(appId).catch(failed(`open ${appId}`));
@@ -106,8 +115,8 @@ function appTiles({ windows }: ModuleContext, apps: readonly AppMetadata[]): HTM
 }
 
 /** A tile for each dock item of the desk's modules, which runs its command. */
-function itemTiles({ commands }: ModuleContext, items: readonly DockItemInfo[]): HTMLElement {
-  const tiles = group('Tools');
+function itemTiles({ commands, strings }: Context, items: readonly DockItemInfo[]): HTMLElement {
+  const tiles = group(strings.text('tools'));
   for (const { title, icon, command } of items) {
     const run = (): void => {
       commands.execute(command).catch(failed(`run ${command}`));
@@ -122,19 +131,20 @@ function itemTiles({ commands }: ModuleContext, items: readonly DockItemInfo[]):
  * Answers its element, and what to call when the windows may have changed.
  */
 function openWindows(
-  { windows, channels: picker }: ModuleContext,
+  { windows, channels: picker, strings }: Context,
   apps: readonly AppMetadata[],
   channels: readonly Channel[],
   picks: boolean,
 ): { element: HTMLElement; refresh: () => void } {
-  const element = group('Open windows', 'q-dock-windows');
+  const element = group(strings.text('openWindows'), 'q-dock-windows');
   let shown: WindowInfo[] = [];
   let expanded: string | null = null;
   const draw = (): void => {
     const icons = (appId: string) => apps.find((app) => app.appId === appId)?.icons;
     const entry = (w: WindowInfo, at: number) => {
-      const name = nameOf(w, shown.slice(0, at + 1), shown);
-      return windowEntry(w, name, icons(w.appId), channels, w.instanceId === expanded, actions);
+      const name = nameOf(strings, w, shown.slice(0, at + 1), shown);
+      const open = w.instanceId === expanded;
+      return windowEntry(strings, w, name, icons(w.appId), channels, open, actions);
     };
     redraw(element, shown.map(entry));
   };
@@ -178,8 +188,8 @@ function openWindows(
  * The dock's bar, with only the parts the desk granted it the permissions for. Its open windows,
  * if it shows them, are listed again as they change.
  */
-async function barOf(ctx: ModuleContext): Promise<Bar> {
-  const { module, fdc3, windows, dock, auth, events } = ctx;
+async function barOf(ctx: Context): Promise<Bar> {
+  const { module, fdc3, windows, dock, auth, events, strings } = ctx;
   const launches = module.permissions.includes('apps.launch');
   const manages = module.permissions.includes('windows.manage');
   const signsOut = module.permissions.includes('auth.signOut');
@@ -204,7 +214,7 @@ async function barOf(ctx: ModuleContext): Promise<Bar> {
   groups.showTools = main.appendChild(itemTiles(ctx, items));
   if (session !== null) {
     main.append(
-      signOutTile(() => {
+      signOutTile(strings, () => {
         auth.signOut().catch(failed('sign out'));
       }),
     );
@@ -334,13 +344,14 @@ function placement(ctx: ModuleContext, bar: Bar) {
 }
 
 export default defineModule({
+  strings: { en: english },
   async activate(ctx) {
     adoptKit(CSS);
-    const { module, settings, window, commands } = ctx;
+    const { module, settings, window, commands, strings } = ctx;
     const bar = await barOf(ctx);
     document.body.replaceChildren(bar.main);
     const { settle, arrange, relook, relayOut, moveTo, floatingAt } = placement(ctx, bar);
-    bar.main.prepend(grip(floatingAt, moveTo));
+    bar.main.prepend(grip(strings, floatingAt, moveTo));
     // Listening before the dock first reads its settings, so it misses no change.
     const placing: readonly string[] = PLACING;
     await Promise.all(

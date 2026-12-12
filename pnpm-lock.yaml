@@ -198,6 +198,9 @@ importers:
       '@finos/fdc3-standard':
         specifier: 3.0.0
         version: 3.0.0
+      '@qordia/i18n':
+        specifier: workspace:*
+        version: link:../../packages/i18n
       '@qordia/module':
         specifier: workspace:*
         version: link:../../packages/module
@@ -210,6 +213,9 @@ importers:
 
   modules/settings:
     devDependencies:
+      '@qordia/i18n':
+        specifier: workspace:*
+        version: link:../../packages/i18n
       '@qordia/module':
         specifier: workspace:*
         version: link:../../packages/module

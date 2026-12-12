@@ -1,6 +1,8 @@
 import { QordiaError, type SettingInfo, type ShortcutInfo, type ThemeState } from '@qordia/module';
 import { button, focusKey, tokenVar } from '@qordia/ui-kit';
 
+import type { OwnStrings } from './strings';
+
 const sm = tokenVar('space.sm');
 const lg = tokenVar('space.lg');
 const muted = tokenVar('color.textMuted');
@@ -29,16 +31,16 @@ export const STYLE = `
 type Source = SettingInfo['from'] | ShortcutInfo['from'];
 
 /** Where a value comes from, for people. */
-function sourceText(source: Source): string {
+function sourceText(source: Source, strings: OwnStrings): string {
   switch (source) {
     case 'desk':
-      return 'Set by the desk';
+      return strings.text('fromDesk');
     case 'team':
-      return 'Set by your team';
+      return strings.text('fromTeam');
     case 'user':
-      return 'Yours';
+      return strings.text('fromUser');
     default:
-      return 'Default';
+      return strings.text('fromDefault');
   }
 }
 
@@ -49,14 +51,17 @@ export function problemOf(error: unknown): string {
 }
 
 /** The page's heading, with the theme's logo for the look `show` is given. */
-export function header(): { element: HTMLElement; show: (look: ThemeState) => void } {
+export function header(strings: OwnStrings): {
+  element: HTMLElement;
+  show: (look: ThemeState) => void;
+} {
   const element = document.createElement('header');
   element.className = 'q-settings-top';
   const logo = document.createElement('img');
   logo.className = 'q-settings-logo';
   const heading = document.createElement('h1');
   heading.className = 'q-heading';
-  heading.textContent = 'Settings';
+  heading.textContent = strings.text('heading');
   element.append(logo, heading);
   const show = ({ theme }: ThemeState): void => {
     logo.hidden = theme.logo === undefined;
@@ -66,11 +71,17 @@ export function header(): { element: HTMLElement; show: (look: ThemeState) => vo
   return { element, show };
 }
 
-/** How far each arrow key goes along the tabs. */
-const STEPS: Readonly<Record<string, number>> = { ArrowRight: 1, ArrowLeft: -1 };
-
-/** Tabs, one for each panel, of which the first shows. The arrow keys go from one to the next. */
-export function tabs(panels: readonly (readonly [string, HTMLElement])[]): HTMLElement[] {
+/**
+ * Tabs, one for each panel, of which the first shows. The arrow keys go from one to the next in
+ * the reading direction `dir`.
+ */
+export function tabs(
+  panels: readonly (readonly [string, HTMLElement])[],
+  dir: OwnStrings['dir'],
+): HTMLElement[] {
+  // How far each arrow key goes along the tabs.
+  const steps: Readonly<Record<string, number>> =
+    dir === 'rtl' ? { ArrowLeft: 1, ArrowRight: -1 } : { ArrowRight: 1, ArrowLeft: -1 };
   const list = document.createElement('div');
   list.className = 'q-settings-tabs';
   list.setAttribute('role', 'tablist');
@@ -99,7 +110,7 @@ export function tabs(panels: readonly (readonly [string, HTMLElement])[]): HTMLE
     buttons[picked]?.focus();
   };
   list.addEventListener('keydown', (event) => {
-    const step = STEPS[event.key];
+    const step = steps[event.key];
     const at = buttons.findIndex((tab) => tab.tabIndex === 0);
     if (step !== undefined) pick((at + step + buttons.length) % buttons.length);
   });
@@ -124,11 +135,14 @@ export interface Row {
 }
 
 /**
- * `row` as people see it: its name and what it does, its control, where its value comes from or
- * that policy locks it, and Reset while the user has their own, with where to tell them what went
- * wrong.
+ * `row` as people see it, in `strings`: its name and what it does, its control, where its value
+ * comes from or that policy locks it, and Reset while the user has their own, with where to tell
+ * them what went wrong.
  */
-export function row({ id, key, title, about, control, from, locked, reset }: Row): {
+export function row(
+  { id, key, title, about, control, from, locked, reset }: Row,
+  strings: OwnStrings,
+): {
   element: HTMLElement;
   problem: (text: string) => void;
 } {
@@ -150,7 +164,10 @@ export function row({ id, key, title, about, control, from, locked, reset }: Row
   };
   const name = document.createElement('div');
   name.append(label, ...(about === undefined ? [] : [told('q-settings-about', about)]));
-  const where = told('q-settings-from', locked ? 'Locked by your organisation' : sourceText(from));
+  const where = told(
+    'q-settings-from',
+    locked ? strings.text('locked') : sourceText(from, strings),
+  );
   const problem = told('q-settings-problem', '');
   problem.setAttribute('role', 'alert');
   const described = [...name.querySelectorAll('p'), where, problem].map((said) => said.id);
@@ -160,9 +177,9 @@ export function row({ id, key, title, about, control, from, locked, reset }: Row
   value.append(control);
   element.append(name, value, where);
   if (from === 'user' && !locked) {
-    const back = button('Reset', 'q-button', reset);
+    const back = button(strings.text('reset'), 'q-button', reset);
     back.dataset['key'] = `${key}-reset`;
-    back.setAttribute('aria-label', `Reset ${title}`);
+    back.setAttribute('aria-label', strings.text('resetSetting', { title }));
     element.append(back);
   }
   element.append(problem);

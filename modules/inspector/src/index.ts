@@ -7,6 +7,7 @@
 import { type DeskSnapshot, type ModuleContext, QordiaError, defineModule } from '@qordia/module';
 import { adoptKit, failures, serially } from '@qordia/ui-kit';
 
+import { english } from './strings';
 import { CSS, View } from './view';
 
 /** How long the inspector waits after reading the desk before it reads it again, in ms. */
@@ -19,7 +20,7 @@ const failed = failures('the inspector');
 /** Reads the desk into its view, again and again while its window shows. */
 class Inspector {
   readonly #ctx: ModuleContext;
-  readonly #view = new View(document.body);
+  readonly #view: View;
   /** Reads the desk now, one read at a time. */
   readonly read = serially(() => this.#readOnce(), failed('read the desk'));
   /** The next read, while one is due. */
@@ -29,6 +30,7 @@ class Inspector {
 
   constructor(ctx: ModuleContext) {
     this.#ctx = ctx;
+    this.#view = new View(document.body, ctx.strings);
   }
 
   /** Shows the window, and reads the desk until it hides. */
@@ -67,6 +69,7 @@ class Inspector {
 }
 
 export default defineModule({
+  strings: { en: english },
   async activate(ctx) {
     adoptKit(CSS);
     const inspector = new Inspector(ctx);

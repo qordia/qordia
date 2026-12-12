@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { createStrings } from '@qordia/i18n';
 import {
   type ModuleContext,
   type ModuleManifest,
@@ -10,7 +11,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import manifest from '../qordia-module.json';
 import page from './index';
-import { header } from './page';
+import { header, tabs } from './page';
+import { english } from './strings';
 
 const desk: Parameters<typeof createDesk>[0] = {
   platform: { id: 'test', name: 'Test' },
@@ -51,6 +53,7 @@ afterEach(() => {
 async function open(locked: string[] = []): Promise<ModuleContext> {
   let context: ModuleContext | undefined;
   const watched = defineModule({
+    ...page,
     activate(ctx) {
       context = ctx;
       return page.activate(ctx);
@@ -223,6 +226,17 @@ describe('its keys', () => {
     ]);
     expect(panel(0)?.getAttribute('aria-labelledby')).toBe(settings?.id);
   });
+
+  it('go to the next tab with the left arrow in a right-to-left locale', () => {
+    const panels = ['A', 'B', 'C'].map((title) => [title, document.createElement('div')] as const);
+    const list = tabs(panels, 'rtl')[0] ?? expect.fail('no tabs');
+    document.body.append(list);
+    const press = (key: string) => {
+      list.dispatchEvent(new KeyboardEvent('keydown', { key }));
+      return list.querySelector('[aria-selected="true"]')?.textContent;
+    };
+    expect([press('ArrowLeft'), press('ArrowLeft'), press('ArrowRight')]).toEqual(['B', 'C', 'B']);
+  });
 });
 
 describe('its tray command', () => {
@@ -242,7 +256,7 @@ describe('its tray command', () => {
 
 describe('its header', () => {
   it("shows the theme's logo, named for the product", () => {
-    const { element, show } = header();
+    const { element, show } = header(createStrings(['en'], {}, { en: english }));
     const theme = { id: 'acme.brand', name: 'Acme', productName: 'Acme Desk' };
     show({ theme: { ...theme, logo: 'theme:assets/logo.svg' } } as ThemeState);
     const logo = element.querySelector('img');

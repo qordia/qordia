@@ -8,9 +8,9 @@ export function button(text: string, className: string, onClick: () => void): HT
   return made;
 }
 
-/** A × button, named Close for screen readers, that calls `onClose`. */
-export function closeButton(onClose: () => void): HTMLButtonElement {
+/** A × button, named `label` for screen readers, such as `Close`, that calls `onClose`. */
+export function closeButton(label: string, onClose: () => void): HTMLButtonElement {
   const made = button('×', 'q-close', onClose);
-  made.setAttribute('aria-label', 'Close');
+  made.setAttribute('aria-label', label);
   return made;
 }

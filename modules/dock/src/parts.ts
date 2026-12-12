@@ -3,6 +3,7 @@ import type { Position, WindowInfo } from '@qordia/module';
 import { button, tokenVar } from '@qordia/ui-kit';
 
 import { AWAY, type Edge } from './place';
+import type { OwnStrings } from './strings';
 
 const border = tokenVar('color.border');
 /** A group of the dock that shows, after another that does. */
@@ -152,6 +153,7 @@ export function group(label: string, className = ''): HTMLElement {
  * finds it again after the dock redraws.
  */
 export function windowEntry(
+  strings: OwnStrings,
   window: WindowInfo,
   title: string,
   icons: readonly Icon[] | undefined,
@@ -165,13 +167,12 @@ export function windowEntry(
     actions.focus(instanceId);
   });
   front.dataset['key'] = `${instanceId} window`;
-  const on = `${title}: ${current ? nameOf(current) : 'no channel'}`;
   const { toggle } = actions;
   let picker: HTMLElement;
   if (toggle === undefined) {
-    picker = swatch(current, on);
+    picker = swatch(current, swatchName(strings, title, current, false));
   } else {
-    picker = swatch(current, `${on}. Change channel`, () => {
+    picker = swatch(current, swatchName(strings, title, current, true), () => {
       toggle(instanceId);
     });
     picker.setAttribute('aria-expanded', String(expanded));
@@ -182,22 +183,41 @@ export function windowEntry(
   entry.dataset['app'] = window.appId;
   entry.append(front, picker);
   if (expanded) {
-    entry.append(choices(instanceId, channels, window.channel, actions));
+    entry.append(choices(strings, instanceId, channels, window.channel, actions));
   }
   return entry;
 }
 
+/**
+ * The name of the swatch of the window named `title`, on `channel` or on none, which offers to
+ * change it if it `changes`.
+ */
+function swatchName(
+  strings: OwnStrings,
+  title: string,
+  channel: Channel | undefined,
+  changes: boolean,
+): string {
+  if (channel === undefined) {
+    return strings.text(changes ? 'changeNoChannel' : 'onNoChannel', { window: title });
+  }
+  const values = { window: title, channel: nameOf(channel) };
+  return strings.text(changes ? 'changeChannel' : 'onChannel', values);
+}
+
 /** The swatches of no channel and of each of `channels`, `current` pressed. */
 function choices(
+  strings: OwnStrings,
   instanceId: string,
   channels: readonly Channel[],
   current: string | null,
   { join }: WindowActions,
 ): HTMLElement {
-  const row = group('User channels', 'q-dock-channels');
+  const row = group(strings.text('userChannels'), 'q-dock-channels');
   for (const channel of [undefined, ...channels]) {
     const id = channel?.id ?? null;
-    const made = swatch(channel, channel ? nameOf(channel) : 'No channel', () => {
+    const name = channel ? nameOf(channel) : strings.text('noChannel');
+    const made = swatch(channel, name, () => {
       join(instanceId, id);
     });
     made.dataset['key'] = `${instanceId} ${String(id)}`;
@@ -242,9 +262,9 @@ function nameOf(channel: Channel): string {
  * to another window hides the button. It leaves the keyboard on the tile, so a held key that
  * shows the button does not press it.
  */
-export function signOutTile(signOut: () => void): HTMLElement {
-  const part = group('Session', 'q-dock-session');
-  const confirm = button('Sign out', 'q-flat q-dock-tile q-dock-confirm', signOut);
+export function signOutTile(strings: OwnStrings, signOut: () => void): HTMLElement {
+  const part = group(strings.text('session'), 'q-dock-session');
+  const confirm = button(strings.text('signOut'), 'q-flat q-dock-tile q-dock-confirm', signOut);
   const expand = (expanded: boolean): void => {
     if (expanded) {
       part.append(confirm);
@@ -260,7 +280,7 @@ export function signOutTile(signOut: () => void): HTMLElement {
       expand(false);
     }
   };
-  const offer = labelled('q-flat q-dock-tile', 'Sign out…', () => {
+  const offer = labelled('q-flat q-dock-tile', strings.text('signOutOffer'), () => {
     expand(!confirm.isConnected);
   });
   offer.append(powerIcon());
@@ -290,13 +310,15 @@ const ARROWS: Partial<Record<string, Edge>> = {
 
 /**
  * The grip a floating dock is moved by: dragging it with the main button, or pressing an arrow
- * key, asks `moveTo` to put the dock, which is at `at`, somewhere else.
+ * key, asks `moveTo` to put the dock, which is at `at`, somewhere else. The arrows go the way
+ * they point on the screen, whichever way the page's text runs.
  */
 export function grip(
+  strings: OwnStrings,
   at: () => Position | undefined,
   moveTo: (to: Position) => void,
 ): HTMLButtonElement {
-  const made = labelled('q-dock-grip', 'Move the dock', () => undefined);
+  const made = labelled('q-dock-grip', strings.text('moveDock'), () => undefined);
   let drag: { pointer: Position; dock: Position } | undefined;
   made.addEventListener('pointerdown', (event) => {
     const dock = at();

@@ -369,10 +369,11 @@ developer's desk allows, and while nobody is signed in it rejects with `unauthen
 it:
 - `adoptKit(css)` styles the page, then adds the page's own `css`, if any.
 - `pickList(items, label, onPick)` is a list to pick one item from, by mouse or keyboard.
-- `toast({ from, title, body, actions }, onClose)` is a notification's card.
+- `toast({ from, title, body, actions, close }, onClose)` is a notification's card, whose close
+  button is named `close` for screen readers.
 - `button(text, className, onClick)` is a button. The class `q-flat` gives it no border, and a
   background on hover and focus.
-- `closeButton(onClose)` is a ×, named Close for screen readers.
+- `closeButton(label, onClose)` is a ×, named `label` for screen readers, such as `Close`.
 - `serially(task, onError)` answers a function that runs `task` once at a time, and once more for
   the calls made while it ran, as when a page redraws after each event.
 - `redraw(parent, children)` puts `children` in place of `parent`'s, and gives the keyboard back to
@@ -411,17 +412,24 @@ export default defineModule({
 });
 ```
 
+`ctx.strings.text` takes only the names of the English strings, so a misspelt name does not
+compile.
+
 The desk's [theme and string packages](manifest.md#strings) may give a module strings in other
 locales, or other English ones, under its id and the name, such as `acme.audit.title`. Each string
 comes from the first locale of the user's chain that has it, such as `fr-CA`, `fr`, then `en`, the
 desk's before the module's own at each. `{name}` placeholders are filled from `values`, a number as
-that locale writes it, and a plural (`zero`, `one`, `two`, `few`, `many` and `other`, as CLDR names
-them) takes the form that locale has for `values.count`. `ctx.strings.locale` is the locale the page
-shows, and `ctx.strings.dir` the direction its script runs in; the page's root element gets both as
-`lang` and `dir` before `activate` runs. The user picks the locale with the setting
+the user's locale writes it, and a plural (`zero`, `one`, `two`, `few`, `many` and `other`, as CLDR
+names them) takes the form the string's locale has for `values.count`. A name with no string shows
+as itself, with a warning in the console. `ctx.strings.locale` is the locale the page shows, and
+`ctx.strings.dir` the direction its script runs in; the page's root element gets both as `lang` and
+`dir` before `activate` runs. `ctx.strings.userLocale` is the user's own, such as `en-GB`, the
+first of the chain, which dates and numbers follow though no strings may be in it:
+`new Intl.DateTimeFormat(ctx.strings.userLocale)`. The user picks the locale with the setting
 `qordia.desk.locale`, `system` by default, and the module's page loads again when it changes. On a
 desk that gives no strings, a module shows its own. `@qordia/i18n` gives the same lookup to any page,
-with `createStrings(chain, given, own)`.
+with `createStrings(chain, given, own)`. Qordia's own modules keep their English strings in each
+module's `src/strings.ts`, the names a string package translates.
 
 ## Qordia's own modules
 

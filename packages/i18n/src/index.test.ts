@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { createStrings } from './index';
 
@@ -22,8 +22,10 @@ describe('createStrings', () => {
     expect(strings.text('pin')).toBe('Épingle');
     expect(strings.text('unpin')).toBe('Désépingler');
     expect(strings.text('moved', { who: 'Ana' })).toBe('Ana moved {count} windows');
-    expect(strings.text('nowhere')).toBe('nowhere');
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    expect([strings.text('nowhere'), strings.text('nowhere')]).toEqual(['nowhere', 'nowhere']);
     expect(strings.text('toString')).toBe('toString');
+    expect(warned).toHaveBeenCalledTimes(2);
     expect(strings.locale).toBe('fr-CA');
   });
 
@@ -40,7 +42,7 @@ describe('createStrings', () => {
     expect(strings.locale).toBe('zh-CN');
   });
 
-  it('picks the plural form of the locale the string is in, and writes numbers as it does', () => {
+  it("picks the plural form of the string's locale, and writes numbers as the user's does", () => {
     const russian = {
       files: { one: '{count} файл', few: '{count} файла', other: '{count} файлов' },
     };
@@ -53,8 +55,9 @@ describe('createStrings', () => {
     expect(english.text('files', { count: 1 })).toBe('1 file');
     expect(english.text('files')).toBe('{count} files');
     expect(english.locale).toBe('en');
-    const german = createStrings(['de', 'en'], { de: { moved: '{who}: {count}' } }, own);
-    expect(german.text('moved', { who: 'Ana', count: 1234.5 })).toBe('Ana: 1.234,5');
+    const german = createStrings(['de-DE', 'de', 'en'], {}, own);
+    expect(german.text('moved', { who: 'Ana', count: 1234.5 })).toBe('Ana moved 1.234,5 windows');
+    expect([german.locale, german.userLocale]).toEqual(['en', 'de-DE']);
   });
 
   it('gives the direction of the script the locale shown is written in', () => {

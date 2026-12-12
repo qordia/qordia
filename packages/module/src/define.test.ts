@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import type { DesktopAgent } from '@finos/fdc3-standard';
-import type { Catalogs, Strings } from '@qordia/i18n';
+import type { OwnCatalogs, Strings } from '@qordia/i18n';
 import { type ModuleInfo, QordiaError, type ThemeState } from '@qordia/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -78,7 +78,10 @@ describe('runModule', () => {
 });
 
 /** The strings a module whose own are `own` gets, from a desk that answers `get_strings` so. */
-async function stringsGiven(getStrings: unknown, own: Catalogs): Promise<Strings | undefined> {
+async function stringsGiven(
+  getStrings: unknown,
+  own: OwnCatalogs<string>,
+): Promise<Strings | undefined> {
   let strings: Strings | undefined;
   const page = fakePage({ current_module: audit, get_strings: getStrings });
   const activate = (ctx: ModuleContext): void => {
@@ -94,6 +97,19 @@ describe("a module's strings", () => {
     const strings = await stringsGiven(given, { en: { pin: 'Pin', unpin: 'Unpin' } });
 
     expect([strings?.text('pin'), strings?.text('unpin')]).toEqual(['Épingler', 'Unpin']);
+  });
+
+  it('are named as its English strings are', () => {
+    const definition = defineModule({
+      strings: { en: { pin: 'Pin' } },
+      activate(ctx) {
+        ctx.strings.text('pin');
+        // @ts-expect-error: the module has no string of that name.
+        ctx.strings.text('pni');
+      },
+    });
+
+    expect(definition.strings?.en.pin).toBe('Pin');
   });
 
   it("are the module's own on a desk that gives none", async () => {

@@ -5,7 +5,7 @@ import {
   type ModuleManifest,
   defineModule,
 } from '@qordia/module';
-import { createDesk } from '@qordia/testing';
+import { type DeskOptions, createDesk } from '@qordia/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import manifest from '../qordia-module.json';
@@ -46,15 +46,17 @@ type Permission = ModuleInfo['permissions'][number];
 /**
  * A desk with the launcher and the audit module, where blotter is open and saved as the workspace
  * Morning. `launched` lists each app the desk opened since, and `show` and `hide` watch the
- * launcher's window. The launcher asks for none of the permissions `withheld`.
+ * launcher's window. The launcher asks for none of the permissions `withheld`, and the desk has the
+ * strings and locale `given`.
  */
-async function launching(withheld: readonly Permission[] = []) {
+async function launching(withheld: readonly Permission[] = [], given: DeskOptions = {}) {
   const own = manifest as ModuleManifest;
   const asks = (own.permissions ?? []).filter((asked) => !withheld.includes(asked));
   const launched: string[] = [];
   const audited = vi.fn();
   let context: ModuleContext | undefined;
   const watched = defineModule({
+    ...launcher,
     activate(ctx) {
       context = ctx;
       return launcher.activate(ctx);
@@ -66,6 +68,7 @@ async function launching(withheld: readonly Permission[] = []) {
     },
   });
   const started = await createDesk(desk, {
+    ...given,
     modules: [
       { manifest: { ...own, permissions: asks }, definition: watched },
       { manifest: audit, definition: handles },
@@ -220,6 +223,25 @@ describe('the launcher, as its settings say', () => {
     const search = await show(context);
     expect(listed()).toEqual(['Morning (Workspace)']);
     expect(search.placeholder).toBe('Search workspaces');
+  });
+});
+
+describe('the launcher, in the user’s locale', () => {
+  it('shows the strings the desk gives it', async () => {
+    const strings = {
+      fr: {
+        'qordia.launcher.searchEverything': 'Chercher des applis, des espaces et des commandes',
+        'qordia.launcher.app': 'Appli',
+      },
+    };
+    const { context } = await launching([], { strings, locale: 'fr' });
+    const search = await show(context);
+    expect(search.placeholder).toBe('Chercher des applis, des espaces et des commandes');
+    expect(listed().slice(0, 3)).toEqual([
+      'Blotter (Appli)',
+      'Chart (Appli)',
+      'Morning (Workspace)',
+    ]);
   });
 });
 

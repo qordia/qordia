@@ -59,6 +59,7 @@ async function centered(sound?: string) {
   const placed: Placement[] = [];
   let context: ModuleContext | undefined;
   const watched = defineModule({
+    ...center,
     activate(ctx) {
       context = ctx;
       const show = (options?: { focus?: boolean }) => {

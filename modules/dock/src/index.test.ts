@@ -173,6 +173,25 @@ describe("the dock's sign-out", () => {
   });
 });
 
+describe("the dock's strings", () => {
+  it("shows a desk's strings in the user's locale over its own", async () => {
+    const strings = {
+      fr: {
+        'qordia.dock.apps': 'Applications',
+        'qordia.dock.changeNoChannel': '{window} : aucun canal. Changer de canal',
+      },
+    };
+    const modules = [{ manifest: manifest as ModuleManifest, definition: dock }];
+    const started = await createDesk(desk, { modules, strings, locale: 'fr' });
+    await started.connect('chart');
+
+    await found('[aria-label="Applications"] [aria-label="Chart"]');
+    const swatch = await channelOf('chart');
+    expect(swatch.getAttribute('aria-label')).toBe('Chart : aucun canal. Changer de canal');
+    expect(document.querySelector('[aria-label="Open windows"]')).not.toBeNull();
+  });
+});
+
 describe('the dock, as any module', () => {
   it("runs the buttons the desk's modules contribute", async () => {
     const shown = vi.fn();
