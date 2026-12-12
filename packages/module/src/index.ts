@@ -17,6 +17,7 @@ export {
   type InspectedInstance,
   type InspectedListener,
   type InspectedModule,
+  type ModeChoice,
   type ModuleInfo,
   type ModuleManifest,
   type Monitor,
@@ -26,6 +27,8 @@ export {
   type ReservedEdge,
   type SessionState,
   type Size,
+  type ThemeMode,
+  type ThemeState,
   type WindowInfo,
 } from '@qordia/protocol';
 export type {
@@ -33,6 +36,7 @@ export type {
   NotificationAction,
   Notifications,
   Placement,
+  Theme,
   UserChannels,
 } from '@qordia/platform';
 export type { Commands, Dock } from './commands';

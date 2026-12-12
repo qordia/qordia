@@ -6,6 +6,7 @@ import { type UserChannels, createChannels } from './channels';
 import type { Events } from './events';
 import { type Notifications, createNotifications } from './notifications';
 import { type State, createState } from './state';
+import { type Theme, createTheme } from './theme';
 import { type Windows, createWindows } from './windows';
 import { type Workspaces, createWorkspaces } from './workspaces';
 
@@ -19,6 +20,7 @@ export interface Platform {
   workspaces: Workspaces;
   notifications: Notifications;
   channels: UserChannels;
+  theme: Theme;
 }
 
 /** The platform over `connection`, for tests. Apps use their page's, which this package exports. */
@@ -39,5 +41,6 @@ export function createPlatform(connection: Connection): Platform {
     workspaces: createWorkspaces(connection),
     notifications: createNotifications(connection),
     channels: createChannels(connection),
+    theme: createTheme(connection),
   };
 }

@@ -1,5 +1,5 @@
 import type { DesktopAgent } from '@finos/fdc3-standard';
-import type { Monitor } from '@qordia/protocol';
+import type { Monitor, ThemeState } from '@qordia/protocol';
 import { describe, expect, it, vi } from 'vitest';
 
 import { createContext } from './context';
@@ -75,5 +75,26 @@ describe("a module's ctx.window", () => {
       expect(logged).toHaveBeenCalledWith('Qordia: a monitors change handler failed', gone);
     });
     logged.mockRestore();
+  });
+});
+
+describe("a module's ctx.theme", () => {
+  it('reads the look, picks the mode and hears each new look, as a page does', async () => {
+    const dark = { mode: 'dark' } as ThemeState;
+    const { connection, calls, hear } = fakePage({ get_theme: dark });
+    const { theme } = createContext(audit, connection, {} as DesktopAgent);
+    const heard = vi.fn();
+
+    await theme.onChange(heard);
+    await expect(theme.get()).resolves.toBe(dark);
+    await theme.setMode('system');
+    hear({ type: 'monitors.changed' });
+    hear({ type: 'theme.changed', theme: dark });
+
+    expect(calls).toEqual([
+      ['get_theme', undefined],
+      ['set_theme_mode', { mode: 'system' }],
+    ]);
+    expect(heard.mock.calls).toEqual([[dark]]);
   });
 });

@@ -20,6 +20,7 @@ use qordia_modules::fakes::listed;
 use qordia_permissions::Command;
 use qordia_runtime::fakes::{RecordingEvents, RecordingNotifier};
 use qordia_runtime::{Answer, Caller, Hotkeys, Ports, Runtime};
+use qordia_theme::SystemLook;
 use qordia_theme::fakes::SetLook;
 use qordia_types::PlatformError;
 use qordia_windows::fakes::{FakeWindowHost, Request};
@@ -45,6 +46,7 @@ pub struct Desk {
     events: Arc<RecordingEvents>,
     notifier: Arc<RecordingNotifier>,
     clock: Arc<FakeClock>,
+    appearance: Arc<SetLook>,
     provider: Provider,
     answers: Arc<Mutex<Vec<Answered>>>,
     /// The window with the keyboard.
@@ -127,6 +129,7 @@ impl Desk {
         let notifier = Arc::new(RecordingNotifier::default());
         let clock = Arc::new(FakeClock::new(Timestamp::from_millis(now)));
         let provider = Provider::default();
+        let appearance = Arc::new(SetLook::default());
         let ports = Ports {
             host: host.clone(),
             ids: Arc::new(SequentialIdGen::new()),
@@ -149,7 +152,7 @@ impl Desk {
                 Vec::new(),
             )),
             telemetry: None,
-            appearance: Arc::new(SetLook::default()),
+            appearance: appearance.clone(),
         };
         let desk = Self {
             runtime: Runtime::new(manifest, modules, ports).with_dev(dev),
@@ -158,6 +161,7 @@ impl Desk {
             events,
             notifier,
             clock,
+            appearance,
             provider,
             answers: Arc::default(),
             focused: Cell::new(None),
@@ -279,6 +283,29 @@ impl Desk {
         self.runtime.tick();
         self.runtime.tick();
         self.done()
+    }
+
+    /// Has the system ask from `now` for dark rather than light, for high contrast, and for less
+    /// motion, as the user sets them, and lets the desk see it. Returns what the runtime did, as
+    /// JSON.
+    ///
+    /// # Errors
+    ///
+    /// When the runtime refuses what its window host reports.
+    pub fn look(
+        &self,
+        dark: bool,
+        high_contrast: bool,
+        reduced_motion: bool,
+        now: u64,
+    ) -> Result<String, String> {
+        self.appearance.set(SystemLook {
+            dark,
+            high_contrast,
+            reduced_motion,
+            ..SystemLook::default()
+        });
+        self.tick(now)
     }
 }
 

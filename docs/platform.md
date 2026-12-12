@@ -1,7 +1,7 @@
 # The platform SDK
 
 `@qordia/platform` adds to FDC3 what it leaves out: the desk's windows, its user, state that apps keep,
-workspaces and notifications. `@qordia/react` has hooks for FDC3 and windows. Every call is async, and needs only the
+workspaces, notifications and its look. `@qordia/react` has hooks for FDC3, windows and the look. Every call is async, and needs only the
 runtime and npm. `pnpm reference` builds the full reference into `docs/api`.
 
 ```ts
@@ -65,8 +65,8 @@ An app can keep any JSON on the desk, and hear when it changes:
 import { state } from '@qordia/platform';
 
 await state.set('zoom', 2);
-// With the theme now, and each time it changes.
-await state.subscribe('theme', applyTheme, { scope: 'user' });
+// With the watchlist now, and each time it changes.
+await state.subscribe('watchlist', showWatchlist, { scope: 'user' });
 ```
 
 The `scope` says who shares a key:
@@ -131,6 +131,29 @@ notification center shows it. On a desk without one, or if the center does not t
 seconds, the operating system shows it without buttons, titled with the app's name: five in ten
 seconds at most, and while the desk is locked only that the app sent one.
 
+## The desk's look
+
+A page in a window of the desk has every token of its theme as a CSS custom property, such as
+`var(--q-color-surface)`, kept current as the look changes. For what CSS cannot reach, such as a
+chart drawn on a canvas, `theme` gives the same tokens:
+
+```ts
+import { type ThemeState, theme } from '@qordia/platform';
+
+const draw = ({ variables }: ThemeState) => chart.redraw(variables['--q-color-accent']);
+await theme.onChange(draw);
+draw(await theme.get());
+await theme.setMode('dark');
+```
+
+`mode` is what the desk shows: `light`, `dark`, or `high-contrast` whenever the system asks for it.
+`choice` is the mode the user picked, `system` to follow the system, else the desk's. `setMode`
+picks the user's, which follows them to their other computers, and rejects with
+`permission_denied` when machine policy locks it, as `locked` says. `onChange` hears each new
+look: the system turns dark, light or high contrast, asks for less motion or changes its accent,
+the user picks another mode, or another user signs in. With `reducedMotion`, every time in
+`tokens` is 0. In React, `useTheme()` gives the look as it is now.
+
 ## Errors
 
 A call that fails rejects with a `QordiaError`. Act on its `code`: `permission_denied` when the
@@ -146,4 +169,7 @@ window system has been asked, and it may refuse. Events tell when something has 
 ## Testing
 
 `desk.connect('chart')` in [`@qordia/testing`](fdc3.md#testing-apps-without-the-runtime) gives the
-same API, run by the real runtime. If the manifest has `auth`, the user `alice` has signed in.
+same API, run by the real runtime. If the manifest has `auth`, the user `alice` has signed in. The
+desk's system asks for no dark mode, high contrast or less motion until
+`desk.setSystemLook({ dark, highContrast, reducedMotion })` says what it asks for, and every page
+hears of the look that follows.

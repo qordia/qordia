@@ -44,6 +44,19 @@ export interface TestDesk {
    * starts with one monitor of 1920 by 1080 at 96 dpi, with no taskbar.
    */
   setMonitors(monitors: Monitor[]): void;
+  /**
+   * Has the system ask for what `look` turns on, as its user would, and lets the desk see it, so
+   * pages hear of the look the desk then shows. The desk starts with a system that asks for none.
+   */
+  setSystemLook(look: SystemLook): void;
+}
+
+/** What the operating system asks apps to look like. */
+export interface SystemLook {
+  /** Dark rather than light. */
+  dark?: boolean;
+  highContrast?: boolean;
+  reducedMotion?: boolean;
 }
 
 /** A notification as the operating system shows it: without buttons. */
@@ -167,6 +180,10 @@ class WasmDesk implements TestDesk {
 
   setMonitors(monitors: Monitor[]): void {
     this.#deliver(deskCall(() => this.#desk.plug(JSON.stringify(monitors), now())));
+  }
+
+  setSystemLook({ dark = false, highContrast = false, reducedMotion = false }: SystemLook): void {
+    this.#deliver(deskCall(() => this.#desk.look(dark, highContrast, reducedMotion, now())));
   }
 
   async connect(appId: string): Promise<TestApp> {

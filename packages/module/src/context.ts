@@ -3,6 +3,7 @@ import {
   type Auth,
   type Events,
   type Placement,
+  type Theme,
   type UserChannels,
   type Windows,
   type Workspaces,
@@ -63,6 +64,8 @@ export interface ModuleContext {
   readonly interceptors: Interceptors;
   /** The settings the module declares, for the signed-in user. */
   readonly settings: Settings;
+  /** The desk's look, and the user's mode. */
+  readonly theme: Theme;
   /** Putting app windows on user channels, as a channel picker does. Needs `channels.manage`. */
   readonly channels: UserChannels;
   /** What the desk is doing, for a developer. Needs `desk.inspect`, on a desk started with `--dev`. */
@@ -124,7 +127,8 @@ export function createContext(
   connection: Connection,
   fdc3: DesktopAgent,
 ): ModuleContext {
-  const { windows, events, workspaces, auth, notifications, channels } = createPlatform(connection);
+  const { windows, events, workspaces, auth, notifications, channels, theme } =
+    createPlatform(connection);
   return {
     module,
     fdc3,
@@ -171,6 +175,7 @@ export function createContext(
     dock: createDock(connection),
     interceptors: createInterceptors(connection),
     settings: createSettings(connection),
+    theme,
     channels,
     inspector: { snapshot: () => connection.invoke('inspect_desk') },
   };

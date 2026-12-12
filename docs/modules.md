@@ -141,6 +141,8 @@ window, such as in a test, it only returns `definition`. The context has:
 - `notifications`: see [below](#showing-notifications).
 - `commands` and `dock`: see [below](#commands-and-dock-items).
 - `settings`: see [below](#settings).
+- `theme`: the desk's look, and the user's mode, as in
+  [`@qordia/platform`](platform.md#the-desks-look).
 - `interceptors`: `handle(id, handler)`, which needs `broadcasts.intercept`: see
   [below](#intercepting-broadcasts).
 - `inspector`: `snapshot()`, which needs `desk.inspect`, on a desk started with `--dev`: see

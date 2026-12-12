@@ -102,7 +102,7 @@ await fdc3.raiseIntent('ViewChart', { type: 'fdc3.instrument', id: { ticker: 'AA
 
 - `createDesk(manifest, options)` takes the desk manifest (`qordia.json`).
 - `desk.connect(appId)` opens a window of that app and returns what its page gets: `fdc3`,
-  already connected, and the [platform API](platform.md) (`windows`, `events` and `app`).
+  already connected, and the [platform API](platform.md).
 - `install()` on it makes the test's page that app's page, so components under test find
   `window.fdc3` and `@qordia/platform`.
 - `onLaunch(appId, app)` is called for each instance the agent starts itself, such as for

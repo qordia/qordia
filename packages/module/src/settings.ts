@@ -11,6 +11,7 @@ export interface Settings {
   /**
    * Gives the setting the user's `value`, which its manifest must allow, or with `null` takes it
    * back, so that the desk's applies again. The user's values follow them to other computers.
+   * Rejects with `permission_denied` when machine policy locks the setting.
    */
   set(name: string, value: SettingValue | null): Promise<void>;
   /**
