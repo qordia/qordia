@@ -1,7 +1,7 @@
 //! Loading a theme package: what it may hold, its manifest, its assets and the limits.
 
 use qordia_core::Limit;
-use qordia_theme::{Assets, Backdrop, SystemLook, ThemeFile};
+use qordia_theme::{Assets, Backdrop, Mode, SystemLook, ThemeFile};
 use serde_json::json;
 
 use crate::support::{Files, has};
@@ -354,4 +354,42 @@ fn the_tray_takes_the_icon_for_its_taskbar_but_none_in_high_contrast() {
     assert_eq!(light.tray(&look(true, false)), file("tray.png").as_ref());
     assert_eq!(only_app.tray(&look(true, false)), file("app.png").as_ref());
     assert_eq!(Assets::default().tray(&look(false, false)), None);
+}
+
+#[test]
+fn pages_take_the_logo_for_their_background() {
+    let file = |path: &str| Some(ThemeFile::parse(path).unwrap());
+    let light = Assets {
+        logo: file("logo.svg"),
+        ..Assets::default()
+    };
+    let dark = Assets {
+        logo_dark: file("logo-dark.svg"),
+        ..Assets::default()
+    };
+    let both = Assets {
+        logo_dark: file("logo-dark.svg"),
+        ..light.clone()
+    };
+    let system = |dark| SystemLook {
+        dark,
+        high_contrast: true,
+        ..SystemLook::default()
+    };
+    let on = |assets: &Assets, mode, dark| assets.logo_on(mode, &system(dark)).cloned();
+    assert_eq!(on(&both, Mode::Light, true), file("logo.svg"));
+    assert_eq!(on(&both, Mode::Dark, false), file("logo-dark.svg"));
+    assert_eq!(on(&both, Mode::HighContrast, true), file("logo-dark.svg"));
+    assert_eq!(
+        on(&both, Mode::HighContrast, false),
+        file("logo.svg"),
+        "a light high contrast"
+    );
+    assert_eq!(
+        on(&dark, Mode::Light, false),
+        file("logo-dark.svg"),
+        "the only one"
+    );
+    assert_eq!(on(&light, Mode::Dark, false), file("logo.svg"));
+    assert_eq!(on(&Assets::default(), Mode::Dark, false), None);
 }

@@ -178,7 +178,7 @@ pub struct ThemeAssets {
     ///The brand's logo, in SVG, PNG or WebP: in the About box, the splash and the settings page.
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub logo: ::std::option::Option<::std::string::String>,
-    ///The logo on dark and high-contrast backgrounds. `logo` by default.
+    ///The logo on dark backgrounds: in dark mode, and in high contrast when the system is dark. `logo` by default.
     #[serde(
         rename = "logoDark",
         skip_serializing_if = "::std::option::Option::is_none"

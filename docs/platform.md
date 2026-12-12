@@ -152,8 +152,9 @@ desk's. `setMode` picks the user's, which follows them to their other computers,
 `onChange` each new one, and `subscribe` both. A new look comes when the system turns dark, light
 or high contrast, asks for less motion or changes its accent, the user picks another mode, or
 another user signs in. With `reducedMotion`, every time in `tokens` is 0. `theme` names the theme
-package (`id`, `name`, `productName`) and, when it has one, the address of its sound for a new
-notification, `notificationSound`, for a page to play. In React, `useTheme()` gives the look as it
+package (`id`, `name`, `productName`) and, when it has them, the addresses of its `logo` for the
+look the desk shows, its dark one on a dark background, and of its sound for a new notification,
+`notificationSound`, for a page to show and play. In React, `useTheme()` gives the look as it
 is now.
 
 ## The desk's settings

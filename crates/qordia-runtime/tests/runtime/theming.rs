@@ -303,15 +303,32 @@ fn the_tray_shows_the_themes_icon_for_the_taskbar() {
 }
 
 #[test]
-fn pages_hear_where_the_themes_notification_sound_loads_from() {
-    let sounds = json!({ "sounds": { "notification": "assets/chime.wav" } });
-    let mut files = default_with(|manifest| manifest["assets"] = sounds);
-    files.insert("assets/chime.wav", b"RIFF".to_vec());
+fn pages_hear_where_the_themes_logo_for_the_look_and_notification_sound_load_from() {
+    let assets = json!({ "logo": "assets/logo.svg", "logoDark": "assets/logo-dark.svg",
+        "sounds": { "notification": "assets/chime.wav" } });
+    let mut files = default_with(|manifest| manifest["assets"] = assets);
+    for file in [
+        "assets/logo.svg",
+        "assets/logo-dark.svg",
+        "assets/chime.wav",
+    ] {
+        files.insert(file, b"file".to_vec());
+    }
     let mut desk = desk_of(&[]);
     desk.runtime = desk.runtime.with_theme(stacked(files).unwrap());
     let (desk, opened) = start(desk);
-    let sound = &theme(&desk, &window(&opened, "blotter"))["theme"]["notificationSound"];
+    let blotter = window(&opened, "blotter");
+    let info = theme(&desk, &blotter)["theme"].clone();
+    let sound = &info["notificationSound"];
     assert_eq!(sound, "theme:assets/chime.wav", "where the host serves it");
+    assert_eq!(info["logo"], "theme:assets/logo.svg");
+    desk.look.set(SystemLook {
+        dark: true,
+        ..SystemLook::default()
+    });
+    desk.runtime.tick();
+    let logo = &theme(&desk, &blotter)["theme"]["logo"];
+    assert_eq!(logo, "theme:assets/logo-dark.svg", "on a dark background");
 }
 
 #[test]

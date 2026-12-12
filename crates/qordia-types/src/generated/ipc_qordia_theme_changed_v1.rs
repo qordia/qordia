@@ -61,6 +61,9 @@ impl ::std::convert::TryFrom<::std::string::String> for ThemeChangedType {
 pub struct ThemeInfo {
     ///Its id, such as `acme.brand`.
     pub id: ::std::string::String,
+    ///The address its logo for the look the desk shows loads from, for a page to show, when it has one: its logo for dark backgrounds in dark mode, and in high contrast when the system is dark, else its logo.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub logo: ::std::option::Option<::std::string::String>,
     ///Its name for people.
     pub name: ::std::string::String,
     ///The address its sound for a new notification loads from, for a page to play, when it has one.

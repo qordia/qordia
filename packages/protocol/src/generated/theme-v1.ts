@@ -79,7 +79,7 @@ export interface ThemeAssets {
    */
   logo?: string;
   /**
-   * The logo on dark and high-contrast backgrounds. `logo` by default.
+   * The logo on dark backgrounds: in dark mode, and in high contrast when the system is dark. `logo` by default.
    */
   logoDark?: string;
   /**

@@ -71,6 +71,10 @@ export interface ThemeInfo {
    */
   productName: string;
   /**
+   * The address its logo for the look the desk shows loads from, for a page to show, when it has one: its logo for dark backgrounds in dark mode, and in high contrast when the system is dark, else its logo.
+   */
+  logo?: string;
+  /**
    * The address its sound for a new notification loads from, for a page to play, when it has one.
    */
   notificationSound?: string;

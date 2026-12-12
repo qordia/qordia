@@ -5,7 +5,7 @@ use qordia_core::Limit;
 use qordia_manifest::{Issue, Issues, not_blank, within};
 use qordia_types::theme_v1::{FontStyle, ThemeAssets, ThemeFont};
 
-use crate::look::SystemLook;
+use crate::look::{Mode, SystemLook};
 use crate::source::{Listed, ThemeFile};
 
 const IMAGES: [&str; 3] = ["svg", "png", "webp"];
@@ -45,6 +45,24 @@ impl Assets {
         }
         let dark = self.tray_icon_dark.as_ref().filter(|_| look.dark_taskbar);
         dark.or(self.tray_icon.as_ref()).or(self.app_icon.as_ref())
+    }
+
+    /// The logo for pages in `mode` on a system that `look` describes: `logoDark` on a dark
+    /// background, which dark mode has, and high contrast when the system is dark, else `logo`,
+    /// each standing in for the other when the theme has only one.
+    #[must_use]
+    pub fn logo_on(&self, mode: Mode, look: &SystemLook) -> Option<&ThemeFile> {
+        let dark = match mode {
+            Mode::Light => false,
+            Mode::Dark => true,
+            Mode::HighContrast => look.dark,
+        };
+        let (wanted, other) = if dark {
+            (&self.logo_dark, &self.logo)
+        } else {
+            (&self.logo, &self.logo_dark)
+        };
+        wanted.as_ref().or(other.as_ref())
     }
 
     /// The file at `path` if it is one of these assets, as the desk serves no other file of a

@@ -89,6 +89,10 @@
           "description": "What the desk calls itself under this theme: in its About box, tray and splash. `Qordia` unless the theme names another.",
           "type": "string"
         },
+        "logo": {
+          "description": "The address its logo for the look the desk shows loads from, for a page to show, when it has one: its logo for dark backgrounds in dark mode, and in high contrast when the system is dark, else its logo.",
+          "type": "string"
+        },
         "notificationSound": {
           "description": "The address its sound for a new notification loads from, for a page to play, when it has one.",
           "type": "string"

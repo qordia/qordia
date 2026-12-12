@@ -60,6 +60,8 @@ impl Runtime {
         let resolved = theme.resolve(mode, &look);
         let resolved = resolved.map_err(|error| RuntimeError::Theme(error.to_string()))?;
         let package = theme.package();
+        let assets = package.assets();
+        let served = |file: Option<&ThemeFile>| self.ports.host.theme_file_url(file?.as_str());
         let backdrop = qordia_theme::backdrop(package.backdrop(), &look);
         let state = ThemeState {
             mode: wire_mode(mode),
@@ -73,11 +75,8 @@ impl Runtime {
                 id: package.id().to_owned(),
                 name: package.name().to_owned(),
                 product_name: package.product().to_owned(),
-                notification_sound: package
-                    .assets()
-                    .notification_sound
-                    .as_ref()
-                    .and_then(|file| self.ports.host.theme_file_url(file.as_str())),
+                logo: served(assets.logo_on(mode, &look)),
+                notification_sound: served(assets.notification_sound.as_ref()),
             },
         };
         Ok((state, frame_of(mode, &resolved, backdrop)))
