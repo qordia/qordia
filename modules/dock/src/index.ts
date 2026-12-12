@@ -1,8 +1,8 @@
 /**
- * Qordia's dock: a bar along an edge of the primary monitor. It opens the desk's apps, shows each
- * open app window and the user channel it is on, puts windows on other channels, runs the buttons
- * the desk's modules contribute, signs the user out on a desk they sign in to, and can keep its
- * edge of the screen, so windows maximise beside it.
+ * Qordia's dock: a bar along an edge of the primary monitor, or floating. It opens the desk's apps,
+ * shows each open app window and the user channel it is on, puts windows on other channels, runs
+ * the buttons the desk's modules contribute, signs the user out on a desk they sign in to, and can
+ * keep its edge of the screen, so windows maximise beside it, or hide beyond it.
  *
  * @packageDocumentation
  */
@@ -11,44 +11,74 @@ import {
   type DockItemInfo,
   type ModuleContext,
   type Monitor,
-  type Placement,
-  type SettingValue,
+  type Position,
+  type ReservedEdge,
   type WindowInfo,
   defineModule,
 } from '@qordia/module';
 import { adoptKit, failures, onScaleChange, serially } from '@qordia/ui-kit';
 
-import manifest from '../qordia-module.json';
+import { type Hider, hider } from './hide';
 import {
   CSS,
   type WindowActions,
   focusKey,
+  grip,
   group,
   redraw,
   signOutTile,
   tile,
   windowEntry,
 } from './parts';
+import { type DockSize, THICKNESS, type Where, along, floating, isSide, parked } from './place';
 
-/** How thick the dock is, in logical pixels: as wide as its manifest opens it. */
-const THICKNESS = manifest.window.width;
 /** The events after which the dock lists the open windows again. */
 const CHANGES = ['app.launched', 'app.closed', 'window.channelChanged'] as const;
+/** The settings that place the dock. */
+const PLACING = ['position', 'size', 'reserve', 'autoHide'] as const;
+/** The settings of the groups of buttons the dock may leave out. */
+const GROUPS = ['showApps', 'showWindows', 'showTools'] as const;
+/** Every setting the dock reads. */
+const SETTINGS = [...PLACING, ...GROUPS, 'showChannels'] as const;
 
 const failed = failures('the dock');
 
-/** The edge of the primary monitor the dock lies along. */
-type Edge = 'left' | 'top' | 'bottom';
+/** The dock's settings, by name. */
+interface Look extends Record<
+  (typeof GROUPS)[number] | 'reserve' | 'autoHide' | 'showChannels',
+  boolean
+> {
+  position: Where;
+  size: DockSize;
+}
 
-/** Where the dock lies all along `edge` of the primary monitor's work area. */
-function bounds(monitors: Monitor[], edge: SettingValue): Required<Placement> | undefined {
-  const [primary] = monitors;
-  if (primary === undefined) {
-    return undefined;
+/** The dock's bar, and the groups of it its settings may leave out. */
+interface Bar {
+  main: HTMLElement;
+  groups: Partial<Record<(typeof GROUPS)[number], HTMLElement>>;
+}
+
+/** The dock's settings now. */
+async function lookOf({ settings }: ModuleContext): Promise<Look> {
+  const values = await Promise.all(SETTINGS.map((name) => settings.get(name)));
+  return Object.fromEntries(SETTINGS.map((name, at) => [name, values[at]])) as unknown as Look;
+}
+
+/**
+ * Lays `bar` out as `look` says: which way its buttons run, how big they are, what shows, and
+ * whether it has the grip a floating dock moves by.
+ */
+function layOut({ main, groups }: Bar, look: Look): void {
+  main.classList.toggle('q-dock-side', isSide(look.position));
+  main.classList.toggle('q-dock-floating', look.position === 'floating');
+  main.classList.toggle('q-dock-no-channels', !look.showChannels);
+  main.style.setProperty('--dock-thick', `${String(THICKNESS[look.size])}px`);
+  for (const name of GROUPS) {
+    const part = groups[name];
+    if (part !== undefined) {
+      part.hidden = !look[name];
+    }
   }
-  const { x, y, width, height } = primary.work;
-  const size = edge === 'left' ? { width: THICKNESS, height } : { width, height: THICKNESS };
-  return { position: { x, y: edge === 'bottom' ? y + height - THICKNESS : y }, size };
 }
 
 /**
@@ -158,7 +188,7 @@ function openWindows(
  * The dock's bar, with only the parts the desk granted it the permissions for. Its open windows,
  * if it shows them, are listed again as they change.
  */
-async function barOf(ctx: ModuleContext): Promise<HTMLElement> {
+async function barOf(ctx: ModuleContext): Promise<Bar> {
   const { module, fdc3, windows, dock, auth, events } = ctx;
   const launches = module.permissions.includes('apps.launch');
   const manages = module.permissions.includes('windows.manage');
@@ -169,26 +199,148 @@ async function barOf(ctx: ModuleContext): Promise<HTMLElement> {
     dock.items(),
     signsOut ? auth.getSession() : null,
   ]);
-  const bar = document.createElement('main');
+  const main = document.createElement('main');
+  const groups: Bar['groups'] = {};
   if (launches) {
-    bar.append(appTiles(ctx, apps));
+    groups.showApps = main.appendChild(appTiles(ctx, apps));
   }
   if (manages) {
     const picks = module.permissions.includes('channels.manage');
     const shown = openWindows(ctx, apps, channels, picks);
-    bar.append(shown.element);
+    groups.showWindows = main.appendChild(shown.element);
     await Promise.all(CHANGES.map((type) => events.on(type, shown.refresh)));
     shown.refresh();
   }
-  bar.append(itemTiles(ctx, items));
+  groups.showTools = main.appendChild(itemTiles(ctx, items));
   if (session !== null) {
-    bar.append(
+    main.append(
       signOutTile(() => {
         auth.signOut().catch(failed('sign out'));
       }),
     );
   }
-  return bar;
+  return { main, groups };
+}
+
+/** The strip a dock that keeps its edge asks for, if it does. */
+function stripOf({ position, reserve, autoHide, size }: Look): ReservedEdge | null {
+  if (!reserve || autoHide || position === 'floating') {
+    return null;
+  }
+  return { edge: position, thickness: THICKNESS[size] };
+}
+
+/**
+ * Where the dock goes on `monitors` as `look` says: floating, near `at`, or along its edge, and
+ * beyond it if `hidden`. Says too whether it can hide there.
+ */
+function spot(monitors: Monitor[], look: Look, at: Position | undefined, hidden: boolean) {
+  const [primary, ...others] = monitors;
+  if (primary === undefined) {
+    return undefined;
+  }
+  const thick = THICKNESS[look.size];
+  if (look.position === 'floating') {
+    return { placed: floating(primary, at, thick), canHide: false };
+  }
+  const away = parked(primary, others, look.position, thick);
+  const placed = hidden && away ? away : along(primary, look.position, thick);
+  return { placed, canHide: away !== undefined };
+}
+
+/** What placing the dock keeps from one turn to the next. */
+interface Placing {
+  look: Look | undefined;
+  /** Whether a setting changed since the dock read them. */
+  stale: boolean;
+  /** Whether the next turn shows the dock and asks for its strip again. */
+  showDue: boolean;
+  /** Whether the desk keeps strips at all, which only Windows does. */
+  keepsStrips: boolean;
+  /** Where the floating dock is. */
+  at: Position | undefined;
+  /** Whether the dock can hide beyond its edge. */
+  canHide: boolean;
+}
+
+/** One turn of placing the dock: see `placement`. */
+async function turn(ctx: ModuleContext, bar: Bar, state: Placing, hiding: Hider): Promise<void> {
+  const { module, window } = ctx;
+  const shows = state.showDue;
+  state.showDue = false;
+  if (state.stale || state.look === undefined) {
+    state.stale = false;
+    // A setting that cannot be read is read again next turn.
+    state.look = await lookOf(ctx).catch((error: unknown) => {
+      state.stale = true;
+      throw error;
+    });
+    layOut(bar, state.look);
+  }
+  const now = state.look;
+  const strip = stripOf(now);
+  if (shows) {
+    // A dock that shows comes out, and hides again once the pointer is away.
+    hiding.reveal();
+  }
+  if (shows && module.permissions.includes('screen.reserve')) {
+    // The desk puts a dock that keeps its edge there, and keeps it again as the dock shows.
+    state.keepsStrips = await window.reserveEdge(strip);
+  }
+  if (!(strip && state.keepsStrips)) {
+    await window.place((monitors) => {
+      const found = spot(monitors, now, state.at, hiding.hidden);
+      state.canHide = found?.canHide ?? state.canHide;
+      state.at = now.position === 'floating' ? (found?.placed.position ?? state.at) : state.at;
+      return found?.placed;
+    });
+  }
+  if (shows) {
+    await window.show();
+  }
+}
+
+/**
+ * Places the dock as its settings say, one turn at a time, so a change of screen cannot place it
+ * as it takes its place. It reads the settings at its first turn and at the first after `relook`
+ * or `relayOut`. Answers what to call to place it again: `settle` where it is; `arrange`, and
+ * `relook` once a setting that places it changed, to show it too and ask for its strip again; and
+ * `moveTo` to move a floating dock, which is at `floatingAt()`.
+ */
+function placement(ctx: ModuleContext, bar: Bar) {
+  const state: Placing = {
+    look: undefined,
+    stale: true,
+    showDue: false,
+    keepsStrips: false,
+    at: undefined,
+    canHide: false,
+  };
+  const hiding = hider(
+    () => state.canHide && state.look?.autoHide === true,
+    () => {
+      settle();
+    },
+  );
+  const settle = serially(() => turn(ctx, bar, state, hiding), failed('take its place'));
+  const arrange = (): void => {
+    state.showDue = true;
+    settle();
+  };
+  const relayOut = (): void => {
+    state.stale = true;
+    settle();
+  };
+  const relook = (): void => {
+    state.stale = true;
+    arrange();
+  };
+  const moveTo = (to: Position): void => {
+    state.at = to;
+    settle();
+  };
+  const floatingAt = () => (state.look?.position === 'floating' ? state.at : undefined);
+  return { settle, arrange, relook, relayOut, moveTo, floatingAt };
 }
 
 export default defineModule({
@@ -196,34 +348,14 @@ export default defineModule({
     adoptKit(CSS);
     const { module, settings, window, commands } = ctx;
     const bar = await barOf(ctx);
-    document.body.replaceChildren(bar);
-    const granted = module.permissions.includes('screen.reserve');
-    // Whether the desk keeps strips at all, which only Windows does.
-    let keepsStrips = false;
-    let showDue = false;
-    // One turn at a time, so a change of screen cannot place the dock as it takes its place.
-    const settle = serially(async () => {
-      const shows = showDue;
-      showDue = false;
-      const edge = await settings.get<Edge>('position');
-      bar.classList.toggle('q-dock-side', edge === 'left');
-      const keeping = granted && (await settings.get<boolean>('reserve'));
-      if (shows && granted) {
-        // The desk puts a dock that keeps its edge there, and keeps it again as the dock shows.
-        const wanted = keeping ? { edge, thickness: THICKNESS } : null;
-        keepsStrips = await window.reserveEdge(wanted);
-      }
-      if (!(keeping && keepsStrips)) {
-        await window.place((monitors) => bounds(monitors, edge));
-      }
-      if (shows) {
-        await window.show();
-      }
-    }, failed('take its place'));
-    const arrange = () => {
-      showDue = true;
-      settle();
-    };
+    document.body.replaceChildren(bar.main);
+    const { settle, arrange, relook, relayOut, moveTo, floatingAt } = placement(ctx, bar);
+    bar.main.prepend(grip(floatingAt, moveTo));
+    // Listening before the dock first reads its settings, so it misses no change.
+    const placing: readonly string[] = PLACING;
+    await Promise.all(
+      SETTINGS.map((name) => settings.onChange(name, placing.includes(name) ? relook : relayOut)),
+    );
     arrange();
     // A dock that keeps no strip places itself again, shown or not, as its window moves to a
     // monitor of another scale, which sized it at the old one, or the monitors change: at once
@@ -232,7 +364,6 @@ export default defineModule({
     onScaleChange(settle);
     onScreenChange(settle);
     await window.onMonitorsChange(settle);
-    await Promise.all(['position', 'reserve'].map((name) => settings.onChange(name, arrange)));
     // The way back after the user closes or minimises the dock, which has no taskbar button.
     await commands.handle(`${module.id}.show`, arrange);
   },

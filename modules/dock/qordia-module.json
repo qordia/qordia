@@ -27,15 +27,52 @@
       "position": {
         "type": "string",
         "default": "left",
-        "enum": ["left", "top", "bottom"],
+        "enum": ["left", "right", "top", "bottom", "floating"],
         "title": "Position",
-        "description": "The edge of the primary monitor the dock is along."
+        "description": "The edge of the primary monitor the dock is along, or floating, as a short bar the user moves by its grip."
+      },
+      "size": {
+        "type": "string",
+        "default": "medium",
+        "enum": ["small", "medium", "large"],
+        "title": "Size",
+        "description": "How big the dock's buttons are."
       },
       "reserve": {
         "type": "boolean",
         "default": false,
         "title": "Keep its edge",
-        "description": "Whether windows maximise beside the dock, as beside the taskbar, rather than under it. Only on Windows."
+        "description": "Whether windows maximise beside the dock, as beside the taskbar, rather than under it. Only on Windows, and not while the dock floats or hides."
+      },
+      "autoHide": {
+        "type": "boolean",
+        "default": false,
+        "title": "Hide automatically",
+        "description": "Whether the dock slides off its edge while the pointer is elsewhere, and comes back when it touches the edge. Not on an edge beside the taskbar or another monitor."
+      },
+      "showApps": {
+        "type": "boolean",
+        "default": true,
+        "title": "Show the apps",
+        "description": "Whether the dock has a button for each of the desk's apps."
+      },
+      "showWindows": {
+        "type": "boolean",
+        "default": true,
+        "title": "Show the open windows",
+        "description": "Whether the dock has a button for each open app window."
+      },
+      "showChannels": {
+        "type": "boolean",
+        "default": true,
+        "title": "Show the channels",
+        "description": "Whether each open window shows the user channel it is on, to change it."
+      },
+      "showTools": {
+        "type": "boolean",
+        "default": true,
+        "title": "Show the modules' buttons",
+        "description": "Whether the dock has the buttons the desk's modules contribute."
       }
     }
   }

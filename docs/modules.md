@@ -383,14 +383,21 @@ in a `node_modules` folder above the desk's manifest comes first. A desk that li
 wants and leaves one out runs without it; none of them needs another. Only the inspector comes
 unlisted, on a desk started with `--dev`.
 
-`@qordia/dock` is a bar along an edge of the primary monitor, over other windows. It has a tile for
-each of the desk's apps, which opens a window of it, then each open app window, which it brings to
-the front, with a swatch of its user channel. Pressing the swatch shows the channels to put the
-window on, and Escape hides them. Then come the desk's dock items, and last, on a desk users sign in
-to, a power tile if the dock is granted `auth.signOut`. Pressing it shows a Sign out button, which
-signs the user out; Escape, pressing the tile again, or going to another window hides it. Its
-`position` setting is `left` (the default), `top` or `bottom`. With its `reserve` setting `true`,
-and `screen.reserve` granted, it keeps its edge on Windows, so windows maximise beside it:
+`@qordia/dock` is a bar along an edge of the primary monitor, or floating, over other windows. It
+has a tile for each of the desk's apps, which opens a window of it, then each open app window,
+which it brings to the front, with a swatch of its user channel. Pressing the swatch shows the
+channels to put the window on, and Escape hides them. Then come the desk's dock items, and last, on
+a desk users sign in to, a power tile if the dock is granted `auth.signOut`. Pressing it shows a
+Sign out button, which signs the user out; Escape, pressing the tile again, or going to another
+window hides it. Its settings, each of which applies as it changes:
+
+| Setting | Values | Default |
+|---|---|---|
+| `position` | `left`, `right`, `top`, `bottom`, or `floating`: a bar 600 pixels long at most, near the top of the primary monitor, that the user moves on that monitor by its grip, with the pointer or the arrow keys; it goes back there when the desk starts again | `left` |
+| `size` | `small`, `medium` or `large` buttons: a dock 44, 52 or 60 pixels deep | `medium` |
+| `reserve` | `true` keeps its edge on Windows, with `screen.reserve` granted, so windows maximise beside it; not while it floats or hides | `false` |
+| `autoHide` | `true` slides it off its edge while the pointer is elsewhere and another window is active, leaving 4 pixels for the pointer to find; not on an edge beside the taskbar or another monitor, where it stays | `false` |
+| `showApps`, `showWindows`, `showChannels`, `showTools` | `false` leaves out the app tiles, the open windows, each window's channel swatch, or the modules' dock items | `true` |
 
 ```json
 { "source": "@qordia/dock", "settings": { "position": "top", "reserve": true } }

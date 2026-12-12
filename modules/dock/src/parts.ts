@@ -1,11 +1,19 @@
 import type { Channel, Icon } from '@finos/fdc3-standard';
-import type { WindowInfo } from '@qordia/module';
+import type { Position, WindowInfo } from '@qordia/module';
 import { button, tokenVar } from '@qordia/ui-kit';
 
+import { AWAY, type Edge } from './place';
+
 const border = tokenVar('color.border');
+/** A group of the dock that shows, after another that does. */
+const later = '.q-dock-group:not([hidden], :empty) ~ .q-dock-group';
 
 export const CSS = `
 main {
+  /* The tiles fill the dock's thickness but for its padding and a little room. */
+  --dock-thick: 52px;
+  --dock-tile: calc(var(--dock-thick) - 16px);
+  --dock-icon: calc(var(--dock-tile) * 2 / 3);
   display: flex;
   align-items: center;
   gap: 4px;
@@ -18,16 +26,29 @@ main {
 }
 main.q-dock-side { flex-direction: column; }
 .q-dock-group { display: flex; flex-direction: inherit; align-items: center; gap: 4px; }
-.q-dock-group:empty { display: none; }
+.q-dock-group:empty, .q-dock-group[hidden], main:not(.q-dock-floating) > .q-dock-grip,
+main.q-dock-no-channels .q-dock-window > .q-dock-swatch,
+main.q-dock-no-channels .q-dock-channels { display: none; }
 .q-dock-windows { flex: 1 0 auto; }
-.q-dock-group + .q-dock-group {
+${later} {
   padding-inline-start: 4px;
   border-inline-start: 1px solid ${border};
 }
-main.q-dock-side .q-dock-group + .q-dock-group {
+main.q-dock-side ${later} {
   padding: 4px 0 0;
   border: 0;
   border-top: 1px solid ${border};
+}
+.q-dock-grip {
+  flex: none;
+  align-self: stretch;
+  width: 12px;
+  padding: 0;
+  border: 0;
+  background: radial-gradient(currentColor 1px, transparent 1.5px) center / 6px 6px;
+  color: ${tokenVar('color.textMuted')};
+  cursor: grab;
+  touch-action: none;
 }
 .q-dock-window { display: flex; flex-direction: inherit; align-items: center; gap: 2px; }
 .q-dock-channels { gap: 2px; }
@@ -35,13 +56,13 @@ main.q-dock-side .q-dock-group + .q-dock-group {
   display: grid;
   flex: none;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: var(--dock-tile);
+  height: var(--dock-tile);
   padding: 0;
   font-weight: ${tokenVar('font.weight.strong')};
 }
-.q-dock-tile img { width: 24px; height: 24px; }
-.q-dock-tile svg { width: 20px; height: 20px; }
+.q-dock-tile img { width: var(--dock-icon); height: var(--dock-icon); }
+.q-dock-tile svg { width: calc(var(--dock-icon) - 4px); height: calc(var(--dock-icon) - 4px); }
 /* The Sign out button opens on the dock's inner side, so the tile stays under the pointer. */
 .q-dock-session { flex-direction: row-reverse; }
 main.q-dock-side .q-dock-session { flex-direction: column-reverse; }
@@ -255,6 +276,56 @@ export function signOutTile(signOut: () => void): HTMLElement {
   window.addEventListener('blur', elsewhere);
   part.append(offer);
   return part;
+}
+
+/** How far one press of an arrow key moves a floating dock, in logical pixels. */
+const STEP = 16;
+/** The edge each arrow key moves a floating dock towards. */
+const ARROWS: Partial<Record<string, Edge>> = {
+  ArrowLeft: 'left',
+  ArrowRight: 'right',
+  ArrowUp: 'top',
+  ArrowDown: 'bottom',
+};
+
+/**
+ * The grip a floating dock is moved by: dragging it with the main button, or pressing an arrow
+ * key, asks `moveTo` to put the dock, which is at `at`, somewhere else.
+ */
+export function grip(
+  at: () => Position | undefined,
+  moveTo: (to: Position) => void,
+): HTMLButtonElement {
+  const made = labelled('q-dock-grip', 'Move the dock', () => undefined);
+  let drag: { pointer: Position; dock: Position } | undefined;
+  made.addEventListener('pointerdown', (event) => {
+    const dock = at();
+    if (event.button === 0 && dock !== undefined) {
+      drag = { pointer: { x: event.screenX, y: event.screenY }, dock };
+      made.setPointerCapture(event.pointerId);
+    }
+  });
+  made.addEventListener('pointermove', (event) => {
+    if (drag !== undefined) {
+      const { pointer, dock } = drag;
+      moveTo({ x: dock.x + event.screenX - pointer.x, y: dock.y + event.screenY - pointer.y });
+    }
+  });
+  const drop = (): void => {
+    drag = undefined;
+  };
+  made.addEventListener('pointerup', drop);
+  made.addEventListener('pointercancel', drop);
+  made.addEventListener('keydown', (event) => {
+    const edge = ARROWS[event.key];
+    const dock = at();
+    if (edge !== undefined && dock !== undefined) {
+      event.preventDefault();
+      const [dx, dy] = AWAY[edge];
+      moveTo({ x: dock.x + dx * STEP, y: dock.y + dy * STEP });
+    }
+  });
+  return made;
 }
 
 /** A power symbol in the text's colour. */
