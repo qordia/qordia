@@ -230,7 +230,7 @@ impl Runtime {
         choices: &[IntentChoice],
         context: Map<String, Value>,
     ) -> Result<ChoiceRequested, RuntimeError> {
-        let requester = known_as(self.owner_of(me)?);
+        let requester = known_as(self.owner_of(me)?, &self.texts());
         let windows = self.choice_windows(choices);
         let choices = choices.iter().zip(windows).map(|(choice, window)| Choice {
             intent: choice.intent.clone(),

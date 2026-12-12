@@ -23,9 +23,10 @@ impl Runtime {
     }
 
     /// The locales the desk's strings come from, first to last: the one the setting
-    /// `qordia.desk.locale` has, else the system's, then each more general one, then English.
-    fn locale_chain(&self) -> Vec<Locale> {
-        let picked = self.own_value(LOCALE);
+    /// `qordia.desk.locale` has, else the system's, then each more general one, then English. The
+    /// user's value holds while the desk is locked, as the desk is still theirs.
+    pub(super) fn locale_chain(&self) -> Vec<Locale> {
+        let picked = self.own_value_for(LOCALE, self.owner());
         let picked = picked.as_ref().and_then(Value::as_str);
         let picked = picked.filter(|picked| *picked != SYSTEM_LOCALE);
         let locale = picked.and_then(|picked| Locale::parse(picked).ok());
@@ -41,17 +42,15 @@ impl Runtime {
         // again with the rest.
         lock(&self.given_locales).get_or_insert_with(|| chain.clone());
         let id = of(who).map(|loaded| loaded.module.id.as_str());
-        let strings = id.map(|id| self.strings.of_module(id, &chain));
-        Answer::Strings(Box::new(StringsInfo {
-            strings: strings.unwrap_or_default(),
-            chain: chain.iter().map(ToString::to_string).collect(),
-        }))
+        Answer::Strings(Box::new(strings_info(&self.strings, &chain, id)))
     }
 
-    /// Loads the page of each module again, where it is, when the locales of the desk's strings
-    /// are no longer those module pages were given: a page takes its strings as it starts. The
-    /// resolver's window is hidden first, as the choices it was asked are cancelled as it goes.
+    /// Shows the desk's own text in the locale picked now, and loads the page of each module
+    /// again, where it is, when the locales of the desk's strings are no longer those module
+    /// pages were given: a page takes its strings as it starts. The resolver's window is hidden
+    /// first, as the choices it was asked are cancelled as it goes.
     pub(super) fn locale_changed(&self) {
+        self.retext();
         let chain = self.locale_chain();
         {
             let mut given = lock(&self.given_locales);
@@ -72,5 +71,20 @@ impl Runtime {
                 Err(error) => tracing::warn!(%instance, %error, "cannot reload a module's window"),
             }
         }
+    }
+}
+
+/// The locales of `chain`, and the strings of `strings` for them that the module `module` shows,
+/// by name: none for no module.
+pub(super) fn strings_info(
+    strings: &Strings,
+    chain: &[Locale],
+    module: Option<&str>,
+) -> StringsInfo {
+    StringsInfo {
+        strings: module
+            .map(|id| strings.of_module(id, chain))
+            .unwrap_or_default(),
+        chain: chain.iter().map(ToString::to_string).collect(),
     }
 }

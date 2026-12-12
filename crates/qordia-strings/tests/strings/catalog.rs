@@ -1,3 +1,4 @@
+use qordia_core::Limit;
 use qordia_manifest::Issues;
 use qordia_strings::{Entries, Message, Plural, catalog};
 
@@ -53,6 +54,43 @@ fn a_key_that_names_no_modules_string_is_left_out_where_it_is() {
         problems[0].starts_with(r#"strings/fr.json["Qordia.dock.pin"]: "#),
         "{problems:?}"
     );
+}
+
+#[test]
+fn a_catalog_gives_the_text_of_a_manifest_and_the_labels_of_a_settings_values() {
+    let command = format!("acme.audit.{}#title", "x".repeat(140));
+    let kept = [
+        command.as_str(),
+        "qordia.dock#title",
+        "qordia.dock.position#description",
+        "qordia.notification-center.history#title",
+        "acme.audit.page_size#title",
+        "qordia.dock.position=left",
+        "qordia.notification-center.position=top-right",
+        "acme.colors.accent=#ff0000",
+        "audit-log#title",
+    ];
+    let long = format!(
+        "acme.audit.{}#title",
+        "x".repeat(Limit::IdLength.max() - 10)
+    );
+    let refused = [
+        "qordia.dock#name",
+        "#title",
+        "qordia.dock.position=",
+        "qordia dock#title",
+        "qordia.dock#title#title",
+        long.as_str(),
+    ];
+    let json = kept
+        .iter()
+        .chain(&refused)
+        .map(|key| format!("{key:?}: \"x\""));
+    let (entries, problems) = read(&format!("{{ {} }}", json.collect::<Vec<_>>().join(", ")));
+    let mut expected = kept.to_vec();
+    expected.sort_unstable();
+    assert_eq!(entries.keys().collect::<Vec<_>>(), expected);
+    assert_eq!(problems.len(), refused.len(), "{problems:?}");
 }
 
 #[test]

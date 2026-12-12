@@ -114,7 +114,7 @@ impl ::std::convert::TryFrom<::std::string::String> for SettingFrom {
         value.parse()
     }
 }
-///One setting of the desk, as a settings page shows it. `list_settings` answers with every one.
+///One setting of the desk, as a settings page shows it. `list_settings` answers with every one. Its declaration's title and description, and its module's title, are in the user's locale.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct SettingInfo {
@@ -122,6 +122,9 @@ pub struct SettingInfo {
     pub from: SettingFrom,
     ///Its id, as machine policy and the team's defaults name it: its module's id, a `.` and its name, such as `qordia.dock.position`.
     pub id: ::std::string::String,
+    ///What a settings page shows for each value of `declaration.enum`, in its order, in the user's locale: the label the desk's strings give the value under the setting's id, `=` and the value, such as `qordia.dock.position=left`, else the value. Empty for a setting of any value.
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub labels: ::std::vec::Vec<::std::string::String>,
     ///Whether machine policy locks it, so the user's value is not used and `set_any_setting` is refused with `permission_denied`.
     pub locked: bool,
     pub module: SettingModule,

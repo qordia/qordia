@@ -26,7 +26,7 @@ const PAGE_POLICY: &str = "default-src 'none'; style-src 'unsafe-inline'; img-sr
 
 /// What the scheme serves.
 struct Shown {
-    pages: OwnPages,
+    pages: Arc<OwnPages>,
     assets: Option<(Assets, ThemeFiles)>,
 }
 
@@ -45,13 +45,14 @@ pub fn serve_theme<R: Runtime>(
     let Some(theme) = theme.or(plain.as_ref()) else {
         return builder;
     };
+    let pages = Arc::new(own_pages(theme, desk, version));
     let shown = Arc::new(Shown {
-        pages: own_pages(theme, desk, version),
+        pages: Arc::clone(&pages),
         assets: theme
             .files()
             .map(|files| (theme.package().assets().clone(), files.clone())),
     });
-    let builder = builder.manage(Brand::new(theme));
+    let builder = builder.manage(Brand::new(theme, pages));
     register(builder, THEME_SCHEME.to_owned(), move |method, path| {
         serve(&shown, method, path)
     })
@@ -82,7 +83,7 @@ fn serve(shown: &Shown, method: &Method, path: &str) -> Served {
         return status(StatusCode::METHOD_NOT_ALLOWED);
     }
     if let Some(page) = shown.pages.at(path) {
-        return found_under(page.as_bytes().to_vec(), HTML, PAGE_POLICY);
+        return found_under(page.into_bytes(), HTML, PAGE_POLICY);
     }
     // Only a path the theme's assets name matches, so none leaves its folder, however long.
     let asked = shown.assets.as_ref().and_then(|(assets, files)| {
@@ -125,6 +126,7 @@ fn found_under(body: Vec<u8>, content_type: &'static str, policy: &'static str) 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::brand::about_text;
     use qordia_theme::{MemoryTheme, ThemeFile};
 
     fn served() -> (Assets, ThemeFiles) {
@@ -150,7 +152,12 @@ mod tests {
     /// What the scheme serves with `assets`, and the default theme's pages.
     fn with_assets(assets: Option<(Assets, ThemeFiles)>) -> Shown {
         let theme = ThemeStack::plain(default_theme().unwrap());
-        let pages = own_pages(&theme, "Test Desk", "1.2.3");
+        let pages = Arc::new(own_pages(&theme, "Test Desk", "1.2.3"));
+        pages.set_text(&about_text(
+            "en",
+            "About Qordia",
+            ["Desk", "Runtime", "Theme"],
+        ));
         Shown { pages, assets }
     }
 

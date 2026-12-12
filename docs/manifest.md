@@ -247,6 +247,40 @@ value is the text, or a plural by CLDR category:
 The names of Qordia's own modules' strings, with their English, are in each module's
 `src/strings.ts`.
 
+A catalog also gives what module manifests say, which the runtime shows in the user's locale: an
+id, `#title` or `#description`, for a module (`acme.audit#title`) or a setting, command, dock item
+or notification action it adds (`acme.audit.retention#description`); things a module adds with the
+same id share their text. A setting's id, `=` and one of its `enum` values labels that value on the
+settings page (`qordia.dock.position=left`); a value with no label shows as itself.
+
+```json
+{
+  "acme.audit#title": "Journal d'audit",
+  "acme.audit.show#title": "Afficher le journal",
+  "acme.audit.retention#title": "Conservation",
+  "qordia.desk.themeMode=dark": "Sombre"
+}
+```
+
+The runtime's own text is under `qordia.desk.`: the settings it declares (`qordia.desk.themeMode`
+and `qordia.desk.locale`, with their values), the title of their group, `qordia.desk#title`
+("Desk"), and these, whose placeholders it fills:
+
+| Name | English |
+| --- | --- |
+| `collectDiagnostics`, `signOut`, `quit` | Collect diagnostics, Sign out, Quit (the tray) |
+| `about` | About {product} (the tray and the About page) |
+| `unmanaged` | {desk} (unmanaged) (the tray, where machine policy does not manage the computer) |
+| `aboutDesk`, `aboutRuntime`, `aboutTheme` | Desk, Runtime, Theme (the About page) |
+| `notified`, `newNotification` | {app}: {title}, New notification (system notifications) |
+| `didNotRun` | It did not run: {error} (a command of the tray) |
+| `diagnosticsAt` | Diagnostics are in {file}. They name you and this computer, and hold no token, context or document. |
+| `signIn`, `cancel` | Sign in, Cancel (the sign-in page) |
+| `continueInBrowser`, `signedIn` | Continue in your browser., You are signed in to the desk. |
+| `whySignedOut`, `whyLocked`, `whyExpired` | Sign in to open your apps., The desk is locked, as nobody has used it for a while., Your session has ended. |
+
+Errors, and what the desk says before its manifest loads, stay in English.
+
 ```json
 {
   "id": "acme.strings-fr",
@@ -259,7 +293,8 @@ The names of Qordia's own modules' strings, with their English, are in each modu
 
 Users pick the language in the settings (`qordia.desk.locale`): the system's (the default),
 English, or any locale the desk has strings for. A text missing in that locale comes from the more
-general one (`fr` for `fr-CA`), then from English. A package that holds code or needs another
+general one (`fr` for `fr-CA`), then from English. The tray, the About page and the windows'
+titles change with it, and with the user who signs in. A package that holds code or needs another
 version of the runtime is left out, as a theme is. A theme whose strings are not valid is left out
 whole, as one with any other file that is not valid is.
 

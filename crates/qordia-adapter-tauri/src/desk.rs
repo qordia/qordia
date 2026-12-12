@@ -9,11 +9,10 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
 use tauri::{AppHandle, Manager, RunEvent, Runtime};
 
 use qordia_core::Limit;
-use qordia_manifest::Manifest;
 use qordia_runtime::Runtime as Desk;
-use qordia_types::CommandInfo;
+use qordia_windows::DeskText;
 
-use crate::brand::{self, Brand};
+use crate::brand;
 use crate::desk;
 
 /// The id of the desk's tray icon.
@@ -25,43 +24,20 @@ const ABOUT: &str = "about";
 const SIGN_OUT: &str = "sign-out";
 const QUIT: &str = "quit";
 
-/// Adds the tray icon of the desk `manifest` describes: its name, with "(unmanaged)" when the
-/// computer is `unmanaged` by machine policy, its `icon` (or the runtime's own), and a menu of the
-/// modules' `commands`, then Collect diagnostics, which has `diagnose` collect them off the event
-/// loop, then About, then Sign out if users sign in, then Quit. A click shows the desk's home, and a
-/// right-click the menu.
+/// Adds the desk's tray icon: its `icon` (or the runtime's own), and the tooltip and menu the
+/// runtime's text gives it. Its item Collect diagnostics has `diagnose` collect them off the event
+/// loop. A click shows the desk's home, and a right-click the menu.
 ///
 /// # Errors
 ///
-/// When the menu or the tray icon cannot be created.
+/// When the tray icon cannot be created.
 pub fn tray<R: Runtime, M: Manager<R>>(
     manager: &M,
-    manifest: &Manifest,
-    commands: &[CommandInfo],
     icon: Option<Image<'static>>,
-    unmanaged: bool,
     diagnose: impl Fn(&Desk) + Send + Sync + 'static,
 ) -> tauri::Result<()> {
     let diagnose = Arc::new(diagnose);
-    let menu = Menu::new(manager)?;
-    let about = manager.try_state::<Brand>().map(|brand| brand.about());
-    for item in items(commands, about, manifest.auth().is_some()) {
-        match item {
-            Some((id, title)) => {
-                menu.append(&MenuItem::with_id(manager, id, title, true, None::<&str>)?)?;
-            }
-            None => menu.append(&PredefinedMenuItem::separator(manager)?)?,
-        }
-    }
-    let name = &manifest.platform().name;
-    let tooltip = if unmanaged {
-        format!("{name} (unmanaged)")
-    } else {
-        name.clone()
-    };
     let mut tray = TrayIconBuilder::with_id(TRAY)
-        .tooltip(tooltip)
-        .menu(&menu)
         .show_menu_on_left_click(false)
         .on_tray_icon_event(|tray, event| {
             if let TrayIconEvent::Click {
@@ -116,33 +92,67 @@ pub(crate) fn set_tray_icon<R: Runtime>(app: &AppHandle<R>, png: Option<Vec<u8>>
     }
 }
 
-/// The tray menu's items, in order: each module command's id and title, a line (`None`) after
-/// them, then Collect diagnostics, then `about`, the About page's title, then Sign out if users
-/// sign in, then Quit. A `&` in a title shows as itself, rather than marking the key that picks
-/// the item.
-fn items(
-    commands: &[CommandInfo],
-    about: Option<String>,
-    signs_in: bool,
-) -> Vec<Option<(String, String)>> {
+/// Shows `text` in the tray of `app` and on its About page. The tray's menu is made on the event
+/// loop.
+pub(crate) fn set_text<R: Runtime>(app: &AppHandle<R>, text: DeskText) {
+    brand::set_text(app, &text);
+    let (items, tooltip) = (items(&text), text.tooltip);
+    let handle = app.clone();
+    let posted = app.run_on_main_thread(move || {
+        let Some(tray) = handle.tray_by_id(TRAY) else {
+            return;
+        };
+        let menu = menu(&handle, items);
+        let set = menu.and_then(|menu| tray.set_menu(Some(menu)));
+        if let Err(error) = set.and_then(|()| tray.set_tooltip(Some(tooltip))) {
+            tracing::warn!(%error, "cannot change the tray's text");
+        }
+    });
+    if let Err(error) = posted {
+        tracing::warn!(%error, "cannot change the tray's text");
+    }
+}
+
+/// The tray's menu of `items`.
+fn menu<R: Runtime>(app: &AppHandle<R>, items: Vec<Item>) -> tauri::Result<Menu<R>> {
+    let menu = Menu::new(app)?;
+    for item in items {
+        match item {
+            Some((id, title)) => {
+                menu.append(&MenuItem::with_id(app, id, title, true, None::<&str>)?)?;
+            }
+            None => menu.append(&PredefinedMenuItem::separator(app)?)?,
+        }
+    }
+    Ok(menu)
+}
+
+/// An item of the tray's menu, its id and title, or a line (`None`).
+type Item = Option<(String, String)>;
+
+/// The tray menu's items in `text`, in order: each module command's, a line after them, then
+/// Collect diagnostics, then About if the desk has its page, then Sign out if users sign in, then
+/// Quit. A `&` in a title shows as itself, rather than marking the key that picks the item.
+fn items(text: &DeskText) -> Vec<Item> {
+    let commands = text.commands.iter();
     let mut items: Vec<_> = commands
-        .iter()
         .map(|c| Some((format!("{COMMAND}{}", c.id), c.title.clone())))
         .collect();
     if !items.is_empty() {
         items.push(None);
     }
-    items.push(Some((
-        DIAGNOSTICS.to_owned(),
-        "Collect diagnostics".to_owned(),
-    )));
-    if let Some(about) = about {
-        items.push(Some((ABOUT.to_owned(), about)));
-    }
-    if signs_in {
-        items.push(Some((SIGN_OUT.to_owned(), "Sign out".to_owned())));
-    }
-    items.push(Some((QUIT.to_owned(), "Quit".to_owned())));
+    let after = [
+        Some((DIAGNOSTICS, text.collect_diagnostics.clone())),
+        text.about.clone().map(|about| (ABOUT, about)),
+        text.sign_out.clone().map(|sign_out| (SIGN_OUT, sign_out)),
+        Some((QUIT, text.quit.clone())),
+    ];
+    items.extend(
+        after
+            .into_iter()
+            .flatten()
+            .map(|(id, title)| Some((id.to_owned(), title))),
+    );
     let shown = |(id, title): (String, String)| (id, title.replace('&', "&&"));
     items.into_iter().map(|item| item.map(shown)).collect()
 }
@@ -235,6 +245,8 @@ pub fn keep_running_in_tray<R: Runtime>(_app: &AppHandle<R>, event: RunEvent) {
 
 #[cfg(test)]
 mod tests {
+    use qordia_types::CommandInfo;
+
     use super::*;
 
     /// A PNG image of `width` by `height` transparent pixels.
@@ -259,24 +271,43 @@ mod tests {
     fn the_tray_lists_the_commands_then_diagnostics_about_sign_out_and_quit() {
         let tools = CommandInfo {
             id: "acme.tools.show".to_owned(),
-            title: "R&D tools".to_owned(),
+            title: "Outils R&D".to_owned(),
             hotkey: None,
             module: "acme.tools".to_owned(),
-            module_title: "Tools".to_owned(),
+            module_title: "Outils".to_owned(),
+        };
+        let text = |words: [&str; 4]| DeskText {
+            commands: vec![tools.clone()],
+            collect_diagnostics: words[0].to_owned(),
+            about: Some(words[1].to_owned()),
+            sign_out: Some(words[2].to_owned()),
+            quit: words[3].to_owned(),
+            ..DeskText::default()
         };
         let item = |id: &str, title: &str| Some((id.to_owned(), title.to_owned()));
         let listed = [
-            item("command:acme.tools.show", "R&&D tools"),
+            item("command:acme.tools.show", "Outils R&&D"),
             None,
-            item("diagnostics", "Collect diagnostics"),
-            item("about", "About R&&D Desk"),
-            item("sign-out", "Sign out"),
-            item("quit", "Quit"),
+            item("diagnostics", "Diagnostics"),
+            item("about", "À propos de R&&D"),
+            item("sign-out", "Se déconnecter"),
+            item("quit", "Quitter"),
         ];
-        let about = Some("About R&D Desk".to_owned());
-        assert_eq!(items(&[tools], about, true), listed);
-        let plain = [listed[2].clone(), item("quit", "Quit")];
-        assert_eq!(items(&[], None, false), plain, "no theme to show");
+        let french = text([
+            "Diagnostics",
+            "À propos de R&D",
+            "Se déconnecter",
+            "Quitter",
+        ]);
+        assert_eq!(items(&french), listed);
+        let plain = DeskText {
+            commands: Vec::new(),
+            about: None,
+            sign_out: None,
+            ..french
+        };
+        let plain_items = [listed[2].clone(), item("quit", "Quitter")];
+        assert_eq!(items(&plain), plain_items, "no theme to show");
         assert_eq!(
             command_of("command:acme.tools.show"),
             Some("acme.tools.show")

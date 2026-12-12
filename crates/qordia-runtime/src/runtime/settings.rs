@@ -110,8 +110,12 @@ impl Runtime {
     /// The value of the runtime's own setting `name` as it is now: the signed-in user's, unless
     /// policy locks it, else the team's, the desk's or its default.
     pub(super) fn own_value(&self, name: &str) -> Option<Value> {
+        self.own_value_for(name, self.user().ok())
+    }
+
+    /// The value of the runtime's own setting `name` for `user`, as [`Self::own_value`].
+    pub(super) fn own_value_for(&self, name: &str, user: Option<UserKey>) -> Option<Value> {
         let declared = self.modules.own(name)?;
-        let user = self.user().ok();
         let at = user.and_then(|user| self.key_of(&declared, user).ok());
         let kept = at.and_then(|at| self.documents.setting(&at).ok()).flatten();
         Some(self.value_of(&declared, kept.as_ref()).0)
@@ -155,7 +159,7 @@ impl Runtime {
         }
         // Each event reads the value in its turn, so the last one has the value that stays.
         let _turn = lock(&self.telling);
-        let setting = match self.setting_info(declared, user) {
+        let setting = match self.setting_info(declared, user, &self.texts()) {
             Ok(setting) => setting,
             Err(error) => return tracing::warn!(%error, "cannot read a setting that changed"),
         };

@@ -112,7 +112,7 @@ fn a_run_command_reaches_the_page_that_handles_it() {
 fn the_tray_lists_its_commands_and_runs_them_for_the_user() {
     let (desk, opened) = started(&[audit(), tools()]);
     let tools = window(&opened, "acme.tools");
-    let listed = desk.runtime.tray_commands();
+    let listed = desk.host.text().unwrap().commands;
     let ids: Vec<&str> = listed.iter().map(|c| c.id.as_str()).collect();
     assert_eq!(ids, ["acme.tools.show"]);
     handle(&desk, &tools, "acme.tools.show", true).ok();

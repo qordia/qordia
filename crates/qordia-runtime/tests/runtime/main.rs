@@ -35,6 +35,7 @@ mod strings;
 mod support;
 mod sync;
 mod teams;
+mod texts;
 mod themes;
 mod theming;
 mod traces;

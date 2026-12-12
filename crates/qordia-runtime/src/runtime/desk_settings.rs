@@ -2,7 +2,7 @@
 //! listing them for the user, and giving the user's own values and keys.
 
 use qordia_manifest::Hotkey;
-use qordia_modules::{Declared, Shortcut, Source, key_holder};
+use qordia_modules::{DESK_ID, Declared, Shortcut, Source, key_holder};
 use qordia_permissions::Command;
 use qordia_types::desk_setting_changed_v1::{SettingFrom, SettingInfo, SettingModule};
 use qordia_types::shortcut_info_v1::{ShortcutInfo, ShortcutInfoFrom};
@@ -14,6 +14,7 @@ use super::Runtime;
 use super::answers::Answer;
 use super::calls::read;
 use super::settings::SettingCall;
+use super::texts::Texts;
 use crate::error::RuntimeError;
 
 impl Runtime {
@@ -41,8 +42,8 @@ impl Runtime {
             Command::ListShortcuts => {
                 let keys = self.users_keys(&self.user()?);
                 let shortcuts = self.modules.shortcuts(&keys);
-                let shortcuts = shortcuts.iter();
-                let info = shortcuts.map(|shortcut| self.shortcut_info(shortcut));
+                let (shortcuts, texts) = (shortcuts.iter(), self.texts());
+                let info = shortcuts.map(|shortcut| self.shortcut_info(shortcut, &texts));
                 Ok(Answer::Shortcuts(info.collect()))
             }
             Command::SetShortcut => {
@@ -57,34 +58,37 @@ impl Runtime {
     /// Every setting of the desk, with its value for the signed-in user.
     fn list_settings(&self) -> Result<Vec<SettingInfo>, RuntimeError> {
         let user = self.user()?;
-        let declared = self.modules.declarations();
+        let (declared, texts) = (self.modules.declarations(), self.texts());
         let each = declared
             .iter()
-            .map(|declared| self.setting_info(declared, &user));
+            .map(|declared| self.setting_info(declared, &user, &texts));
         each.collect()
     }
 
-    /// `declared`, with its value for `user`.
+    /// `declared`, with its value for `user`, its text in `texts`.
     pub(super) fn setting_info(
         &self,
         declared: &Declared<'_>,
         user: &UserKey,
+        texts: &Texts<'_>,
     ) -> Result<SettingInfo, RuntimeError> {
         let kept = self
             .documents
             .setting(&self.key_of(declared, user.clone())?)?;
         let (value, from) = self.value_of(declared, kept.as_ref());
         let id = declared.id();
-        let title = declared
-            .module
-            .map_or("Desk", |loaded| &loaded.module.title);
+        let title = declared.module.map_or_else(
+            || texts.title(DESK_ID, "Desk"),
+            |loaded| texts.module_title(loaded),
+        );
         Ok(SettingInfo {
-            declaration: declared.setting.clone(),
+            declaration: texts.setting(&id, declared.setting),
+            labels: texts.labels(&id, declared.setting),
             from: setting_from(from),
             locked: self.modules.is_locked(&id),
             module: SettingModule {
                 id: declared.module_id().to_owned(),
-                title: title.to_owned(),
+                title,
             },
             name: declared.name.to_owned(),
             id,
@@ -92,10 +96,10 @@ impl Runtime {
         })
     }
 
-    /// `shortcut` as pages get it.
-    fn shortcut_info(&self, shortcut: &Shortcut) -> ShortcutInfo {
+    /// `shortcut` as pages get it, titled in `texts`.
+    fn shortcut_info(&self, shortcut: &Shortcut, texts: &Texts<'_>) -> ShortcutInfo {
         ShortcutInfo {
-            command: self.command_info(&shortcut.command),
+            command: self.command_info(&shortcut.command, texts),
             from: shortcut_from(shortcut.from),
             locked: shortcut.locked,
         }

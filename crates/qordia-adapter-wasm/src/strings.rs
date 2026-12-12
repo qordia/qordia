@@ -8,7 +8,7 @@ use qordia_theme::{MemoryTheme, ThemeFile};
 use serde_json::Value;
 
 /// The strings of `catalogs`, a JSON object of catalogs by locale, such as
-/// `{ "fr": { "qordia.dock.pin": "Épingler" } }`, read as the runtime reads a package's strings
+/// `{ "fr": { "qordia.dock.apps": "Applications" } }`, read as the runtime reads a package's strings
 /// folder, whose locales `modules` then offers for the setting `qordia.desk.locale`. Unlike the
 /// runtime, which leaves out a package with a problem, a test desk fails.
 pub(crate) fn desk_strings(catalogs: &str, modules: &mut Registry) -> Result<Strings, String> {

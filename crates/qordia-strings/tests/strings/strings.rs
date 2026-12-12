@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use qordia_strings::{Entries, Locale, Message, Plural, Strings};
+use qordia_strings::{Entries, Field, Locale, Message, Plural, Strings};
 
 fn locale(raw: &str) -> Locale {
     Locale::parse(raw).unwrap()
@@ -25,6 +25,8 @@ fn a_module_gets_its_own_strings_by_name_for_each_locale_of_its_chain() {
         ("qordia.dock-x.pin", "autre"),
         ("qordia.dockx.pin", "autre"),
         ("qordia.dock.part.pin", "autre"),
+        ("qordia.dock.position#title", "Position"),
+        ("qordia.dock.position=left", "Gauche"),
         ("qordia.launcher.show", "Afficher"),
     ];
     strings.add(locale("fr"), entries(&fr));
@@ -63,4 +65,40 @@ fn a_string_given_later_replaces_the_one_before_and_the_rest_stay() {
     ]);
     let given = strings.of_module("a.b", &[locale("fr")]);
     assert_eq!(given, BTreeMap::from([("fr".to_owned(), expected)]));
+}
+
+#[test]
+fn the_runtime_finds_a_text_in_the_first_locale_of_its_chain_that_has_it() {
+    let mut strings = Strings::default();
+    let fr = [
+        ("qordia.dock.position#title", "Position"),
+        ("qordia.dock.position=left", "Gauche"),
+    ];
+    strings.add(locale("fr"), entries(&fr));
+    let plural = Plural {
+        one: Some("une".to_owned()),
+        other: "plusieurs".to_owned(),
+        few: None,
+        many: None,
+        two: None,
+        zero: None,
+    };
+    let counted = Entries::from([("qordia.desk.windows".to_owned(), Message::Plural(plural))]);
+    strings.add(locale("fr-CA"), counted);
+    let chain = locale("fr-CA").chain();
+    let position = "qordia.dock.position";
+    assert_eq!(
+        strings.field(position, Field::Title, &chain),
+        Some("Position")
+    );
+    assert_eq!(strings.field(position, Field::Description, &chain), None);
+    assert_eq!(strings.label(position, "left", &chain), Some("Gauche"));
+    assert_eq!(
+        strings.string("qordia.desk", "windows", &chain),
+        Some("plusieurs")
+    );
+    assert_eq!(
+        strings.field(position, Field::Title, &locale("de").chain()),
+        None
+    );
 }

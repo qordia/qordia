@@ -25,6 +25,7 @@ mod settings;
 mod splash;
 mod state;
 mod sync;
+mod texts;
 mod theming;
 mod traces;
 mod windows;
@@ -49,6 +50,7 @@ use qordia_workspace::{Documents, StateStore};
 pub use answers::{Answer, Reply};
 pub use calls::Caller;
 pub use choosing::Chosen;
+pub use texts::OwnText;
 pub use theming::theme_app_icon;
 
 use crate::activity::Activity;
@@ -159,6 +161,11 @@ pub struct Runtime {
     /// The locales of the strings module pages were given, once one asked for its strings. Held
     /// only to read or write it.
     given_locales: Mutex<Option<Vec<Locale>>>,
+    /// Whether machine policy leaves the computer unmanaged, which the tray says.
+    unmanaged: bool,
+    /// The locales of the desk's own text in its tray, About page and module windows' titles,
+    /// once shown. Held only to read or write it.
+    texted_locales: Mutex<Option<Vec<Locale>>>,
     /// What the system last asked for, and the look pages last heard of. Held only to read or
     /// write it.
     appearance: Mutex<theming::Appearance>,
@@ -225,6 +232,8 @@ impl Runtime {
             strings: Strings::default(),
             system_locale: None,
             given_locales: Mutex::default(),
+            unmanaged: false,
+            texted_locales: Mutex::default(),
             appearance: Mutex::default(),
             splash: Mutex::default(),
             keyboard: Mutex::default(),

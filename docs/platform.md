@@ -174,7 +174,9 @@ await settings.setShortcut('acme.audit.show', 'Alt+A'); // `null` takes the user
 `list` gives the desk's own settings first, such as `qordia.desk.themeMode`, then each module's in
 the desk's order. Each has its `id`, the `module` that declares it (`id` and `title`), its `name`,
 its `declaration` from that module's manifest (`type`, `default`, `enum` and so on, enough to draw
-a form for any module's settings), its `value` for the user, where that comes from (`from`:
+a form for any module's settings), with its title and description and its module's title in the
+user's locale, and for an `enum` the `labels` to show for its values, in their order, its `value`
+for the user, where that comes from (`from`:
 `default`, `desk`, `team` or `user`), and whether machine policy has `locked` it. `onChange` hears
 of each setting whose value for the user changes or comes from elsewhere, here or, unless its
 `scope` is `machine`, on another computer; when another user signs in, list the settings again. `set` rejects with

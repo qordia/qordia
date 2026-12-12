@@ -10,6 +10,7 @@ use crate::edge::Strip;
 use crate::geometry::{Corner, Position, Size};
 use crate::host::{Frame, HostError, HostEvent, Spot, WindowHost, WindowSpec, WindowState};
 use crate::monitor::{Area, Monitor};
+use crate::text::DeskText;
 
 /// A request the fake host received.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -28,6 +29,8 @@ pub enum Request {
     Show(InstanceId, bool),
     /// `WindowHost::reload`.
     Reload(InstanceId),
+    /// `WindowHost::retitle`.
+    Retitle(InstanceId, String),
     /// `WindowHost::reserve`.
     Reserve(InstanceId, Option<Strip>),
     /// `WindowHost::show_apps`.
@@ -73,6 +76,7 @@ impl Request {
             },
             Self::Show(..)
             | Self::Reload(_)
+            | Self::Retitle(..)
             | Self::Reserve(..)
             | Self::ShowApps(_)
             | Self::ShowSignIn(_)
@@ -100,6 +104,7 @@ pub struct FakeWindowHost {
     frame: Mutex<Frame>,
     tray_icons: Mutex<Vec<Option<Vec<u8>>>>,
     splashes: Mutex<Vec<bool>>,
+    text: Mutex<Option<DeskText>>,
 }
 
 /// A monitor of 1920 by 1080 pixels with nothing on it.
@@ -136,6 +141,7 @@ impl FakeWindowHost {
             frame: Mutex::default(),
             tray_icons: Mutex::default(),
             splashes: Mutex::default(),
+            text: Mutex::default(),
         }
     }
 
@@ -147,6 +153,11 @@ impl FakeWindowHost {
     /// The tray icons the desk was asked to show since the last look, in order.
     pub fn tray_icons(&self) -> Vec<Option<Vec<u8>>> {
         core::mem::take(&mut *lock(&self.tray_icons))
+    }
+
+    /// What the desk's tray and About page were last asked to say.
+    pub fn text(&self) -> Option<DeskText> {
+        lock(&self.text).clone()
     }
 
     /// Whether the splash was asked to show or close, in order, since the last look.
@@ -217,6 +228,10 @@ impl WindowHost for FakeWindowHost {
         self.record(Request::Reload(instance.clone()))
     }
 
+    fn retitle(&self, instance: &InstanceId, title: &str) -> Result<(), HostError> {
+        self.record(Request::Retitle(instance.clone(), title.to_owned()))
+    }
+
     fn reserve(&self, instance: &InstanceId, strip: Option<Strip>) -> Result<(), HostError> {
         self.record(Request::Reserve(instance.clone(), strip))
     }
@@ -248,6 +263,10 @@ impl WindowHost for FakeWindowHost {
 
     fn set_tray_icon(&self, png: Option<Vec<u8>>) {
         lock(&self.tray_icons).push(png);
+    }
+
+    fn set_text(&self, text: DeskText) {
+        *lock(&self.text) = Some(text);
     }
 
     fn theme_file_url(&self, file: &str) -> Option<String> {

@@ -163,14 +163,16 @@ fn listed(who: Principal<'_>, needs: Permission) -> Result<(), Denied> {
 }
 
 /// Whether the runtime's own sign-in page may call `command`: those for the runtime's own pages,
-/// reading the session and signing out.
+/// reading the session and its own strings, and signing out.
 ///
 /// # Errors
 ///
 /// [`Denied::NotForSignIn`] when it may not.
 pub fn check_sign_in(command: Command) -> Result<(), Denied> {
     match (command.grant(), command) {
-        (Grant::BuiltIn, _) | (_, Command::GetSession | Command::SignOut) => Ok(()),
+        (Grant::BuiltIn, _) | (_, Command::GetSession | Command::GetStrings | Command::SignOut) => {
+            Ok(())
+        }
         _ => Err(Denied::NotForSignIn(command)),
     }
 }
@@ -322,9 +324,10 @@ mod tests {
     }
 
     #[test]
-    fn the_sign_in_page_gets_the_session_calls_only() {
+    fn the_sign_in_page_gets_the_session_calls_and_its_strings_only() {
         let session = [
             Command::GetSession,
+            Command::GetStrings,
             Command::SignIn,
             Command::CancelSignIn,
             Command::SignOut,

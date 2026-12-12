@@ -4,8 +4,8 @@ use std::sync::{Arc, Mutex};
 
 use qordia_core::{InstanceId, lock};
 use qordia_windows::{
-    Area, Corner, Frame, HostError, Kind, Monitor, Position, Size, Spot, Strip, WindowHost,
-    WindowSpec,
+    Area, Corner, DeskText, Frame, HostError, Kind, Monitor, Position, Size, Spot, Strip,
+    WindowHost, WindowSpec,
 };
 use tauri::{
     AppHandle, LogicalPosition, LogicalSize, Manager, PhysicalPosition, PhysicalSize, Runtime,
@@ -144,6 +144,10 @@ impl<R: Runtime> WindowHost for TauriWindowHost<R> {
         self.ask(instance, WebviewWindow::reload)
     }
 
+    fn retitle(&self, instance: &InstanceId, title: &str) -> Result<(), HostError> {
+        self.ask(instance, |window| window.set_title(title))
+    }
+
     fn show_apps(&self, shown: bool) {
         let hidden = self.app.state::<Hidden>();
         let mut hidden = lock(&hidden.0);
@@ -190,6 +194,10 @@ impl<R: Runtime> WindowHost for TauriWindowHost<R> {
 
     fn set_tray_icon(&self, png: Option<Vec<u8>>) {
         crate::desk::set_tray_icon(&self.app, png);
+    }
+
+    fn set_text(&self, text: DeskText) {
+        crate::desk::set_text(&self.app, text);
     }
 
     fn theme_file_url(&self, file: &str) -> Option<String> {

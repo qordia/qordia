@@ -53,6 +53,7 @@ impl Runtime {
         // Once the session is back, so the look is in the user's mode, and the keys theirs.
         self.start_theme();
         self.refresh_keys();
+        self.retext();
         // Not for a sign-in page that shows at once.
         if self.user().is_ok() {
             self.show_splash();
@@ -190,9 +191,10 @@ impl Runtime {
                 state,
             });
             self.announce(&event, &self.audience(|_| true));
-            // Each user has a mode and keys of their own.
+            // Each user has a mode, keys and a locale of their own.
             self.theme_changed();
             self.refresh_keys();
+            self.retext();
             if state == SessionState::SignedOut {
                 let user = lock(&self.session).user.clone();
                 self.save(user, None);

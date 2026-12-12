@@ -232,7 +232,8 @@ pub enum Limit {
     StringEntries,
     /// Most bytes of strings read for a string package or a theme, in all (4 MiB).
     StringBytes,
-    /// Longest name of a string, in bytes, such as `pin` in `qordia.dock.pin`.
+    /// Longest name of a string, in bytes, such as `apps` in `qordia.dock.apps`, and longest value
+    /// a string labels, such as `left` in `qordia.dock.position=left`.
     StringNameLength,
 }
 

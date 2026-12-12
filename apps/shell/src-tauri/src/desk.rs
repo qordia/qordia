@@ -64,6 +64,7 @@ pub(crate) fn setup(app: &mut App, desk: Desk) -> Result<(), Box<dyn Error>> {
     let runtime = Runtime::new(desk.manifest, desk.modules, ports)
         .with_dev(desk.dev)
         .with_own_icon(desk.icon.is_some())
+        .with_unmanaged(desk.unmanaged)
         .with_strings(desk.strings, system_locale());
     let runtime = Arc::new(match desk.theme {
         Some(theme) => runtime.with_theme(theme),
@@ -89,16 +90,9 @@ pub(crate) fn setup(app: &mut App, desk: Desk) -> Result<(), Box<dyn Error>> {
     }
     let kept = desk.kept;
     let diagnose = move |runtime: &Runtime| {
-        diagnostics::to_downloads(&kept, reports.as_deref(), runtime.manifest().source());
+        diagnostics::to_downloads(&kept, reports.as_deref(), runtime);
     };
-    tray(
-        app,
-        runtime.manifest(),
-        &runtime.tray_commands(),
-        desk.icon,
-        desk.unmanaged,
-        diagnose,
-    )?;
+    tray(app, desk.icon, diagnose)?;
     #[cfg(any(windows, target_os = "linux"))]
     register_link_scheme(app);
     runtime.left_out(&desk.left_out);

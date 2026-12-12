@@ -17,7 +17,7 @@ export interface DeskSettingChanged {
   setting: SettingInfo;
 }
 /**
- * One setting of the desk, as a settings page shows it. `list_settings` answers with every one.
+ * One setting of the desk, as a settings page shows it. `list_settings` answers with every one. Its declaration's title and description, and its module's title, are in the user's locale.
  *
  * This interface was referenced by `DeskSettingChanged`'s JSON-Schema
  * via the `definition` "SettingInfo".
@@ -33,6 +33,10 @@ export interface SettingInfo {
    */
   name: string;
   declaration: Setting;
+  /**
+   * What a settings page shows for each value of `declaration.enum`, in its order, in the user's locale: the label the desk's strings give the value under the setting's id, `=` and the value, such as `qordia.dock.position=left`, else the value. Empty for a setting of any value.
+   */
+  labels?: string[];
   /**
    * Its value for the user now. A string, a number or a boolean, as its type says.
    */

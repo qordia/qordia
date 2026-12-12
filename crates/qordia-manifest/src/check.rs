@@ -122,6 +122,18 @@ pub fn is_lowercase_name(text: &str, inner: &[u8]) -> bool {
         && text.bytes().all(|b| plain(b) || inner.contains(&b))
 }
 
+/// Whether `text` may name a setting, or be the id of a module or of something it adds: ASCII
+/// letters, digits, `.`, `_` and `-`, starting with a letter or digit, within `limit`.
+#[must_use]
+pub fn is_identifier(text: &str, limit: Limit) -> bool {
+    let allowed = |b: u8| b.is_ascii_alphanumeric() || b"._-".contains(&b);
+    let first = text
+        .bytes()
+        .next()
+        .is_some_and(|b| b.is_ascii_alphanumeric());
+    first && limit.check(text.len()).is_ok() && text.bytes().all(allowed)
+}
+
 /// Whether `id` is the id of a module, a theme or a string package, such as `acme.brand`:
 /// lowercase letters and digits with `.` and `-` inside, within [`Limit::ModuleIdLength`].
 #[must_use]

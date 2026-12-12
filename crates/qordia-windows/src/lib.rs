@@ -10,6 +10,7 @@ mod geometry;
 mod host;
 mod monitor;
 mod registry;
+mod text;
 
 #[cfg(any(test, feature = "fakes"))]
 pub mod fakes;
@@ -24,6 +25,7 @@ pub use host::{
 };
 pub use monitor::{Area, Monitor, bring_back, fitted, locate, restore};
 pub use registry::{Change, Window, WindowRegistry};
+pub use text::DeskText;
 
 /// Errors from the window registry and window geometry.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]

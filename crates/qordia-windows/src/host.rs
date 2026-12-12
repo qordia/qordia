@@ -9,6 +9,7 @@ use url::Url;
 use crate::edge::Strip;
 use crate::geometry::{Corner, Position, Size};
 use crate::monitor::Monitor;
+use crate::text::DeskText;
 
 /// The `WindowHost` port: creates, places and closes native windows. `qordia-adapter-tauri`
 /// implements it, and `fakes::FakeWindowHost` records requests for tests.
@@ -73,6 +74,13 @@ pub trait WindowHost: Send + Sync {
     /// As [`Self::close`].
     fn reload(&self, instance: &InstanceId) -> Result<(), HostError>;
 
+    /// Requests that the window of `instance` be titled `title`.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::close`].
+    fn retitle(&self, instance: &InstanceId, title: &str) -> Result<(), HostError>;
+
     /// Requests that the window of `instance` keep `strip` and go there, or on `None` give its
     /// strip back. The window ends as asked last. It waits on no thread of the caller's, though
     /// on the window's own thread it may do the work at once. A later [`Self::monitors`] sees the
@@ -108,6 +116,9 @@ pub trait WindowHost: Send + Sync {
 
     /// Shows the PNG image `png` as the desk's tray icon, or its windows' icon with `None`.
     fn set_tray_icon(&self, png: Option<Vec<u8>>);
+
+    /// Shows `text` in the desk's tray and About page.
+    fn set_text(&self, text: DeskText);
 
     /// The address the desk's pages load the theme's file `file`, such as `assets/chime.wav`,
     /// from. `None` when the host cannot give one.

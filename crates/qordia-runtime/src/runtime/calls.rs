@@ -150,11 +150,13 @@ impl Runtime {
         }
     }
 
-    /// The calls about the user's session, the only ones the sign-in page may make.
+    /// The calls about the user's session, and for the runtime's own strings, the only ones the
+    /// sign-in page may make.
     fn run_session(&self, command: Command) -> Result<Next, RuntimeError> {
         check_sign_in(command)?;
         match command {
             Command::GetSession => Ok(Next::Answer(Answer::Session(self.session_if_any()))),
+            Command::GetStrings => Ok(Next::Answer(Answer::Strings(Box::new(self.own_strings())))),
             Command::SignIn => Ok(Next::SignIn),
             Command::CancelSignIn => {
                 self.cancel_sign_in();
@@ -191,7 +193,8 @@ impl Runtime {
             (Command::SaveWorkspace, _) => Ok(Next::Save(need(args.name, "name")?)),
             (Command::CurrentWindow, Principal::App(_)) => Ok(Next::Describe(me.clone())),
             (Command::CurrentModule, _) => {
-                Ok(Next::Answer(Answer::Module(of(who).map(module_info))))
+                let info = of(who).map(|loaded| module_info(loaded, &self.texts()));
+                Ok(Next::Answer(Answer::Module(info)))
             }
             (Command::GetStrings, _) => Ok(Next::Answer(self.strings_for(who))),
             // A module's window hides rather than closes, so its module goes on.

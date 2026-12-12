@@ -6,7 +6,7 @@ import {
   type ThemeState,
   defineModule,
 } from '@qordia/module';
-import { createDesk } from '@qordia/testing';
+import { type DeskOptions, createDesk } from '@qordia/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import manifest from '../qordia-module.json';
@@ -49,8 +49,14 @@ afterEach(() => {
   Reflect.deleteProperty(globalThis, 'fdc3');
 });
 
-/** The settings page on a desk with `acme.toasts`, where machine policy locks `locked`, listed. */
-async function open(locked: string[] = []): Promise<ModuleContext> {
+/**
+ * The settings page on a desk with `acme.toasts`, where machine policy locks `locked`, listed, and
+ * `given` the desk's strings and the system's locale.
+ */
+async function open(
+  locked: string[] = [],
+  given: Pick<DeskOptions, 'strings' | 'locale'> = {},
+): Promise<ModuleContext> {
   let context: ModuleContext | undefined;
   const watched = defineModule({
     ...page,
@@ -64,7 +70,7 @@ async function open(locked: string[] = []): Promise<ModuleContext> {
     { manifest: manifest as ModuleManifest, definition: watched },
     { manifest: toasts, definition: idle },
   ];
-  await createDesk(desk, { modules, locked });
+  await createDesk(desk, { modules, locked, ...given });
   await vi.waitFor(() => {
     expect(keyRow('qordia.settings.show')).toBeDefined();
     expect(settingRow('acme.toasts.seconds')).toBeDefined();
@@ -150,6 +156,27 @@ describe('the settings page', () => {
     await vi.waitFor(() => {
       expect(setting('acme.toasts.seconds').from).toBe('Default');
     });
+  });
+});
+
+describe("a module's settings", () => {
+  it("show in the user's locale, as the desk's strings give their text", async () => {
+    const fr = {
+      'acme.toasts#title': 'Notifications',
+      'acme.toasts.seconds#title': 'Secondes affichées',
+      'acme.toasts.seconds#description': 'Combien de temps une notification reste.',
+      'acme.toasts.lines=2': 'Deux lignes',
+    };
+    await open([], { locale: 'fr-CA', strings: { fr } });
+    const headings = [...document.querySelectorAll('#q-settings-panel-0 h2')];
+    expect(headings.map((heading) => heading.textContent)).toEqual(['Desk', 'Notifications']);
+    const row = document.querySelector('[data-id="acme.toasts.seconds"]');
+    expect(row?.querySelector('label')?.textContent).toBe('Secondes affichées');
+    expect(document.getElementById('q-setting-acme.toasts.seconds-about')?.textContent).toBe(
+      'Combien de temps une notification reste.',
+    );
+    const { options } = setting('acme.toasts.lines').control as unknown as HTMLSelectElement;
+    expect([...options].map((option) => option.textContent)).toEqual(['1', 'Deux lignes', '3']);
   });
 });
 

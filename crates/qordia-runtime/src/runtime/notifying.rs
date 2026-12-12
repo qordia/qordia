@@ -16,6 +16,7 @@ use qordia_types::notification_created_v1::{
 use serde_json::Value;
 
 use super::modules::known_as;
+use super::texts::{OwnText, Texts};
 use super::{LISTEN_WAIT, Runtime};
 use crate::error::RuntimeError;
 use crate::events::Event;
@@ -87,11 +88,11 @@ impl Runtime {
             let why = "a notification's context needs a `type`".to_owned();
             return Err(RuntimeError::BadCall(why));
         }
-        let center_up = self.notification_center_up();
+        let (center_up, texts) = (self.notification_center_up(), self.texts());
         let mut notifying = self.notifying();
         notifying.created = notifying.created.wrapping_add(1);
         let id = notifying.created.to_string();
-        let notification = self.notification(id.clone(), who, request);
+        let notification = self.notification(id.clone(), who, request, &texts);
         match (center_up, notifying.listener.clone()) {
             (false, _) => {
                 drop(notifying);
@@ -172,12 +173,13 @@ impl Runtime {
     }
 
     /// The notification `id` that `request` from `who` makes: its buttons, and then those the
-    /// desk's modules contribute for its context's type.
+    /// desk's modules contribute for its context's type, titled in `texts`.
     fn notification(
         &self,
         id: String,
         who: Principal<'_>,
         request: NotificationRequest,
+        texts: &Texts<'_>,
     ) -> Notification {
         let mut actions = request.actions;
         let kind = request.context.get("type").and_then(Value::as_str);
@@ -187,12 +189,12 @@ impl Runtime {
                 app: serde_json::Map::new(),
                 context: serde_json::Map::new(),
                 intent: action.intent.clone(),
-                title: action.title.clone(),
+                title: texts.title(&action.id, &action.title),
             }));
         }
         Notification {
             actions,
-            app: known_as(who),
+            app: known_as(who, texts),
             body: request.body,
             context: request.context,
             id,
@@ -219,12 +221,14 @@ impl Runtime {
             tracing::warn!(id, "too many notifications for the system to show this one");
             return false;
         }
-        let sender = &notification.app.title;
+        let (sender, texts) = (&notification.app.title, self.texts());
         let (title, body) = if self.user().is_ok() {
-            let body = notification.body.as_deref().unwrap_or_default();
-            (format!("{sender}: {}", notification.title), body)
+            let title = &notification.title;
+            let values = [("app", sender.as_str()), ("title", title.as_str())];
+            let body = notification.body.clone().unwrap_or_default();
+            (texts.own(OwnText::Notified, &values), body)
         } else {
-            (sender.clone(), "New notification")
+            (sender.clone(), texts.own(OwnText::NewNotification, &[]))
         };
         let (title_chars, body_chars) = SYSTEM_CHARS;
         let title: String = title.chars().take(title_chars).collect();

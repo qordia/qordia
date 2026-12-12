@@ -7,14 +7,19 @@ import type { OwnStrings } from './strings';
 /** Gives a setting the user's new value. */
 type Give = (value: SettingValue) => void;
 
-/** A list to pick one of `allowed` from, `value` picked. */
-function choice(allowed: SettingValue[], value: SettingValue, give: Give): HTMLSelectElement {
+/** A list to pick one of `allowed` from, each shown as its label in `labels`, `value` picked. */
+function choice(
+  allowed: SettingValue[],
+  labels: readonly string[] | undefined,
+  value: SettingValue,
+  give: Give,
+): HTMLSelectElement {
   const select = document.createElement('select');
   select.append(
     ...allowed.map((each, index) => {
       const option = document.createElement('option');
       option.value = String(index);
-      option.textContent = String(each);
+      option.textContent = labels?.[index] ?? String(each);
       option.selected = each === value;
       return option;
     }),
@@ -49,8 +54,8 @@ function control(
   give: Give,
   notNumber: () => void,
 ): HTMLInputElement | HTMLSelectElement {
-  const { declaration, value } = setting;
-  if (declaration.enum !== undefined) return choice(declaration.enum, value, give);
+  const { declaration, labels, value } = setting;
+  if (declaration.enum !== undefined) return choice(declaration.enum, labels, value, give);
   if (declaration.type === 'number' || declaration.type === 'integer') {
     return numeric(setting, give, notNumber);
   }

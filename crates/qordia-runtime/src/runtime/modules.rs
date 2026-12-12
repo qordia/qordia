@@ -18,6 +18,7 @@ use qordia_windows::{
 };
 
 use super::Runtime;
+use super::texts::Texts;
 use crate::error::RuntimeError;
 use crate::reloading::Changed;
 
@@ -50,6 +51,7 @@ impl Runtime {
         let window = spec(
             loaded,
             instance.clone(),
+            self.texts().module_title(loaded),
             self.page_theme(),
             self.translucent(),
         );
@@ -279,11 +281,12 @@ impl Runtime {
     }
 }
 
-/// The window of `loaded`, as `instance`, its pages given `theme`. The host makes its page, which
-/// runs the module's script.
+/// The window of `loaded`, as `instance`, titled `title`, its pages given `theme`, and translucent
+/// or not. The host makes its page, which runs the module's script.
 fn spec(
     loaded: &Loaded,
     instance: InstanceId,
+    title: String,
     theme: Option<PageTheme>,
     translucent: bool,
 ) -> WindowSpec {
@@ -294,7 +297,7 @@ fn spec(
         app: module.id.app_id().clone(),
         instance,
         key: module.id.key().clone(),
-        title: module.title.clone(),
+        title,
         content: Content::Bundle {
             path: "/".to_owned(),
         },
@@ -308,13 +311,13 @@ fn spec(
     }
 }
 
-/// What a module's page learns of its module.
-pub(super) fn module_info(loaded: &Loaded) -> ModuleInfo {
+/// What a module's page learns of its module, titled in `texts`.
+pub(super) fn module_info(loaded: &Loaded, texts: &Texts<'_>) -> ModuleInfo {
     let module = &loaded.module;
     ModuleInfo {
         id: module.id.to_string(),
         version: module.version.to_string(),
-        title: module.title.clone(),
+        title: texts.module_title(loaded),
         permissions: loaded.granted.iter().copied().collect(),
     }
 }
@@ -327,8 +330,8 @@ pub(super) const fn of(who: Principal<'_>) -> Option<&Loaded> {
     }
 }
 
-/// The app or module `who`, as people know it.
-pub(super) fn known_as(who: Principal<'_>) -> ChoiceApp {
+/// The app or module `who`, as people know it, a module titled in `texts`.
+pub(super) fn known_as(who: Principal<'_>, texts: &Texts<'_>) -> ChoiceApp {
     match who {
         Principal::App(app) => ChoiceApp {
             app_id: app.id.to_string(),
@@ -336,7 +339,7 @@ pub(super) fn known_as(who: Principal<'_>) -> ChoiceApp {
         },
         Principal::Module(loaded) => ChoiceApp {
             app_id: loaded.module.id.to_string(),
-            title: loaded.module.title.clone(),
+            title: texts.module_title(loaded),
         },
     }
 }
