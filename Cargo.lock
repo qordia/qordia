@@ -4463,6 +4463,7 @@ dependencies = [
  "qordia-modules",
  "qordia-permissions",
  "qordia-runtime",
+ "qordia-strings",
  "qordia-theme",
  "qordia-types",
  "qordia-windows",

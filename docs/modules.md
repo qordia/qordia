@@ -143,6 +143,7 @@ window, such as in a test, it only returns `definition`. The context has:
 - `settings`: see [below](#settings).
 - `theme`: the desk's look, and the user's mode, as in
   [`@qordia/platform`](platform.md#the-desks-look).
+- `strings`: the module's strings in the user's locale: see [below](#its-strings).
 - `deskSettings`: every setting of the desk and the key of each command, and the user's own, as a
   settings page shows them, which needs `settings.manage`: `settings` in
   [`@qordia/platform`](platform.md#the-desks-settings).
@@ -393,6 +394,35 @@ clear for it; otherwise the kit paints it. A module that paints its page's backg
 under `:root:not([data-q-backdrop])`; a part that the page scrolls under, such as a sticky header,
 keeps its own.
 
+## Its strings
+
+A module gives its own strings, English at least, to `defineModule`, and shows each with
+`ctx.strings.text(name, values)`:
+
+```ts
+export default defineModule({
+  strings: {
+    en: { title: 'Audit log', entries: { one: '{count} entry', other: '{count} entries' } },
+  },
+  activate(ctx) {
+    heading.textContent = ctx.strings.text('title');
+    summary.textContent = ctx.strings.text('entries', { count: rows.length });
+  },
+});
+```
+
+The desk's [theme and string packages](manifest.md#strings) may give a module strings in other
+locales, or other English ones, under its id and the name, such as `acme.audit.title`. Each string
+comes from the first locale of the user's chain that has it, such as `fr-CA`, `fr`, then `en`, the
+desk's before the module's own at each. `{name}` placeholders are filled from `values`, a number as
+that locale writes it, and a plural (`zero`, `one`, `two`, `few`, `many` and `other`, as CLDR names
+them) takes the form that locale has for `values.count`. `ctx.strings.locale` is the locale the page
+shows, and `ctx.strings.dir` the direction its script runs in; the page's root element gets both as
+`lang` and `dir` before `activate` runs. The user picks the locale with the setting
+`qordia.desk.locale`, `system` by default, and the module's page loads again when it changes. On a
+desk that gives no strings, a module shows its own. `@qordia/i18n` gives the same lookup to any page,
+with `createStrings(chain, given, own)`.
+
 ## Qordia's own modules
 
 The runtime comes with Qordia's own modules, so a desk lists `@qordia/launcher`,
@@ -497,8 +527,10 @@ const { fdc3 } = await desk.connect('blotter');
 Each module is on the desk as if its package were installed, with no ceiling. Its window opens as
 the desk starts, and `createDesk` resolves once every module has activated, or rejects with the
 error of one that failed. `{ dev: true }` starts the desk as `--dev` does, and
-`{ locked: ['acme.toasts.seconds'] }` has machine policy lock the settings and keys it names. The desk starts with one
-monitor of 1920 by 1080 at 96 dpi, with no taskbar. `desk.setMonitors(monitors)` changes them, the
+`{ locked: ['acme.toasts.seconds'] }` has machine policy lock the settings and keys it names.
+`{ strings: { fr: { 'acme.audit.title': 'Journal' } }, locale: 'fr-CA' }` gives the desk strings,
+as its string packages would, on a system in that locale; when the locale changes, a module's page
+is deactivated and starts again, as in the runtime. The desk starts with one monitor of 1920 by 1080 at 96 dpi, with no taskbar. `desk.setMonitors(monitors)` changes them, the
 primary one first, in physical pixels as the system has them, and lets the change settle, so
 modules hear it as they do in the runtime, though a strip a module keeps leaves the test desk's
 work area as it is.

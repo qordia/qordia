@@ -1,4 +1,5 @@
 import type { DesktopAgent, Listener } from '@finos/fdc3-standard';
+import type { Strings } from '@qordia/i18n';
 import {
   type Auth,
   type DeskSettings,
@@ -68,6 +69,12 @@ export interface ModuleContext {
   /** The desk's look, and the user's mode. */
   readonly theme: Theme;
   /**
+   * The module's strings in the user's locale: those the desk's theme and string packages give
+   * it, over its own from `defineModule`. The module's page loads again when the user picks
+   * another locale.
+   */
+  readonly strings: Strings;
+  /**
    * Every setting of the desk and the key of each command, and the user's own, as a settings page
    * shows them. Needs `settings.manage`.
    */
@@ -132,6 +139,7 @@ export function createContext(
   module: ModuleInfo,
   connection: Connection,
   fdc3: DesktopAgent,
+  strings: Strings,
 ): ModuleContext {
   const {
     windows,
@@ -158,6 +166,7 @@ export function createContext(
     interceptors: createInterceptors(connection),
     settings: createSettings(connection),
     theme,
+    strings,
     deskSettings,
     channels,
     inspector: { snapshot: () => connection.invoke('inspect_desk') },

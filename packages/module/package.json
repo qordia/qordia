@@ -29,6 +29,7 @@
   },
   "dependencies": {
     "@finos/fdc3-standard": "3.0.0",
+    "@qordia/i18n": "workspace:*",
     "@qordia/platform": "workspace:*",
     "@qordia/protocol": "workspace:*"
   }

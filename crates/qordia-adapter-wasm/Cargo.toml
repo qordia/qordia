@@ -23,6 +23,7 @@ qordia-manifest = { workspace = true }
 qordia-modules = { workspace = true, features = ["fakes"] }
 qordia-permissions = { workspace = true }
 qordia-runtime = { workspace = true, features = ["fakes"] }
+qordia-strings = { workspace = true }
 qordia-theme = { workspace = true, features = ["fakes"] }
 qordia-types = { workspace = true }
 qordia-windows = { workspace = true, features = ["fakes"] }

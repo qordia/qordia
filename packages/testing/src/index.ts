@@ -8,6 +8,7 @@ import type { DesktopAgent } from '@finos/fdc3-standard';
 import { type ModuleDefinition, runModule } from '@qordia/module';
 import { type Platform, createPlatform } from '@qordia/platform';
 import {
+  type Catalog,
   type Connection,
   type DeskEvent,
   type Ipc,
@@ -27,7 +28,8 @@ import {
   createDesktopAgent,
 } from '@qordia/sdk-fdc3';
 
-import init, { Desk, initSync } from '../wasm/agent.js';
+import { Desk } from '../wasm/agent.js';
+import { deskCall, loadRuntime, now } from './runtime';
 
 /** A desk with the apps of one manifest. */
 export interface TestDesk {
@@ -105,6 +107,15 @@ export interface DeskOptions {
    * `qordia.dock.position`, a command's id for its key, or a prefix such as `qordia.dock.*`.
    */
   locked?: string[];
+  /**
+   * The desk's strings, as its string packages give them: by locale, each a catalog of strings by
+   * the id of the module that shows it and the string's name, such as
+   * `{ fr: { 'acme.toasts.title': 'Notifications' } }`. The setting `qordia.desk.locale` offers
+   * their locales.
+   */
+  strings?: Record<string, Catalog>;
+  /** The system's locale, such as `fr-CA`, which modules show while the setting is `system`. */
+  locale?: string;
 }
 
 /** A module of a test desk. */
@@ -120,6 +131,8 @@ interface Done {
   messages: { to: string; message: AgentMessage }[];
   events: { to: string[]; event: DeskEvent }[];
   launches: Launch[];
+  /** The module windows whose pages start again, as the runtime loaded them again. */
+  reloads: string[];
   /** The calls it answered, by number. */
   answers: [number, Answer][];
   notifications: [string, string][];
@@ -162,6 +175,8 @@ export async function createDesk(
           JSON.stringify(manifest),
           modules,
           JSON.stringify(options.locked ?? []),
+          JSON.stringify(options.strings ?? {}),
+          options.locale,
           now(),
           options.dev ?? false,
         ),
@@ -179,6 +194,8 @@ class WasmDesk implements TestDesk {
   /** Where each page that watches events gets them. */
   readonly #watchers = new Map<string, (event: unknown) => void>();
   readonly #answers = new Map<number, Answer>();
+  /** The page in each module window: its module, and once it has started, what ends it. */
+  readonly #modulePages = new Map<string, { moduleId: string; started: Promise<() => void> }>();
   readonly #systemNotifications: SystemNotification[] = [];
   #calls = 0;
 
@@ -227,17 +244,48 @@ class WasmDesk implements TestDesk {
     return { ...createPlatform(connection), fdc3, install };
   }
 
-  async #module(instanceId: string, moduleId: string): Promise<void> {
+  async #module(instanceId: string, moduleId: string): Promise<() => void> {
     const page = await this.#page(instanceId, moduleId);
     const module = this.#options.modules?.find(({ manifest }) => manifest.id === moduleId);
     if (module === undefined) {
       throw new Error(`the test desk has no module ${moduleId}`);
     }
-    await runModule(module.definition, page.connection, page.fdc3);
+    return runModule(module.definition, page.connection, page.fdc3);
   }
 
-  /** The page in the window of `instanceId`, of `appId`, once it has joined the agent. */
+  /**
+   * Starts the page in the module window of `instanceId` again, as the runtime loaded it again,
+   * once the page before it has started, and ends that one.
+   */
+  #reload(instanceId: string): Promise<void> {
+    const before = this.#modulePages.get(instanceId);
+    if (before === undefined) {
+      return Promise.reject(new Error(`the test desk has no module window ${instanceId}`));
+    }
+    const { moduleId, started } = before;
+    return this.#keep(
+      instanceId,
+      moduleId,
+      started.then((end) => {
+        end();
+        return this.#module(instanceId, moduleId);
+      }),
+    );
+  }
+
+  /** Keeps the page in the module window of `instanceId`, starting as `started`. */
+  #keep(instanceId: string, moduleId: string, started: Promise<() => void>): Promise<void> {
+    const ended = (): void => undefined;
+    this.#modulePages.set(instanceId, { moduleId, started: started.catch(() => ended) });
+    return started.then(ended);
+  }
+
+  /**
+   * The page in the window of `instanceId`, of `appId`, once it has joined the agent. A page loaded
+   * again is new: what the page before it watched is gone.
+   */
   async #page(instanceId: string, appId: string): Promise<Page> {
+    this.#watchers.delete(instanceId);
     const joined = deskCall(() => this.#desk.connect(instanceId, now()));
     const ipc = this.#ipc(instanceId);
     const messaging = new QordiaMessaging({ appId, instanceId }, (message) =>
@@ -293,9 +341,13 @@ class WasmDesk implements TestDesk {
         this.#watchers.get(instanceId)?.(event);
       }
     }
-    for (const launch of done.launches) {
-      this.#run(launch).catch((error: unknown) => {
-        console.error(`Qordia: the test desk could not start ${launch.appId}`, error);
+    const starts = [
+      ...done.launches.map((launch) => [launch.appId, this.#run(launch)] as const),
+      ...done.reloads.map((instanceId) => [instanceId, this.#reload(instanceId)] as const),
+    ];
+    for (const [what, started] of starts) {
+      started.catch((error: unknown) => {
+        console.error(`Qordia: the test desk could not start ${what}`, error);
       });
     }
     for (const [call, answer] of done.answers) {
@@ -308,46 +360,14 @@ class WasmDesk implements TestDesk {
 
   /** Runs the page of a window the runtime opened. */
   #run({ instanceId, appId, module }: Launch): Promise<void> {
-    return module ? this.#module(instanceId, appId) : this.#launch(instanceId, appId);
+    if (module) {
+      return this.#keep(instanceId, appId, this.#module(instanceId, appId));
+    }
+    return this.#launch(instanceId, appId);
   }
 
   async #launch(instanceId: string, appId: string): Promise<void> {
     const app = await this.#app(instanceId, appId);
     await this.#options.onLaunch?.(appId, app);
   }
-}
-
-function now(): bigint {
-  return BigInt(Date.now());
-}
-
-/** Calls the runtime, turning the text it throws into an `Error`. */
-function deskCall<T>(call: () => T): T {
-  try {
-    return call();
-  } catch (error) {
-    throw error instanceof Error ? error : new Error(String(error));
-  }
-}
-
-let loaded: Promise<void> | undefined;
-
-/** The runtime, next to this module. */
-const WASM = '../wasm/agent_bg.wasm';
-
-/** Loads the runtime once: from disk under Node, even with a DOM, and by fetch in a browser. */
-function loadRuntime(): Promise<void> {
-  loaded ??= (async () => {
-    if (import.meta.url.startsWith('file:')) {
-      const { readFile } = await import('node:fs/promises');
-      // Given the path as a literal, Vite would make this a URL on its own server.
-      initSync({ module: await readFile(new URL(WASM, import.meta.url)) });
-    } else {
-      await init({ module_or_path: new URL('../wasm/agent_bg.wasm', import.meta.url) });
-    }
-  })().catch((error: unknown) => {
-    loaded = undefined;
-    throw error;
-  });
-  return loaded;
 }

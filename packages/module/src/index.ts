@@ -43,6 +43,7 @@ export type {
   Theme,
   UserChannels,
 } from '@qordia/platform';
+export type { Catalogs, Strings, Values } from '@qordia/i18n';
 export type { Commands, Dock } from './commands';
 export type { Inspector, ModuleAuth, ModuleContext, ThisWindow } from './context';
 export { type ModuleDefinition, defineModule, runModule } from './define';
