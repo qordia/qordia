@@ -51,10 +51,14 @@ async function raise(
 }
 
 /**
- * Where the window goes, as high as `content` but within the work area, in the bottom right
- * corner of the primary monitor.
+ * Where the window goes, as high as `content` but within the work area, in the corner `at` of the
+ * primary monitor.
  */
-function corner(monitors: Monitor[], content: HTMLElement): Required<Placement> | undefined {
+function corner(
+  monitors: Monitor[],
+  content: HTMLElement,
+  at: string,
+): Required<Placement> | undefined {
   const [primary] = monitors;
   if (primary === undefined) {
     return undefined;
@@ -63,7 +67,10 @@ function corner(monitors: Monitor[], content: HTMLElement): Required<Placement> 
   const { width } = manifest.window;
   const wanted = Math.ceil(content.getBoundingClientRect().height);
   const height = Math.max(LEAST, Math.min(wanted, down - 2 * MARGIN));
-  const position = { x: x + across - width - MARGIN, y: y + down - height - MARGIN };
+  const position = {
+    x: at.endsWith('left') ? x + MARGIN : x + across - width - MARGIN,
+    y: at.startsWith('top') ? y + MARGIN : y + down - height - MARGIN,
+  };
   return { position, size: { width, height } };
 }
 
@@ -75,6 +82,8 @@ class Center {
   seconds = manifest.contributes.settings.durationSeconds.default;
   /** Whether the operating system shows new notifications instead of toasts. */
   onSystem = false;
+  /** The corner the notifications show in. */
+  at = manifest.contributes.settings.position.default;
   readonly #ctx: Pick<ModuleContext, 'fdc3' | 'notifications' | 'window'>;
   readonly #toasts = document.createElement('main');
   readonly #history: History;
@@ -171,7 +180,7 @@ class Center {
       return;
     }
     const content = this.#open ? this.#history.panel : this.#toasts;
-    await window.place((monitors) => corner(monitors, content));
+    await window.place((monitors) => corner(monitors, content, this.at));
     if (!shows) {
       return;
     }
@@ -230,6 +239,10 @@ export default defineModule({
       },
       toasts: (value) => {
         center.onSystem = value === 'os';
+      },
+      position: (value) => {
+        center.at = String(value);
+        center.follow();
       },
     };
     // Heard before read, so no change made while the center starts is missed.

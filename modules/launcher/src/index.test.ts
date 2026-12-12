@@ -200,6 +200,29 @@ describe('the launcher, as the desk grants it', () => {
   });
 });
 
+describe('the launcher, as its settings say', () => {
+  it('searches only what they turn on, and says so in the search box', async () => {
+    const { context } = await launching();
+    let search = await show(context);
+    expect(search.placeholder).toBe('Search apps, workspaces and commands');
+
+    await context.settings.set('searchApps', false);
+    await context.settings.set('searchWorkspaces', false);
+    search = await show(context);
+
+    expect(listed()).toEqual(['Show the audit log (Command)', 'Export the audit log (Command)']);
+    expect(search.placeholder).toBe('Search commands');
+  });
+
+  it('searches nothing the desk does not grant, whatever they say', async () => {
+    const { context } = await launching(['apps.launch']);
+    await context.settings.set('searchCommands', false);
+    const search = await show(context);
+    expect(listed()).toEqual(['Morning (Workspace)']);
+    expect(search.placeholder).toBe('Search workspaces');
+  });
+});
+
 describe('what the user picks in the launcher', () => {
   it('restores a workspace and runs a command', async () => {
     const { context, launched, audited } = await launching();

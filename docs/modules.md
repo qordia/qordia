@@ -169,7 +169,9 @@ Each choice names its intent and app, and its open window, if any: its `ordinal`
 windows, its user `channel` and whether it is `focused`. `cancelled` aborts once the choice no
 longer waits: the app that raised it closed, reloaded or raised another, the user closed the
 module's window, or the module unsubscribed. A choice raised before any resolver listens waits up to ten seconds for one.
-Qordia's own resolver, `@qordia/intent-resolver`, is such a module.
+Qordia's own resolver, `@qordia/intent-resolver`, is such a module. Its `layout` setting is `list`
+(the default), which shows each choice's app over where it would open, or `compact`, which puts
+both on one line, so more choices fit. A change applies from the next choice.
 
 ## Showing notifications
 
@@ -194,7 +196,7 @@ resolves with whether the system shows it, as it shows five in ten seconds at mo
 chooses that text, so `notifications.manage` lets a module put any text, under any sender's name,
 in a system notification: grant it only to a module you trust as much as the desk.
 
-Qordia's own center, `@qordia/notification-center`, shows up to three in the corner of the primary
+Qordia's own center, `@qordia/notification-center`, shows up to three in a corner of the primary
 monitor, and moves them there again once the monitors change and settle, which, like a change of
 scale, does not show the window again once the user has closed it. A button raises its intent with
 the notification's metadata, so the handler's `metadata.source` is the center module, and its
@@ -206,6 +208,7 @@ the user goes to another window. Its settings:
 | Setting | Values | Default | What it does |
 |---|---|---|---|
 | `durationSeconds` | 1 to 3600 | 8 | How long each notification shows in the corner. |
+| `position` | `bottom-right`, `bottom-left`, `top-right`, `top-left` | `bottom-right` | The corner the notifications show in. They move there as it changes. |
 | `toasts` | `desk`, `os` | `desk` | Where new notifications show. With `os`, the operating system shows them, and the corner the ones it cannot. The history keeps them either way. |
 
 ## Commands and dock items
@@ -422,7 +425,9 @@ they typed. Enter opens or runs the first, the arrow keys move between them, and
 to another window, hides it. Its command `qordia.launcher.show`, first in the tray menu and on
 Ctrl+Space, shows it.
 It asks for `apps.launch` and `workspaces.manage`, and lists apps and workspaces only where the desk
-grants them.
+grants them. Its settings `searchApps`, `searchWorkspaces` and `searchCommands`, all `true` by
+default, leave each kind out with `false`; its search box says what it searches, and a change
+applies the next time it shows.
 
 `@qordia/inspector` shows a developer [the desk as it is](#inspecting-the-desk): its windows,
 modules, channels with their contexts, listeners and activity, read again each second while its

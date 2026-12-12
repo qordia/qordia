@@ -205,6 +205,24 @@ describe("the notification center's place", () => {
     });
     expect(shows).toHaveLength(showed);
   });
+
+  it('moves to the corner its setting names as it changes, without showing its window again', async () => {
+    const { notifications, context, placed, shows } = await centered();
+    await notifications.create({ title: 'Filled' });
+    await toasts(1);
+    await vi.waitFor(() => {
+      expect(placed.at(-1)?.position?.x).toBe(1920 - 12 - 360);
+      expect(shows.length).toBeGreaterThan(0);
+    });
+    const showed = shows.length;
+
+    await context.settings.set('position', 'top-left');
+
+    await vi.waitFor(() => {
+      expect(placed.at(-1)?.position).toEqual({ x: 12, y: 12 });
+    });
+    expect(shows).toHaveLength(showed);
+  });
 });
 
 const panel = () => document.querySelector<HTMLElement>('.q-history');

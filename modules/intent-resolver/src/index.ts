@@ -5,9 +5,15 @@
  * @packageDocumentation
  */
 import { type Choice, type ChoiceRequest, type ThisWindow, defineModule } from '@qordia/module';
-import { adoptKit, button, failures, pickList } from '@qordia/ui-kit';
+import { adoptKit, button, failures, pickList, tokenVar } from '@qordia/ui-kit';
 
 const failed = failures('the intent resolver');
+
+/** The compact layout puts each choice's app and where it would open on one line. */
+const STYLE = `
+.q-resolver-compact .q-pick-list button { flex-direction: row; align-items: baseline;
+  gap: ${tokenVar('space.sm')}; padding-block: ${tokenVar('space.xs')}; }
+`;
 
 /** Where `choice` would go, told apart from the others. */
 function place(choice: Choice): string {
@@ -80,6 +86,9 @@ async function ask(
   const abort = (): void => {
     answer(null);
   };
+  if (cancelled.aborted) {
+    return null;
+  }
   render(request, answer);
   document.addEventListener('keydown', escape);
   cancelled.addEventListener('abort', abort);
@@ -94,8 +103,8 @@ async function ask(
 }
 
 export default defineModule({
-  async activate({ intents, window }) {
-    adoptKit();
+  async activate({ intents, settings, window }) {
+    adoptKit(STYLE);
     // One choice at a time, in the order they come; the window hides once none waits.
     let turn = Promise.resolve();
     let waiting = 0;
@@ -108,6 +117,8 @@ export default defineModule({
         shown = true;
         await centre(window).catch(failed('centre itself'));
       }
+      const layout = await settings.get('layout').catch(failed('read its layout'));
+      document.body.classList.toggle('q-resolver-compact', layout === 'compact');
       return ask(request, cancelled, window);
     };
     const done = async (): Promise<void> => {

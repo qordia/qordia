@@ -12,6 +12,9 @@ import manifest from '../qordia-module.json';
 /** Something the launcher finds, with what kind of thing it is as its detail, and what picking it does. */
 type Found = PickItem & { readonly run: () => Promise<unknown> };
 
+/** How the placeholder lists what the launcher searches. */
+const LIST = new Intl.ListFormat('en-GB');
+
 const border = tokenVar('color.border');
 const sm = tokenVar('space.sm');
 
@@ -39,24 +42,49 @@ function top(monitors: Monitor[]): Required<Placement> | undefined {
 
 const failed = failures('the launcher');
 
+/** What the launcher finds now, and the names of the kinds of thing it searched for them. */
+interface Finds {
+  found: Found[];
+  searched: string[];
+}
+
 /**
- * Everything the launcher can find now: the apps, then the workspaces, then the commands. It
- * lists apps and workspaces only with the permissions for them.
+ * What the launcher's settings say it searches, of the apps, the workspaces and the commands. It
+ * searches apps and workspaces only with the permissions for them.
  */
-async function everything(ctx: ModuleContext): Promise<Found[]> {
+async function sources({ module, settings }: ModuleContext) {
+  // A setting it cannot read is as by default, so the launcher still opens.
+  const read = (name: string) =>
+    settings.get<boolean>(name).catch((error: unknown) => {
+      failed(`read ${name}`)(error);
+      return true;
+    });
+  const [apps, workspaces, commands] = await Promise.all([
+    read('searchApps'),
+    read('searchWorkspaces'),
+    read('searchCommands'),
+  ]);
+  return {
+    apps: apps && module.permissions.includes('apps.launch'),
+    workspaces: workspaces && module.permissions.includes('workspaces.manage'),
+    commands,
+  };
+}
+
+/** Everything the launcher can find now, of what it searches: the apps, the workspaces, the commands. */
+async function everything(ctx: ModuleContext): Promise<Finds> {
   const { windows, workspaces, commands, module } = ctx;
   const none = (doing: string) => (error: unknown) => {
     failed(doing)(error);
     return [];
   };
+  const searches = await sources(ctx);
   const [apps, saved, runnable] = await Promise.all([
-    module.permissions.includes('apps.launch') ? windows.apps().catch(none('list the apps')) : [],
-    module.permissions.includes('workspaces.manage')
-      ? workspaces.list().catch(none('list the workspaces'))
-      : [],
-    commands.list().catch(none('list the commands')),
+    searches.apps ? windows.apps().catch(none('list the apps')) : [],
+    searches.workspaces ? workspaces.list().catch(none('list the workspaces')) : [],
+    searches.commands ? commands.list().catch(none('list the commands')) : [],
   ]);
-  return [
+  const found = [
     ...apps.map((app) => ({
       title: app.title ?? app.appId,
       detail: 'App',
@@ -75,6 +103,8 @@ async function everything(ctx: ModuleContext): Promise<Found[]> {
         run: () => commands.execute(command.id),
       })),
   ];
+  const searched = Object.entries(searches).flatMap(([kind, on]) => (on ? [kind] : []));
+  return { found, searched };
 }
 
 /** The launcher's page: the search box, what matches it, and a line about the last pick. */
@@ -91,7 +121,6 @@ class Launcher {
     this.#ctx = ctx;
     this.#search.type = 'search';
     this.#search.className = 'q-launcher-search';
-    this.#search.placeholder = 'Search apps, workspaces and commands';
     this.#search.setAttribute('aria-label', 'Search');
     this.#search.addEventListener('input', () => {
       this.#filter();
@@ -128,7 +157,9 @@ class Launcher {
   /** Shows the launcher, with the keyboard, over what it finds now. */
   async show(): Promise<void> {
     const { window } = this.#ctx;
-    [this.#found] = await Promise.all([everything(this.#ctx), window.place(top)]);
+    const [{ found, searched }] = await Promise.all([everything(this.#ctx), window.place(top)]);
+    this.#found = found;
+    this.#search.placeholder = `Search ${LIST.format(searched)}`.trimEnd();
     this.#search.value = '';
     this.#note.textContent = '';
     this.#filter();

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import type { DesktopAgent, IntentResolution } from '@finos/fdc3-standard';
-import type { ModuleManifest } from '@qordia/module';
+import { type ModuleContext, type ModuleManifest, defineModule } from '@qordia/module';
 import { createDesk } from '@qordia/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -31,8 +31,15 @@ const instrument = { type: 'fdc3.instrument', id: { ticker: 'AAPL' } };
  */
 async function resolving() {
   const handled: string[] = [];
+  let context: ModuleContext | undefined;
+  const watched = defineModule({
+    activate(ctx) {
+      context = ctx;
+      return resolver.activate(ctx);
+    },
+  });
   const started = await createDesk(desk, {
-    modules: [{ manifest: manifest as ModuleManifest, definition: resolver }],
+    modules: [{ manifest: manifest as ModuleManifest, definition: watched }],
     onLaunch: async (appId, { fdc3 }) => {
       await fdc3.addIntentListener('ViewChart', () => {
         handled.push(`new ${appId}`);
@@ -44,7 +51,8 @@ async function resolving() {
   await chart.addIntentListener('ViewChart', () => {
     handled.push('open chart');
   });
-  return { desk: started, blotter, handled };
+  if (!context) throw new Error('the resolver has not activated');
+  return { desk: started, blotter, handled, context };
 }
 
 /** The choices the resolver shows, once it shows a choice other than `shown`. */
@@ -81,6 +89,7 @@ async function raised(blotter: DesktopAgent, newInstance?: boolean): Promise<Int
 
 afterEach(() => {
   document.body.replaceChildren();
+  document.body.className = '';
   Reflect.deleteProperty(globalThis, 'fdc3');
   Reflect.deleteProperty(globalThis, '__QORDIA__');
 });
@@ -136,6 +145,25 @@ describe('the intent resolver offers', () => {
     await pick(buttons, 'Ladder: View Chart · window 2 · in use');
     expect((await raise).source.appId).toBe('ladder');
     expect(handled).toEqual(['ladder for an instrument']);
+  });
+});
+
+describe("the intent resolver's layout", () => {
+  it('puts each choice on one line while its setting says so', async () => {
+    const { blotter, context } = await resolving();
+    const compact = () => document.body.classList.contains('q-resolver-compact');
+    const shown = async (layout: string) => {
+      await context.settings.set('layout', layout);
+      const raise = raised(blotter);
+      const buttons = await choices();
+      const was = compact();
+      await pick(buttons, 'Chart: View Chart · new window');
+      await raise;
+      return was;
+    };
+
+    expect(await shown('compact')).toBe(true);
+    expect(await shown('list')).toBe(false);
   });
 });
 

@@ -23,6 +23,26 @@
         "hotkey": "Ctrl+Space",
         "tray": true
       }
-    ]
+    ],
+    "settings": {
+      "searchApps": {
+        "type": "boolean",
+        "default": true,
+        "title": "Search the apps",
+        "description": "Whether the launcher finds the desk's apps, with apps.launch granted."
+      },
+      "searchWorkspaces": {
+        "type": "boolean",
+        "default": true,
+        "title": "Search the workspaces",
+        "description": "Whether the launcher finds the saved workspaces, with workspaces.manage granted."
+      },
+      "searchCommands": {
+        "type": "boolean",
+        "default": true,
+        "title": "Search the commands",
+        "description": "Whether the launcher finds the other modules' commands."
+      }
+    }
   }
 }
