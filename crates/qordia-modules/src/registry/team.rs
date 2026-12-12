@@ -34,7 +34,8 @@ impl Registry {
             issues.push(Issue::new(at, "no module of the desk has the command", fix));
         }
         let clash = &mut |clash: Clash<'_>| issues.extend(team_clash(&clash, over));
-        self.commands = keys::commands(&self.modules, over, clash);
+        self.commands = keys::commands(&self.modules, &[over], clash);
+        self.team_keys.clone_from(over);
         issues
     }
 

@@ -5,7 +5,7 @@ use core::fmt;
 use std::collections::{BTreeMap, BTreeSet};
 
 use qordia_core::{AppId, Limit};
-use qordia_manifest::{ModuleEntry, ModuleSource, Permission};
+use qordia_manifest::{Hotkey, ModuleEntry, ModuleSource, Permission};
 use qordia_types::module_manifest_v1::{InterceptionPoint, NotificationAction, Setting};
 use semver::Version;
 use serde_json::Value;
@@ -122,6 +122,8 @@ pub struct Registry {
     locks: Locks,
     /// The team's values for settings, each one the setting allows, by id.
     team: BTreeMap<String, Value>,
+    /// The team's keys for commands, by command id.
+    team_keys: BTreeMap<String, Hotkey>,
 }
 
 impl Registry {
@@ -137,7 +139,7 @@ impl Registry {
         let modules = resolve::accept(listed, apps, runtime, &mut problems);
         keys::unknown_commands(&modules, &mut problems);
         let clash = &mut |clash: Clash<'_>| problems.push(keys::desk_clash(&clash));
-        let commands = keys::commands(&modules, &BTreeMap::new(), clash);
+        let commands = keys::commands(&modules, &[], clash);
         let dock_items = resolve::dock_items(&modules, &commands, &mut problems);
         let point = InterceptionPoint::Fdc3Broadcast;
         let broadcast = resolve::interceptors(&modules, point, &mut problems);
@@ -152,6 +154,7 @@ impl Registry {
             broadcast,
             locks: Locks::default(),
             team: BTreeMap::new(),
+            team_keys: BTreeMap::new(),
         };
         (registry, problems)
     }
@@ -261,6 +264,22 @@ impl Registry {
             .iter()
             .find(|m| m.granted.contains(&permission));
         holder.map(|m| &m.module.id)
+    }
+
+    /// Every command, in the desk's order, with the key that runs it for a user whose own keys are
+    /// `user`, by command id: the user's, else as [`Self::commands`] has it. A command policy
+    /// locks keeps its key; then a user's key goes before the team's, the desk's and the commands'
+    /// own, and one that another command has already is left out.
+    #[must_use]
+    pub fn keyed(&self, user: &BTreeMap<String, Hotkey>) -> Vec<Contributed<Command>> {
+        let locked = self.commands.iter().filter(|c| self.is_locked(&c.item.id));
+        let locked = locked.filter_map(|c| Some((c.item.id.clone(), c.item.hotkey.clone()?)));
+        let locked: BTreeMap<String, Hotkey> = locked.collect();
+        let unlocked = user.iter().filter(|(command, _)| !self.is_locked(command));
+        let unlocked: BTreeMap<String, Hotkey> =
+            unlocked.map(|(c, k)| (c.clone(), k.clone())).collect();
+        let layers = [&locked, &unlocked, &self.team_keys];
+        keys::commands(&self.modules, &layers, &mut |_| {})
     }
 
     /// The value of a module's setting: the user's value when it is one the setting allows and

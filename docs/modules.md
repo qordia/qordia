@@ -242,7 +242,8 @@ keyboard. Only then does the desk take the key from the system, and it gives the
 of a second after the keyboard goes to another program, where the key then does what it always
 does. Inside the desk the key is the command's, so the apps in its windows do not get it: where
 people need Ctrl+Space to switch their input method or for an editor's completion, the desk gives
-the command another key (`modules[].hotkeys` in its manifest). A key the system refuses, as when
+the command another key (`modules[].hotkeys` in its manifest), or its
+[team's defaults](manifest.md#team-defaults) do. A key the system refuses, as when
 another program or desk has it, is logged once, and the desk asks for it again for two seconds and
 each time it gets the keyboard. macOS has no F21 to F24, and on Linux without X11 there are no
 hotkeys.

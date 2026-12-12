@@ -10,7 +10,7 @@ use crate::support::Desk;
 use crate::sync::{Service, computer_with, sync};
 
 /// A computer of alice's with `module`, whose window is open, once it has synced.
-fn with(service: &Service, module: Value) -> (Desk, InstanceId) {
+pub(crate) fn with(service: &Service, module: Value) -> (Desk, InstanceId) {
     let desk = computer_with(service, &[module]);
     let window = module_window(&desk).instance;
     sync(&desk).unwrap();

@@ -1,5 +1,5 @@
-//! The keys that run the desk's commands: a command's own, the desk's for it, or one put over
-//! both, such as the team's, without two commands sharing one.
+//! The keys that run the desk's commands: a command's own, the desk's for it, or one from the
+//! layers put over both, such as the team's and the user's, without two commands sharing one.
 
 use std::collections::BTreeMap;
 
@@ -17,19 +17,19 @@ pub(crate) struct Clash<'a> {
     pub(crate) command: &'a str,
     /// The key it wants.
     pub(crate) wanted: &'a Hotkey,
-    /// Whether it wants the key from those put over the desk's.
+    /// Whether it wants the key from a layer put over the desk's.
     pub(crate) over: bool,
     /// The command that has the key, and its key, which overlaps.
     pub(crate) holder: (&'a str, &'a Hotkey),
 }
 
-/// Every command, in the desk's order, with the key that runs it: `over`'s for it, else the
-/// desk's, else its own. The keys from `over` go first, then the others in order; a key that
-/// overlaps one already given is left out, the command falls back to its next key, and `clash`
-/// hears of it.
+/// Every command, in the desk's order, with the key that runs it: the first of the `layers`
+/// that has one for it, highest first, else the desk's, else its own. Each layer's keys go before
+/// those of the layers below, in the desk's order; a key that overlaps one already given is left
+/// out, the command falls back to its next key, and `clash` hears of it.
 pub(crate) fn commands(
     modules: &[Loaded],
-    over: &BTreeMap<String, Hotkey>,
+    layers: &[&BTreeMap<String, Hotkey>],
     clash: &mut impl FnMut(Clash<'_>),
 ) -> Vec<Contributed<Command>> {
     let mut commands = Vec::new();
@@ -46,9 +46,11 @@ pub(crate) fn commands(
             commands.push(Contributed { module, item });
         }
     }
-    let put = commands.iter().map(|c| over.get(&c.item.id).cloned());
-    let put: Vec<Option<Hotkey>> = put.collect();
-    give(&mut commands, put, true, clash);
+    for layer in layers {
+        let put = commands.iter().map(|c| layer.get(&c.item.id).cloned());
+        let put: Vec<Option<Hotkey>> = put.collect();
+        give(&mut commands, put, true, clash);
+    }
     give(&mut commands, theirs, false, clash);
     commands
 }

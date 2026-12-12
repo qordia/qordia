@@ -26,6 +26,7 @@ mod reloading;
 mod roaming;
 mod session;
 mod settings;
+mod shortcuts;
 mod signing;
 mod splashing;
 mod state;

@@ -1,4 +1,4 @@
-//! What machine policy locks: the settings users may not change, by id.
+//! What machine policy locks: the settings, and the keys of commands, users may not change, by id.
 
 use qordia_core::Limit;
 
@@ -6,8 +6,8 @@ use crate::id::ModuleId;
 use crate::settings::is_name;
 
 /// One entry of machine policy's `LockedSettings`: a setting's id, its module's id, a `.` and its
-/// name, such as `qordia.dock.position`, or a prefix such as `qordia.dock.*`, which locks every
-/// setting whose id starts with `qordia.dock.`.
+/// name, such as `qordia.dock.position`, a command's id, for its key, or a prefix such as
+/// `qordia.dock.*`, which locks every setting and command whose id starts with `qordia.dock.`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Lock {
     /// One setting.
@@ -32,7 +32,7 @@ impl Lock {
             None if names_setting(raw) => Self::Id(raw.to_owned()),
             _ => {
                 return Err(format!(
-                    "`{raw}` is not a setting's id, such as qordia.dock.position, or a prefix, such as qordia.dock.*"
+                    "`{raw}` is not the id of a setting or a command, such as qordia.dock.position, or a prefix, such as qordia.dock.*"
                 ));
             }
         };
@@ -70,11 +70,15 @@ impl Locks {
     }
 }
 
-/// Whether `id` is a module's id, a `.` and a setting's name, as a setting's id is.
+/// Whether `id` is a module's id, a `.` and a setting's name, as a setting's id is, or a command's
+/// id.
 fn names_setting(id: &str) -> bool {
     id.match_indices('.').any(|(at, _)| {
         id.split_at_checked(at).is_some_and(|(module, dotted)| {
-            ModuleId::parse(module).is_ok() && dotted.strip_prefix('.').is_some_and(is_name)
+            let Ok(module) = ModuleId::parse(module) else {
+                return false;
+            };
+            dotted.strip_prefix('.').is_some_and(is_name) || module.owns(id)
         })
     })
 }
@@ -125,12 +129,18 @@ mod tests {
             "acme-.x",
         ] {
             let error = Lock::parse(bad).unwrap_err();
-            assert!(error.contains("is not a setting's id"), "{bad}: {error}");
+            assert!(
+                error.contains("is not the id of a setting"),
+                "{bad}: {error}"
+            );
         }
-        let long = format!(
-            "acme.{}",
-            "x".repeat(Limit::ModuleIdLength.max() + Limit::SettingNameLength.max())
+        let command = format!("acme.{}", "x".repeat(Limit::SettingNameLength.max() + 1));
+        assert_eq!(
+            Lock::parse(&command),
+            Ok(Lock::Id(command.clone())),
+            "a command's"
         );
+        let long = format!("acme.{}", "x".repeat(Limit::IdLength.max()));
         assert!(Lock::parse(&long).is_err());
     }
 

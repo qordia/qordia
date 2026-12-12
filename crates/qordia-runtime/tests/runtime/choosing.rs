@@ -11,8 +11,8 @@ use qordia_modules::{Listed, Registry};
 use qordia_permissions::Command;
 use qordia_runtime::Caller;
 use qordia_types::ErrorCode;
-use qordia_windows::HostEvent;
 use qordia_windows::fakes::Request;
+use qordia_windows::{HostEvent, WindowSpec};
 use semver::Version;
 use serde_json::{Value, json};
 use url::Url;
@@ -62,9 +62,16 @@ pub(crate) fn registry_from(manifest: &Manifest, listed: Vec<Listed>) -> Registr
 /// module id.
 pub(crate) fn signed_in_with(modules: &[Value]) -> (Desk, Vec<(String, InstanceId)>) {
     let desk = desk_with_modules(manifest_with_sign_in(), modules);
-    let opened = signed_in_on(&desk).into_iter();
-    let opened = opened.map(|spec| (spec.app.to_string(), spec.instance));
-    (desk, opened.collect())
+    let opened = by_app(signed_in_on(&desk));
+    (desk, opened)
+}
+
+/// The instances of the windows of `specs`, by app or module id.
+pub(crate) fn by_app(specs: Vec<WindowSpec>) -> Vec<(String, InstanceId)> {
+    let specs = specs.into_iter();
+    specs
+        .map(|spec| (spec.app.to_string(), spec.instance))
+        .collect()
 }
 
 /// A started desk with `modules`: the instances of its windows, by app or module id.
@@ -85,10 +92,10 @@ pub(crate) fn start(desk: Desk) -> (Desk, Vec<(String, InstanceId)>) {
         .serve()
         .into_iter()
         .filter_map(|request| match request {
-            Request::Open(spec) => Some((spec.app.to_string(), spec.instance)),
+            Request::Open(spec) => Some(*spec),
             _ => None,
         });
-    let opened = opened.collect();
+    let opened = by_app(opened.collect());
     desk.events.take();
     (desk, opened)
 }

@@ -113,9 +113,9 @@ impl Runtime {
         self.handling().retain(|_, page| page != instance);
     }
 
-    /// Every module's commands, in the desk's order.
+    /// Every module's commands, in the desk's order, with the signed-in user's keys.
     fn commands(&self) -> Vec<CommandInfo> {
-        self.modules.commands().iter().map(info).collect()
+        lock(&self.keys).iter().map(info).collect()
     }
 
     /// The dock items, in the order a dock shows them, each with the icon the desk read, if any.

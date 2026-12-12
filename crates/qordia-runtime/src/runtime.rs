@@ -37,7 +37,7 @@ use qordia_auth::{Broker, Browser, Entropy, IdpClient, Presence, SecretStore};
 use qordia_core::{AppId, AppKey, Clock, IdGen, InstanceId, Timestamp, lock};
 use qordia_fdc3::{Agent, Directory, Transport};
 use qordia_manifest::{App, Manifest};
-use qordia_modules::Registry;
+use qordia_modules::{Command, Contributed, Registry};
 use qordia_permissions::{Access, Principal};
 use qordia_theme::{SystemAppearance, ThemeStack, default_theme};
 use qordia_windows::{Kind, WindowError, WindowHost, WindowRegistry};
@@ -158,6 +158,9 @@ pub struct Runtime {
     /// hears of each change in order; taken before the session and the window registries, never
     /// after.
     keyboard: Mutex<Option<InstanceId>>,
+    /// Every command with the key that runs it for the signed-in user, in the desk's order. Held
+    /// only to read or write it, and taken after the keyboard, never before.
+    keys: Mutex<Vec<Contributed<Command>>>,
     /// Whether the secret store still has a session that is over. Changes with the broker held.
     uncleared: AtomicBool,
     /// What happened lately, on a desk started with `--dev` only.
@@ -183,6 +186,7 @@ impl Runtime {
         let broker = manifest
             .auth()
             .map(|auth| Broker::new(manifest.desk_id(), auth));
+        let keys = Mutex::new(modules.commands().to_vec());
         let documents = Documents {
             store: Arc::clone(&ports.state),
             by: InstanceId::generate(&*ports.ids).to_string().into(),
@@ -211,6 +215,7 @@ impl Runtime {
             appearance: Mutex::default(),
             splash: Mutex::default(),
             keyboard: Mutex::default(),
+            keys,
             uncleared: AtomicBool::new(false),
             activity: None,
             reloading: None,

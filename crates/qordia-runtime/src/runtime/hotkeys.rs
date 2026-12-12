@@ -3,8 +3,13 @@
 //! window that hides or closes loses the keyboard whatever the host reports, and nobody gets it
 //! back without the host saying so.
 
+use std::collections::BTreeMap;
+
 use qordia_core::{InstanceId, lock};
 use qordia_manifest::Hotkey;
+use qordia_modules::{Command, Contributed};
+use qordia_workspace::{SettingKey, UserKey};
+use serde_json::Value;
 
 use super::Runtime;
 
@@ -15,11 +20,55 @@ impl Runtime {
         if lock(&self.keyboard).is_none() {
             return tracing::debug!(%hotkey, "a hotkey pressed outside the desk");
         }
-        let mut commands = self.modules.commands().iter();
-        let Some(command) = commands.find(|c| c.item.hotkey.as_ref() == Some(hotkey)) else {
+        let keys = lock(&self.keys);
+        // The system names a key as it was asked for it, which may be another way of writing it
+        // since the keys changed, such as CmdOrCtrl+K for Ctrl+K.
+        let runs =
+            |c: &&Contributed<Command>| c.item.hotkey.as_ref().is_some_and(|k| k.overlaps(hotkey));
+        let Some(command) = keys.iter().find(runs) else {
             return tracing::warn!(%hotkey, "no command has this hotkey");
         };
-        self.run_for_user(&command.item.id);
+        let command = command.item.id.clone();
+        drop(keys);
+        self.run_for_user(&command);
+    }
+
+    /// Gives commands the signed-in user's keys, read again, before the others, and the system
+    /// the desk's hotkeys again if they change while the desk has the keyboard. With nobody signed
+    /// in the keyboard is about to go, so the system is not told.
+    pub(super) fn refresh_keys(&self) {
+        let holder = lock(&self.keyboard);
+        let user = self.user();
+        let given = user.as_ref().map(|user| self.users_keys(user));
+        let keyed = self.modules.keyed(&given.unwrap_or_default());
+        let mut keys = lock(&self.keys);
+        if *keys == keyed {
+            return;
+        }
+        *keys = keyed;
+        let wanted = (holder.is_some() && user.is_ok()).then(|| hotkeys(&keys));
+        drop(keys);
+        if let Some(wanted) = wanted {
+            self.ports.hotkeys.set(&wanted);
+        }
+    }
+
+    /// The keys `user` gave commands, by command id. A key that cannot be read is passed over.
+    fn users_keys(&self, user: &UserKey) -> BTreeMap<String, Hotkey> {
+        let desk = self.manifest.platform().id.clone();
+        let commands = self.modules.commands().iter().map(|c| c.item.id.as_str());
+        let given = commands.filter_map(|command| {
+            let at = SettingKey::shortcut(desk.clone(), user.clone(), command).ok()?;
+            let kept = self.documents.setting(&at);
+            let kept = kept.inspect_err(|error| tracing::warn!(%error, "cannot read a key"));
+            let Some(Value::String(raw)) = kept.ok().flatten() else {
+                return None;
+            };
+            let key = Hotkey::parse(&raw, "shortcut");
+            let key = key.inspect_err(|error| tracing::warn!(%error, command, "a key is no key"));
+            Some((command.to_owned(), key.ok()?))
+        });
+        given.collect()
     }
 
     /// The host reports that the window of `instance` gained or lost the keyboard.
@@ -56,13 +105,20 @@ impl Runtime {
         if on == was {
             return;
         }
-        let keys: Vec<Hotkey> = if on {
-            let commands = self.modules.commands().iter();
-            commands.filter_map(|c| c.item.hotkey.clone()).collect()
+        let keys = if on {
+            hotkeys(&lock(&self.keys))
         } else {
             Vec::new()
         };
         tracing::debug!(on, count = keys.len(), "the desk's hotkeys");
         self.ports.hotkeys.set(&keys);
     }
+}
+
+/// The keys of `commands` that have one.
+fn hotkeys(commands: &[Contributed<Command>]) -> Vec<Hotkey> {
+    commands
+        .iter()
+        .filter_map(|c| c.item.hotkey.clone())
+        .collect()
 }

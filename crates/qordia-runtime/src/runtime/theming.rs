@@ -11,7 +11,7 @@ use qordia_types::theme_changed_v1::{
 };
 use qordia_types::theme_tokens_v1::ThemeTokens;
 use qordia_windows::{Frame, FrameColors, PageFont, PageTheme, Scheme};
-use qordia_workspace::{SettingKey, UserKey};
+use qordia_workspace::{SettingKey, SettingOf, UserKey};
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -254,7 +254,9 @@ impl Runtime {
 
 /// Whether a user's mode is kept at `at`.
 pub(super) fn is_theme_mode(at: &SettingKey) -> bool {
-    let (module, name) = at.name();
+    let SettingOf::Module { module, name } = at.of() else {
+        return false;
+    };
     name == THEME_MODE && desk_settings().is_ok_and(|key| key.as_str() == module)
 }
 

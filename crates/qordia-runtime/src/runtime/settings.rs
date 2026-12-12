@@ -5,7 +5,7 @@ use qordia_core::lock;
 use qordia_modules::{Loaded, setting_id};
 use qordia_permissions::Command;
 use qordia_types::setting_changed_v1::{SettingChanged, SettingChangedType};
-use qordia_workspace::{Owner, SettingKey};
+use qordia_workspace::{Owner, SettingKey, SettingOf};
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -76,7 +76,9 @@ impl Runtime {
         {
             return;
         }
-        let (module, name) = at.name();
+        let SettingOf::Module { module, name } = at.of() else {
+            return;
+        };
         if theming::is_theme_mode(at) {
             return self.theme_changed();
         }

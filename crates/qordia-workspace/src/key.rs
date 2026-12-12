@@ -63,6 +63,20 @@ impl Key {
         self.0.strip_prefix("module/")?.split_once('/')
     }
 
+    /// The key of a user's key for the command `command`.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::parse`], also for an id too long for a key.
+    pub fn of_shortcut(command: &str) -> Result<Self, CoreError> {
+        Self::within("shortcut/", command)
+    }
+
+    /// The command whose key this is the user's, if it is one.
+    pub(crate) fn shortcut(&self) -> Option<&str> {
+        self.0.strip_prefix("shortcut/")
+    }
+
     /// What apps call the state with this key, and the app whose own it is, if they do not share it.
     pub(crate) fn state(&self) -> Option<(&str, Option<&str>)> {
         if let Some(name) = self.0.strip_prefix("shared/") {

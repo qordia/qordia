@@ -89,7 +89,7 @@ export interface Policy {
    */
   CrashReportUrl?: string;
   /**
-   * Settings users may not change: each the id of a setting, its module's id then its name, such as qordia.desk.themeMode for the user's light or dark mode, or a prefix such as qordia.dock.* for every setting of the dock. A locked setting has the desk's value, or its default; the value a user gave is kept but not used, and a change through the SDK is refused. Users cannot choose a theme or change its tokens, so a desk's brand needs no lock. What the computer's policy and the user's lock are both locked. A list, or an entry of it, that cannot be read locks every setting.
+   * Settings users may not change: each the id of a setting, its module's id then its name, such as qordia.desk.themeMode for the user's light or dark mode, the id of a command, such as qordia.launcher.show, for its key, or a prefix such as qordia.dock.* for every setting and command of the dock. A locked setting has the team's value, else the desk's, else its default, and a locked command the key the team, the desk or its module gives it; the value or key a user gave is kept but not used, and a change through the SDK is refused. Users cannot choose a theme or change its tokens, so a desk's brand needs no lock. What the computer's policy and the user's lock are both locked. A list, or an entry of it, that cannot be read locks every setting.
    */
   LockedSettings?: Strings;
 }

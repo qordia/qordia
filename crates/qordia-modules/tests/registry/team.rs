@@ -4,14 +4,15 @@ use std::collections::BTreeMap;
 
 use proptest::prelude::*;
 use qordia_manifest::{Hotkey, TeamDefaults};
-use qordia_modules::{Lock, Locks, Registry, THEME_MODE};
+use qordia_modules::{Command, Contributed, Lock, Locks, THEME_MODE};
 use serde_json::json;
 
 use super::{build, commands, desk_keys, id, listed, toasts};
 
-fn key_of(registry: &Registry, command: &str) -> Option<String> {
-    let command = registry.command(command)?;
-    command.item.hotkey.as_ref().map(ToString::to_string)
+/// The key of each of `commands`, in their order.
+fn keys_of(commands: &[Contributed<Command>]) -> Vec<Option<String>> {
+    let key = |c: &Contributed<Command>| c.item.hotkey.as_ref().map(ToString::to_string);
+    commands.iter().map(key).collect()
 }
 
 fn keys_team(keys: &[(&str, &str)]) -> TeamDefaults {
@@ -120,24 +121,14 @@ fn the_teams_keys_go_before_the_desks_and_the_commands_own() {
             ),
         ]
     );
-    let keys = ["open", "find", "other", "copy", "last"]
-        .map(|name| key_of(&registry, &format!("acme.one.{name}")));
-    let swapped = [
-        Some("Alt+F"),
-        Some("CmdOrCtrl+K"),
-        Some("Alt+L"),
-        None,
-        None,
-    ];
-    assert_eq!(keys.each_ref().map(Option::as_deref), swapped);
+    let own = |raw: &str| Some(raw.to_owned());
+    // In the desk's order: open, other, find, copy, last.
+    let swapped = [own("Alt+F"), own("Alt+L"), own("CmdOrCtrl+K"), None, None];
+    assert_eq!(keys_of(registry.commands()), swapped);
 
     assert_eq!(registry.set_team(&TeamDefaults::default()), []);
-    assert_eq!(
-        key_of(&registry, "acme.one.open").as_deref(),
-        Some("Ctrl+K"),
-        "the desk's again"
-    );
-    assert_eq!(key_of(&registry, "acme.one.last").as_deref(), Some("Alt+L"));
+    let again = [own("Ctrl+K"), None, own("Alt+F"), None, own("Alt+L")];
+    assert_eq!(keys_of(registry.commands()), again, "the desk's again");
 }
 
 const KEYS: [&str; 5] = ["Ctrl+K", "CmdOrCtrl+K", "Meta+K", "Alt+F", "Alt+L"];
@@ -166,4 +157,43 @@ proptest! {
             prop_assert!(applied || issues.iter().any(|issue| issue.path == at), "{command}: {issues:?}");
         }
     }
+}
+
+#[test]
+fn a_users_keys_go_before_the_teams_unless_policy_locks_the_command() {
+    let declared = [
+        ("open", Some("Ctrl+K")),
+        ("find", Some("Alt+F")),
+        ("last", Some("Alt+L")),
+    ];
+    let (mut registry, _) = build(vec![listed("acme.one", &commands(&declared, "acme.one"))]);
+    assert_eq!(
+        registry.set_team(&keys_team(&[("acme.one.open", "Alt+O")])),
+        []
+    );
+    let user = desk_keys(&[
+        ("acme.one.open", "Alt+U"),
+        ("acme.one.find", "Alt+O"),
+        ("acme.one.last", "Ctrl+K"),
+    ]);
+    let own = |raw: &str| Some(raw.to_owned());
+    assert_eq!(
+        keys_of(&registry.keyed(&user)),
+        [own("Alt+U"), own("Alt+O"), own("Ctrl+K")],
+        "free once the user moves theirs"
+    );
+    assert_eq!(
+        registry.keyed(&BTreeMap::new()),
+        registry.commands(),
+        "as the team has them"
+    );
+
+    // The user's key for `find` is the one the team gives `open`.
+    let locks = ["acme.one.open", "acme.one.last"].map(|raw| Lock::parse(raw).unwrap());
+    registry.set_locks(Locks::new(locks.to_vec()));
+    assert_eq!(
+        keys_of(&registry.keyed(&user)),
+        [own("Alt+O"), own("Alt+F"), own("Alt+L")],
+        "a command policy locks keeps its key"
+    );
 }
