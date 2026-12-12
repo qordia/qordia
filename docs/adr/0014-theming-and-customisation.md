@@ -179,6 +179,14 @@ PNG file the desk writes in its folder before its first toast; notify-rust canno
 on Windows the desk calls `tauri-winrt-notification`, which notify-rust uses, itself. Elsewhere
 notifications keep the app's own icon.
 
+`ThemeState.theme` gives pages the address of the theme's notification sound, which the
+notification center plays. The runtime asks the host for it, as `WindowHost::theme_file_url`,
+since only the host knows where it serves the theme's files, which differs by system; it never
+builds an address itself. The logos follow the same way once a page shows them. A module page
+plays the sound with no gesture first (tried on Windows 11 with WebView2 158, from the theme's
+scheme, with no autoplay switch). WebKit is not yet tried; it may want the theme's scheme to answer
+range requests for media, which it does not yet.
+
 ### Settings, keys and slots
 
 A setting's value is, lowest first: its declared default, the desk's, the team's, the user's. A

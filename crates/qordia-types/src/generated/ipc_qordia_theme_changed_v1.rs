@@ -63,6 +63,12 @@ pub struct ThemeInfo {
     pub id: ::std::string::String,
     ///Its name for people.
     pub name: ::std::string::String,
+    ///The address its sound for a new notification loads from, for a page to play, when it has one.
+    #[serde(
+        rename = "notificationSound",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub notification_sound: ::std::option::Option<::std::string::String>,
     ///What the desk calls itself under this theme: in its About box, tray and splash. `Qordia` unless the theme names another.
     #[serde(rename = "productName")]
     pub product_name: ::std::string::String,

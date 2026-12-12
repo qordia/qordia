@@ -51,9 +51,9 @@ const metadata = { traceId: 'order-7', custom: { desk: 'rates' } };
 /**
  * A desk with the center, where blotter is open. `handled` lists each intent an app handled,
  * `context` is the center's, `shows` what it showed its window with and `placed` where it put
- * it.
+ * it. The desk's theme has the notification sound at `sound`, if given.
  */
-async function centered() {
+async function centered(sound?: string) {
   const handled: { intent: string; context: Context; metadata?: ContextMetadata }[] = [];
   const shows: ({ focus?: boolean } | undefined)[] = [];
   const placed: Placement[] = [];
@@ -69,7 +69,18 @@ async function centered() {
         placed.push(bounds);
         return ctx.window.setBounds(bounds);
       };
-      return center.activate({ ...ctx, window: { ...ctx.window, show, setBounds } });
+      // The test desk's theme has none.
+      const theme: ModuleContext['theme'] =
+        sound === undefined
+          ? ctx.theme
+          : {
+              ...ctx.theme,
+              subscribe: (handler) =>
+                ctx.theme.subscribe((state) => {
+                  handler({ ...state, theme: { ...state.theme, notificationSound: sound } });
+                }),
+            };
+      return center.activate({ ...ctx, theme, window: { ...ctx.window, show, setBounds } });
     },
   });
   const started = await createDesk(desk, {
@@ -105,6 +116,7 @@ function press(toast: HTMLElement | undefined, label: string): void {
 }
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   document.body.replaceChildren();
   Reflect.deleteProperty(globalThis, 'fdc3');
@@ -345,6 +357,42 @@ describe("the notification center's settings", () => {
       refused,
       expect.objectContaining({ code: 'limit_exceeded' }),
     );
-    logged.mockRestore();
+  });
+});
+
+describe("the notification center's sound", () => {
+  it("plays the theme's sound for each toast while sound is on", async () => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
+    const { notifications, context } = await centered('theme:assets/chime.wav');
+    await notifications.create({ title: 'Filled' });
+    await toasts(1);
+    expect(play).toHaveBeenCalledOnce();
+    expect(play.mock.contexts[0]).toMatchObject({ src: 'theme:assets/chime.wav' });
+
+    await context.settings.set('sound', false);
+    await notifications.create({ title: 'Cancelled' });
+    await toasts(2);
+    expect(play).toHaveBeenCalledOnce();
+  });
+
+  it('plays nothing under a theme with no sound', async () => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
+    const { notifications } = await centered();
+    await notifications.create({ title: 'Filled' });
+    await toasts(1);
+    expect(play).not.toHaveBeenCalled();
+  });
+
+  it('plays nothing for what the system shows, but plays for a toast of one it refuses', async () => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { desk: started, notifications, context } = await centered('theme:assets/chime.wav');
+    await context.settings.set('toasts', 'os');
+    await notifications.create({ title: 'Filled' });
+    // Too large for the system once it has its id, sender and contributed button.
+    await notifications.create({ title: 'Big', body: 'x'.repeat(65_420), context: instrument });
+    await toasts(1);
+    expect(started.systemNotifications).toHaveLength(1);
+    expect(play).toHaveBeenCalledOnce();
   });
 });

@@ -50,6 +50,12 @@
         "enum": ["bottom-right", "bottom-left", "top-right", "top-left"],
         "title": "Position",
         "description": "The corner of the primary monitor the notifications show in."
+      },
+      "sound": {
+        "type": "boolean",
+        "default": true,
+        "title": "Sound",
+        "description": "Whether each toast in the desk's corner plays the theme's sound, when the theme has one."
       }
     }
   }

@@ -70,4 +70,8 @@ export interface ThemeInfo {
    * What the desk calls itself under this theme: in its About box, tray and splash. `Qordia` unless the theme names another.
    */
   productName: string;
+  /**
+   * The address its sound for a new notification loads from, for a page to play, when it has one.
+   */
+  notificationSound?: string;
 }

@@ -77,6 +77,11 @@ impl Runtime {
                 id: package.id().to_owned(),
                 name: package.name().to_owned(),
                 product_name: package.product().to_owned(),
+                notification_sound: package
+                    .assets()
+                    .notification_sound
+                    .as_ref()
+                    .and_then(|file| self.ports.host.theme_file_url(file.as_str())),
             },
         };
         Ok((state, frame_of(mode, &resolved, backdrop)))

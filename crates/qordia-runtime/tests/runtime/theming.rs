@@ -48,6 +48,7 @@ fn a_desk_shows_the_default_theme_in_the_mode_the_system_asks_for() {
     assert_eq!(light["choice"], "system");
     assert_eq!(light["reducedMotion"], false);
     assert_eq!(light["theme"]["productName"], "Qordia");
+    assert_eq!(light["theme"].get("notificationSound"), None);
     assert_eq!(light["tokens"]["color.surface"], "#ffffff");
 
     desk.look.set(SystemLook {
@@ -299,6 +300,18 @@ fn the_tray_shows_the_themes_icon_for_the_taskbar() {
     });
     desk.runtime.tick();
     assert_eq!(desk.host.tray_icons(), [None], "the windows' icon");
+}
+
+#[test]
+fn pages_hear_where_the_themes_notification_sound_loads_from() {
+    let sounds = json!({ "sounds": { "notification": "assets/chime.wav" } });
+    let mut files = default_with(|manifest| manifest["assets"] = sounds);
+    files.insert("assets/chime.wav", b"RIFF".to_vec());
+    let mut desk = desk_of(&[]);
+    desk.runtime = desk.runtime.with_theme(stacked(files).unwrap());
+    let (desk, opened) = start(desk);
+    let sound = &theme(&desk, &window(&opened, "blotter"))["theme"]["notificationSound"];
+    assert_eq!(sound, "theme:assets/chime.wav", "where the host serves it");
 }
 
 #[test]

@@ -88,6 +88,10 @@
         "productName": {
           "description": "What the desk calls itself under this theme: in its About box, tray and splash. `Qordia` unless the theme names another.",
           "type": "string"
+        },
+        "notificationSound": {
+          "description": "The address its sound for a new notification loads from, for a page to play, when it has one.",
+          "type": "string"
         }
       }
     }

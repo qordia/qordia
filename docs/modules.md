@@ -209,6 +209,7 @@ the user goes to another window. Its settings:
 |---|---|---|---|
 | `durationSeconds` | 1 to 3600 | 8 | How long each notification shows in the corner. |
 | `position` | `bottom-right`, `bottom-left`, `top-right`, `top-left` | `bottom-right` | The corner the notifications show in. They move there as it changes. |
+| `sound` | `true`, `false` | `true` | Whether each toast it shows in the corner plays the theme's notification sound, when the theme has one. One that comes while the history is open, and the system's notifications, stay silent. |
 | `toasts` | `desk`, `os` | `desk` | Where new notifications show. With `os`, the operating system shows them, and the corner the ones it cannot. The history keeps them either way. |
 
 ## Commands and dock items

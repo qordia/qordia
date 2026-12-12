@@ -151,8 +151,10 @@ picks the user's, which follows them to their other computers, and rejects with
 `permission_denied` when machine policy locks it, as `locked` says. `get` gives the look now,
 `onChange` each new one, and `subscribe` both. A new look comes when the system turns dark, light
 or high contrast, asks for less motion or changes its accent, the user picks another mode, or
-another user signs in. With `reducedMotion`, every time in `tokens` is 0. In React, `useTheme()`
-gives the look as it is now.
+another user signs in. With `reducedMotion`, every time in `tokens` is 0. `theme` names the theme
+package (`id`, `name`, `productName`) and, when it has one, the address of its sound for a new
+notification, `notificationSound`, for a page to play. In React, `useTheme()` gives the look as it
+is now.
 
 ## Errors
 

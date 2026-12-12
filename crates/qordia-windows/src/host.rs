@@ -109,6 +109,10 @@ pub trait WindowHost: Send + Sync {
     /// Shows the PNG image `png` as the desk's tray icon, or its windows' icon with `None`.
     fn set_tray_icon(&self, png: Option<Vec<u8>>);
 
+    /// The address the desk's pages load the theme's file `file`, such as `assets/chime.wav`,
+    /// from. `None` when the host cannot give one.
+    fn theme_file_url(&self, file: &str) -> Option<String>;
+
     /// Ends the desk.
     fn quit(&self);
 }

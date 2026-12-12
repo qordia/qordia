@@ -84,6 +84,10 @@ class Center {
   onSystem = false;
   /** The corner the notifications show in. */
   at = manifest.contributes.settings.position.default;
+  /** Whether a toast plays the theme's sound. */
+  sound = manifest.contributes.settings.sound.default;
+  /** The theme's sound for a new notification, one at a time, when it has one. */
+  #chime: HTMLAudioElement | undefined;
   readonly #ctx: Pick<ModuleContext, 'fdc3' | 'notifications' | 'window'>;
   readonly #toasts = document.createElement('main');
   readonly #history: History;
@@ -161,6 +165,22 @@ class Center {
     );
   }
 
+  /** The theme's sound for a new notification is at `url`, or it has none. */
+  hear(url: string | undefined): void {
+    if (this.#chime?.src !== url) {
+      this.#chime = url === undefined ? undefined : new Audio(url);
+    }
+  }
+
+  /** Plays the theme's sound from its start, so a burst of toasts never plays it over itself. */
+  #ring(): void {
+    const chime = this.#chime;
+    if (this.sound && chime !== undefined) {
+      chime.currentTime = 0;
+      chime.play().catch(failed('play its sound'));
+    }
+  }
+
   /** Fits the window to what it shows, and shows it, as after a change to what it shows. */
   #refresh(): void {
     this.#showDue = true;
@@ -203,6 +223,7 @@ class Center {
     });
     this.#toasts.prepend(made);
     this.#toasts.children.item(SHOWN)?.remove();
+    this.#ring();
     // Once its time is up, it is only in the history.
     setTimeout(() => {
       if (made.isConnected) {
@@ -244,6 +265,9 @@ export default defineModule({
         center.at = String(value);
         center.follow();
       },
+      sound: (value) => {
+        center.sound = value === true;
+      },
     };
     // Heard before read, so no change made while the center starts is missed.
     await Promise.all(
@@ -256,6 +280,11 @@ export default defineModule({
     // moves as the monitors change.
     onScaleChange(center.follow);
     await ctx.window.onMonitorsChange(center.follow);
+    await ctx.theme
+      .subscribe(({ theme }) => {
+        center.hear(theme.notificationSound);
+      })
+      .catch(failed("hear the theme's sound"));
     await ctx.commands.handle(`${ctx.module.id}.history`, () => {
       center.show(true);
     });

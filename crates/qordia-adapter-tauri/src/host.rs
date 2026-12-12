@@ -192,6 +192,10 @@ impl<R: Runtime> WindowHost for TauriWindowHost<R> {
         crate::desk::set_tray_icon(&self.app, png);
     }
 
+    fn theme_file_url(&self, file: &str) -> Option<String> {
+        crate::theme::theme_file_url(file)
+    }
+
     fn quit(&self) {
         self.app.exit(0);
     }

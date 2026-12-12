@@ -250,6 +250,10 @@ impl WindowHost for FakeWindowHost {
         lock(&self.tray_icons).push(png);
     }
 
+    fn theme_file_url(&self, file: &str) -> Option<String> {
+        Some(format!("theme:{file}"))
+    }
+
     fn show_splash(&self, shown: bool) {
         lock(&self.splashes).push(shown);
     }
