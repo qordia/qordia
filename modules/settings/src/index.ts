@@ -19,8 +19,10 @@ export default defineModule({
     adoptKit(STYLE);
     const top = header();
     const settings = new SettingsList(deskSettings);
-    // Settings tell of each change, keys of none, so the keys are read again after each change
-    // and as the page shows, one reading at a time.
+    // Both are read again as the page shows, one reading of each at a time: settings tell of each
+    // change, but a reading may answer after it; keys tell of none, so they are read again after
+    // each change too.
+    const relistSettings = serially(() => settings.list(), failed('list the settings'));
     const relistKeys = serially(() => shortcuts.list(), failed('list the keys'));
     const shortcuts = new ShortcutList(deskSettings, relistKeys);
     document.body.replaceChildren(
@@ -35,10 +37,11 @@ export default defineModule({
     });
     await theme.subscribe(top.show).catch(failed('follow the look'));
     await commands.handle(`${module.id}.show`, async () => {
+      relistSettings();
       relistKeys();
       await window.show({ focus: true });
     });
-    settings.list().catch(failed('list the settings'));
+    relistSettings();
     relistKeys();
   },
 });

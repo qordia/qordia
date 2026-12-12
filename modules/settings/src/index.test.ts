@@ -226,14 +226,16 @@ describe('its keys', () => {
 });
 
 describe('its tray command', () => {
-  it('shows the page with every key as it is now', async () => {
+  it('shows the page with every setting and key as it is now', async () => {
     const context = await open();
     const shown = vi.spyOn(context.window, 'show');
+    const listed = vi.spyOn(context.deskSettings, 'list');
     await context.deskSettings.setShortcut('acme.toasts.clear', 'Alt+X');
     await context.commands.execute('qordia.settings.show');
     await vi.waitFor(() => {
       expect(key('acme.toasts.clear').control.value).toBe('Alt+X');
     });
+    expect(listed).toHaveBeenCalled();
     expect(shown).toHaveBeenCalledWith({ focus: true });
   });
 });
