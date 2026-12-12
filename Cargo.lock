@@ -4427,6 +4427,7 @@ dependencies = [
  "tauri",
  "tauri-plugin",
  "tauri-plugin-global-shortcut",
+ "tauri-winrt-notification",
  "tempfile",
  "thiserror 2.0.21",
  "tracing",

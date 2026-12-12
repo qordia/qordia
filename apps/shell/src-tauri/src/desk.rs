@@ -128,7 +128,7 @@ fn ports(app: &mut App, desk: &Desk) -> Result<Wired, Box<dyn Error>> {
         host: Arc::new(TauriWindowHost::new(app.handle().clone())),
         ids: random.clone(),
         events: pages.clone(),
-        notifier: Arc::new(OsNotifier::new(&app.config().identifier)),
+        notifier: Arc::new(notifier(app)),
         hotkeys: hotkeys(app.handle()),
         transport: pages,
         clock: Arc::new(SystemClock),
@@ -147,6 +147,13 @@ fn ports(app: &mut App, desk: &Desk) -> Result<Wired, Box<dyn Error>> {
         appearance: Arc::new(SystemLookReader),
     };
     Ok((ports, dues, reported))
+}
+
+/// The notifier of `app`, whose toasts show the icon of its windows: the desk's, its theme's or
+/// the runtime's.
+fn notifier(app: &App) -> OsNotifier {
+    let folder = app.path().app_local_data_dir().ok();
+    OsNotifier::new(&app.config().identifier).with_logo(app.default_window_icon(), folder)
 }
 
 /// Has `runtime` sync each time it is `due`, and hear what sign-in `reported`, on threads of

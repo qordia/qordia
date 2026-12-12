@@ -47,7 +47,8 @@ getrandom = "0.4"
 # reads them.
 httparse = "1"
 hyper-util = { version = "0.1", default-features = false, features = ["client-proxy"] }
-# Decodes the desk's icons with a cap on their size, at the version Tauri uses.
+# Decodes the desk's icons with a cap on their size, and writes the toasts' logo, at the version
+# Tauri uses.
 image = { version = "0.25", default-features = false, features = ["ico", "png"] }
 jsonwebtoken = { version = "12", default-features = false, features = ["rust_crypto"] }
 keyring-core = "1.1"
@@ -94,6 +95,8 @@ tauri-plugin = "2.8"
 tauri-plugin-deep-link = "2.6"
 tauri-plugin-global-shortcut = "2.4"
 tauri-plugin-single-instance = "2.5"
+# Windows' toasts, at the version notify-rust uses, for the app logo notify-rust does not set.
+tauri-winrt-notification = "0.8"
 tempfile = "3"
 thiserror = "2"
 # Reads back the syslog messages the audit sink sends, in its tests.

@@ -174,7 +174,10 @@ else its logo and product name, from the start until the first layout shows a wi
 none, or sign-in shows, for at most 10 s; a desk that opens on its sign-in page skips it, and it
 does not come back in that run. The tray's About item opens the other page: the theme's logo and
 product name, the desk's name, the runtime's version and the theme's. A desk with no theme shows
-both in Qordia's default theme.
+both in Qordia's default theme. Windows' toasts show the windows' icon as their app's logo, from a
+PNG file the desk writes in its folder before its first toast; notify-rust cannot set that logo, so
+on Windows the desk calls `tauri-winrt-notification`, which notify-rust uses, itself. Elsewhere
+notifications keep the app's own icon.
 
 ### Settings, keys and slots
 

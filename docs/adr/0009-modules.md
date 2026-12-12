@@ -131,9 +131,10 @@ user sees one notification; the desk still starts.
 
 The kernel keeps what must work with no modules: the sign-in page, the tray with Quit, the system
 notification when no module receives notifications, and `UserCancelledResolution` when no module
-answers intent choices. The runtime shows system notifications with `notify-rust`, not Tauri's
-notification plugin, because the plugin replaces `window.Notification` in every page, an app's
-too, with one that calls a command apps are not granted.
+answers intent choices. The runtime shows system notifications with `notify-rust`, and on Windows
+with `tauri-winrt-notification`, which it wraps, so toasts can show the desk's logo (ADR 0014);
+not Tauri's notification plugin, because the plugin replaces `window.Notification` in every page,
+an app's too, with one that calls a command apps are not granted.
 
 The runtime's own page only signs the user in or out: the runtime refuses it every other call, and
 our launcher module lists and opens the apps. The first command in the tray menu is the desk's
