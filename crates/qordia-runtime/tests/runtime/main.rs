@@ -23,6 +23,7 @@ mod monitors;
 mod notifications;
 mod pinning;
 mod reloading;
+mod roaming;
 mod session;
 mod settings;
 mod signing;

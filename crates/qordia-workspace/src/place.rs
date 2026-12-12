@@ -108,6 +108,8 @@ pub enum Kind {
     Session,
     /// State that must not leave this computer.
     Sensitive,
+    /// Users' values of the settings that stay on this computer.
+    LocalSettings,
 }
 
 /// Where documents are. The runtime decides it, or the state service from an access token, and
@@ -194,6 +196,7 @@ impl fmt::Display for Place {
             Kind::Marks(kind) => write!(f, "marks.{}", DocumentKind::from(kind)),
             Kind::Session => f.write_str("session"),
             Kind::Sensitive => f.write_str("sensitive"),
+            Kind::LocalSettings => f.write_str("local-settings"),
         }
     }
 }
@@ -226,6 +229,7 @@ mod tests {
         for (owner, kind) in [
             (Owner::Machine, state),
             (alice.clone(), Kind::Sensitive),
+            (alice.clone(), Kind::LocalSettings),
             (alice.clone(), Kind::Session),
             (alice, Kind::Marks(SyncedKind::State)),
         ] {
@@ -287,7 +291,7 @@ mod tests {
     proptest! {
         #[test]
         fn places_have_their_own_names(
-            a in "[a-z/.-]{1,12}", b in "[a-z/.-]{1,12}", kind in 0usize..6, other in 0usize..6,
+            a in "[a-z/.-]{1,12}", b in "[a-z/.-]{1,12}", kind in 0usize..7, other in 0usize..7,
         ) {
             let kinds = [
                 (Owner::Team, Kind::Synced(SyncedKind::State)),
@@ -296,6 +300,7 @@ mod tests {
                 (Owner::User(UserKey::anyone()), Kind::Synced(SyncedKind::State)),
                 (Owner::User(UserKey::anyone()), Kind::Session),
                 (Owner::User(UserKey::anyone()), Kind::Sensitive),
+                (Owner::User(UserKey::anyone()), Kind::LocalSettings),
             ];
             let at = |desk: &str, i: usize| {
                 let (owner, kind) = kinds[i].clone();

@@ -278,8 +278,12 @@ await settings.onChange('seconds', (value) => restart(value));
 ```
 
 A user's values are theirs alone, and follow them to other computers through the desk's state
-service. `onChange` hears of each new value, also one set on another computer. A module reads
-and sets only its own settings, and only while someone may use the desk.
+service. `onChange` hears of each new value, also one set on another computer. A setting that
+depends on the computer, as on its screens, declares `"scope": "machine"`: a user's value of it then
+stays on the computer they set it on, and is still theirs alone, unlike state in the `machine`
+scope, which everyone on the computer shares. A module that changes a setting's scope leaves its
+users' values behind, so each takes the desk's value until they set it again. A module reads and
+sets only its own settings, and only while someone may use the desk.
 
 IT may lock a setting by its id, the module's id, a `.` and its name, such as
 `acme.toasts.seconds` (see [locked settings](policy.md#locked-settings)). Then `get` has the
@@ -393,7 +397,8 @@ which it brings to the front, with a swatch of its user channel. Pressing the sw
 channels to put the window on, and Escape hides them. Then come the desk's dock items, and last, on
 a desk users sign in to, a power tile if the dock is granted `auth.signOut`. Pressing it shows a
 Sign out button, which signs the user out; Escape, pressing the tile again, or going to another
-window hides it. Its settings, each of which applies as it changes:
+window hides it. A user's `position` and `reserve` stay on the computer they set them on. Its
+settings, each of which applies as it changes:
 
 | Setting | Values | Default |
 |---|---|---|

@@ -9,6 +9,13 @@ import type {IntentHandler, Permission} from './platform-manifest-v1';
  */
 export type SettingType = 'string' | 'number' | 'integer' | 'boolean';
 /**
+ * Where a user's own value of the setting is kept: `user` follows them to their other computers through the state service; `machine` stays on this computer, still theirs alone, for a setting that depends on the computer, such as which edge of its screens the dock keeps.
+ *
+ * This interface was referenced by `ModuleManifest`'s JSON-Schema
+ * via the `definition` "SettingScope".
+ */
+export type SettingScope = 'user' | 'machine';
+/**
  * What an interceptor sees: `fdc3.broadcast`, each context an app broadcasts.
  *
  * This interface was referenced by `ModuleManifest`'s JSON-Schema
@@ -211,6 +218,7 @@ export interface Setting {
    * For a number or integer setting, the largest value allowed.
    */
   maximum?: number;
+  scope?: SettingScope;
 }
 /**
  * A button on notifications about a context of one of the types listed.

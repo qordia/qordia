@@ -29,7 +29,8 @@
         "default": "left",
         "enum": ["left", "right", "top", "bottom", "floating"],
         "title": "Position",
-        "description": "The edge of the primary monitor the dock is along, or floating, as a short bar the user moves by its grip."
+        "description": "The edge of the primary monitor the dock is along, or floating, as a short bar the user moves by its grip.",
+        "scope": "machine"
       },
       "size": {
         "type": "string",
@@ -42,7 +43,8 @@
         "type": "boolean",
         "default": false,
         "title": "Keep its edge",
-        "description": "Whether windows maximise beside the dock, as beside the taskbar, rather than under it. Only on Windows, and not while the dock floats or hides."
+        "description": "Whether windows maximise beside the dock, as beside the taskbar, rather than under it. Only on Windows, and not while the dock floats or hides.",
+        "scope": "machine"
       },
       "autoHide": {
         "type": "boolean",

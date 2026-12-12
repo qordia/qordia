@@ -224,6 +224,9 @@
         "maximum": {
           "description": "For a number or integer setting, the largest value allowed.",
           "type": "integer"
+        },
+        "scope": {
+          "$ref": "#/definitions/SettingScope"
         }
       }
     },
@@ -232,6 +235,13 @@
       "description": "What a setting holds.",
       "type": "string",
       "enum": ["string", "number", "integer", "boolean"]
+    },
+    "SettingScope": {
+      "title": "SettingScope",
+      "description": "Where a user's own value of the setting is kept: `user` follows them to their other computers through the state service; `machine` stays on this computer, still theirs alone, for a setting that depends on the computer, such as which edge of its screens the dock keeps.",
+      "type": "string",
+      "enum": ["user", "machine"],
+      "default": "user"
     },
     "NotificationAction": {
       "title": "NotificationAction",

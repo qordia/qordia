@@ -5,6 +5,7 @@ use qordia_core::{AppId, AppKey, CoreError, lock};
 use qordia_manifest::ModeChoice;
 use qordia_modules::{DESK_ID, setting_id};
 use qordia_theme::{Backdrop, Mode, Resolved, SystemLook, ThemeFile, ThemeStack};
+use qordia_types::module_manifest_v1::SettingScope;
 use qordia_types::theme_changed_v1::{
     ThemeChanged, ThemeChangedType, ThemeInfo, ThemeMode, ThemeState,
 };
@@ -239,7 +240,14 @@ impl Runtime {
     /// Where `user`'s mode is kept.
     fn mode_key(&self, user: UserKey) -> Result<SettingKey, RuntimeError> {
         let desk = self.manifest.platform().id.clone();
-        Ok(SettingKey::new(desk, user, &desk_settings()?, THEME_MODE)?)
+        let module = desk_settings()?;
+        Ok(SettingKey::new(
+            desk,
+            user,
+            &module,
+            THEME_MODE,
+            SettingScope::User,
+        )?)
     }
 }
 

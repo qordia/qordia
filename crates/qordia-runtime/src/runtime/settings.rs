@@ -67,7 +67,8 @@ impl Runtime {
     }
 
     /// Tells the pages of the module whose setting `at` is what its value has become, when it is
-    /// the signed-in user's and policy does not lock it, as then the user's value is not used.
+    /// the signed-in user's, kept where the module's setting is now, and policy does not lock it,
+    /// as then the user's value is not used.
     pub(super) fn setting_changed(&self, at: &SettingKey) {
         if !self
             .user()
@@ -83,6 +84,10 @@ impl Runtime {
         let Some(loaded) = modules.find(|l| l.module.id.key().as_str() == module) else {
             return;
         };
+        // A copy kept elsewhere, from when the setting had another scope, is not the user's value.
+        if self.setting_key(loaded, name).ok().as_ref() != Some(at) {
+            return;
+        }
         if self
             .modules
             .is_locked(&setting_id(loaded.module.id.as_str(), name))
@@ -111,11 +116,12 @@ impl Runtime {
     /// must declare.
     fn setting_key(&self, loaded: &Loaded, name: &str) -> Result<SettingKey, RuntimeError> {
         let id = &loaded.module.id;
-        if !loaded.module.contributes.settings.contains_key(name) {
+        let Some(setting) = loaded.module.contributes.settings.get(name) else {
             let (module, setting) = (id.clone(), name.to_owned());
             return Err(RuntimeError::NoSetting { module, setting });
-        }
+        };
         let desk = self.manifest.platform().id.clone();
-        Ok(SettingKey::new(desk, self.user()?, id.key(), name)?)
+        let scope = setting.scope.unwrap_or_default();
+        Ok(SettingKey::new(desk, self.user()?, id.key(), name, scope)?)
     }
 }

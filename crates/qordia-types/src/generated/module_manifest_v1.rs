@@ -225,11 +225,69 @@ pub struct Setting {
     ///For a number or integer setting, the smallest value allowed.
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub minimum: ::std::option::Option<i64>,
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub scope: ::std::option::Option<SettingScope>,
     ///The setting's name for people.
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub title: ::std::option::Option<::std::string::String>,
     #[serde(rename = "type")]
     pub type_: SettingType,
+}
+///Where a user's own value of the setting is kept: `user` follows them to their other computers through the state service; `machine` stays on this computer, still theirs alone, for a setting that depends on the computer, such as which edge of its screens the dock keeps.
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd,
+)]
+pub enum SettingScope {
+    #[serde(rename = "user")]
+    User,
+    #[serde(rename = "machine")]
+    Machine,
+}
+impl ::std::fmt::Display for SettingScope {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::User => f.write_str("user"),
+            Self::Machine => f.write_str("machine"),
+        }
+    }
+}
+impl ::std::str::FromStr for SettingScope {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "user" => Ok(Self::User),
+            "machine" => Ok(Self::Machine),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str> for SettingScope {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for SettingScope {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::default::Default for SettingScope {
+    fn default() -> Self {
+        SettingScope::User
+    }
 }
 ///What a setting holds.
 #[derive(

@@ -311,8 +311,8 @@ computers:
 
 With `local.mode` `memory`, a desk loses what it has not sent to the state service when it quits:
 the changes to its windows since the last autosave, edits made while the service could not be
-reached, and sensitive state, which never leaves the computer. Without `remote`, it loses
-everything. The mode is about the desk's own copy of the user's documents. What apps store in
+reached, and sensitive state and users' values of `machine` settings, which never leave the
+computer. Without `remote`, it loses everything. The mode is about the desk's own copy of the user's documents. What apps store in
 their pages, such as cookies and local storage, WebView2 keeps in the desk's folder of the user's
 local app data, as in `cache`. Signing in keeps a refresh token in the system's credential store,
 such as Windows Credential Manager.

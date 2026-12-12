@@ -9,12 +9,13 @@ use serde_json::{Value, json};
 use crate::choosing::{heard_by, signed_in_with, started, window};
 use crate::support::{Answered, Desk};
 
-/// A module with settings: how long its toasts show, and where.
+/// A module with settings: how long its toasts show, and where, which stays on each computer.
 pub(crate) fn toasts() -> Value {
     json!({"id": "acme.toasts", "version": "1.0.0", "engine": "*", "title": "Toasts",
         "main": "index.js", "contributes": {"settings": {
             "seconds": {"type": "integer", "default": 5, "minimum": 1},
-            "place": {"type": "string", "default": "corner", "enum": ["corner", "top"]}}}})
+            "place": {"type": "string", "default": "corner", "enum": ["corner", "top"],
+                "scope": "machine"}}}})
 }
 
 pub(crate) fn get(desk: &Desk, from: &InstanceId, setting: &str) -> Answered {

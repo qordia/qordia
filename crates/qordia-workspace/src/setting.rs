@@ -1,7 +1,8 @@
 //! The values users give modules' settings: where each is kept. The module's manifest says which
-//! settings it has and which values they take.
+//! settings it has, which values they take, and whether a user's value leaves this computer.
 
 use qordia_core::{AppKey, CoreError, Limit, Timestamp};
+use qordia_types::module_manifest_v1::SettingScope;
 use serde_json::Value;
 
 use crate::key::Key;
@@ -16,7 +17,7 @@ const _: () = assert!(
 );
 
 /// A module's setting for one user: the place and the key of its document, among the user's other
-/// settings, which sync with the state service.
+/// settings, which sync with the state service, or among those that stay on this computer.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SettingKey {
     place: Place,
@@ -24,7 +25,8 @@ pub struct SettingKey {
 }
 
 impl SettingKey {
-    /// The setting `name` of the module whose key is `module`, for `user` of the desk.
+    /// The setting `name` of the module whose key is `module`, for `user` of the desk, kept as
+    /// `scope` says.
     ///
     /// # Errors
     ///
@@ -34,8 +36,12 @@ impl SettingKey {
         user: UserKey,
         module: &AppKey,
         name: &str,
+        scope: SettingScope,
     ) -> Result<Self, CoreError> {
-        let kind = Kind::Synced(SyncedKind::Settings);
+        let kind = match scope {
+            SettingScope::User => Kind::Synced(SyncedKind::Settings),
+            SettingScope::Machine => Kind::LocalSettings,
+        };
         let place = Place {
             desk,
             owner: Owner::User(user),
@@ -45,7 +51,8 @@ impl SettingKey {
         Ok(Self { place, key })
     }
 
-    /// The setting whose document is `key` in `place`, if it is a user's setting of a module.
+    /// The setting whose document is `key` in `place`, if it is a user's setting of a module that
+    /// syncs.
     #[must_use]
     pub fn at(place: Place, key: Key) -> Option<Self> {
         let is_setting = place.kind == Kind::Synced(SyncedKind::Settings)
@@ -112,19 +119,27 @@ mod tests {
     use crate::fakes::MemoryStore;
 
     fn setting(user: &str, name: &str) -> SettingKey {
+        kept(user, name, SettingScope::User)
+    }
+
+    fn kept(user: &str, name: &str, scope: SettingScope) -> SettingKey {
         let module = AppKey::of(&AppId::parse("acme.toasts").unwrap()).unwrap();
         let desk = PlatformId::parse("trading").unwrap();
         let user = UserKey::of("https://login.example", user);
-        SettingKey::new(desk, user, &module, name).unwrap()
+        SettingKey::new(desk, user, &module, name, scope).unwrap()
+    }
+
+    fn documents() -> Documents {
+        Documents {
+            store: Arc::new(MemoryStore::new()),
+            by: "a".into(),
+            edited: None,
+        }
     }
 
     #[test]
     fn a_users_value_is_kept_until_they_take_it_back() {
-        let documents = Documents {
-            store: Arc::new(MemoryStore::new()),
-            by: "a".into(),
-            edited: None,
-        };
+        let documents = documents();
         let (alice, bob) = (setting("alice", "seconds"), setting("bob", "seconds"));
         assert_eq!(documents.setting(&alice), Ok(None));
         documents
@@ -141,6 +156,23 @@ mod tests {
             documents
                 .set_setting(&alice, Some(large), Timestamp::EPOCH)
                 .is_err()
+        );
+    }
+
+    #[test]
+    fn a_users_value_of_a_setting_of_this_computer_never_leaves_it() {
+        let documents = documents();
+        let roams = setting("alice", "edge");
+        let stays = kept("alice", "edge", SettingScope::Machine);
+        assert_eq!(stays.place.synced(), None, "it never syncs");
+        documents
+            .set_setting(&stays, Some(json!("left")), Timestamp::EPOCH)
+            .unwrap();
+        assert_eq!(documents.setting(&stays), Ok(Some(json!("left"))));
+        assert_eq!(
+            documents.setting(&roams),
+            Ok(None),
+            "apart from the one that roams"
         );
     }
 
