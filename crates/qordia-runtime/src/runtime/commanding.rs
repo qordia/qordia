@@ -82,7 +82,9 @@ impl Runtime {
     /// The commands the desk's tray menu lists, in the desk's order.
     #[must_use]
     pub fn tray_commands(&self) -> Vec<CommandInfo> {
-        self.tray().map(info).collect()
+        self.tray()
+            .map(|command| self.command_info(command))
+            .collect()
     }
 
     fn tray(&self) -> impl Iterator<Item = &Contributed<qordia_modules::Command>> {
@@ -115,7 +117,11 @@ impl Runtime {
 
     /// Every module's commands, in the desk's order, with the signed-in user's keys.
     fn commands(&self) -> Vec<CommandInfo> {
-        lock(&self.keys).iter().map(info).collect()
+        let keyed = lock(&self.keys);
+        keyed
+            .iter()
+            .map(|command| self.command_info(command))
+            .collect()
     }
 
     /// The dock items, in the order a dock shows them, each with the icon the desk read, if any.
@@ -149,15 +155,21 @@ impl Runtime {
     fn handling(&self) -> MutexGuard<'_, Handling> {
         lock(&self.handling)
     }
-}
 
-/// What pages are told of `command`.
-pub(super) fn info(command: &Contributed<qordia_modules::Command>) -> CommandInfo {
-    let Contributed { module, item } = command;
-    CommandInfo {
-        id: item.id.clone(),
-        title: item.title.clone(),
-        hotkey: item.hotkey.as_ref().map(ToString::to_string),
-        module: module.to_string(),
+    /// What pages are told of `command`.
+    pub(super) fn command_info(
+        &self,
+        command: &Contributed<qordia_modules::Command>,
+    ) -> CommandInfo {
+        let Contributed { module, item } = command;
+        let loaded = self.modules.module(module);
+        CommandInfo {
+            id: item.id.clone(),
+            title: item.title.clone(),
+            hotkey: item.hotkey.as_ref().map(ToString::to_string),
+            module: module.to_string(),
+            module_title: loaded
+                .map_or_else(|| module.to_string(), |loaded| loaded.module.title.clone()),
+        }
     }
 }

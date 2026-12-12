@@ -16,20 +16,10 @@ import {
   type WindowInfo,
   defineModule,
 } from '@qordia/module';
-import { adoptKit, failures, onScaleChange, serially } from '@qordia/ui-kit';
+import { adoptKit, failures, focusKey, onScaleChange, redraw, serially } from '@qordia/ui-kit';
 
 import { type Hider, hider } from './hide';
-import {
-  CSS,
-  type WindowActions,
-  focusKey,
-  grip,
-  group,
-  redraw,
-  signOutTile,
-  tile,
-  windowEntry,
-} from './parts';
+import { CSS, type WindowActions, grip, group, signOutTile, tile, windowEntry } from './parts';
 import { type DockSize, THICKNESS, type Where, along, floating, isSide, parked } from './place';
 
 /** The events after which the dock lists the open windows again. */

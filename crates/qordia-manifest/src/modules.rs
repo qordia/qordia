@@ -21,11 +21,12 @@ const PIN_FIX: &str = "give the URL of the package's .tgz as `source`, and its `
 
 /// The packages of Qordia's own modules, which a desk without a `modules` list gets, in order.
 /// The launcher is first, so its command is the desk's home: the first in the tray menu.
-pub const FIRST_PARTY: [&str; 4] = [
+pub const FIRST_PARTY: [&str; 5] = [
     "@qordia/launcher",
     "@qordia/intent-resolver",
     "@qordia/notification-center",
     "@qordia/dock",
+    "@qordia/settings",
 ];
 
 /// The package of Qordia's inspector, which a desk started with `--dev` gets after the modules

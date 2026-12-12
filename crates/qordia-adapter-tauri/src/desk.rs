@@ -262,6 +262,7 @@ mod tests {
             title: "R&D tools".to_owned(),
             hotkey: None,
             module: "acme.tools".to_owned(),
+            module_title: "Tools".to_owned(),
         };
         let item = |id: &str, title: &str| Some((id.to_owned(), title.to_owned()));
         let listed = [

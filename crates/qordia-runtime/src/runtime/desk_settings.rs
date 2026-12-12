@@ -13,7 +13,6 @@ use serde_json::Value;
 use super::Runtime;
 use super::answers::Answer;
 use super::calls::read;
-use super::commanding::info;
 use super::settings::SettingCall;
 use crate::error::RuntimeError;
 
@@ -43,7 +42,8 @@ impl Runtime {
                 let keys = self.users_keys(&self.user()?);
                 let shortcuts = self.modules.shortcuts(&keys);
                 let shortcuts = shortcuts.iter();
-                Ok(Answer::Shortcuts(shortcuts.map(shortcut_info).collect()))
+                let info = shortcuts.map(|shortcut| self.shortcut_info(shortcut));
+                Ok(Answer::Shortcuts(info.collect()))
             }
             Command::SetShortcut => {
                 let KeyCall { command, key } = read(args)?;
@@ -90,6 +90,15 @@ impl Runtime {
             id,
             value,
         })
+    }
+
+    /// `shortcut` as pages get it.
+    fn shortcut_info(&self, shortcut: &Shortcut) -> ShortcutInfo {
+        ShortcutInfo {
+            command: self.command_info(&shortcut.command),
+            from: shortcut_from(shortcut.from),
+            locked: shortcut.locked,
+        }
     }
 
     /// Gives `command` the signed-in user's key `raw`, or with `None` takes theirs back. Policy
@@ -148,14 +157,5 @@ const fn shortcut_from(from: Source) -> ShortcutInfoFrom {
         Source::Desk => ShortcutInfoFrom::Desk,
         Source::Team => ShortcutInfoFrom::Team,
         Source::User => ShortcutInfoFrom::User,
-    }
-}
-
-/// `shortcut` as pages get it.
-fn shortcut_info(shortcut: &Shortcut) -> ShortcutInfo {
-    ShortcutInfo {
-        command: info(&shortcut.command),
-        from: shortcut_from(shortcut.from),
-        locked: shortcut.locked,
     }
 }

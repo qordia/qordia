@@ -34,7 +34,7 @@ export type Permission =
  */
 export type PermissionCeiling = Permission[];
 /**
- * Modules that extend the desk, such as its dock or its launcher. Without this list the desk gets Qordia's intent resolver, notification center, dock and launcher; with it, exactly the modules listed, so `[]` gives none.
+ * Modules that extend the desk, such as its dock or its launcher. Without this list the desk gets Qordia's launcher, intent resolver, notification center, dock and settings page; with it, exactly the modules listed, so `[]` gives none.
  *
  * This interface was referenced by `PlatformManifest`'s JSON-Schema
  * via the `definition` "Modules".

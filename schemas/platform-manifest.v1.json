@@ -536,7 +536,7 @@
     },
     "Modules": {
       "title": "Modules",
-      "description": "Modules that extend the desk, such as its dock or its launcher. Without this list the desk gets Qordia's intent resolver, notification center, dock and launcher; with it, exactly the modules listed, so `[]` gives none.",
+      "description": "Modules that extend the desk, such as its dock or its launcher. Without this list the desk gets Qordia's launcher, intent resolver, notification center, dock and settings page; with it, exactly the modules listed, so `[]` gives none.",
       "type": "array",
       "items": {
         "$ref": "#/definitions/Module"

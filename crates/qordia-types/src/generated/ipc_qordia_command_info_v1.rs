@@ -11,6 +11,9 @@ pub struct CommandInfo {
     pub id: ::std::string::String,
     ///The id of the module that runs it.
     pub module: ::std::string::String,
+    ///The name for people of the module that runs it.
+    #[serde(rename = "moduleTitle")]
+    pub module_title: ::std::string::String,
     ///Its name for people.
     pub title: ::std::string::String,
 }

@@ -67,7 +67,7 @@ fn any_module_lists_the_commands_and_dock_items() {
         .call_module(&dock, Command::ListCommands, &json!({}))
         .ok();
     let show = json!({ "id": "acme.audit.show", "title": "Show audit log",
-        "hotkey": "Ctrl+Shift+A", "module": "acme.audit" });
+        "hotkey": "Ctrl+Shift+A", "module": "acme.audit", "moduleTitle": "Audit log" });
     assert_eq!(commands, json!([show]));
     // The test desk reads no icon, and a `file:` URL never reaches a page.
     let items = desk

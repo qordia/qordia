@@ -84,7 +84,7 @@ Extension tiers (no tier requires recompiling the runtime):
 3. In-process Tauri plugins: only for core contributors or companies building a custom runtime (documented, not the default path).
 
 Other:
-- `modules/*`: first-party web modules (dock, notification-center, launcher, intent-resolver, inspector). They use only public packages.
+- `modules/*`: first-party web modules (dock, notification-center, launcher, intent-resolver, settings, inspector). They use only public packages.
 - `policy/`: the Group Policy templates (ADMX and ADML), the macOS profile and the sample `policy.json`, generated from `schemas/policy.v1.json` by `cargo xtask codegen`.
 - `schemas/`: JSON Schemas for the manifest, module manifest, workspace snapshot and IPC messages. These are the single source of truth. FDC3 message schemas are vendored from `@finos/fdc3-schema` 3.0 into `schemas/ipc/fdc3/` and never hand-written; Qordia's own messages live in `schemas/ipc/qordia/`.
 - `examples/*`: sample apps (blotter, chart, news) used by the tests and templates, and `storage-python`, a storage service in Python that passes `@qordia/storage-conformance`.

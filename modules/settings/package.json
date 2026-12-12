@@ -1,0 +1,27 @@
+{
+  "name": "@qordia/settings",
+  "version": "0.0.0",
+  "description": "Qordia's settings page: every setting of the desk and the key of each command, for the user to change.",
+  "license": "MIT OR Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sujitn/qordia.git",
+    "directory": "modules/settings"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "files": [
+    "qordia-module.json",
+    "dist"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@qordia/module": "workspace:*",
+    "@qordia/testing": "workspace:*",
+    "@qordia/ui-kit": "workspace:*"
+  }
+}

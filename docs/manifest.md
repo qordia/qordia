@@ -110,9 +110,9 @@ Qordia adds four fields:
 
 Modules add to the desk: its dock, launcher, notification center and intent resolver are modules,
 and so is anything a company adds. Without a `modules` list, the desk gets Qordia's own, which come
-with the runtime: its launcher, intent resolver, notification center and dock. With one, it gets
-exactly the modules listed, so `"modules": []` gives none, except that a desk started with `--dev`
-also gets Qordia's inspector. A desk lists at most 16.
+with the runtime: its launcher, intent resolver, notification center, dock and settings page. With
+one, it gets exactly the modules listed, so `"modules": []` gives none, except that a desk started
+with `--dev` also gets Qordia's inspector. A desk lists at most 16.
 
 The first command a module puts in the tray menu (`"tray": true`) is the desk's home: the menu leads
 with it, and a click on the tray icon or starting the desk again runs it. Qordia's own modules make

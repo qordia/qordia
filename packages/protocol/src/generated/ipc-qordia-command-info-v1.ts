@@ -20,4 +20,8 @@ export interface CommandInfo {
    * The id of the module that runs it.
    */
   module: string;
+  /**
+   * The name for people of the module that runs it.
+   */
+  moduleTitle: string;
 }

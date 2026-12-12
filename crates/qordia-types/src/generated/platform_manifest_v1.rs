@@ -520,7 +520,7 @@ pub struct Module {
     ///Where the module comes from: an npm package name such as `@qordia/dock`, the path of its folder relative to this manifest, or the https URL of its folder, each holding a `qordia-module.json`; or, with `integrity`, the path or https URL of the module's `.tgz`.
     pub source: ::std::string::String,
 }
-///Modules that extend the desk, such as its dock or its launcher. Without this list the desk gets Qordia's intent resolver, notification center, dock and launcher; with it, exactly the modules listed, so `[]` gives none.
+///Modules that extend the desk, such as its dock or its launcher. Without this list the desk gets Qordia's launcher, intent resolver, notification center, dock and settings page; with it, exactly the modules listed, so `[]` gives none.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]
 #[serde(transparent)]
 pub struct Modules(pub ::std::vec::Vec<Module>);

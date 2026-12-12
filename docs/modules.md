@@ -253,8 +253,8 @@ another program or desk has it, is logged once, and the desk asks for it again f
 each time it gets the keyboard. macOS has no F21 to F24, and on Linux without X11 there are no
 hotkeys.
 
-`commands.list()` gives every module's commands, and `dock.items()` the dock items, lowest `order`
-first, for a dock to show. An item's `icon` is an SVG, PNG, WebP or ICO file of at most 64 KiB,
+`commands.list()` gives every module's commands, each with its module's id and title
+(`moduleTitle`), and `dock.items()` the dock items, lowest `order` first, for a dock to show. An item's `icon` is an SVG, PNG, WebP or ICO file of at most 64 KiB,
 which the desk reads as it loads the module and gives as a `data:` URL; an icon it cannot read is
 left out and logged. The test desk reads no icons.
 
@@ -374,6 +374,9 @@ it:
 - `closeButton(onClose)` is a ×, named Close for screen readers.
 - `serially(task, onError)` answers a function that runs `task` once at a time, and once more for
   the calls made while it ran, as when a page redraws after each event.
+- `redraw(parent, children)` puts `children` in place of `parent`'s, and gives the keyboard back to
+  the new element with the `data-key` of the one that had it; `focusKey(parent, key)` gives it to
+  the element with that `data-key`.
 - `onScaleChange(changed)` calls `changed` when the page's scale changes, as when its window moves
   to another monitor.
 - `failures(who)` answers how to log what `who` could not do: `failures('the dock')('hide')` is an
@@ -393,8 +396,8 @@ keeps its own.
 ## Qordia's own modules
 
 The runtime comes with Qordia's own modules, so a desk lists `@qordia/launcher`,
-`@qordia/intent-resolver`, `@qordia/notification-center`, `@qordia/dock` or `@qordia/inspector`
-with nothing installed. A package of the same name
+`@qordia/intent-resolver`, `@qordia/notification-center`, `@qordia/dock`, `@qordia/settings` or
+`@qordia/inspector` with nothing installed. A package of the same name
 in a `node_modules` folder above the desk's manifest comes first. A desk that lists the modules it
 wants and leaves one out runs without it; none of them needs another. Only the inspector comes
 unlisted, on a desk started with `--dev`.
@@ -442,6 +445,18 @@ It asks for `apps.launch` and `workspaces.manage`, and lists apps and workspaces
 grants them. Its settings `searchApps`, `searchWorkspaces` and `searchCommands`, all `true` by
 default, leave each kind out with `false`; its search box says what it searches, and a change
 applies the next time it shows.
+
+`@qordia/settings` is the desk's settings page, with the theme's logo. Its Settings tab lists every
+setting of the desk, the desk's own first, then each module's under the module's title, each with a
+control drawn from its declaration, so a module's settings need no code of their own: a box for a
+`boolean`, a list for an `enum`, a field for a number within its `minimum` and `maximum`, or for
+text. Its Shortcuts tab lists each command under its module with its key, which the user types,
+such as `Ctrl+Shift+K`: pressing it would run the command that has it, as the desk takes its keys
+from the system. Each says where its value comes from, the default, the desk, the user's team or
+the user, and Reset takes the user's own back. What machine policy locks
+shows as locked and cannot be changed. Its command `qordia.settings.show` is in the tray menu, and
+lists everything again as it shows. It needs `settings.manage`; any module with it can be the
+desk's settings page in its place.
 
 `@qordia/inspector` shows a developer [the desk as it is](#inspecting-the-desk): its windows,
 modules, channels with their contexts, listeners and activity, read again each second while its
