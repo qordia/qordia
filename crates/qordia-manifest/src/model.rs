@@ -13,6 +13,7 @@ use url::Url;
 
 use crate::hotkey::Hotkey;
 use crate::integrity::Integrity;
+use crate::team::DeskTeam;
 use crate::theme::DeskTheme;
 
 /// Marker for [`WorkspaceId`].
@@ -38,6 +39,7 @@ pub struct Manifest {
     pub(crate) state: State,
     pub(crate) modules: Vec<ModuleEntry>,
     pub(crate) theme: DeskTheme,
+    pub(crate) team: Option<DeskTeam>,
 }
 
 /// The bytes a manifest was parsed from, of which `Debug` shows only how many there are, as
@@ -140,6 +142,12 @@ impl Manifest {
     #[must_use]
     pub const fn theme(&self) -> &DeskTheme {
         &self.theme
+    }
+
+    /// Where the team's defaults are, if the desk has any.
+    #[must_use]
+    pub const fn team(&self) -> Option<&DeskTeam> {
+        self.team.as_ref()
     }
 }
 

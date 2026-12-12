@@ -10,7 +10,7 @@ use qordia_workspace::PlatformId;
 use crate::error::{Issue, Issues, ManifestError};
 use crate::location::Base;
 use crate::model::{Manifest, Platform, Source, Workspace, WorkspaceId};
-use crate::{apps, auth, modules, state, theme};
+use crate::{apps, auth, modules, state, team, theme};
 
 pub(crate) const SPLIT: &str = "split the desk into several manifests";
 
@@ -38,6 +38,7 @@ pub(crate) fn check(
     let workspaces = workspaces.unwrap_or_default();
     let modules = modules::modules(manifest.modules.as_ref(), base, &mut issues);
     let theme = theme::theme(manifest.theme.as_ref(), base, &mut issues);
+    let team = team::team(manifest.team.as_ref(), base, &mut issues);
     let desk_id = desk_id(base, &manifest.platform.id, &mut issues);
     issues.finish(platform.map(|platform| Manifest {
         location: base.url().clone(),
@@ -51,6 +52,7 @@ pub(crate) fn check(
         state,
         modules,
         theme,
+        team,
     }))
 }
 

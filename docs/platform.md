@@ -146,8 +146,8 @@ await theme.setMode('dark');
 ```
 
 `mode` is what the desk shows: `light`, `dark`, or `high-contrast` whenever the system asks for it.
-`choice` is the mode the user picked, `system` to follow the system, else the desk's. `setMode`
-picks the user's, which follows them to their other computers, and rejects with
+`choice` is the mode the user picked, `system` to follow the system, else the team's, else the
+desk's. `setMode` picks the user's, which follows them to their other computers, and rejects with
 `permission_denied` when machine policy locks it, as `locked` says. `get` gives the look now,
 `onChange` each new one, and `subscribe` both. A new look comes when the system turns dark, light
 or high contrast, asks for less motion or changes its accent, the user picks another mode, or

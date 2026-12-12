@@ -31,6 +31,8 @@ mod runtime;
 mod startup;
 mod state;
 #[cfg(not(target_arch = "wasm32"))]
+mod team;
+#[cfg(not(target_arch = "wasm32"))]
 mod theme;
 
 pub use error::{RuntimeError, to_platform_error};
@@ -54,5 +56,7 @@ pub use startup::{
     ManifestSource, StartupError, dev_flag, diagnostics_file, manifest_source, sign_in_link,
 };
 pub use state::{StateService, StateSync};
+#[cfg(not(target_arch = "wasm32"))]
+pub use team::{load_team, settle};
 #[cfg(not(target_arch = "wasm32"))]
 pub use theme::load_theme;

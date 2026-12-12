@@ -222,11 +222,13 @@ pub enum Limit {
     ThemeAssetBytes,
     /// Widest or tallest icon the desk decodes for its windows or its tray, in pixels.
     IconSide,
+    /// Most entries in each list of a team's defaults, such as its settings.
+    TeamEntries,
 }
 
 impl Limit {
     /// Every limit, so tests can hit each one.
-    pub const ALL: [Self; 99] = [
+    pub const ALL: [Self; 100] = [
         Self::ContextPayloadBytes,
         Self::ListenersPerChannel,
         Self::WindowsPerApp,
@@ -326,6 +328,7 @@ impl Limit {
         Self::ThemeFonts,
         Self::ThemeAssetBytes,
         Self::IconSide,
+        Self::TeamEntries,
     ];
 
     /// The largest allowed value.

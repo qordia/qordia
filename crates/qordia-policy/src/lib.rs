@@ -18,6 +18,7 @@ mod jws;
 mod locks;
 mod prefix;
 mod settings;
+mod team;
 mod telemetry;
 
 use serde_json::Value;

@@ -193,8 +193,9 @@ A setting's value is, lowest first: its declared default, the desk's, the team's
 setting declares a `scope`: `user` values follow the user to other computers through the state
 service, and `machine` values stay on this computer. The runtime declares its own settings the
 same way, as module `qordia.desk` (`qordia.desk.themeMode`, `qordia.desk.locale`), an id no module
-may take. Keys follow the same order: a command's own, the desk's `hotkeys`, the user's, each
-checked for clashes.
+may take. Keys follow the same order: a command's own, the desk's `hotkeys`, the team's, the
+user's. The higher layers' keys are given first, then the others in the desk's order, so a key two
+commands want goes to the higher layer's, and every key left off is reported.
 
 Machine policy's `LockedSettings` names settings, commands (for their keys) and prefixes such as
 `qordia.dock.*` that users may not change. A locked setting keeps the desk's or the team's value;
@@ -210,11 +211,15 @@ package may add to them or replace them.
 ### Team defaults
 
 Until E6's admin service, a desk's manifest may name a team file (`team`, a path or https URL, with
-optional `integrity`) of settings, keys and theme tokens. It loads with the manifest, before the
-splash and sign-in, and policy judges its URL as it judges the manifest's. When policy requires
-signed manifests or pinned modules, the team file needs `integrity`, which the signed manifest
-then covers. E6 replaces it with
-defaults chosen by role.
+optional `integrity`) of settings, keys and theme tokens. It loads with the modules and the theme,
+before the splash and sign-in. Nothing signs it, so policy lets it come only from a place that
+`AllowedManifestUrls` allows by itself, unless the manifest pins it with `integrity`, which the
+manifest's own admission then covers: a desk that opens only signed manifests uses only a pinned
+file. A file that holds no code needs no more than that, whatever policy says of modules. Its
+values and keys are checked as the desk's are, and its tokens go over the manifest's overrides;
+whatever does not apply is left out and reported, and the rest kept. The audit records say whether
+the file loaded; what in it does not apply is only logged and notified, like a module's settings
+the desk gives wrongly. E6 replaces it with defaults chosen by role.
 
 ## Consequences
 

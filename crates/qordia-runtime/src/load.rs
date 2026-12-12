@@ -10,7 +10,7 @@ use qordia_auth::{SecretStore, SecretString};
 use qordia_core::{AppId, Classify, ErrorCode, Limit};
 use qordia_manifest::{INSPECTOR, Manifest, ManifestError, ModuleEntry, ModuleSource, Permission};
 use qordia_modules::{Listed, Module, Registry};
-use qordia_policy::Policies;
+use qordia_policy::{Policies, PolicyError};
 use qordia_types::audit_event_v1::AuditDesk;
 use semver::Version;
 use url::Url;
@@ -132,9 +132,19 @@ async fn read_manifest(
     policies: &Policies,
     fetch: &impl Fetch,
 ) -> Result<Fetched, LoadError> {
-    policies.may_open(location)?;
+    read_checked(location, |url| policies.may_open(url), fetch).await
+}
+
+/// The bytes of the file at `location`, at most a manifest's, and where they came from after any
+/// redirect, once policy's `check` lets them come from there and from `location`.
+pub(crate) async fn read_checked(
+    location: &Url,
+    check: impl Fn(&Url) -> Result<(), PolicyError>,
+    fetch: &impl Fetch,
+) -> Result<Fetched, LoadError> {
+    check(location)?;
     let loaded = load_bytes(location, Limit::ManifestBytes.max(), fetch).await?;
-    policies.may_open(&loaded.url)?;
+    check(&loaded.url)?;
     Ok(loaded)
 }
 

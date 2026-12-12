@@ -1,0 +1,115 @@
+//! The keys that run the desk's commands: a command's own, the desk's for it, or one put over
+//! both, such as the team's, without two commands sharing one.
+
+use std::collections::BTreeMap;
+
+use qordia_manifest::Hotkey;
+
+use crate::contributions::Command;
+use crate::id::ModuleId;
+use crate::registry::{Contributed, Loaded, Problem};
+
+/// A key a command wants that another command has.
+pub(crate) struct Clash<'a> {
+    /// The module of the command.
+    pub(crate) module: &'a ModuleId,
+    /// The command's id.
+    pub(crate) command: &'a str,
+    /// The key it wants.
+    pub(crate) wanted: &'a Hotkey,
+    /// Whether it wants the key from those put over the desk's.
+    pub(crate) over: bool,
+    /// The command that has the key, and its key, which overlaps.
+    pub(crate) holder: (&'a str, &'a Hotkey),
+}
+
+/// Every command, in the desk's order, with the key that runs it: `over`'s for it, else the
+/// desk's, else its own. The keys from `over` go first, then the others in order; a key that
+/// overlaps one already given is left out, the command falls back to its next key, and `clash`
+/// hears of it.
+pub(crate) fn commands(
+    modules: &[Loaded],
+    over: &BTreeMap<String, Hotkey>,
+    clash: &mut impl FnMut(Clash<'_>),
+) -> Vec<Contributed<Command>> {
+    let mut commands = Vec::new();
+    let mut theirs = Vec::new();
+    for loaded in modules {
+        for command in &loaded.module.contributes.commands {
+            let desk = loaded.entry.hotkeys.get(&command.id);
+            theirs.push(desk.or(command.hotkey.as_ref()).cloned());
+            let item = Command {
+                hotkey: None,
+                ..command.clone()
+            };
+            let module = loaded.module.id.clone();
+            commands.push(Contributed { module, item });
+        }
+    }
+    let put = commands.iter().map(|c| over.get(&c.item.id).cloned());
+    let put: Vec<Option<Hotkey>> = put.collect();
+    give(&mut commands, put, true, clash);
+    give(&mut commands, theirs, false, clash);
+    commands
+}
+
+/// Gives each command still without a key its `wanted` one, unless another command has one that
+/// overlaps it.
+fn give(
+    commands: &mut [Contributed<Command>],
+    wanted: Vec<Option<Hotkey>>,
+    over: bool,
+    clash: &mut impl FnMut(Clash<'_>),
+) {
+    debug_assert_eq!(commands.len(), wanted.len());
+    for (at, wanted) in wanted.into_iter().enumerate() {
+        let Some(wanted) = wanted else { continue };
+        let Some(command) = commands.get(at).filter(|c| c.item.hotkey.is_none()) else {
+            continue;
+        };
+        if let Some(holder) = key_holder(commands, &wanted, &command.item.id) {
+            let held = holder.item.hotkey.as_ref();
+            clash(Clash {
+                module: &command.module,
+                command: &command.item.id,
+                wanted: &wanted,
+                over,
+                holder: (&holder.item.id, held.unwrap_or(&wanted)),
+            });
+        } else if let Some(command) = commands.get_mut(at) {
+            command.item.hotkey = Some(wanted);
+        }
+    }
+}
+
+/// The command other than `command` whose key overlaps `hotkey`, if any.
+pub(crate) fn key_holder<'a>(
+    commands: &'a [Contributed<Command>],
+    hotkey: &Hotkey,
+    command: &str,
+) -> Option<&'a Contributed<Command>> {
+    commands.iter().find(|c| {
+        c.item.id != command && c.item.hotkey.as_ref().is_some_and(|h| h.overlaps(hotkey))
+    })
+}
+
+/// The problem with a key the desk gives a command, or the command's own.
+pub(crate) fn desk_clash(clash: &Clash<'_>) -> Problem {
+    let (command, wanted, holder) = (clash.command, clash.wanted, clash.holder.0);
+    let problem = format!("`{wanted}` for `{command}` is already the key of `{holder}`");
+    let fix = format!("set another key for `{command}` in the desk's `hotkeys` for the module");
+    Problem::new(clash.module, problem, fix)
+}
+
+/// Reports each of the desk's keys for a command the module does not have.
+pub(crate) fn unknown_commands(modules: &[Loaded], problems: &mut Vec<Problem>) {
+    for loaded in modules {
+        let own = &loaded.module.contributes.commands;
+        let unknown = loaded.entry.hotkeys.keys();
+        for name in unknown.filter(|name| !own.iter().any(|c| c.id == **name)) {
+            let problem = format!("it has no command `{name}` for the desk's hotkey");
+            let fix = "use the id of one of its commands";
+            problems.push(Problem::new(&loaded.module.id, problem, fix));
+        }
+    }
+}

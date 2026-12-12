@@ -37,10 +37,10 @@
         },
         "choice": {
           "$ref": "../../platform-manifest.v1.json#/definitions/ModeChoice",
-          "description": "The mode the user picked, else the desk's."
+          "description": "The mode the user picked, else the team's, else the desk's."
         },
         "locked": {
-          "description": "Whether machine policy locks the mode, so the desk's applies and `set_theme_mode` is refused with `permission_denied`.",
+          "description": "Whether machine policy locks the mode, so the team's or the desk's applies and `set_theme_mode` is refused with `permission_denied`.",
           "type": "boolean"
         },
         "reducedMotion": {

@@ -269,6 +269,16 @@ pub struct ChannelUse {
     )]
     pub listens_for: ::std::vec::Vec<::std::string::String>,
 }
+///The team's defaults: a file (`team.v1.json`) of values for settings, keys for commands and tokens over the theme, each over the desk's own. Users may still give settings values of their own, unless machine policy locks them.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct DeskTeam {
+    ///Pins the file: its sha512 hash, as `sha512-<base64>`, as npm writes `dist.integrity`. The file is used only if it matches. A file from a place machine policy does not allow by itself, or any file when policy wants manifests signed, needs it.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub integrity: ::std::option::Option<::std::string::String>,
+    ///Where the file is: its path relative to this manifest, or an https URL. Machine policy must let the desk open it, as it must let the desk open its manifest.
+    pub source: ::std::string::String,
+}
 ///The desk's look: a theme package, the mode it shows unless the user picks another, and tokens over the theme's. With none, the desk has Qordia's default theme. A theme holds only data: tokens, images, fonts and sounds.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Default, Eq, PartialEq)]
 #[serde(deny_unknown_fields)]
@@ -685,6 +695,8 @@ pub struct PlatformManifest {
     pub schema: ::std::option::Option<::std::string::String>,
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub state: ::std::option::Option<State>,
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub team: ::std::option::Option<DeskTeam>,
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub theme: ::std::option::Option<DeskTheme>,
     ///Named sets of apps to open together.

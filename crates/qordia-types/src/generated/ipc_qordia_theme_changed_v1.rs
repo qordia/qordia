@@ -134,9 +134,9 @@ impl ::std::convert::TryFrom<::std::string::String> for ThemeMode {
 pub struct ThemeState {
     ///What module windows show behind their pages now: the theme's backdrop, or `none` while the system shows none. A module page paints its own background while it is `none`, and leaves it clear for the backdrop otherwise.
     pub backdrop: super::theme_v1::Backdrop,
-    ///The mode the user picked, else the desk's.
+    ///The mode the user picked, else the team's, else the desk's.
     pub choice: super::platform_manifest_v1::ModeChoice,
-    ///Whether machine policy locks the mode, so the desk's applies and `set_theme_mode` is refused with `permission_denied`.
+    ///Whether machine policy locks the mode, so the team's or the desk's applies and `set_theme_mode` is refused with `permission_denied`.
     pub locked: bool,
     pub mode: ThemeMode,
     ///Whether the system asks for less motion, which makes every time in `tokens` 0.

@@ -41,7 +41,7 @@ impl Limit {
     /// test checks that each has a cap.
     pub(super) const fn count(self) -> usize {
         match self {
-            Self::ThemeTokens => 4096,
+            Self::ThemeTokens | Self::TeamEntries => 4096,
             Self::QueueDepth | Self::DocumentsPerPlace | Self::ProxyBypassEntries => 1024,
             Self::PolicyEntries | Self::ModuleFiles | Self::AuditFiles | Self::LogFiles => 1000,
             Self::ListenersPerChannel

@@ -29,7 +29,7 @@ fn each_type_has_an_event_whose_record_reads_back() {
     let about = about().unwrap();
     let events = one_of_each(&about);
     let types: BTreeSet<AuditType> = events.iter().map(Event::kind).collect();
-    assert_eq!(types.len(), 22, "one event of each type");
+    assert_eq!(types.len(), 24, "one event of each type");
     for event in &events {
         let made = made(event);
         assert_eq!(made.type_, event.kind());
@@ -44,6 +44,20 @@ fn each_type_has_an_event_whose_record_reads_back() {
         let json = serde_json::to_string(&made).unwrap();
         assert_eq!(serde_json::from_str::<AuditRecord>(&json).unwrap(), made);
     }
+}
+
+#[test]
+fn a_teams_defaults_are_named_by_where_they_come_from_alone() {
+    let url = Url::parse("https://ann:secret@admin.acme.example/team.json?sig=abc#x").unwrap();
+    let made = made(&Event::TeamRejected {
+        url: &url,
+        why: refused("it does not match its integrity"),
+    });
+    let team = made.team.unwrap().url;
+    assert_eq!(
+        team.as_deref(),
+        Some("https://admin.acme.example/team.json")
+    );
 }
 
 #[test]

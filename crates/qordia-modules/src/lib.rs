@@ -9,10 +9,12 @@
 
 mod chain;
 mod contributions;
+mod desk;
 #[cfg(any(test, feature = "fakes"))]
 pub mod fakes;
 mod id;
 mod interception;
+mod keys;
 mod locks;
 mod module;
 mod registry;
@@ -23,6 +25,7 @@ pub use chain::{
     CHAIN_BUDGET, Chain, Expired, Outcome, STOP_TIMEOUT, STRIKES, Step, Stop, Strikes, Verdict,
 };
 pub use contributions::{Command, Contributions, DockItem, image_type};
+pub use desk::THEME_MODE;
 pub use id::{DESK_ID, ModuleId};
 pub use interception::{Interception, Question, TimedOut};
 pub use locks::{Lock, Locks, setting_id};

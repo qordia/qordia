@@ -21,6 +21,7 @@ mod model;
 mod modules;
 mod place;
 mod state;
+mod team;
 mod theme;
 
 use url::Url;
@@ -41,6 +42,7 @@ pub use model::{
 pub use modules::{FIRST_PARTY, INSPECTOR};
 pub use place::{hides_separator, inside, is_plain_name};
 pub use qordia_types::manifest_v1::{LocalMode, ModeChoice, Permission};
+pub use team::{DeskTeam, TeamDefaults, parse_team};
 pub use theme::DeskTheme;
 
 /// Parses and checks a manifest that was loaded from `location`, a `file:` URL or a network

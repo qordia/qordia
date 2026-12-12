@@ -202,6 +202,8 @@ pub fn one_of_each(about: &About) -> Vec<Event<'_>> {
             from: None,
             why: refused,
         },
+        Event::TeamLoaded { url },
+        Event::TeamRejected { url, why: refused },
         Event::SignedIn,
         Event::SignedOut,
         Event::SessionLocked,

@@ -181,6 +181,9 @@ pub struct AuditRecord {
     ///Where in a storage service.
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub storage: ::std::option::Option<AuditStorage>,
+    ///The team's defaults the desk's manifest names, which it is about.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub team: ::std::option::Option<AuditTeam>,
     ///The theme package the desk's manifest names, which it is about.
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub theme: ::std::option::Option<AuditModule>,
@@ -277,6 +280,14 @@ pub struct AuditStorage {
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub scope: ::std::option::Option<super::state_v1::DocumentScope>,
 }
+///The file of the team's defaults that a desk's manifest names.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Default, Eq, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct AuditTeam {
+    ///Where it was loaded from, after any redirect, or where the manifest says it is when it was refused, without its user, query or fragment.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub url: ::std::option::Option<::std::string::String>,
+}
 ///What happened. `bridge.*` come with the local bridge (M7), `update.*` with updates (M9 and E7), and `workspace.published` with team layouts that admins publish; until then nothing records them.
 #[derive(
     ::serde::Deserialize,
@@ -305,6 +316,10 @@ pub enum AuditType {
     ThemeLoaded,
     #[serde(rename = "theme.rejected")]
     ThemeRejected,
+    #[serde(rename = "team.loaded")]
+    TeamLoaded,
+    #[serde(rename = "team.rejected")]
+    TeamRejected,
     #[serde(rename = "auth.signIn")]
     AuthSignIn,
     #[serde(rename = "auth.signOut")]
@@ -346,6 +361,8 @@ impl ::std::fmt::Display for AuditType {
             Self::ModuleRejected => f.write_str("module.rejected"),
             Self::ThemeLoaded => f.write_str("theme.loaded"),
             Self::ThemeRejected => f.write_str("theme.rejected"),
+            Self::TeamLoaded => f.write_str("team.loaded"),
+            Self::TeamRejected => f.write_str("team.rejected"),
             Self::AuthSignIn => f.write_str("auth.signIn"),
             Self::AuthSignOut => f.write_str("auth.signOut"),
             Self::AuthSessionLocked => f.write_str("auth.sessionLocked"),
@@ -375,6 +392,8 @@ impl ::std::str::FromStr for AuditType {
             "module.rejected" => Ok(Self::ModuleRejected),
             "theme.loaded" => Ok(Self::ThemeLoaded),
             "theme.rejected" => Ok(Self::ThemeRejected),
+            "team.loaded" => Ok(Self::TeamLoaded),
+            "team.rejected" => Ok(Self::TeamRejected),
             "auth.signIn" => Ok(Self::AuthSignIn),
             "auth.signOut" => Ok(Self::AuthSignOut),
             "auth.sessionLocked" => Ok(Self::AuthSessionLocked),

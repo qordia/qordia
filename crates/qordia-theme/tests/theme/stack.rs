@@ -30,6 +30,28 @@ fn a_stack_shows_its_package_and_refuses_tokens_that_do_not_resolve() {
 
 #[test]
 #[cfg_attr(miri, ignore = "loads themes, slow under Miri; the test step runs it")]
+fn the_teams_tokens_go_over_the_desks_once_they_resolve() {
+    let accent = |red: f64| {
+        let value = json!({ "colorSpace": "srgb", "components": [red, 0, 0] });
+        tree(&json!({ "color": { "accent": { "$type": "color", "$value": value } } }))
+    };
+    let desk = ThemeStack::new(DEFAULT.clone(), None, Some(accent(0.5))).unwrap();
+    let team = desk.clone().with_team(accent(1.0)).unwrap();
+    let shown = |stack: &ThemeStack| {
+        let resolved = stack.resolve(Mode::Light, &SystemLook::default()).unwrap();
+        resolved.tokens()["color.accent"].clone()
+    };
+    assert_eq!(
+        (shown(&desk), shown(&team)),
+        ("#800000".to_owned(), "#ff0000".to_owned())
+    );
+    let broken = tree(&json!({ "color": { "accent": { "$value": "{color.nope}" } } }));
+    let error = desk.with_team(broken).unwrap_err();
+    has(&lines(error.issues()), "`{color.nope}` names nothing");
+}
+
+#[test]
+#[cfg_attr(miri, ignore = "loads themes, slow under Miri; the test step runs it")]
 fn a_stack_reads_its_packages_assets_up_to_the_limit() {
     let mut files = MemoryTheme::default();
     files.insert("assets/tray.png", b"png".to_vec());

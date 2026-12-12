@@ -3,6 +3,7 @@
 
 mod modules;
 mod support;
+mod team;
 mod theme;
 
 use qordia_core::{AppId, Limit};

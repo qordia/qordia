@@ -31,6 +31,7 @@ mod splashing;
 mod state;
 mod support;
 mod sync;
+mod teams;
 mod themes;
 mod theming;
 mod traces;

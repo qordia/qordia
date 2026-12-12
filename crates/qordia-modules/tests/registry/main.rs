@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 use url::Url;
 
 mod interceptors;
+mod team;
 
 fn runtime() -> Version {
     Version::new(0, 4, 1)
@@ -26,6 +27,15 @@ fn listed(id: &str, extra: &Value) -> Listed {
     fields.extend(extra.as_object().unwrap().clone());
     let at = Url::parse(&format!("file:///C:/desk/modules/{id}/qordia-module.json")).unwrap();
     fakes::listed(parse(manifest.to_string().as_bytes(), &at).unwrap())
+}
+
+/// `acme.toasts`, which declares the settings `seconds` and `position`.
+fn toasts() -> Listed {
+    let declares = json!({"contributes": {"settings": {
+        "seconds": {"type": "integer", "default": 5, "minimum": 1},
+        "position": {"type": "string", "default": "top", "enum": ["top", "left"]}
+    }}});
+    listed("acme.toasts", &declares)
 }
 
 fn build(listed: Vec<Listed>) -> (Registry, Vec<String>) {
@@ -256,11 +266,7 @@ fn dock_items_go_by_order_then_desk_order_and_need_a_command() {
 
 #[test]
 fn settings_come_from_the_user_then_the_desk_then_the_default() {
-    let declares = json!({"contributes": {"settings": {
-        "seconds": {"type": "integer", "default": 5, "minimum": 1},
-        "position": {"type": "string", "default": "top", "enum": ["top", "left"]}
-    }}});
-    let mut module = listed("acme.toasts", &declares);
+    let mut module = toasts();
     module.entry.settings = serde_json::Map::from_iter([
         ("seconds".to_owned(), json!(8)),
         ("position".to_owned(), json!("bottom")),

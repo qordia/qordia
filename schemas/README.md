@@ -34,4 +34,5 @@ manifest, storage, HTTP).
 | `state.v1.json` | `StateDocument`: a saved document, and what the state service answers | M5 |
 | `state-api.yaml` | Nothing: the OpenAPI description of the state service's protocol | M5 |
 | `policy.v1.json` | `Policy`: the machine policy IT sets. Codegen also writes every file in `policy/` from it: ADMX and ADML, a macOS configuration profile and a sample `policy.json`. Each setting has an `x-display-name`, what Group Policy shows, and a list is a `$ref` to `Strings`, so that its type tells not set from empty | E2 |
+| `team.v1.json` | `TeamDefaults`: a team's values for settings, keys for commands and tokens over the theme, in a file a desk's manifest names | E5 |
 | `ipc/fdc3/` (copied from FINOS) | `qordia_types::fdc3`: the FDC3 Desktop Agent Communication Protocol messages (Rust only; TypeScript uses `@finos/fdc3-schema`) | M2 |

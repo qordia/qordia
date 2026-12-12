@@ -113,6 +113,13 @@ pub(crate) fn manifest_at(at: &Path, desk: &Value) -> Manifest {
     qordia_manifest::parse(desk.to_string().as_bytes(), &location).unwrap()
 }
 
+/// The manifest of a desk in `root/desk` with no apps or modules, whose `field` is `value`.
+pub(crate) fn desk_in(root: &Path, field: &str, value: &Value) -> Manifest {
+    let mut desk = listing(&json!([]));
+    desk[field] = value.clone();
+    manifest_at(&root.join("desk/qordia.json"), &desk)
+}
+
 /// What a desk in `root/desk` that lists `modules` loads, as [`load_listed`] does, with its
 /// runtime's own modules in `root/runtime`.
 pub(crate) fn load_desk(

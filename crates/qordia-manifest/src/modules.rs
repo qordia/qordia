@@ -101,7 +101,7 @@ fn module(
 }
 
 /// The desk's keys for the module's commands, by command id.
-fn hotkeys(
+pub(crate) fn hotkeys(
     raw: &BTreeMap<String, String>,
     path: &str,
     issues: &mut Issues,
@@ -167,10 +167,7 @@ fn pinned(
     at: impl Fn(&str) -> String,
     base: &Base,
 ) -> Result<ModuleSource, Issue> {
-    let Some(integrity) = Integrity::parse(integrity) else {
-        let problem = "it is not a sha512 hash in base64, such as npm writes";
-        return Err(Issue::new(at("integrity"), problem, PIN_FIX));
-    };
+    let integrity = parse_integrity(integrity, at("integrity"), PIN_FIX)?;
     let path = at("source");
     if is_path_or_url(raw) {
         let tarball = base.resolve(raw, &path)?;
@@ -180,6 +177,14 @@ fn pinned(
     }
     let problem = format!("`{raw}` is not the path or URL of a file, its .tgz");
     Err(Issue::new(path, problem, PIN_FIX))
+}
+
+/// The integrity `raw` at `path`, or the problem with it and the `fix`.
+pub(crate) fn parse_integrity(raw: &str, path: String, fix: &str) -> Result<Integrity, Issue> {
+    Integrity::parse(raw).ok_or_else(|| {
+        let problem = "it is not a sha512 hash in base64, such as npm writes";
+        Issue::new(path, problem, fix)
+    })
 }
 
 fn is_path_or_url(raw: &str) -> bool {

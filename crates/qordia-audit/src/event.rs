@@ -107,6 +107,18 @@ pub enum Event<'a> {
         /// Why.
         why: Failure<'a>,
     },
+    /// The team's defaults the desk's manifest names were loaded.
+    TeamLoaded {
+        /// Where from.
+        url: &'a Url,
+    },
+    /// The team's defaults were refused, so the desk does without them.
+    TeamRejected {
+        /// Where the desk's manifest says they are.
+        url: &'a Url,
+        /// Why.
+        why: Failure<'a>,
+    },
     /// The user signed in: who is the desk's [`Context`](crate::Context).
     SignedIn,
     /// The user signed out.
@@ -186,6 +198,8 @@ impl Event<'_> {
             Self::ModuleRejected { .. } => AuditType::ModuleRejected,
             Self::ThemeLoaded { .. } => AuditType::ThemeLoaded,
             Self::ThemeRejected { .. } => AuditType::ThemeRejected,
+            Self::TeamLoaded { .. } => AuditType::TeamLoaded,
+            Self::TeamRejected { .. } => AuditType::TeamRejected,
             Self::SignedIn => AuditType::AuthSignIn,
             Self::SignedOut => AuditType::AuthSignOut,
             Self::SessionLocked => AuditType::AuthSessionLocked,
@@ -224,6 +238,10 @@ impl Event<'_> {
                 why: Failure { code, reason },
                 ..
             }
+            | Self::TeamRejected {
+                why: Failure { code, reason },
+                ..
+            }
             | Self::BridgeRejected {
                 why: Failure { code, reason },
                 ..
@@ -240,6 +258,7 @@ impl Event<'_> {
             | Self::ManifestLoaded { .. }
             | Self::ModuleLoaded { .. }
             | Self::ThemeLoaded { .. }
+            | Self::TeamLoaded { .. }
             | Self::SignedIn
             | Self::SignedOut
             | Self::SessionLocked
@@ -276,6 +295,7 @@ impl Event<'_> {
                 ..
             } => (listed(from), ""),
             Self::WorkspacePublished { name } => (name, ""),
+            Self::TeamLoaded { url } | Self::TeamRejected { url, .. } => (url.as_str(), ""),
             Self::StorageWritten(place)
             | Self::StorageDeleted(place)
             | Self::StorageRefused {

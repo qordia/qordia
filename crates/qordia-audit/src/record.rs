@@ -6,7 +6,7 @@ use qordia_core::{AppId, InstanceId, Limit, Timestamp, redact};
 use qordia_manifest::ModuleSource;
 use qordia_types::audit_event_v1::{
     AuditApp, AuditDesk, AuditMachine, AuditManifest, AuditModule, AuditOutcome, AuditPermission,
-    AuditRecord, AuditService, AuditStorage, AuditUpdate, AuditUser, AuditWorkspace,
+    AuditRecord, AuditService, AuditStorage, AuditTeam, AuditUpdate, AuditUser, AuditWorkspace,
 };
 use url::Url;
 
@@ -63,6 +63,7 @@ pub fn record(
         app: None,
         module: None,
         theme: None,
+        team: None,
         manifest: None,
         permission: None,
         policy: None,
@@ -114,6 +115,11 @@ fn fill(record: &mut AuditRecord, event: &Event<'_>) {
         // With no package, it is about the manifest's own tokens, which the reason names.
         Event::ThemeRejected { id, from, .. } => {
             record.theme = from.map(|from| module(id, None, Some(from)));
+        }
+        Event::TeamLoaded { url } | Event::TeamRejected { url, .. } => {
+            record.team = Some(AuditTeam {
+                url: Some(bare(url)),
+            });
         }
         Event::PermissionDenied {
             caller,

@@ -75,6 +75,7 @@ export interface PlatformManifest {
   auth?: Auth;
   state?: State;
   theme?: DeskTheme;
+  team?: DeskTeam;
 }
 /**
  * The desk's identity and branding.
@@ -595,4 +596,20 @@ export interface DeskTheme {
   overrides?: {
     [k: string]: unknown;
   };
+}
+/**
+ * The team's defaults: a file (`team.v1.json`) of values for settings, keys for commands and tokens over the theme, each over the desk's own. Users may still give settings values of their own, unless machine policy locks them.
+ *
+ * This interface was referenced by `PlatformManifest`'s JSON-Schema
+ * via the `definition` "DeskTeam".
+ */
+export interface DeskTeam {
+  /**
+   * Where the file is: its path relative to this manifest, or an https URL. Machine policy must let the desk open it, as it must let the desk open its manifest.
+   */
+  source: string;
+  /**
+   * Pins the file: its sha512 hash, as `sha512-<base64>`, as npm writes `dist.integrity`. The file is used only if it matches. A file from a place machine policy does not allow by itself, or any file when policy wants manifests signed, needs it.
+   */
+  integrity?: string;
 }

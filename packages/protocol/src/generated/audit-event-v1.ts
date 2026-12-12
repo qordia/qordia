@@ -16,6 +16,8 @@ export type AuditType =
   | 'module.rejected'
   | 'theme.loaded'
   | 'theme.rejected'
+  | 'team.loaded'
+  | 'team.rejected'
   | 'auth.signIn'
   | 'auth.signOut'
   | 'auth.sessionLocked'
@@ -114,6 +116,10 @@ export interface AuditRecord {
    * The theme package the desk's manifest names, which it is about.
    */
   theme?: AuditModule;
+  /**
+   * The team's defaults the desk's manifest names, which it is about.
+   */
+  team?: AuditTeam;
   /**
    * The desk manifest it is about.
    */
@@ -242,6 +248,18 @@ export interface AuditModule {
    * Where the desk lists it: an npm package name, a folder, or a URL whose user, query values and fragment are redacted.
    */
   from?: string;
+}
+/**
+ * The file of the team's defaults that a desk's manifest names.
+ *
+ * This interface was referenced by `AuditRecord`'s JSON-Schema
+ * via the `definition` "AuditTeam".
+ */
+export interface AuditTeam {
+  /**
+   * Where it was loaded from, after any redirect, or where the manifest says it is when it was refused, without its user, query or fragment.
+   */
+  url?: string;
 }
 /**
  * The desk's manifest.

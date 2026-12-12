@@ -12,7 +12,6 @@ use crate::id::{DESK_ID, ModuleId};
 use crate::module::Module;
 use crate::registry::{Contributed, Listed, Loaded, Problem};
 use crate::settings::check_value;
-use qordia_manifest::Hotkey;
 
 pub(crate) fn accept(
     listed: Vec<Listed>,
@@ -118,73 +117,6 @@ fn desk_settings(module: &Module, entry: &ModuleEntry, problems: &mut Vec<Proble
             problems.push(Problem::new(&module.id, problem, fix));
         }
     }
-}
-
-/// Every command with the key that runs it: the desk's for it, else its own. A key an earlier
-/// command has is left off.
-pub(crate) fn commands(
-    modules: &[Loaded],
-    problems: &mut Vec<Problem>,
-) -> Vec<Contributed<Command>> {
-    let mut commands: Vec<Contributed<Command>> = Vec::new();
-    for loaded in modules {
-        let (id, own) = (&loaded.module.id, &loaded.module.contributes.commands);
-        let hotkeys = &loaded.entry.hotkeys;
-        for name in hotkeys
-            .keys()
-            .filter(|name| !own.iter().any(|c| c.id == **name))
-        {
-            let problem = format!("it has no command `{name}` for the desk's hotkey");
-            problems.push(Problem::new(
-                id,
-                problem,
-                "use the id of one of its commands",
-            ));
-        }
-        for command in own {
-            // The desk's key for the command, else its own.
-            let hotkey = hotkeys
-                .get(&command.id)
-                .or(command.hotkey.as_ref())
-                .cloned();
-            let hotkey = hotkey.filter(|h| free(h, command, &commands, id, problems));
-            let item = Command {
-                hotkey,
-                ..command.clone()
-            };
-            commands.push(Contributed {
-                module: id.clone(),
-                item,
-            });
-        }
-    }
-    commands
-}
-
-/// Whether no earlier command has `hotkey`; reports the clash when one has.
-fn free(
-    hotkey: &Hotkey,
-    command: &Command,
-    earlier: &[Contributed<Command>],
-    module: &ModuleId,
-    problems: &mut Vec<Problem>,
-) -> bool {
-    let taken = earlier
-        .iter()
-        .find(|c| c.item.hotkey.as_ref().is_some_and(|h| h.overlaps(hotkey)));
-    let Some(taken) = taken else {
-        return true;
-    };
-    let problem = format!(
-        "`{hotkey}` for `{}` is already the key of `{}`",
-        command.id, taken.item.id
-    );
-    let fix = format!(
-        "set another key for `{}` in the desk's `hotkeys` for the module",
-        command.id
-    );
-    problems.push(Problem::new(module, problem, fix));
-    false
 }
 
 pub(crate) fn dock_items(

@@ -127,6 +127,20 @@ pub enum LoadError {
         /// Why.
         reason: String,
     },
+    /// The team's defaults were read but are not valid.
+    #[error("invalid team defaults {location}\n{source}")]
+    Team {
+        /// Where they came from.
+        location: Url,
+        /// Every problem found.
+        source: ManifestError,
+    },
+    /// The team's defaults do not match the integrity that pins them.
+    #[error("{location} are not the team defaults the desk pins: they do not match its integrity")]
+    TeamTampered {
+        /// Where they came from.
+        location: Url,
+    },
     /// The desk's theme was read but is not valid, or not for this runtime.
     #[error("invalid theme {location}\n{source}")]
     Theme {
@@ -165,6 +179,8 @@ impl Classify for LoadError {
             Self::Invalid { .. }
             | Self::Tampered { .. }
             | Self::Unpack { .. }
+            | Self::Team { .. }
+            | Self::TeamTampered { .. }
             | Self::Theme { .. } => ErrorCode::InvalidInput,
             Self::Refused(error) | Self::PackageRefused { source: error, .. } => error.code(),
         }

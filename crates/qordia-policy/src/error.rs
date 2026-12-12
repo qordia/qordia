@@ -4,6 +4,8 @@ use core::fmt;
 
 use qordia_core::{Classify, ErrorCode};
 
+use crate::settings::Settings;
+
 /// A level that sets policy, highest first.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Level {
@@ -70,6 +72,33 @@ impl Classify for PolicyError {
             Self::Refused(_) => ErrorCode::PermissionDenied,
         }
     }
+}
+
+/// The refusal by the level `settings` of `subject`, from a place it does not allow by itself,
+/// and `why` it may not come from there anyway, with the `fix` besides asking IT.
+pub(crate) fn place_refusal(
+    settings: &Settings,
+    subject: &str,
+    why: &str,
+    fix: &str,
+) -> PolicyError {
+    let level = settings.level;
+    if settings.require_signed {
+        let problem = format!("it opens only signed desks, and {subject}: {why}");
+        return refuse(level, "RequireSignedManifest", problem, fix);
+    }
+    let problem = format!("it does not allow {subject}, and {why}");
+    let fix = format!("ask IT to allow it, or {fix}");
+    refuse(level, "AllowedManifestUrls", problem, &fix)
+}
+
+pub(crate) fn refuse(level: Level, key: &'static str, problem: String, fix: &str) -> PolicyError {
+    PolicyError::Refused(Refusal {
+        level,
+        key,
+        problem,
+        fix: fix.to_owned(),
+    })
 }
 
 #[cfg(test)]

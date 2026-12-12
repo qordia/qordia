@@ -8,7 +8,7 @@ use std::sync::Arc;
 use qordia_audit::fakes::{RecordedAudit, recorded};
 use qordia_auth::fakes::MemorySecrets;
 use qordia_core::ErrorCode;
-use qordia_manifest::{Integrity, Manifest};
+use qordia_manifest::Integrity;
 use qordia_policy::Policies;
 use qordia_runtime::{ModuleFolders, Oversight, forget_unpinned, load_theme};
 use qordia_theme::fakes::default_with;
@@ -17,7 +17,7 @@ use qordia_types::audit_event_v1::AuditType;
 use serde_json::{Value, json};
 
 use crate::auditing::clock;
-use crate::loading::{VERSION, listing, machine_policy, manifest_at, unmanaged};
+use crate::loading::{VERSION, desk_in, machine_policy, unmanaged};
 use crate::pinning::{cache, kept, packed, served_from};
 use crate::support::{CannedFetch, no_fetch, now};
 
@@ -47,14 +47,7 @@ fn write_theme(folder: &Path, id: &str, extra: &[(&str, &str)]) {
     }
 }
 
-/// The manifest of a desk in `root/desk` with no apps or modules, which gives `theme`.
-fn desk_in(root: &Path, theme: &Value) -> Manifest {
-    let mut desk = listing(&json!([]));
-    desk["theme"] = theme.clone();
-    manifest_at(&root.join("desk/qordia.json"), &desk)
-}
-
-/// What the desk of [`desk_in`] loads through `fetch` under `policies`, and what its auditor
+/// What the desk in `root/desk` that gives `theme` loads through `fetch` under `policies`, and what its auditor
 /// recorded.
 fn load(
     root: &Path,
@@ -62,7 +55,7 @@ fn load(
     fetch: &CannedFetch,
     policies: &Policies,
 ) -> (Result<Option<ThemeStack>, String>, Arc<RecordedAudit>) {
-    let manifest = desk_in(root, theme);
+    let manifest = desk_in(root, "theme", theme);
     let (audit, sink) = recorded(clock());
     let oversight = Oversight {
         policies,
@@ -170,7 +163,7 @@ fn policy_judges_where_a_theme_comes_from_as_a_modules() {
 
     // The desk keeps the theme it pins, as it keeps its modules'.
     let (unpacked, copy) = kept(root.path(), &tgz);
-    forget_unpinned(&desk_in(root.path(), &theme), &cache(root.path()))();
+    forget_unpinned(&desk_in(root.path(), "theme", &theme), &cache(root.path()))();
     assert!(unpacked.is_dir() && copy.is_file());
 
     let changed = packed(&files[1..]);

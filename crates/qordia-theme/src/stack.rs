@@ -28,6 +28,7 @@ pub struct ThemeStack {
     default: ThemePackage,
     package: Option<ThemePackage>,
     desk: Option<TokenTree>,
+    team: Option<TokenTree>,
     files: Option<ThemeFiles>,
 }
 
@@ -48,8 +49,27 @@ impl ThemeStack {
             default,
             package,
             desk,
+            team: None,
             files: None,
         };
+        stack.checked()
+    }
+
+    /// The stack with the team's tokens over the desk's, once it resolves as [`Self::new`] checks.
+    ///
+    /// # Errors
+    ///
+    /// [`ThemeError`] with the problems of the first mode that does not resolve.
+    pub fn with_team(self, team: TokenTree) -> Result<Self, ThemeError> {
+        Self {
+            team: Some(team),
+            ..self
+        }
+        .checked()
+    }
+
+    /// The stack, once it resolves in every mode, with and without an accent of the system's.
+    fn checked(self) -> Result<Self, ThemeError> {
         // Dark too, which a theme without high-contrast tokens shows under high contrast.
         let accented = SystemLook {
             dark: true,
@@ -58,10 +78,10 @@ impl ThemeStack {
         };
         for look in [SystemLook::default(), accented] {
             for mode in Mode::ALL {
-                resolve(&stack.layers(), mode, &look)?;
+                resolve(&self.layers(), mode, &look)?;
             }
         }
-        Ok(stack)
+        Ok(self)
     }
 
     /// The built-in default theme alone, unchecked, as a test checks it resolves in every mode.
@@ -71,6 +91,7 @@ impl ThemeStack {
             default,
             package: None,
             desk: None,
+            team: None,
             files: None,
         }
     }
@@ -94,6 +115,7 @@ impl ThemeStack {
         Layers {
             package: self.package.as_ref(),
             desk: self.desk.as_ref(),
+            team: self.team.as_ref(),
             ..Layers::new(&self.default)
         }
     }

@@ -268,12 +268,13 @@ and `_`:
 ```
 
 The desk may set its own value in its entry for the module (see
-[the manifest](manifest.md#modules)), and each user may set theirs:
+[the manifest](manifest.md#modules)), its [team's defaults](manifest.md#team-defaults) a value over
+that, and each user theirs:
 
 ```ts
-const seconds = await settings.get<number>('seconds'); // The user's, the desk's or the default.
+const seconds = await settings.get<number>('seconds'); // The user's, the team's, the desk's or the default.
 await settings.set('seconds', 12); // Rejects with `invalid_input` for a value it does not allow.
-await settings.set('seconds', null); // The desk's value again.
+await settings.set('seconds', null); // The team's or the desk's value again.
 await settings.onChange('seconds', (value) => restart(value));
 ```
 
@@ -287,7 +288,7 @@ sets only its own settings, and only while someone may use the desk.
 
 IT may lock a setting by its id, the module's id, a `.` and its name, such as
 `acme.toasts.seconds` (see [locked settings](policy.md#locked-settings)). Then `get` has the
-desk's value or the default, and `set` rejects with `permission_denied`, its `details.lockedBy`
+team's value, the desk's or the default, and `set` rejects with `permission_denied`, its `details.lockedBy`
 `policy`.
 
 ## Intercepting broadcasts

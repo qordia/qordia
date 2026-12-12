@@ -27,11 +27,11 @@ export interface ThemeChanged {
 export interface ThemeState {
   mode: ThemeMode;
   /**
-   * The mode the user picked, else the desk's.
+   * The mode the user picked, else the team's, else the desk's.
    */
   choice: ModeChoice;
   /**
-   * Whether machine policy locks the mode, so the desk's applies and `set_theme_mode` is refused with `permission_denied`.
+   * Whether machine policy locks the mode, so the team's or the desk's applies and `set_theme_mode` is refused with `permission_denied`.
    */
   locked: boolean;
   /**

@@ -3,7 +3,7 @@
 
 use qordia_core::{AppId, AppKey, CoreError, lock};
 use qordia_manifest::ModeChoice;
-use qordia_modules::{DESK_ID, setting_id};
+use qordia_modules::{DESK_ID, THEME_MODE, setting_id};
 use qordia_theme::{Backdrop, Mode, Resolved, SystemLook, ThemeFile, ThemeStack};
 use qordia_types::module_manifest_v1::SettingScope;
 use qordia_types::theme_changed_v1::{
@@ -19,9 +19,6 @@ use super::Runtime;
 use super::calls::read;
 use crate::error::RuntimeError;
 use crate::events::Event;
-
-/// The user's mode, among them.
-const THEME_MODE: &str = "themeMode";
 
 /// What the desk last saw of the system, and last told pages.
 #[derive(Default)]
@@ -227,14 +224,18 @@ impl Runtime {
         self.modules.is_locked(&setting_id(DESK_ID, THEME_MODE))
     }
 
-    /// The signed-in user's mode, else the desk's, which alone counts when policy locks it.
+    /// The signed-in user's mode, unless policy locks it, else the team's, else the desk's.
     fn mode_choice(&self) -> ModeChoice {
-        let user = self.user().ok().filter(|_| !self.mode_locked());
+        let user = self.user().ok();
         let kept = user.and_then(|user| self.documents.setting(&self.mode_key(user).ok()?).ok());
-        let chosen = kept
-            .flatten()
-            .and_then(|value| serde_json::from_value(value).ok());
-        chosen.unwrap_or(self.manifest.theme().mode)
+        let desk = self.manifest.theme().mode;
+        let value = self.modules.own_setting(
+            THEME_MODE,
+            kept.flatten().as_ref(),
+            &Value::from(desk.to_string()),
+        );
+        let chosen = value.and_then(|value| serde_json::from_value(value).ok());
+        chosen.unwrap_or(desk)
     }
 
     /// Where `user`'s mode is kept.

@@ -13,11 +13,15 @@ use url::Url;
 
 use crate::chain::Stop;
 use crate::contributions::{Command, DockItem};
-use crate::id::ModuleId;
+use crate::desk::own_declaration;
+use crate::id::{DESK_ID, ModuleId};
+use crate::keys::{self, Clash};
 use crate::locks::{Locks, setting_id};
 use crate::module::Module;
 use crate::resolve;
 use crate::settings::check_value;
+
+mod team;
 
 /// A module the desk lists, with its manifest loaded.
 #[derive(Clone, Debug)]
@@ -116,6 +120,8 @@ pub struct Registry {
     icons: BTreeMap<String, Url>,
     broadcast: Vec<Stop>,
     locks: Locks,
+    /// The team's values for settings, each one the setting allows, by id.
+    team: BTreeMap<String, Value>,
 }
 
 impl Registry {
@@ -129,7 +135,9 @@ impl Registry {
         debug_assert!(listed.len() <= Limit::Modules.max());
         let mut problems = Vec::new();
         let modules = resolve::accept(listed, apps, runtime, &mut problems);
-        let commands = resolve::commands(&modules, &mut problems);
+        keys::unknown_commands(&modules, &mut problems);
+        let clash = &mut |clash: Clash<'_>| problems.push(keys::desk_clash(&clash));
+        let commands = keys::commands(&modules, &BTreeMap::new(), clash);
         let dock_items = resolve::dock_items(&modules, &commands, &mut problems);
         let point = InterceptionPoint::Fdc3Broadcast;
         let broadcast = resolve::interceptors(&modules, point, &mut problems);
@@ -143,6 +151,7 @@ impl Registry {
             icons: BTreeMap::new(),
             broadcast,
             locks: Locks::default(),
+            team: BTreeMap::new(),
         };
         (registry, problems)
     }
@@ -255,19 +264,40 @@ impl Registry {
     }
 
     /// The value of a module's setting: the user's value when it is one the setting allows and
-    /// policy does not lock the setting, else the desk's when it is allowed, else the default.
-    /// `None` when the module declares no such setting.
+    /// policy does not lock the setting, else the team's, else the desk's when it is allowed,
+    /// else the default. `None` when the module declares no such setting.
     #[must_use]
     pub fn setting(&self, module: &ModuleId, name: &str, user: Option<&Value>) -> Option<Value> {
         let (loaded, setting) = self.declared(module, name)?;
+        let desk = loaded.entry.settings.get(name);
+        Some(self.layered(module.as_str(), name, setting, user, desk))
+    }
+
+    /// The value of the runtime's own setting `name`, such as [`THEME_MODE`](crate::THEME_MODE),
+    /// as [`Self::setting`] finds a module's, with `desk` the value the desk's manifest gives it.
+    #[must_use]
+    pub fn own_setting(&self, name: &str, user: Option<&Value>, desk: &Value) -> Option<Value> {
+        let setting = own_declaration(name)?;
+        Some(self.layered(DESK_ID, name, setting, user, Some(desk)))
+    }
+
+    fn layered(
+        &self,
+        module: &str,
+        name: &str,
+        setting: &Setting,
+        user: Option<&Value>,
+        desk: Option<&Value>,
+    ) -> Value {
+        let id = setting_id(module, name);
         let allowed = |value: &&Value| check_value(setting, value).is_ok();
-        let desk = || loaded.entry.settings.get(name).filter(allowed);
         let value = user
-            .filter(|_| !self.is_locked(&setting_id(module.as_str(), name)))
+            .filter(|_| !self.is_locked(&id))
             .filter(allowed)
-            .or_else(desk)
+            .or_else(|| self.team.get(&id))
+            .or_else(|| desk.filter(allowed))
             .unwrap_or(&setting.default);
-        Some(value.clone())
+        value.clone()
     }
 
     /// Checks a value a user gives a module's setting.

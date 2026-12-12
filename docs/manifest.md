@@ -55,6 +55,7 @@ runs does not change it.
 | `state` | no | How layouts and app state are kept ([below](#layouts-and-state)). |
 | `modules` | no | Modules that extend the desk ([below](#modules)). Without it, the desk gets Qordia's own. |
 | `theme` | no | The desk's look ([below](#theme)). Without it, the desk has Qordia's default theme. |
+| `team` | no | The team's defaults for settings, keys and the theme's tokens ([below](#team-defaults)). |
 
 ### Apps
 
@@ -209,6 +210,44 @@ one profile, which keeps one scheme for them all. With `mode` `system`, that is 
 A theme that holds code, does not resolve in every mode, or needs another version of the runtime
 is left out: the desk shows the default theme, the user gets a notification, and the log and the
 [audit records](telemetry.md) say why. A contrast below WCAG 2.2 AA is only logged.
+
+### Team defaults
+
+A desk may name a file of its team's defaults: values for settings, keys for commands and tokens
+over the theme, each over the desk's own. Users may still give settings values of their own,
+unless [machine policy](policy.md#locked-settings) locks them; a locked setting has the team's
+value.
+
+```json
+"team": { "source": "https://admin.acme.example/trading/team.json", "integrity": "sha512-…" }
+```
+
+- `source`: the path of the file relative to the manifest, or an https URL.
+- `integrity`: pins the file, as `sha512-` and its SHA-512 hash in base64. The file is used only if
+  it matches.
+
+The file (`schemas/team.v1.json`) holds settings by id, the module's id, a `.` and the setting's
+name, with the runtime's own under `qordia.desk`; keys by command; and tokens in the W3C design
+tokens format 2025.10, over the manifest's `theme.overrides`:
+
+```json
+{
+  "settings": { "qordia.dock.position": "top", "qordia.desk.themeMode": "dark" },
+  "hotkeys": { "qordia.launcher.show": "Ctrl+Alt+Space" },
+  "theme": { "color": { "accent": { "$value": { "colorSpace": "srgb", "components": [0.6, 0, 0] } } } }
+}
+```
+
+The desk loads it as it starts, with its modules and theme. Machine policy must allow the place it
+comes from, as for a manifest (`AllowedManifestUrls`), unless the manifest pins it with
+`integrity`: a desk that opens only signed manifests uses only a pinned file. A file that cannot
+be loaded, is not valid or does not match is left out: the user gets a notification, the log
+says why, and so do the [audit records](telemetry.md) (`team.loaded`, `team.rejected`).
+
+The team's keys go before the desk's and the commands' own: a command the team gives no key loses
+one the team gives another. Within the file, a value no setting allows, a key for no command, a key
+another of its commands has, and tokens that do not resolve are left out and the rest applies; the
+user gets a notification and the log says why.
 
 ### Sign-in
 
