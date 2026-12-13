@@ -4406,8 +4406,10 @@ name = "qordia-adapter-tauri"
 version = "0.0.0"
 dependencies = [
  "getrandom 0.4.3",
+ "image",
  "notify-rust",
  "objc2-core-graphics",
+ "percent-encoding",
  "qordia-auth",
  "qordia-core",
  "qordia-fdc3",
@@ -4415,20 +4417,39 @@ dependencies = [
  "qordia-modules",
  "qordia-permissions",
  "qordia-runtime",
+ "qordia-strings",
  "qordia-sys-windows",
+ "qordia-theme",
  "qordia-types",
  "qordia-windows",
  "rfd",
  "serde",
  "serde_json",
+ "sys-locale",
  "tauri",
  "tauri-plugin",
  "tauri-plugin-global-shortcut",
+ "tauri-winrt-notification",
  "tempfile",
  "thiserror 2.0.21",
  "tracing",
  "url",
+ "windows",
+ "windows-version",
  "winsafe",
+]
+
+[[package]]
+name = "qordia-adapter-theme-wasm"
+version = "0.0.0"
+dependencies = [
+ "qordia-manifest",
+ "qordia-modules",
+ "qordia-strings",
+ "qordia-theme",
+ "serde",
+ "serde_json",
+ "wasm-bindgen",
 ]
 
 [[package]]
@@ -4443,6 +4464,8 @@ dependencies = [
  "qordia-modules",
  "qordia-permissions",
  "qordia-runtime",
+ "qordia-strings",
+ "qordia-theme",
  "qordia-types",
  "qordia-windows",
  "qordia-workspace",
@@ -4534,6 +4557,7 @@ dependencies = [
 name = "qordia-modules"
 version = "0.0.0"
 dependencies = [
+ "flate2",
  "proptest",
  "qordia-core",
  "qordia-manifest",
@@ -4542,6 +4566,7 @@ dependencies = [
  "qordia-windows",
  "semver",
  "serde_json",
+ "tar",
  "url",
 ]
 
@@ -4586,7 +4611,6 @@ name = "qordia-runtime"
 version = "0.0.0"
 dependencies = [
  "base64 0.23.1",
- "flate2",
  "futures-util",
  "proptest",
  "qordia-audit",
@@ -4598,13 +4622,14 @@ dependencies = [
  "qordia-permissions",
  "qordia-policy",
  "qordia-runtime",
+ "qordia-strings",
+ "qordia-theme",
  "qordia-types",
  "qordia-windows",
  "qordia-workspace",
  "semver",
  "serde",
  "serde_json",
- "tar",
  "tempfile",
  "thiserror 2.0.21",
  "tracing",
@@ -4630,6 +4655,8 @@ dependencies = [
  "qordia-modules",
  "qordia-policy",
  "qordia-runtime",
+ "qordia-strings",
+ "qordia-theme",
  "qordia-windows",
  "qordia-workspace",
  "semver",
@@ -4669,12 +4696,36 @@ dependencies = [
 ]
 
 [[package]]
+name = "qordia-strings"
+version = "0.0.0"
+dependencies = [
+ "proptest",
+ "qordia-core",
+ "qordia-manifest",
+ "qordia-theme",
+ "qordia-types",
+]
+
+[[package]]
 name = "qordia-sys-windows"
 version = "0.0.0"
 dependencies = [
  "webview2-com",
  "windows-core",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "qordia-theme"
+version = "0.0.0"
+dependencies = [
+ "proptest",
+ "qordia-core",
+ "qordia-manifest",
+ "qordia-types",
+ "semver",
+ "serde_json",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -5989,6 +6040,15 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.10",
+]
+
+[[package]]
+name = "sys-locale"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8eab9a99a024a169fe8a903cf9d4a3b3601109bcc13bd9e3c6fff259138626c4"
+dependencies = [
+ "libc",
 ]
 
 [[package]]

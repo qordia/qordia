@@ -8,7 +8,9 @@ use qordia_types::ErrorCode;
 use qordia_windows::fakes::Request;
 use serde_json::{Value, json};
 
-use crate::support::{app, desk, desk_with_sign_in, respond, sign_in, sign_in_page, signed_in};
+use crate::support::{
+    app, desk, desk_with_sign_in, respond, session_entry, sign_in, sign_in_page, signed_in,
+};
 
 #[test]
 fn apps_open_once_the_user_has_signed_in() {
@@ -168,10 +170,7 @@ fn a_window_that_opens_after_its_session_closes() {
 #[test]
 fn a_session_the_secret_store_does_not_forget_goes_later() {
     let desk = signed_in();
-    let entry = format!(
-        "{} https://login.acme.example desk",
-        desk.runtime.manifest().desk_id()
-    );
+    let entry = session_entry(&desk);
     desk.secrets.save(&entry, &"r1".to_owned().into()).unwrap();
     desk.secrets.stick(true);
     sign_in_page(&desk, Command::SignOut);

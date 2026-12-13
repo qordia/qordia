@@ -30,7 +30,7 @@ export default defineConfig(
       '**/node_modules/**',
       '**/dist/**',
       '**/generated/**',
-      'packages/testing/wasm/**',
+      'packages/*/wasm/**',
       'target/**',
       'coverage/**',
       'docs/api/**',

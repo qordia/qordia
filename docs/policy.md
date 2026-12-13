@@ -75,7 +75,7 @@ machine policy, AllowedManifestUrls: it does not allow the desk at https://desks
 
 | Setting | Kind | What it does |
 |---|---|---|
-| `AllowedManifestUrls` | list of URLs | Where desk manifests may load from. A desk from anywhere else opens only with a signature from a key in `ManifestSigningKeys`. |
+| `AllowedManifestUrls` | list of URLs | Where desk manifests may load from. A desk from anywhere else opens only with a signature from a key in `ManifestSigningKeys`. The [team's defaults](manifest.md#team-defaults) a manifest names load only from here too, unless the manifest pins them. |
 | `ManifestSigningKeys` | list of keys | The public keys whose signatures make a desk trusted, each a JSON Web Key on one line, as `qordia manifest keygen` prints it. |
 | `RequireSignedManifest` | boolean | Every desk needs a valid signature, wherever it comes from. |
 | `AllowedRuntimeVersions` | semver range | The versions of Qordia that may run, such as `>=0.4, <0.6`. Any other refuses to start. A pre-release counts as its release. |
@@ -92,6 +92,7 @@ machine policy, AllowedManifestUrls: it does not allow the desk at https://desks
 | `TelemetryEndpoint` | URL | Machine only. The base URL of the OpenTelemetry collector's OTLP/HTTP receiver, https or http on localhost. Left out, no telemetry is sent. |
 | `AuditSinks` | list of URLs | Machine only. Where audit records go beside the audit file the runtime always keeps: `syslog+tls://host:6514`, `syslog+tcp://host:514`, `otlp+https://host:4318/`, `splunk+https://host:8088/`, or an `https://` URL that takes JSON lines, eight at most. A token for one goes in the Credential Manager, not here. See [sending records to a SIEM](telemetry.md#sending-records-to-a-siem). |
 | `CrashReportUrl` | URL | Machine only. Where crash reports are uploaded, as Crashpad sends minidumps, such as a Sentry project's minidump endpoint. Left out, they stay on the computer. See [crash reports](telemetry.md#crash-reports). |
+| `LockedSettings` | list of setting ids | Settings users may not change, such as `qordia.desk.themeMode`, or a prefix such as `qordia.dock.*`. See [locked settings](#locked-settings). |
 
 A certificate's base64 is usually 1,000 to 2,000 characters. The Group Policy editor's list box may
 not take an entry that long. If it does not, set `CustomCAs` with a Group Policy Preferences
@@ -162,3 +163,28 @@ of it runs, if it has one.
 `RequireModuleIntegrity` runs only the runtime's own modules and those the desk's manifest pins to
 a `.tgz` by its `integrity`. The hash is checked every time the desk starts, so a changed file never
 runs. [The manifest](manifest.md#modules) says how to pin a module.
+
+The desk's [theme](manifest.md#theme) is judged as a module is: where it comes from against
+`AllowedModuleRegistries`, and under `RequireModuleIntegrity` it loads only pinned. A refused theme
+leaves the desk with Qordia's default.
+
+## Locked settings
+
+`LockedSettings` names the settings users may not change. A setting's id is its module's id, a `.`
+and its name as the module's `qordia-module.json` declares it, such as `qordia.dock.position`. A
+command's id, such as `qordia.launcher.show`, locks its key; a setting and a command with the same
+id are locked together. A prefix such as `qordia.dock.*` locks every setting and command whose id
+starts with `qordia.dock.`. The desk's own settings are under `qordia.desk`:
+`qordia.desk.themeMode` is the user's light or dark mode, and `qordia.desk.locale` the language of
+the desk's modules.
+
+A locked setting has the value its [team's defaults](manifest.md#team-defaults) give, else the
+desk's, from its manifest, else its default; a locked command has the key the team, the desk or
+its module gives it. A value or key the user gave before is kept, and applies again if the lock
+goes. A change is refused with `permission_denied`, its `details.lockedBy` `policy`, and audited
+as `permission.denied`.
+`get_theme` says whether the mode is locked.
+
+What any level locks is locked. A list that cannot be read, or one with an entry that cannot, locks
+every setting. Users cannot choose a theme or change its tokens, only the mode, so a desk's brand
+needs no lock.

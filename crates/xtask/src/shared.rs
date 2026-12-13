@@ -1,6 +1,6 @@
 //! Definitions one schema in `schemas/` takes from another, by a `$ref` such as
-//! `platform-manifest.v1.json#/definitions/Permission`, so that a concept has one type in each
-//! language. typify reads one schema at a time, so each such definition is named in it, by an
+//! `platform-manifest.v1.json#/definitions/Permission`, or a whole schema, such as
+//! `theme-tokens.v1.json`, named by its `title`, so that a concept has one type in each language. typify reads one schema at a time, so each such definition is named in it, by an
 //! empty definition that the type the other schema generates replaces: typify never reads it.
 //! `tools/codegen-ts.mjs` replaces each such `$ref`, at the pointers found here, with the other
 //! file's type, and imports it. Both keep the keywords beside the `$ref`, such as a description.
@@ -33,11 +33,12 @@ pub(crate) struct Inlined {
     pub(crate) refs: Vec<(String, String)>,
 }
 
-/// A `$ref` into another schema: where it is in this one, the other's file, and the definition.
+/// A `$ref` into another schema: where it is in this one, the other's file, and the definition,
+/// none for the whole schema.
 struct Foreign {
     pointer: String,
     file: String,
-    name: String,
+    name: Option<String>,
 }
 
 /// `schema`, read from `path`, made ready for the generators.
@@ -57,6 +58,10 @@ pub(crate) fn inline(root: &Path, path: &str, schema: Value) -> Result<Inlined> 
     {
         let other = join(&dir, &file);
         let module = crate::codegen::module_name(&other);
+        if !sources.contains_key(&other) {
+            sources.insert(other.clone(), repo::json(root, &other)?);
+        }
+        let name = shared_name(sources.get(&other), path, &other, name)?;
         if let (Some(Value::Object(at)), Value::Object(local)) =
             (rust.pointer_mut(&pointer), reference(&name))
         {
@@ -70,10 +75,6 @@ pub(crate) fn inline(root: &Path, path: &str, schema: Value) -> Result<Inlined> 
             }
             continue;
         }
-        if !sources.contains_key(&other) {
-            sources.insert(other.clone(), repo::json(root, &other)?);
-        }
-        check_defined(sources.get(&other), path, &other, &name)?;
         let definitions = rust
             .get_mut("definitions")
             .and_then(Value::as_object_mut)
@@ -88,12 +89,26 @@ pub(crate) fn inline(root: &Path, path: &str, schema: Value) -> Result<Inlined> 
     Ok(Inlined { rust, shared, refs })
 }
 
-/// Fails unless the schema `other`, which `path` refers to, has the definition `name`.
-fn check_defined(source: Option<&Value>, path: &str, other: &str, name: &str) -> Result<()> {
-    let found = source.and_then(|s| s.pointer(&format!("/definitions/{name}")));
-    found
-        .map(drop)
-        .ok_or_else(|| Failure::new(format!("{path}: {other} has no definition `{name}`")))
+/// The type `path` takes from the schema `other`: its definition `name`, which it must have, or
+/// with none the whole schema, named by its `title`.
+fn shared_name(
+    source: Option<&Value>,
+    path: &str,
+    other: &str,
+    name: Option<String>,
+) -> Result<String> {
+    let Some(name) = name else {
+        let title = source.and_then(|s| s.get("title")).and_then(Value::as_str);
+        return title
+            .map(str::to_owned)
+            .ok_or_else(|| Failure::new(format!("{path}: {other} has no `title` to name it")));
+    };
+    if source.is_some_and(|s| s.pointer(&format!("/definitions/{name}")).is_some()) {
+        return Ok(name);
+    }
+    Err(Failure::new(format!(
+        "{path}: {other} has no definition `{name}`"
+    )))
 }
 
 /// `file`, relative to the folder `dir`, as a repo-relative path with no `.` or `..` in it.
@@ -109,18 +124,18 @@ pub(crate) fn join(dir: &str, file: &str) -> String {
     parts.join("/")
 }
 
-/// Every `$ref` in `schema` to a definition of another file.
+/// Every `$ref` in `schema` to another file, or to a definition of it.
 fn foreign_refs(schema: &Value) -> Result<Vec<Foreign>> {
     let mut found = Vec::new();
     for (pointer, reference) in refs(schema)? {
-        let Some((file, fragment)) = reference.split_once('#') else {
-            continue;
-        };
-        let Some(name) = fragment.strip_prefix("/definitions/") else {
-            continue;
+        let (file, fragment) = reference.split_once('#').unwrap_or((&reference, ""));
+        let name = match fragment.strip_prefix("/definitions/") {
+            Some(name) => Some(name.to_owned()),
+            None if fragment.is_empty() => None,
+            None => continue,
         };
         if !file.is_empty() {
-            let (file, name) = (file.to_owned(), name.to_owned());
+            let file = file.to_owned();
             found.push(Foreign {
                 pointer,
                 file,
@@ -211,6 +226,25 @@ mod tests {
         assert_eq!(rust["definitions"], json!({ "WindowInfo": {} }));
         let module = "ipc_qordia_windows_v1".to_owned();
         let name = "WindowInfo".to_owned();
+        assert_eq!(shared, [Shared { name, module }]);
+    }
+
+    #[test]
+    fn a_whole_schema_is_shared_by_its_title() {
+        let schema = json!({
+            "properties": { "tokens": { "$ref": "../../theme-tokens.v1.json" } },
+            "definitions": {}
+        });
+        let path = "schemas/ipc/qordia/x.json";
+        let Inlined { rust, shared, refs } = inline(&repo_root(), path, schema).unwrap();
+        let local = json!({ "$ref": "#/definitions/ThemeTokens" });
+        assert_eq!(rust["properties"]["tokens"], local);
+        assert_eq!(
+            refs,
+            [("/properties/tokens".to_owned(), "ThemeTokens".to_owned())]
+        );
+        let module = "theme_tokens_v1".to_owned();
+        let name = "ThemeTokens".to_owned();
         assert_eq!(shared, [Shared { name, module }]);
     }
 

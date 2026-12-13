@@ -3,12 +3,14 @@ import type {
   ChoiceCancelled,
   ChoiceRequested,
   CommandRun,
+  DeskSettingChanged,
   InterceptionRequested,
   MonitorsChanged,
   SettingChanged,
   NotificationCreated,
   SessionEvent,
   StateEvent,
+  ThemeChanged,
   WindowEvent,
   WorkspaceEvent,
 } from './generated/index';
@@ -25,7 +27,9 @@ export type DeskEvent =
   | CommandRun
   | SettingChanged
   | InterceptionRequested
-  | MonitorsChanged;
+  | MonitorsChanged
+  | ThemeChanged
+  | DeskSettingChanged;
 
 /** The IPC that carries a page's calls, such as Tauri's. Calls reject with a `QordiaError`. */
 export interface Ipc {

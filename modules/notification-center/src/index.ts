@@ -15,10 +15,11 @@ import {
   type ShownNotification,
   defineModule,
 } from '@qordia/module';
-import { adoptKit, failures, onScaleChange, serially } from '@qordia/ui-kit';
+import { adoptKit, failures, onScaleChange, serially, tokenVar } from '@qordia/ui-kit';
 
 import manifest from '../qordia-module.json';
 import { type History, type Press, card, createHistory } from './history';
+import { type OwnStrings, english } from './strings';
 
 /** How many notifications show at once. */
 const SHOWN = 3;
@@ -27,12 +28,17 @@ const MARGIN = 12;
 /** The smallest window a module may ask for. */
 const LEAST = 32;
 
+const sm = tokenVar('space.sm');
+const md = tokenVar('space.md');
+
+/** The history's header keeps a background, as the history scrolls under it. */
 const STYLE = `
-main { display: flex; flex-direction: column; gap: 8px; }
-.q-history > header { position: sticky; top: 0; display: flex; align-items: center; gap: 8px;
-  padding: 0 12px 8px 0; background: var(--q-surface, Canvas); }
+main { display: flex; flex-direction: column; gap: ${sm}; }
+.q-history > header { position: sticky; top: 0; display: flex; align-items: center; gap: ${sm};
+  padding: 0 0 ${sm}; padding-inline-end: ${md}; background: ${tokenVar('color.surface')}; }
 .q-history .q-heading { flex: 1; }
-.q-history ol { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0 12px 12px; list-style: none; }
+.q-history ol { display: flex; flex-direction: column; gap: ${sm}; margin: 0; padding: 0 ${md} ${md};
+  list-style: none; }
 `;
 
 /** Raises the intent of `action` on `notification`, with its context and metadata. */
@@ -46,10 +52,14 @@ async function raise(
 }
 
 /**
- * Where the window goes, as high as `content` but within the work area, in the bottom right
- * corner of the primary monitor.
+ * Where the window goes, as high as `content` but within the work area, in the corner `at` of the
+ * primary monitor.
  */
-function corner(monitors: Monitor[], content: HTMLElement): Required<Placement> | undefined {
+function corner(
+  monitors: Monitor[],
+  content: HTMLElement,
+  at: string,
+): Required<Placement> | undefined {
   const [primary] = monitors;
   if (primary === undefined) {
     return undefined;
@@ -58,11 +68,19 @@ function corner(monitors: Monitor[], content: HTMLElement): Required<Placement> 
   const { width } = manifest.window;
   const wanted = Math.ceil(content.getBoundingClientRect().height);
   const height = Math.max(LEAST, Math.min(wanted, down - 2 * MARGIN));
-  const position = { x: x + across - width - MARGIN, y: y + down - height - MARGIN };
+  const position = {
+    x: at.endsWith('left') ? x + MARGIN : x + across - width - MARGIN,
+    y: at.startsWith('top') ? y + MARGIN : y + down - height - MARGIN,
+  };
   return { position, size: { width, height } };
 }
 
 const failed = failures('the notification center');
+
+/** What the center uses of its module's context. */
+type CenterContext = Pick<ModuleContext, 'fdc3' | 'notifications' | 'window'> & {
+  strings: OwnStrings;
+};
 
 /** The center: its toasts, or its history panel, and its settings. */
 class Center {
@@ -70,7 +88,13 @@ class Center {
   seconds = manifest.contributes.settings.durationSeconds.default;
   /** Whether the operating system shows new notifications instead of toasts. */
   onSystem = false;
-  readonly #ctx: Pick<ModuleContext, 'fdc3' | 'notifications' | 'window'>;
+  /** The corner the notifications show in. */
+  at = manifest.contributes.settings.position.default;
+  /** Whether a toast plays the theme's sound. */
+  sound = manifest.contributes.settings.sound.default;
+  /** The theme's sound for a new notification, one at a time, when it has one. */
+  #chime: HTMLAudioElement | undefined;
+  readonly #ctx: CenterContext;
   readonly #toasts = document.createElement('main');
   readonly #history: History;
   /** Whether the window takes the keyboard when it next shows. */
@@ -86,17 +110,20 @@ class Center {
     this.#press(notification, action);
   };
 
-  constructor(ctx: Pick<ModuleContext, 'fdc3' | 'notifications' | 'window'>) {
+  constructor(ctx: CenterContext) {
     this.#ctx = ctx;
-    this.#history = createHistory({
-      press: this.#pressing,
-      close: () => {
-        this.show(false);
+    this.#history = createHistory(
+      {
+        press: this.#pressing,
+        close: () => {
+          this.show(false);
+        },
+        changed: () => {
+          this.#refresh();
+        },
       },
-      changed: () => {
-        this.#refresh();
-      },
-    });
+      ctx.strings,
+    );
     this.#history.panel.hidden = true;
     document.body.replaceChildren(this.#toasts, this.#history.panel);
     // Like a flyout, the panel closes once the user goes to another window.
@@ -147,6 +174,22 @@ class Center {
     );
   }
 
+  /** The theme's sound for a new notification is at `url`, or it has none. */
+  hear(url: string | undefined): void {
+    if (this.#chime?.src !== url) {
+      this.#chime = url === undefined ? undefined : new Audio(url);
+    }
+  }
+
+  /** Plays the theme's sound from its start, so a burst of toasts never plays it over itself. */
+  #ring(): void {
+    const chime = this.#chime;
+    if (this.sound && chime !== undefined) {
+      chime.currentTime = 0;
+      chime.play().catch(failed('play its sound'));
+    }
+  }
+
   /** Fits the window to what it shows, and shows it, as after a change to what it shows. */
   #refresh(): void {
     this.#showDue = true;
@@ -166,7 +209,7 @@ class Center {
       return;
     }
     const content = this.#open ? this.#history.panel : this.#toasts;
-    await window.place((monitors) => corner(monitors, content));
+    await window.place((monitors) => corner(monitors, content, this.at));
     if (!shows) {
       return;
     }
@@ -184,11 +227,12 @@ class Center {
       return;
     }
     const { id, app } = notification;
-    const made = card(notification, app.title, this.#pressing, () => {
+    const made = card(notification, app.title, this.#ctx.strings, this.#pressing, () => {
       this.#forget(id);
     });
     this.#toasts.prepend(made);
     this.#toasts.children.item(SHOWN)?.remove();
+    this.#ring();
     // Once its time is up, it is only in the history.
     setTimeout(() => {
       if (made.isConnected) {
@@ -216,6 +260,7 @@ class Center {
 }
 
 export default defineModule({
+  strings: { en: english },
   async activate(ctx) {
     adoptKit(STYLE);
     const center = new Center(ctx);
@@ -225,6 +270,13 @@ export default defineModule({
       },
       toasts: (value) => {
         center.onSystem = value === 'os';
+      },
+      position: (value) => {
+        center.at = String(value);
+        center.follow();
+      },
+      sound: (value) => {
+        center.sound = value === true;
       },
     };
     // Heard before read, so no change made while the center starts is missed.
@@ -238,6 +290,11 @@ export default defineModule({
     // moves as the monitors change.
     onScaleChange(center.follow);
     await ctx.window.onMonitorsChange(center.follow);
+    await ctx.theme
+      .subscribe(({ theme }) => {
+        center.hear(theme.notificationSound);
+      })
+      .catch(failed("hear the theme's sound"));
     await ctx.commands.handle(`${ctx.module.id}.history`, () => {
       center.show(true);
     });

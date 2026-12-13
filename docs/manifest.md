@@ -47,13 +47,16 @@ runs does not change it.
 |---|---|---|
 | `platform.id` | yes | The desk's id: lowercase letters, digits and hyphens, starting and ending with a letter or digit. Each desk keeps its own data and storage under it. For a manifest loaded from a URL, the desk is named after this id and the manifest's origin, and the two together are at most 100 characters. |
 | `platform.name` | yes | Display name for the tray, the sign-in page and prompts. |
-| `platform.icon` | no | PNG icon for the tray and windows: a path relative to the manifest, or an https URL. |
+| `platform.icon` | no | PNG icon for the tray and windows, at most 1024 pixels on a side: a path relative to the manifest, or an https URL. |
 | `platform.startWorkspace` | no | The workspace to open at start-up. Without it, no app opens, and the user opens apps from the dock or the launcher. |
 | `apps` | yes | The desk's apps, as FDC3 App Directory v2 records (below). |
 | `workspaces` | no | Named sets of apps to open together: `{ "id", "title", "apps": [{ "appId" }] }`. |
 | `auth` | no | How users sign in ([below](#sign-in)). Without it, nobody does. |
 | `state` | no | How layouts and app state are kept ([below](#layouts-and-state)). |
 | `modules` | no | Modules that extend the desk ([below](#modules)). Without it, the desk gets Qordia's own. |
+| `theme` | no | The desk's look ([below](#theme)). Without it, the desk has Qordia's default theme. |
+| `strings` | no | String packages that translate the desk's modules or change their words ([below](#strings)). |
+| `team` | no | The team's defaults for settings, keys and the theme's tokens ([below](#team-defaults)). |
 
 ### Apps
 
@@ -82,7 +85,7 @@ are optional; apps that look for handlers see the `displayName`. An app handles 
 intents. Apps raise intents and send context types by exact name, so names must not be blank
 or have spaces at either end.
 
-Qordia adds three fields:
+Qordia adds four fields:
 - `window`: `width` and `height` in logical pixels (200 to 16384 wide, 150 to 16384 high;
   1024 by 768 by default), and `resizable` (default `true`).
 - `permissions`: what the app may do beyond FDC3 and its own windows, from its own windows and
@@ -93,16 +96,24 @@ Qordia adds three fields:
   - `workspaces.manage`: save, restore, list and delete the user's workspaces.
   - `auth.signOut`: sign the user out of the desk.
   - `channels.manage`: put the window of any app on a user channel, or take it off.
+  - `settings.manage`: see every setting of the desk and the key of each command, and give the
+    user's own values and keys or take them back, as a settings page does. What machine policy
+    locks stays as it is.
 - `auth.scopes`: the OAuth scopes the app may get access tokens for. `openid`, `profile` and `email`
   also let it know the user's id, name and email address.
+- `theme.inject`: `vars`, the default, gives the app's own pages every token of the desk's
+  [theme](#theme) as a CSS custom property, such as `--q-color-surface`, in the cascade layer
+  `qordia.theme`, kept current as the mode changes. The page's own rules for those properties win
+  if they are in no layer; a page that keeps them in layers names `qordia.theme` first, as in
+  `@layer qordia.theme, app;`. `off` gives them nothing.
 
 ### Modules
 
 Modules add to the desk: its dock, launcher, notification center and intent resolver are modules,
 and so is anything a company adds. Without a `modules` list, the desk gets Qordia's own, which come
-with the runtime: its launcher, intent resolver, notification center and dock. With one, it gets
-exactly the modules listed, so `"modules": []` gives none, except that a desk started with `--dev`
-also gets Qordia's inspector. A desk lists at most 16.
+with the runtime: its launcher, intent resolver, notification center, dock and settings page. With
+one, it gets exactly the modules listed, so `"modules": []` gives none, except that a desk started
+with `--dev` also gets Qordia's inspector. A desk lists at most 16.
 
 The first command a module puts in the tray menu (`"tray": true`) is the desk's home: the menu leads
 with it, and a click on the tray icon or starting the desk again runs it. Qordia's own modules make
@@ -161,8 +172,10 @@ On macOS, `security add-generic-password -s Qordia -a registry:https://npm.acme.
 asks for it. That line is not yet tested on a Mac, nor whether the Mac asks the user to let the
 desk read it; macOS is tested with M9.
 
-Five permissions are for modules only, and a manifest that gives one to an app is rejected:
+Six permissions are for modules only, and a manifest that gives one to an app is rejected:
 - `intents.resolve`: answer the user's intent choices. Only the first module granted it does.
+- `auth.signIn`: show the desk's sign-in page in place of the runtime's, and sign the user in (see
+  [slots](modules.md#slots)). Only the first module granted it does.
 - `notifications.manage`: receive the desk's notifications, and have the operating system show them. Only the first module granted it does.
 - `broadcasts.intercept`: see each context apps broadcast before it is delivered, and stop it.
 - `desk.inspect`: see the desk's windows, channels, contexts, listeners and modules, on a desk
@@ -170,6 +183,160 @@ Five permissions are for modules only, and a manifest that gives one to an app i
 - `screen.reserve`: keep a strip along an edge of the primary monitor for the module's window while
   it shows, so other windows maximise beside it. Only Windows keeps one (see
   [its window](modules.md#its-window)).
+
+### Theme
+
+A desk has Qordia's default theme unless its manifest names another: a package of design tokens,
+images, fonts and sounds, with no code. Users pick light, dark or the system's mode, and high
+contrast, when the system asks for it, wins over any of them.
+
+```json
+"theme": {
+  "source": "@acme/qordia-theme",
+  "mode": "system",
+  "overrides": {
+    "color": { "accent": { "$value": { "colorSpace": "srgb", "components": [0.04, 0.36, 0.68] } } }
+  }
+}
+```
+
+- `source`: an npm package name installed beside the manifest, or the path of the theme's folder
+  relative to it (starting with `./`), each holding a `qordia-theme.json`. With `integrity`, it is
+  the path or URL of the theme's `.tgz`, pinned and kept as a module's is. A theme is never loaded
+  from the URL of a folder. [Machine policy](policy.md#modules) judges where it comes from as it
+  judges a module.
+- `integrity`: pins the theme to one `.tgz`, as for a module.
+- `mode`: `system` (the default), `light` or `dark`: the desk's mode until the user picks theirs.
+- `overrides`: tokens over the theme's, in every mode, in the W3C design tokens format 2025.10.
+
+Every window's title bar follows the mode the desk shows, and so does the colour scheme every page
+prefers (`prefers-color-scheme`), an app's with `theme.inject` `off` too: the desk's webviews share
+one profile, which keeps one scheme for them all. With `mode` `system`, that is the system's.
+
+A theme that holds code, does not resolve in every mode, or needs another version of the runtime
+is left out: the desk shows the default theme, the user gets a notification, and the log and the
+[audit records](telemetry.md) say why. A contrast below WCAG 2.2 AA is only logged.
+
+### Strings
+
+The desk's modules show English unless the desk has strings in the user's language: from its theme,
+and from the string packages it lists, in order, each over those before it.
+
+```json
+"strings": [
+  { "source": "@acme/qordia-strings-fr" },
+  { "source": "./strings/trading" }
+]
+```
+
+Each entry's `source` and `integrity` are as a theme's: an npm package installed beside the
+manifest, the path of a folder relative to it, or with `integrity` the path or URL of a pinned
+`.tgz`. A desk lists at most 20.
+
+A package holds `qordia-strings.json` (`schemas/strings.v1.json`), which names the folder of its
+strings, and in that folder one file per locale, such as `fr.json` or `fr-CA.json`
+(`schemas/catalog.v1.json`). Each key is a module's id, a `.` and one of its strings' names; each
+value is the text, or a plural by CLDR category:
+
+```json
+{
+  "qordia.dock.apps": "Applications",
+  "qordia.notification-center.clearAll": "Tout effacer",
+  "acme.audit.entries": { "one": "{count} entrée", "other": "{count} entrées" }
+}
+```
+
+The names of Qordia's own modules' strings, with their English, are in each module's
+`src/strings.ts`.
+
+A catalog also gives what module manifests say, which the runtime shows in the user's locale: an
+id, `#title` or `#description`, for a module (`acme.audit#title`) or a setting, command, dock item
+or notification action it adds (`acme.audit.retention#description`); things a module adds with the
+same id share their text. A setting's id, `=` and one of its `enum` values labels that value on the
+settings page (`qordia.dock.position=left`); a value with no label shows as itself.
+
+```json
+{
+  "acme.audit#title": "Journal d'audit",
+  "acme.audit.show#title": "Afficher le journal",
+  "acme.audit.retention#title": "Conservation",
+  "qordia.desk.themeMode=dark": "Sombre"
+}
+```
+
+The runtime's own text is under `qordia.desk.`: the settings it declares (`qordia.desk.themeMode`
+and `qordia.desk.locale`, with their values), the title of their group, `qordia.desk#title`
+("Desk"), and these, whose placeholders it fills:
+
+| Name | English |
+| --- | --- |
+| `collectDiagnostics`, `signOut`, `quit` | Collect diagnostics, Sign out, Quit (the tray) |
+| `about` | About {product} (the tray and the About page) |
+| `unmanaged` | {desk} (unmanaged) (the tray, where machine policy does not manage the computer) |
+| `aboutDesk`, `aboutRuntime`, `aboutTheme` | Desk, Runtime, Theme (the About page) |
+| `notified`, `newNotification` | {app}: {title}, New notification (system notifications) |
+| `didNotRun` | It did not run: {error} (a command of the tray) |
+| `diagnosticsAt` | Diagnostics are in {file}. They name you and this computer, and hold no token, context or document. |
+| `signIn`, `cancel` | Sign in, Cancel (the sign-in page) |
+| `continueInBrowser`, `signedIn` | Continue in your browser., You are signed in to the desk. |
+| `whySignedOut`, `whyLocked`, `whyExpired` | Sign in to open your apps., The desk is locked, as nobody has used it for a while., Your session has ended. |
+
+Errors, and what the desk says before its manifest loads, stay in English.
+
+```json
+{
+  "id": "acme.strings-fr",
+  "version": "1.0.0",
+  "engine": "*",
+  "name": "Acme French",
+  "strings": "strings"
+}
+```
+
+Users pick the language in the settings (`qordia.desk.locale`): the system's (the default),
+English, or any locale the desk has strings for. A text missing in that locale comes from the more
+general one (`fr` for `fr-CA`), then from English. The tray, the About page and the windows'
+titles change with it, and with the user who signs in. A package that holds code or needs another
+version of the runtime is left out, as a theme is. A theme whose strings are not valid is left out
+whole, as one with any other file that is not valid is.
+
+### Team defaults
+
+A desk may name a file of its team's defaults: values for settings, keys for commands and tokens
+over the theme, each over the desk's own. Users may still give settings values of their own,
+unless [machine policy](policy.md#locked-settings) locks them; a locked setting has the team's
+value.
+
+```json
+"team": { "source": "https://admin.acme.example/trading/team.json", "integrity": "sha512-…" }
+```
+
+- `source`: the path of the file relative to the manifest, or an https URL.
+- `integrity`: pins the file, as `sha512-` and its SHA-512 hash in base64. The file is used only if
+  it matches.
+
+The file (`schemas/team.v1.json`) holds settings by id, the module's id, a `.` and the setting's
+name, with the runtime's own under `qordia.desk`; keys by command; and tokens in the W3C design
+tokens format 2025.10, over the manifest's `theme.overrides`:
+
+```json
+{
+  "settings": { "qordia.dock.position": "top", "qordia.desk.themeMode": "dark" },
+  "hotkeys": { "qordia.launcher.show": "Ctrl+Alt+Space" },
+  "theme": { "color": { "accent": { "$value": { "colorSpace": "srgb", "components": [0.6, 0, 0] } } } }
+}
+```
+
+The desk loads it as it starts, with its modules and theme. Machine policy must allow the place it
+comes from, as for a manifest (`AllowedManifestUrls`), unless the manifest pins it with
+`integrity`: a desk that opens only signed manifests uses only a pinned file. A file that cannot
+be loaded, is not valid or does not match is left out: the user gets a notification, the log
+says why, and so do the [audit records](telemetry.md) (`team.loaded`, `team.rejected`).
+
+The team's keys go before the desk's and the commands' own: a command the team gives no key loses
+one the team gives another. Within the file, a value no setting allows, a key for no command, a key
+another of its commands has, and tokens that do not resolve are left out and the rest applies; the
+user gets a notification and the log says why.
 
 ### Sign-in
 
@@ -272,8 +439,8 @@ computers:
 
 With `local.mode` `memory`, a desk loses what it has not sent to the state service when it quits:
 the changes to its windows since the last autosave, edits made while the service could not be
-reached, and sensitive state, which never leaves the computer. Without `remote`, it loses
-everything. The mode is about the desk's own copy of the user's documents. What apps store in
+reached, and sensitive state and users' values of `machine` settings, which never leave the
+computer. Without `remote`, it loses everything. The mode is about the desk's own copy of the user's documents. What apps store in
 their pages, such as cookies and local storage, WebView2 keeps in the desk's folder of the user's
 local app data, as in `cache`. Signing in keeps a refresh token in the system's credential store,
 such as Windows Credential Manager.

@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://qordia.dev/schemas/platform-manifest.v1.json",
   "title": "PlatformManifest",
-  "description": "A Qordia desk: its branding, apps, workspaces, modules, sign-in and state service. The runtime reads it at start-up, so the same runtime binary runs any desk. Relative paths and URLs in it resolve against the manifest's own location.",
+  "description": "A Qordia desk: its branding, theme, apps, workspaces, modules, sign-in and state service. The runtime reads it at start-up, so the same runtime binary runs any desk. Relative paths and URLs in it resolve against the manifest's own location.",
   "type": "object",
   "additionalProperties": false,
   "required": ["platform", "apps"],
@@ -36,6 +36,19 @@
     },
     "state": {
       "$ref": "#/definitions/State"
+    },
+    "theme": {
+      "$ref": "#/definitions/DeskTheme"
+    },
+    "team": {
+      "$ref": "#/definitions/DeskTeam"
+    },
+    "strings": {
+      "description": "String packages, each holding strings in one locale or more that add to or replace the strings of the desk's modules and of the runtime, over the theme's. A later package's string replaces an earlier one's. The user picks the locale with the setting `qordia.desk.locale`, which offers every locale the desk has strings for.",
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/StringPackage"
+      }
     }
   },
   "definitions": {
@@ -180,6 +193,22 @@
         },
         "auth": {
           "$ref": "#/definitions/AppAuth"
+        },
+        "theme": {
+          "$ref": "#/definitions/AppTheme"
+        }
+      }
+    },
+    "AppTheme": {
+      "title": "AppTheme",
+      "description": "How the desk's theme reaches the app's pages.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "inject": {
+          "description": "`vars`, the default: the app's own pages get every token of the desk's theme as a CSS custom property, such as `--q-color-surface`, which follows the mode the desk shows. `off`: nothing is injected, so the pages look as they would anywhere else.",
+          "type": "string",
+          "enum": ["vars", "off"]
         }
       }
     },
@@ -431,6 +460,10 @@
           "const": "auth.signOut"
         },
         {
+          "description": "Modules only: fill the desk's `sign-in` slot, and sign the user in. Only the first module granted it uses it.",
+          "const": "auth.signIn"
+        },
+        {
           "description": "Put any app's windows on a user channel, or take them off it.",
           "const": "channels.manage"
         },
@@ -453,6 +486,10 @@
         {
           "description": "Modules only: keep a strip along an edge of the primary monitor for the module's window while it shows, which other windows maximise beside. Only on Windows.",
           "const": "screen.reserve"
+        },
+        {
+          "description": "See every setting of the desk and the key of each command, and give the user's own values and keys or take them back, as a settings page does. What machine policy locks stays as it is.",
+          "const": "settings.manage"
         }
       ]
     },
@@ -510,7 +547,7 @@
     },
     "Modules": {
       "title": "Modules",
-      "description": "Modules that extend the desk, such as its dock or its launcher. Without this list the desk gets Qordia's intent resolver, notification center, dock and launcher; with it, exactly the modules listed, so `[]` gives none.",
+      "description": "Modules that extend the desk, such as its dock or its launcher. Without this list the desk gets Qordia's launcher, intent resolver, notification center, dock and settings page; with it, exactly the modules listed, so `[]` gives none.",
       "type": "array",
       "items": {
         "$ref": "#/definitions/Module"
@@ -547,6 +584,71 @@
           }
         }
       }
+    },
+    "StringPackage": {
+      "title": "StringPackage",
+      "description": "A string package: a `qordia-strings.json` and its strings, and only data, never code.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source"],
+      "properties": {
+        "source": {
+          "description": "Where the package comes from: an npm package name such as `@acme/qordia-strings-fr`, installed beside this manifest, or the path of its folder relative to this manifest, each holding a `qordia-strings.json`; or, with `integrity`, the path or https URL of the package's `.tgz`. A package is never loaded from the URL of a folder, which could change under the desk.",
+          "type": "string"
+        },
+        "integrity": {
+          "description": "Pins the package to one `.tgz`, given as `source`: its sha512 hash as npm writes `dist.integrity`. The package is used only if the file matches.",
+          "type": "string"
+        }
+      }
+    },
+    "DeskTeam": {
+      "title": "DeskTeam",
+      "description": "The team's defaults: a file (`team.v1.json`) of values for settings, keys for commands and tokens over the theme, each over the desk's own. Users may still give settings values of their own, unless machine policy locks them.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source"],
+      "properties": {
+        "source": {
+          "description": "Where the file is: its path relative to this manifest, or an https URL. Machine policy must let the desk open it, as it must let the desk open its manifest.",
+          "type": "string"
+        },
+        "integrity": {
+          "description": "Pins the file: its sha512 hash, as `sha512-<base64>`, as npm writes `dist.integrity`. The file is used only if it matches. A file from a place machine policy does not allow by itself, or any file when policy wants manifests signed, needs it.",
+          "type": "string"
+        }
+      }
+    },
+    "DeskTheme": {
+      "title": "DeskTheme",
+      "description": "The desk's look: a theme package, the mode it shows unless the user picks another, and tokens over the theme's. With none, the desk has Qordia's default theme. A theme holds only data: tokens, images, fonts and sounds.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "description": "Where the theme comes from: an npm package name such as `@acme/qordia-theme`, installed beside this manifest, or the path of its folder relative to this manifest, each holding a `qordia-theme.json`; or, with `integrity`, the path or https URL of the theme's `.tgz`. A theme is never loaded from the URL of a folder, which could change under the desk.",
+          "type": "string"
+        },
+        "integrity": {
+          "description": "Pins the theme to one `.tgz`, given as `source`: its sha512 hash as npm writes `dist.integrity`. The theme is used only if the file matches.",
+          "type": "string"
+        },
+        "mode": {
+          "$ref": "#/definitions/ModeChoice"
+        },
+        "overrides": {
+          "description": "Tokens over the theme's, in every mode, as a token document of the W3C design tokens format 2025.10, such as `{ \"color\": { \"accent\": { \"$value\": { \"colorSpace\": \"srgb\", \"components\": [0.04, 0.36, 0.68] } } } }`. An alias in the theme to a token given here gets this value.",
+          "type": "object",
+          "additionalProperties": true
+        }
+      }
+    },
+    "ModeChoice": {
+      "title": "ModeChoice",
+      "description": "Light or dark, or `system` to follow the operating system. High contrast, when the system asks for it, wins over any of them.",
+      "type": "string",
+      "enum": ["system", "light", "dark"],
+      "default": "system"
     },
     "Auth": {
       "title": "Auth",

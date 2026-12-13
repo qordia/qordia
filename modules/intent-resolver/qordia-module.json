@@ -7,5 +7,16 @@
   "description": "Asks the user which app or window should handle an intent.",
   "main": "dist/index.js",
   "permissions": ["intents.resolve"],
-  "window": { "width": 380, "height": 340, "alwaysOnTop": true, "taskbar": false }
+  "window": { "width": 380, "height": 340, "alwaysOnTop": true, "taskbar": false },
+  "contributes": {
+    "settings": {
+      "layout": {
+        "type": "string",
+        "default": "list",
+        "enum": ["list", "compact"],
+        "title": "Layout",
+        "description": "How the choices show: each over two lines, its app over where it would open, or each on one line, so more fit."
+      }
+    }
+  }
 }

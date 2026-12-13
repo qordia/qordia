@@ -8,14 +8,15 @@ use qordia_core::{InstanceId, lock};
 
 use crate::edge::Strip;
 use crate::geometry::{Corner, Position, Size};
-use crate::host::{HostError, HostEvent, Spot, WindowHost, WindowSpec, WindowState};
+use crate::host::{Frame, HostError, HostEvent, Spot, WindowHost, WindowSpec, WindowState};
 use crate::monitor::{Area, Monitor};
+use crate::text::DeskText;
 
 /// A request the fake host received.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Request {
     /// `WindowHost::open`.
-    Open(WindowSpec),
+    Open(Box<WindowSpec>),
     /// `WindowHost::close`.
     Close(InstanceId),
     /// `WindowHost::move_to`.
@@ -28,6 +29,8 @@ pub enum Request {
     Show(InstanceId, bool),
     /// `WindowHost::reload`.
     Reload(InstanceId),
+    /// `WindowHost::retitle`.
+    Retitle(InstanceId, String),
     /// `WindowHost::reserve`.
     Reserve(InstanceId, Option<Strip>),
     /// `WindowHost::show_apps`.
@@ -73,6 +76,7 @@ impl Request {
             },
             Self::Show(..)
             | Self::Reload(_)
+            | Self::Retitle(..)
             | Self::Reserve(..)
             | Self::ShowApps(_)
             | Self::ShowSignIn(_)
@@ -97,6 +101,10 @@ pub struct FakeWindowHost {
     requests: Mutex<Vec<Request>>,
     refuse: Mutex<Option<HostError>>,
     monitors: Mutex<Vec<Monitor>>,
+    frame: Mutex<Frame>,
+    tray_icons: Mutex<Vec<Option<Vec<u8>>>>,
+    splashes: Mutex<Vec<bool>>,
+    text: Mutex<Option<DeskText>>,
 }
 
 /// A monitor of 1920 by 1080 pixels with nothing on it.
@@ -130,7 +138,31 @@ impl FakeWindowHost {
             requests: Mutex::default(),
             refuse: Mutex::default(),
             monitors: Mutex::new(vec![monitor()]),
+            frame: Mutex::default(),
+            tray_icons: Mutex::default(),
+            splashes: Mutex::default(),
+            text: Mutex::default(),
         }
+    }
+
+    /// The frame the desk's windows were last asked to draw.
+    pub fn frame(&self) -> Frame {
+        *lock(&self.frame)
+    }
+
+    /// The tray icons the desk was asked to show since the last look, in order.
+    pub fn tray_icons(&self) -> Vec<Option<Vec<u8>>> {
+        core::mem::take(&mut *lock(&self.tray_icons))
+    }
+
+    /// What the desk's tray and About page were last asked to say.
+    pub fn text(&self) -> Option<DeskText> {
+        lock(&self.text).clone()
+    }
+
+    /// Whether the splash was asked to show or close, in order, since the last look.
+    pub fn splashes(&self) -> Vec<bool> {
+        core::mem::take(&mut *lock(&self.splashes))
     }
 
     /// Makes every later request fail with `error`.
@@ -165,7 +197,7 @@ impl FakeWindowHost {
 
 impl WindowHost for FakeWindowHost {
     fn open(&self, spec: WindowSpec) -> Result<(), HostError> {
-        self.record(Request::Open(spec))
+        self.record(Request::Open(Box::new(spec)))
     }
 
     fn close(&self, instance: &InstanceId) -> Result<(), HostError> {
@@ -196,6 +228,10 @@ impl WindowHost for FakeWindowHost {
         self.record(Request::Reload(instance.clone()))
     }
 
+    fn retitle(&self, instance: &InstanceId, title: &str) -> Result<(), HostError> {
+        self.record(Request::Retitle(instance.clone(), title.to_owned()))
+    }
+
     fn reserve(&self, instance: &InstanceId, strip: Option<Strip>) -> Result<(), HostError> {
         self.record(Request::Reserve(instance.clone(), strip))
     }
@@ -220,12 +256,32 @@ impl WindowHost for FakeWindowHost {
     fn quit(&self) {
         lock(&self.requests).push(Request::Quit);
     }
+
+    fn set_frame(&self, frame: Frame) {
+        *lock(&self.frame) = frame;
+    }
+
+    fn set_tray_icon(&self, png: Option<Vec<u8>>) {
+        lock(&self.tray_icons).push(png);
+    }
+
+    fn set_text(&self, text: DeskText) {
+        *lock(&self.text) = Some(text);
+    }
+
+    fn theme_file_url(&self, file: &str) -> Option<String> {
+        Some(format!("theme:{file}"))
+    }
+
+    fn show_splash(&self, shown: bool) {
+        lock(&self.splashes).push(shown);
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Content, Kind, Style};
+    use crate::{Content, Kind, Scheme, Style};
     use qordia_core::fakes::SequentialIdGen;
     use qordia_core::{AppId, AppKey};
 
@@ -248,13 +304,33 @@ mod tests {
             resizable: true,
             focusable: true,
             style: Style::NORMAL,
+            theme: None,
+            translucent: false,
         };
         host.open(spec.clone()).unwrap();
         host.close(&instance).unwrap();
         assert_eq!(
             host.requests(),
-            [Request::Open(spec), Request::Close(instance.clone())]
+            [
+                Request::Open(Box::new(spec)),
+                Request::Close(instance.clone())
+            ]
         );
+        assert_eq!(host.frame(), Frame::default());
+        let dark = Frame {
+            scheme: Scheme::Dark,
+            ..Frame::default()
+        };
+        host.set_frame(dark);
+        assert_eq!(host.frame(), dark);
+        host.set_tray_icon(Some(b"png".to_vec()));
+        host.set_tray_icon(None);
+        assert_eq!(host.tray_icons(), [Some(b"png".to_vec()), None]);
+        assert_eq!(host.tray_icons(), Vec::<Option<Vec<u8>>>::new());
+        host.show_splash(true);
+        host.show_splash(false);
+        assert_eq!(host.splashes(), [true, false]);
+        assert_eq!(host.splashes(), Vec::<bool>::new());
         let refusal = HostError::Failed("closing down".to_owned());
         host.refuse_with(refusal.clone());
         assert_eq!(host.close(&instance), Err(refusal));

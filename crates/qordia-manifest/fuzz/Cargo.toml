@@ -22,5 +22,12 @@ test = false
 doc = false
 bench = false
 
+[[bin]]
+name = "team"
+path = "fuzz_targets/team.rs"
+test = false
+doc = false
+bench = false
+
 [workspace]
 members = ["."]

@@ -6,6 +6,7 @@ mod calls;
 mod choices;
 mod choosing;
 mod commanding;
+mod desk_settings;
 mod edges;
 mod fdc3;
 mod gauges;
@@ -13,6 +14,7 @@ mod hotkeys;
 mod inspecting;
 mod intercepting;
 mod layouts;
+mod locales;
 mod modules;
 mod monitors;
 mod notifying;
@@ -20,8 +22,12 @@ mod refusals;
 mod saving;
 mod session;
 mod settings;
+mod slots;
+mod splash;
 mod state;
 mod sync;
+mod texts;
+mod theming;
 mod traces;
 mod windows;
 
@@ -32,17 +38,21 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use core::time::Duration;
 use qordia_audit::{Auditor, Telemetry};
 use qordia_auth::{Broker, Browser, Entropy, IdpClient, Presence, SecretStore};
-use qordia_core::{AppId, AppKey, Clock, IdGen, InstanceId, lock};
+use qordia_core::{AppId, AppKey, Clock, IdGen, InstanceId, Timestamp, lock};
 use qordia_fdc3::{Agent, Directory, Transport};
 use qordia_manifest::{App, Manifest};
-use qordia_modules::Registry;
+use qordia_modules::{Command, Contributed, Registry};
 use qordia_permissions::{Access, Principal};
+use qordia_strings::{Locale, Strings};
+use qordia_theme::{SystemAppearance, ThemeStack, default_theme};
 use qordia_windows::{Kind, WindowError, WindowHost, WindowRegistry};
 use qordia_workspace::{Documents, StateStore};
 
 pub use answers::{Answer, Reply};
 pub use calls::Caller;
 pub use choosing::Chosen;
+pub use texts::OwnText;
+pub use theming::theme_app_icon;
 
 use crate::activity::Activity;
 use crate::error::RuntimeError;
@@ -104,6 +114,8 @@ pub struct Ports {
     pub audit: Arc<Auditor>,
     /// Where spans go, if policy wants traces.
     pub telemetry: Option<Arc<dyn Telemetry>>,
+    /// How the operating system asks apps to look.
+    pub appearance: Arc<dyn SystemAppearance>,
 }
 
 /// One running desk: its manifest and modules, its windows, its FDC3 desktop agent and the ports
@@ -137,12 +149,36 @@ pub struct Runtime {
     layout: Mutex<Layout>,
     /// Held only to read or write it.
     monitors: Mutex<Monitors>,
-    /// Held while apps hear what a state key has become.
+    /// Held while apps hear what a state key or the desk's look has become.
     telling: Mutex<()>,
+    /// The desk's theme: Qordia's default unless the desk names another.
+    theme: Option<ThemeStack>,
+    /// Whether the desk's own icon loaded, which wins over the theme's in the tray.
+    own_icon: bool,
+    /// The strings of the desk's theme and string packages.
+    strings: Strings,
+    /// The system's locale, if known.
+    system_locale: Option<Locale>,
+    /// The locales of the strings module pages were given, once one asked for its strings. Held
+    /// only to read or write it.
+    given_locales: Mutex<Option<Vec<Locale>>>,
+    /// Whether machine policy leaves the computer unmanaged, which the tray says.
+    unmanaged: bool,
+    /// The locales of the desk's own text in its tray, About page and module windows' titles,
+    /// once shown. Held only to read or write it.
+    texted_locales: Mutex<Option<Vec<Locale>>>,
+    /// What the system last asked for, and the look pages last heard of. Held only to read or
+    /// write it.
+    appearance: Mutex<theming::Appearance>,
+    /// When the splash began to show, while it shows. Held only to read or write it.
+    splash: Mutex<Option<Timestamp>>,
     /// Which desk window has the keyboard. Held while the hotkeys port is told, so the system
     /// hears of each change in order; taken before the session and the window registries, never
     /// after.
     keyboard: Mutex<Option<InstanceId>>,
+    /// Every command with the key that runs it for the signed-in user, in the desk's order. Held
+    /// only to read or write it, and taken after the keyboard, never before.
+    keys: Mutex<Vec<Contributed<Command>>>,
     /// Whether the secret store still has a session that is over. Changes with the broker held.
     uncleared: AtomicBool,
     /// What happened lately, on a desk started with `--dev` only.
@@ -168,6 +204,7 @@ impl Runtime {
         let broker = manifest
             .auth()
             .map(|auth| Broker::new(manifest.desk_id(), auth));
+        let keys = Mutex::new(modules.commands().to_vec());
         let documents = Documents {
             store: Arc::clone(&ports.state),
             by: InstanceId::generate(&*ports.ids).to_string().into(),
@@ -191,7 +228,17 @@ impl Runtime {
             layout: Mutex::new(Layout::default()),
             monitors: Mutex::new(Monitors::default()),
             telling: Mutex::new(()),
+            theme: default_theme().ok().map(ThemeStack::plain),
+            own_icon: false,
+            strings: Strings::default(),
+            system_locale: None,
+            given_locales: Mutex::default(),
+            unmanaged: false,
+            texted_locales: Mutex::default(),
+            appearance: Mutex::default(),
+            splash: Mutex::default(),
             keyboard: Mutex::default(),
+            keys,
             uncleared: AtomicBool::new(false),
             activity: None,
             reloading: None,
@@ -237,7 +284,9 @@ impl Runtime {
     /// Lets time pass, which fails what has waited too long. The host calls it every [`TICK`].
     pub fn tick(&self) {
         self.layout_tick();
+        self.splash_tick();
         self.check_monitors();
+        self.check_appearance();
         self.session_tick();
         self.interceptors_tick();
         self.fdc3_tick();

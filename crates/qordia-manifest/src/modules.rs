@@ -17,15 +17,16 @@ use crate::model::{ModuleEntry, ModuleSource};
 /// npm's own cap on a package name, in bytes.
 const PACKAGE_NAME_BYTES: usize = 214;
 
-const PIN_FIX: &str = "give the URL of the module's .tgz as `source`, and its `integrity`, as `npm view <package> dist.tarball dist.integrity` prints them";
+const PIN_FIX: &str = "give the URL of the package's .tgz as `source`, and its `integrity`, as `npm view <package> dist.tarball dist.integrity` prints them";
 
 /// The packages of Qordia's own modules, which a desk without a `modules` list gets, in order.
 /// The launcher is first, so its command is the desk's home: the first in the tray menu.
-pub const FIRST_PARTY: [&str; 4] = [
+pub const FIRST_PARTY: [&str; 5] = [
     "@qordia/launcher",
     "@qordia/intent-resolver",
     "@qordia/notification-center",
     "@qordia/dock",
+    "@qordia/settings",
 ];
 
 /// The package of Qordia's inspector, which a desk started with `--dev` gets after the modules
@@ -72,11 +73,12 @@ fn module(
     let fix = "set only what the module declares";
     within(&at("settings"), record.settings.len(), limit, fix, issues);
     within(&at("hotkeys"), record.hotkeys.len(), limit, fix, issues);
-    let source = match record.integrity.as_deref() {
-        Some(integrity) => pinned(&record.source, integrity, at, base),
-        None => source(&record.source, &at("source"), base),
-    };
-    let source = issues.keep(source)?;
+    let source = issues.keep(entry_source(
+        &record.source,
+        record.integrity.as_deref(),
+        at,
+        base,
+    ))?;
     let permissions = record
         .permissions
         .as_ref()
@@ -100,7 +102,7 @@ fn module(
 }
 
 /// The desk's keys for the module's commands, by command id.
-fn hotkeys(
+pub(crate) fn hotkeys(
     raw: &BTreeMap<String, String>,
     path: &str,
     issues: &mut Issues,
@@ -113,6 +115,20 @@ fn hotkeys(
         }
     }
     parsed
+}
+
+/// Where the package listed as `raw` comes from: pinned by `integrity` if given, else as
+/// [`source`] reads it. `at` gives the JSON path of a field of its entry.
+pub(crate) fn entry_source(
+    raw: &str,
+    integrity: Option<&str>,
+    at: impl Fn(&str) -> String,
+    base: &Base,
+) -> Result<ModuleSource, Issue> {
+    match integrity {
+        Some(integrity) => pinned(raw, integrity, at, base),
+        None => source(raw, &at("source"), base),
+    }
 }
 
 /// A package name as it is; a path or URL resolved against the manifest, as a folder.
@@ -130,7 +146,7 @@ fn source(raw: &str, path: &str, base: &Base) -> Result<ModuleSource, Issue> {
     let mut url = base.resolve(raw, path)?;
     if url.path().to_ascii_lowercase().ends_with(".tgz") {
         let problem =
-            format!("`{raw}` is a module's .tgz, which runs only pinned by its integrity");
+            format!("`{raw}` is a package's .tgz, which loads only pinned by its integrity");
         return Err(Issue::new(path, problem, PIN_FIX));
     }
     if !url.path().ends_with('/') {
@@ -152,10 +168,7 @@ fn pinned(
     at: impl Fn(&str) -> String,
     base: &Base,
 ) -> Result<ModuleSource, Issue> {
-    let Some(integrity) = Integrity::parse(integrity) else {
-        let problem = "it is not a sha512 hash in base64, such as npm writes";
-        return Err(Issue::new(at("integrity"), problem, PIN_FIX));
-    };
+    let integrity = parse_integrity(integrity, at("integrity"), PIN_FIX)?;
     let path = at("source");
     if is_path_or_url(raw) {
         let tarball = base.resolve(raw, &path)?;
@@ -165,6 +178,14 @@ fn pinned(
     }
     let problem = format!("`{raw}` is not the path or URL of a file, its .tgz");
     Err(Issue::new(path, problem, PIN_FIX))
+}
+
+/// The integrity `raw` at `path`, or the problem with it and the `fix`.
+pub(crate) fn parse_integrity(raw: &str, path: String, fix: &str) -> Result<Integrity, Issue> {
+    Integrity::parse(raw).ok_or_else(|| {
+        let problem = "it is not a sha512 hash in base64, such as npm writes";
+        Issue::new(path, problem, fix)
+    })
 }
 
 fn is_path_or_url(raw: &str) -> bool {
@@ -290,7 +311,9 @@ mod tests {
         assert_eq!(issue.path, "modules[0].integrity");
         let issue = source(tarball, "modules[0].source", &desk).unwrap_err();
         assert!(
-            issue.problem.ends_with("runs only pinned by its integrity"),
+            issue
+                .problem
+                .ends_with("loads only pinned by its integrity"),
             "{issue}"
         );
     }

@@ -1,8 +1,6 @@
 import type { Listener } from '@finos/fdc3-standard';
-import type { Connection, SettingChanged } from '@qordia/protocol';
-
-/** A setting's value, of the type its module's manifest declares. */
-export type SettingValue = SettingChanged['value'];
+import type { SettingValue } from '@qordia/platform';
+import type { Connection } from '@qordia/protocol';
 
 /** The settings the module's `qordia-module.json` declares, for the signed-in user. */
 export interface Settings {
@@ -10,12 +8,14 @@ export interface Settings {
   get<T extends SettingValue = SettingValue>(name: string): Promise<T>;
   /**
    * Gives the setting the user's `value`, which its manifest must allow, or with `null` takes it
-   * back, so that the desk's applies again. The user's values follow them to other computers.
+   * back, so that the desk's applies again. The user's values follow them to other computers,
+   * unless the setting's `scope` is `machine`. Rejects with `permission_denied` when machine policy
+   * locks the setting.
    */
   set(name: string, value: SettingValue | null): Promise<void>;
   /**
    * Calls `handler` with each value the setting takes from now on, as when the user sets it, here
-   * or on another computer.
+   * or, unless its `scope` is `machine`, on another computer.
    */
   onChange(name: string, handler: (value: SettingValue) => void): Promise<Listener>;
 }

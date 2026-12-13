@@ -12,10 +12,11 @@ use qordia_audit::{Auditor, fakes::origin};
 use qordia_auth::fakes::{FakeBrowser, FakeEntropy, FakeIdp, FakePresence, MemorySecrets};
 use qordia_core::fakes::SequentialIdGen;
 use qordia_core::{AppId, AppKey};
-use qordia_modules::Registry;
 use qordia_modules::fakes::listed;
+use qordia_modules::{Locks, Registry};
 use qordia_runtime::fakes::{RecordingHotkeys, RecordingNotifier};
 use qordia_runtime::{ManifestSource, Ports, Runtime, manifest_source};
+use qordia_theme::fakes::SetLook;
 use qordia_windows::Kind;
 use qordia_windows::fakes::{FakeWindowHost, Request};
 use qordia_workspace::fakes::MemoryStore;
@@ -33,8 +34,9 @@ const DEV: &str = "http://localhost:5173";
 const IPV6: &str = "http://[::1]:3000";
 const DOCK: &str = "https://dock.acme.example";
 
-/// `chart`, `dev`, `ipv6` and `acme-dock` may list and launch apps; `news` lists no permissions.
-/// The app `acme-dock` has the key of the module `acme.dock`.
+/// `chart`, `dev`, `ipv6` and `acme-dock` may list and launch apps, and `chart` may manage the
+/// desk's settings; `news` lists no permissions. The app `acme-dock` has the key of the module
+/// `acme.dock`.
 fn manifest() -> qordia_manifest::Manifest {
     let app = |id: &str, url: &str, permissions: &str| {
         format!(
@@ -43,7 +45,7 @@ fn manifest() -> qordia_manifest::Manifest {
     };
     let launch = r#""apps.launch""#;
     let apps = [
-        app("chart", CHART, launch),
+        app("chart", CHART, r#""apps.launch", "settings.manage""#),
         app("news", NEWS, ""),
         app("dev", DEV, launch),
         app("ipv6", IPV6, launch),
@@ -88,8 +90,14 @@ fn modules(manifest: &qordia_manifest::Manifest) -> Registry {
 }
 
 fn desk() -> App<MockRuntime> {
+    desk_locking(Locks::default())
+}
+
+/// The desk, where machine policy locks `locks`.
+fn desk_locking(locks: Locks) -> App<MockRuntime> {
     let manifest = manifest();
-    let modules = modules(&manifest);
+    let mut modules = modules(&manifest);
+    modules.set_locks(locks);
     let builder = mock_builder().plugin(plugin());
     let builder = serve_modules(builder, modules.modules()).unwrap();
     let app = builder.build(crate::context()).unwrap();
@@ -112,6 +120,7 @@ fn desk() -> App<MockRuntime> {
         entropy: Arc::new(FakeEntropy::default()),
         audit: Arc::new(Auditor::new(origin(), Arc::new(SystemClock), Vec::new())),
         telemetry: None,
+        appearance: Arc::new(SetLook::default()),
     };
     let runtime = Arc::new(Runtime::new(manifest, modules, ports));
     grant(&app, &runtime.access(), &runtime.module_access()).unwrap();
@@ -201,6 +210,7 @@ const SET_SETTING: &str = "plugin:qordia|set_setting";
 const JOIN: &str = "plugin:qordia|join_channel";
 const SESSION: &str = "plugin:qordia|get_session";
 const INSPECT: &str = "plugin:qordia|inspect_desk";
+const STRINGS: &str = "plugin:qordia|get_strings";
 const SHORTCUT: &str = "plugin:global-shortcut|register";
 
 #[test]
@@ -328,6 +338,7 @@ fn an_app_is_denied_the_module_commands() {
         INSPECT,
         SESSION,
         RESERVE,
+        STRINGS,
     ];
     let cases = commands.map(|command| {
         (
@@ -380,4 +391,6 @@ fn the_link_scheme_matches_the_deep_link_config() {
     ));
 }
 
+mod look;
 mod modules;
+mod settings;

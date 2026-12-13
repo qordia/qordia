@@ -1,0 +1,206 @@
+{
+  "color": {
+    "$type": "color",
+    "surface": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [1.0, 1.0, 1.0],
+        "hex": "#ffffff"
+      }
+    },
+    "surfaceRaised": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [1.0, 1.0, 1.0],
+        "hex": "#ffffff"
+      }
+    },
+    "surfaceHover": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.9333, 0.9451, 0.9608],
+        "hex": "#eef1f5"
+      }
+    },
+    "surfaceSelected": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.8627, 0.9098, 0.9882],
+        "hex": "#dce8fc"
+      }
+    },
+    "text": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.1059, 0.1216, 0.1412],
+        "hex": "#1b1f24"
+      }
+    },
+    "textMuted": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.3529, 0.3922, 0.4392],
+        "hex": "#5a6470"
+      }
+    },
+    "textOnAccent": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [1.0, 1.0, 1.0],
+        "hex": "#ffffff"
+      }
+    },
+    "textOnSelected": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.0431, 0.102, 0.2],
+        "hex": "#0b1a33"
+      }
+    },
+    "border": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.549, 0.5843, 0.6235],
+        "hex": "#8c959f"
+      }
+    },
+    "accent": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.0392, 0.3569, 0.8275],
+        "hex": "#0a5bd3"
+      }
+    },
+    "focus": {
+      "$value": "{color.accent}"
+    },
+    "danger": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.7059, 0.1373, 0.0941],
+        "hex": "#b42318"
+      }
+    },
+    "warning": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.5412, 0.3255, 0.0],
+        "hex": "#8a5300"
+      }
+    },
+    "success": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.102, 0.498, 0.2157],
+        "hex": "#1a7f37"
+      }
+    }
+  },
+  "chrome": {
+    "$type": "color",
+    "titleBar": {
+      "background": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.9529, 0.9569, 0.9647],
+          "hex": "#f3f4f6"
+        }
+      },
+      "text": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.1059, 0.1216, 0.1412],
+          "hex": "#1b1f24"
+        }
+      },
+      "border": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.8157, 0.8431, 0.8706],
+          "hex": "#d0d7de"
+        }
+      }
+    }
+  },
+  "elevation": {
+    "$type": "shadow",
+    "raised": {
+      "$value": {
+        "color": {
+          "colorSpace": "srgb",
+          "components": [0.0, 0.0, 0.0],
+          "alpha": 0.12,
+          "hex": "#000000"
+        },
+        "offsetX": {
+          "value": 0,
+          "unit": "px"
+        },
+        "offsetY": {
+          "value": 1,
+          "unit": "px"
+        },
+        "blur": {
+          "value": 3,
+          "unit": "px"
+        },
+        "spread": {
+          "value": 0,
+          "unit": "px"
+        }
+      }
+    },
+    "overlay": {
+      "$value": [
+        {
+          "color": {
+            "colorSpace": "srgb",
+            "components": [0.0, 0.0, 0.0],
+            "alpha": 0.12,
+            "hex": "#000000"
+          },
+          "offsetX": {
+            "value": 0,
+            "unit": "px"
+          },
+          "offsetY": {
+            "value": 4,
+            "unit": "px"
+          },
+          "blur": {
+            "value": 12,
+            "unit": "px"
+          },
+          "spread": {
+            "value": 0,
+            "unit": "px"
+          }
+        },
+        {
+          "color": {
+            "colorSpace": "srgb",
+            "components": [0.0, 0.0, 0.0],
+            "alpha": 0.12,
+            "hex": "#000000"
+          },
+          "offsetX": {
+            "value": 0,
+            "unit": "px"
+          },
+          "offsetY": {
+            "value": 1,
+            "unit": "px"
+          },
+          "blur": {
+            "value": 3,
+            "unit": "px"
+          },
+          "spread": {
+            "value": 0,
+            "unit": "px"
+          }
+        }
+      ]
+    }
+  }
+}

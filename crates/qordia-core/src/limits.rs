@@ -204,11 +204,42 @@ pub enum Limit {
     CrashFolderBytes,
     /// Largest crash dump sent, in bytes (64 MiB). A larger one is kept, and never sent.
     CrashDumpBytes,
+    /// Most JSON files read for a theme: its manifest, resolver and token files.
+    ThemeFiles,
+    /// Most bytes of JSON read for a theme, in all (4 MiB).
+    ThemeBytes,
+    /// Most tokens in a theme, its layers merged and its groups extended.
+    ThemeTokens,
+    /// Deepest a token sits in nested groups.
+    TokenDepth,
+    /// Longest chain of aliases followed to a token's value.
+    AliasChain,
+    /// Most sets and modifiers a theme's resolver merges, and sources of one set or context.
+    ResolverEntries,
+    /// Most font files a theme gives.
+    ThemeFonts,
+    /// Largest image, font or sound of a theme (1 MiB).
+    ThemeAssetBytes,
+    /// Widest or tallest icon the desk decodes for its windows or its tray, in pixels.
+    IconSide,
+    /// Most entries in each list of a team's defaults, such as its settings.
+    TeamEntries,
+    /// Most string packages a desk loads.
+    StringPackages,
+    /// Most locales a string package or a theme gives strings for.
+    StringLocales,
+    /// Most strings of one locale in a string package or a theme.
+    StringEntries,
+    /// Most bytes of strings read for a string package or a theme, in all (4 MiB).
+    StringBytes,
+    /// Longest name of a string, in bytes, such as `apps` in `qordia.dock.apps`, and longest value
+    /// a string labels, such as `left` in `qordia.dock.position=left`.
+    StringNameLength,
 }
 
 impl Limit {
     /// Every limit, so tests can hit each one.
-    pub const ALL: [Self; 90] = [
+    pub const ALL: [Self; 105] = [
         Self::ContextPayloadBytes,
         Self::ListenersPerChannel,
         Self::WindowsPerApp,
@@ -299,6 +330,21 @@ impl Limit {
         Self::CrashDumps,
         Self::CrashFolderBytes,
         Self::CrashDumpBytes,
+        Self::ThemeFiles,
+        Self::ThemeBytes,
+        Self::ThemeTokens,
+        Self::TokenDepth,
+        Self::AliasChain,
+        Self::ResolverEntries,
+        Self::ThemeFonts,
+        Self::ThemeAssetBytes,
+        Self::IconSide,
+        Self::TeamEntries,
+        Self::StringPackages,
+        Self::StringLocales,
+        Self::StringEntries,
+        Self::StringBytes,
+        Self::StringNameLength,
     ];
 
     /// The largest allowed value.

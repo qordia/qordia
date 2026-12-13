@@ -14,6 +14,8 @@ export interface ToastContent {
   readonly title: string;
   readonly body?: string | undefined;
   readonly actions: readonly ToastAction[];
+  /** Its close button's name for screen readers, such as `Close`. */
+  readonly close: string;
 }
 
 /**
@@ -24,7 +26,7 @@ export function toast(content: ToastContent, onClose: () => void): HTMLElement {
   const from = document.createElement('span');
   from.className = 'q-toast-from';
   from.textContent = content.from;
-  const close = closeButton(onClose);
+  const close = closeButton(content.close, onClose);
   const header = document.createElement('header');
   header.append(from, close);
   const title = document.createElement('h2');

@@ -5,8 +5,8 @@ use serde_json::{Value, json};
 
 use super::{
     ANSWER, CHART, COMMANDS, DOCK, DOCK_ITEMS, GET_SETTING, INSPECT, INTERCEPT, JOIN, LIST, LISTEN,
-    MODULE, MONITORS, NEWS, ON_SYSTEM, POST, RESERVE, SESSION, SET_SETTING, SHORTCUT, SHOW, TOKEN,
-    VERDICT, WATCH, assert_denied, desk, dock_label, invoke, label, module_page,
+    MODULE, MONITORS, NEWS, ON_SYSTEM, POST, RESERVE, SESSION, SET_SETTING, SHORTCUT, SHOW,
+    STRINGS, TOKEN, VERDICT, WATCH, assert_denied, desk, dock_label, invoke, label, module_page,
 };
 
 #[test]
@@ -27,6 +27,13 @@ fn a_module_reads_the_session_which_is_null_on_a_desk_nobody_signs_in_to() {
     let desk = desk();
     let session = invoke(&desk, &dock_label(&desk), module_page(), SESSION, json!({}));
     assert_eq!(session, Ok(Value::Null));
+}
+
+#[test]
+fn a_module_reads_the_strings_the_desk_gives_it_in_english_on_a_desk_with_none() {
+    let desk = desk();
+    let strings = invoke(&desk, &dock_label(&desk), module_page(), STRINGS, json!({}));
+    assert_eq!(strings, Ok(json!({ "chain": ["en"], "strings": {} })));
 }
 
 #[test]

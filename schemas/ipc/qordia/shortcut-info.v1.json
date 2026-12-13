@@ -1,0 +1,24 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://qordia.dev/schemas/ipc/qordia/shortcut-info.v1.json",
+  "title": "ShortcutInfo",
+  "description": "A command of the desk with the key that runs it for the user, as a settings page shows it. `list_shortcuts` answers with every one.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["command", "from", "locked"],
+  "properties": {
+    "command": {
+      "$ref": "./command-info.v1.json"
+    },
+    "from": {
+      "description": "Where its key comes from: the module, the desk's manifest, the team's defaults or the user. A command without a key has `module`.",
+      "type": "string",
+      "enum": ["module", "desk", "team", "user"]
+    },
+    "locked": {
+      "description": "Whether machine policy locks its key, so the user's key is not used and `set_shortcut` is refused with `permission_denied`.",
+      "type": "boolean"
+    }
+  },
+  "definitions": {}
+}

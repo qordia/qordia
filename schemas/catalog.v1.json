@@ -1,0 +1,51 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://qordia.dev/schemas/catalog.v1.json",
+  "title": "Catalog",
+  "description": "The strings of one locale, a file named for it, such as `fr.json` or `fr-CA.json`, in a string package's or a theme's `strings` folder. Each string is under its key: the id of the module that shows it, a `.` and the string's name, such as `qordia.dock.apps`, where a name has letters and digits only, starting with a letter; the id of a module or of a setting, command, dock item or notification action it adds, and `#title` or `#description`, for the text its manifest gives, such as `acme.audit.retention#title`, which the runtime shows in the user's locale, and things a module adds with the same id share it; or a setting's id, `=` and one of its values, such as `qordia.dock.position=left`, for what a settings page shows for the value. The runtime's own text is under `qordia.desk.`, such as `qordia.desk.quit`. A string here replaces the module's own and those of the packages before it. A string may hold placeholders, each a name in braces such as `{count}`, which the module fills.",
+  "type": "object",
+  "additionalProperties": {
+    "$ref": "#/definitions/Message"
+  },
+  "definitions": {
+    "Message": {
+      "title": "Message",
+      "description": "A string, or one for each plural form the locale has, for the number in its `{count}`.",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "$ref": "#/definitions/Plural"
+        }
+      ]
+    },
+    "Plural": {
+      "title": "Plural",
+      "description": "A string for each plural form of the locale, as the Unicode CLDR names them: `other` always, and the others the locale has, such as `one` in English.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["other"],
+      "properties": {
+        "zero": {
+          "type": "string"
+        },
+        "one": {
+          "type": "string"
+        },
+        "two": {
+          "type": "string"
+        },
+        "few": {
+          "type": "string"
+        },
+        "many": {
+          "type": "string"
+        },
+        "other": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

@@ -2,6 +2,7 @@
 #![cfg(test)]
 
 mod decisions;
+mod locks;
 mod node_signed;
 mod properties;
 mod settings;

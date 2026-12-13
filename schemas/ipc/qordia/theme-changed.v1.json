@@ -1,0 +1,103 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://qordia.dev/schemas/ipc/qordia/theme-changed.v1.json",
+  "title": "ThemeChanged",
+  "description": "The desk's look changed: the system turned dark, light or high contrast, asked for less motion or changed its accent, the user picked another mode, or another user signed in. Every page hears of it, with the look the desk now has.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["type", "theme"],
+  "properties": {
+    "type": {
+      "type": "string",
+      "enum": ["theme.changed"]
+    },
+    "theme": {
+      "$ref": "#/definitions/ThemeState"
+    }
+  },
+  "definitions": {
+    "ThemeState": {
+      "title": "ThemeState",
+      "description": "The desk's look: its theme, resolved for the mode it shows. `get_theme` answers with it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mode",
+        "choice",
+        "locked",
+        "reducedMotion",
+        "backdrop",
+        "tokens",
+        "variables",
+        "theme"
+      ],
+      "properties": {
+        "mode": {
+          "$ref": "#/definitions/ThemeMode"
+        },
+        "choice": {
+          "$ref": "../../platform-manifest.v1.json#/definitions/ModeChoice",
+          "description": "The mode the user picked, else the team's, else the desk's."
+        },
+        "locked": {
+          "description": "Whether machine policy locks the mode, so the team's or the desk's applies and `set_theme_mode` is refused with `permission_denied`.",
+          "type": "boolean"
+        },
+        "reducedMotion": {
+          "description": "Whether the system asks for less motion, which makes every time in `tokens` 0.",
+          "type": "boolean"
+        },
+        "backdrop": {
+          "$ref": "../../theme.v1.json#/definitions/Backdrop",
+          "description": "What module windows show behind their pages now: the theme's backdrop, or `none` while the system shows none. A module page paints its own background while it is `none`, and leaves it clear for the backdrop otherwise."
+        },
+        "tokens": {
+          "$ref": "../../theme-tokens.v1.json"
+        },
+        "variables": {
+          "description": "The same tokens as the CSS custom properties the desk sets on the pages it themes, by name as a script sets one (`style.setProperty`), unescaped, such as `{\"--q-color-text\": \"#1b1f24\"}`.",
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        },
+        "theme": {
+          "$ref": "#/definitions/ThemeInfo"
+        }
+      }
+    },
+    "ThemeMode": {
+      "title": "ThemeMode",
+      "description": "The mode the desk shows: the user's choice, or the system's with `system`, but `high-contrast` whenever the system asks for it.",
+      "type": "string",
+      "enum": ["light", "dark", "high-contrast"]
+    },
+    "ThemeInfo": {
+      "title": "ThemeInfo",
+      "description": "The theme package the desk shows: the one its manifest names, else Qordia's default.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "productName"],
+      "properties": {
+        "id": {
+          "description": "Its id, such as `acme.brand`.",
+          "type": "string"
+        },
+        "name": {
+          "description": "Its name for people.",
+          "type": "string"
+        },
+        "productName": {
+          "description": "What the desk calls itself under this theme: in its About box, tray and splash. `Qordia` unless the theme names another.",
+          "type": "string"
+        },
+        "logo": {
+          "description": "The address its logo for the look the desk shows loads from, for a page to show, when it has one: its logo for dark backgrounds in dark mode, and in high contrast when the system is dark, else its logo.",
+          "type": "string"
+        },
+        "notificationSound": {
+          "description": "The address its sound for a new notification loads from, for a page to play, when it has one.",
+          "type": "string"
+        }
+      }
+    }
+  }
+}

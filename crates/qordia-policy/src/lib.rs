@@ -15,8 +15,10 @@ mod error;
 #[cfg(any(test, feature = "fakes"))]
 pub mod fakes;
 mod jws;
+mod locks;
 mod prefix;
 mod settings;
+mod team;
 mod telemetry;
 
 use serde_json::Value;

@@ -68,6 +68,24 @@ fn a_desk_opens_from_an_allowed_place_or_with_a_trusted_signature() {
 }
 
 #[test]
+fn a_teams_defaults_come_from_an_allowed_place_unless_the_manifest_pins_them() {
+    let allowed = machine(json!({ "AllowedManifestUrls": [TRADING] }));
+    let inside = url("https://desks.acme.example/trading/team.json");
+    let outside = url("https://admin.acme.example/team.json");
+    assert!(allowed.check_team(&inside, false).is_ok());
+    assert!(allowed.check_team(&outside, true).is_ok(), "pinned");
+    let refused = refusal(allowed.check_team(&outside, false));
+    assert_eq!(refused.key, "AllowedManifestUrls");
+    assert!(refused.fix.contains("team.integrity"), "{}", refused.fix);
+
+    let signed = machine(json!({ "RequireSignedManifest": true }));
+    assert!(signed.check_team(&inside, true).is_ok());
+    let refused = refusal(signed.check_team(&inside, false));
+    assert_eq!(refused.key, "RequireSignedManifest");
+    assert!(machine(json!({})).check_team(&outside, false).is_ok());
+}
+
+#[test]
 #[cfg_attr(miri, ignore = "elliptic-curve arithmetic is too slow under miri")]
 fn a_signature_counts_only_for_its_place_its_key_and_these_bytes() {
     let (key, stranger) = (signer(7), Signer::new("other", 9).unwrap());

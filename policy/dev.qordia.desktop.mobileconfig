@@ -52,6 +52,11 @@
 								</array>
 								<key>DevToolsEnabled</key>
 								<false/>
+								<key>LockedSettings</key>
+								<array>
+									<string>qordia.desk.themeMode</string>
+									<string>qordia.dock.*</string>
+								</array>
 								<key>ManifestSigningKeys</key>
 								<array>
 									<string>{&quot;kty&quot;:&quot;EC&quot;,&quot;crv&quot;:&quot;P-256&quot;,&quot;kid&quot;:&quot;91khzW07t7NAXCGmR9gt3BgE2zeKfckPlTf9E3W_EWE&quot;,&quot;x&quot;:&quot;mAJDCm8VdBfkktSnfOespWE1aL_QUWBV-emLLJZ9tjY&quot;,&quot;y&quot;:&quot;8iwrm1D8RLxEJ_DeRHWTVp88aV4mFw6IQmbCyJ-lqsE&quot;}</string>

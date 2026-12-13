@@ -30,11 +30,16 @@ const STEPS: [Step; 10] = [
     ("miri", miri::check),
 ];
 
-/// Everything on this machine, then what `@qordia/testing` runs as WebAssembly.
+/// Everything on this machine, then what `@qordia/testing` and `@qordia/theme` run as
+/// WebAssembly.
 fn clippy(root: &Path) -> Result {
     let scopes: [&[&str]; 2] = [
         &["--workspace", "--all-targets", "--all-features"],
-        &["-p=qordia-adapter-wasm", "--target=wasm32-unknown-unknown"],
+        &[
+            "-p=qordia-adapter-wasm",
+            "-p=qordia-adapter-theme-wasm",
+            "--target=wasm32-unknown-unknown",
+        ],
     ];
     scopes.into_iter().try_for_each(|scope| {
         let args = [&["clippy"], scope, &["--", "-D", "warnings"]].concat();

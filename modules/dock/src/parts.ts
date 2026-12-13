@@ -1,9 +1,20 @@
 import type { Channel, Icon } from '@finos/fdc3-standard';
-import type { WindowInfo } from '@qordia/module';
-import { button } from '@qordia/ui-kit';
+import type { Position, WindowInfo } from '@qordia/module';
+import { button, tokenVar } from '@qordia/ui-kit';
+
+import { AWAY, type Edge } from './place';
+import type { OwnStrings } from './strings';
+
+const border = tokenVar('color.border');
+/** A group of the dock that shows, after another that does. */
+const later = '.q-dock-group:not([hidden], :empty) ~ .q-dock-group';
 
 export const CSS = `
 main {
+  /* The tiles fill the dock's thickness but for its padding and a little room. */
+  --dock-thick: 52px;
+  --dock-tile: calc(var(--dock-thick) - 16px);
+  --dock-icon: calc(var(--dock-tile) * 2 / 3);
   display: flex;
   align-items: center;
   gap: 4px;
@@ -16,16 +27,29 @@ main {
 }
 main.q-dock-side { flex-direction: column; }
 .q-dock-group { display: flex; flex-direction: inherit; align-items: center; gap: 4px; }
-.q-dock-group:empty { display: none; }
+.q-dock-group:empty, .q-dock-group[hidden], main:not(.q-dock-floating) > .q-dock-grip,
+main.q-dock-no-channels .q-dock-window > .q-dock-swatch,
+main.q-dock-no-channels .q-dock-channels { display: none; }
 .q-dock-windows { flex: 1 0 auto; }
-.q-dock-group + .q-dock-group {
+${later} {
   padding-inline-start: 4px;
-  border-inline-start: 1px solid var(--q-border, GrayText);
+  border-inline-start: 1px solid ${border};
 }
-main.q-dock-side .q-dock-group + .q-dock-group {
+main.q-dock-side ${later} {
   padding: 4px 0 0;
   border: 0;
-  border-top: 1px solid var(--q-border, GrayText);
+  border-top: 1px solid ${border};
+}
+.q-dock-grip {
+  flex: none;
+  align-self: stretch;
+  width: 12px;
+  padding: 0;
+  border: 0;
+  background: radial-gradient(currentColor 1px, transparent 1.5px) center / 6px 6px;
+  color: ${tokenVar('color.textMuted')};
+  cursor: grab;
+  touch-action: none;
 }
 .q-dock-window { display: flex; flex-direction: inherit; align-items: center; gap: 2px; }
 .q-dock-channels { gap: 2px; }
@@ -33,34 +57,37 @@ main.q-dock-side .q-dock-group + .q-dock-group {
   display: grid;
   flex: none;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: var(--dock-tile);
+  height: var(--dock-tile);
   padding: 0;
-  font-weight: 600;
+  font-weight: ${tokenVar('font.weight.strong')};
 }
-.q-dock-tile img { width: 24px; height: 24px; }
-.q-dock-tile svg { width: 20px; height: 20px; }
+.q-dock-tile img { width: var(--dock-icon); height: var(--dock-icon); }
+.q-dock-tile svg { width: calc(var(--dock-icon) - 4px); height: calc(var(--dock-icon) - 4px); }
 /* The Sign out button opens on the dock's inner side, so the tile stays under the pointer. */
 .q-dock-session { flex-direction: row-reverse; }
 main.q-dock-side .q-dock-session { flex-direction: column-reverse; }
 .q-dock-confirm {
   font-size: 10px;
   line-height: 1.1;
-  box-shadow: inset 0 0 0 1px var(--q-border, GrayText);
+  box-shadow: inset 0 0 0 1px ${border};
 }
 .q-dock-swatch {
   flex: none;
   width: 14px;
   height: 14px;
   padding: 0;
-  border: 2px solid var(--q-border, GrayText);
+  border: 2px solid ${border};
   box-sizing: border-box;
   border-radius: 50%;
-  background: var(--q-swatch, transparent);
+  background: var(--dock-swatch, transparent);
 }
 button.q-dock-swatch { cursor: pointer; }
 .q-dock-swatch[aria-pressed='true'] { outline: 2px solid currentColor; outline-offset: 1px; }
-.q-dock-swatch:focus-visible { outline: 2px solid var(--q-accent, Highlight); outline-offset: 1px; }
+.q-dock-swatch:focus-visible {
+  outline: 2px solid ${tokenVar('color.focus')};
+  outline-offset: 1px;
+}
 `;
 
 /** What the dock does when the user presses a window's parts. */
@@ -126,6 +153,7 @@ export function group(label: string, className = ''): HTMLElement {
  * finds it again after the dock redraws.
  */
 export function windowEntry(
+  strings: OwnStrings,
   window: WindowInfo,
   title: string,
   icons: readonly Icon[] | undefined,
@@ -139,13 +167,12 @@ export function windowEntry(
     actions.focus(instanceId);
   });
   front.dataset['key'] = `${instanceId} window`;
-  const on = `${title}: ${current ? nameOf(current) : 'no channel'}`;
   const { toggle } = actions;
   let picker: HTMLElement;
   if (toggle === undefined) {
-    picker = swatch(current, on);
+    picker = swatch(current, swatchName(strings, title, current, false));
   } else {
-    picker = swatch(current, `${on}. Change channel`, () => {
+    picker = swatch(current, swatchName(strings, title, current, true), () => {
       toggle(instanceId);
     });
     picker.setAttribute('aria-expanded', String(expanded));
@@ -156,22 +183,41 @@ export function windowEntry(
   entry.dataset['app'] = window.appId;
   entry.append(front, picker);
   if (expanded) {
-    entry.append(choices(instanceId, channels, window.channel, actions));
+    entry.append(choices(strings, instanceId, channels, window.channel, actions));
   }
   return entry;
 }
 
+/**
+ * The name of the swatch of the window named `title`, on `channel` or on none, which offers to
+ * change it if it `changes`.
+ */
+function swatchName(
+  strings: OwnStrings,
+  title: string,
+  channel: Channel | undefined,
+  changes: boolean,
+): string {
+  if (channel === undefined) {
+    return strings.text(changes ? 'changeNoChannel' : 'onNoChannel', { window: title });
+  }
+  const values = { window: title, channel: nameOf(channel) };
+  return strings.text(changes ? 'changeChannel' : 'onChannel', values);
+}
+
 /** The swatches of no channel and of each of `channels`, `current` pressed. */
 function choices(
+  strings: OwnStrings,
   instanceId: string,
   channels: readonly Channel[],
   current: string | null,
   { join }: WindowActions,
 ): HTMLElement {
-  const row = group('User channels', 'q-dock-channels');
+  const row = group(strings.text('userChannels'), 'q-dock-channels');
   for (const channel of [undefined, ...channels]) {
     const id = channel?.id ?? null;
-    const made = swatch(channel, channel ? nameOf(channel) : 'No channel', () => {
+    const name = channel ? nameOf(channel) : strings.text('noChannel');
+    const made = swatch(channel, name, () => {
       join(instanceId, id);
     });
     made.dataset['key'] = `${instanceId} ${String(id)}`;
@@ -190,7 +236,7 @@ function swatch(channel: Channel | undefined, label: string, onClick?: () => voi
   const made = onClick === undefined ? picture(label) : labelled('q-dock-swatch', label, onClick);
   const color = channel?.displayMetadata?.color;
   if (color !== undefined) {
-    made.style.setProperty('--q-swatch', color);
+    made.style.setProperty('--dock-swatch', color);
   }
   return made;
 }
@@ -216,9 +262,9 @@ function nameOf(channel: Channel): string {
  * to another window hides the button. It leaves the keyboard on the tile, so a held key that
  * shows the button does not press it.
  */
-export function signOutTile(signOut: () => void): HTMLElement {
-  const part = group('Session', 'q-dock-session');
-  const confirm = button('Sign out', 'q-flat q-dock-tile q-dock-confirm', signOut);
+export function signOutTile(strings: OwnStrings, signOut: () => void): HTMLElement {
+  const part = group(strings.text('session'), 'q-dock-session');
+  const confirm = button(strings.text('signOut'), 'q-flat q-dock-tile q-dock-confirm', signOut);
   const expand = (expanded: boolean): void => {
     if (expanded) {
       part.append(confirm);
@@ -234,7 +280,7 @@ export function signOutTile(signOut: () => void): HTMLElement {
       expand(false);
     }
   };
-  const offer = labelled('q-flat q-dock-tile', 'Sign out…', () => {
+  const offer = labelled('q-flat q-dock-tile', strings.text('signOutOffer'), () => {
     expand(!confirm.isConnected);
   });
   offer.append(powerIcon());
@@ -250,6 +296,58 @@ export function signOutTile(signOut: () => void): HTMLElement {
   window.addEventListener('blur', elsewhere);
   part.append(offer);
   return part;
+}
+
+/** How far one press of an arrow key moves a floating dock, in logical pixels. */
+const STEP = 16;
+/** The edge each arrow key moves a floating dock towards. */
+const ARROWS: Partial<Record<string, Edge>> = {
+  ArrowLeft: 'left',
+  ArrowRight: 'right',
+  ArrowUp: 'top',
+  ArrowDown: 'bottom',
+};
+
+/**
+ * The grip a floating dock is moved by: dragging it with the main button, or pressing an arrow
+ * key, asks `moveTo` to put the dock, which is at `at`, somewhere else. The arrows go the way
+ * they point on the screen, whichever way the page's text runs.
+ */
+export function grip(
+  strings: OwnStrings,
+  at: () => Position | undefined,
+  moveTo: (to: Position) => void,
+): HTMLButtonElement {
+  const made = labelled('q-dock-grip', strings.text('moveDock'), () => undefined);
+  let drag: { pointer: Position; dock: Position } | undefined;
+  made.addEventListener('pointerdown', (event) => {
+    const dock = at();
+    if (event.button === 0 && dock !== undefined) {
+      drag = { pointer: { x: event.screenX, y: event.screenY }, dock };
+      made.setPointerCapture(event.pointerId);
+    }
+  });
+  made.addEventListener('pointermove', (event) => {
+    if (drag !== undefined) {
+      const { pointer, dock } = drag;
+      moveTo({ x: dock.x + event.screenX - pointer.x, y: dock.y + event.screenY - pointer.y });
+    }
+  });
+  const drop = (): void => {
+    drag = undefined;
+  };
+  made.addEventListener('pointerup', drop);
+  made.addEventListener('pointercancel', drop);
+  made.addEventListener('keydown', (event) => {
+    const edge = ARROWS[event.key];
+    const dock = at();
+    if (edge !== undefined && dock !== undefined) {
+      event.preventDefault();
+      const [dx, dy] = AWAY[edge];
+      moveTo({ x: dock.x + dx * STEP, y: dock.y + dy * STEP });
+    }
+  });
+  return made;
 }
 
 /** A power symbol in the text's colour. */
@@ -271,23 +369,4 @@ function powerIcon(): SVGSVGElement {
   path.setAttribute('d', 'M12 3v9M6.3 6.3a8 8 0 1 0 11.4 0');
   icon.append(path);
   return icon;
-}
-
-/**
- * Replaces the children of `parent` with `children`, and gives the keyboard back to the new
- * element with the `data-key` of the one that had it.
- */
-export function redraw(parent: HTMLElement, children: readonly HTMLElement[]): void {
-  const had = document.activeElement;
-  const key = had instanceof HTMLElement && parent.contains(had) ? had.dataset['key'] : undefined;
-  parent.replaceChildren(...children);
-  if (key !== undefined) {
-    focusKey(parent, key);
-  }
-}
-
-/** Gives the keyboard to the element in `parent` with the `data-key` `key`, if there is one. */
-export function focusKey(parent: HTMLElement, key: string): void {
-  const all = parent.querySelectorAll<HTMLElement>('[data-key]');
-  [...all].find((element) => element.dataset['key'] === key)?.focus();
 }

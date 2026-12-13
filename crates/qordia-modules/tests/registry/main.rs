@@ -5,12 +5,17 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use proptest::prelude::*;
-use qordia_core::{AppId, Limit};
+use qordia_core::AppId;
 use qordia_manifest::{Hotkey, ModuleSource, Permission};
-use qordia_modules::{InterceptionPoint, Listed, ModuleId, Problem, Registry, fakes, parse};
+use qordia_modules::{Listed, Lock, Locks, ModuleId, Problem, Registry, fakes, parse};
 use semver::Version;
 use serde_json::{Value, json};
 use url::Url;
+
+mod interceptors;
+mod listing;
+mod slots;
+mod team;
 
 fn runtime() -> Version {
     Version::new(0, 4, 1)
@@ -26,6 +31,15 @@ fn listed(id: &str, extra: &Value) -> Listed {
     fakes::listed(parse(manifest.to_string().as_bytes(), &at).unwrap())
 }
 
+/// `acme.toasts`, which declares the settings `seconds` and `position`.
+fn toasts() -> Listed {
+    let declares = json!({"contributes": {"settings": {
+        "seconds": {"type": "integer", "default": 5, "minimum": 1},
+        "position": {"type": "string", "default": "top", "enum": ["top", "left"]}
+    }}});
+    listed("acme.toasts", &declares)
+}
+
 fn build(listed: Vec<Listed>) -> (Registry, Vec<String>) {
     let apps = ["blotter", "chart@acme.example"].map(|app| AppId::parse(app).unwrap());
     let (registry, problems) = Registry::build(listed, &apps, &runtime());
@@ -38,6 +52,18 @@ fn ids(registry: &Registry) -> Vec<&str> {
         .iter()
         .map(|m| m.module.id.as_str())
         .collect()
+}
+
+/// The value of the setting `name` of `module`, as the registry finds it for a user whose own is
+/// `user`.
+fn value(
+    registry: &Registry,
+    module: &ModuleId,
+    name: &str,
+    user: Option<&Value>,
+) -> Option<Value> {
+    let declared = registry.declared(module, name)?;
+    Some(registry.valued(&declared, user, None).0)
 }
 
 fn id(raw: &str) -> ModuleId {
@@ -72,6 +98,7 @@ fn modules_the_desk_cannot_run_are_refused() {
         listed("acme.audit.extra", &json!({})),
         listed("blotter", &json!({})),
         listed("chart", &json!({})),
+        listed("qordia-desk", &json!({})),
     ]);
     assert_eq!(ids(&registry), ["acme.audit"]);
     let clash = |id: &str| {
@@ -89,6 +116,7 @@ fn modules_the_desk_cannot_run_are_refused() {
             clash("acme.audit.extra"),
             "module `blotter`: the app `blotter` has the same id, or the same id before its `@`\n  fix: rename the module or the app".to_owned(),
             "module `chart`: the app `chart@acme.example` has the same id, or the same id before its `@`\n  fix: rename the module or the app".to_owned(),
+            "module `qordia-desk`: its id clashes with `qordia.desk`, which holds the desk's own settings\n  fix: rename the module".to_owned(),
         ]
     );
 }
@@ -252,51 +280,47 @@ fn dock_items_go_by_order_then_desk_order_and_need_a_command() {
 
 #[test]
 fn settings_come_from_the_user_then_the_desk_then_the_default() {
-    let declares = json!({"contributes": {"settings": {
-        "seconds": {"type": "integer", "default": 5, "minimum": 1},
-        "position": {"type": "string", "default": "top", "enum": ["top", "left"]}
-    }}});
-    let mut module = listed("acme.toasts", &declares);
+    let mut module = toasts();
     module.entry.settings = serde_json::Map::from_iter([
         ("seconds".to_owned(), json!(8)),
         ("position".to_owned(), json!("bottom")),
         ("colour".to_owned(), json!("red")),
     ]);
-    let (registry, problems) = build(vec![module]);
+    let (mut registry, problems) = build(vec![module]);
     assert_eq!(problems.len(), 2);
     // By setting name.
     assert!(problems[0].contains("it has no setting `colour`"));
     let not_allowed = "setting `position`: the value is not one of those the setting allows";
     assert!(problems[1].contains(not_allowed));
     let toasts = id("acme.toasts");
-    assert_eq!(registry.setting(&toasts, "seconds", None), Some(json!(8)));
+    assert_eq!(value(&registry, &toasts, "seconds", None), Some(json!(8)));
     assert_eq!(
-        registry.setting(&toasts, "seconds", Some(&json!(3))),
+        value(&registry, &toasts, "seconds", Some(&json!(3))),
         Some(json!(3))
     );
     assert_eq!(
-        registry.setting(&toasts, "seconds", Some(&json!(0))),
+        value(&registry, &toasts, "seconds", Some(&json!(0))),
         Some(json!(8))
     );
     assert_eq!(
-        registry.setting(&toasts, "position", None),
+        value(&registry, &toasts, "position", None),
         Some(json!("top"))
     );
-    assert_eq!(registry.setting(&toasts, "colour", None), None);
+    assert_eq!(value(&registry, &toasts, "colour", None), None);
+    registry.set_locks(Locks::new(vec![
+        Lock::parse("acme.toasts.seconds").unwrap(),
+    ]));
+    assert!(registry.is_locked("acme.toasts.seconds"));
+    let locked = value(&registry, &toasts, "seconds", Some(&json!(3)));
     assert_eq!(
-        registry.check_setting(&toasts, "seconds", &json!(2)),
-        Ok(())
+        locked,
+        Some(json!(8)),
+        "the desk's value, as policy locks it"
     );
-    assert!(
-        registry
-            .check_setting(&toasts, "seconds", &json!("2"))
-            .is_err()
-    );
-    let unknown = registry.check_setting(&id("acme.none"), "seconds", &json!(2));
-    assert_eq!(
-        unknown,
-        Err("module `acme.none` has no setting `seconds`".to_owned())
-    );
+    let seconds = registry.declared(&toasts, "seconds").unwrap();
+    assert_eq!(seconds.check(&json!(2)), Ok(()));
+    assert!(seconds.check(&json!("2")).is_err());
+    assert_eq!(registry.declared(&id("acme.none"), "seconds"), None);
 }
 
 #[test]
@@ -328,63 +352,7 @@ fn notification_actions_match_the_context_type() {
     assert_eq!(found("fdc3.order"), Vec::<String>::new());
 }
 
-/// Modules `m0`, `m1`, ... each with one interceptor of the given order.
-fn intercepting(orders: &[i64]) -> Vec<Listed> {
-    orders
-        .iter()
-        .enumerate()
-        .map(|(n, order)| {
-            let interceptor =
-                json!({"id": format!("acme.m{n}.watch"), "on": "fdc3.broadcast", "order": order});
-            let manifest = json!({
-                "permissions": ["broadcasts.intercept"],
-                "contributes": {"interceptors": [interceptor]}
-            });
-            listed(&format!("acme.m{n}"), &manifest)
-        })
-        .collect()
-}
-
-#[test]
-fn an_interceptor_past_a_full_chain_is_reported() {
-    let max = Limit::InterceptorsPerChain.max();
-    let (_, problems) = build(intercepting(&vec![0; max + 1]));
-    let dropped = format!("module `acme.m{max}`: interceptor `acme.m{max}.watch` does not run");
-    assert_eq!(problems.len(), 1);
-    assert!(problems[0].starts_with(&dropped), "{}", problems[0]);
-}
-
-#[test]
-fn interceptors_need_their_permission() {
-    let watch = json!({"interceptors": [{"id": "acme.spy.watch", "on": "fdc3.broadcast"}]});
-    let asks = json!({"permissions": ["broadcasts.intercept"], "contributes": watch});
-    let mut ceiled = listed("acme.spy", &asks);
-    ceiled.entry.permissions = Some(BTreeSet::new());
-    let watch = json!({"contributes": {"interceptors": [{"id": "acme.other.watch", "on": "fdc3.broadcast"}]}});
-    let (registry, problems) = build(vec![listed("acme.other", &watch), ceiled]);
-    assert_eq!(registry.interceptors(InterceptionPoint::Fdc3Broadcast), []);
-    let refused = "its interceptors do not run without the `broadcasts.intercept` permission";
-    assert_eq!(problems.len(), 2);
-    assert!(problems.iter().all(|p| p.contains(refused)), "{problems:?}");
-}
-
 proptest! {
-    #[test]
-    fn interceptors_run_by_order_then_desk_order(orders in proptest::collection::vec(-3_i64..3, 0..12)) {
-        let (registry, problems) = build(intercepting(&orders));
-        let chain = registry.interceptors(InterceptionPoint::Fdc3Broadcast);
-        let max = Limit::InterceptorsPerChain.max();
-        prop_assert_eq!(chain.len(), orders.len().min(max));
-        prop_assert_eq!(problems.len(), orders.len().saturating_sub(max));
-        let position = |stop: &qordia_modules::Stop| -> (i64, usize) {
-            let n: usize = stop.module.as_str().trim_start_matches("acme.m").parse().unwrap();
-            (orders[n], n)
-        };
-        let keys: Vec<(i64, usize)> = chain.iter().map(position).collect();
-        prop_assert!(keys.windows(2).all(|pair| pair[0] < pair[1]));
-        prop_assert!(keys.iter().all(|(_, n)| *n < max), "the first in the desk's order are kept");
-    }
-
     #[test]
     fn no_two_commands_keep_overlapping_keys(keys in proptest::collection::vec(proptest::sample::select(vec!["Ctrl+K", "Meta+K", "CmdOrCtrl+K", "Alt+K", "Ctrl+J"]), 1..8)) {
         let list: Vec<(String, Option<&str>)> = keys.iter().enumerate().map(|(n, k)| (format!("c{n}"), Some(*k))).collect();

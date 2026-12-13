@@ -20,7 +20,7 @@ use url::Url;
 use crate::loading::{VERSION, listing, unmanaged, write_module};
 use crate::support::{desk, fixture, no_fetch, now, sign_in_page, signed_in};
 
-fn clock() -> Arc<FakeClock> {
+pub(crate) fn clock() -> Arc<FakeClock> {
     Arc::new(FakeClock::new(Timestamp::from_millis(0)))
 }
 

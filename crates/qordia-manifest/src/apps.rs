@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 
 use qordia_core::{AppId, AppKey, Limit, Scope};
-use qordia_types::manifest_v1::{self as record, Permission};
+use qordia_types::manifest_v1::{self as record, AppThemeInject, Permission};
 use qordia_windows::{Kind, Size};
 
 use crate::check::{SPLIT, not_blank, within};
@@ -102,6 +102,7 @@ fn app(
         scopes,
         listing,
         intents,
+        themed: record.theme.as_ref().and_then(|theme| theme.inject) != Some(AppThemeInject::Off),
         record: record.clone(),
     })
 }
@@ -151,6 +152,7 @@ pub const fn for_modules_only(permission: Permission) -> bool {
     match permission {
         Permission::IntentsResolve
         | Permission::NotificationsManage
+        | Permission::AuthSignIn
         | Permission::BroadcastsIntercept
         | Permission::DeskInspect
         | Permission::ScreenReserve => true,
@@ -159,7 +161,8 @@ pub const fn for_modules_only(permission: Permission) -> bool {
         | Permission::StateShared
         | Permission::WorkspacesManage
         | Permission::AuthSignOut
-        | Permission::ChannelsManage => false,
+        | Permission::ChannelsManage
+        | Permission::SettingsManage => false,
     }
 }
 
@@ -202,6 +205,20 @@ mod tests {
         );
         assert!(matches!(&app.source, AppSource::Bundle { entry, .. } if entry == "/index.html"));
         assert!(app.permissions.is_empty());
+        assert!(app.themed);
+    }
+
+    #[test]
+    fn an_app_may_take_none_of_the_desks_theme() {
+        let with = |inject| {
+            let mut app = record("chart", "chart/index.html");
+            app.theme = Some(record::AppTheme {
+                inject: Some(inject),
+            });
+            check(&[app]).0.remove(0).themed
+        };
+        assert!(with(AppThemeInject::Vars));
+        assert!(!with(AppThemeInject::Off));
     }
 
     #[test]

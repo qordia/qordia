@@ -198,6 +198,24 @@ importers:
       '@finos/fdc3-standard':
         specifier: 3.0.0
         version: 3.0.0
+      '@qordia/i18n':
+        specifier: workspace:*
+        version: link:../../packages/i18n
+      '@qordia/module':
+        specifier: workspace:*
+        version: link:../../packages/module
+      '@qordia/testing':
+        specifier: workspace:*
+        version: link:../../packages/testing
+      '@qordia/ui-kit':
+        specifier: workspace:*
+        version: link:../../packages/ui-kit
+
+  modules/settings:
+    devDependencies:
+      '@qordia/i18n':
+        specifier: workspace:*
+        version: link:../../packages/i18n
       '@qordia/module':
         specifier: workspace:*
         version: link:../../packages/module
@@ -209,16 +227,53 @@ importers:
         version: link:../../packages/ui-kit
 
   packages/cli:
+    dependencies:
+      '@qordia/theme':
+        specifier: workspace:*
+        version: link:../theme
     devDependencies:
+      '@qordia/dock':
+        specifier: workspace:*
+        version: link:../../modules/dock
+      '@qordia/inspector':
+        specifier: workspace:*
+        version: link:../../modules/inspector
+      '@qordia/intent-resolver':
+        specifier: workspace:*
+        version: link:../../modules/intent-resolver
+      '@qordia/launcher':
+        specifier: workspace:*
+        version: link:../../modules/launcher
+      '@qordia/module':
+        specifier: workspace:*
+        version: link:../module
+      '@qordia/notification-center':
+        specifier: workspace:*
+        version: link:../../modules/notification-center
+      '@qordia/settings':
+        specifier: workspace:*
+        version: link:../../modules/settings
+      '@qordia/testing':
+        specifier: workspace:*
+        version: link:../testing
       jose:
         specifier: 6.2.19
         version: 6.2.19
+
+  packages/i18n:
+    dependencies:
+      '@qordia/protocol':
+        specifier: workspace:*
+        version: link:../protocol
 
   packages/module:
     dependencies:
       '@finos/fdc3-standard':
         specifier: 3.0.0
         version: 3.0.0
+      '@qordia/i18n':
+        specifier: workspace:*
+        version: link:../i18n
       '@qordia/platform':
         specifier: workspace:*
         version: link:../platform
@@ -389,7 +444,17 @@ importers:
         specifier: workspace:*
         version: link:../sdk-fdc3
 
-  packages/ui-kit: {}
+  packages/theme:
+    dependencies:
+      '@qordia/protocol':
+        specifier: workspace:*
+        version: link:../protocol
+
+  packages/ui-kit:
+    dependencies:
+      '@qordia/theme':
+        specifier: workspace:*
+        version: link:../theme
 
 packages:
 

@@ -19,7 +19,7 @@ const NONE: [[&str; 0]; 1] = [[]];
 const SAME: [[&str; 0]; 0] = [];
 
 /// A module whose command has a hotkey and is in the tray.
-fn launcher() -> Value {
+pub(crate) fn launcher() -> Value {
     json!({"id": "acme.launcher", "version": "1.0.0", "engine": "*", "title": "Launcher",
         "main": "index.js", "contributes": {"commands": [{"id": "acme.launcher.show",
             "title": "Show the launcher", "hotkey": "Ctrl+Space", "tray": true}]}})
@@ -33,7 +33,7 @@ fn focus(desk: &Desk, instance: &InstanceId, focused: bool) {
     desk.runtime.on_host_event(&event).unwrap();
 }
 
-fn hotkey(raw: &str) -> Hotkey {
+pub(crate) fn hotkey(raw: &str) -> Hotkey {
     Hotkey::parse(raw, "hotkey").unwrap()
 }
 

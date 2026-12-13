@@ -10,7 +10,7 @@ use qordia_auth::{SecretStore, SecretString};
 use qordia_core::{AppId, Classify, ErrorCode, Limit};
 use qordia_manifest::{INSPECTOR, Manifest, ManifestError, ModuleEntry, ModuleSource, Permission};
 use qordia_modules::{Listed, Module, Registry};
-use qordia_policy::Policies;
+use qordia_policy::{Policies, PolicyError};
 use qordia_types::audit_event_v1::AuditDesk;
 use semver::Version;
 use url::Url;
@@ -23,7 +23,7 @@ use crate::startup::ManifestSource;
 
 mod error;
 
-pub use error::{FetchError, LoadError};
+pub use error::{FetchError, LoadError, Package};
 
 /// A fetched response.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -132,9 +132,19 @@ async fn read_manifest(
     policies: &Policies,
     fetch: &impl Fetch,
 ) -> Result<Fetched, LoadError> {
-    policies.may_open(location)?;
+    read_checked(location, |url| policies.may_open(url), fetch).await
+}
+
+/// The bytes of the file at `location`, at most a manifest's, and where they came from after any
+/// redirect, once policy's `check` lets them come from there and from `location`.
+pub(crate) async fn read_checked(
+    location: &Url,
+    check: impl Fn(&Url) -> Result<(), PolicyError>,
+    fetch: &impl Fetch,
+) -> Result<Fetched, LoadError> {
+    check(location)?;
     let loaded = load_bytes(location, Limit::ManifestBytes.max(), fetch).await?;
-    policies.may_open(&loaded.url)?;
+    check(&loaded.url)?;
     Ok(loaded)
 }
 
@@ -228,6 +238,7 @@ pub async fn load_modules(
     let apps: Vec<AppId> = manifest.apps().iter().map(|app| app.id.clone()).collect();
     let (mut registry, problems) = Registry::build(listed, &apps, version);
     registry.set_icons(crate::icons::read_icons(&registry, fetch).await);
+    registry.set_locks(policies.locked_settings());
     for problem in problems {
         let Some(from) = &problem.left_out else {
             tracing::warn!(%problem, "the desk does without a module's contribution");
@@ -301,7 +312,8 @@ async fn load_module(
     let (loaded, named) = match &entry.source {
         ModuleSource::Pinned { tarball, integrity } => {
             let cache = folders.pinned;
-            let folder = unpack_pinned(tarball, integrity, cache, fetch, policies, secrets).await?;
+            let pinned = (tarball, integrity, Package::Module);
+            let folder = unpack_pinned(pinned, cache, fetch, policies, secrets).await?;
             let location = manifest_in(&folder);
             let loaded = load_bytes(&location, Limit::ManifestBytes.max(), fetch).await?;
             (loaded, tarball.clone())
@@ -318,7 +330,7 @@ async fn load_module(
     let module = parsed(&loaded, qordia_modules::parse)?;
     policies
         .check_module(&module.id)
-        .map_err(|source| refused(&named, source))?;
+        .map_err(|source| refused(Package::Module, &named, source))?;
     Ok(module)
 }
 

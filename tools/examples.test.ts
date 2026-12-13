@@ -9,7 +9,7 @@ import { expect, it } from 'vitest';
  * apps or for modules.
  */
 const PRIVATE =
-  /__TAURI|__QORDIA__|@tauri-apps|plugin:qordia|@qordia\/(?!(?:platform|react|module|ui-kit|testing|source)(?![\w-]))/;
+  /__TAURI|__QORDIA__|@tauri-apps|plugin:qordia|@qordia\/(?!(?:platform|react|module|i18n|ui-kit|testing|source)(?![\w-]))/;
 
 it('the examples use only the public SDK', () => {
   const args = ['ls-files', '--cached', '--others', '--exclude-standard', 'examples'];

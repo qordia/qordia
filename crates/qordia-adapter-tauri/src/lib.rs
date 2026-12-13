@@ -8,20 +8,25 @@
 //! rules. Generic over the Tauri runtime, so tests drive the same code on the mock runtime.
 #![forbid(unsafe_code)]
 
+mod appearance;
+mod brand;
 mod bundle;
 mod calls;
 mod capability;
 mod desk;
 mod edges;
 mod environment;
+mod frame;
 mod host;
 mod hotkeys;
+mod locale;
 mod notifier;
 mod pages;
 mod plugin;
 mod reports;
 mod sign_in;
 mod system;
+mod theme;
 mod webview;
 
 use std::path::PathBuf;
@@ -31,17 +36,20 @@ use qordia_core::{AppId, AppKey, InstanceId};
 use qordia_windows::Kind;
 use tauri::{AppHandle, Manager, Runtime, WebviewWindow};
 
+pub use appearance::SystemLookReader;
 pub use bundle::{serve_bundles, serve_modules};
 pub use capability::grant;
 pub use desk::{confirm_link, icon, keep_running_in_tray, report_failure, tell, tray, with_desk};
 pub use environment::webview_crash_reports;
 pub use host::TauriWindowHost;
 pub use hotkeys::hotkeys;
+pub use locale::system_locale;
 pub use notifier::OsNotifier;
 pub use pages::{Pages, manage_pages};
 pub use plugin::plugin;
 pub use sign_in::SIGN_IN;
 pub use system::{OsPresence, OsRandom, SystemClock};
+pub use theme::serve_theme;
 
 /// What the labels, schemes and capabilities of windows of `kind` start with. An app and a module
 /// with the same key never share one.
@@ -99,6 +107,22 @@ fn bundle_scheme(kind: Kind, key: &AppKey) -> String {
     format!("{}-{key}", prefix(kind))
 }
 
+/// The origin of the runtime's scheme `scheme`. Tauri serves a custom scheme as
+/// `http://<scheme>.localhost` on Windows and Android, and as `<scheme>://localhost` elsewhere.
+fn scheme_origin(scheme: &str) -> String {
+    if cfg!(any(windows, target_os = "android")) {
+        format!("http://{scheme}.localhost")
+    } else {
+        format!("{scheme}://localhost")
+    }
+}
+
+/// The address of `path`, which starts with `/`, on the runtime's scheme `scheme`, as a webview
+/// opens it: Tauri maps it to the scheme's origin.
+fn scheme_url(scheme: &str, path: &str) -> Result<url::Url, url::ParseError> {
+    url::Url::parse(&format!("{scheme}://localhost{path}"))
+}
+
 /// Why the adapter could not set an app up.
 #[derive(Debug, thiserror::Error)]
 pub enum AdapterError {
@@ -125,6 +149,7 @@ pub enum AdapterError {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::brand::{ABOUT, SPLASH};
     use qordia_core::fakes::SequentialIdGen;
 
     #[test]
@@ -141,7 +166,7 @@ mod tests {
         assert_eq!(page_of(&label), Some((Kind::Module, instance)));
         assert_eq!(window_pattern(Kind::Module, &key), "module:chart:*");
         assert_eq!(bundle_scheme(Kind::Module, &key), "module-chart");
-        for other in [SIGN_IN, "app:chart", "app:chart:", "main"] {
+        for other in [SIGN_IN, SPLASH, ABOUT, "app:chart", "app:chart:", "main"] {
             assert_eq!(page_of(other), None, "{other}");
         }
     }

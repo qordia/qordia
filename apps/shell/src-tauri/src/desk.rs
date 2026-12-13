@@ -11,8 +11,8 @@ use qordia_adapter_http::{HttpIdp, HttpStateService, Network, SystemBrowser};
 use qordia_adapter_keyring::OsKeyring;
 use qordia_adapter_sqlite::SqliteStore;
 use qordia_adapter_tauri::{
-    OsNotifier, OsPresence, OsRandom, SystemClock, TauriWindowHost, grant, hotkeys, manage_pages,
-    tray, webview_crash_reports,
+    OsNotifier, OsPresence, OsRandom, SystemClock, SystemLookReader, TauriWindowHost, grant,
+    hotkeys, manage_pages, system_locale, tray, webview_crash_reports,
 };
 use qordia_audit::Auditor;
 use qordia_auth::Report;
@@ -21,6 +21,8 @@ use qordia_manifest::{LocalMode, Manifest};
 use qordia_modules::Registry;
 use qordia_policy::TelemetryPolicy;
 use qordia_runtime::{Ports, Runtime, StateSync};
+use qordia_strings::Strings;
+use qordia_theme::ThemeStack;
 use tauri::image::Image;
 use tauri::{App, Manager};
 use url::Url;
@@ -32,8 +34,12 @@ use crate::{audit, crashes, diagnostics};
 pub(crate) struct Desk {
     pub(crate) manifest: Manifest,
     pub(crate) modules: Registry,
-    /// The modules left out, to tell the user of.
+    /// The modules, and the theme, left out, to tell the user of.
     pub(crate) left_out: Vec<String>,
+    /// The desk's theme, unless it has Qordia's default.
+    pub(crate) theme: Option<ThemeStack>,
+    /// The strings of its theme and string packages.
+    pub(crate) strings: Strings,
     pub(crate) icon: Option<Image<'static>>,
     pub(crate) network: Network,
     /// The keyring, which keeps the user's tokens and the tokens of module registries.
@@ -55,7 +61,15 @@ pub(crate) struct Desk {
 /// Starts `desk`'s runtime in `app`, with the threads that keep it up.
 pub(crate) fn setup(app: &mut App, desk: Desk) -> Result<(), Box<dyn Error>> {
     let (ports, dues, reported) = ports(app, &desk)?;
-    let runtime = Arc::new(Runtime::new(desk.manifest, desk.modules, ports).with_dev(desk.dev));
+    let runtime = Runtime::new(desk.manifest, desk.modules, ports)
+        .with_dev(desk.dev)
+        .with_own_icon(desk.icon.is_some())
+        .with_unmanaged(desk.unmanaged)
+        .with_strings(desk.strings, system_locale());
+    let runtime = Arc::new(match desk.theme {
+        Some(theme) => runtime.with_theme(theme),
+        None => runtime,
+    });
     grant(app, &runtime.access(), &runtime.module_access())?;
     app.manage(Arc::clone(&runtime));
     let (origin, keyring) = (desk.audit.origin(), &desk.secrets);
@@ -76,16 +90,9 @@ pub(crate) fn setup(app: &mut App, desk: Desk) -> Result<(), Box<dyn Error>> {
     }
     let kept = desk.kept;
     let diagnose = move |runtime: &Runtime| {
-        diagnostics::to_downloads(&kept, reports.as_deref(), runtime.manifest().source());
+        diagnostics::to_downloads(&kept, reports.as_deref(), runtime);
     };
-    tray(
-        app,
-        runtime.manifest(),
-        &runtime.tray_commands(),
-        desk.icon,
-        desk.unmanaged,
-        diagnose,
-    )?;
+    tray(app, desk.icon, diagnose)?;
     #[cfg(any(windows, target_os = "linux"))]
     register_link_scheme(app);
     runtime.left_out(&desk.left_out);
@@ -119,7 +126,7 @@ fn ports(app: &mut App, desk: &Desk) -> Result<Wired, Box<dyn Error>> {
         host: Arc::new(TauriWindowHost::new(app.handle().clone())),
         ids: random.clone(),
         events: pages.clone(),
-        notifier: Arc::new(OsNotifier::new(&app.config().identifier)),
+        notifier: Arc::new(notifier(app)),
         hotkeys: hotkeys(app.handle()),
         transport: pages,
         clock: Arc::new(SystemClock),
@@ -135,8 +142,16 @@ fn ports(app: &mut App, desk: &Desk) -> Result<Wired, Box<dyn Error>> {
         }),
         audit: Arc::clone(&desk.audit),
         telemetry: spans,
+        appearance: Arc::new(SystemLookReader),
     };
     Ok((ports, dues, reported))
+}
+
+/// The notifier of `app`, whose toasts show the icon of its windows: the desk's, its theme's or
+/// the runtime's.
+fn notifier(app: &App) -> OsNotifier {
+    let folder = app.path().app_local_data_dir().ok();
+    OsNotifier::new(&app.config().identifier).with_logo(app.default_window_icon(), folder)
 }
 
 /// Has `runtime` sync each time it is `due`, and hear what sign-in `reported`, on threads of

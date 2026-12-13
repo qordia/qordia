@@ -5,7 +5,7 @@
   "description": "An action people run, which a module of the desk contributes.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["id", "title", "module"],
+  "required": ["id", "title", "module", "moduleTitle"],
   "properties": {
     "id": {
       "description": "Its id, which starts with its module's.",
@@ -21,6 +21,10 @@
     },
     "module": {
       "description": "The id of the module that runs it.",
+      "type": "string"
+    },
+    "moduleTitle": {
+      "description": "The name for people of the module that runs it.",
       "type": "string"
     }
   }

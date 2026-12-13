@@ -16,12 +16,12 @@ use tauri::{Builder, Runtime};
 
 use crate::{AdapterError, bundle_scheme};
 
-type Served = Response<Cow<'static, [u8]>>;
+pub(crate) type Served = Response<Cow<'static, [u8]>>;
 
-const HTML: &str = "text/html; charset=utf-8";
+pub(crate) const HTML: &str = "text/html; charset=utf-8";
 
 /// Content types by file extension; anything else is `application/octet-stream`.
-const TYPES: [(&str, &str); 20] = [
+const TYPES: [(&str, &str); 24] = [
     ("html", HTML),
     ("htm", HTML),
     ("js", "text/javascript; charset=utf-8"),
@@ -41,6 +41,10 @@ const TYPES: [(&str, &str); 20] = [
     ("woff", "font/woff"),
     ("woff2", "font/woff2"),
     ("ttf", "font/ttf"),
+    ("otf", "font/otf"),
+    ("wav", "audio/wav"),
+    ("ogg", "audio/ogg"),
+    ("mp3", "audio/mpeg"),
     ("txt", "text/plain; charset=utf-8"),
 ];
 
@@ -106,13 +110,17 @@ fn source(module: &Module) -> Result<(Option<PathBuf>, String), AdapterError> {
 
 /// The page of a module's window, which loads the script at `script` as an ES module.
 fn page(script: &str) -> String {
-    let src = script
-        .replace('&', "&amp;")
-        .replace('"', "&quot;")
-        .replace('<', "&lt;");
+    let src = html_escaped(script);
     format!(
         "<!doctype html>\n<meta charset=\"utf-8\">\n<script type=\"module\" src=\"{src}\"></script>\n"
     )
+}
+
+/// `text` as HTML text or a quoted attribute's value, which cannot end either.
+pub(crate) fn html_escaped(text: &str) -> String {
+    text.replace('&', "&amp;")
+        .replace('"', "&quot;")
+        .replace('<', "&lt;")
 }
 
 /// The response to one request on a module's scheme: its page, or a file in its folder `root`.
@@ -126,7 +134,7 @@ fn serve_module(page: &str, root: Option<&Path>, method: &Method, path: &str) ->
 }
 
 /// Registers `scheme`, whose requests `respond` answers off the event loop.
-fn register<R: Runtime>(
+pub(crate) fn register<R: Runtime>(
     builder: Builder<R>,
     scheme: String,
     respond: impl Fn(&Method, &str) -> Served + Clone + Send + Sync + 'static,
@@ -140,7 +148,7 @@ fn register<R: Runtime>(
             tauri::async_runtime::spawn_blocking(move || {
                 let response = respond(&method, &path);
                 let status = response.status();
-                tracing::debug!(scheme, %method, path, %status, "bundle request");
+                tracing::debug!(scheme, %method, path, %status, "request");
                 responder.respond(response);
             });
         },
@@ -172,7 +180,7 @@ fn serve(root: &Path, method: &Method, path: &str) -> Served {
     }
 }
 
-fn found(body: Vec<u8>, content_type: &'static str) -> Served {
+pub(crate) fn found(body: Vec<u8>, content_type: &'static str) -> Served {
     let mut response = Response::new(Cow::Owned(body));
     let headers = response.headers_mut();
     headers.insert(header::CONTENT_TYPE, HeaderValue::from_static(content_type));
@@ -194,7 +202,7 @@ fn read(root: &Path, path: &str) -> Result<(Vec<u8>, &'static str), StatusCode> 
     Ok((body, content_type(&real)))
 }
 
-fn content_type(path: &Path) -> &'static str {
+pub(crate) fn content_type(path: &Path) -> &'static str {
     let extension = path
         .extension()
         .and_then(|e| e.to_str())
@@ -205,7 +213,7 @@ fn content_type(path: &Path) -> &'static str {
         .map_or("application/octet-stream", |(_, content_type)| content_type)
 }
 
-fn status(code: StatusCode) -> Served {
+pub(crate) fn status(code: StatusCode) -> Served {
     let mut response = Response::new(Cow::Borrowed(&[][..]));
     *response.status_mut() = code;
     response

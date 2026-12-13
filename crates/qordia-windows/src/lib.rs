@@ -10,6 +10,7 @@ mod geometry;
 mod host;
 mod monitor;
 mod registry;
+mod text;
 
 #[cfg(any(test, feature = "fakes"))]
 pub mod fakes;
@@ -19,10 +20,12 @@ use qordia_core::{Classify, CoreError, ErrorCode, InstanceId};
 pub use edge::{Strip, along};
 pub use geometry::{Corner, Position, Size};
 pub use host::{
-    Content, HostError, HostEvent, Kind, Spot, Style, WindowHost, WindowSpec, WindowState,
+    Content, Frame, FrameColors, HostError, HostEvent, Kind, PageFont, PageTheme, Scheme, Spot,
+    Style, WindowHost, WindowSpec, WindowState,
 };
 pub use monitor::{Area, Monitor, bring_back, fitted, locate, restore};
 pub use registry::{Change, Window, WindowRegistry};
+pub use text::DeskText;
 
 /// Errors from the window registry and window geometry.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]

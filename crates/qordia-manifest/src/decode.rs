@@ -30,18 +30,26 @@ pub fn decode<T: DeserializeOwned>(bytes: &[u8], schema: &str) -> Result<T, Issu
             ),
         ));
     }
-    let text = std::str::from_utf8(bytes).map_err(|error| {
+    let text = utf8_text(bytes).map_err(|error| {
         let problem = format!("the manifest is not UTF-8 text: {error}");
         Issue::new(ROOT, problem, "save the file as UTF-8")
     })?;
-    // Windows PowerShell 5.1 writes UTF-8 with a byte-order mark.
-    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     let mut json = serde_json::Deserializer::from_str(text);
     let record: T = serde_path_to_error::deserialize(&mut json)
         .map_err(|error| from_serde(&error.path().to_string(), error.inner(), schema))?;
     json.end()
         .map_err(|error| from_serde(ROOT, &error, schema))?;
     Ok(record)
+}
+
+/// `bytes` as UTF-8 text, without the byte-order mark Windows PowerShell 5.1 writes.
+///
+/// # Errors
+///
+/// When `bytes` are not UTF-8.
+pub fn utf8_text(bytes: &[u8]) -> Result<&str, std::str::Utf8Error> {
+    let text = std::str::from_utf8(bytes)?;
+    Ok(text.strip_prefix('\u{feff}').unwrap_or(text))
 }
 
 fn from_serde(path: &str, error: &serde_json::Error, schema: &str) -> Issue {

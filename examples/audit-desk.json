@@ -52,6 +52,7 @@
     { "source": "@qordia/intent-resolver" },
     { "source": "@qordia/notification-center" },
     { "source": "@qordia/dock" },
+    { "source": "@qordia/settings" },
     { "source": "./modules/audit-log" }
   ],
   "workspaces": [

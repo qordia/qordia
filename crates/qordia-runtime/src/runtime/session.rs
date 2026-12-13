@@ -12,8 +12,11 @@ use qordia_core::{InstanceId, Timestamp, lock};
 use qordia_types::session_v1::{SessionEvent, SessionEventType, SessionState};
 use qordia_workspace::UserKey;
 
+use qordia_modules::Slot;
+
 use super::Runtime;
 use super::answers::{Answer, Reply};
+use super::slots::Own;
 use crate::error::{RuntimeError, to_platform_error};
 use crate::events::Event;
 #[cfg(not(target_arch = "wasm32"))]
@@ -49,6 +52,14 @@ impl Runtime {
             let kept = self.ports.secrets.load(broker.entry());
             let kept = kept.inspect_err(|error| tracing::warn!(%error, "cannot read the session"));
             self.act(&mut broker, Input::Start(kept.ok().flatten()));
+        }
+        // Once the session is back, so the look is in the user's mode, and the keys theirs.
+        self.start_theme();
+        self.refresh_keys();
+        self.retext();
+        // Not for a sign-in page that shows at once.
+        if self.user().is_ok() {
+            self.show_splash();
         }
         self.arrange(true);
         self.open_next();
@@ -183,6 +194,10 @@ impl Runtime {
                 state,
             });
             self.announce(&event, &self.audience(|_| true));
+            // Each user has a mode, keys and a locale of their own.
+            self.theme_changed();
+            self.refresh_keys();
+            self.retext();
             if state == SessionState::SignedOut {
                 let user = lock(&self.session).user.clone();
                 self.save(user, None);
@@ -265,7 +280,8 @@ impl Runtime {
             host.show_apps(false);
             self.show_modules(false);
             self.recheck_keyboard();
-            return host.show_sign_in(true);
+            self.end_splash();
+            return self.show_screen(Slot::SignIn, Own::Show);
         };
         if new {
             self.forget_activity();
@@ -275,7 +291,7 @@ impl Runtime {
         host.show_apps(true);
         self.show_modules(true);
         if !new {
-            host.show_sign_in(false);
+            self.hide_screen(Slot::SignIn);
         }
     }
 

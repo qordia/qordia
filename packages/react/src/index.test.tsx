@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { type TestApp, createDesk } from '@qordia/testing';
+import { type TestApp, type TestDesk, createDesk } from '@qordia/testing';
 import { cleanup, renderHook, waitFor } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -8,6 +8,7 @@ import {
   useClearContext,
   useFdc3Context,
   useIntentListener,
+  useTheme,
   useUserChannel,
   useWindow,
 } from './index';
@@ -26,11 +27,12 @@ const MSFT = { type: 'fdc3.instrument', id: { ticker: 'MSFT' } };
 const RED = 'fdc3.channel.1';
 
 /** The test's page is the chart's, next to a blotter on the red channel. */
+let desk: TestDesk;
 let blotter: TestApp;
 let chart: TestApp;
 
 beforeEach(async () => {
-  const desk = await createDesk(manifest);
+  desk = await createDesk(manifest);
   blotter = await desk.connect('blotter');
   chart = await desk.connect('chart');
   await blotter.fdc3.joinUserChannel(RED);
@@ -157,6 +159,21 @@ describe('useWindow', () => {
 
     await waitFor(() => {
       expect(result.current?.position).toEqual({ x: 40, y: 50 });
+    });
+  });
+});
+
+describe('useTheme', () => {
+  it("follows the desk's look", async () => {
+    const { result } = renderHook(() => useTheme(), strict);
+    await waitFor(() => {
+      expect(result.current?.mode).toBe('light');
+    });
+
+    desk.setSystemLook({ highContrast: true });
+
+    await waitFor(() => {
+      expect(result.current?.mode).toBe('high-contrast');
     });
   });
 });

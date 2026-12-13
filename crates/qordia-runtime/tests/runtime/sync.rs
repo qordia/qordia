@@ -20,15 +20,13 @@ use serde_json::{Value, json};
 
 use crate::choosing::registry_of;
 use crate::layouts::{apps, open, save};
-use crate::modules::module_window;
-use crate::settings::{changed, set as set_setting, toasts};
 use crate::support::{Desk, ISSUER, app, desk_with, manifest_with_sign_in, respond, sign_in};
 
 const THEME: &str = "shared/theme";
 
 /// A state service in memory, which checks that a token only reaches the documents of its user.
 #[derive(Clone, Default)]
-struct Service(Arc<Inner>);
+pub(crate) struct Service(Arc<Inner>);
 
 #[derive(Default)]
 struct Inner {
@@ -139,7 +137,7 @@ fn computer(service: &Service) -> Desk {
 }
 
 /// The desk on a computer that is new to alice, with a module for each manifest in `modules`.
-fn computer_with(service: &Service, modules: &[Value]) -> Desk {
+pub(crate) fn computer_with(service: &Service, modules: &[Value]) -> Desk {
     let service = Arc::new(service.clone());
     let manifest = manifest_with_sign_in();
     let modules = registry_of(&manifest, modules);
@@ -150,7 +148,7 @@ fn computer_with(service: &Service, modules: &[Value]) -> Desk {
 }
 
 /// Syncs `desk` once. Returns whether another sync is due.
-fn sync(desk: &Desk) -> Result<bool, StoreError> {
+pub(crate) fn sync(desk: &Desk) -> Result<bool, StoreError> {
     sync_while(desk, || respond(desk))
 }
 
@@ -294,27 +292,6 @@ fn apps_hear_of_state_from_another_computer() {
         (&json!("team"), &json!("limits"))
     );
     assert!(audience.contains(&here));
-}
-
-#[test]
-fn a_module_hears_of_its_setting_from_another_computer() {
-    let service = Service::default();
-    let (home, office) = (
-        computer_with(&service, &[toasts()]),
-        computer_with(&service, &[toasts()]),
-    );
-    let (there, here) = (
-        module_window(&home).instance,
-        module_window(&office).instance,
-    );
-    for desk in [&home, &office] {
-        sync(desk).unwrap();
-        desk.events.take();
-    }
-    set_setting(&home, &there, "seconds", &json!(8)).ok();
-    sync(&home).unwrap();
-    sync(&office).unwrap();
-    assert_eq!(office.events.take(), [(changed(8), vec![here])]);
 }
 
 #[test]

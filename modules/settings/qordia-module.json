@@ -1,0 +1,14 @@
+{
+  "$schema": "https://qordia.dev/schemas/module-manifest.v1.json",
+  "id": "qordia.settings",
+  "version": "0.0.0",
+  "engine": "~0.0.0",
+  "title": "Settings",
+  "description": "Shows every setting of the desk and the key of each command, with where each comes from, and lets the user give their own or take it back.",
+  "main": "dist/index.js",
+  "permissions": ["settings.manage"],
+  "window": { "width": 760, "height": 560 },
+  "contributes": {
+    "commands": [{ "id": "qordia.settings.show", "title": "Show settings", "tray": true }]
+  }
+}

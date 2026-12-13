@@ -10,6 +10,12 @@ pub use qordia_types::ErrorCode;
 pub trait Classify {
     /// The public category of this error.
     fn code(&self) -> ErrorCode;
+
+    /// What a caller may need beside the message, such as `{"lockedBy": "policy"}`: none unless
+    /// the error says.
+    fn details(&self) -> serde_json::Map<String, serde_json::Value> {
+        serde_json::Map::new()
+    }
 }
 
 /// Why a raw string is not a valid id.

@@ -22,6 +22,8 @@ qordia-fdc3 = { workspace = true }
 qordia-manifest = { workspace = true }
 qordia-modules = { workspace = true }
 qordia-permissions = { workspace = true }
+qordia-strings = { workspace = true }
+qordia-theme = { workspace = true }
 qordia-types = { workspace = true }
 qordia-windows = { workspace = true }
 qordia-workspace = { workspace = true }
@@ -35,9 +37,8 @@ url = { workspace = true }
 # Machine policy is read, and pinned modules unpacked, as a desk starts, which the WebAssembly
 # build does not do.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-flate2 = { workspace = true }
+qordia-modules = { workspace = true, features = ["tgz"] }
 qordia-policy = { workspace = true }
-tar = { workspace = true }
 
 [dev-dependencies]
 proptest = { workspace = true }
@@ -45,9 +46,10 @@ qordia-audit = { workspace = true, features = ["fakes"] }
 qordia-auth = { workspace = true, features = ["fakes"] }
 qordia-core = { workspace = true, features = ["fakes"] }
 qordia-fdc3 = { workspace = true, features = ["fakes"] }
-qordia-modules = { workspace = true, features = ["fakes"] }
+qordia-modules = { workspace = true, features = ["fakes", "tgz"] }
 qordia-policy = { workspace = true, features = ["fakes"] }
 qordia-runtime = { workspace = true, features = ["fakes"] }
+qordia-theme = { workspace = true, features = ["fakes"] }
 qordia-windows = { workspace = true, features = ["fakes"] }
 qordia-workspace = { workspace = true, features = ["fakes"] }
 tempfile = { workspace = true }

@@ -45,15 +45,16 @@ export default defineModule({
 - `title`, and `description`: for people.
 - `main`: the script, in the module's folder. It runs as a `<script type="module">` on a page of
   its own, at an origin of its own.
-- `permissions`: what the module may use, from the same list as apps', plus four for modules only
+- `permissions`: what the module may use, from the same list as apps', plus those for modules only
   (see [the manifest](manifest.md#modules)). The desk may give it fewer.
 - `window`: the size and look of its window: `width`, `height`, `resizable`, `frame`,
   `alwaysOnTop`, `taskbar`, and `focusable`, which a window for toasts turns off so a click on it
   leaves the keyboard with the app the user works in.
 - `contributes`: what the module adds to the desk, such as `commands` and `dockItems` (see
   [below](#commands-and-dock-items)), `settings` (see [below](#settings)),
-  `notificationActions` (see [below](#showing-notifications)) and `interceptors` (see
-  [below](#intercepting-broadcasts)). Each id starts with the module's id and a `.`.
+  `notificationActions` (see [below](#showing-notifications)), `interceptors` (see
+  [below](#intercepting-broadcasts)) and `slots` (see [below](#slots)). Each id starts with the
+  module's id and a `.`.
 
 ## Its window
 
@@ -121,11 +122,13 @@ from `changed`. The event is `monitors.changed`, and every module's pages hear i
 ## Its context
 
 `defineModule(definition)` runs `definition.activate(context)` once, as the window loads, and
-`definition.deactivate()` once, when the user signs out or the page goes away. Outside a module's
+`definition.deactivate()` once, when the user signs out or the page goes away; a page the desk
+opened for a [slot](#slots) goes on as the user signs out. Outside a module's
 window, such as in a test, it only returns `definition`. The context has:
 
-- `module`: the module's `id`, `version` and `title`, and the `permissions` it was
-  [granted](manifest.md#modules).
+- `module`: the module's `id`, `version` and `title`, the `permissions` it was
+  [granted](manifest.md#modules), and the `slot` its page shows, if the desk opened it for one
+  (see [slots](#slots)).
 - `fdc3`: the module's own `window.fdc3`.
 - `window`: `show({ focus })`, `hide()`, `setBounds()`, `monitors()`, `place()`,
   `onMonitorsChange()` and `reserveEdge()`, for its own window.
@@ -135,12 +138,19 @@ window, such as in a test, it only returns `definition`. The context has:
 - `channels`: `join(instanceId, channelId)`, which needs `channels.manage`, as in
   [`@qordia/platform`](platform.md).
 - `auth`: `getSession()`, the session now, or `null` on a desk users do not sign in to;
-  `signOut()`, which needs `auth.signOut`; and `onSessionChange(handler)`.
+  `signOut()`, which needs `auth.signOut`; `onSessionChange(handler)`; and `signIn()` and
+  `cancelSignIn()`, for the module that shows the sign-in page (see [slots](#slots)).
 - `intents`: `onChoose(handler)`, which needs `intents.resolve`, makes the module the desk's
   intent resolver: see [below](#resolving-intents).
 - `notifications`: see [below](#showing-notifications).
 - `commands` and `dock`: see [below](#commands-and-dock-items).
 - `settings`: see [below](#settings).
+- `theme`: the desk's look, and the user's mode, as in
+  [`@qordia/platform`](platform.md#the-desks-look).
+- `strings`: the module's strings in the user's locale: see [below](#its-strings).
+- `deskSettings`: every setting of the desk and the key of each command, and the user's own, as a
+  settings page shows them, which needs `settings.manage`: `settings` in
+  [`@qordia/platform`](platform.md#the-desks-settings).
 - `interceptors`: `handle(id, handler)`, which needs `broadcasts.intercept`: see
   [below](#intercepting-broadcasts).
 - `inspector`: `snapshot()`, which needs `desk.inspect`, on a desk started with `--dev`: see
@@ -167,7 +177,9 @@ Each choice names its intent and app, and its open window, if any: its `ordinal`
 windows, its user `channel` and whether it is `focused`. `cancelled` aborts once the choice no
 longer waits: the app that raised it closed, reloaded or raised another, the user closed the
 module's window, or the module unsubscribed. A choice raised before any resolver listens waits up to ten seconds for one.
-Qordia's own resolver, `@qordia/intent-resolver`, is such a module.
+Qordia's own resolver, `@qordia/intent-resolver`, is such a module. Its `layout` setting is `list`
+(the default), which shows each choice's app over where it would open, or `compact`, which puts
+both on one line, so more choices fit. A change applies from the next choice.
 
 ## Showing notifications
 
@@ -192,7 +204,7 @@ resolves with whether the system shows it, as it shows five in ten seconds at mo
 chooses that text, so `notifications.manage` lets a module put any text, under any sender's name,
 in a system notification: grant it only to a module you trust as much as the desk.
 
-Qordia's own center, `@qordia/notification-center`, shows up to three in the corner of the primary
+Qordia's own center, `@qordia/notification-center`, shows up to three in a corner of the primary
 monitor, and moves them there again once the monitors change and settle, which, like a change of
 scale, does not show the window again once the user has closed it. A button raises its intent with
 the notification's metadata, so the handler's `metadata.source` is the center module, and its
@@ -204,6 +216,8 @@ the user goes to another window. Its settings:
 | Setting | Values | Default | What it does |
 |---|---|---|---|
 | `durationSeconds` | 1 to 3600 | 8 | How long each notification shows in the corner. |
+| `position` | `bottom-right`, `bottom-left`, `top-right`, `top-left` | `bottom-right` | The corner the notifications show in. They move there as it changes. |
+| `sound` | `true`, `false` | `true` | Whether each toast it shows in the corner plays the theme's notification sound, when the theme has one. One that comes while the history is open, and the system's notifications, stay silent. |
 | `toasts` | `desk`, `os` | `desk` | Where new notifications show. With `os`, the operating system shows them, and the corner the ones it cannot. The history keeps them either way. |
 
 ## Commands and dock items
@@ -236,13 +250,16 @@ keyboard. Only then does the desk take the key from the system, and it gives the
 of a second after the keyboard goes to another program, where the key then does what it always
 does. Inside the desk the key is the command's, so the apps in its windows do not get it: where
 people need Ctrl+Space to switch their input method or for an editor's completion, the desk gives
-the command another key (`modules[].hotkeys` in its manifest). A key the system refuses, as when
+the command another key (`modules[].hotkeys` in its manifest), or its
+[team's defaults](manifest.md#team-defaults) do. Each user may give a command a key of their own on
+a settings page: it goes before the desk's and the team's and follows them to their other
+computers, unless [machine policy](policy.md#locked-settings) locks the command's key. A key the system refuses, as when
 another program or desk has it, is logged once, and the desk asks for it again for two seconds and
 each time it gets the keyboard. macOS has no F21 to F24, and on Linux without X11 there are no
 hotkeys.
 
-`commands.list()` gives every module's commands, and `dock.items()` the dock items, lowest `order`
-first, for a dock to show. An item's `icon` is an SVG, PNG, WebP or ICO file of at most 64 KiB,
+`commands.list()` gives every module's commands, each with its module's id and title
+(`moduleTitle`), and `dock.items()` the dock items, lowest `order` first, for a dock to show. An item's `icon` is an SVG, PNG, WebP or ICO file of at most 64 KiB,
 which the desk reads as it loads the module and gives as a `data:` URL; an icon it cannot read is
 left out and logged. The test desk reads no icons.
 
@@ -262,18 +279,29 @@ and `_`:
 ```
 
 The desk may set its own value in its entry for the module (see
-[the manifest](manifest.md#modules)), and each user may set theirs:
+[the manifest](manifest.md#modules)), its [team's defaults](manifest.md#team-defaults) a value over
+that, and each user theirs:
 
 ```ts
-const seconds = await settings.get<number>('seconds'); // The user's, the desk's or the default.
+const seconds = await settings.get<number>('seconds'); // The user's, the team's, the desk's or the default.
 await settings.set('seconds', 12); // Rejects with `invalid_input` for a value it does not allow.
-await settings.set('seconds', null); // The desk's value again.
+await settings.set('seconds', null); // The team's or the desk's value again.
 await settings.onChange('seconds', (value) => restart(value));
 ```
 
 A user's values are theirs alone, and follow them to other computers through the desk's state
-service. `onChange` hears of each new value, also one set on another computer. A module reads
-and sets only its own settings, and only while someone may use the desk.
+service. `onChange` hears of each new value, also one set on another computer. A setting that
+depends on the computer, as on its screens, declares `"scope": "machine"`: a user's value of it then
+stays on the computer they set it on, and is still theirs alone, unlike state in the `machine`
+scope, which everyone on the computer shares. A module that changes a setting's scope leaves its
+users' values behind, so each takes the desk's value until they set it again. A module reads and
+sets only its own settings, and only while someone may use the desk; a settings page with
+`settings.manage` reads and sets every module's, through `deskSettings`.
+
+IT may lock a setting by its id, the module's id, a `.` and its name, such as
+`acme.toasts.seconds` (see [locked settings](policy.md#locked-settings)). Then `get` has the
+team's value, the desk's or the default, and `set` rejects with `permission_denied`, its `details.lockedBy`
+`policy`.
 
 ## Intercepting broadcasts
 
@@ -313,6 +341,65 @@ interceptors on a broadcast.
 [`examples/modules/audit-log`](../examples/modules/audit-log) is such a module: it logs each
 broadcast and lets it through, and `pnpm dev:audit` runs it on a desk.
 
+## Slots
+
+A module may show some screens of the desk in place of the runtime's own, by naming them in
+`contributes.slots`. For each slot, the first module in the desk's order that fills it shows it;
+with none, the runtime's own screen shows.
+
+- `sign-in`: where the user signs in, as the desk starts with nobody signed in, after they sign
+  out, and while the desk is locked. It needs `auth.signIn`, which only the first module granted it
+  has, and a desk that does not grant it shows the runtime's sign-in page. The page signs in with
+  `ctx.auth.signIn()`, which opens the identity provider in the system's browser and resolves once
+  the user has signed in, gives up with `ctx.auth.cancelSignIn()`, and hears the session change with
+  `ctx.auth.onSessionChange()`. Signing out of a locked desk also needs `auth.signOut`.
+- `splash`: what shows while the desk starts, in place of the theme's splash, until its first layout
+  shows or sign-in is due, and for ten seconds at most.
+- `empty-workspace`: what shows while the user's workspace has no app window open, as once they
+  close the last one.
+
+For `sign-in` and `splash`, the desk opens a window of the module when the slot is due, shows it at
+the front once it has opened, and closes it after; `ctx.module.slot` names the slot the page shows.
+Such a module runs only in those windows, when nobody may be signed in, so it contributes nothing
+but these two slots and asks for no permission but `auth.signIn` and `auth.signOut`, or the desk
+refuses its manifest. Its page has the desk's strings and look and hears the session change, but
+calls that need someone signed in, such as for settings or app windows, are refused until then,
+and `deactivate` does not run as the user signs out. The page may hide its window, and the user
+closing it hides it too; the desk shows it again when the slot is due again, as when the user
+clicks the tray icon. If the window does not open, or closes while the slot is due, the runtime's
+own screen shows instead until the next sign-in.
+
+The `empty-workspace` module is an ordinary module, with a window of its own: the desk shows it
+when the workspace has no app window open, and hides it once one opens. It does so only when that
+changes, so the module may hide or show its window itself in between.
+
+```json
+{
+  "id": "acme.brand",
+  "version": "1.0.0",
+  "engine": "^0.4.0",
+  "title": "Acme",
+  "main": "index.js",
+  "permissions": ["auth.signIn"],
+  "window": { "width": 420, "height": 520, "frame": false },
+  "contributes": { "slots": ["splash", "sign-in"] }
+}
+```
+
+```ts
+export default defineModule({
+  activate({ module, auth }) {
+    const button = document.querySelector<HTMLButtonElement>('#sign-in');
+    if (button !== null && module.slot === 'sign-in') {
+      button.hidden = false;
+      button.onclick = () => auth.signIn().catch((error: unknown) => showWhy(error));
+    }
+  },
+});
+```
+
+The title bar of app windows is not yet a slot.
+
 ## Inspecting the desk
 
 On a desk started with `--dev`, `ctx.inspector.snapshot()` answers a module granted `desk.inspect`
@@ -345,37 +432,93 @@ developer's desk allows, and while nobody is signed in it rejects with `unauthen
 it:
 - `adoptKit(css)` styles the page, then adds the page's own `css`, if any.
 - `pickList(items, label, onPick)` is a list to pick one item from, by mouse or keyboard.
-- `toast({ from, title, body, actions }, onClose)` is a notification's card.
+- `toast({ from, title, body, actions, close }, onClose)` is a notification's card, whose close
+  button is named `close` for screen readers.
 - `button(text, className, onClick)` is a button. The class `q-flat` gives it no border, and a
   background on hover and focus.
-- `closeButton(onClose)` is a ×, named Close for screen readers.
+- `closeButton(label, onClose)` is a ×, named `label` for screen readers, such as `Close`.
 - `serially(task, onError)` answers a function that runs `task` once at a time, and once more for
   the calls made while it ran, as when a page redraws after each event.
+- `redraw(parent, children)` puts `children` in place of `parent`'s, and gives the keyboard back to
+  the new element with the `data-key` of the one that had it; `focusKey(parent, key)` gives it to
+  the element with that `data-key`.
 - `onScaleChange(changed)` calls `changed` when the page's scale changes, as when its window moves
   to another monitor.
 - `failures(who)` answers how to log what `who` could not do: `failures('the dock')('hide')` is an
   error handler that logs "Qordia: the dock could not hide" and the error.
+- `tokenVar(token)` is the CSS value of one of the desk's
+  [theme tokens](platform.md#the-desks-look), with the kit's fallback: `tokenVar('color.border')`
+  is `var(--q-color-border, GrayText)`. `cssVar(token)` in `@qordia/theme` gives the property alone.
 
-Its colours, font and corners follow the system unless the page sets the `--q-*` CSS variables,
-such as `--q-accent`.
+Its colours, fonts, spacing and corners are the desk's theme's. On a page without the desk's theme,
+such as an app's with `theme.inject` off, they are the system's colours and the default theme's
+sizes. While the theme shows a backdrop behind module windows, such as Windows 11's Mica, a module
+page's root element has `data-q-backdrop`, naming it, and the kit leaves the page's background
+clear for it; otherwise the kit paints it. A module that paints its page's background does so only
+under `:root:not([data-q-backdrop])`; a part that the page scrolls under, such as a sticky header,
+keeps its own.
+
+## Its strings
+
+A module gives its own strings, English at least, to `defineModule`, and shows each with
+`ctx.strings.text(name, values)`:
+
+```ts
+export default defineModule({
+  strings: {
+    en: { title: 'Audit log', entries: { one: '{count} entry', other: '{count} entries' } },
+  },
+  activate(ctx) {
+    heading.textContent = ctx.strings.text('title');
+    summary.textContent = ctx.strings.text('entries', { count: rows.length });
+  },
+});
+```
+
+`ctx.strings.text` takes only the names of the English strings, so a misspelt name does not
+compile.
+
+The desk's [theme and string packages](manifest.md#strings) may give a module strings in other
+locales, or other English ones, under its id and the name, such as `acme.audit.title`. Each string
+comes from the first locale of the user's chain that has it, such as `fr-CA`, `fr`, then `en`, the
+desk's before the module's own at each. `{name}` placeholders are filled from `values`, a number as
+the user's locale writes it, and a plural (`zero`, `one`, `two`, `few`, `many` and `other`, as CLDR
+names them) takes the form the string's locale has for `values.count`. A name with no string shows
+as itself, with a warning in the console. `ctx.strings.locale` is the locale the page shows, and
+`ctx.strings.dir` the direction its script runs in; the page's root element gets both as `lang` and
+`dir` before `activate` runs. `ctx.strings.userLocale` is the user's own, such as `en-GB`, the
+first of the chain, which dates and numbers follow though no strings may be in it:
+`new Intl.DateTimeFormat(ctx.strings.userLocale)`. The user picks the locale with the setting
+`qordia.desk.locale`, `system` by default, and the module's page loads again when it changes. On a
+desk that gives no strings, a module shows its own. `@qordia/i18n` gives the same lookup to any page,
+with `createStrings(chain, given, own)`. Qordia's own modules keep their English strings in each
+module's `src/strings.ts`, the names a string package translates.
 
 ## Qordia's own modules
 
 The runtime comes with Qordia's own modules, so a desk lists `@qordia/launcher`,
-`@qordia/intent-resolver`, `@qordia/notification-center`, `@qordia/dock` or `@qordia/inspector`
-with nothing installed. A package of the same name
+`@qordia/intent-resolver`, `@qordia/notification-center`, `@qordia/dock`, `@qordia/settings` or
+`@qordia/inspector` with nothing installed. A package of the same name
 in a `node_modules` folder above the desk's manifest comes first. A desk that lists the modules it
 wants and leaves one out runs without it; none of them needs another. Only the inspector comes
 unlisted, on a desk started with `--dev`.
 
-`@qordia/dock` is a bar along an edge of the primary monitor, over other windows. It has a tile for
-each of the desk's apps, which opens a window of it, then each open app window, which it brings to
-the front, with a swatch of its user channel. Pressing the swatch shows the channels to put the
-window on, and Escape hides them. Then come the desk's dock items, and last, on a desk users sign in
-to, a power tile if the dock is granted `auth.signOut`. Pressing it shows a Sign out button, which
-signs the user out; Escape, pressing the tile again, or going to another window hides it. Its
-`position` setting is `left` (the default), `top` or `bottom`. With its `reserve` setting `true`,
-and `screen.reserve` granted, it keeps its edge on Windows, so windows maximise beside it:
+`@qordia/dock` is a bar along an edge of the primary monitor, or floating, over other windows. It
+has a tile for each of the desk's apps, which opens a window of it, then each open app window,
+which it brings to the front, with a swatch of its user channel. Pressing the swatch shows the
+channels to put the window on, and Escape hides them. Then come the desk's dock items, and last, on
+a desk users sign in to, a power tile if the dock is granted `auth.signOut`. Pressing it shows a
+Sign out button, which signs the user out; Escape, pressing the tile again, or going to another
+window hides it. A user's `position` and `reserve` stay on the computer they set them on. Its
+settings, each of which applies as it changes:
+
+| Setting | Values | Default |
+|---|---|---|
+| `position` | `left`, `right`, `top`, `bottom`, or `floating`: a bar 600 pixels long at most, near the top of the primary monitor, that the user moves on that monitor by its grip, with the pointer or the arrow keys; it goes back there when the desk starts again | `left` |
+| `size` | `small`, `medium` or `large` buttons: a dock 44, 52 or 60 pixels deep | `medium` |
+| `reserve` | `true` keeps its edge on Windows, with `screen.reserve` granted, so windows maximise beside it; not while it floats or hides | `false` |
+| `autoHide` | `true` slides it off its edge while the pointer is elsewhere and another window is active, leaving 4 pixels for the pointer to find; not on an edge beside the taskbar or another monitor, where it stays | `false` |
+| `showApps`, `showWindows`, `showChannels`, `showTools` | `false` leaves out the app tiles, the open windows, each window's channel swatch, or the modules' dock items | `true` |
 
 ```json
 { "source": "@qordia/dock", "settings": { "position": "top", "reserve": true } }
@@ -400,7 +543,21 @@ they typed. Enter opens or runs the first, the arrow keys move between them, and
 to another window, hides it. Its command `qordia.launcher.show`, first in the tray menu and on
 Ctrl+Space, shows it.
 It asks for `apps.launch` and `workspaces.manage`, and lists apps and workspaces only where the desk
-grants them.
+grants them. Its settings `searchApps`, `searchWorkspaces` and `searchCommands`, all `true` by
+default, leave each kind out with `false`; its search box says what it searches, and a change
+applies the next time it shows.
+
+`@qordia/settings` is the desk's settings page, with the theme's logo. Its Settings tab lists every
+setting of the desk, the desk's own first, then each module's under the module's title, each with a
+control drawn from its declaration, so a module's settings need no code of their own: a box for a
+`boolean`, a list for an `enum`, a field for a number within its `minimum` and `maximum`, or for
+text. Its Shortcuts tab lists each command under its module with its key, which the user types,
+such as `Ctrl+Shift+K`: pressing it would run the command that has it, as the desk takes its keys
+from the system. Each says where its value comes from, the default, the desk, the user's team or
+the user, and Reset takes the user's own back. What machine policy locks
+shows as locked and cannot be changed. Its command `qordia.settings.show` is in the tray menu, and
+lists everything again as it shows. It needs `settings.manage`; any module with it can be the
+desk's settings page in its place.
 
 `@qordia/inspector` shows a developer [the desk as it is](#inspecting-the-desk): its windows,
 modules, channels with their contexts, listeners and activity, read again each second while its
@@ -440,8 +597,11 @@ const { fdc3 } = await desk.connect('blotter');
 
 Each module is on the desk as if its package were installed, with no ceiling. Its window opens as
 the desk starts, and `createDesk` resolves once every module has activated, or rejects with the
-error of one that failed. `{ dev: true }` starts the desk as `--dev` does. The desk starts with one
-monitor of 1920 by 1080 at 96 dpi, with no taskbar. `desk.setMonitors(monitors)` changes them, the
+error of one that failed. `{ dev: true }` starts the desk as `--dev` does, and
+`{ locked: ['acme.toasts.seconds'] }` has machine policy lock the settings and keys it names.
+`{ strings: { fr: { 'acme.audit.title': 'Journal' } }, locale: 'fr-CA' }` gives the desk strings,
+as its string packages would, on a system in that locale; when the locale changes, a module's page
+is deactivated and starts again, as in the runtime. The desk starts with one monitor of 1920 by 1080 at 96 dpi, with no taskbar. `desk.setMonitors(monitors)` changes them, the
 primary one first, in physical pixels as the system has them, and lets the change settle, so
 modules hear it as they do in the runtime, though a strip a module keeps leaves the test desk's
 work area as it is.

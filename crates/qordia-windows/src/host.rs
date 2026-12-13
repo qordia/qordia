@@ -1,11 +1,15 @@
 //! The `WindowHost` port and what flows across it.
 
-use qordia_core::{AppId, AppKey, InstanceId};
+use std::collections::BTreeMap;
+
+use qordia_core::{AppId, AppKey, InstanceId, Srgb8};
+use qordia_types::theme_v1::Backdrop;
 use url::Url;
 
 use crate::edge::Strip;
 use crate::geometry::{Corner, Position, Size};
 use crate::monitor::Monitor;
+use crate::text::DeskText;
 
 /// The `WindowHost` port: creates, places and closes native windows. `qordia-adapter-tauri`
 /// implements it, and `fakes::FakeWindowHost` records requests for tests.
@@ -70,6 +74,13 @@ pub trait WindowHost: Send + Sync {
     /// As [`Self::close`].
     fn reload(&self, instance: &InstanceId) -> Result<(), HostError>;
 
+    /// Requests that the window of `instance` be titled `title`.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::close`].
+    fn retitle(&self, instance: &InstanceId, title: &str) -> Result<(), HostError>;
+
     /// Requests that the window of `instance` keep `strip` and go there, or on `None` give its
     /// strip back. The window ends as asked last. It waits on no thread of the caller's, though
     /// on the window's own thread it may do the work at once. A later [`Self::monitors`] sees the
@@ -94,6 +105,24 @@ pub trait WindowHost: Send + Sync {
 
     /// Brings the sign-in page to the front as it is, so a sign-in under way goes on, or opens it.
     fn raise_sign_in(&self);
+
+    /// Shows the splash the desk shows while it starts, or closes it.
+    fn show_splash(&self, shown: bool);
+
+    /// Draws the title bar and border of every window of the desk, and of every window it opens
+    /// from now on, as `frame`, and its backdrop behind module windows. On some systems its
+    /// scheme also tells their pages which colour scheme to prefer.
+    fn set_frame(&self, frame: Frame);
+
+    /// Shows the PNG image `png` as the desk's tray icon, or its windows' icon with `None`.
+    fn set_tray_icon(&self, png: Option<Vec<u8>>);
+
+    /// Shows `text` in the desk's tray and About page.
+    fn set_text(&self, text: DeskText);
+
+    /// The address the desk's pages load the theme's file `file`, such as `assets/chime.wav`,
+    /// from. `None` when the host cannot give one.
+    fn theme_file_url(&self, file: &str) -> Option<String>;
 
     /// Ends the desk.
     fn quit(&self);
@@ -208,6 +237,68 @@ pub struct WindowSpec {
     pub focusable: bool,
     /// How it looks.
     pub style: Style,
+    /// The desk's theme for its pages, or `None` when they get none.
+    pub theme: Option<PageTheme>,
+    /// Whether it is built see-through where the system can draw a backdrop, for the frame's to
+    /// show behind its page. Only a module's window may be.
+    pub translucent: bool,
+}
+
+/// The desk's theme, as a window's pages get it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PageTheme {
+    /// Each token's CSS value by its custom property, such as `--q-color-text`.
+    pub variables: BTreeMap<String, String>,
+    /// The theme's fonts, which pages load from the host.
+    pub fonts: Vec<PageFont>,
+}
+
+/// One of the theme's fonts, as a page loads it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PageFont {
+    /// The family pages know it by.
+    pub family: String,
+    /// Its file in the theme, such as `assets/acme-sans.woff2`, which the host serves.
+    pub file: String,
+    /// The weights it holds, such as `400` or `400 700`.
+    pub weight: String,
+    /// Whether it is italic.
+    pub italic: bool,
+}
+
+/// How the title bars and borders of the desk's windows look, which follow the look it shows.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Frame {
+    /// The colour scheme they are drawn in.
+    pub scheme: Scheme,
+    /// Their colours, where the system lets the desk choose them; `None` leaves them to it, as
+    /// under high contrast. A module window's title bar shows its backdrop instead, if any.
+    pub colors: Option<FrameColors>,
+    /// What module windows show behind their pages and title bars.
+    pub backdrop: Backdrop,
+}
+
+/// The colour scheme of the desk's windows.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Scheme {
+    /// The system's, as under high contrast.
+    #[default]
+    System,
+    /// Light.
+    Light,
+    /// Dark.
+    Dark,
+}
+
+/// The colours of a title bar and the border around its window.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FrameColors {
+    /// The title bar's background.
+    pub background: Srgb8,
+    /// Its text.
+    pub text: Srgb8,
+    /// The border.
+    pub border: Srgb8,
 }
 
 /// Whose a window is.

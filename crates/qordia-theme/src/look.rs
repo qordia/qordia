@@ -1,0 +1,90 @@
+//! What the operating system asks apps to look like, and the mode the desk shows.
+
+pub use qordia_types::manifest_v1::ModeChoice;
+
+use qordia_core::Srgb8;
+use qordia_types::theme_v1::Backdrop;
+
+/// The mode the desk shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Mode {
+    /// Light.
+    Light,
+    /// Dark.
+    Dark,
+    /// The system's high contrast: every colour of the contract is a CSS system colour.
+    HighContrast,
+}
+
+impl Mode {
+    /// Every mode.
+    pub const ALL: [Self; 3] = [Self::Light, Self::Dark, Self::HighContrast];
+
+    /// Its name, as the IPC messages and the resolver's `mode` contexts give it.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Light => "light",
+            Self::Dark => "dark",
+            Self::HighContrast => "high-contrast",
+        }
+    }
+
+    /// The mode named `name`.
+    #[must_use]
+    pub fn parse(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|mode| mode.name() == name)
+    }
+}
+
+/// What the operating system asks apps to look like now.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is a setting of its own in the system"
+)]
+pub struct SystemLook {
+    /// Dark rather than light.
+    pub dark: bool,
+    /// High contrast.
+    pub high_contrast: bool,
+    /// The user's accent colour and its shades, the accent first, where the system has one.
+    pub accent: Vec<Srgb8>,
+    /// Less motion.
+    pub reduced_motion: bool,
+    /// Whether windows may show the system's translucent backdrops.
+    pub transparency: bool,
+    /// Whether the taskbar, which holds the tray, is dark.
+    pub dark_taskbar: bool,
+}
+
+/// The mode shown: high contrast whenever the system asks for it, else `choice`, with
+/// [`ModeChoice::System`] following the system.
+#[must_use]
+pub const fn mode(choice: ModeChoice, look: &SystemLook) -> Mode {
+    match (look.high_contrast, choice, look.dark) {
+        (true, _, _) => Mode::HighContrast,
+        (false, ModeChoice::Light, _) | (false, ModeChoice::System, false) => Mode::Light,
+        (false, ModeChoice::Dark, _) | (false, ModeChoice::System, true) => Mode::Dark,
+    }
+}
+
+/// What module windows show behind their pages: the theme's `chosen` backdrop, unless the
+/// system shows none or asks for high contrast.
+#[must_use]
+pub const fn backdrop(chosen: Backdrop, look: &SystemLook) -> Backdrop {
+    if look.transparency && !look.high_contrast {
+        chosen
+    } else {
+        Backdrop::None
+    }
+}
+
+/// How the operating system asks apps to look. Port.
+pub trait SystemAppearance: Send + Sync {
+    /// What it asks for now.
+    fn look(&self) -> SystemLook;
+}
+
+#[cfg(test)]
+mod tests;

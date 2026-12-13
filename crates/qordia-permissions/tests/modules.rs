@@ -71,12 +71,8 @@ fn a_module_has_fdc3_and_no_app_only_commands() {
             format!("`{}` is for apps, not modules", command.name())
         );
     }
-    let reserved = check_command(dock, Command::SignIn).unwrap_err();
-    assert_eq!(
-        reserved.to_string(),
-        "`sign_in` is for the runtime's own pages"
-    );
     for (command, permission) in [
+        (Command::SignIn, "auth.signIn"),
         (Command::ListenChoices, "intents.resolve"),
         (Command::ReserveEdge, "screen.reserve"),
     ] {
@@ -103,10 +99,10 @@ fn a_module_may_call_its_commands_and_those_a_permission_could_grant_on_its_own_
         (Command::GetSession, true),
         (Command::LaunchApp, true),
         (Command::Fdc3Post, true),
-        // The runtime refuses it, naming the file to change.
+        // The runtime refuses them, naming the file to change.
         (Command::SignOut, true),
+        (Command::SignIn, true),
         (Command::GetToken, false),
-        (Command::SignIn, false),
     ] {
         assert_eq!(access.commands.contains(&command), allowed, "{command:?}");
     }

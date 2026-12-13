@@ -1,0 +1,98 @@
+//! Every setting and key of the desk, as a settings page lists them: the value or key, and where
+//! it comes from.
+
+use std::collections::BTreeMap;
+
+use qordia_manifest::TeamDefaults;
+use qordia_modules::{Declared, Lock, Locks, Source};
+use serde_json::{Value, json};
+
+use super::{build, commands, desk_keys, listed, toasts};
+
+#[test]
+fn every_setting_is_listed_with_its_value_and_where_it_comes_from() {
+    let mut toasts = toasts();
+    toasts.entry.settings = serde_json::Map::from_iter([("seconds".to_owned(), json!(8))]);
+    let view = json!({"contributes": {"settings": {
+        "view.mode": {"type": "string", "default": "list", "enum": ["list", "grid"]}
+    }}});
+    let (mut registry, _) = build(vec![toasts, listed("acme.audit", &view)]);
+    let team = TeamDefaults {
+        settings: BTreeMap::from([("acme.toasts.position".to_owned(), json!("left"))]),
+        ..TeamDefaults::default()
+    };
+    assert_eq!(registry.set_team(&team), []);
+    registry.set_locks(Locks::new(vec![
+        Lock::parse("acme.toasts.seconds").unwrap(),
+    ]));
+
+    let declared = registry.declarations();
+    let ids: Vec<String> = declared.iter().map(Declared::id).collect();
+    let order = [
+        "qordia.desk.locale",
+        "qordia.desk.themeMode",
+        "acme.toasts.position",
+        "acme.toasts.seconds",
+        "acme.audit.view.mode",
+    ];
+    assert_eq!(ids, order, "the desk's own, then each module's by name");
+    for each in &declared {
+        assert_eq!(registry.declaration(&each.id()).as_ref(), Some(each));
+    }
+    assert_eq!(registry.declaration("qordia.desk.nothing"), None);
+    assert_eq!(registry.declaration("acme.toasts"), None);
+
+    let value = |at: usize, user: Option<Value>| {
+        let light = json!("light");
+        registry.valued(&declared[at], user.as_ref(), Some(&light))
+    };
+    assert_eq!(value(1, None), (json!("light"), Source::Desk));
+    assert_eq!(value(1, Some(json!("dark"))), (json!("dark"), Source::User));
+    assert_eq!(value(2, None), (json!("left"), Source::Team));
+    assert_eq!(value(2, Some(json!("top"))), (json!("top"), Source::User));
+    assert_eq!(value(2, Some(json!("up"))), (json!("left"), Source::Team));
+    let locked = value(3, Some(json!(3)));
+    assert_eq!(locked, (json!(8), Source::Desk), "as policy locks it");
+    assert_eq!(value(4, None), (json!("list"), Source::Declared));
+}
+
+#[test]
+fn each_commands_key_says_where_it_comes_from() {
+    let declared = [
+        ("open", Some("Ctrl+K")),
+        ("find", Some("Alt+F")),
+        ("last", Some("Alt+L")),
+        ("none", None),
+        ("copy", Some("Ctrl+C")),
+    ];
+    let mut module = listed("acme.one", &commands(&declared, "acme.one"));
+    module.entry.hotkeys = desk_keys(&[("acme.one.copy", "Alt+C")]);
+    let (mut registry, _) = build(vec![module]);
+    let team = TeamDefaults {
+        hotkeys: desk_keys(&[("acme.one.find", "Alt+T")]),
+        ..TeamDefaults::default()
+    };
+    assert_eq!(registry.set_team(&team), []);
+    registry.set_locks(Locks::new(vec![Lock::parse("acme.one.last").unwrap()]));
+    let user = desk_keys(&[("acme.one.open", "Alt+U"), ("acme.one.last", "Alt+X")]);
+
+    let listed = registry.shortcuts(&user);
+    let each = listed.iter().map(|shortcut| {
+        let key = shortcut
+            .command
+            .item
+            .hotkey
+            .as_ref()
+            .map(ToString::to_string);
+        (key, shortcut.from, shortcut.locked)
+    });
+    let own = |raw: &str| Some(raw.to_owned());
+    let expected = [
+        (own("Alt+U"), Source::User, false),
+        (own("Alt+T"), Source::Team, false),
+        (own("Alt+L"), Source::Declared, true),
+        (None, Source::Declared, false),
+        (own("Alt+C"), Source::Desk, false),
+    ];
+    assert_eq!(each.collect::<Vec<_>>(), expected);
+}

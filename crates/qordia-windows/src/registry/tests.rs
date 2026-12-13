@@ -65,6 +65,8 @@ fn the_desk_is_settled_once_its_windows_are_open_and_none_is_to_close() {
     assert!(!registry.is_settled());
     registry.apply(&HostEvent::Closed(first)).unwrap();
     assert!(registry.is_settled() && !registry.is_closing());
+    registry.close(&second);
+    assert!(registry.closes(&second) && registry.is_closing());
 }
 
 #[test]

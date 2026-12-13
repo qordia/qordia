@@ -1,0 +1,30 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://qordia.dev/schemas/team.v1.json",
+  "title": "TeamDefaults",
+  "description": "A team's defaults, which a desk's manifest names as `team`: values for its settings and keys for its commands over the desk's own, and tokens over its theme. Users may still give settings values of their own, unless machine policy locks them.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "settings": {
+      "description": "Values for settings by id, the module's id, a `.` and the setting's name, such as `{ \"qordia.dock.position\": \"top\" }`, over the desk's. The runtime's own are under `qordia.desk`, such as `qordia.desk.themeMode`.",
+      "type": "object",
+      "additionalProperties": true
+    },
+    "hotkeys": {
+      "description": "Keys for commands by id, over the desk's, such as `{ \"qordia.launcher.show\": \"Ctrl+Alt+Space\" }`.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "theme": {
+      "description": "Tokens over the desk's theme and the manifest's `theme.overrides`, in every mode, as a token document of the W3C design tokens format 2025.10.",
+      "type": "object",
+      "additionalProperties": true
+    }
+  }
+}

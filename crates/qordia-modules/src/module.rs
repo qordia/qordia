@@ -12,6 +12,7 @@ use url::Url;
 
 use crate::contributions::{self, Contributions};
 use crate::id::ModuleId;
+use crate::slots;
 
 /// The module manifest's schema, which fixes point to.
 const SCHEMA: &str = "schemas/module-manifest.v1.json";
@@ -91,6 +92,9 @@ pub fn parse(bytes: &[u8], location: &Url) -> Result<Module, ManifestError> {
     let contributes = id
         .as_ref()
         .map(|id| contributions::check(record.contributes.as_ref(), id, &base, &mut issues));
+    if let Some(contributes) = &contributes {
+        slots::check(&record.permissions, contributes, &mut issues);
+    }
     let module = match (id, version, engine, main, contributes) {
         (Some(id), Some(version), Some(engine), Some(main), Some(contributes)) => Some(Module {
             id,

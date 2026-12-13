@@ -19,12 +19,14 @@ export type Permission =
   | 'state.shared'
   | 'workspaces.manage'
   | 'auth.signOut'
+  | 'auth.signIn'
   | 'channels.manage'
   | 'intents.resolve'
   | 'notifications.manage'
   | 'broadcasts.intercept'
   | 'desk.inspect'
-  | 'screen.reserve';
+  | 'screen.reserve'
+  | 'settings.manage';
 /**
  * The most a module may have: it gets the permissions its own `qordia-module.json` asks for that are also listed here, so `[]` gives it none. Required for a module from a URL other than localhost, whose manifest could change after it was listed.
  *
@@ -33,7 +35,7 @@ export type Permission =
  */
 export type PermissionCeiling = Permission[];
 /**
- * Modules that extend the desk, such as its dock or its launcher. Without this list the desk gets Qordia's intent resolver, notification center, dock and launcher; with it, exactly the modules listed, so `[]` gives none.
+ * Modules that extend the desk, such as its dock or its launcher. Without this list the desk gets Qordia's launcher, intent resolver, notification center, dock and settings page; with it, exactly the modules listed, so `[]` gives none.
  *
  * This interface was referenced by `PlatformManifest`'s JSON-Schema
  * via the `definition` "Modules".
@@ -46,9 +48,16 @@ export type Modules = Module[];
  * via the `definition` "LocalMode".
  */
 export type LocalMode = 'cache' | 'memory';
+/**
+ * Light or dark, or `system` to follow the operating system. High contrast, when the system asks for it, wins over any of them.
+ *
+ * This interface was referenced by `PlatformManifest`'s JSON-Schema
+ * via the `definition` "ModeChoice".
+ */
+export type ModeChoice = 'system' | 'light' | 'dark';
 
 /**
- * A Qordia desk: its branding, apps, workspaces, modules, sign-in and state service. The runtime reads it at start-up, so the same runtime binary runs any desk. Relative paths and URLs in it resolve against the manifest's own location.
+ * A Qordia desk: its branding, theme, apps, workspaces, modules, sign-in and state service. The runtime reads it at start-up, so the same runtime binary runs any desk. Relative paths and URLs in it resolve against the manifest's own location.
  */
 export interface PlatformManifest {
   /**
@@ -67,6 +76,12 @@ export interface PlatformManifest {
   modules?: Modules;
   auth?: Auth;
   state?: State;
+  theme?: DeskTheme;
+  team?: DeskTeam;
+  /**
+   * String packages, each holding strings in one locale or more that add to or replace the strings of the desk's modules and of the runtime, over the theme's. A later package's string replaces an earlier one's. The user picks the locale with the setting `qordia.desk.locale`, which offers every locale the desk has strings for.
+   */
+  strings?: StringPackage[];
 }
 /**
  * The desk's identity and branding.
@@ -186,6 +201,7 @@ export interface App {
    */
   permissions?: Permission[];
   auth?: AppAuth;
+  theme?: AppTheme;
 }
 /**
  * Where a web app loads from.
@@ -376,6 +392,18 @@ export interface AppAuth {
   scopes?: string[];
 }
 /**
+ * How the desk's theme reaches the app's pages.
+ *
+ * This interface was referenced by `PlatformManifest`'s JSON-Schema
+ * via the `definition` "AppTheme".
+ */
+export interface AppTheme {
+  /**
+   * `vars`, the default: the app's own pages get every token of the desk's theme as a CSS custom property, such as `--q-color-surface`, which follows the mode the desk shows. `off`: nothing is injected, so the pages look as they would anywhere else.
+   */
+  inject?: 'vars' | 'off';
+}
+/**
  * A named set of apps to open together.
  *
  * This interface was referenced by `PlatformManifest`'s JSON-Schema
@@ -551,4 +579,59 @@ export interface StateDefaults {
    * The team's saved workspace for users who have no last session and no default of their own.
    */
   workspace?: string;
+}
+/**
+ * The desk's look: a theme package, the mode it shows unless the user picks another, and tokens over the theme's. With none, the desk has Qordia's default theme. A theme holds only data: tokens, images, fonts and sounds.
+ *
+ * This interface was referenced by `PlatformManifest`'s JSON-Schema
+ * via the `definition` "DeskTheme".
+ */
+export interface DeskTheme {
+  /**
+   * Where the theme comes from: an npm package name such as `@acme/qordia-theme`, installed beside this manifest, or the path of its folder relative to this manifest, each holding a `qordia-theme.json`; or, with `integrity`, the path or https URL of the theme's `.tgz`. A theme is never loaded from the URL of a folder, which could change under the desk.
+   */
+  source?: string;
+  /**
+   * Pins the theme to one `.tgz`, given as `source`: its sha512 hash as npm writes `dist.integrity`. The theme is used only if the file matches.
+   */
+  integrity?: string;
+  mode?: ModeChoice;
+  /**
+   * Tokens over the theme's, in every mode, as a token document of the W3C design tokens format 2025.10, such as `{ "color": { "accent": { "$value": { "colorSpace": "srgb", "components": [0.04, 0.36, 0.68] } } } }`. An alias in the theme to a token given here gets this value.
+   */
+  overrides?: {
+    [k: string]: unknown;
+  };
+}
+/**
+ * The team's defaults: a file (`team.v1.json`) of values for settings, keys for commands and tokens over the theme, each over the desk's own. Users may still give settings values of their own, unless machine policy locks them.
+ *
+ * This interface was referenced by `PlatformManifest`'s JSON-Schema
+ * via the `definition` "DeskTeam".
+ */
+export interface DeskTeam {
+  /**
+   * Where the file is: its path relative to this manifest, or an https URL. Machine policy must let the desk open it, as it must let the desk open its manifest.
+   */
+  source: string;
+  /**
+   * Pins the file: its sha512 hash, as `sha512-<base64>`, as npm writes `dist.integrity`. The file is used only if it matches. A file from a place machine policy does not allow by itself, or any file when policy wants manifests signed, needs it.
+   */
+  integrity?: string;
+}
+/**
+ * A string package: a `qordia-strings.json` and its strings, and only data, never code.
+ *
+ * This interface was referenced by `PlatformManifest`'s JSON-Schema
+ * via the `definition` "StringPackage".
+ */
+export interface StringPackage {
+  /**
+   * Where the package comes from: an npm package name such as `@acme/qordia-strings-fr`, installed beside this manifest, or the path of its folder relative to this manifest, each holding a `qordia-strings.json`; or, with `integrity`, the path or https URL of the package's `.tgz`. A package is never loaded from the URL of a folder, which could change under the desk.
+   */
+  source: string;
+  /**
+   * Pins the package to one `.tgz`, given as `source`: its sha512 hash as npm writes `dist.integrity`. The package is used only if the file matches.
+   */
+  integrity?: string;
 }

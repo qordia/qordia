@@ -1,8 +1,11 @@
 import type { DesktopAgent, Listener } from '@finos/fdc3-standard';
+import type { Strings } from '@qordia/i18n';
 import {
   type Auth,
+  type DeskSettings,
   type Events,
   type Placement,
+  type Theme,
   type UserChannels,
   type Windows,
   type Workspaces,
@@ -28,9 +31,9 @@ import { type Settings, createSettings } from './settings';
 /**
  * What a module's code gets. Every call rejects with a `QordiaError`. One that needs a permission
  * the module lacks rejects with `permission_denied`, naming the permission and the file to add it
- * to.
+ * to. `Name` is the names of the module's own strings.
  */
-export interface ModuleContext {
+export interface ModuleContext<Name extends string = string> {
   /**
    * The module: its id, version and title from its `qordia-module.json`, and the permissions the
    * desk granted it.
@@ -63,6 +66,19 @@ export interface ModuleContext {
   readonly interceptors: Interceptors;
   /** The settings the module declares, for the signed-in user. */
   readonly settings: Settings;
+  /** The desk's look, and the user's mode. */
+  readonly theme: Theme;
+  /**
+   * The module's strings in the user's locale: those the desk's theme and string packages give
+   * it, over its own from `defineModule`. The module's page loads again when the user picks
+   * another locale.
+   */
+  readonly strings: Strings<Name>;
+  /**
+   * Every setting of the desk and the key of each command, and the user's own, as a settings page
+   * shows them. Needs `settings.manage`.
+   */
+  readonly deskSettings: DeskSettings;
   /** Putting app windows on user channels, as a channel picker does. Needs `channels.manage`. */
   readonly channels: UserChannels;
   /** What the desk is doing, for a developer. Needs `desk.inspect`, on a desk started with `--dev`. */
@@ -73,6 +89,14 @@ export interface ModuleContext {
 export interface ModuleAuth extends Pick<Auth, 'signOut' | 'onSessionChange'> {
   /** The session now, or `null` on a desk users do not sign in to. */
   getSession(): Promise<SessionState | null>;
+  /**
+   * Signs the user in through their identity provider, in the system's browser, as the runtime's
+   * sign-in page does. Resolves once they have signed in, and rejects when they give up or it
+   * fails. For the module that fills the `sign-in` slot, which needs `auth.signIn`.
+   */
+  signIn(): Promise<void>;
+  /** Gives up the sign-in under way, if there is one. Needs `auth.signIn`. */
+  cancelSignIn(): Promise<void>;
 }
 
 /** What the desk is doing, for a developer. */
@@ -123,55 +147,78 @@ export function createContext(
   module: ModuleInfo,
   connection: Connection,
   fdc3: DesktopAgent,
+  strings: Strings,
 ): ModuleContext {
-  const { windows, events, workspaces, auth, notifications, channels } = createPlatform(connection);
-  return {
-    module,
-    fdc3,
-    window: {
-      show: ({ focus = false } = {}) => connection.invoke('show_window', { shown: true, focus }),
-      hide: () => connection.invoke('show_window', { shown: false }),
-      async setBounds({ position, size }) {
-        if (position) {
-          await connection.invoke('move_window', { position: wholePosition(position) });
-        }
-        if (size) {
-          await connection.invoke('resize_window', { size: wholeSize(size) });
-        }
-      },
-      monitors: () => connection.invoke('list_monitors'),
-      reserveEdge: (reserved) => connection.invoke('reserve_edge', { reserved }),
-      onMonitorsChange: (changed) =>
-        connection.watch((event) => {
-          if (event.type === 'monitors.changed') {
-            Promise.resolve(changed()).catch((error: unknown) => {
-              console.error('Qordia: a monitors change handler failed', error);
-            });
-          }
-        }),
-      async place(where) {
-        const moving = where(await this.monitors());
-        if (moving === undefined) {
-          return;
-        }
-        await this.setBounds({ position: moving.position });
-        const there = where(await this.monitors());
-        if (there !== undefined) {
-          await this.setBounds(there);
-        }
-      },
-    },
+  const {
     windows,
     events,
     workspaces,
-    auth: { ...auth, getSession: () => connection.invoke('get_session') },
+    auth,
+    notifications,
+    channels,
+    theme,
+    settings: deskSettings,
+  } = createPlatform(connection);
+  return {
+    module,
+    fdc3,
+    window: createWindow(connection),
+    windows,
+    events,
+    workspaces,
+    auth: {
+      ...auth,
+      getSession: () => connection.invoke('get_session'),
+      signIn: () => connection.invoke('sign_in'),
+      cancelSignIn: () => connection.invoke('cancel_sign_in'),
+    },
     intents: createIntents(connection),
     notifications: createModuleNotifications(connection, notifications),
     commands: createCommands(connection),
     dock: createDock(connection),
     interceptors: createInterceptors(connection),
     settings: createSettings(connection),
+    theme,
+    strings,
+    deskSettings,
     channels,
     inspector: { snapshot: () => connection.invoke('inspect_desk') },
+  };
+}
+
+/** The module's own window, over `connection`. */
+function createWindow(connection: Connection): ThisWindow {
+  return {
+    show: ({ focus = false } = {}) => connection.invoke('show_window', { shown: true, focus }),
+    hide: () => connection.invoke('show_window', { shown: false }),
+    async setBounds({ position, size }) {
+      if (position) {
+        await connection.invoke('move_window', { position: wholePosition(position) });
+      }
+      if (size) {
+        await connection.invoke('resize_window', { size: wholeSize(size) });
+      }
+    },
+    monitors: () => connection.invoke('list_monitors'),
+    reserveEdge: (reserved) => connection.invoke('reserve_edge', { reserved }),
+    onMonitorsChange: (changed) =>
+      connection.watch((event) => {
+        if (event.type === 'monitors.changed') {
+          Promise.resolve(changed()).catch((error: unknown) => {
+            console.error('Qordia: a monitors change handler failed', error);
+          });
+        }
+      }),
+    async place(where) {
+      const moving = where(await this.monitors());
+      if (moving === undefined) {
+        return;
+      }
+      await this.setBounds({ position: moving.position });
+      const there = where(await this.monitors());
+      if (there !== undefined) {
+        await this.setBounds(there);
+      }
+    },
   };
 }

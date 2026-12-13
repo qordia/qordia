@@ -129,13 +129,9 @@ fn bound(value: i64) -> Option<f64> {
     i32::try_from(value).ok().map(f64::from)
 }
 
-fn is_name(name: &str) -> bool {
-    let allowed = |b: u8| b.is_ascii_alphanumeric() || b"._-".contains(&b);
-    let first = name
-        .bytes()
-        .next()
-        .is_some_and(|b| b.is_ascii_alphanumeric());
-    first && Limit::SettingNameLength.check(name.len()).is_ok() && name.bytes().all(allowed)
+/// Whether `name` may name a setting.
+pub(crate) fn is_name(name: &str) -> bool {
+    qordia_manifest::is_identifier(name, Limit::SettingNameLength)
 }
 
 #[cfg(test)]

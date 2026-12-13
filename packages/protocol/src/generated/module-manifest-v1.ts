@@ -9,12 +9,26 @@ import type {IntentHandler, Permission} from './platform-manifest-v1';
  */
 export type SettingType = 'string' | 'number' | 'integer' | 'boolean';
 /**
+ * Where a user's own value of the setting is kept: `user` follows them to their other computers through the state service; `machine` stays on this computer, still theirs alone, for a setting that depends on the computer, such as which edge of its screens the dock keeps.
+ *
+ * This interface was referenced by `ModuleManifest`'s JSON-Schema
+ * via the `definition` "SettingScope".
+ */
+export type SettingScope = 'user' | 'machine';
+/**
  * What an interceptor sees: `fdc3.broadcast`, each context an app broadcasts.
  *
  * This interface was referenced by `ModuleManifest`'s JSON-Schema
  * via the `definition` "InterceptionPoint".
  */
 export type InterceptionPoint = 'fdc3.broadcast';
+/**
+ * A screen of the desk that a module may show in place of the runtime's own. The desk opens or shows the module's window when the screen is due, and closes or hides it after. If the window cannot open, the runtime's own screen shows.
+ *
+ * This interface was referenced by `ModuleManifest`'s JSON-Schema
+ * via the `definition` "Slot".
+ */
+export type Slot = 'sign-in' | 'splash' | 'empty-workspace';
 
 /**
  * A Qordia module (`qordia-module.json`, at the root of its package or folder): what it is, the prebuilt script that runs it, what it may do, and what it adds to the desk. Relative paths in it resolve against its own location.
@@ -126,6 +140,10 @@ export interface Contributions {
    * Points where the module sees what apps send before it is delivered, and may stop it. They run only with the `broadcasts.intercept` permission. The module handles them with `ctx.interceptors.handle()`.
    */
   interceptors?: Interceptor[];
+  /**
+   * Screens of the desk the module shows in place of the runtime's own. For each slot, the first module in the desk's order that fills it shows it. A module that fills `sign-in` or `splash` contributes nothing else, as its page runs only while its slot shows.
+   */
+  slots?: Slot[];
 }
 /**
  * An action people can run.
@@ -211,6 +229,7 @@ export interface Setting {
    * For a number or integer setting, the largest value allowed.
    */
   maximum?: number;
+  scope?: SettingScope;
 }
 /**
  * A button on notifications about a context of one of the types listed.

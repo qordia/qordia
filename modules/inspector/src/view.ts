@@ -7,64 +7,100 @@ import type {
   WindowInfo,
 } from '@qordia/module';
 
+import { tokenVar } from '@qordia/ui-kit';
+
 import { Channels } from './channels';
 import { type Cell, element, lines, section, table } from './dom';
+import { type OwnStrings, type english, texts } from './strings';
+
+/** The name of one of the inspector's strings. */
+type Name = keyof typeof english;
+
+const strong = tokenVar('font.weight.strong');
+const xs = tokenVar('space.xs');
 
 export const CSS = `
-.q-inspector-section { padding: 0 16px 12px; }
-.q-inspector-section h2 { margin: 12px 0 4px; font-size: 1em; font-weight: 600; }
-.q-inspector-section table { width: 100%; border-collapse: collapse; font-size: 0.9em; }
+.q-inspector-section { padding: 0 ${tokenVar('space.lg')} ${tokenVar('space.md')}; }
+.q-inspector-section h2 { margin: ${tokenVar('space.md')} 0 ${xs}; font-size: 1em; font-weight: ${strong}; }
+.q-inspector-section table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: ${tokenVar('font.size.sm')};
+}
 .q-inspector-section th,
-.q-inspector-section td { padding: 2px 8px 2px 0; text-align: start; vertical-align: top; }
-.q-inspector-section th { font-weight: 600; opacity: 0.7; }
-.q-inspector-section pre { margin: 4px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.q-inspector-section td {
+  padding-block: 2px;
+  padding-inline: 0 ${tokenVar('space.sm')};
+  text-align: start;
+  vertical-align: top;
+}
+.q-inspector-section th { font-weight: ${strong}; color: ${tokenVar('color.textMuted')}; }
+.q-inspector-section pre { margin: ${xs} 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .q-inspector-lines > div { white-space: pre-line; }
 `;
 
-const CLOCK = new Intl.DateTimeFormat([], { timeStyle: 'medium' });
+/**
+ * The string for each kind of listener: for one that names what it takes, then for one that takes
+ * anything. `userChannel` is a context listener on its instance's user channel.
+ */
+const LISTENERS: Record<InspectedListener['kind'] | 'userChannel', readonly [Name, Name]> = {
+  context: ['contextListener', 'anyContextListener'],
+  userChannel: ['userChannelListener', 'anyUserChannelListener'],
+  intent: ['intentListener', 'anyIntentListener'],
+  event: ['eventListener', 'anyEventListener'],
+  privateChannel: ['privateChannelListener', 'anyPrivateChannelListener'],
+};
 
-function listener({ kind, channel, intent, event, contextTypes }: InspectedListener): string {
-  const types = contextTypes.length === 0 ? 'any type' : contextTypes.join(', ');
-  const heard = event ?? 'any';
-  const texts: Record<InspectedListener['kind'], string> = {
-    context: `context: ${types}, on ${channel ?? 'its user channel'}`,
-    intent: `intent ${intent ?? ''}: ${types}`,
-    event: `event: ${heard}`,
-    privateChannel: `private channel ${channel ?? ''}: ${heard}`,
-  };
-  return texts[kind];
+/** What `heard` listens for. */
+function listener(strings: OwnStrings, heard: InspectedListener): string {
+  const { kind, channel, intent, event, contextTypes } = heard;
+  const hearsEvents = kind === 'event' || kind === 'privateChannel';
+  const any = hearsEvents ? event === null : contextTypes.length === 0;
+  const [named, anything] =
+    LISTENERS[kind === 'context' && channel === null ? 'userChannel' : kind];
+  const types = contextTypes.join(', ');
+  const values = { channel: channel ?? '', intent: intent ?? '', event: event ?? '', types };
+  return strings.text(any ? anything : named, values);
 }
 
-const windowRow = (w: WindowInfo): Cell[] => [
-  w.title,
-  w.appId,
-  w.instanceId,
-  w.channel ?? '',
-  w.focused ? 'yes' : '',
-];
+const windowRow =
+  (strings: OwnStrings) =>
+  (w: WindowInfo): Cell[] => [
+    w.title,
+    w.appId,
+    w.instanceId,
+    w.channel ?? '',
+    w.focused ? strings.text('yes') : '',
+  ];
 
-const moduleRow = (m: InspectedModule): Cell[] => [
-  m.id,
-  m.version,
-  m.permissions.join(', '),
-  m.instanceId ?? '',
-  m.shown ? 'yes' : 'no',
-];
+const moduleRow =
+  (strings: OwnStrings) =>
+  (m: InspectedModule): Cell[] => [
+    m.id,
+    m.version,
+    m.permissions.join(', '),
+    m.instanceId ?? '',
+    strings.text(m.shown ? 'yes' : 'no'),
+  ];
 
-const instanceRow = (i: InspectedInstance): Cell[] => [
-  i.instanceId,
-  i.appId,
-  i.channel ?? '',
-  lines(i.listeners.map(listener)),
-];
+const instanceRow =
+  (strings: OwnStrings) =>
+  (i: InspectedInstance): Cell[] => [
+    i.instanceId,
+    i.appId,
+    i.channel ?? '',
+    lines(i.listeners.map((heard) => listener(strings, heard))),
+  ];
 
-const activityRow = (a: ActivityEntry): Cell[] => [
-  CLOCK.format(a.at),
-  a.instanceId ?? 'desk',
-  a.what,
-  a.detail,
-  a.count > 1 ? `×${String(a.count)}` : '',
-];
+const activityRow =
+  (strings: OwnStrings, clock: Intl.DateTimeFormat) =>
+  (a: ActivityEntry): Cell[] => [
+    clock.format(a.at),
+    a.instanceId ?? strings.text('desk'),
+    a.what,
+    a.detail,
+    a.count > 1 ? strings.text('times', { count: a.count }) : '',
+  ];
 
 /** A section of the page, drawn again only when what it shows has changed. */
 class Section {
@@ -91,6 +127,9 @@ class Section {
  * idle desk keeps what the user selected.
  */
 export class View {
+  readonly #strings: OwnStrings;
+  /** Writes times as the user's locale does. */
+  readonly #clock: Intl.DateTimeFormat;
   readonly #status = element('p');
   readonly #windows: Section;
   readonly #modules: Section;
@@ -98,51 +137,54 @@ export class View {
   readonly #instances: Section;
   readonly #activity: Section;
 
-  constructor(root: HTMLElement) {
-    const heading = element('h1', 'Desk inspector');
+  constructor(root: HTMLElement, strings: OwnStrings) {
+    this.#strings = strings;
+    this.#clock = new Intl.DateTimeFormat(strings.userLocale, { timeStyle: 'medium' });
+    const heading = element('h1', strings.text('heading'));
     heading.className = 'q-heading';
     this.#status.className = 'q-muted';
     root.replaceChildren(heading, this.#status);
-    this.#windows = new Section(root, 'Windows');
-    this.#modules = new Section(root, 'Modules');
+    this.#windows = new Section(root, strings.text('windows'));
+    this.#modules = new Section(root, strings.text('modules'));
     const channels = element('div');
-    root.append(section('Channels', channels));
-    this.#channels = new Channels(channels);
-    this.#instances = new Section(root, 'FDC3 instances');
-    this.#activity = new Section(root, 'Activity');
+    root.append(section(strings.text('channels'), channels));
+    this.#channels = new Channels(channels, strings);
+    this.#instances = new Section(root, strings.text('instances'));
+    this.#activity = new Section(root, strings.text('activity'));
   }
 
   /** Draws `snapshot`. */
   show({ windows, modules, leftOut, channels, instances, activity }: DeskSnapshot): void {
-    this.#status.textContent = `As of ${CLOCK.format(Date.now())}`;
+    const strings = this.#strings;
+    this.#status.textContent = strings.text('asOf', { time: this.#clock.format(Date.now()) });
     this.#windows.draw(windows, () => [
       table(
-        ['Title', 'App', 'Instance', 'Channel', 'Focused'],
-        windows.map(windowRow),
-        'None open.',
+        texts(strings, ['windowTitle', 'app', 'instance', 'channel', 'focused']),
+        windows.map(windowRow(strings)),
+        strings.text('noWindows'),
       ),
     ]);
     this.#modules.draw([modules, leftOut], () => [
       table(
-        ['Module', 'Version', 'Permissions', 'Instance', 'Shows'],
-        modules.map(moduleRow),
-        'None loaded.',
+        texts(strings, ['module', 'version', 'permissions', 'instance', 'shows']),
+        modules.map(moduleRow(strings)),
+        strings.text('noModules'),
       ),
-      ...(leftOut.length === 0 ? [] : [element('h2', 'Left out'), lines(leftOut)]),
+      ...(leftOut.length === 0 ? [] : [element('h2', strings.text('leftOut')), lines(leftOut)]),
     ]);
     this.#channels.draw(channels);
     this.#instances.draw(instances, () => [
       table(
-        ['Instance', 'App', 'Channel', 'Listeners'],
-        instances.map(instanceRow),
-        'None connected.',
+        texts(strings, ['instance', 'app', 'channel', 'listeners']),
+        instances.map(instanceRow(strings)),
+        strings.text('noInstances'),
       ),
     ]);
     this.#activity.draw(activity, () => [
       table(
-        ['At', 'From', 'What', 'About', ''],
-        [...activity].reverse().map(activityRow),
-        'Nothing yet.',
+        [...texts(strings, ['at', 'from', 'what', 'about']), ''],
+        [...activity].reverse().map(activityRow(strings, this.#clock)),
+        strings.text('noActivity'),
       ),
     ]);
   }

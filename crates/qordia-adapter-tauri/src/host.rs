@@ -4,15 +4,18 @@ use std::sync::{Arc, Mutex};
 
 use qordia_core::{InstanceId, lock};
 use qordia_windows::{
-    Area, Corner, HostError, Kind, Monitor, Position, Size, Spot, Strip, WindowHost, WindowSpec,
+    Area, Corner, DeskText, Frame, HostError, Kind, Monitor, Position, Size, Spot, Strip,
+    WindowHost, WindowSpec,
 };
 use tauri::{
     AppHandle, LogicalPosition, LogicalSize, Manager, PhysicalPosition, PhysicalSize, Runtime,
     WebviewUrl, WebviewWindow, WebviewWindowBuilder,
 };
 
+use crate::brand;
 use crate::edges;
 use crate::environment::build_window;
+use crate::frame;
 use crate::reports::{News, Reports};
 use crate::sign_in::{SIGN_IN, raise};
 use crate::webview::{may_visit, origin, preload, webview_url};
@@ -141,14 +144,18 @@ impl<R: Runtime> WindowHost for TauriWindowHost<R> {
         self.ask(instance, WebviewWindow::reload)
     }
 
+    fn retitle(&self, instance: &InstanceId, title: &str) -> Result<(), HostError> {
+        self.ask(instance, |window| window.set_title(title))
+    }
+
     fn show_apps(&self, shown: bool) {
         let hidden = self.app.state::<Hidden>();
         let mut hidden = lock(&hidden.0);
         *hidden = !shown;
         let mut windows = self.app.webview_windows();
-        windows.remove(SIGN_IN);
-        // Modules' windows show only when their modules want them shown.
-        windows.retain(|label, _| !matches!(page_of(label), Some((Kind::Module, _))));
+        // Modules' windows show only when their modules want them shown, and the desk's own pages
+        // when it shows them.
+        windows.retain(|label, _| matches!(page_of(label), Some((Kind::App, _))));
         if shown {
             edges::look_later(&self.app);
         }
@@ -175,6 +182,26 @@ impl<R: Runtime> WindowHost for TauriWindowHost<R> {
 
     fn raise_sign_in(&self) {
         raise(&self.app);
+    }
+
+    fn show_splash(&self, shown: bool) {
+        brand::show_splash(&self.app, shown);
+    }
+
+    fn set_frame(&self, frame: Frame) {
+        frame::set_frame(&self.app, frame);
+    }
+
+    fn set_tray_icon(&self, png: Option<Vec<u8>>) {
+        crate::desk::set_tray_icon(&self.app, png);
+    }
+
+    fn set_text(&self, text: DeskText) {
+        crate::desk::set_text(&self.app, text);
+    }
+
+    fn theme_file_url(&self, file: &str) -> Option<String> {
+        crate::theme::theme_file_url(file)
     }
 
     fn quit(&self) {
@@ -212,7 +239,7 @@ fn system_show<R: Runtime>(
     window: &WebviewWindow<R>,
     command: winsafe::co::SW,
 ) -> tauri::Result<bool> {
-    let Some(hwnd) = system_handle(window)? else {
+    let Some(hwnd) = system_handle(window.hwnd()?.0)? else {
         return Ok(false);
     };
     // It answers whether the window was visible before.
@@ -220,14 +247,11 @@ fn system_show<R: Runtime>(
     Ok(true)
 }
 
-/// The system's handle of `window`, or none when the system does not list it, as in tests. It
-/// looks for the window among the system's, since making a handle of its own from tao's takes
-/// `unsafe`.
+/// The system's handle of the window tao's handle `ours` names, or none when the system does not
+/// list it, as in tests. It looks for the window among the system's, since making a handle of its
+/// own from tao's takes `unsafe`.
 #[cfg(windows)]
-pub(crate) fn system_handle<R: Runtime>(
-    window: &WebviewWindow<R>,
-) -> tauri::Result<Option<winsafe::HWND>> {
-    let ours = window.hwnd()?.0;
+pub(crate) fn system_handle(ours: *mut core::ffi::c_void) -> tauri::Result<Option<winsafe::HWND>> {
     let mut found = None;
     let listed = winsafe::EnumWindows(|hwnd| {
         let ending = hwnd.ptr() == ours;
@@ -301,6 +325,7 @@ fn build<R: Runtime>(
         .min_inner_size(min_width, min_height)
         .resizable(spec.resizable)
         .decorations(spec.style.frame)
+        .transparent(spec.translucent && crate::appearance::draws_backdrops())
         .always_on_top(spec.style.always_on_top)
         .skip_taskbar(!spec.style.taskbar)
         .focusable(spec.focusable)
@@ -324,6 +349,9 @@ fn build<R: Runtime>(
     }
     match kind {
         Kind::App => opened(&window).map_err(failed),
-        Kind::Module => Ok(()),
+        Kind::Module => {
+            crate::frame::module_ready(&window);
+            Ok(())
+        }
     }
 }

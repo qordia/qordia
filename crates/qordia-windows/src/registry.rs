@@ -135,6 +135,13 @@ impl WindowRegistry {
         all.collect()
     }
 
+    /// Marks the window of `instance`, if it is in the registry, as closing.
+    pub fn close(&mut self, instance: &InstanceId) {
+        if let Some(entry) = self.windows.get_mut(instance) {
+            entry.closing = true;
+        }
+    }
+
     /// Whether the window of `instance` is to close.
     #[must_use]
     pub fn closes(&self, instance: &InstanceId) -> bool {

@@ -5,12 +5,14 @@ use qordia_manifest::Hotkey;
 use qordia_types::choice_cancelled_v1::ChoiceCancelled;
 use qordia_types::choice_requested_v1::ChoiceRequested;
 use qordia_types::command_run_v1::CommandRun;
+use qordia_types::desk_setting_changed_v1::DeskSettingChanged;
 use qordia_types::interception_requested_v1::InterceptionRequested;
 use qordia_types::monitors_changed_v1::MonitorsChanged;
 use qordia_types::notification_created_v1::NotificationCreated;
 use qordia_types::session_v1::SessionEvent;
 use qordia_types::setting_changed_v1::SettingChanged;
 use qordia_types::state_event_v1::StateEvent;
+use qordia_types::theme_changed_v1::ThemeChanged;
 use qordia_types::windows_v1::WindowEvent;
 use qordia_types::workspace_event_v1::WorkspaceEvent;
 use serde::Serialize;
@@ -41,6 +43,10 @@ pub enum Event {
     InterceptionRequested(InterceptionRequested),
     /// The monitors changed and have settled.
     MonitorsChanged(MonitorsChanged),
+    /// The desk's look changed.
+    ThemeChanged(Box<ThemeChanged>),
+    /// A setting of the desk has a new value for the user.
+    DeskSettingChanged(Box<DeskSettingChanged>),
 }
 
 impl Event {
@@ -59,6 +65,8 @@ impl Event {
             Self::SettingChanged(event) => event.type_.to_string(),
             Self::InterceptionRequested(event) => event.type_.to_string(),
             Self::MonitorsChanged(event) => event.type_.to_string(),
+            Self::ThemeChanged(event) => event.type_.to_string(),
+            Self::DeskSettingChanged(event) => event.type_.to_string(),
         }
     }
 }

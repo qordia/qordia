@@ -50,6 +50,7 @@ impl Runtime {
         let agent = self.agent();
         let (channels, instances) = (agent.inspect_channels(), agent.inspect_instances());
         drop(agent);
+        let texts = self.texts();
         let modules = self.modules.modules().iter().map(|loaded| {
             let me = &loaded.module.id;
             let instance = self.module_instances(|other| other.module.id == *me).pop();
@@ -58,7 +59,8 @@ impl Runtime {
                 version,
                 title,
                 permissions,
-            } = module_info(loaded);
+                ..
+            } = module_info(loaded, &texts);
             InspectedModule {
                 id,
                 version,

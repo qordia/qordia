@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { type ModuleContext, type ModuleManifest, QordiaError, defineModule } from '@qordia/module';
-import { createDesk } from '@qordia/testing';
+import { type DeskOptions, createDesk } from '@qordia/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import manifest from '../qordia-module.json';
@@ -22,18 +22,20 @@ afterEach(() => {
 });
 
 /**
- * A desk with the inspector, started as `--dev` does when `dev` is set. `reads` counts the
- * inspector's reads of the desk from then on.
+ * A desk with the inspector, started as `--dev` does when `dev` is set, with the strings and locale
+ * `given`. `reads` counts the inspector's reads of the desk from then on.
  */
-async function inspecting(dev: boolean) {
+async function inspecting(dev: boolean, given: DeskOptions = {}) {
   let context: ModuleContext | undefined;
   const watched = defineModule({
+    ...inspector,
     activate(ctx) {
       context = ctx;
       return inspector.activate(ctx);
     },
   });
   const started = await createDesk(desk, {
+    ...given,
     dev,
     modules: [{ manifest: manifest as ModuleManifest, definition: watched }],
   });
@@ -100,6 +102,31 @@ describe('the inspector', () => {
     expect(again).not.toBe(opened);
     expect(again?.open).toBe(true);
     expect(json(again)).toContain('MSFT');
+  });
+});
+
+describe('the inspector, in words', () => {
+  it('says what each listener hears', async () => {
+    const { desk: started, context } = await inspecting(true);
+    const { fdc3: blotter } = await started.connect('blotter');
+    await blotter.addContextListener('fdc3.instrument', () => undefined);
+    await blotter.addIntentListener('ViewChart', () => undefined);
+    await blotter.addEventListener(null, () => undefined);
+    await context.commands.execute('qordia.inspector.show');
+    await vi.waitFor(() => {
+      expect(document.body.textContent).toContain('context: fdc3.instrument, on its user channel');
+    });
+    expect(document.body.textContent).toContain('intent ViewChart: any type');
+    expect(document.body.textContent).toContain('event: any');
+  });
+
+  it('shows the strings the desk gives it', async () => {
+    const strings = {
+      fr: { 'qordia.inspector.heading': 'Inspecteur', 'qordia.inspector.windows': 'Fenêtres' },
+    };
+    await inspecting(true, { strings, locale: 'fr' });
+    const headings = [...document.querySelectorAll('h1, h2')].map((h) => h.textContent);
+    expect(headings.slice(0, 3)).toEqual(['Inspecteur', 'Fenêtres', 'Modules']);
   });
 });
 

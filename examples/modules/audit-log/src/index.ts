@@ -5,14 +5,15 @@
  * @packageDocumentation
  */
 import { defineModule } from '@qordia/module';
-import { adoptKit } from '@qordia/ui-kit';
+import { adoptKit, tokenVar } from '@qordia/ui-kit';
 
 /** How many lines the window keeps. */
 export const KEPT = 200;
 
 export default defineModule({
   async activate({ interceptors, commands, window }) {
-    adoptKit('ol { margin: 0; padding: 8px 16px 8px 40px; font-family: monospace; }');
+    const mono = tokenVar('font.family.mono');
+    adoptKit(`ol { margin: 0; padding: 8px 16px 8px 40px; font-family: ${mono}; }`);
     const log = document.body.appendChild(document.createElement('ol'));
     await interceptors.handle('acme.audit-log.broadcasts', ({ source, channelId, context }) => {
       const item = log.appendChild(document.createElement('li'));

@@ -5,18 +5,28 @@ use core::fmt;
 use std::collections::{BTreeMap, BTreeSet};
 
 use qordia_core::{AppId, Limit};
-use qordia_manifest::{ModuleEntry, ModuleSource, Permission};
-use qordia_types::module_manifest_v1::{InterceptionPoint, NotificationAction, Setting};
+use qordia_manifest::{Hotkey, ModuleEntry, ModuleSource, Permission};
+use qordia_types::module_manifest_v1::{InterceptionPoint, NotificationAction, Slot};
 use semver::Version;
 use serde_json::Value;
 use url::Url;
 
 use crate::chain::Stop;
 use crate::contributions::{Command, DockItem};
+use crate::desk::Own;
 use crate::id::ModuleId;
+use crate::keys::{self, Clash};
+use crate::locks::Locks;
 use crate::module::Module;
 use crate::resolve;
-use crate::settings::check_value;
+use crate::slots::shown_alone;
+
+mod settings;
+mod shortcuts;
+mod team;
+
+pub use settings::{Declared, Source};
+pub use shortcuts::Shortcut;
 
 /// A module the desk lists, with its manifest loaded.
 #[derive(Clone, Debug)]
@@ -39,7 +49,11 @@ pub struct Loaded {
 }
 
 /// The permissions only the first module granted each uses.
-const ROLES: [Permission; 2] = [Permission::IntentsResolve, Permission::NotificationsManage];
+const ROLES: [Permission; 3] = [
+    Permission::IntentsResolve,
+    Permission::NotificationsManage,
+    Permission::AuthSignIn,
+];
 
 /// Something one module contributes.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -114,6 +128,13 @@ pub struct Registry {
     /// The dock items' icons the runtime has read, as `data:` URLs, by item id.
     icons: BTreeMap<String, Url>,
     broadcast: Vec<Stop>,
+    locks: Locks,
+    /// The team's values for settings, each one the setting allows, by id.
+    team: BTreeMap<String, Value>,
+    /// The team's keys for commands, by command id.
+    team_keys: BTreeMap<String, Hotkey>,
+    /// The runtime's own settings, by name.
+    own: Own,
 }
 
 impl Registry {
@@ -127,7 +148,9 @@ impl Registry {
         debug_assert!(listed.len() <= Limit::Modules.max());
         let mut problems = Vec::new();
         let modules = resolve::accept(listed, apps, runtime, &mut problems);
-        let commands = resolve::commands(&modules, &mut problems);
+        keys::unknown_commands(&modules, &mut problems);
+        let clash = &mut |clash: Clash<'_>| problems.push(keys::desk_clash(&clash));
+        let commands = keys::commands(&modules, &[], clash);
         let dock_items = resolve::dock_items(&modules, &commands, &mut problems);
         let point = InterceptionPoint::Fdc3Broadcast;
         let broadcast = resolve::interceptors(&modules, point, &mut problems);
@@ -140,6 +163,10 @@ impl Registry {
             dock_items,
             icons: BTreeMap::new(),
             broadcast,
+            locks: Locks::default(),
+            team: BTreeMap::new(),
+            team_keys: BTreeMap::new(),
+            own: Own::default(),
         };
         (registry, problems)
     }
@@ -187,6 +214,18 @@ impl Registry {
         self.icons = icons;
     }
 
+    /// Keeps the settings machine policy locks.
+    pub fn set_locks(&mut self, locks: Locks) {
+        self.locks = locks;
+    }
+
+    /// Whether machine policy locks the setting `id`, such as `qordia.dock.position`, so the user
+    /// may not change it.
+    #[must_use]
+    pub fn is_locked(&self, id: &str) -> bool {
+        self.locks.locks(id)
+    }
+
     /// The notification actions for a context of type `context_type`, in the desk's order.
     pub fn notification_actions<'a>(
         &'a self,
@@ -212,70 +251,50 @@ impl Registry {
     /// `intents.resolve`.
     #[must_use]
     pub fn resolver(&self) -> Option<&ModuleId> {
-        self.first_granted(Permission::IntentsResolve)
+        self.holder(Permission::IntentsResolve)
     }
 
     /// The module that receives every notification: the first granted `notifications.manage`.
     #[must_use]
     pub fn notification_center(&self) -> Option<&ModuleId> {
-        self.first_granted(Permission::NotificationsManage)
+        self.holder(Permission::NotificationsManage)
     }
 
     /// The module that alone uses `permission`, when it is a role, such as `intents.resolve`,
     /// and a module has it.
     #[must_use]
     pub fn holder(&self, permission: Permission) -> Option<&ModuleId> {
-        ROLES
+        let holder = ROLES
             .contains(&permission)
-            .then(|| self.first_granted(permission))
-            .flatten()
+            .then(|| self.first_granted(permission));
+        holder.flatten().map(|m| &m.module.id)
     }
 
-    fn first_granted(&self, permission: Permission) -> Option<&ModuleId> {
-        let holder = self
-            .modules
-            .iter()
-            .find(|m| m.granted.contains(&permission));
-        holder.map(|m| &m.module.id)
-    }
-
-    /// The value of a module's setting: the user's value when it is one the setting allows,
-    /// else the desk's when it is, else the default. `None` when the module declares no such
-    /// setting.
+    /// The module that shows `slot`: the first in the desk's order that fills it. The holder of
+    /// `auth.signIn`, which only a module that fills `sign-in` may ask for, shows `sign-in`, so a
+    /// desk that does not grant it shows the runtime's own page.
     #[must_use]
-    pub fn setting(&self, module: &ModuleId, name: &str, user: Option<&Value>) -> Option<Value> {
-        let (loaded, setting) = self.declared(module, name)?;
-        let allowed = |value: &&Value| check_value(setting, value).is_ok();
-        let desk = || loaded.entry.settings.get(name).filter(allowed);
-        let value = user
-            .filter(allowed)
-            .or_else(desk)
-            .unwrap_or(&setting.default);
-        Some(value.clone())
+    pub fn slot(&self, slot: Slot) -> Option<&Loaded> {
+        match slot {
+            Slot::SignIn => self.first_granted(Permission::AuthSignIn),
+            Slot::Splash | Slot::EmptyWorkspace => {
+                let mut modules = self.modules.iter();
+                modules.find(|m| m.module.contributes.slots.contains(&slot))
+            }
+        }
     }
 
-    /// Checks a value a user gives a module's setting.
-    ///
-    /// # Errors
-    ///
-    /// Why the setting does not allow it, for people.
-    pub fn check_setting(
-        &self,
-        module: &ModuleId,
-        name: &str,
-        value: &Value,
-    ) -> Result<(), String> {
-        let (_, setting) = self
-            .declared(module, name)
-            .ok_or_else(|| format!("module `{module}` has no setting `{name}`"))?;
-        check_value(setting, value)
+    /// The modules that run while someone is signed in, in the desk's order: all but those that
+    /// show a slot on their own, which run only in the windows the desk opens for it.
+    pub fn session_modules(&self) -> impl Iterator<Item = &Loaded> {
+        let alone = |m: &&Loaded| m.module.contributes.slots.iter().any(|s| shown_alone(*s));
+        self.modules.iter().filter(move |m| !alone(m))
     }
 
-    /// The module, and its setting `name`, when it declares one.
-    fn declared(&self, module: &ModuleId, name: &str) -> Option<(&Loaded, &Setting)> {
-        let loaded = self.module(module)?;
-        let setting = loaded.module.contributes.settings.get(name)?;
-        Some((loaded, setting))
+    fn first_granted(&self, permission: Permission) -> Option<&Loaded> {
+        self.modules
+            .iter()
+            .find(|m| m.granted.contains(&permission))
     }
 }
 

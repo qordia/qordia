@@ -1,0 +1,121 @@
+//! The desk's frame on every window: its scheme as the app's theme, which the event loop gives
+//! every window and each webview takes from its window; its colours on each title bar and
+//! border, where the system lets the desk choose them; and its backdrop behind module windows,
+//! whose webviews are clear only while it shows. All are drawn on the event loop, so whoever sets
+//! the frame never waits for it.
+
+use std::sync::Mutex;
+
+use qordia_core::lock;
+use qordia_types::theme_v1::Backdrop;
+use qordia_windows::{Frame, FrameColors, Kind, Scheme};
+use tauri::window::Color;
+use tauri::{AppHandle, Manager, Runtime, Theme, Webview, WebviewWindow, Window};
+
+/// The frame the desk's windows draw.
+#[derive(Default)]
+pub(crate) struct DeskFrame(Mutex<Frame>);
+
+/// Draws every window of `app`, and every window it builds from now on, as `frame`.
+pub(crate) fn set_frame<R: Runtime>(app: &AppHandle<R>, frame: Frame) {
+    let desk = app.state::<DeskFrame>();
+    if core::mem::replace(&mut *lock(&desk.0), frame) == frame {
+        return;
+    }
+    let handle = app.clone();
+    let drawn = app.run_on_main_thread(move || {
+        // As it is now: a later call may have changed it since.
+        let frame = *lock(&handle.state::<DeskFrame>().0);
+        handle.set_theme(match frame.scheme {
+            Scheme::System => None,
+            Scheme::Light => Some(Theme::Light),
+            Scheme::Dark => Some(Theme::Dark),
+        });
+        for window in handle.webview_windows().values() {
+            let webview: &Webview<R> = window.as_ref();
+            draw(&webview.window(), frame);
+            if is_module(window.label()) {
+                clear(webview, frame.backdrop);
+            }
+        }
+    });
+    if let Err(error) = drawn {
+        tracing::warn!(%error, "cannot draw the windows' frames");
+    }
+}
+
+/// Draws `window`, which the event loop has just built, as the desk's frame is.
+pub(crate) fn window_ready<R: Runtime>(window: &Window<R>) {
+    let frame = *lock(&window.state::<DeskFrame>().0);
+    draw(window, frame);
+}
+
+/// Clears the webview of `window`, a module's that the host has just built, as the desk's frame
+/// asks.
+pub(crate) fn module_ready<R: Runtime>(window: &WebviewWindow<R>) {
+    let backdrop = lock(&window.state::<DeskFrame>().0).backdrop;
+    clear(window.as_ref(), backdrop);
+}
+
+/// Whether the window labelled `label` is a module's.
+fn is_module(label: &str) -> bool {
+    matches!(crate::page_of(label), Some((Kind::Module, _)))
+}
+
+/// Draws `frame` on `window`, and its backdrop if it is a module's window, whose title bar then
+/// shows the backdrop rather than the frame's colours.
+fn draw<R: Runtime>(window: &Window<R>, frame: Frame) {
+    let backdrop = if is_module(window.label()) {
+        frame.backdrop
+    } else {
+        Backdrop::None
+    };
+    let colors = frame.colors.filter(|_| backdrop == Backdrop::None);
+    paint(window, colors, backdrop);
+}
+
+/// Colours `window`'s title bar and border, or gives them back to the system with `None`, and
+/// puts `backdrop` behind it. Windows before 11 keep their own colours, and those before 11 22H2
+/// show no backdrop.
+#[cfg(windows)]
+fn paint<R: Runtime>(window: &Window<R>, colors: Option<FrameColors>, backdrop: Backdrop) {
+    use winsafe::{COLORREF, DwmAttr, co};
+
+    let rgb = |color: qordia_core::Srgb8| COLORREF::from_rgb(color.red, color.green, color.blue);
+    let system = COLORREF::from(co::CLR::NONE);
+    let attributes = [
+        DwmAttr::CaptionColor(colors.map_or(system, |c| rgb(c.background))),
+        DwmAttr::TextColor(colors.map_or(system, |c| rgb(c.text))),
+        DwmAttr::BorderColor(colors.map_or(system, |c| rgb(c.border))),
+        DwmAttr::SystemBackdropType(match backdrop {
+            Backdrop::None => co::DWMSBT::NONE,
+            Backdrop::Mica => co::DWMSBT::MAINWINDOW,
+            Backdrop::Acrylic => co::DWMSBT::TRANSIENTWINDOW,
+        }),
+    ];
+    let painted = window
+        .hwnd()
+        .and_then(|ours| crate::host::system_handle(ours.0));
+    let painted = painted.map_err(|error| error.to_string()).and_then(|hwnd| {
+        let Some(hwnd) = hwnd else { return Ok(()) };
+        let set = attributes
+            .into_iter()
+            .try_for_each(|attribute| hwnd.DwmSetWindowAttribute(attribute));
+        set.map_err(|error| error.to_string())
+    });
+    if let Err(error) = painted {
+        tracing::debug!(label = window.label(), %error, "the system draws the title bar");
+    }
+}
+
+/// Makes a module's `webview` clear, for `backdrop` to show through, or opaque as any webview's
+/// while there is none, so its window never shows what is behind it.
+fn clear<R: Runtime>(webview: &Webview<R>, backdrop: Backdrop) {
+    let clear = (backdrop != Backdrop::None).then_some(Color(0, 0, 0, 0));
+    if let Err(error) = webview.set_background_color(clear) {
+        tracing::debug!(label = webview.label(), %error, "cannot clear the webview");
+    }
+}
+
+#[cfg(not(windows))]
+const fn paint<R: Runtime>(_: &Window<R>, _: Option<FrameColors>, _: Backdrop) {}

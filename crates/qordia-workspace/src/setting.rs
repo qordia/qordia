@@ -1,7 +1,9 @@
-//! The values users give modules' settings: where each is kept. The module's manifest says which
-//! settings it has and which values they take.
+//! The values users give modules' settings, and the keys they give commands: where each is kept.
+//! The module's manifest says which settings it has, which values they take, and whether a user's
+//! value leaves this computer. A user's keys go with them to other computers.
 
 use qordia_core::{AppKey, CoreError, Limit, Timestamp};
+use qordia_types::module_manifest_v1::SettingScope;
 use serde_json::Value;
 
 use crate::key::Key;
@@ -15,8 +17,9 @@ const _: () = assert!(
         <= Limit::DocumentKeyBytes.max()
 );
 
-/// A module's setting for one user: the place and the key of its document, among the user's other
-/// settings, which sync with the state service.
+/// A module's setting, or a command's key, for one user: the place and the key of its document,
+/// among the user's other settings, which sync with the state service, or among those that stay
+/// on this computer.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SettingKey {
     place: Place,
@@ -24,7 +27,8 @@ pub struct SettingKey {
 }
 
 impl SettingKey {
-    /// The setting `name` of the module whose key is `module`, for `user` of the desk.
+    /// The setting `name` of the module whose key is `module`, for `user` of the desk, kept as
+    /// `scope` says.
     ///
     /// # Errors
     ///
@@ -34,23 +38,36 @@ impl SettingKey {
         user: UserKey,
         module: &AppKey,
         name: &str,
+        scope: SettingScope,
     ) -> Result<Self, CoreError> {
-        let kind = Kind::Synced(SyncedKind::Settings);
-        let place = Place {
-            desk,
-            owner: Owner::User(user),
-            kind,
+        let kind = match scope {
+            SettingScope::User => Kind::Synced(SyncedKind::Settings),
+            SettingScope::Machine => Kind::LocalSettings,
         };
+        let place = users(desk, user, kind);
         let key = Key::of_module_setting(module, name)?;
         Ok(Self { place, key })
     }
 
-    /// The setting whose document is `key` in `place`, if it is a user's setting of a module.
+    /// The user's key for the command `command`, for `user` of the desk.
+    ///
+    /// # Errors
+    ///
+    /// [`CoreError`] for a command whose id is too long, or otherwise no key, as then it takes no
+    /// key of the user's.
+    pub fn shortcut(desk: PlatformId, user: UserKey, command: &str) -> Result<Self, CoreError> {
+        let place = users(desk, user, Kind::Synced(SyncedKind::Settings));
+        let key = Key::of_shortcut(command)?;
+        Ok(Self { place, key })
+    }
+
+    /// The setting whose document is `key` in `place`, if it is a user's setting of a module, or
+    /// their key for a command, that syncs.
     #[must_use]
     pub fn at(place: Place, key: Key) -> Option<Self> {
         let is_setting = place.kind == Kind::Synced(SyncedKind::Settings)
             && matches!(place.owner, Owner::User(_))
-            && key.module_setting().is_some();
+            && (key.module_setting().is_some() || key.shortcut().is_some());
         is_setting.then_some(Self { place, key })
     }
 
@@ -60,14 +77,38 @@ impl SettingKey {
         &self.place.owner
     }
 
-    /// The key of its module, and its name.
+    /// What it is the user's value of.
     #[must_use]
-    pub fn name(&self) -> (&str, &str) {
-        debug_assert!(
-            self.key.module_setting().is_some(),
-            "made only for a module"
-        );
-        self.key.module_setting().unwrap_or_default()
+    pub fn of(&self) -> SettingOf<'_> {
+        if let Some(command) = self.key.shortcut() {
+            return SettingOf::Command(command);
+        }
+        debug_assert!(self.key.module_setting().is_some(), "made only for these");
+        let (module, name) = self.key.module_setting().unwrap_or_default();
+        SettingOf::Module { module, name }
+    }
+}
+
+/// What a user's value is of.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SettingOf<'a> {
+    /// The setting `name` of the module whose key is `module`.
+    Module {
+        /// The module's key.
+        module: &'a str,
+        /// The setting's name.
+        name: &'a str,
+    },
+    /// The command with this id: the value is the user's key for it.
+    Command(&'a str),
+}
+
+/// The place of `user`'s documents of `kind` on the desk.
+const fn users(desk: PlatformId, user: UserKey, kind: Kind) -> Place {
+    Place {
+        desk,
+        owner: Owner::User(user),
+        kind,
     }
 }
 
@@ -112,19 +153,27 @@ mod tests {
     use crate::fakes::MemoryStore;
 
     fn setting(user: &str, name: &str) -> SettingKey {
+        kept(user, name, SettingScope::User)
+    }
+
+    fn kept(user: &str, name: &str, scope: SettingScope) -> SettingKey {
         let module = AppKey::of(&AppId::parse("acme.toasts").unwrap()).unwrap();
         let desk = PlatformId::parse("trading").unwrap();
         let user = UserKey::of("https://login.example", user);
-        SettingKey::new(desk, user, &module, name).unwrap()
+        SettingKey::new(desk, user, &module, name, scope).unwrap()
+    }
+
+    fn documents() -> Documents {
+        Documents {
+            store: Arc::new(MemoryStore::new()),
+            by: "a".into(),
+            edited: None,
+        }
     }
 
     #[test]
     fn a_users_value_is_kept_until_they_take_it_back() {
-        let documents = Documents {
-            store: Arc::new(MemoryStore::new()),
-            by: "a".into(),
-            edited: None,
-        };
+        let documents = documents();
         let (alice, bob) = (setting("alice", "seconds"), setting("bob", "seconds"));
         assert_eq!(documents.setting(&alice), Ok(None));
         documents
@@ -145,15 +194,54 @@ mod tests {
     }
 
     #[test]
+    fn a_users_value_of_a_setting_of_this_computer_never_leaves_it() {
+        let documents = documents();
+        let roams = setting("alice", "edge");
+        let stays = kept("alice", "edge", SettingScope::Machine);
+        assert_eq!(stays.place.synced(), None, "it never syncs");
+        documents
+            .set_setting(&stays, Some(json!("left")), Timestamp::EPOCH)
+            .unwrap();
+        assert_eq!(documents.setting(&stays), Ok(Some(json!("left"))));
+        assert_eq!(
+            documents.setting(&roams),
+            Ok(None),
+            "apart from the one that roams"
+        );
+    }
+
+    #[test]
+    fn a_users_keys_roam_unless_a_commands_id_is_too_long_for_one() {
+        let (desk, user) = (
+            PlatformId::parse("trading").unwrap(),
+            UserKey::of("https://login.example", "alice"),
+        );
+        let at = SettingKey::shortcut(desk.clone(), user.clone(), "acme.toasts.show").unwrap();
+        assert_eq!(at.place.kind, Kind::Synced(SyncedKind::Settings));
+        let longest = format!(
+            "acme.toasts.{}",
+            "a".repeat(Limit::IdLength.max() - "acme.toasts.".len())
+        );
+        assert!(SettingKey::shortcut(desk, user, &longest).is_err());
+    }
+
+    #[test]
     fn only_a_users_module_settings_are_settings() {
         let at = setting("alice", "seconds");
-        assert_eq!(at.name(), ("acme-toasts", "seconds"));
+        let seconds = SettingOf::Module {
+            module: "acme-toasts",
+            name: "seconds",
+        };
+        assert_eq!(at.of(), seconds);
         assert_eq!(
             SettingKey::at(at.place.clone(), at.key.clone()),
             Some(at.clone())
         );
         let default = Key::parse("defaultWorkspace").unwrap();
         assert_eq!(SettingKey::at(at.place.clone(), default), None);
+        let key = Key::of_shortcut("acme.toasts.show").unwrap();
+        let shortcut = SettingKey::at(at.place.clone(), key).unwrap();
+        assert_eq!(shortcut.of(), SettingOf::Command("acme.toasts.show"));
         let team = Place {
             owner: Owner::Team,
             ..at.place.clone()

@@ -35,6 +35,11 @@ export function writeKey(path: string): string {
   return JSON.stringify(jwk(key));
 }
 
+/** The file beside the desk's manifest at `manifest` that holds its signature. */
+export function signatureOf(manifest: string): string {
+  return `${manifest}.jws`;
+}
+
 /**
  * Writes `<manifest>.jws`, the signature of the file `manifest` by the key in the file `key`, for a
  * desk that loads from `place`, and returns its path.
@@ -47,7 +52,7 @@ export function signDesk(key: string, place: string, manifest: string): string {
   const input = Buffer.from(`${encoded}.${readFileSync(manifest).toString('base64url')}`);
   const signature = sign('sha256', input, { key: signing, dsaEncoding: 'ieee-p1363' });
   if (signature.length !== 64) throw new Error('ES256 signatures are 64 bytes');
-  const jws = `${manifest}.jws`;
+  const jws = signatureOf(manifest);
   writeFileSync(jws, `${encoded}..${signature.toString('base64url')}\n`);
   return jws;
 }

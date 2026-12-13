@@ -16,7 +16,6 @@ use serde_json::{Map, Value};
 
 use super::Runtime;
 use super::answers::{Answer, Reply};
-use super::modules::module_info;
 use super::windows::Start;
 use crate::error::{RuntimeError, to_platform_error};
 
@@ -140,17 +139,25 @@ impl Runtime {
                 };
                 Ok(Next::Describe(self.launch(&app, start)?))
             }
-            // The other session calls are for the sign-in page only.
-            Command::GetSession | Command::SignOut => self.run_session(command),
+            Command::GetSession | Command::SignIn | Command::CancelSignIn | Command::SignOut => {
+                self.run_session(command)
+            }
+            Command::ListSettings
+            | Command::SetAnySetting
+            | Command::ListShortcuts
+            | Command::SetShortcut => self.run_desk_settings(command, all).map(Next::Answer),
             command => self.run_as(me, who, command, args, all),
         }
     }
 
-    /// The calls about the user's session, the only ones the sign-in page may make.
+    /// The calls about the user's session, and for the runtime's own strings, the only ones the
+    /// runtime's sign-in page may make. A module's page, in the `sign-in` slot or not, makes the
+    /// session calls its permissions allow.
     fn run_session(&self, command: Command) -> Result<Next, RuntimeError> {
         check_sign_in(command)?;
         match command {
             Command::GetSession => Ok(Next::Answer(Answer::Session(self.session_if_any()))),
+            Command::GetStrings => Ok(Next::Answer(Answer::Strings(Box::new(self.own_strings())))),
             Command::SignIn => Ok(Next::SignIn),
             Command::CancelSignIn => {
                 self.cancel_sign_in();
@@ -186,10 +193,10 @@ impl Runtime {
             }
             (Command::SaveWorkspace, _) => Ok(Next::Save(need(args.name, "name")?)),
             (Command::CurrentWindow, Principal::App(_)) => Ok(Next::Describe(me.clone())),
-            (Command::CurrentModule, Principal::Module(loaded)) => {
-                Ok(Next::Answer(Answer::Module(Some(module_info(loaded)))))
+            (Command::CurrentModule, _) => {
+                Ok(Next::Answer(Answer::Module(self.current_module(me, who))))
             }
-            (Command::CurrentModule, Principal::App(_)) => Ok(Next::Answer(Answer::Module(None))),
+            (Command::GetStrings, _) => Ok(Next::Answer(self.strings_for(who))),
             // A module's window hides rather than closes, so its module goes on.
             (Command::CloseWindow, Principal::Module(_)) if args.instance_id.is_none() => {
                 self.show_window(me, false, false)?;
@@ -302,6 +309,8 @@ impl Runtime {
         match command {
             Command::ListWindows => return Ok(Answer::Windows(self.windows_for(who)?)),
             Command::ListMonitors => return Ok(Answer::Monitors(self.monitors_seen_by(me))),
+            Command::GetTheme => return Ok(Answer::Theme(Box::new(self.get_theme()?))),
+            Command::SetThemeMode => self.set_theme_mode(all)?,
             Command::ReserveEdge => {
                 return Ok(Answer::Whether(self.reserve_edge(me, args.reserved)?));
             }

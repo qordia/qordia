@@ -116,6 +116,24 @@ pub enum RuntimeError {
     /// The window a call waited for has not opened in time.
     #[error("the window has not opened in time")]
     OpenTimeout,
+    /// The desk's theme does not resolve, which its checks as the desk starts rule out.
+    #[error("the desk's theme does not resolve: {0}")]
+    Theme(String),
+    /// Machine policy locks the setting, or the key of the command, with this id, so the user
+    /// may not change it.
+    #[error("machine policy locks `{0}`, so it cannot be changed")]
+    Locked(String),
+    /// The desk has no setting with this id.
+    #[error("the desk has no setting `{0}`")]
+    UnknownSetting(String),
+    /// Another command has a key that overlaps the one a user gives a command.
+    #[error("`{key}` is already the key of `{holder}`: give that command another key first")]
+    KeyTaken {
+        /// The key.
+        key: String,
+        /// The command that has it.
+        holder: String,
+    },
 }
 
 impl Classify for RuntimeError {
@@ -126,8 +144,9 @@ impl Classify for RuntimeError {
             | Self::NoWorkspace(_)
             | Self::NoCommand(_)
             | Self::NoSetting { .. }
+            | Self::UnknownSetting(_)
             | Self::NoInterceptor { .. } => ErrorCode::NotFound,
-            Self::Unsettled => ErrorCode::Conflict,
+            Self::Unsettled | Self::KeyTaken { .. } => ErrorCode::Conflict,
             Self::Auth(error) => error.code(),
             Self::Core(error) => error.code(),
             Self::Store(error) => error.code(),
@@ -140,21 +159,35 @@ impl Classify for RuntimeError {
             Self::NotAnApp(_)
             | Self::NotTheHolder { .. }
             | Self::NotOwnCommand { .. }
-            | Self::NotDev => ErrorCode::PermissionDenied,
+            | Self::NotDev
+            | Self::Locked(_) => ErrorCode::PermissionDenied,
             Self::BadCall(_) => ErrorCode::InvalidInput,
             Self::OpenTimeout => ErrorCode::Timeout,
+            Self::Theme(_) => ErrorCode::Internal,
         }
+    }
+
+    fn details(&self) -> serde_json::Map<String, serde_json::Value> {
+        let mut details = serde_json::Map::new();
+        match self {
+            Self::Locked(_) => drop(details.insert("lockedBy".to_owned(), "policy".into())),
+            Self::KeyTaken { holder, .. } => {
+                drop(details.insert("command".to_owned(), holder.as_str().into()));
+            }
+            _ => {}
+        }
+        details
     }
 }
 
-/// The public form of any classified error: its code, and its message cut to
-/// [`Limit::ErrorMessageChars`] characters. Every error that crosses a boundary goes
-/// through here.
+/// The public form of any classified error: its code, its message cut to
+/// [`Limit::ErrorMessageChars`] characters, and its details. Every error that crosses a boundary
+/// goes through here.
 pub fn to_platform_error(error: &(impl Classify + Display)) -> PlatformError {
     PlatformError {
         code: error.code(),
         message: Limit::ErrorMessageChars.cut(&error.to_string()),
-        details: serde_json::Map::new(),
+        details: error.details(),
     }
 }
 
@@ -183,6 +216,16 @@ mod tests {
         let public = to_platform_error(&error);
         assert_eq!(public.code, ErrorCode::NotFound);
         assert_eq!(public.message, "the manifest has no app `chart`");
+    }
+
+    #[test]
+    fn a_locked_setting_says_policy_locks_it() {
+        let locked = RuntimeError::Locked("qordia.desk.themeMode".to_owned());
+        let public = to_platform_error(&locked);
+        assert_eq!(public.code, ErrorCode::PermissionDenied);
+        assert_eq!(public.details["lockedBy"], "policy");
+        let other = to_platform_error(&RuntimeError::NotDev);
+        assert!(other.details.is_empty(), "{:?}", other.details);
     }
 
     #[test]

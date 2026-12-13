@@ -6,13 +6,13 @@ use std::sync::Arc;
 
 use qordia_core::{AppId, InstanceId};
 use qordia_manifest::Manifest;
-use qordia_modules::Registry;
 use qordia_modules::fakes::listed;
+use qordia_modules::{Listed, Registry};
 use qordia_permissions::Command;
 use qordia_runtime::Caller;
 use qordia_types::ErrorCode;
-use qordia_windows::HostEvent;
 use qordia_windows::fakes::Request;
+use qordia_windows::{HostEvent, WindowSpec};
 use semver::Version;
 use serde_json::{Value, json};
 use url::Url;
@@ -36,14 +36,21 @@ pub(crate) fn desk_with_modules(manifest: Manifest, modules: &[Value]) -> Desk {
 /// The registry of a module for each manifest in `modules`, none of them left out, on the desk
 /// of `manifest`.
 pub(crate) fn registry_of(manifest: &Manifest, modules: &[Value]) -> Registry {
-    let listed = modules.iter().map(|module| {
-        let id = module["id"].as_str().unwrap();
-        let at = format!("file:///desk/modules/{id}/qordia-module.json");
-        let at = Url::parse(&at).unwrap();
-        listed(qordia_modules::parse(module.to_string().as_bytes(), &at).unwrap())
-    });
+    registry_from(manifest, modules.iter().map(listed_of).collect())
+}
+
+/// The module whose manifest is `module`, as the desk lists it with nothing of its own.
+pub(crate) fn listed_of(module: &Value) -> Listed {
+    let id = module["id"].as_str().unwrap();
+    let at = format!("file:///desk/modules/{id}/qordia-module.json");
+    let at = Url::parse(&at).unwrap();
+    listed(qordia_modules::parse(module.to_string().as_bytes(), &at).unwrap())
+}
+
+/// The registry of `listed`, none of them left out, on the desk of `manifest`.
+pub(crate) fn registry_from(manifest: &Manifest, listed: Vec<Listed>) -> Registry {
     let apps: Vec<AppId> = manifest.apps().iter().map(|app| app.id.clone()).collect();
-    let (registry, problems) = Registry::build(listed.collect(), &apps, &Version::new(0, 1, 0));
+    let (registry, problems) = Registry::build(listed, &apps, &Version::new(0, 1, 0));
     assert!(
         problems.iter().all(|problem| problem.left_out.is_none()),
         "{problems:?}"
@@ -55,9 +62,16 @@ pub(crate) fn registry_of(manifest: &Manifest, modules: &[Value]) -> Registry {
 /// module id.
 pub(crate) fn signed_in_with(modules: &[Value]) -> (Desk, Vec<(String, InstanceId)>) {
     let desk = desk_with_modules(manifest_with_sign_in(), modules);
-    let opened = signed_in_on(&desk).into_iter();
-    let opened = opened.map(|spec| (spec.app.to_string(), spec.instance));
-    (desk, opened.collect())
+    let opened = by_app(signed_in_on(&desk));
+    (desk, opened)
+}
+
+/// The instances of the windows of `specs`, by app or module id.
+pub(crate) fn by_app(specs: Vec<WindowSpec>) -> Vec<(String, InstanceId)> {
+    let specs = specs.into_iter();
+    specs
+        .map(|spec| (spec.app.to_string(), spec.instance))
+        .collect()
 }
 
 /// A started desk with `modules`: the instances of its windows, by app or module id.
@@ -78,10 +92,10 @@ pub(crate) fn start(desk: Desk) -> (Desk, Vec<(String, InstanceId)>) {
         .serve()
         .into_iter()
         .filter_map(|request| match request {
-            Request::Open(spec) => Some((spec.app.to_string(), spec.instance)),
+            Request::Open(spec) => Some(*spec),
             _ => None,
         });
-    let opened = opened.collect();
+    let opened = by_app(opened.collect());
     desk.events.take();
     (desk, opened)
 }

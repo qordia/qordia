@@ -1,7 +1,10 @@
+// @vitest-environment happy-dom
 import type { DesktopAgent } from '@finos/fdc3-standard';
-import { type ModuleInfo, QordiaError } from '@qordia/protocol';
+import type { OwnCatalogs, Strings } from '@qordia/i18n';
+import { type ModuleInfo, QordiaError, type ThemeState } from '@qordia/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import type { ModuleContext } from './context';
 import { defineModule, runModule } from './define';
 import { audit, fakePage } from './page.fixture';
 
@@ -9,7 +12,12 @@ const fdc3 = {} as DesktopAgent;
 
 /** The page of `module`, or of an app: its connection, and the user signing out. */
 function modulePage(module: ModuleInfo | null = audit) {
-  const page = fakePage({ current_module: module });
+  const english = { chain: ['en'], strings: {} };
+  const page = fakePage({
+    current_module: module,
+    get_theme: { backdrop: 'none' },
+    get_strings: english,
+  });
   const signOut = (): void => {
     page.hear({ type: 'session.changed', state: 'signedOut' });
   };
@@ -22,15 +30,27 @@ afterEach(() => {
 });
 
 describe('runModule', () => {
-  it('deactivates once, when the page goes away or the user signs out', async () => {
+  it('deactivates once, when the page goes away, the user signs out or the page is ended', async () => {
     const window = new EventTarget();
     vi.stubGlobal('addEventListener', window.addEventListener.bind(window));
     const deactivate = vi.fn();
     const page = modulePage();
-    await runModule({ activate: vi.fn(), deactivate }, page.connection, fdc3);
+    const end = await runModule({ activate: vi.fn(), deactivate }, page.connection, fdc3);
 
+    end();
     window.dispatchEvent(new Event('pagehide'));
     page.signOut();
+    expect(deactivate).toHaveBeenCalledOnce();
+  });
+
+  it('keeps a page the desk opened for a slot going as the user signs out', async () => {
+    const deactivate = vi.fn();
+    const page = modulePage({ ...audit, slot: 'sign-in' });
+    const end = await runModule({ activate: vi.fn(), deactivate }, page.connection, fdc3);
+
+    page.signOut();
+    expect(deactivate).not.toHaveBeenCalled();
+    end();
     expect(deactivate).toHaveBeenCalledOnce();
   });
 
@@ -68,6 +88,51 @@ describe('runModule', () => {
   });
 });
 
+/** The strings a module whose own are `own` gets, from a desk that answers `get_strings` so. */
+async function stringsGiven(
+  getStrings: unknown,
+  own: OwnCatalogs<string>,
+): Promise<Strings | undefined> {
+  let strings: Strings | undefined;
+  const page = fakePage({ current_module: audit, get_strings: getStrings });
+  const activate = (ctx: ModuleContext): void => {
+    strings = ctx.strings;
+  };
+  await runModule({ activate, strings: own }, page.connection, fdc3);
+  return strings;
+}
+
+describe("a module's strings", () => {
+  it("are the desk's over the module's own", async () => {
+    const given = { chain: ['fr-CA', 'fr', 'en'], strings: { fr: { pin: 'Épingler' } } };
+    const strings = await stringsGiven(given, { en: { pin: 'Pin', unpin: 'Unpin' } });
+
+    expect([strings?.text('pin'), strings?.text('unpin')]).toEqual(['Épingler', 'Unpin']);
+  });
+
+  it('are named as its English strings are', () => {
+    const definition = defineModule({
+      strings: { en: { pin: 'Pin' } },
+      activate(ctx) {
+        ctx.strings.text('pin');
+        // @ts-expect-error: the module has no string of that name.
+        ctx.strings.text('pni');
+      },
+    });
+
+    expect(definition.strings?.en.pin).toBe('Pin');
+  });
+
+  it("are the module's own on a desk that gives none", async () => {
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const unknown = new QordiaError({ code: 'invalid_input', message: 'unknown command' });
+    const strings = await stringsGiven(unknown, { en: { pin: 'Pin' } });
+
+    expect([strings?.text('pin'), strings?.locale]).toEqual(['Pin', 'en']);
+    expect(warned).toHaveBeenCalledOnce();
+  });
+});
+
 describe('defineModule', () => {
   it("logs a module's failure, a refusal included", async () => {
     const failed = vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -80,5 +145,44 @@ describe('defineModule', () => {
     await vi.waitFor(() => {
       expect(failed).toHaveBeenCalledWith('Qordia: the module failed to start', denied);
     });
+  });
+
+  it("gives the page the language and direction of the module's strings before it activates", async () => {
+    const strings = { chain: ['ar-EG', 'ar', 'en'], strings: { ar: { pin: 'تثبيت' } } };
+    vi.stubGlobal('fdc3', fdc3);
+    vi.stubGlobal(
+      '__QORDIA__',
+      fakePage({ current_module: audit, get_strings: strings }).connection,
+    );
+    const root = document.documentElement;
+    const seen = new Promise<string[]>((resolve) => {
+      defineModule({
+        activate: () => {
+          resolve([root.lang, root.dir]);
+        },
+      });
+    });
+
+    await expect(seen).resolves.toEqual(['ar', 'rtl']);
+  });
+
+  it("marks the page's root while the desk shows a backdrop behind module windows", async () => {
+    const page = modulePage();
+    vi.stubGlobal('fdc3', fdc3);
+    vi.stubGlobal('__QORDIA__', page.connection);
+    const root = document.documentElement;
+    const look = (backdrop: ThemeState['backdrop']): void => {
+      page.hear({ type: 'theme.changed', theme: { backdrop } as ThemeState });
+    };
+
+    defineModule({ activate: vi.fn() });
+    await vi.waitFor(() => {
+      expect(page.calls).toContainEqual(['get_theme', undefined]);
+    });
+    expect(root.hasAttribute('data-q-backdrop')).toBe(false);
+    look('mica');
+    expect(root.getAttribute('data-q-backdrop')).toBe('mica');
+    look('none');
+    expect(root.hasAttribute('data-q-backdrop')).toBe(false);
   });
 });

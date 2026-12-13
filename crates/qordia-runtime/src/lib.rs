@@ -22,6 +22,8 @@ mod icons;
 #[cfg(not(target_arch = "wasm32"))]
 mod load;
 #[cfg(not(target_arch = "wasm32"))]
+mod package_files;
+#[cfg(not(target_arch = "wasm32"))]
 mod pinned;
 #[cfg(not(target_arch = "wasm32"))]
 mod policy;
@@ -30,6 +32,12 @@ mod runtime;
 #[cfg(not(target_arch = "wasm32"))]
 mod startup;
 mod state;
+#[cfg(not(target_arch = "wasm32"))]
+mod strings;
+#[cfg(not(target_arch = "wasm32"))]
+mod team;
+#[cfg(not(target_arch = "wasm32"))]
+mod theme;
 
 pub use error::{RuntimeError, to_platform_error};
 pub use events::{Event, EventSink, Hotkeys, SystemNotifier};
@@ -37,16 +45,24 @@ pub use events::{Event, EventSink, Hotkeys, SystemNotifier};
 pub use files::{ReadError, inside, read_file};
 #[cfg(not(target_arch = "wasm32"))]
 pub use load::{
-    Fetch, FetchError, Fetched, LoadError, ModuleFolders, Oversight, load_bytes, load_manifest,
-    load_modules, manifest_bytes,
+    Fetch, FetchError, Fetched, LoadError, ModuleFolders, Oversight, Package, load_bytes,
+    load_manifest, load_modules, manifest_bytes,
 };
 #[cfg(not(target_arch = "wasm32"))]
 pub use pinned::forget_unpinned;
 #[cfg(not(target_arch = "wasm32"))]
 pub use policy::{admit_runtime, read_policy};
-pub use runtime::{AUDIT_WAIT, Answer, Caller, Chosen, Ports, Reply, Runtime, TICK};
+pub use runtime::{
+    AUDIT_WAIT, Answer, Caller, Chosen, OwnText, Ports, Reply, Runtime, TICK, theme_app_icon,
+};
 #[cfg(not(target_arch = "wasm32"))]
 pub use startup::{
     ManifestSource, StartupError, dev_flag, diagnostics_file, manifest_source, sign_in_link,
 };
 pub use state::{StateService, StateSync};
+#[cfg(not(target_arch = "wasm32"))]
+pub use strings::load_strings;
+#[cfg(not(target_arch = "wasm32"))]
+pub use team::{load_team, settle};
+#[cfg(not(target_arch = "wasm32"))]
+pub use theme::load_theme;

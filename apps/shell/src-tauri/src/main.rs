@@ -22,7 +22,7 @@ use qordia_adapter_keyring::OsKeyring;
 use qordia_adapter_policy::{Place, StoredPolicy};
 use qordia_adapter_tauri::{
     SystemClock, confirm_link, keep_running_in_tray, plugin, report_failure, serve_bundles,
-    serve_modules, with_desk,
+    serve_modules, serve_theme, with_desk,
 };
 use qordia_audit::Auditor;
 use qordia_auth::desk_of;
@@ -33,8 +33,10 @@ use qordia_policy::{Policies, PolicyError};
 use qordia_policy::{PolicySource, Read};
 use qordia_runtime::{
     AUDIT_WAIT, ManifestSource, ModuleFolders, Oversight, admit_runtime, dev_flag, forget_unpinned,
-    load_bytes, load_manifest, load_modules, manifest_source, read_policy, sign_in_link,
+    load_bytes, load_manifest, load_modules, load_strings, load_team, load_theme, manifest_source,
+    read_policy, settle, sign_in_link, theme_app_icon,
 };
+use qordia_theme::ThemeStack;
 use tauri::image::Image;
 use tauri::plugin::TauriPlugin;
 use url::Url;
@@ -130,28 +132,30 @@ fn open(
     // At once, so a slow server holds the desk up for two fetch timeouts at most: the modules'
     // manifests, then their icons. Only a large pinned module, loaded for the first time, takes
     // longer.
-    let (icon, (modules, left_out)) = tauri::async_runtime::block_on(futures_util::future::join(
-        desk_icon(&manifest, &fetch),
-        load_modules(
-            &manifest,
-            &version,
-            &fetch,
-            folders,
-            dev,
-            oversight,
-            secrets.as_ref(),
-        ),
-    ));
+    let keyring = secrets.as_ref();
+    let (icon, (mut modules, mut left_out), theme, strings, team) =
+        tauri::async_runtime::block_on(futures_util::future::join5(
+            desk_icon(&manifest, &fetch),
+            load_modules(
+                &manifest, &version, &fetch, folders, dev, oversight, keyring,
+            ),
+            load_theme(&manifest, &version, &fetch, folders, oversight, keyring),
+            load_strings(&manifest, &version, &fetch, folders, oversight, keyring),
+            load_team(&manifest, &fetch, oversight),
+        ));
     for reason in &left_out {
         tracing::warn!(%reason, "a module is left out");
     }
-    if let Some(icon) = &icon {
-        context.set_default_window_icon(Some(icon.clone()));
+    let (theme, strings) = settle(&mut modules, theme, strings, team, &mut left_out);
+    if let Some(icon) = windows_icon(icon.as_ref(), theme.as_ref()) {
+        context.set_default_window_icon(Some(icon));
     }
     let desk = Desk {
         manifest,
         modules,
         left_out,
+        theme,
+        strings,
         icon,
         network,
         secrets,
@@ -183,6 +187,9 @@ fn run(
         .plugin(tauri_plugin_deep_link::init())
         .plugin(plugin());
     let builder = serve_bundles(builder, desk.manifest.apps()).map_err(|e| e.to_string())?;
+    let version = context.package_info().version.to_string();
+    let name = &desk.manifest.platform().name;
+    let builder = serve_theme(builder, desk.theme.as_ref(), name, &version);
     let audit = Arc::clone(&desk.audit);
     let app = serve_modules(builder, desk.modules.modules())
         .map_err(|e| e.to_string())?
@@ -282,6 +289,16 @@ fn identify<R: tauri::Runtime>(mut context: tauri::Context<R>, desk_id: &str) ->
 /// Info.plist under a fixed symbol, so a second expansion (as in the tests) would not link.
 fn context<R: tauri::Runtime>() -> tauri::Context<R> {
     tauri::generate_context!()
+}
+
+/// The icon of the desk's windows: its own, else its theme's app icon, else `None` for the
+/// runtime's.
+fn windows_icon(
+    own: Option<&Image<'static>>,
+    theme: Option<&ThemeStack>,
+) -> Option<Image<'static>> {
+    own.cloned()
+        .or_else(|| qordia_adapter_tauri::icon(&theme_app_icon(theme?)?))
 }
 
 /// The desk's icon, or `None` to keep the runtime's own when there is none or it is unusable.

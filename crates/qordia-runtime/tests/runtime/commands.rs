@@ -67,7 +67,7 @@ fn any_module_lists_the_commands_and_dock_items() {
         .call_module(&dock, Command::ListCommands, &json!({}))
         .ok();
     let show = json!({ "id": "acme.audit.show", "title": "Show audit log",
-        "hotkey": "Ctrl+Shift+A", "module": "acme.audit" });
+        "hotkey": "Ctrl+Shift+A", "module": "acme.audit", "moduleTitle": "Audit log" });
     assert_eq!(commands, json!([show]));
     // The test desk reads no icon, and a `file:` URL never reaches a page.
     let items = desk
@@ -112,7 +112,7 @@ fn a_run_command_reaches_the_page_that_handles_it() {
 fn the_tray_lists_its_commands_and_runs_them_for_the_user() {
     let (desk, opened) = started(&[audit(), tools()]);
     let tools = window(&opened, "acme.tools");
-    let listed = desk.runtime.tray_commands();
+    let listed = desk.host.text().unwrap().commands;
     let ids: Vec<&str> = listed.iter().map(|c| c.id.as_str()).collect();
     assert_eq!(ids, ["acme.tools.show"]);
     handle(&desk, &tools, "acme.tools.show", true).ok();

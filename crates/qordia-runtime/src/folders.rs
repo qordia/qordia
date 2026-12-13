@@ -8,7 +8,7 @@ use qordia_modules::MANIFEST_FILE;
 use qordia_policy::{Policies, PolicyError};
 use url::Url;
 
-use crate::load::{Fetch, Fetched, LoadError, load_bytes};
+use crate::load::{Fetch, Fetched, LoadError, Package, load_bytes};
 use crate::policy::origin;
 
 /// The `qordia-module.json` of the module listed as `source`, and the folder it loaded from after
@@ -25,11 +25,11 @@ pub(crate) async fn from_folders(
     let folder = match (admits(&first), other) {
         (Ok(()), _) => first,
         (Err(_), Some(other)) if admits(&other).is_ok() => other,
-        (Err(source), _) => return Err(refused(&first, source)),
+        (Err(source), _) => return Err(refused(Package::Module, &first, source)),
     };
     let loaded = load_bytes(&manifest_in(&folder), Limit::ManifestBytes.max(), fetch).await?;
     let landed = folder_of(&loaded.url);
-    admits(&landed).map_err(|source| refused(&landed, source))?;
+    admits(&landed).map_err(|source| refused(Package::Module, &landed, source))?;
     Ok((loaded, landed))
 }
 
@@ -51,9 +51,10 @@ fn folder_of(url: &Url) -> Url {
     folder
 }
 
-/// Why the module at `folder` may not run.
-pub(crate) fn refused(folder: &Url, source: PolicyError) -> LoadError {
-    LoadError::ModuleRefused {
+/// Why the `package` at `folder` may not run.
+pub(crate) fn refused(package: Package, folder: &Url, source: PolicyError) -> LoadError {
+    LoadError::PackageRefused {
+        package,
         location: folder.to_string(),
         source,
     }

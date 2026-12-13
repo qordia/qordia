@@ -3,17 +3,20 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
-use flate2::Compression;
-use flate2::write::GzEncoder;
+use qordia_audit::Auditor;
+use qordia_audit::fakes::{RecordedAudit, recorded};
 use qordia_auth::fakes::MemorySecrets;
 use qordia_auth::{ExposeSecret, SecretStore, SecretString, StoreError};
 use qordia_manifest::Integrity;
-use qordia_runtime::{Fetch, FetchError, Fetched, forget_unpinned};
+use qordia_modules::fakes::packed;
+use qordia_policy::Policies;
+use qordia_runtime::{Fetch, FetchError, Fetched, ModuleFolders, Oversight, forget_unpinned};
 use serde_json::{Value, json};
 use url::Url;
 
+use crate::auditing::clock;
 use crate::loading::{ids, listing, load_desk, load_listed, machine_policy, unmanaged};
 use crate::support::{CannedFetch, no_fetch};
 
@@ -24,16 +27,10 @@ fn tgz(id: &str, script: &str) -> Vec<u8> {
     let module = json!({"id": id, "version": "1.0.0", "engine": "*", "title": id,
         "main": "index.js"})
     .to_string();
-    let mut builder = tar::Builder::new(GzEncoder::new(Vec::new(), Compression::fast()));
-    for (path, data) in [
-        ("package/qordia-module.json", module.as_bytes()),
-        ("package/index.js", script.as_bytes()),
-    ] {
-        let mut header = tar::Header::new_gnu();
-        header.set_size(u64::try_from(data.len()).unwrap());
-        builder.append_data(&mut header, path, data).unwrap();
-    }
-    builder.into_inner().unwrap().finish().unwrap()
+    packed(&[
+        ("qordia-module.json", module.as_bytes()),
+        ("index.js", script.as_bytes()),
+    ])
 }
 
 fn served(bytes: &[u8]) -> CannedFetch {
@@ -41,7 +38,7 @@ fn served(bytes: &[u8]) -> CannedFetch {
 }
 
 /// A fetch that answers `bytes` from `url`, after any redirect.
-fn served_from(url: &str, bytes: &[u8]) -> CannedFetch {
+pub(crate) fn served_from(url: &str, bytes: &[u8]) -> CannedFetch {
     CannedFetch(Ok(Fetched {
         url: Url::parse(url).unwrap(),
         body: bytes.to_vec(),
@@ -53,13 +50,49 @@ fn pinned(source: &str, bytes: &[u8]) -> Value {
 }
 
 /// Where the desk of `load_desk` in `root` keeps pinned modules.
-fn cache(root: &Path) -> PathBuf {
+pub(crate) fn cache(root: &Path) -> PathBuf {
     root.join("desk/pinned")
+}
+
+/// What the desk in `root/desk` loads a theme or string package with: an auditor whose records
+/// `sink` keeps, the folder it unpacks what it pins into, and a keyring.
+pub(crate) struct PackageLoad {
+    audit: Arc<Auditor>,
+    pub(crate) sink: Arc<RecordedAudit>,
+    pinned: PathBuf,
+    pub(crate) secrets: MemorySecrets,
+}
+
+impl PackageLoad {
+    pub(crate) fn new(root: &Path) -> Self {
+        let (audit, sink) = recorded(clock());
+        let (pinned, secrets) = (cache(root), MemorySecrets::default());
+        Self {
+            audit,
+            sink,
+            pinned,
+            secrets,
+        }
+    }
+
+    pub(crate) fn folders(&self) -> ModuleFolders<'_> {
+        ModuleFolders {
+            own: None,
+            pinned: Some(&self.pinned),
+        }
+    }
+
+    pub(crate) fn oversight<'a>(&'a self, policies: &'a Policies) -> Oversight<'a> {
+        Oversight {
+            policies,
+            audit: &self.audit,
+        }
+    }
 }
 
 /// Where the desk of `load_desk` in `root`, in this process, unpacks the module pinned to `bytes`,
 /// and its copy of them.
-fn kept(root: &Path, bytes: &[u8]) -> (PathBuf, PathBuf) {
+pub(crate) fn kept(root: &Path, bytes: &[u8]) -> (PathBuf, PathBuf) {
     let key = Integrity::of(bytes).key();
     let unpacked = format!("{key}-{}", std::process::id());
     (

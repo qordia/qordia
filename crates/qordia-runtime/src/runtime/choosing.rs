@@ -230,7 +230,7 @@ impl Runtime {
         choices: &[IntentChoice],
         context: Map<String, Value>,
     ) -> Result<ChoiceRequested, RuntimeError> {
-        let requester = known_as(self.owner_of(me)?);
+        let requester = known_as(self.owner_of(me)?, &self.texts());
         let windows = self.choice_windows(choices);
         let choices = choices.iter().zip(windows).map(|(choice, window)| Choice {
             intent: choice.intent.clone(),
@@ -279,5 +279,10 @@ impl Runtime {
 
     fn choosing(&self) -> MutexGuard<'_, Choosing> {
         lock(&self.choosing)
+    }
+
+    /// The resolver's page that asks the user, once it listens.
+    pub(super) fn asking_page(&self) -> Option<InstanceId> {
+        self.choosing().listener.clone()
     }
 }

@@ -79,6 +79,9 @@ impl Runtime {
             resizable: app.resizable,
             focusable: true,
             style: Style::NORMAL,
+            theme: if app.themed { self.page_theme() } else { None },
+            // Apps paint their own pages, as they do anywhere else.
+            translucent: false,
         };
         let asked = self.user().and_then(|user| {
             if self.is_layout_due() {
@@ -232,9 +235,18 @@ impl Runtime {
 
     fn apply(&self, event: &HostEvent) -> Result<(), RuntimeError> {
         if self.on_module_event(event)? {
+            // The empty workspace's window may open after the layout.
+            if matches!(event, HostEvent::Opened { .. }) {
+                self.check_empty();
+            }
             return Ok(());
         }
         let change = self.registry().apply(event)?;
+        let opened_or_gone = matches!(
+            change,
+            Change::Event(WindowEventType::AppLaunched | WindowEventType::AppClosed, _)
+                | Change::Failed(_)
+        );
         match change {
             Change::Event(what, window) => {
                 let (app, instance) = (&window.app, &window.instance);
@@ -268,6 +280,10 @@ impl Runtime {
             Change::Ignored => {}
         }
         self.open_next();
+        self.check_splash();
+        if opened_or_gone {
+            self.check_empty();
+        }
         Ok(())
     }
 

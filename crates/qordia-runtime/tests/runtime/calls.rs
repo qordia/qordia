@@ -22,7 +22,7 @@ pub(crate) fn launch_ladder(desk: &Desk, args: &Value) -> (WindowSpec, Answered)
     let Some(Request::Open(spec)) = desk.host.take().pop() else {
         panic!("no window asked for")
     };
-    (spec, answer)
+    (*spec, answer)
 }
 
 pub(crate) fn ladder() -> Value {

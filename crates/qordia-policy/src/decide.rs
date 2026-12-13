@@ -10,7 +10,7 @@ use semver::Version;
 use url::Url;
 
 use crate::Read;
-use crate::error::{Level, PolicyError, Refusal};
+use crate::error::{Level, PolicyError, place_refusal, refuse};
 use crate::jws::Signature;
 use crate::settings::{Settings, Versions};
 use crate::telemetry::{AuditDestination, TelemetryMode, TelemetryPolicy};
@@ -37,7 +37,7 @@ pub enum ModuleOrigin<'a> {
 #[derive(Clone, Debug)]
 pub struct Policies {
     /// Highest first: the machine's, then the user's.
-    levels: Vec<Settings>,
+    pub(crate) levels: Vec<Settings>,
     issues: Vec<Issue>,
     /// The settings Qordia knows that each level sets.
     set: Vec<(Level, &'static str)>,
@@ -342,7 +342,7 @@ impl Policies {
 
 impl Settings {
     /// Whether the place alone lets the desk at `url` open, with no signature.
-    fn allows_place(&self, url: &Url) -> bool {
+    pub(crate) fn allows_place(&self, url: &Url) -> bool {
         !self.require_signed && allows(self.manifest_urls.as_deref(), url)
     }
 
@@ -379,21 +379,5 @@ fn allows(list: Option<&[crate::prefix::Prefix]>, url: &Url) -> bool {
 }
 
 fn manifest_refusal(settings: &Settings, url: &Url, why: &str) -> PolicyError {
-    let level = settings.level;
-    if settings.require_signed {
-        let problem = format!("it opens only signed desks, and the desk at {url}: {why}");
-        return refuse(level, "RequireSignedManifest", problem, SIGN_FIX);
-    }
-    let problem = format!("it does not allow the desk at {url}, and {why}");
-    let fix = format!("ask IT to allow it, or {SIGN_FIX}");
-    refuse(level, "AllowedManifestUrls", problem, &fix)
-}
-
-fn refuse(level: Level, key: &'static str, problem: String, fix: &str) -> PolicyError {
-    PolicyError::Refused(Refusal {
-        level,
-        key,
-        problem,
-        fix: fix.to_owned(),
-    })
+    place_refusal(settings, &format!("the desk at {url}"), why, SIGN_FIX)
 }

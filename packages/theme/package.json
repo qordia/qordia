@@ -1,0 +1,45 @@
+{
+  "name": "@qordia/theme",
+  "version": "0.0.0",
+  "description": "Qordia's theme contract for apps: the default theme as CSS, Tailwind v4 theme variables, each token's CSS name, and the theme checker.",
+  "license": "MIT OR Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sujitn/qordia.git",
+    "directory": "packages/theme"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "sideEffects": [
+    "*.css"
+  ],
+  "exports": {
+    ".": {
+      "@qordia/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./engine": {
+      "@qordia/source": "./src/engine.ts",
+      "types": "./dist/engine.d.ts",
+      "import": "./dist/engine.js"
+    },
+    "./theme.css": "./src/generated/theme.css",
+    "./tailwind.css": "./src/generated/tailwind.css"
+  },
+  "files": [
+    "dist",
+    "src/generated/*.css",
+    "wasm/theme_bg.wasm"
+  ],
+  "scripts": {
+    "build": "pnpm run build:wasm && tsup src/index.ts src/engine.ts --format esm --dts --clean",
+    "build:wasm": "wasm-pack build ../../crates/qordia-adapter-theme-wasm --release --target web --no-pack --out-name theme --out-dir ../../packages/theme/wasm",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@qordia/protocol": "workspace:*"
+  }
+}

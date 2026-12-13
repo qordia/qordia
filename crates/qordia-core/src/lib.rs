@@ -9,6 +9,7 @@ mod app;
 mod backoff;
 mod causes;
 mod clock;
+mod color;
 mod error;
 mod hex;
 mod id;
@@ -26,6 +27,7 @@ pub use app::{App, AppId, AppKey, Instance, InstanceId, Scope, ScopeKind, withou
 pub use backoff::backoff;
 pub use causes::{causes, describe};
 pub use clock::{Clock, Timestamp};
+pub use color::Srgb8;
 pub use error::{Classify, CoreError, ErrorCode, IdRejection};
 pub use hex::hex;
 pub use id::{Id, IdKind};

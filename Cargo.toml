@@ -28,7 +28,9 @@ qordia-modules = { path = "crates/qordia-modules" }
 qordia-permissions = { path = "crates/qordia-permissions" }
 qordia-policy = { path = "crates/qordia-policy" }
 qordia-runtime = { path = "crates/qordia-runtime" }
+qordia-strings = { path = "crates/qordia-strings" }
 qordia-sys-windows = { path = "crates/qordia-sys-windows" }
+qordia-theme = { path = "crates/qordia-theme" }
 qordia-types = { path = "crates/qordia-types" }
 qordia-windows = { path = "crates/qordia-windows" }
 qordia-workspace = { path = "crates/qordia-workspace" }
@@ -46,6 +48,9 @@ getrandom = "0.4"
 # reads them.
 httparse = "1"
 hyper-util = { version = "0.1", default-features = false, features = ["client-proxy"] }
+# Decodes the desk's icons with a cap on their size, and writes the toasts' logo, at the version
+# Tauri uses.
+image = { version = "0.25", default-features = false, features = ["ico", "png"] }
 jsonwebtoken = { version = "12", default-features = false, features = ["rust_crypto"] }
 keyring-core = "1.1"
 native-tls = "0.2"
@@ -83,6 +88,8 @@ serde_json = { version = "1", features = ["float_roundtrip"] }
 serde_path_to_error = "0.1"
 sha2 = "0.11"
 syn = "2"
+# The languages the user asks the system's apps to show, on each system.
+sys-locale = "0.3"
 # Reads the .tgz of a pinned module. Without xattr: a module's files carry no attributes.
 tar = { version = "0.4.46", default-features = false }
 tauri = "2.13"
@@ -91,6 +98,8 @@ tauri-plugin = "2.8"
 tauri-plugin-deep-link = "2.6"
 tauri-plugin-global-shortcut = "2.4"
 tauri-plugin-single-instance = "2.5"
+# Windows' toasts, at the version notify-rust uses, for the app logo notify-rust does not set.
+tauri-winrt-notification = "0.8"
 tempfile = "3"
 thiserror = "2"
 # Reads back the syslog messages the audit sink sends, in its tests.
@@ -110,6 +119,7 @@ wasm-bindgen = "=0.2.130"
 webbrowser = "1.2"
 # The WebView2 environment qordia-sys-windows makes for a desk, at the version Tauri uses.
 webview2-com = "0.39"
+windows = { version = "0.62", default-features = false }
 windows-core = "0.62"
 windows-native-keyring-store = { version = "1.1", default-features = false }
 windows-registry = "0.6"
@@ -125,6 +135,8 @@ windows-sys = { version = "0.61", features = [
     "Win32_System_SystemServices",
     "Win32_UI_Shell",
 ] }
+# Which build of Windows runs the desk, as window-vibrancy reads it.
+windows-version = "0.1"
 # OTLP's protobuf messages, which the runtime sends itself (ADR 0013).
 opentelemetry-proto = { version = "0.33", default-features = false, features = ["gen-tonic-messages", "logs", "metrics", "trace"] }
 prost = "0.14"
@@ -135,7 +147,7 @@ minidumper-child = "0.7"
 # Names the computer and its system in audit records; on Windows the account comes from the token.
 sysinfo = { version = "0.40", default-features = false, features = ["system"] }
 whoami = "2"
-winsafe = { version = "0.0.29", features = ["advapi", "user"] }
+winsafe = { version = "0.0.29", features = ["advapi", "dwm", "user"] }
 # Reads certificates: that a CA in policy is one, and a client certificate's validity and usage.
 x509-cert = { version = "0.3", default-features = false, features = ["std"] }
 

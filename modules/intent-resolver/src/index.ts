@@ -5,45 +5,55 @@
  * @packageDocumentation
  */
 import { type Choice, type ChoiceRequest, type ThisWindow, defineModule } from '@qordia/module';
-import { adoptKit, button, failures, pickList } from '@qordia/ui-kit';
+import { adoptKit, button, failures, pickList, tokenVar } from '@qordia/ui-kit';
+
+import { type OwnStrings, english } from './strings';
 
 const failed = failures('the intent resolver');
 
+/** The compact layout puts each choice's app and where it would open on one line. */
+const STYLE = `
+.q-resolver-compact .q-pick-list button { flex-direction: row; align-items: baseline;
+  gap: ${tokenVar('space.sm')}; padding-block: ${tokenVar('space.xs')}; }
+`;
+
 /** Where `choice` would go, told apart from the others. */
-function place(choice: Choice): string {
-  const { window } = choice;
+function place({ displayName: intent, window }: Choice, strings: OwnStrings): string {
   if (window === undefined) {
-    return `${choice.displayName} · new window`;
+    return strings.text('newWindow', { intent });
   }
-  const parts = [choice.displayName, `window ${String(window.ordinal)}`];
-  if (window.channel !== null) {
-    parts.push(window.channel);
+  const { ordinal: number, channel, focused } = window;
+  if (channel === null) {
+    return strings.text(focused ? 'windowInUse' : 'window', { intent, number });
   }
-  if (window.focused) {
-    parts.push('in use');
-  }
-  return parts.join(' · ');
+  const values = { intent, number, channel };
+  return strings.text(focused ? 'windowOnChannelInUse' : 'windowOnChannel', values);
 }
 
 /** Shows `request`, whose answer goes to `answer`. */
-function render(request: ChoiceRequest, answer: (index: number | null) => void): void {
+function render(
+  request: ChoiceRequest,
+  answer: (index: number | null) => void,
+  strings: OwnStrings,
+): void {
   const heading = document.createElement('h1');
   heading.className = 'q-heading';
-  heading.textContent = 'Open with';
+  heading.textContent = strings.text('openWith');
   const from = document.createElement('p');
   from.className = 'q-muted';
-  from.textContent = `From ${request.requester.title}`;
+  from.textContent = strings.text('from', { app: request.requester.title });
   const items = request.choices.map((choice) => ({
     title: choice.app.title,
-    detail: place(choice),
+    detail: place(choice, strings),
   }));
-  const cancel = button('Cancel', 'q-button', () => {
+  const cancel = button(strings.text('cancel'), 'q-button', () => {
     answer(null);
   });
   const actions = document.createElement('div');
   actions.className = 'q-actions';
   actions.append(cancel);
-  document.body.replaceChildren(heading, from, pickList(items, 'Apps', answer), actions);
+  const list = pickList(items, strings.text('apps'), answer);
+  document.body.replaceChildren(heading, from, list, actions);
 }
 
 /** Puts `window` in the middle of the primary monitor, clear of the taskbar. */
@@ -60,13 +70,14 @@ async function centre(window: ThisWindow): Promise<void> {
 }
 
 /**
- * Asks the user `request` in `window`: the index of their pick, or `null` once they cancel, with
- * Escape too, or `cancelled` aborts.
+ * Asks the user `request` in `window`, in `strings`: the index of their pick, or `null` once they
+ * cancel, with Escape too, or `cancelled` aborts.
  */
 async function ask(
   request: ChoiceRequest,
   cancelled: AbortSignal,
   window: ThisWindow,
+  strings: OwnStrings,
 ): Promise<number | null> {
   let answer: (index: number | null) => void = () => undefined;
   const answered = new Promise<number | null>((resolve) => {
@@ -80,7 +91,10 @@ async function ask(
   const abort = (): void => {
     answer(null);
   };
-  render(request, answer);
+  if (cancelled.aborted) {
+    return null;
+  }
+  render(request, answer, strings);
   document.addEventListener('keydown', escape);
   cancelled.addEventListener('abort', abort);
   try {
@@ -94,8 +108,9 @@ async function ask(
 }
 
 export default defineModule({
-  async activate({ intents, window }) {
-    adoptKit();
+  strings: { en: english },
+  async activate({ intents, settings, window, strings }) {
+    adoptKit(STYLE);
     // One choice at a time, in the order they come; the window hides once none waits.
     let turn = Promise.resolve();
     let waiting = 0;
@@ -108,7 +123,9 @@ export default defineModule({
         shown = true;
         await centre(window).catch(failed('centre itself'));
       }
-      return ask(request, cancelled, window);
+      const layout = await settings.get('layout').catch(failed('read its layout'));
+      document.body.classList.toggle('q-resolver-compact', layout === 'compact');
+      return ask(request, cancelled, window, strings);
     };
     const done = async (): Promise<void> => {
       waiting -= 1;

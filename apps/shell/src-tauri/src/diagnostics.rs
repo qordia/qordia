@@ -10,7 +10,7 @@ use qordia_adapter_http::{FETCH_TIMEOUT, HttpFetch};
 use qordia_adapter_tauri::{SystemClock, tell};
 use qordia_core::Clock;
 use qordia_policy::PolicySource;
-use qordia_runtime::{diagnostics_file, manifest_bytes, read_policy};
+use qordia_runtime::{OwnText, Runtime, diagnostics_file, manifest_bytes, read_policy};
 use serde_json::json;
 
 use crate::folders::Kept;
@@ -25,7 +25,10 @@ pub(crate) fn when_asked(kept: &Kept, args: &[String]) -> Option<ExitCode> {
             let to = to?;
             let manifest = flag_manifest(args);
             let manifest = manifest.as_deref().map_err(String::clone);
-            told(write(kept, manifest, None, &to), &to)
+            let written = write(kept, manifest, None, &to);
+            told(written, &to, |values| {
+                OwnText::DiagnosticsAt.in_english(values)
+            })
         }
         Err(error) => Err(error.to_string()),
     };
@@ -41,10 +44,10 @@ pub(crate) fn when_asked(kept: &Kept, args: &[String]) -> Option<ExitCode> {
     })
 }
 
-/// Writes the diagnostics of the desk whose manifest was loaded from `manifest`, with the dumps of
-/// its webviews that WebView2 keeps in `reports`, into the user's Downloads folder, and tells the
-/// user where.
-pub(crate) fn to_downloads(kept: &Kept, reports: Option<&Path>, manifest: &[u8]) {
+/// Writes the diagnostics of the desk `runtime` runs, with the dumps of its webviews that WebView2
+/// keeps in `reports`, into the user's Downloads folder, and tells the user where, in their
+/// locale.
+pub(crate) fn to_downloads(kept: &Kept, reports: Option<&Path>, runtime: &Runtime) {
     let Some(downloads) = dirs::download_dir() else {
         tell(&Err(
             "cannot find the Downloads folder to put diagnostics in".to_owned(),
@@ -53,17 +56,22 @@ pub(crate) fn to_downloads(kept: &Kept, reports: Option<&Path>, manifest: &[u8])
     };
     let name = format!("qordia-diagnostics-{}.zip", SystemClock.now().to_compact());
     let to = downloads.join(name);
-    tell(&told(write(kept, Ok(manifest), reports, &to), &to));
+    let written = write(kept, Ok(runtime.manifest().source()), reports, &to);
+    tell(&told(written, &to, |values| {
+        runtime.own_text(OwnText::DiagnosticsAt, values)
+    }));
 }
 
-/// What to tell the user of diagnostics `written` to `to`, or not.
-fn told(written: io::Result<()>, to: &Path) -> Result<String, String> {
-    let to = to.display();
+/// What to tell the user of diagnostics `written` to `to`, or not, saying where they are in
+/// `words`.
+fn told(
+    written: io::Result<()>,
+    to: &Path,
+    words: impl FnOnce(&[(&str, &str)]) -> String,
+) -> Result<String, String> {
+    let to = to.display().to_string();
     match written {
-        Ok(()) => Ok(format!(
-            "Diagnostics are in {to}. They name you and this computer, and hold no token, context \
-             or document."
-        )),
+        Ok(()) => Ok(words(&[("file", &to)])),
         Err(error) => Err(format!("cannot write diagnostics to {to}: {error}")),
     }
 }

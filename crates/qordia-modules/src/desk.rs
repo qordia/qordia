@@ -1,0 +1,95 @@
+//! The runtime's own settings, which it declares as a module declares its own, under
+//! [`DESK_ID`](crate::DESK_ID).
+
+use std::collections::BTreeMap;
+
+use qordia_manifest::ModeChoice;
+use qordia_types::module_manifest_v1::{Setting, SettingType};
+use serde_json::Value;
+
+/// The name of the mode the desk shows unless the system asks for high contrast: `system`,
+/// `light` or `dark`.
+pub const THEME_MODE: &str = "themeMode";
+
+/// The name of the locale of the desk's strings: [`SYSTEM_LOCALE`], or one the desk has strings
+/// for, such as `fr-CA`.
+pub const LOCALE: &str = "locale";
+
+/// The value of [`LOCALE`] that takes the system's locale.
+pub const SYSTEM_LOCALE: &str = "system";
+
+/// The locale every module has its strings in.
+const ENGLISH: &str = "en";
+
+/// The runtime's own settings, by name. The desk's own value of each is in its manifest, such as
+/// `theme.mode`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Own(pub(crate) BTreeMap<&'static str, Setting>);
+
+impl Default for Own {
+    /// Those of a desk with no strings but English.
+    fn default() -> Self {
+        declare([])
+    }
+}
+
+/// The runtime's own settings, for a desk with strings in `locales` besides English.
+pub(crate) fn declare<'a>(locales: impl IntoIterator<Item = &'a str>) -> Own {
+    let modes = [ModeChoice::System, ModeChoice::Light, ModeChoice::Dark];
+    let theme_mode = choice(
+        ModeChoice::default().to_string(),
+        "Theme",
+        "Light or dark, or as the system is.",
+        modes.map(|mode| mode.to_string()).into(),
+    );
+    let mut offered: Vec<&str> = locales.into_iter().filter(|l| *l != ENGLISH).collect();
+    offered.sort_unstable();
+    offered.dedup();
+    let values = [SYSTEM_LOCALE, ENGLISH].into_iter().chain(offered);
+    let locale = choice(
+        SYSTEM_LOCALE.to_owned(),
+        "Language",
+        "The language of the desk's own windows, or the system's.",
+        values.map(str::to_owned).collect(),
+    );
+    Own(BTreeMap::from([(THEME_MODE, theme_mode), (LOCALE, locale)]))
+}
+
+/// A setting whose value is one of `values`, `default` unless set.
+fn choice(default: String, title: &str, about: &str, values: Vec<String>) -> Setting {
+    Setting {
+        type_: SettingType::String,
+        default: Value::from(default),
+        title: Some(title.to_owned()),
+        description: Some(about.to_owned()),
+        enum_: values.into_iter().map(Value::from).collect(),
+        minimum: None,
+        maximum: None,
+        scope: None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::settings::check_value;
+
+    #[test]
+    fn the_desk_declares_its_mode_as_a_module_would() {
+        let own = Own::default().0;
+        let mode = &own[THEME_MODE];
+        assert_eq!(check_value(mode, &mode.default), Ok(()));
+        assert!(check_value(mode, &Value::from("dark")).is_ok());
+        assert!(check_value(mode, &Value::from("high-contrast")).is_err());
+    }
+
+    #[test]
+    fn the_desk_offers_the_system_s_locale_english_and_each_it_has_strings_for() {
+        let own = declare(["fr", "en", "de-CH", "fr"]).0;
+        let locale = &own[LOCALE];
+        let offered = ["system", "en", "de-CH", "fr"].map(Value::from);
+        assert_eq!(locale.enum_, offered);
+        assert_eq!(locale.default, Value::from("system"));
+        assert!(check_value(locale, &Value::from("es")).is_err());
+    }
+}

@@ -129,6 +129,19 @@
         <decimal value="0" />
       </disabledValue>
     </policy>
+    <policy name="LockedSettings" class="Both" displayName="$(string.LockedSettings)" explainText="$(string.LockedSettings_Explain)" key="Software\Policies\Qordia" valueName="LockedSettings" presentation="$(presentation.LockedSettings)">
+      <parentCategory ref="Qordia" />
+      <supportedOn ref="SUPPORTED_Qordia" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <delete />
+      </disabledValue>
+      <elements>
+        <list id="LockedSettings" key="Software\Policies\Qordia\LockedSettings" valuePrefix="" />
+      </elements>
+    </policy>
     <policy name="ManifestSigningKeys" class="Both" displayName="$(string.ManifestSigningKeys)" explainText="$(string.ManifestSigningKeys_Explain)" key="Software\Policies\Qordia" valueName="ManifestSigningKeys" presentation="$(presentation.ManifestSigningKeys)">
       <parentCategory ref="Qordia" />
       <supportedOn ref="SUPPORTED_Qordia" />

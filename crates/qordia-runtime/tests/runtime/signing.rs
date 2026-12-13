@@ -46,13 +46,27 @@ pub(crate) fn signed_in() -> Desk {
 pub(crate) fn signed_in_on(desk: &Desk) -> Vec<WindowSpec> {
     desk.runtime.start();
     sign_in(desk);
+    let opened = open_asked(desk);
+    desk.events.take();
+    opened
+}
+
+/// Opens every window `desk` asks for, as the host does. Returns those.
+pub(crate) fn open_asked(desk: &Desk) -> Vec<WindowSpec> {
     let mut opened = Vec::new();
     for request in desk.host.take() {
         if let Request::Open(spec) = request {
             desk.opened(&spec.instance);
-            opened.push(spec);
+            opened.push(*spec);
         }
     }
-    desk.events.take();
     opened
+}
+
+/// The sign-in page signs the user out, and the desk puts their windows away: what it asked of
+/// the host meanwhile.
+pub(crate) fn sign_out(desk: &Desk) -> Vec<Request> {
+    sign_in_page(desk, Command::SignOut);
+    desk.wait(Duration::from_secs(1));
+    desk.serve()
 }

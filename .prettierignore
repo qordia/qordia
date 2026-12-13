@@ -1,7 +1,7 @@
 # Generated, vendored or owned by other formatters.
 **/generated/
 schemas/ipc/fdc3/
-packages/testing/wasm/
+packages/*/wasm/
 **/node_modules/
 **/dist/
 target/

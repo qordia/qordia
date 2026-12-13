@@ -54,6 +54,9 @@ pub struct Contributions {
         skip_serializing_if = "::std::collections::BTreeMap::is_empty"
     )]
     pub settings: ::std::collections::BTreeMap<::std::string::String, Setting>,
+    ///Screens of the desk the module shows in place of the runtime's own. For each slot, the first module in the desk's order that fills it shows it. A module that fills `sign-in` or `splash` contributes nothing else, as its page runs only while its slot shows.
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub slots: ::std::vec::Vec<Slot>,
 }
 ///A button a dock shows.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]
@@ -225,11 +228,69 @@ pub struct Setting {
     ///For a number or integer setting, the smallest value allowed.
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub minimum: ::std::option::Option<i64>,
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub scope: ::std::option::Option<SettingScope>,
     ///The setting's name for people.
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub title: ::std::option::Option<::std::string::String>,
     #[serde(rename = "type")]
     pub type_: SettingType,
+}
+///Where a user's own value of the setting is kept: `user` follows them to their other computers through the state service; `machine` stays on this computer, still theirs alone, for a setting that depends on the computer, such as which edge of its screens the dock keeps.
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd,
+)]
+pub enum SettingScope {
+    #[serde(rename = "user")]
+    User,
+    #[serde(rename = "machine")]
+    Machine,
+}
+impl ::std::fmt::Display for SettingScope {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::User => f.write_str("user"),
+            Self::Machine => f.write_str("machine"),
+        }
+    }
+}
+impl ::std::str::FromStr for SettingScope {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "user" => Ok(Self::User),
+            "machine" => Ok(Self::Machine),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str> for SettingScope {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for SettingScope {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::default::Default for SettingScope {
+    fn default() -> Self {
+        SettingScope::User
+    }
 }
 ///What a setting holds.
 #[derive(
@@ -283,6 +344,64 @@ impl ::std::convert::TryFrom<&str> for SettingType {
     }
 }
 impl ::std::convert::TryFrom<::std::string::String> for SettingType {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+///A screen of the desk that a module may show in place of the runtime's own. The desk opens or shows the module's window when the screen is due, and closes or hides it after. If the window cannot open, the runtime's own screen shows.
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd,
+)]
+pub enum Slot {
+    ///Where the user signs in, in place of the runtime's sign-in page: as the desk starts with nobody signed in, after sign-out, and while the desk is locked. The desk opens a window of the module for it, and closes it once someone signs in. Needs `auth.signIn`.
+    #[serde(rename = "sign-in")]
+    SignIn,
+    ///What shows while the desk starts, until its first layout shows or sign-in is due, in place of the theme's splash. The desk opens a window of the module for it, and closes it after.
+    #[serde(rename = "splash")]
+    Splash,
+    ///What shows while the user's workspace has no app window open. The desk shows the module's window then, and hides it once an app window opens.
+    #[serde(rename = "empty-workspace")]
+    EmptyWorkspace,
+}
+impl ::std::fmt::Display for Slot {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::SignIn => f.write_str("sign-in"),
+            Self::Splash => f.write_str("splash"),
+            Self::EmptyWorkspace => f.write_str("empty-workspace"),
+        }
+    }
+}
+impl ::std::str::FromStr for Slot {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "sign-in" => Ok(Self::SignIn),
+            "splash" => Ok(Self::Splash),
+            "empty-workspace" => Ok(Self::EmptyWorkspace),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str> for Slot {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for Slot {
     type Error = self::error::ConversionError;
     fn try_from(
         value: ::std::string::String,

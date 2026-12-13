@@ -26,7 +26,7 @@ fn post(desk: &Desk, instance: &str, message: &str) -> Value {
 
 /// A desk with one blotter open and connected, and its instance id.
 fn connected() -> (Desk, String) {
-    let desk = Desk::new(MANIFEST, "[]", 0, false).unwrap();
+    let desk = Desk::new(MANIFEST, "[]", "[]", "{}", None, 0, false).unwrap();
     desk.start().unwrap();
     let blotter = desk.open("blotter").unwrap();
     let joined = done(desk.connect(&blotter, 0));
@@ -109,7 +109,7 @@ fn a_user_has_signed_in_to_a_desk_that_needs_one() {
     });
     manifest["apps"][0]["auth"] = json!({ "scopes": ["openid", "trades"] });
     let now = 1_796_211_045_000;
-    let desk = Desk::new(&manifest.to_string(), "[]", now, false).unwrap();
+    let desk = Desk::new(&manifest.to_string(), "[]", "[]", "{}", None, now, false).unwrap();
     desk.start().unwrap();
     let blotter = desk.open("blotter").unwrap();
     let call =
@@ -128,12 +128,23 @@ fn a_user_has_signed_in_to_a_desk_that_needs_one() {
 
 #[test]
 fn mistakes_are_reported_as_text() {
-    let problems = Desk::new(r#"{"apps": []}"#, "[]", 0, false).err().unwrap();
+    let problems = Desk::new(r#"{"apps": []}"#, "[]", "[]", "{}", None, 0, false)
+        .err()
+        .unwrap();
     assert!(problems.contains("platform"), "{problems}");
     let module = r#"[{"id": "acme.audit", "version": "1.0.0", "engine": ">=9", "title": "Audit",
         "main": "index.js"}]"#;
-    let problems = Desk::new(MANIFEST, module, 0, false).err().unwrap();
+    let problems = Desk::new(MANIFEST, module, "[]", "{}", None, 0, false)
+        .err()
+        .unwrap();
     assert!(problems.contains("needs Qordia >=9"), "{problems}");
+    let problems = Desk::new(MANIFEST, "[]", r#"["acme"]"#, "{}", None, 0, false)
+        .err()
+        .unwrap();
+    assert!(
+        problems.starts_with("`locked`: `acme` is not the id"),
+        "{problems}"
+    );
     // As in the runtime, a module that loses out on what it asked for still runs.
     let resolves = json!(["intents.resolve"]);
     let both = json!([
@@ -142,7 +153,7 @@ fn mistakes_are_reported_as_text() {
         {"id": "acme.b", "version": "1.0.0", "engine": "*", "title": "B", "main": "b.js",
          "permissions": resolves},
     ]);
-    let desk = Desk::new(MANIFEST, &both.to_string(), 0, false).unwrap();
+    let desk = Desk::new(MANIFEST, &both.to_string(), "[]", "{}", None, 0, false).unwrap();
     assert_eq!(done(desk.start())["launches"].as_array().unwrap().len(), 2);
     let (desk, blotter) = connected();
     assert_eq!(
@@ -181,7 +192,7 @@ fn monitors_a_test_gives_are_checked() {
 fn a_modules_window_is_reported_as_the_desk_starts_and_calls_as_the_module() {
     let module = json!([{"id": "acme.audit", "version": "1.2.0", "engine": "*",
         "title": "Audit log", "main": "index.js", "permissions": ["apps.launch"]}]);
-    let desk = Desk::new(MANIFEST, &module.to_string(), 0, false).unwrap();
+    let desk = Desk::new(MANIFEST, &module.to_string(), "[]", "{}", None, 0, false).unwrap();
     let started = done(desk.start());
     let launch = &started["launches"][0];
     assert_eq!(launch["appId"], "acme.audit");
@@ -199,4 +210,47 @@ fn a_modules_window_is_reported_as_the_desk_starts_and_calls_as_the_module() {
     let blotter = desk.open("blotter").unwrap();
     let app = call(&blotter, "current_module")["answers"][0][1].take();
     assert_eq!(app, json!({ "Ok": null }));
+}
+
+#[test]
+fn a_module_gets_the_desks_strings_in_the_systems_locale_and_starts_again_in_another() {
+    let module = json!([{"id": "acme.settings", "version": "1.0.0", "engine": "*",
+        "title": "Settings", "main": "index.js", "permissions": ["settings.manage"]}]);
+    let strings = json!({"fr": {"acme.settings.title": "Réglages"},
+        "de": {"acme.settings.title": "Einstellungen"}})
+    .to_string();
+    let canadian = Some("fr-CA".to_owned());
+    let desk = Desk::new(
+        MANIFEST,
+        &module.to_string(),
+        "[]",
+        &strings,
+        canadian,
+        0,
+        false,
+    );
+    let desk = desk.unwrap();
+    let started = done(desk.start());
+    let page = started["launches"][0]["instanceId"].as_str().unwrap();
+    let call = |command, args: Value| done(desk.call(0, page, command, &args.to_string(), 0));
+    let given = call("get_strings", json!({}))["answers"][0][1].take();
+    let french = json!({"chain": ["fr-CA", "fr", "en"], "strings": {"fr": {"title": "Réglages"}}});
+    assert_eq!(given["Ok"], french);
+    let to_german = json!({"setting": "qordia.desk.locale", "value": "de"});
+    assert_eq!(call("set_any_setting", to_german)["reloads"], json!([page]));
+    // The test kit runs the page again, which joins the agent again.
+    assert!(desk.connect(page, 0).is_ok());
+    let given = call("get_strings", json!({}))["answers"][0][1].take();
+    let german = json!({"chain": ["de", "en"], "strings": {"de": {"title": "Einstellungen"}}});
+    assert_eq!(given["Ok"], german);
+
+    let bad = |strings: &str, locale: &str| {
+        let locale = Some(locale.to_owned());
+        Desk::new(MANIFEST, "[]", "[]", strings, locale, 0, false)
+            .err()
+            .unwrap()
+    };
+    let key = bad(r#"{"fr": {"pin": "Épingler"}}"#, "fr");
+    assert!(key.starts_with("`strings`: "), "{key}");
+    assert!(bad("{}", "f").starts_with("`locale`: "));
 }

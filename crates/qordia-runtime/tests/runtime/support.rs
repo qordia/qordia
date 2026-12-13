@@ -11,8 +11,8 @@ use std::task::{Context, Poll, Waker};
 use std::time::Duration;
 
 use qordia_audit::fakes::{RecordedAudit, RecordedTelemetry, recorded};
-use qordia_auth::SecretString;
 use qordia_auth::fakes::{FakeBrowser, FakeEntropy, FakeIdp, FakePresence, MemorySecrets};
+use qordia_auth::{SecretStore, SecretString};
 use qordia_core::fakes::{FakeClock, SequentialIdGen};
 use qordia_core::{AppId, InstanceId, Timestamp};
 use qordia_fdc3::fakes::RecordingTransport;
@@ -23,6 +23,7 @@ use qordia_runtime::fakes::{RecordingEvents, RecordingHotkeys, RecordingNotifier
 use qordia_runtime::{
     Caller, Fetch, FetchError, Fetched, ManifestSource, Ports, Runtime, StateService, StateSync,
 };
+use qordia_theme::fakes::SetLook;
 use qordia_types::{ErrorCode, PlatformError};
 use qordia_windows::fakes::{FakeWindowHost, Request};
 use qordia_windows::{Corner, HostEvent, Size, WindowState};
@@ -31,7 +32,9 @@ use serde_json::{Value, json};
 use url::Url;
 
 use crate::loading::fixture_manifest;
-pub(crate) use crate::signing::{respond, sign_in, sign_in_page, signed_in, signed_in_on};
+pub(crate) use crate::signing::{
+    open_asked, respond, sign_in, sign_in_page, sign_out, signed_in, signed_in_on,
+};
 
 pub(crate) fn fixture_path(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -99,9 +102,13 @@ impl Answered {
     }
 
     pub(crate) fn error(&self) -> (ErrorCode, String) {
-        let answer = self.0.lock().unwrap().clone();
-        let error = answer.expect("an answer").expect_err("an error");
+        let error = self.refusal();
         (error.code, error.message)
+    }
+
+    pub(crate) fn refusal(&self) -> PlatformError {
+        let answer = self.0.lock().unwrap().clone();
+        answer.expect("an answer").expect_err("an error")
     }
 }
 
@@ -120,6 +127,8 @@ pub(crate) struct Desk {
     pub(crate) entropy: Arc<FakeEntropy>,
     pub(crate) audited: Arc<RecordedAudit>,
     pub(crate) traced: Arc<RecordedTelemetry>,
+    /// What the system asks the desk to look like.
+    pub(crate) look: Arc<SetLook>,
     /// Who signs in.
     pub(crate) user: Cell<&'static str>,
     /// What is on the computer, for a desk that starts later.
@@ -133,6 +142,16 @@ impl Desk {
     /// A new run of this desk.
     pub(crate) fn again(&self) -> Self {
         let next = desk_on(self.store.clone());
+        next.runtime.start();
+        next
+    }
+
+    /// A new run of this desk, on `manifest`, with the session it kept for the next start.
+    pub(crate) fn again_on(&self, manifest: Manifest) -> Self {
+        let entry = session_entry(self);
+        let kept = self.secrets.load(&entry).unwrap().unwrap();
+        let next = desk_for(manifest, self.store.clone());
+        next.secrets.save(&entry, &kept).unwrap();
         next.runtime.start();
         next
     }
@@ -271,15 +290,27 @@ pub(crate) fn sign_in_settings() -> Value {
 }
 
 pub(crate) fn manifest_with_sign_in() -> Manifest {
+    fixture_with(|manifest| {
+        manifest["auth"] = sign_in_settings();
+        manifest["apps"][1]["auth"] = json!({ "scopes": ["openid", "trades"] });
+        manifest["state"]["remote"] = json!({
+            "url": "https://state.acme.example", "scopes": ["documents"],
+        });
+    })
+}
+
+/// The test desk, `tests/fixtures/qordia.json`, as `edit` changes it.
+pub(crate) fn fixture_with(edit: impl FnOnce(&mut Value)) -> Manifest {
     let text = std::fs::read(fixture_path("qordia.json")).unwrap();
     let mut manifest: Value = serde_json::from_slice(&text).unwrap();
-    manifest["auth"] = sign_in_settings();
-    manifest["apps"][1]["auth"] = json!({ "scopes": ["openid", "trades"] });
-    manifest["state"]["remote"] = json!({
-        "url": "https://state.acme.example", "scopes": ["documents"],
-    });
+    edit(&mut manifest);
     let location = Url::from_file_path(fixture_path("qordia.json")).unwrap();
     qordia_manifest::parse(manifest.to_string().as_bytes(), &location).unwrap()
+}
+
+/// The entry of the secret store where `desk` keeps the session of its fake provider.
+pub(crate) fn session_entry(desk: &Desk) -> String {
+    format!("{} {ISSUER} desk", desk.runtime.manifest().desk_id())
 }
 
 pub(crate) fn desk_for(manifest: Manifest, store: Arc<MemoryStore>) -> Desk {
@@ -292,28 +323,25 @@ pub(crate) fn desk_with(
     store: Arc<MemoryStore>,
     service: Option<Arc<dyn StateService>>,
 ) -> Desk {
-    let (host, events, notifier) = (
+    let (host, events, notifier, sent, hotkeys) = (
         Arc::new(FakeWindowHost::new()),
         Arc::new(RecordingEvents::default()),
         Arc::new(RecordingNotifier::default()),
-    );
-    let (sent, hotkeys) = (
         Arc::new(RecordingTransport::new()),
         Arc::new(RecordingHotkeys::default()),
     );
     let clock = Arc::new(FakeClock::new(Timestamp::from_millis(1_796_211_045_123)));
     let (audit, audited) = recorded(clock.clone());
     let traced = Arc::new(RecordedTelemetry::default());
-    let (idp, browser) = (
+    let (idp, browser, secrets, look, presence, entropy) = (
         Arc::new(FakeIdp::default()),
         Arc::new(FakeBrowser::default()),
-    );
-    let secrets = Arc::new(MemorySecrets::default());
-    let (due, dues) = sync_channel(1);
-    let (presence, entropy) = (
+        Arc::new(MemorySecrets::default()),
+        Arc::new(SetLook::default()),
         Arc::new(FakePresence::default()),
         Arc::new(FakeEntropy::default()),
     );
+    let (due, dues) = sync_channel(1);
     let ports = Ports {
         host: host.clone(),
         ids: Arc::new(SequentialIdGen::new()),
@@ -331,6 +359,7 @@ pub(crate) fn desk_with(
         sync: service.map(|service| StateSync { service, due }),
         audit,
         telemetry: Some(traced.clone()),
+        appearance: look.clone(),
     };
     Desk {
         runtime: Runtime::new(manifest, modules, ports),
@@ -347,6 +376,7 @@ pub(crate) fn desk_with(
         entropy,
         audited,
         traced,
+        look,
         user: Cell::new("alice"),
         store,
         due: dues,

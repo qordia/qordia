@@ -21,12 +21,17 @@ mod model;
 mod modules;
 mod place;
 mod state;
+mod strings;
+mod team;
+mod theme;
 
 use url::Url;
 
 pub use apps::{for_modules_only, window_size};
-pub use check::{is_lowercase_name, key_path, not_blank, short_name, within};
-pub use decode::decode;
+pub use check::{
+    is_identifier, is_lowercase_name, is_module_id, key_path, not_blank, short_name, within,
+};
+pub use decode::{decode, utf8_text};
 pub use desk_id::is_desk_id;
 pub use error::{Issue, Issues, ManifestError};
 pub use hotkey::{Hotkey, hotkey_keys};
@@ -38,8 +43,10 @@ pub use model::{
     Roles, State, Workspace, WorkspaceId, WorkspaceKind,
 };
 pub use modules::{FIRST_PARTY, INSPECTOR};
-pub use place::{hides_separator, inside};
-pub use qordia_types::manifest_v1::{LocalMode, Permission};
+pub use place::{hides_separator, inside, is_plain_name};
+pub use qordia_types::manifest_v1::{LocalMode, ModeChoice, Permission};
+pub use team::{DeskTeam, TeamDefaults, parse_team};
+pub use theme::DeskTheme;
 
 /// Parses and checks a manifest that was loaded from `location`, a `file:` URL or a network
 /// URL. `bytes` is UTF-8, with or without a byte-order mark. Relative paths and URLs in it

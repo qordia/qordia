@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::sync::MutexGuard;
 
 use qordia_core::{InstanceId, lock};
-use qordia_modules::Contributed;
+use qordia_modules::{Contributed, Slot};
 use qordia_permissions::{Command, Principal};
 use qordia_types::command_run_v1::{CommandRun, CommandRunType};
 use qordia_types::{CommandInfo, DockItemInfo};
@@ -13,6 +13,8 @@ use qordia_types::{CommandInfo, DockItemInfo};
 use super::Runtime;
 use super::answers::Answer;
 use super::calls::need;
+use super::slots::Own;
+use super::texts::{OwnText, Texts};
 use crate::error::RuntimeError;
 use crate::events::Event;
 
@@ -66,23 +68,29 @@ impl Runtime {
     /// Runs the command `id` for the user, and tells them if it does not run.
     fn for_user(&self, id: Option<&str>) {
         if self.user().is_err() {
-            return self.ports.host.raise_sign_in();
+            return self.show_screen(Slot::SignIn, Own::Raise);
         }
         let Some(id) = id else {
             return;
         };
         if let Err(error) = self.run_command(id) {
             tracing::warn!(%error, command = id, "the user's command did not run");
-            let title = self.command(id).map_or(id, |command| &command.item.title);
-            let body = format!("It did not run: {error}");
-            self.ports.notifier.notify(title, &body);
+            let texts = self.texts();
+            let title = self.command(id).map_or_else(
+                |_| id.to_owned(),
+                |command| texts.title(id, &command.item.title),
+            );
+            let error = error.to_string();
+            let body = texts.own(OwnText::DidNotRun, &[("error", &error)]);
+            self.ports.notifier.notify(&title, &body);
         }
     }
 
-    /// The commands the desk's tray menu lists, in the desk's order.
-    #[must_use]
-    pub fn tray_commands(&self) -> Vec<CommandInfo> {
-        self.tray().map(info).collect()
+    /// The commands the desk's tray menu lists, in the desk's order, titled in `texts`.
+    pub(super) fn tray_commands(&self, texts: &Texts<'_>) -> Vec<CommandInfo> {
+        self.tray()
+            .map(|command| self.command_info(command, texts))
+            .collect()
     }
 
     fn tray(&self) -> impl Iterator<Item = &Contributed<qordia_modules::Command>> {
@@ -113,17 +121,23 @@ impl Runtime {
         self.handling().retain(|_, page| page != instance);
     }
 
-    /// Every module's commands, in the desk's order.
+    /// Every module's commands, in the desk's order, with the signed-in user's keys.
     fn commands(&self) -> Vec<CommandInfo> {
-        self.modules.commands().iter().map(info).collect()
+        let texts = self.texts();
+        let keyed = lock(&self.keys);
+        keyed
+            .iter()
+            .map(|command| self.command_info(command, &texts))
+            .collect()
     }
 
     /// The dock items, in the order a dock shows them, each with the icon the desk read, if any.
     fn dock_items(&self) -> Vec<DockItemInfo> {
+        let texts = self.texts();
         let items = self.modules.dock_items().iter();
         let info = items.map(|Contributed { module, item }| DockItemInfo {
             id: item.id.clone(),
-            title: item.title.clone(),
+            title: texts.title(&item.id, &item.title),
             icon: self.modules.icon(&item.id).map(ToString::to_string),
             command: item.command.clone(),
             module: module.to_string(),
@@ -149,15 +163,21 @@ impl Runtime {
     fn handling(&self) -> MutexGuard<'_, Handling> {
         lock(&self.handling)
     }
-}
 
-/// What pages are told of `command`.
-fn info(command: &Contributed<qordia_modules::Command>) -> CommandInfo {
-    let Contributed { module, item } = command;
-    CommandInfo {
-        id: item.id.clone(),
-        title: item.title.clone(),
-        hotkey: item.hotkey.as_ref().map(ToString::to_string),
-        module: module.to_string(),
+    /// What pages are told of `command`, titled in `texts`.
+    pub(super) fn command_info(
+        &self,
+        command: &Contributed<qordia_modules::Command>,
+        texts: &Texts<'_>,
+    ) -> CommandInfo {
+        let Contributed { module, item } = command;
+        let loaded = self.modules.module(module);
+        CommandInfo {
+            id: item.id.clone(),
+            title: texts.title(&item.id, &item.title),
+            hotkey: item.hotkey.as_ref().map(ToString::to_string),
+            module: module.to_string(),
+            module_title: loaded.map_or_else(|| module.to_string(), |it| texts.module_title(it)),
+        }
     }
 }

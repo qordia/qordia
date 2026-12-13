@@ -25,8 +25,8 @@
     "wasm/agent_bg.wasm"
   ],
   "scripts": {
-    "build": "pnpm run build:agent && tsup src/index.ts --format esm --dts --clean",
-    "build:agent": "wasm-pack build ../../crates/qordia-adapter-wasm --release --target web --no-pack --out-name agent --out-dir ../../packages/testing/wasm",
+    "build": "pnpm run build:wasm && tsup src/index.ts --format esm --dts --clean",
+    "build:wasm": "wasm-pack build ../../crates/qordia-adapter-wasm --release --target web --no-pack --out-name agent --out-dir ../../packages/testing/wasm",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

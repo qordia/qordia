@@ -13,6 +13,8 @@ use url::Url;
 
 use crate::hotkey::Hotkey;
 use crate::integrity::Integrity;
+use crate::team::DeskTeam;
+use crate::theme::DeskTheme;
 
 /// Marker for [`WorkspaceId`].
 pub enum WorkspaceKind {}
@@ -36,6 +38,9 @@ pub struct Manifest {
     pub(crate) auth: Option<Auth>,
     pub(crate) state: State,
     pub(crate) modules: Vec<ModuleEntry>,
+    pub(crate) theme: DeskTheme,
+    pub(crate) team: Option<DeskTeam>,
+    pub(crate) strings: Vec<ModuleSource>,
 }
 
 /// The bytes a manifest was parsed from, of which `Debug` shows only how many there are, as
@@ -132,6 +137,24 @@ impl Manifest {
     #[must_use]
     pub fn modules(&self) -> &[ModuleEntry] {
         &self.modules
+    }
+
+    /// The desk's theme.
+    #[must_use]
+    pub const fn theme(&self) -> &DeskTheme {
+        &self.theme
+    }
+
+    /// Where the team's defaults are, if the desk has any.
+    #[must_use]
+    pub const fn team(&self) -> Option<&DeskTeam> {
+        self.team.as_ref()
+    }
+
+    /// Where each of its string packages comes from, in its order.
+    #[must_use]
+    pub fn strings(&self) -> &[ModuleSource] {
+        &self.strings
     }
 }
 
@@ -271,6 +294,9 @@ pub struct App {
     /// The intents it handles (`interop.intents.listensFor`), by name. Each names at least one
     /// context type.
     pub intents: BTreeMap<String, IntentHandler>,
+    /// Whether its pages get the desk's theme as CSS custom properties: unless `theme.inject` is
+    /// `off`.
+    pub themed: bool,
     /// The entry as the manifest has it.
     pub record: manifest_v1::App,
 }

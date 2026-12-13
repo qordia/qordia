@@ -69,6 +69,18 @@
       "description": "The module it is about.",
       "$ref": "#/definitions/AuditModule"
     },
+    "theme": {
+      "description": "The theme package the desk's manifest names, which it is about.",
+      "$ref": "#/definitions/AuditModule"
+    },
+    "strings": {
+      "description": "The string package the desk's manifest lists, which it is about.",
+      "$ref": "#/definitions/AuditModule"
+    },
+    "team": {
+      "description": "The team's defaults the desk's manifest names, which it is about.",
+      "$ref": "#/definitions/AuditTeam"
+    },
     "manifest": {
       "description": "The desk manifest it is about.",
       "$ref": "#/definitions/AuditManifest"
@@ -105,6 +117,12 @@
         "manifest.rejected",
         "module.loaded",
         "module.rejected",
+        "theme.loaded",
+        "theme.rejected",
+        "strings.loaded",
+        "strings.rejected",
+        "team.loaded",
+        "team.rejected",
         "auth.signIn",
         "auth.signOut",
         "auth.sessionLocked",
@@ -219,7 +237,7 @@
     },
     "AuditModule": {
       "title": "AuditModule",
-      "description": "The module.",
+      "description": "The module, or the theme package.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -233,6 +251,18 @@
         },
         "from": {
           "description": "Where the desk lists it: an npm package name, a folder, or a URL whose user, query values and fragment are redacted.",
+          "type": "string"
+        }
+      }
+    },
+    "AuditTeam": {
+      "title": "AuditTeam",
+      "description": "The file of the team's defaults that a desk's manifest names.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "url": {
+          "description": "Where it was loaded from, after any redirect, or where the manifest says it is when it was refused, without its user, query or fragment.",
           "type": "string"
         }
       }

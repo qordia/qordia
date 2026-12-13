@@ -27,6 +27,8 @@
       <string id="CustomCAs_Explain">Certificate authorities that Qordia's own requests trust, beside those this computer trusts: each a certificate as the base64 of its DER, the body of a PEM file on one line. Pages in desks trust only the computer's certificate store, so put a CA that inspects TLS there as well. Computer policy only: a user's value is ignored.</string>
       <string id="DevToolsEnabled">Allow developer mode</string>
       <string id="DevToolsEnabled_Explain">When disabled, starting a desk with --dev gives it no inspector and does not reload modules when they change.</string>
+      <string id="LockedSettings">Settings users may not change</string>
+      <string id="LockedSettings_Explain">Settings users may not change: each the id of a setting, its module's id then its name, such as qordia.desk.themeMode for the user's light or dark mode, the id of a command, such as qordia.launcher.show, for its key, or a prefix such as qordia.dock.* for every setting and command of the dock. A locked setting has the team's value, else the desk's, else its default, and a locked command the key the team, the desk or its module gives it; the value or key a user gave is kept but not used, and a change through the SDK is refused. Users cannot choose a theme or change its tokens, so a desk's brand needs no lock. What the computer's policy and the user's lock are both locked. A list, or an entry of it, that cannot be read locks every setting.</string>
       <string id="ManifestSigningKeys">Keys that sign desks</string>
       <string id="ManifestSigningKeys_Explain">The public keys whose signatures make a desk trusted, each a P-256 JSON Web Key with a kid, on one line, as qordia manifest keygen prints it. A signed desk opens from the place its signature names.</string>
       <string id="OfflineGraceMinutes">Minutes a desk works offline</string>
@@ -58,6 +60,7 @@
       <presentation id="ClientCertificateIssuers"><listBox refId="ClientCertificateIssuers">Client certificates Qordia may present</listBox></presentation>
       <presentation id="CrashReportUrl"><textBox refId="CrashReportUrl"><label>Where crash reports go</label></textBox></presentation>
       <presentation id="CustomCAs"><listBox refId="CustomCAs">More certificate authorities Qordia trusts</listBox></presentation>
+      <presentation id="LockedSettings"><listBox refId="LockedSettings">Settings users may not change</listBox></presentation>
       <presentation id="ManifestSigningKeys"><listBox refId="ManifestSigningKeys">Keys that sign desks</listBox></presentation>
       <presentation id="OfflineGraceMinutes"><decimalTextBox refId="OfflineGraceMinutes">Minutes a desk works offline</decimalTextBox></presentation>
       <presentation id="StateLocalMode"><dropdownList refId="StateLocalMode" noSort="true">What state desks may keep on disk</dropdownList></presentation>

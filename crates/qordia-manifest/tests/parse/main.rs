@@ -2,7 +2,10 @@
 #![cfg(test)]
 
 mod modules;
+mod strings;
 mod support;
+mod team;
+mod theme;
 
 use qordia_core::{AppId, Limit};
 use qordia_manifest::{AppSource, Permission, parse};

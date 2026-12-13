@@ -4,6 +4,10 @@ use core::fmt;
 
 use qordia_core::{AppId, AppKey, Limit};
 
+/// The id under which the runtime keeps its own settings, as a module keeps its: no module may
+/// take it, or an id that clashes with it.
+pub const DESK_ID: &str = "qordia.desk";
+
 /// A module's id, such as `acme.audit-log`: lowercase ASCII letters and digits, with `.` and `-`
 /// inside, at most [`Limit::ModuleIdLength`] bytes. It is also the module's FDC3 app id.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -88,6 +92,12 @@ pub(crate) fn is_dotted(text: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_desks_own_id_is_a_module_id_so_the_registry_keeps_it_free() {
+        let desk = ModuleId::parse(DESK_ID).unwrap();
+        assert_eq!(desk.key().as_str(), "qordia-desk");
+    }
 
     #[test]
     fn ids_are_lowercase_with_dots_and_hyphens_inside() {

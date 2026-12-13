@@ -17,6 +17,7 @@ export {
   type InspectedInstance,
   type InspectedListener,
   type InspectedModule,
+  type ModeChoice,
   type ModuleInfo,
   type ModuleManifest,
   type Monitor,
@@ -25,20 +26,28 @@ export {
   type Rect,
   type ReservedEdge,
   type SessionState,
+  type SettingInfo,
+  type ShortcutInfo,
   type Size,
+  type ThemeMode,
+  type ThemeState,
   type WindowInfo,
 } from '@qordia/protocol';
 export type {
+  DeskSettings,
   NewNotification,
   NotificationAction,
   Notifications,
   Placement,
+  SettingValue,
+  Theme,
   UserChannels,
 } from '@qordia/platform';
+export type { Catalogs, OwnCatalogs, Strings, Values } from '@qordia/i18n';
 export type { Commands, Dock } from './commands';
 export type { Inspector, ModuleAuth, ModuleContext, ThisWindow } from './context';
 export { type ModuleDefinition, defineModule, runModule } from './define';
 export type { ChoiceRequest, IntentChoices } from './intents';
 export type { Broadcast, Interceptors, Verdict } from './interceptors';
 export type { ModuleNotifications, ShownNotification } from './notifications';
-export type { SettingValue, Settings } from './settings';
+export type { Settings } from './settings';

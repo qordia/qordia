@@ -49,9 +49,9 @@ jobs:
       - name: Install JS dependencies
         run: pnpm install --frozen-lockfile
 
-      # Lint type-checks @qordia/testing against the agent's generated bindings.
-      - name: Build the agent for @qordia/testing
-        run: pnpm --filter @qordia/testing run build:agent
+      # Lint type-checks @qordia/testing and @qordia/theme against their generated bindings.
+      - name: Build the packages' WebAssembly
+        run: pnpm -r --if-present run build:wasm
 
       - name: Lint
         run: pnpm lint
@@ -122,6 +122,11 @@ jobs:
       - name: Layouts
         if: runner.os == 'Windows'
         run: pnpm test:state
+
+      # A brand theme on every window, and a title bar read with PrintWindow. docs/theming.md
+      - name: Theme
+        if: runner.os == 'Windows'
+        run: pnpm test:theme
 
       # For the test proxies, which `pnpm test:network` installs.
       - uses: actions/setup-python@v7
@@ -234,11 +239,14 @@ jobs:
       matrix:
         include:
           - { crate: qordia-manifest, target: manifest }
+          - { crate: qordia-manifest, target: team }
           - { crate: qordia-modules, target: module }
           - { crate: qordia-auth, target: sign_in }
           - { crate: qordia-workspace, target: document }
           - { crate: qordia-policy, target: policy }
           - { crate: qordia-policy, target: signature }
+          - { crate: qordia-theme, target: tokens }
+          - { crate: qordia-theme, target: resolver }
     steps:
       - uses: actions/checkout@v7
 

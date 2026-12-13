@@ -10,7 +10,7 @@ use qordia_workspace::PlatformId;
 use crate::error::{Issue, Issues, ManifestError};
 use crate::location::Base;
 use crate::model::{Manifest, Platform, Source, Workspace, WorkspaceId};
-use crate::{apps, auth, modules, state};
+use crate::{apps, auth, modules, state, strings, team, theme};
 
 pub(crate) const SPLIT: &str = "split the desk into several manifests";
 
@@ -37,6 +37,9 @@ pub(crate) fn check(
         .and_then(|(listed, id)| start_workspace(id, listed, &mut issues));
     let workspaces = workspaces.unwrap_or_default();
     let modules = modules::modules(manifest.modules.as_ref(), base, &mut issues);
+    let theme = theme::theme(manifest.theme.as_ref(), base, &mut issues);
+    let team = team::team(manifest.team.as_ref(), base, &mut issues);
+    let strings = strings::strings(&manifest.strings, base, &mut issues);
     let desk_id = desk_id(base, &manifest.platform.id, &mut issues);
     issues.finish(platform.map(|platform| Manifest {
         location: base.url().clone(),
@@ -49,6 +52,9 @@ pub(crate) fn check(
         auth,
         state,
         modules,
+        theme,
+        team,
+        strings,
     }))
 }
 
@@ -114,6 +120,25 @@ pub fn is_lowercase_name(text: &str, inner: &[u8]) -> bool {
     edge(text.bytes().next())
         && edge(text.bytes().next_back())
         && text.bytes().all(|b| plain(b) || inner.contains(&b))
+}
+
+/// Whether `text` may name a setting, or be the id of a module or of something it adds: ASCII
+/// letters, digits, `.`, `_` and `-`, starting with a letter or digit, within `limit`.
+#[must_use]
+pub fn is_identifier(text: &str, limit: Limit) -> bool {
+    let allowed = |b: u8| b.is_ascii_alphanumeric() || b"._-".contains(&b);
+    let first = text
+        .bytes()
+        .next()
+        .is_some_and(|b| b.is_ascii_alphanumeric());
+    first && limit.check(text.len()).is_ok() && text.bytes().all(allowed)
+}
+
+/// Whether `id` is the id of a module, a theme or a string package, such as `acme.brand`:
+/// lowercase letters and digits with `.` and `-` inside, within [`Limit::ModuleIdLength`].
+#[must_use]
+pub fn is_module_id(id: &str) -> bool {
+    is_lowercase_name(id, b".-") && Limit::ModuleIdLength.check(id.len()).is_ok()
 }
 
 /// Lowercase letters, digits and hyphens, starting and ending with a letter or digit: safe

@@ -1,11 +1,16 @@
 #!/usr/bin/env node
 // `qordia manifest keygen` and `qordia manifest sign`, which make the keys and signatures of
-// signed desks, and `qordia audit verify`, which checks the runtime's audit files. Only the
-// public part of a key is ever printed.
+// signed desks, `qordia audit verify`, which checks the runtime's audit files, and
+// `qordia theme validate`, `qordia theme new`, `qordia theme preview` and `qordia add theme`, which
+// check, start, show and add a theme. Only the public part of a key is ever printed.
+import { spawn } from 'node:child_process';
 import { parseArgs } from 'node:util';
 
+import { addTheme } from './add';
 import { auditFolder, verifyAudit } from './audit';
+import { previewTheme } from './preview';
 import { signDesk, writeKey } from './sign';
+import { checkTheme, newTheme } from './theme';
 
 const USAGE = `Usage:
   qordia manifest keygen <key.pem>
@@ -17,19 +22,53 @@ const USAGE = `Usage:
       real path, such as file:///C:/Desks/trading/.
   qordia audit verify [<file or folder>...]
       Checks that the runtime's audit files are whole: that no line was changed, removed, added
-      or moved. By default, the files in this computer's audit folder. Exits with 1 if not.`;
+      or moved. By default, the files in this computer's audit folder. Exits with 1 if not.
+  qordia theme validate [<folder>]
+      Checks the theme in folder, by default this one, as the runtime does: it holds no code, its
+      tokens resolve and fill Qordia's theme contract in each of its modes, and its text has WCAG
+      2.2 AA contrast. Exits with 1 if not.
+  qordia theme new <folder>
+      Writes a theme to start from in folder, which must be new or empty: Qordia's default theme,
+      with the id and the name of the folder's name.
+  qordia theme preview [<folder>] [--port <port>] [--no-open]
+      Checks the theme in folder, by default this one, as theme validate does, then serves on this
+      computer a gallery of Qordia's own modules in it, in light, dark and high contrast, and opens
+      it in the browser. A theme the desk would not load is not served, and the command exits
+      with 1. It serves until stopped with Ctrl+C.
+  qordia add theme <package> [--manifest <qordia.json>]
+      Checks the one version of the theme npm's registry lists as theme validate checks a folder,
+      then installs it where npm keeps the packages of the desk whose manifest it names, by default
+      qordia.json here, with no install script run, and names it in the manifest's theme.source. A
+      theme the runtime would refuse changes nothing, and the command exits with 1. <package> is a
+      package's name, with a version or a tag if any.`;
 
 const args = parsed();
 const [group, command, ...operands] = args?.positionals ?? [];
 const [file] = operands;
 const key = args?.values.key;
 const place = args?.values.for;
+const manifest = args?.values.manifest;
+const port = args?.values.port;
+const shown = args?.values['no-open'] !== true;
 const signing = key !== undefined || place !== undefined;
+const plain = !signing && manifest === undefined && port === undefined && shown;
 
 try {
-  if (group === 'audit' && command === 'verify' && !signing) {
+  if (group === 'theme' && command === 'validate' && plain && operands.length <= 1) {
+    const { text, passed } = await checkTheme(file ?? '.');
+    report(text, passed);
+  } else if (group === 'theme' && command === 'preview' && !signing && manifest === undefined) {
+    await preview(operands);
+  } else if (group === 'theme' && command === 'new' && plain && operands.length === 1) {
+    console.log(`Wrote the theme ${await newTheme(String(file))} in ${String(file)}.`);
+  } else if (group === 'add' && command === 'theme' && !signing && operands.length === 1) {
+    const { text, added } = await addTheme(String(file), manifest ?? 'qordia.json');
+    report(text, added);
+  } else if (group === 'audit' && command === 'verify' && plain) {
     verify(operands.length > 0 ? operands : [auditFolder()]);
   } else if (group !== 'manifest' || file === undefined || operands.length > 1) {
+    usage();
+  } else if (manifest !== undefined) {
     usage();
   } else if (command === 'keygen' && !signing) {
     console.log(writeKey(file));
@@ -55,10 +94,47 @@ function verify(paths: string[]): void {
   process.exitCode = broken ? 1 : 0;
 }
 
+/** Serves the preview of the theme in the folder `operands` names, until stopped. */
+async function preview(operands: string[]): Promise<void> {
+  const at = port === undefined ? 0 : Number(port);
+  if (operands.length > 1 || !Number.isInteger(at) || at < 0 || at > 65535) {
+    usage();
+    return;
+  }
+  const { text, url } = await previewTheme(operands[0] ?? '.', { port: at });
+  report(text, url !== undefined);
+  if (url !== undefined && shown) {
+    openBrowser(url);
+  }
+}
+
+/** Opens `url` in the user's browser, with no shell, which would read more into it. */
+function openBrowser(url: string): void {
+  const opener = { win32: 'explorer.exe', darwin: 'open' }[process.platform as string];
+  const child = spawn(opener ?? 'xdg-open', [url], { stdio: 'ignore', detached: true });
+  child.on('error', () => {
+    console.log(`Open ${url} in your browser.`);
+  });
+  child.unref();
+}
+
+/** Prints `text`, and exits with 1 unless `ok`. */
+function report(text: string, ok: boolean): void {
+  console.log(text);
+  process.exitCode = ok ? 0 : 1;
+}
+
 /** The arguments, or `undefined` for an option the commands do not have. */
 function parsed() {
   try {
-    const options = { key: { type: 'string' }, for: { type: 'string' } } as const;
+    const string = { type: 'string' } as const;
+    const options = {
+      key: string,
+      for: string,
+      manifest: string,
+      port: string,
+      'no-open': { type: 'boolean' },
+    } as const;
     return parseArgs({ allowPositionals: true, options });
   } catch {
     return undefined;

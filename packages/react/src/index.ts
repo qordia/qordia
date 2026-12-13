@@ -1,6 +1,6 @@
 /**
- * React hooks for FDC3 and Qordia windows. Each gives `null` until the runtime has answered, and
- * outside a Qordia window.
+ * React hooks for FDC3, Qordia windows and the desk's look. Each gives `null` until the runtime has
+ * answered, and outside a Qordia window.
  *
  * @packageDocumentation
  */
@@ -11,7 +11,7 @@ import type {
   IntentHandler,
   Listener,
 } from '@finos/fdc3-standard';
-import { type WindowInfo, windows } from '@qordia/platform';
+import { type ThemeState, type WindowInfo, theme, windows } from '@qordia/platform';
 import { type DependencyList, useEffect, useRef, useState } from 'react';
 
 import { agent } from './agent';
@@ -91,6 +91,13 @@ export function useWindow(): WindowInfo | null {
     return listener;
   }, []);
   return info;
+}
+
+/** The desk's look, as it is now. */
+export function useTheme(): ThemeState | null {
+  const [state, setState] = useState<ThemeState | null>(null);
+  useListener(() => theme.subscribe(setState), []);
+  return state;
 }
 
 /** Settles once the listeners of everything unmounted so far have gone. */

@@ -1,0 +1,38 @@
+{
+  "version": "2025.10",
+  "name": "Qordia",
+  "sets": {
+    "base": {
+      "sources": [
+        {
+          "$ref": "tokens/base.tokens.json"
+        }
+      ]
+    }
+  },
+  "modifiers": {
+    "mode": {
+      "contexts": {
+        "light": [
+          {
+            "$ref": "tokens/light.tokens.json"
+          }
+        ],
+        "dark": [
+          {
+            "$ref": "tokens/dark.tokens.json"
+          }
+        ]
+      },
+      "default": "light"
+    }
+  },
+  "resolutionOrder": [
+    {
+      "$ref": "#/sets/base"
+    },
+    {
+      "$ref": "#/modifiers/mode"
+    }
+  ]
+}

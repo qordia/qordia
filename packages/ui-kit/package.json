@@ -23,6 +23,9 @@
   "files": [
     "dist"
   ],
+  "dependencies": {
+    "@qordia/theme": "workspace:*"
+  },
   "scripts": {
     "build": "tsup src/index.ts --format esm --dts --clean",
     "typecheck": "tsc --noEmit"
