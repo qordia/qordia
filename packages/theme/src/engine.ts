@@ -8,7 +8,8 @@ import { readFile } from 'node:fs/promises';
 
 import type { ThemeTokens } from '@qordia/protocol';
 
-import { Theme, initSync } from '../wasm/theme.js';
+import { Theme, initSync, validateFolder as checkFolder } from '../wasm/theme.js';
+import { nodeFolder } from './folder';
 
 /** A theme package's files, each by its path from `qordia-theme.json` with `/` between folders. */
 export type ThemeFiles = Readonly<Record<string, Uint8Array>>;
@@ -63,6 +64,20 @@ export async function validateTheme(files: ThemeFiles): Promise<ThemeReport> {
 }
 
 /**
+ * Checks the theme in the folder at `path` as {@link validateTheme} does, reading the folder as
+ * the runtime reads a theme's: only the files the check needs. With `files`, the theme is only
+ * those files of the folder, such as those npm packs. Rejects when there is no folder.
+ */
+export async function validateFolder(
+  path: string,
+  files?: readonly string[],
+): Promise<ThemeReport> {
+  const folder = nodeFolder(path, files);
+  await engine();
+  return JSON.parse(checkFolder(folder)) as ThemeReport;
+}
+
+/**
  * Resolves a theme package over the default theme, as a desk with it shows `options.mode`.
  * Rejects with {@link ThemeError} when the theme does not load or resolve.
  */
@@ -87,12 +102,17 @@ export async function resolveTheme(
 const ENGINE = '../wasm/theme_bg.wasm';
 let loaded: Promise<void> | undefined;
 
-/** Runs `use` on a theme of `files`, loading the engine the first time. */
-async function withTheme<T>(files: ThemeFiles, use: (theme: Theme) => T): Promise<T> {
+/** Loads the engine the first time. */
+function engine(): Promise<void> {
   loaded ??= readFile(new URL(ENGINE, import.meta.url)).then((module) => {
     initSync({ module });
   });
-  await loaded;
+  return loaded;
+}
+
+/** Runs `use` on a theme of `files`. */
+async function withTheme<T>(files: ThemeFiles, use: (theme: Theme) => T): Promise<T> {
+  await engine();
   const theme = new Theme();
   try {
     for (const [path, bytes] of Object.entries(files)) {

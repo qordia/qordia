@@ -1,12 +1,24 @@
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 
-import { ThemeError, resolveTheme, validateTheme } from './engine.js';
+import { ThemeError, resolveTheme, validateFolder, validateTheme } from './engine.js';
 
 const DEFAULT = new URL('../../../crates/qordia-theme/default/', import.meta.url);
 
-/** The default theme's files, as `qordia theme validate` reads a folder. */
+/** The default theme's files. */
 const DEFAULT_FILES: Readonly<Record<string, Uint8Array>> = Object.fromEntries(
   readdirSync(DEFAULT, { recursive: true, encoding: 'utf8' })
     .map((name) => [name.replaceAll('\\', '/'), new URL(name, DEFAULT)] as const)
@@ -51,5 +63,63 @@ describe('@qordia/theme/engine', () => {
     const broken = resolveTheme(withLightColor('focus', '{color.nope}'), { mode: 'light' });
     await expect(broken).rejects.toBeInstanceOf(ThemeError);
     await expect(broken).rejects.toThrow('color.nope');
+  });
+});
+
+describe('a theme folder, as the engine reads it', () => {
+  const scratch = mkdtempSync(join(tmpdir(), 'qordia-folder-'));
+  afterAll(() => {
+    rmSync(scratch, { recursive: true, force: true });
+  });
+  let folders = 0;
+
+  /** A new folder holding the default theme, changed by `change`. */
+  function folder(change: (at: string) => void = () => undefined): string {
+    folders += 1;
+    const at = join(scratch, String(folders));
+    cpSync(DEFAULT, at, { recursive: true });
+    change(at);
+    return at;
+  }
+
+  const paths = (issues: readonly { path: string }[]) => issues.map((issue) => issue.path);
+
+  it('is checked as the runtime checks a folder', async () => {
+    await expect(validateFolder(folder())).resolves.toEqual({ errors: [], warnings: [] });
+  });
+
+  it('lists a link as a file, read only once the theme names it, as the runtime does', async () => {
+    const outside = mkdtempSync(join(scratch, 'outside-'));
+    writeFileSync(join(outside, 'x.js'), 'alert(1)');
+    const at = folder((theme) => {
+      symlinkSync(outside, join(theme, 'old.png'), 'junction');
+    });
+    await expect(validateFolder(at)).resolves.toEqual({ errors: [], warnings: [] });
+  });
+
+  it('is refused past as many files and folders as the runtime lists', async () => {
+    // `Limit::ModuleFiles`, which the default theme's six files and folders take from.
+    const at = folder((theme) => {
+      mkdirSync(join(theme, 'many'));
+      for (let n = 0; n < 1000; n += 1) {
+        writeFileSync(join(theme, 'many', `${String(n)}.txt`), '');
+      }
+    });
+    const { errors } = await validateFolder(at);
+    expect(paths(errors)).toEqual(['.']);
+    expect(errors[0]?.problem).toContain('too large');
+  });
+
+  it('gives no more of a file than the check reads, so a larger one is too large', async () => {
+    const at = folder((theme) => {
+      const tokens = join(theme, 'tokens', 'light.tokens.json');
+      writeFileSync(tokens, readFileSync(tokens, 'utf8') + ' '.repeat(5 * 1024 * 1024));
+    });
+    const { errors } = await validateFolder(at);
+    expect(errors.map((issue) => issue.fix).join()).toContain('under 4194304 bytes');
+  });
+
+  it('rejects a folder that is not there', async () => {
+    await expect(validateFolder(join(scratch, 'nothing'))).rejects.toThrow('ENOENT');
   });
 });

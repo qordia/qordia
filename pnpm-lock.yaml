@@ -227,6 +227,10 @@ importers:
         version: link:../../packages/ui-kit
 
   packages/cli:
+    dependencies:
+      '@qordia/theme':
+        specifier: workspace:*
+        version: link:../theme
     devDependencies:
       jose:
         specifier: 6.2.19

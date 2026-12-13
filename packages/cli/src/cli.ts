@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 // `qordia manifest keygen` and `qordia manifest sign`, which make the keys and signatures of
-// signed desks, and `qordia audit verify`, which checks the runtime's audit files. Only the
-// public part of a key is ever printed.
+// signed desks, `qordia audit verify`, which checks the runtime's audit files, and
+// `qordia theme validate`, which checks a theme. Only the public part of a key is ever printed.
 import { parseArgs } from 'node:util';
 
 import { auditFolder, verifyAudit } from './audit';
 import { signDesk, writeKey } from './sign';
+import { checkTheme } from './theme';
 
 const USAGE = `Usage:
   qordia manifest keygen <key.pem>
@@ -17,7 +18,11 @@ const USAGE = `Usage:
       real path, such as file:///C:/Desks/trading/.
   qordia audit verify [<file or folder>...]
       Checks that the runtime's audit files are whole: that no line was changed, removed, added
-      or moved. By default, the files in this computer's audit folder. Exits with 1 if not.`;
+      or moved. By default, the files in this computer's audit folder. Exits with 1 if not.
+  qordia theme validate [<folder>]
+      Checks the theme in folder, by default this one, as the runtime does: it holds no code, its
+      tokens resolve and fill Qordia's theme contract in each of its modes, and its text has WCAG
+      2.2 AA contrast. Exits with 1 if not.`;
 
 const args = parsed();
 const [group, command, ...operands] = args?.positionals ?? [];
@@ -27,7 +32,9 @@ const place = args?.values.for;
 const signing = key !== undefined || place !== undefined;
 
 try {
-  if (group === 'audit' && command === 'verify' && !signing) {
+  if (group === 'theme' && command === 'validate' && !signing && operands.length <= 1) {
+    await validate(file ?? '.');
+  } else if (group === 'audit' && command === 'verify' && !signing) {
     verify(operands.length > 0 ? operands : [auditFolder()]);
   } else if (group !== 'manifest' || file === undefined || operands.length > 1) {
     usage();
@@ -53,6 +60,13 @@ function verify(paths: string[]): void {
   const whole = broken ? 'a chain is broken' : 'every chain is whole';
   console.log(`${String(records)} records in ${String(runs)} runs: ${whole}.`);
   process.exitCode = broken ? 1 : 0;
+}
+
+/** Prints what `qordia theme validate` finds in the theme in `folder`. */
+async function validate(folder: string): Promise<void> {
+  const { text, passed } = await checkTheme(folder);
+  console.log(text);
+  process.exitCode = passed ? 0 : 1;
 }
 
 /** The arguments, or `undefined` for an option the commands do not have. */
