@@ -6,7 +6,7 @@
 // provider named, such as `node tools/state/sync.mjs @qordia/storage-sqlserver`.
 import { deepEqual, equal, ok } from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
-import { basename, sep } from 'node:path';
+import { sep } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { isDeepStrictEqual } from 'node:util';
 
@@ -18,6 +18,7 @@ import {
   deskFolders,
   drive,
   forget,
+  holdsSecrets,
   stopAll,
   testApp,
   writeDesk,
@@ -109,12 +110,12 @@ async function check(desk, service, signing) {
   const home = recorded((port, recorder) => atHome(port, service, recorder));
   await drive(written, log, home, signing.env);
   const found = checkNoCredential(dir, desk, service, signing.env);
-  if (desk.memory) checkNothingKept(desk, found);
-  else checkControls(desk, found);
+  checkState(desk, found);
+  if (!desk.memory) checkControls(desk, found);
   forget(desk.id);
   await drive(written, log, recorded(atTheOffice), signing.env);
   const later = checkNoCredential(dir, desk, service, signing.env);
-  if (desk.memory) checkNothingKept(desk, later);
+  checkState(desk, later);
   checkWhatWasSent(service.requests);
   console.log(`${desk.id}: all checks passed.`);
 }
@@ -278,11 +279,10 @@ function checkControls(desk, found) {
   /** @type {[string, (at: string) => boolean][]} */
   const controls = [
     [MARKS.manifest, (at) => at.endsWith('qordia.json')],
-    // In its folders as `checkNothingKept` has them, which shows that it can find the state there.
-    [MARKS.state, (at) => inFolders(at) && basename(at).startsWith('state.db')],
     [MARKS.state, (at) => at === 'ipc'],
     [MARKS.state, (at) => at === 'traffic'],
-    [MARKS.page, (at) => at.includes(`${sep}EBWebView${sep}`)],
+    // In its folders as `checkState` has them, which shows that it can find the state there.
+    [MARKS.page, (at) => inFolders(at) && at.includes(`${sep}EBWebView${sep}`)],
     ['app.launched', (at) => at.endsWith('runtime.log')],
   ];
   for (const [mark, place] of controls) {
@@ -291,20 +291,21 @@ function checkControls(desk, found) {
 }
 
 /**
- * Checks that `desk`, which keeps the user's documents in memory, wrote none of them in its folders,
- * which the scan `found` read. WebView2 keeps files of its own there.
+ * Checks that `desk` wrote none of the user's documents where they can be read in its folders, which
+ * the scan `found` read: it keeps them in an encrypted file, or in memory where it has no key for one.
+ * WebView2 keeps files of its own there.
  * @param {Desk} desk
  * @param {Scan} found
  */
-function checkNothingKept(desk, found) {
-  const folders = deskFolders(desk.id);
-  ok(folders.length > 0, 'the desk has no folder for the scan to read');
-  const files = folders.flatMap((folder) => readdirSync(folder));
-  ok(!files.some((name) => name.startsWith('state.db')), 'the desk made a file of documents');
+function checkState(desk, found) {
+  const files = deskFolders(desk.id).flatMap((folder) => readdirSync(folder));
+  ok(files.length > 0, 'the desk has no folder for the scan to read');
+  const kept = files.some((name) => name.startsWith('state.db'));
+  equal(kept, !desk.memory && holdsSecrets(), 'the desk has a file only if it has a key for it');
   deepEqual(
     found.where(MARKS.state).filter(inFoldersOf(desk)),
     [],
-    'the state was written to disk',
+    'the state can be read on disk',
   );
 }
 

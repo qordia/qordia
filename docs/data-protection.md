@@ -1,7 +1,7 @@
 # Data protection
 
-What keeps the data of a desk's apps apart, and how to check it. The reasons are in
-[ADR 0015](adr/0015-isolation-data-protection-roles.md).
+What keeps the data of a desk's apps apart and its files unreadable, and how to check it. The reasons
+are in [ADR 0015](adr/0015-isolation-data-protection-roles.md).
 
 ## Apps are apart
 
@@ -37,3 +37,28 @@ separation, and the apps of a desk there share their storage.
 
 In this repository, `pnpm test:isolation` checks this on the real runtime, on Windows, with four apps
 on one address.
+
+## The desk's file is encrypted
+
+A desk keeps its user's layouts and state, what its apps save through Qordia, and its copy of the
+team's layouts in one file, `state.db`, in its folder of the user's local app data. SQLCipher encrypts
+all of it, with a random key for each desk that the operating system holds for the user: Windows
+Credential Manager or the macOS login keychain. Without the key, not even the names of the layouts can
+be read.
+
+| If | Then |
+|---|---|
+| the system does not give the key | the desk works, forgets its layouts and state when it quits, and leaves the file alone |
+| the key is gone, or the file is damaged | the file is set aside as `state.damaged`, and the desk starts another; a [state service](state-service.md) gives it back what it had |
+| the file is from before the runtime encrypted it | the desk encrypts it when it starts; a damaged one is set aside as it is, and can still be read |
+
+The key protects the file from other users and from a copy, such as a backup or a stolen disk. It does
+not protect it from a program that runs as the same user, which may ask the system for the key too.
+The file does not hold what apps store in their pages, such as cookies and local storage: WebView2 keeps
+those in the desk's folder, cookies encrypted and the rest not. Cover them with disk encryption, such as
+BitLocker, or keep them off the disk with [`memory`](manifest.md#layouts-and-state). The same goes for
+the [logs and audit files](telemetry.md).
+
+On Linux, where the runtime has no keyring yet, a desk forgets its layouts and state when it quits.
+
+In this repository, `pnpm test:state` checks this on the real runtime, on Windows.

@@ -36,8 +36,9 @@ With `state.local.mode` `memory`, profiles are InPrivate. Pages of one profile s
 session, which WebView2 forgets when the last of their windows closes, and it wrote none of their
 cookies, storage or caches to disk (tried). So an app forgets its sign-in when its last window
 closes, as it does when the user switches layouts, which closes every window first. wry gives each
-private window on macOS and Linux a store of its own. `StateLocalMode` does not get the value `off` that E2 planned: `memory` writes neither
-documents nor what pages store, and there is nothing left for `off` to add.
+private window on macOS and Linux a store of its own. `StateLocalMode` does not get the value `off`
+that E2 planned: `memory` writes neither documents nor what pages store, and there is nothing left
+for `off` to add.
 
 Apart, apps no longer share the cookie of the company's sign-in page, so a user may sign in to each.
 Apps of one vendor can share a `session`. IT can set `WebViewSingleSignOn`, which lets pages sign in
@@ -59,8 +60,13 @@ reads as "not a database", and neither the file nor its write-ahead log holds an
 | is there or not | does not open | sets it aside as `.damaged`, and starts another |
 | is not there | is not there | makes a key and a file |
 
-Only SQLCipher's build for Windows brings its own OpenSSL, which takes minutes to build the first
-time; on macOS it uses Apple's CommonCrypto. The alternative, encrypting each record with
+SQLCipher refuses a connection once it meets a page that does not decrypt, so the desk checks every
+page as it opens the file. On Linux the runtime has no keyring yet, so a desk there keeps its documents
+in memory.
+
+On macOS, SQLCipher uses Apple's CommonCrypto; elsewhere its build brings an OpenSSL. On Windows that
+takes a quarter of an hour to build, which cargo repeats for each set of packages, so developers and CI
+build it once with `tools/openssl.mjs`. The alternative, encrypting each record with
 `aws-lc-rs`, adds no library, but would be a scheme of our own to defend in every security review,
 and shows how many records there are and how long they are.
 

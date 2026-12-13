@@ -19,6 +19,7 @@ import {
   build,
   drive,
   forget,
+  notRun,
   powershell,
   stopAll,
   testApp,
@@ -195,11 +196,10 @@ try {
     console.log("With the proxy's CA in the computer's store, no policy: passed.");
   }
   if (clientName === undefined) {
-    const why = `This logon cannot hold a key in the user's store, so these did not run: ${CLIENT_CHECKS}.`;
-    console.log(`Network: the other checks passed. ${why}`);
-    if (process.env['GITHUB_ACTIONS']) {
-      console.log(`::warning title=Network checks not run::${why}`);
-    }
+    notRun(
+      'Network',
+      `This logon cannot hold a key in the user's store, so these did not run: ${CLIENT_CHECKS}.`,
+    );
   } else {
     console.log('Network: all checks passed.');
   }

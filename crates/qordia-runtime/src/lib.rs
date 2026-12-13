@@ -59,7 +59,7 @@ pub use runtime::{
 pub use startup::{
     ManifestSource, StartupError, dev_flag, diagnostics_file, manifest_source, sign_in_link,
 };
-pub use state::{StateService, StateSync};
+pub use state::{StateService, StateSync, store_key};
 #[cfg(not(target_arch = "wasm32"))]
 pub use strings::load_strings;
 #[cfg(not(target_arch = "wasm32"))]

@@ -150,9 +150,15 @@ impl Browser for FakeBrowser {
 pub struct MemorySecrets {
     kept: Mutex<BTreeMap<String, SecretString>>,
     stuck: Mutex<bool>,
+    hidden: Mutex<bool>,
 }
 
 impl MemorySecrets {
+    /// Makes the store refuse to give a secret, as one its user has locked, or lets it again.
+    pub fn hide(&self, hidden: bool) {
+        *lock(&self.hidden) = hidden;
+    }
+
     /// Makes the store refuse to remove anything, or lets it again.
     pub fn stick(&self, stuck: bool) {
         *lock(&self.stuck) = stuck;
@@ -161,6 +167,9 @@ impl MemorySecrets {
 
 impl SecretStore for MemorySecrets {
     fn load(&self, entry: &str) -> Result<Option<SecretString>, StoreError> {
+        if *lock(&self.hidden) {
+            return Err(StoreError("locked".to_owned()));
+        }
         Ok(lock(&self.kept).get(entry).cloned())
     }
 

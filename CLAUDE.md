@@ -48,7 +48,7 @@ Rust (`crates/`):
 - `qordia-runtime`: the application layer. It holds use cases (launch app, save workspace, sign in) and the internal event bus. It depends only on domain crates and their ports.
 - Adapters. Each implements ports and holds no business rules:
   - `qordia-adapter-tauri`: `WindowHost` and `Transport` over Tauri IPC, and `SystemAppearance` from WinRT; it draws the desk's frame, title bars and tray, and serves the theme's assets and the runtime's own pages (splash, About)
-  - `qordia-adapter-sqlite`: `StateStore`
+  - `qordia-adapter-sqlite`: `StateStore`, in a file that SQLCipher encrypts
   - `qordia-adapter-http`: remote `StateStore` and `IdpClient`, and `Network`, which makes every HTTP client of the runtime so each follows the computer's certificates and proxies (ADR 0012); `AuditSink` to syslog, OTLP, Splunk and HTTP, `Telemetry` and metrics over OTLP, and the crash upload
   - `qordia-adapter-postgres`: `StateStore` for the state service
   - `qordia-adapter-keyring`: `SecretStore`

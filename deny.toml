@@ -32,6 +32,8 @@ allow = [
   "Zlib",
 ]
 confidence-threshold = 0.9
+# SQLCipher (E6): SQLite's own "blessing" puts it in the public domain, and the WTFPL asks nothing.
+exceptions = [{ crate = "sqlcipher-src", allow = ["blessing", "WTFPL"] }]
 
 [bans]
 # Tauri's tree pulls several versions of some crates (windows-sys, bitflags...). Duplicates

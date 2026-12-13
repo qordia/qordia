@@ -134,7 +134,8 @@ pub trait Browser: Send + Sync {
 pub struct BrowserError(pub String);
 
 /// The `SecretStore` port: secrets kept between runs, each in its own entry: a desk's session, in
-/// its [`desk_entry`], and the tokens of package registries, each in its [`registry_entry`].
+/// its [`desk_entry`], the key of its documents, in its [`store_entry`], and the tokens of package
+/// registries, each in its [`registry_entry`].
 pub trait SecretStore: Send + Sync {
     /// The secret of `entry`, if there is one.
     ///
@@ -161,6 +162,13 @@ pub trait SecretStore: Send + Sync {
 /// The entry of the session of the desk with the id `desk`, signing in as `auth` says.
 pub(crate) fn desk_entry(desk: &str, auth: &Auth) -> String {
     format!("{desk} {} {}", auth.issuer, auth.client_id)
+}
+
+/// The entry of the key that encrypts the documents the desk with the id `desk` keeps on disk. It is
+/// never the entry of a desk's session, as no desk's id holds a `:`.
+#[must_use]
+pub fn store_entry(desk: &str) -> String {
+    format!("store:{desk}")
 }
 
 /// The entry of the token of the package registry at `origin`, such as `https://npm.acme.example`.
@@ -217,7 +225,7 @@ pub trait Entropy: Send + Sync {
 
 /// The system gives no randomness.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
-#[error("the system has no randomness to sign in with")]
+#[error("the system has no randomness to give")]
 pub struct NoEntropy;
 
 #[cfg(test)]
@@ -229,11 +237,10 @@ mod tests {
     use super::*;
 
     proptest! {
-        /// A registry's or an endpoint's token never takes the place of a desk's session, nor of
-        /// each other's.
+        /// No kind of secret ever takes the place of another kind's.
         #[test]
-        fn no_registry_or_endpoint_entry_is_a_desk_entry(
-            desk in "(registry|endpoint)?[a-z0-9.-]{0,16}",
+        fn no_two_kinds_of_secret_share_an_entry(
+            desk in "(registry|endpoint|store)?[a-z0-9.-]{0,16}",
             origin in "[ -~]{0,24}",
             client in "[ -~]{0,8}",
         ) {
@@ -247,10 +254,13 @@ mod tests {
                 offline: None,
                 roles: None,
             };
-            let desk = desk_entry(&desk, &auth);
-            prop_assert_ne!(&desk, &registry_entry(&origin));
-            prop_assert_ne!(&desk, &endpoint_entry(&origin));
-            prop_assert_ne!(registry_entry(&origin), endpoint_entry(&origin));
+            let entries = BTreeSet::from([
+                desk_entry(&desk, &auth),
+                store_entry(&desk),
+                registry_entry(&origin),
+                endpoint_entry(&origin),
+            ]);
+            prop_assert_eq!(entries.len(), 4);
         }
     }
 

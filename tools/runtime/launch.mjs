@@ -1,6 +1,6 @@
 // Builds the runtime as CI does, and runs it for a test with its DevTools open. Windows only: the
 // tests drive the webviews over WebView2's DevTools protocol.
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import {
   existsSync,
@@ -48,13 +48,41 @@ export function deskFolders(id) {
 }
 
 /**
- * Deletes the files of the local desk `id`: its layouts, its state and what its pages stored, so it
- * starts as on a new computer.
+ * Deletes the files of the local desk `id`: its layouts, its state and what its pages stored, and the
+ * key of the first two, so it starts as on a new computer.
  * @param {string} id
  */
 export function forget(id) {
+  forgetKey(id);
   for (const folder of deskFolders(id)) {
     rmSync(folder, { recursive: true, force: true, maxRetries: 5 });
+  }
+}
+
+/**
+ * Takes the key of the file of the local desk `id` from the user's Credential Manager, if it has one.
+ * @param {string} id
+ */
+export function forgetKey(id) {
+  spawnSync('cmdkey', [`/delete:store:${id}.Qordia`]);
+}
+
+/** Whether the user's Credential Manager holds what it is given, which that of a batch logon may not. */
+export function holdsSecrets() {
+  const given = spawnSync('cmdkey', ['/generic:qordia-test', '/user:qordia-test', '/pass:test']);
+  spawnSync('cmdkey', ['/delete:qordia-test']);
+  return given.status === 0;
+}
+
+/**
+ * Says that `checks` did not run and `why`, and in CI also where the run is summed up.
+ * @param {string} checks
+ * @param {string} why
+ */
+export function notRun(checks, why) {
+  console.log(`${checks}: not all checks ran. ${why}`);
+  if (process.env['GITHUB_ACTIONS']) {
+    console.log(`::warning title=${checks} checks not run::${why}`);
   }
 }
 

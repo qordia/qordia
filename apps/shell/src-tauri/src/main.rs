@@ -4,6 +4,8 @@
 #![forbid(unsafe_code)]
 // Release builds are GUI apps on Windows: no console window.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+// OpenSSL's library names debug files that its build does not keep.
+#![cfg_attr(windows, allow(linker_messages))]
 
 mod audit;
 mod crashes;

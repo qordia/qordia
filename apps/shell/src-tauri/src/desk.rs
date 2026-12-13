@@ -20,7 +20,7 @@ use qordia_core::Limit;
 use qordia_manifest::{LocalMode, Manifest};
 use qordia_modules::Registry;
 use qordia_policy::TelemetryPolicy;
-use qordia_runtime::{Ports, Runtime, StateSync};
+use qordia_runtime::{Ports, Runtime, StateSync, store_key};
 use qordia_strings::Strings;
 use qordia_theme::ThemeStack;
 use tauri::image::Image;
@@ -113,8 +113,12 @@ fn ports(app: &mut App, desk: &Desk) -> Result<Wired, Box<dyn Error>> {
     let tasks = tauri::async_runtime::handle().inner().clone();
     let random = Arc::new(OsRandom::default());
     let state = match desk.manifest.state().local {
-        // Not the roaming folder, as Windows copies that to the user's other computers.
-        LocalMode::Cache => SqliteStore::open(&app.path().app_local_data_dir()?.join("state.db"))?,
+        LocalMode::Cache => {
+            // Not the roaming folder, as Windows copies that to the user's other computers.
+            let path = app.path().app_local_data_dir()?.join("state.db");
+            let key = store_key(desk.manifest.desk_id(), &*desk.secrets, &*random);
+            SqliteStore::open(&path, key)?
+        }
         LocalMode::Memory => SqliteStore::in_memory()?,
     };
     let remote = desk.manifest.state().remote.as_ref();

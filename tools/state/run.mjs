@@ -1,10 +1,24 @@
-// `pnpm test:state`: checks in the real runtime that a desk comes back as it was. Windows only for
-// now.
-import { deepEqual, equal } from 'node:assert/strict';
+// `pnpm test:state`: checks in the real runtime that a desk comes back as it was, that its file can be
+// read only with the key in the user's Credential Manager, and that it starts afresh without the key.
+// Windows only for now.
+import { deepEqual, equal, ok, throws } from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 import { call, closed, evaluate, info, invoke, openApp } from '../runtime/devtools.mjs';
-import { build, drive, forget, testApp, writeDesk } from '../runtime/launch.mjs';
+import {
+  build,
+  deskFolders,
+  drive,
+  forget,
+  forgetKey,
+  holdsSecrets,
+  notRun,
+  testApp,
+  writeDesk,
+} from '../runtime/launch.mjs';
 
 const DIR = 'target/state';
 const LOG = `${DIR}/runtime.log`;
@@ -14,12 +28,24 @@ const INSTRUMENT = { type: 'fdc3.instrument', id: { ticker: 'IBM' } };
 /** How long the desk takes to save itself: five seconds, and one for its pages. */
 const AUTOSAVE = 7_000;
 
-build();
-forget(ID);
-const desk = writeDesk(DIR, manifest());
-await drive(desk, LOG, arrange);
-await drive(desk, LOG, restore);
-console.log('State: all checks passed.');
+if (holdsSecrets()) {
+  build();
+  forget(ID);
+  const desk = writeDesk(DIR, manifest());
+  await drive(desk, LOG, arrange);
+  checkFile();
+  await drive(desk, LOG, restore);
+  forgetKey(ID);
+  await drive(desk, LOG, startsAfresh);
+  forget(ID);
+  console.log('State: all checks passed.');
+} else {
+  // As on some CI runners, where a desk keeps its layouts in memory only.
+  notRun(
+    'State',
+    'This logon cannot hold a credential, so no check of what a desk keeps on disk ran.',
+  );
+}
 
 /**
  * Moves the chart, gives it a channel and state, and lets the desk save itself.
@@ -35,6 +61,27 @@ async function arrange(port) {
   const keep = invoke('save_app_state', { state: { zoom: 2 } });
   await evaluate(chart, `__QORDIA__.watch((e) => void (e.type === 'workspace.saving' && ${keep}))`);
   await sleep(AUTOSAVE);
+}
+
+/** Checks that the desk's file is there, and that SQLite cannot read it. */
+function checkFile() {
+  const file = deskFolders(ID)
+    .map((folder) => join(folder, 'state.db'))
+    .find(existsSync);
+  ok(file, 'the desk has no file');
+  const database = new DatabaseSync(file, { readOnly: true });
+  throws(() => database.prepare('SELECT * FROM documents'), /not a database/);
+  database.close();
+}
+
+/**
+ * Checks that the desk, whose key is gone, has set its file aside and knows no layout.
+ * @param {number} port
+ */
+async function startsAfresh(port) {
+  const chart = await openApp(port, 'app-chart');
+  deepEqual(await call(chart, 'list_workspaces'), []);
+  ok(deskFolders(ID).some((folder) => existsSync(join(folder, 'state.damaged'))));
 }
 
 /**
