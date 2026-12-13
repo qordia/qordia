@@ -48,12 +48,13 @@ export function deskFolders(id) {
 }
 
 /**
- * Deletes the files of the local desk `id`: its layouts, its state and what its pages stored, and the
- * key of the first two, so it starts as on a new computer.
+ * Deletes the files of the local desk `id`: its layouts, its state and what its pages stored, the key
+ * of the first two, and its users' sessions, so it starts as on a new computer.
  * @param {string} id
  */
 export function forget(id) {
   forgetKey(id);
+  forgetSessions(id);
   for (const folder of deskFolders(id)) {
     rmSync(folder, { recursive: true, force: true, maxRetries: 5 });
   }
@@ -65,6 +66,21 @@ export function forget(id) {
  */
 export function forgetKey(id) {
   spawnSync('cmdkey', [`/delete:store:${id}.Qordia`]);
+}
+
+/**
+ * Takes the sessions kept for the local desk `id` from the user's Credential Manager. Each is named
+ * after the desk, its sign-in provider and its client id there.
+ * @param {string} id
+ */
+function forgetSessions(id) {
+  const { stdout } = spawnSync('cmdkey', ['/list'], { encoding: 'utf8' });
+  for (const [, named] of stdout.matchAll(/:target=(.+\.Qordia)\r?$/gm)) {
+    if (named?.startsWith(`${id} `)) {
+      // `cmdkey` takes a name with spaces only with the quotes inside its argument.
+      spawnSync('cmdkey', [`/delete:"${named}"`], { windowsVerbatimArguments: true });
+    }
+  }
 }
 
 /** Whether the user's Credential Manager holds what it is given, which that of a batch logon may not. */

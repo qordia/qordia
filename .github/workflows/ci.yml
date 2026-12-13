@@ -155,6 +155,11 @@ jobs:
         if: runner.os == 'Windows'
         run: pnpm test:clipboard
 
+      # An app and a team layout for one role, which others do not get. docs/manifest.md
+      - name: Roles
+        if: runner.os == 'Windows'
+        run: pnpm test:roles
+
       # For the test proxies, which `pnpm test:network` installs.
       - uses: actions/setup-python@v7
         if: runner.os == 'Windows'

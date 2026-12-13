@@ -11,11 +11,17 @@ const STATE = 'urn:qordia:state';
 export const AUDIENCE = 'state';
 
 /**
+ * Who a provider knows: whether a user may use it, everyone unless it is given, and the groups of
+ * each.
+ * @typedef {{ knows?: (user: string) => boolean, groups?: (user: string) => string[] | undefined }} Users
+ */
+
+/**
  * A provider for desks with the client id `desk`, to listen at `issuer`.
  * @param {string} issuer
- * @param {(user: string) => boolean} [knows] whether a user may use it
+ * @param {Users} [users]
  */
-export function createProvider(issuer, knows = () => true) {
+export function createProvider(issuer, { knows = () => true, groups } = {}) {
   const provider = new Provider(issuer, {
     clients: [
       {
@@ -27,7 +33,11 @@ export function createProvider(issuer, knows = () => true) {
       },
     ],
     scopes: ['openid', 'offline_access', 'profile', 'trades.read', 'prices.read'],
-    claims: { profile: ['name'] },
+    claims: { profile: ['name', 'groups'] },
+    // The desk reads the groups in the ID token. Without them, it asks for the user's name elsewhere.
+    conformIdTokenClaims: groups === undefined,
+    extraTokenClaims: (_context, token) =>
+      'accountId' in token ? { groups: groups?.(token.accountId) } : undefined,
     rotateRefreshToken: true,
     features: {
       revocation: { enabled: true },
@@ -44,7 +54,7 @@ export function createProvider(issuer, knows = () => true) {
       },
     },
     findAccount: (_context, id) => {
-      const claims = { sub: id, name: `Test user ${id}` };
+      const claims = { sub: id, name: `Test user ${id}`, groups: groups?.(id) };
       return knows(id) ? { accountId: id, claims: () => claims } : undefined;
     },
   });

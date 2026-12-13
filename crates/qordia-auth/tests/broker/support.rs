@@ -41,13 +41,8 @@ pub(crate) fn desk_granting(roles: &Value) -> Desk {
     build(&json!({ "roles": roles }), &["openid", "trades"], None)
 }
 
-/// A desk that may work for `grace` when it cannot reach its provider, as machine policy says.
-pub(crate) fn desk_offline(grace: Duration) -> Desk {
-    build(&json!({}), &["openid", "trades"], Some(grace))
-}
-
 /// A desk whose `auth` section also has the fields of `extra`.
-fn build(extra: &Value, scopes: &[&str], offline: Option<Duration>) -> Desk {
+pub(crate) fn build(extra: &Value, scopes: &[&str], offline: Option<Duration>) -> Desk {
     let auth = json!({ "issuer": ISSUER, "clientId": "desk", "scopes": scopes });
     let manifest = json!({
         "platform": { "id": "acme", "name": "Acme" },

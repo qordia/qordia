@@ -145,9 +145,11 @@ try {
     console.log('Through a proxy that signs the Windows user in, with mTLS: passed.');
   }
 
-  const named = await serveSignIn((url) => signIn(url, 'alice'), undefined, `https://${IDP}`);
+  const named = await serveSignIn((url) => signIn(url, 'alice'), { named: `https://${IDP}` });
   stops.unshift(named.close);
-  const behind = await serveState(new MemoryProvider(), named.issuer, `${named.address}/jwks`);
+  const behind = await serveState(new MemoryProvider(), named.issuer, {
+    keys: `${named.address}/jwks`,
+  });
   stops.unshift(() => {
     behind.close();
   });

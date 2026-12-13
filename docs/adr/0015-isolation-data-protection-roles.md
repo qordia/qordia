@@ -108,8 +108,11 @@ without `roles` everyone does. The desk has one lookup of the apps its user may 
 launcher, FDC3, notifications and layouts all use. An app the user may not open answers as one the
 desk does not have. The roles come from the ID token, at sign-in and again from each refresh that
 returns one, checked for its issuer, audience, times and user. A refresh without an ID token, or with
-one that fails a check, changes nothing, and an ID token without the claim grants no role. A user who
-loses a role loses the windows of its apps and modules.
+one that fails a check, changes nothing. An ID token without the claim grants no role at sign-in, and
+takes them all away when it answers the desk's own regular refresh, which asks for all of
+`auth.scopes`. A refresh for an app's token asks for less, and a provider may send the claim only with
+a scope left out there, so without the claim it changes nothing. A user who loses a role loses the
+windows of its apps and modules.
 
 A module with roles has no commands, keys, dock items, intents, interceptors or settings until its
 user has one. It cannot fill the `sign-in` slot, which comes before any role. Where one module alone

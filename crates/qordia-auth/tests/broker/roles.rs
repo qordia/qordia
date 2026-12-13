@@ -3,12 +3,12 @@
 use core::time::Duration;
 use std::collections::BTreeSet;
 
-use qordia_auth::{AccessToken, Action, IdpAnswer, Input, Missing};
+use qordia_auth::{AccessToken, Action, IdpAnswer, IdpError, Input, Missing};
 use qordia_types::session_v1::SessionState;
 use secrecy::{ExposeSecret as _, SecretString};
 use serde_json::{Value, json};
 
-use crate::support::{Desk, NOW, desk, desk_granting, kept, revoked};
+use crate::support::{Desk, NOW, desk, desk_granting, kept, refreshed, refreshes, revoked};
 
 fn grants() -> Value {
     json!({ "grants": { "trader": ["g1", "Traders"], "risk": ["g2"], "ops": ["g3"] } })
@@ -114,6 +114,11 @@ fn a_session_kept_by_a_desk_without_roles_goes_on_there_only() {
 fn refresh(desk: &mut Desk, change: Option<&Value>) -> Vec<Action<u32>> {
     desk.take();
     desk.pass(Duration::from_hours(12));
+    answer(desk, change)
+}
+
+/// As [`refresh`], for the refresh that `desk` has just sent.
+fn answer(desk: &mut Desk, change: Option<&Value>) -> Vec<Action<u32>> {
     let (id, ..) = desk.sent_refresh();
     let claims = change.map(|change| Ok(Box::new(desk.claims_with("", change))));
     let answer = IdpAnswer::Refreshed {
@@ -152,6 +157,88 @@ fn a_refresh_works_the_roles_out_again() {
     refresh(&mut desk, Some(&json!({})));
     assert_eq!(desk.broker.roles(), Some(&BTreeSet::new()));
     assert_eq!(desk.broker.missing_roles(), Some(Missing::Absent));
+}
+
+/// A provider may send the claim only with a scope that an app does not ask for.
+#[test]
+fn an_apps_token_takes_no_role_by_lacking_the_claim() {
+    let mut desk = desk_granting(&grants());
+    signed_in(&mut desk, &json!({ "groups": ["g1"] }));
+    desk.take();
+    desk.ask("openid", 1);
+    answer(&mut desk, Some(&json!({})));
+    assert_eq!(desk.broker.roles(), Some(&roles(&["trader"])));
+    assert_eq!(desk.broker.missing_roles(), None);
+
+    desk.ask("trades", 2);
+    answer(&mut desk, Some(&json!({ "groups": ["g2"] })));
+    assert_eq!(desk.broker.roles(), Some(&roles(&["risk"])));
+}
+
+/// It is good for all that the desk signs in with, so no app may have it.
+#[test]
+fn no_app_gets_the_token_that_comes_with_the_roles() {
+    let mut desk = desk_granting(&grants());
+    signed_in(&mut desk, &json!({ "groups": ["g1"] }));
+    desk.take();
+    desk.wait(Duration::from_mins(25));
+    let (id, _, scopes) = desk.sent_refresh();
+    assert_eq!(scopes, "offline_access openid trades");
+    desk.ask("openid", 1);
+    desk.report(id, Ok(refreshed("wide", None)));
+    let (id, scopes) = refreshes(&desk.actions).remove(0);
+    assert_eq!(scopes, "offline_access openid");
+    assert_eq!(desk.replies(), []);
+    desk.report(id, Ok(refreshed("a1", None)));
+    assert_eq!(desk.replies(), [(1, Ok(Some("a1".to_owned())))]);
+}
+
+/// The refresh of `desk` for the roles comes back as `refused`, and the next one, for the session alone,
+/// with an ID token without the claim. Returns what the desk does about the first.
+fn refuse_roles(desk: &mut Desk, refused: IdpError) -> Vec<Action<u32>> {
+    desk.take();
+    desk.wait(Duration::from_mins(25));
+    let (id, ..) = desk.sent_refresh();
+    desk.report(id, Err(refused));
+    let done = desk.take();
+    let (id, scopes) = refreshes(&done).remove(0);
+    assert_eq!(scopes, "offline_access openid");
+    let mut refreshed = refreshed("a1", None);
+    if let IdpAnswer::Refreshed { claims, .. } = &mut refreshed {
+        *claims = Some(Ok(Box::new(desk.claims_with("", &json!({})))));
+    }
+    desk.report(id, Ok(refreshed));
+    assert_eq!(desk.broker.state(), SessionState::Active);
+    done
+}
+
+/// Such as when one of the APIs the desk signs in for wants a second factor.
+#[test]
+fn only_the_answer_about_the_session_alone_ends_it() {
+    let ended = IdpError::Ended("show a second factor".to_owned());
+    let mut desk = desk_granting(&grants());
+    signed_in(&mut desk, &json!({ "groups": ["g1"] }));
+    let done = refuse_roles(&mut desk, ended.clone());
+    assert!(matches!(done[..], [Action::KeepRoles(_), Action::Send(..)]));
+    assert_eq!(desk.broker.roles(), Some(&roles(&["trader"])));
+
+    desk.take();
+    desk.wait(Duration::from_mins(25));
+    for _ in 0..2 {
+        assert_eq!(desk.broker.state(), SessionState::Active);
+        let (id, _) = refreshes(&desk.take()).remove(0);
+        desk.report(id, Err(ended.clone()));
+    }
+    assert_eq!(desk.broker.state(), SessionState::Expired);
+}
+
+/// Such as Entra ID, when the desk signs in for two APIs.
+#[test]
+fn a_provider_that_does_not_give_all_at_once_can_still_take_a_role_away() {
+    let mut desk = desk_granting(&grants());
+    signed_in(&mut desk, &json!({ "groups": ["g1"] }));
+    refuse_roles(&mut desk, IdpError::Refused("one API only".to_owned()));
+    assert_eq!(desk.broker.roles(), Some(&BTreeSet::new()));
 }
 
 #[test]

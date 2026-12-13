@@ -42,10 +42,9 @@ const records = [];
 
 build();
 forget('sign-in-test');
-const { issuer, provider, env, close } = await serveSignIn(
-  (url) => signIn(url, 'alice'),
-  (user) => !gone.has(user),
-);
+const { issuer, provider, env, close } = await serveSignIn((url) => signIn(url, 'alice'), {
+  knows: (user) => !gone.has(user),
+});
 provider.on('grant.success', ({ body }) => {
   issued.push(/** @type {{ refresh_token: string }} */ (body).refresh_token);
 });

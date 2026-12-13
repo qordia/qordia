@@ -101,6 +101,11 @@ when one is used twice, so this is also what keeps users signed in.
 - **Only a refusal of the session locks the desk.** When the provider refuses a token for some API,
   perhaps because that one wants a second factor, the call fails, and the runtime at once asks for a
   token without app scopes. The desk locks if that is refused too.
+- **The roles of a desk that grants any** come from a refresh of their own, for all of the desk's
+  `auth.scopes`, as a provider may send the claim only with one of them. No app gets its access token.
+  If the provider refuses it, the desk asks again without app scopes, and only that answer may lock
+  the desk. Its ID token says which roles the user has, unless the provider wanted more of the user
+  for the first one: then one without the claim changes nothing.
 - **Provider unreachable**: the session stays active and apps' calls fail with `unavailable`. A user
   with a stored session can start the desk during an outage.
 - **A refresh at least every 25 minutes** notices a disabled account, and keeps a provider with an
