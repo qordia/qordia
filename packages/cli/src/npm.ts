@@ -12,7 +12,8 @@ const PLAIN = /^[\w@./:=+~-]+$/;
 
 /**
  * npm itself. On Windows it is a batch file, which only a shell runs, so it refuses an argument
- * with any other character than {@link PLAIN}'s, running nothing.
+ * with any other character than {@link PLAIN}'s, running nothing, and has the shell look for npm
+ * only on the path, never in the folder it runs in, such as a theme's being checked.
  */
 export const npm: Npm = (args, cwd, env) => {
   const unsafe = args.find((arg) => !PLAIN.test(arg));
@@ -23,7 +24,7 @@ export const npm: Npm = (args, cwd, env) => {
   }
   return execFileSync('npm', args, {
     cwd,
-    env: { ...process.env, ...env },
+    env: { ...process.env, ...env, NoDefaultCurrentDirectoryInExePath: '1' },
     encoding: 'utf8',
     shell: process.platform === 'win32',
     stdio: ['ignore', 'pipe', 'pipe'],
