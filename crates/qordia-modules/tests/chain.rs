@@ -227,10 +227,10 @@ proptest! {
         let budget_ends = arrived.saturating_add(CHAIN_BUDGET);
         let mut now = at(waited);
         let (mut chain, mut step) = Chain::begin(stops(count), arrived, now);
-        let mut asked = 0;
+        // Each interceptor asked, once: time passing before the deadline leaves the ask as it is.
+        let mut asked = usize::from(matches!(step, Step::Ask { .. }));
         for event in events {
             let Step::Ask { at: position, deadline, .. } = step.clone() else { break };
-            asked += 1;
             prop_assert!(deadline <= budget_ends && deadline <= now.saturating_add(STOP_TIMEOUT));
             prop_assert!(position < count.min(Limit::InterceptorsPerChain.max()));
             let (millis, verdict) = match event {
@@ -244,6 +244,7 @@ proptest! {
                 _ => chain.expire(now).map(|expired| expired.next),
             };
             if let Some(next) = next {
+                asked += usize::from(matches!(next, Step::Ask { .. }));
                 step = next;
             }
         }

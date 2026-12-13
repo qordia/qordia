@@ -5,3 +5,4 @@
 # It is recommended to check this file in to source control so that
 # everyone who runs the test benefits from these saved cases.
 cc 1e45888e64664568495b3002cedc6bd06d414a097ed25c9cec78711a5f963216 # shrinks to count = 2, waited = 0, events = []
+cc 9362954ee6ff7cbf87acaffcbe90e21d2f5a5c7c93e8b893fc7bab8c335f9afb # shrinks to count = 7, waited = 0, events = [Pass(0), Pass(0), Wait(0), Pass(0), Pass(0), Wait(0), Pass(0), Pass(0), Pass(0)]
