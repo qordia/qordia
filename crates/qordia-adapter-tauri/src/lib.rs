@@ -23,6 +23,7 @@ mod locale;
 mod notifier;
 mod pages;
 mod plugin;
+mod protect;
 mod reports;
 mod sign_in;
 mod system;

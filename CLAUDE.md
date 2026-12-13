@@ -37,11 +37,11 @@ Rust (`crates/`):
   - `qordia-manifest`: the platform manifest (`qordia.json`): parsing, checks with a JSON path and a fix for every problem, and the typed apps, workspaces, branding, theme, strings and team file (`schemas/team.v1.json`)
   - `qordia-fdc3`: desktop agent (channels, intents, routing, resolution), with a `Transport` port
   - `qordia-windows`: window registry, geometry, monitor clamping, snapping maths, with a `WindowHost` port
-  - `qordia-permissions`: manifest permissions to capability decisions
+  - `qordia-permissions`: manifest permissions to capability decisions, and what the user may take out of each window
   - `qordia-auth`: token broker logic, scope checks, session policy, with `SecretStore` and `IdpClient` ports
   - `qordia-workspace`: snapshots, schema migrations, conflict policy, with a `StateStore` port
   - `qordia-modules`: module manifests (`qordia-module.json`), the module registry, contribution resolution, interceptor chain, settings and their scopes, slots, and the `.tgz` reader (feature `tgz`) that pinned modules, themes and string packages share
-  - `qordia-policy`: machine policy (`schemas/policy.v1.json`): the levels and their precedence, the decisions they make (which desks open, signed desks, which modules run, what a desk keeps on disk, which CAs and client certificates the runtime trusts and presents, how long a desk works offline, which settings are locked), with a `PolicySource` port
+  - `qordia-policy`: machine policy (`schemas/policy.v1.json`): the levels and their precedence, the decisions they make (which desks open, signed desks, which modules run, what a desk keeps on disk, which CAs and client certificates the runtime trusts and presents, how long a desk works offline, what users may take out of windows, which settings are locked), with a `PolicySource` port
   - `qordia-theme`: themes (`qordia-theme.json`, `schemas/theme.v1.json`) in the W3C design tokens format 2025.10: reading a package, resolving it by mode over the default theme, the manifest's overrides and the team's tokens, the token contract (`schemas/theme-tokens.v1.json`), checks with a fix for every problem, WCAG 2.2 contrast, and the system's look, with `ThemeSource` and `SystemAppearance` ports
   - `qordia-strings`: strings for people by locale: the catalogs of modules, themes and string packages (`schemas/strings.v1.json`, `schemas/catalog.v1.json`), locale chains and fallback, read through `ThemeSource`
   - `qordia-audit`: audit records (`schemas/audit-event.v1.json`): the events and what a record says of each, the hash chain that seals them, holding back repeats, and what records, telemetry and diagnostics may show, with `AuditSink` and `Telemetry` ports
@@ -69,7 +69,7 @@ Apps and services:
 
 TypeScript (`packages/`):
 - `protocol`: types generated from `schemas/`, plus the single IPC client (request/response, events, errors). Every other package uses it, and none talks to Tauri directly.
-- `sdk-fdc3`: the preload script that injects `window.fdc3`. It is a thin mapping onto `protocol`.
+- `sdk-fdc3`: the preload script that injects `window.fdc3`. It is a thin mapping onto `protocol`. Also the guard script of windows that the user may not print or save from.
 - `platform`: the `@qordia/platform` API (windows, workspaces, state, notifications, auth, events).
 - `module`: `defineModule()` plus the contribution-point types.
 - `react`: hooks over `platform`.

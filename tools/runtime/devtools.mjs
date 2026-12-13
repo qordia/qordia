@@ -13,8 +13,9 @@ import { setTimeout as sleep } from 'node:timers/promises';
 /** @typedef {{ result?: { value?: unknown }, exceptionDetails?: unknown }} Evaluated */
 /** @typedef {{ instanceId: string, position: unknown, size: unknown }} WindowInfo */
 /**
- * A message from a page: the reply to a command, with its `id`, or an event, with its `method`.
- * @typedef {{ id?: number, method?: string, error?: { message: string }, result?: Evaluated }} Reply
+ * A message from a page: the reply to a command, with its `id`, or an event, with its `method` and
+ * `params`.
+ * @typedef {{ id?: number, method?: string, params?: Record<string, unknown>, error?: { message: string }, result?: Evaluated }} Reply
  */
 
 /**

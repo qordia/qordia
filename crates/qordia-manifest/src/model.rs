@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use qordia_core::{AppId, AppKey, Id, IdKind, Scope};
 use qordia_types::manifest_v1::{self, Icon, IntentHandler, LocalMode, Permission, Screenshot};
-use qordia_windows::Size;
+use qordia_windows::{Protection, Size};
 use qordia_workspace::{Key, PlatformId};
 use url::Url;
 
@@ -41,6 +41,8 @@ pub struct Manifest {
     pub(crate) theme: DeskTheme,
     pub(crate) team: Option<DeskTeam>,
     pub(crate) strings: Vec<ModuleSource>,
+    /// The most that users may take out of any window.
+    pub(crate) protection: Protection,
 }
 
 /// The bytes a manifest was parsed from, of which `Debug` shows only how many there are, as
@@ -128,6 +130,18 @@ impl Manifest {
         if let Some(auth) = &mut self.auth {
             auth.offline = Some(grace);
         }
+    }
+
+    /// The most that users may take out of the windows of any app or module: everything, unless
+    /// [`Self::protect`] narrows it. An app's own [`App::protection`] may be stricter.
+    #[must_use]
+    pub const fn protection(&self) -> Protection {
+        self.protection
+    }
+
+    /// Lets users take no more than `protection` out of any window, as machine policy may require.
+    pub const fn protect(&mut self, protection: Protection) {
+        self.protection = protection;
     }
 
     /// The modules the desk lists, in order, or Qordia's own ([`FIRST_PARTY`]) when it has no
@@ -288,6 +302,8 @@ pub struct App {
     /// The session whose cookies and storage it shares with the other apps that name it, or
     /// `None` to keep its own.
     pub session: Option<String>,
+    /// What the user may take out of its windows, as far as the manifest goes.
+    pub protection: Protection,
     /// The platform features it may use. Nothing else is granted.
     pub permissions: BTreeSet<Permission>,
     /// The scopes it may have access tokens for, all of them the desk's.

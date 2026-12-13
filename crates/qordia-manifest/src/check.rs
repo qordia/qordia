@@ -11,6 +11,7 @@ use crate::error::{Issue, Issues, ManifestError};
 use crate::location::Base;
 use crate::model::{Manifest, Platform, Source, Workspace, WorkspaceId};
 use crate::{apps, auth, modules, state, strings, team, theme};
+use qordia_windows::Protection;
 
 pub(crate) const SPLIT: &str = "split the desk into several manifests";
 
@@ -55,6 +56,7 @@ pub(crate) fn check(
         theme,
         team,
         strings,
+        protection: Protection::default(),
     }))
 }
 

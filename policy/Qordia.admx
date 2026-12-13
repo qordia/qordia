@@ -119,6 +119,60 @@
         <list id="CustomCAs" key="Software\Policies\Qordia\CustomCAs" valuePrefix="" />
       </elements>
     </policy>
+    <policy name="DataProtectionCapture" class="Both" displayName="$(string.DataProtectionCapture)" explainText="$(string.DataProtectionCapture_Explain)" key="Software\Policies\Qordia" presentation="$(presentation.DataProtectionCapture)">
+      <parentCategory ref="Qordia" />
+      <supportedOn ref="SUPPORTED_Qordia" />
+      <elements>
+        <enum id="DataProtectionCapture" valueName="DataProtectionCapture" required="true">
+          <item displayName="$(string.DataProtectionCapture_allow)">
+            <value>
+              <string>allow</string>
+            </value>
+          </item>
+          <item displayName="$(string.DataProtectionCapture_block)">
+            <value>
+              <string>block</string>
+            </value>
+          </item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="DataProtectionDownload" class="Both" displayName="$(string.DataProtectionDownload)" explainText="$(string.DataProtectionDownload_Explain)" key="Software\Policies\Qordia" presentation="$(presentation.DataProtectionDownload)">
+      <parentCategory ref="Qordia" />
+      <supportedOn ref="SUPPORTED_Qordia" />
+      <elements>
+        <enum id="DataProtectionDownload" valueName="DataProtectionDownload" required="true">
+          <item displayName="$(string.DataProtectionDownload_allow)">
+            <value>
+              <string>allow</string>
+            </value>
+          </item>
+          <item displayName="$(string.DataProtectionDownload_block)">
+            <value>
+              <string>block</string>
+            </value>
+          </item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="DataProtectionPrint" class="Both" displayName="$(string.DataProtectionPrint)" explainText="$(string.DataProtectionPrint_Explain)" key="Software\Policies\Qordia" presentation="$(presentation.DataProtectionPrint)">
+      <parentCategory ref="Qordia" />
+      <supportedOn ref="SUPPORTED_Qordia" />
+      <elements>
+        <enum id="DataProtectionPrint" valueName="DataProtectionPrint" required="true">
+          <item displayName="$(string.DataProtectionPrint_allow)">
+            <value>
+              <string>allow</string>
+            </value>
+          </item>
+          <item displayName="$(string.DataProtectionPrint_block)">
+            <value>
+              <string>block</string>
+            </value>
+          </item>
+        </enum>
+      </elements>
+    </policy>
     <policy name="DevToolsEnabled" class="Both" displayName="$(string.DevToolsEnabled)" explainText="$(string.DevToolsEnabled_Explain)" key="Software\Policies\Qordia" valueName="DevToolsEnabled">
       <parentCategory ref="Qordia" />
       <supportedOn ref="SUPPORTED_Qordia" />

@@ -25,6 +25,9 @@
   "CustomCAs": [
     "MIIBgTCCASegAwIBAgIU (the rest of the certificate)"
   ],
+  "DataProtectionCapture": "block",
+  "DataProtectionDownload": "block",
+  "DataProtectionPrint": "block",
   "DevToolsEnabled": false,
   "LockedSettings": [
     "qordia.desk.themeMode",

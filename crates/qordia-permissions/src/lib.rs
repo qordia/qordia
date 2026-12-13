@@ -1,6 +1,6 @@
 //! Turns manifest permissions into decisions: which IPC commands an app or a module may call,
-//! whose windows it may see and control, whose state it may use, and which files of a static
-//! bundle a request may read.
+//! whose windows it may see and control, whose state it may use, what the user may take out of its
+//! windows, and which files of a static bundle a request may read.
 //!
 //! Domain crate: pure Rust with no Tauri, no I/O and no async runtime. The runtime applies these
 //! decisions to every call, and the Tauri adapter translates them into capabilities and file
@@ -16,6 +16,7 @@ use qordia_core::{AppId, AppKey, Classify, ErrorCode};
 use qordia_manifest::{App, AppSource, Permission, for_modules_only};
 use qordia_modules::{Loaded, ModuleId};
 use qordia_types::state_event_v1::StateScope;
+use qordia_windows::Protection;
 
 pub use bundle::{PathRejection, bundle_file};
 pub use command::Command;
@@ -139,6 +140,16 @@ pub fn check_state(who: Principal<'_>, scope: StateScope) -> Result<(), Denied> 
     }
 }
 
+/// What the user may take out of the windows of `who`, on a desk whose windows all let them take no
+/// more than `desk`.
+#[must_use]
+pub fn protection(who: Principal<'_>, desk: Protection) -> Protection {
+    match who {
+        Principal::App(app) => desk.and(app.protection),
+        Principal::Module(_) => desk,
+    }
+}
+
 fn listed(who: Principal<'_>, needs: Permission) -> Result<(), Denied> {
     match who {
         Principal::App(app) if app.permissions.contains(&needs) => Ok(()),
@@ -233,6 +244,7 @@ pub fn decide(who: Principal<'_>) -> Access {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use qordia_types::manifest_v1::Allowance;
     use url::Url;
 
     fn app(url: &str, permissions: &str) -> App {
@@ -319,6 +331,21 @@ mod tests {
         assert_eq!(check_window(chart, &other), Err(denied));
         let dock = app("chart/index.html", r#""windows.manage""#);
         assert_eq!(check_window((&dock).into(), &other), Ok(()));
+    }
+
+    #[test]
+    fn neither_an_app_nor_policy_loosens_the_other() {
+        let mut chart = app("chart/index.html", "");
+        chart.protection.print = Allowance::Block;
+        let policy = Protection {
+            capture: Allowance::Block,
+            ..Protection::default()
+        };
+        let both = Protection {
+            print: Allowance::Block,
+            ..policy
+        };
+        assert_eq!(protection((&chart).into(), policy), both);
     }
 
     #[test]

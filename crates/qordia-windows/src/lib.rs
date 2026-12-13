@@ -9,6 +9,7 @@ mod edge;
 mod geometry;
 mod host;
 mod monitor;
+mod protection;
 mod registry;
 mod text;
 
@@ -24,6 +25,7 @@ pub use host::{
     Storage, Style, WindowHost, WindowSpec, WindowState,
 };
 pub use monitor::{Area, Monitor, bring_back, fitted, locate, restore};
+pub use protection::Protection;
 pub use registry::{Change, Window, WindowRegistry};
 pub use text::DeskText;
 

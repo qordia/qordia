@@ -58,6 +58,24 @@ pub struct Policy {
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub custom_c_as: ::std::option::Option<Strings>,
+    ///Whether screenshots, recordings and shared screens may show the windows of desks' apps and modules. With block, the windows are black in them, whatever the desk's manifest says. Windows only: elsewhere the desk records in the audit log that a window is not protected. On macOS, forbid screenshots with your device management.
+    #[serde(
+        rename = "DataProtectionCapture",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub data_protection_capture: ::std::option::Option<super::platform_manifest_v1::Allowance>,
+    ///Whether users may save files from what desks' apps and modules show. With block, they may not, whatever the desk's manifest says.
+    #[serde(
+        rename = "DataProtectionDownload",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub data_protection_download: ::std::option::Option<super::platform_manifest_v1::Allowance>,
+    ///Whether users may print what desks' apps and modules show, or save it as a PDF. With block, they may not, whatever the desk's manifest says.
+    #[serde(
+        rename = "DataProtectionPrint",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub data_protection_print: ::std::option::Option<super::platform_manifest_v1::Allowance>,
     ///When disabled, starting a desk with --dev gives it no inspector and does not reload modules when they change.
     #[serde(
         rename = "DevToolsEnabled",

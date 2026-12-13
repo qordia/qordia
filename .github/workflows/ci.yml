@@ -145,6 +145,11 @@ jobs:
         if: runner.os == 'Windows'
         run: pnpm test:isolation
 
+      # A window that captures show black, and that saves and prints nothing. docs/data-protection.md
+      - name: Protection
+        if: runner.os == 'Windows'
+        run: pnpm test:protection
+
       # For the test proxies, which `pnpm test:network` installs.
       - uses: actions/setup-python@v7
         if: runner.os == 'Windows'

@@ -50,6 +50,12 @@
 								<array>
 									<string>MIIBgTCCASegAwIBAgIU (the rest of the certificate)</string>
 								</array>
+								<key>DataProtectionCapture</key>
+								<string>block</string>
+								<key>DataProtectionDownload</key>
+								<string>block</string>
+								<key>DataProtectionPrint</key>
+								<string>block</string>
 								<key>DevToolsEnabled</key>
 								<false/>
 								<key>LockedSettings</key>

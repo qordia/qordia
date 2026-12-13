@@ -1,11 +1,12 @@
 //! The decisions policy makes, one method each.
 
+use std::time::Duration;
+
 use qordia_manifest::{Issue, Issues, LocalMode};
 use qordia_modules::{ModuleId, admits};
 use qordia_types::audit_event_v1::{AuditPolicy, PolicyLevel};
 use qordia_types::policy_settings::SETTINGS;
-use std::time::Duration;
-
+use qordia_windows::Protection;
 use semver::Version;
 use url::Url;
 
@@ -217,6 +218,13 @@ impl Policies {
             .iter()
             .any(|s| s.local_mode == LocalMode::Memory);
         if memory { LocalMode::Memory } else { wants }
+    }
+
+    /// What users may take out of the windows of every app and module: what all levels allow.
+    #[must_use]
+    pub fn protection(&self) -> Protection {
+        let levels = self.levels.iter();
+        levels.fold(Protection::default(), |all, s| all.and(s.protection))
     }
 
     /// Whether a desk may keep layouts and state in the state service at `url`.

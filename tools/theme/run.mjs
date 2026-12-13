@@ -20,7 +20,7 @@ import {
   until,
 } from '../runtime/devtools.mjs';
 import { build, drive, forget, testApp } from '../runtime/launch.mjs';
-import { titleBarColour } from './window.mjs';
+import { windowShows } from '../runtime/window.mjs';
 
 /** @typedef {import('../runtime/devtools.mjs').Page} Page */
 /** @typedef {'light' | 'dark'} Mode */
@@ -118,10 +118,7 @@ async function shows({ pid, targets }, colours) {
   for (const target of targets) {
     await until(target, `${SURFACE} === '${colours.surface}'`, 10_000);
   }
-  const bar = () =>
-    Promise.resolve(titleBarColour(pid, 'themed') === colours.titleBar || undefined);
-  // Each read starts PowerShell, which may take seconds on a busy computer.
-  await poll(bar, 30_000, `the title bar did not turn ${colours.titleBar}`);
+  await windowShows(pid, 'themed', 10, colours.titleBar);
 }
 
 /**

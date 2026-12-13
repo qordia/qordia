@@ -12,13 +12,17 @@ use qordia_policy::{Level, PolicyError, Read};
 use qordia_runtime::{
     ModuleFolders, Oversight, admit_runtime, load_manifest, load_modules, read_policy,
 };
-use qordia_types::audit_event_v1::{AuditOutcome, AuditType};
-use qordia_windows::HostEvent;
+use qordia_types::audit_event_v1::{AuditOutcome, AuditRecord, AuditType};
+use qordia_types::manifest_v1::Allowance;
+use qordia_windows::{HostEvent, Kind, Protection};
 use serde_json::json;
 use url::Url;
 
+use crate::choosing::desk_with_modules;
+use crate::layouts::opened;
 use crate::loading::{VERSION, listing, unmanaged, write_module};
-use crate::support::{desk, fixture, no_fetch, now, sign_in_page, signed_in};
+use crate::modules::audit;
+use crate::support::{desk, fixture, fixture_with, no_fetch, now, sign_in_page, signed_in};
 
 pub(crate) fn clock() -> Arc<FakeClock> {
     Arc::new(FakeClock::new(Timestamp::from_millis(0)))
@@ -170,6 +174,48 @@ fn a_refused_call_is_recorded_with_what_it_needs() {
         Some(Command::FocusWindow.name())
     );
     assert_eq!(permission.needs.as_deref(), Some("windows.manage"));
+}
+
+/// The fake host, like one off Windows, cannot keep a window out of captures.
+#[test]
+fn windows_that_should_stay_out_of_captures_open_and_are_recorded() {
+    let mut manifest = fixture_with(|manifest| {
+        manifest["apps"][0]["protection"] = json!({ "print": "block" });
+    });
+    let all = Protection {
+        capture: Allowance::Block,
+        ..Protection::default()
+    };
+    manifest.protect(all);
+    let desk = desk_with_modules(manifest, &[audit()]);
+    desk.runtime.start();
+    let requests = desk.host.take();
+    let specs = opened(&requests);
+    let protections: Vec<_> = specs
+        .iter()
+        .map(|spec| (spec.app.as_str(), spec.protection))
+        .collect();
+    let blotter = Protection {
+        print: Allowance::Block,
+        ..all
+    };
+    let expected = [("acme.audit", all), ("blotter", blotter), ("chart", all)];
+    assert_eq!(protections, expected);
+
+    for spec in specs {
+        let already = desk.audited.records().len();
+        desk.opened(&spec.instance);
+        let records = desk.audited.records().split_off(already);
+        let is_it = |record: &&AuditRecord| record.type_ == AuditType::WindowUnprotected;
+        let record = records.iter().find(is_it).unwrap();
+        assert_eq!(record.code, Some(ErrorCode::Unavailable));
+        let module = record.module.as_ref().and_then(|it| it.id.as_deref());
+        let app = record.app.as_ref().and_then(|it| it.instance.as_deref());
+        match spec.kind {
+            Kind::Module => assert_eq!((module, app), (Some("acme.audit"), None)),
+            Kind::App => assert_eq!((module, app), (None, Some(spec.instance.as_str()))),
+        }
+    }
 }
 
 #[test]

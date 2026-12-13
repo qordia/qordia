@@ -250,14 +250,15 @@ export function testApp(appId) {
 }
 
 /**
- * Writes `manifest` to the folder `dir`, with an empty page for each app, and returns its path.
+ * Writes `manifest` to the folder `dir`, with `page` for each app, and returns its path.
  * @param {string} dir
  * @param {{ apps: { appId: string }[] }} manifest
+ * @param {string} [page]
  */
-export function writeDesk(dir, manifest) {
+export function writeDesk(dir, manifest, page = '<!doctype html><title>Test</title>') {
   for (const { appId } of manifest.apps) {
     mkdirSync(`${dir}/${appId}`, { recursive: true });
-    writeFileSync(`${dir}/${appId}/index.html`, '<!doctype html><title>Test</title>');
+    writeFileSync(`${dir}/${appId}/index.html`, page);
   }
   writeFileSync(`${dir}/qordia.json`, JSON.stringify(manifest));
   return `${dir}/qordia.json`;

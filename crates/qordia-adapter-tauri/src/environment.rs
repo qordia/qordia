@@ -9,7 +9,10 @@ use qordia_windows::WindowSpec;
 use sha2::{Digest, Sha256};
 use tauri::{AppHandle, Manager, Runtime, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 #[cfg(windows)]
-use {qordia_sys_windows::WebViewEnvironment, std::sync::mpsc::sync_channel};
+use {
+    qordia_sys_windows::WebViewEnvironment,
+    std::sync::mpsc::{SyncSender, sync_channel},
+};
 
 use crate::prefix;
 
@@ -91,6 +94,18 @@ pub(crate) fn raise_page<R: Runtime>(app: &AppHandle<R>, page: OwnPage) {
     });
 }
 
+/// Waits for what the work that `ask` gives the main thread sends.
+#[cfg(windows)]
+pub(crate) fn answered<T>(
+    ask: impl FnOnce(SyncSender<T>) -> tauri::Result<()>,
+) -> Result<T, String> {
+    let (answer, answered) = sync_channel(1);
+    ask(answer).map_err(|e| e.to_string())?;
+    answered
+        .recv()
+        .map_err(|_| "the desk is closing".to_owned())
+}
+
 /// Builds the window `builder` describes, with its pages in `profile`, in an environment of its own.
 /// As wry would, it makes a new one for each window, on the main thread, which it waits for: it
 /// shares the browser process of the others while that runs, and otherwise starts one.
@@ -102,14 +117,12 @@ pub(crate) fn build_window<R: Runtime, M: Manager<R>>(
 ) -> Result<WebviewWindow<R>, String> {
     let folder = webview_data(app).map_err(|e| e.to_string())?;
     let single_sign_on = app.state::<SingleSignOn>().0;
-    let (made, done) = sync_channel(1);
-    app.run_on_main_thread(move || {
-        // The receiver waits below, unless the desk is closing, when nobody needs it.
-        made.send(WebViewEnvironment::new(&folder, single_sign_on))
-            .ok();
-    })
-    .map_err(|e| e.to_string())?;
-    let environment = done.recv().map_err(|_| "the desk is closing".to_owned())?;
+    let environment = answered(|made| {
+        app.run_on_main_thread(move || {
+            made.send(WebViewEnvironment::new(&folder, single_sign_on))
+                .ok();
+        })
+    })?;
     let environment = environment.map_err(|error| {
         format!(
             "WebView2, which shows the desk's apps, did not start ({error}). Is it installed and up \

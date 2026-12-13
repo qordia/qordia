@@ -41,3 +41,4 @@ mod themes;
 mod theming;
 mod traces;
 mod trusting;
+mod trusting_modules;

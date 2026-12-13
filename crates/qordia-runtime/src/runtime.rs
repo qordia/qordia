@@ -18,6 +18,7 @@ mod locales;
 mod modules;
 mod monitors;
 mod notifying;
+mod protecting;
 mod refusals;
 mod saving;
 mod session;

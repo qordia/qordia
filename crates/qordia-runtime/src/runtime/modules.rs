@@ -87,6 +87,7 @@ impl Runtime {
                 path: "/".to_owned(),
             },
             storage: self.storage(None),
+            protection: self.protection_of(Principal::Module(loaded)),
             spot: None,
             size: window.map_or(Size::DEFAULT, |window| window.size),
             resizable: window.is_none_or(|window| window.resizable),
@@ -295,6 +296,9 @@ impl Runtime {
         }
         if let HostEvent::OpenFailed { reason, .. } = event {
             tracing::warn!(%instance, %reason, "a module's window did not open");
+        }
+        if matches!(change, Change::Event(WindowEventType::AppLaunched, _)) {
+            self.check_capture(instance);
         }
         match change {
             Change::Event(WindowEventType::AppLaunched, _) if over => {

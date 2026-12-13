@@ -75,6 +75,7 @@ impl Runtime {
             title: app.title.clone(),
             content: content(&app.source),
             storage: self.storage(app.session.clone()),
+            protection: self.protection_of(app.into()),
             spot: start.spot,
             size: start.size.unwrap_or(app.size),
             resizable: app.resizable,
@@ -265,6 +266,7 @@ impl Runtime {
                         self.ports
                             .audit
                             .record(&Audited::AppLaunched(app, instance));
+                        self.check_capture(instance);
                     }
                     WindowEventType::AppClosed => {
                         self.ports.audit.record(&Audited::AppClosed(app, instance));
@@ -285,6 +287,7 @@ impl Runtime {
                     HostEvent::OpenFailed { reason, .. } => reason.clone().into(),
                     _ => RuntimeError::NeverOpened,
                 };
+                tracing::warn!(%instance, %error, "an app's window did not open");
                 self.resume(|call| call.instance == instance, &Err(error));
             }
             Change::Ignored => {}

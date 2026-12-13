@@ -27,6 +27,7 @@ export type AuditType =
   | 'permission.denied'
   | 'app.launched'
   | 'app.closed'
+  | 'window.unprotected'
   | 'bridge.connected'
   | 'bridge.rejected'
   | 'workspace.published'

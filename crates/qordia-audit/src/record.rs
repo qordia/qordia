@@ -134,6 +134,7 @@ fn fill(record: &mut AuditRecord, event: &Event<'_>) {
             needs,
             ..
         } => refused_call(record, caller, command, needs),
+        Event::WindowUnprotected(whose) => caller(record, whose),
         Event::AppLaunched(app, instance) | Event::AppClosed(app, instance) => {
             record.app = Some(app_of(app, Some(instance)));
         }
@@ -155,11 +156,15 @@ fn fill(record: &mut AuditRecord, event: &Event<'_>) {
     }
 }
 
-fn refused_call(record: &mut AuditRecord, caller: Caller<'_>, command: &str, needs: Option<&str>) {
+fn caller(record: &mut AuditRecord, caller: Caller<'_>) {
     match caller {
         Caller::App(app, instance) => record.app = Some(app_of(app, Some(instance))),
         Caller::Module(id) => record.module = Some(module(Some(id), None, None)),
     }
+}
+
+fn refused_call(record: &mut AuditRecord, by: Caller<'_>, command: &str, needs: Option<&str>) {
+    caller(record, by);
     record.permission = Some(AuditPermission {
         command: Some(command.to_owned()),
         needs: needs.map(str::to_owned),

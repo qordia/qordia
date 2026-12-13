@@ -4,8 +4,8 @@
 use std::collections::BTreeSet;
 
 use qordia_core::{AppId, AppKey, Limit, Scope};
-use qordia_types::manifest_v1::{self as record, AppThemeInject, Permission};
-use qordia_windows::{Kind, Size};
+use qordia_types::manifest_v1::{self as record, AppProtection, AppThemeInject, Permission};
+use qordia_windows::{Kind, Protection, Size};
 
 use crate::check::{SPLIT, given_name, not_blank, within};
 use crate::error::{Issue, Issues};
@@ -40,7 +40,7 @@ pub(crate) fn apps(
         let Some(app) = app(i, record, scopes, base, issues) else {
             continue;
         };
-        let clash = clash(&apps, &app, i).or_else(|| clashing_looks(&apps, &app, i));
+        let clash = clash(&apps, &app, i).or_else(|| clash_in_session(&apps, &app, i));
         if let Some(clash) = clash {
             issues.push(clash);
             continue;
@@ -103,6 +103,7 @@ fn app(
         size: size?,
         resizable: window.resizable.unwrap_or(true),
         session: record.session.clone(),
+        protection: protection(record.protection.as_ref()),
         permissions: record.permissions.iter().copied().collect(),
         scopes,
         listing,
@@ -150,20 +151,36 @@ fn clash(apps: &[App], app: &App, i: usize) -> Option<Issue> {
     Some(Issue::new(path, problem, "rename one of the two apps"))
 }
 
-/// An issue when `app` shares a session with an app already accepted, and one of them takes the
-/// desk's theme and the other does not: their pages share `prefers-color-scheme` too.
-fn clashing_looks(apps: &[App], app: &App, i: usize) -> Option<Issue> {
+/// What the manifest lets the user take out of an app's windows.
+fn protection(record: Option<&AppProtection>) -> Protection {
+    let record = record.cloned().unwrap_or_default();
+    Protection {
+        capture: record.capture.unwrap_or_default(),
+        print: record.print.unwrap_or_default(),
+        download: record.download.unwrap_or_default(),
+    }
+}
+
+/// An issue when `app` shares a session with an app already accepted that differs in what the
+/// session has only one of. Their pages share `prefers-color-scheme`, so both or neither take the
+/// desk's theme. Each can read what the other keeps, so neither may let the user take out more.
+fn clash_in_session(apps: &[App], app: &App, i: usize) -> Option<Issue> {
     let session = app.session.as_ref()?;
     let shares = |other: &&App| other.session.as_ref() == Some(session);
     let other = apps.iter().find(shares)?;
-    (other.themed != app.themed).then(|| {
-        let problem = format!(
-            "`{}` and `{}` share the session `{session}`, and only one of them has `theme.inject` `off`",
-            app.id, other.id
-        );
-        let fix = "give both the same `theme.inject`, or one of them another session";
-        Issue::new(format!("apps[{i}].session"), problem, fix)
-    })
+    let differs = if other.themed != app.themed {
+        "theme.inject"
+    } else if other.protection != app.protection {
+        "protection"
+    } else {
+        return None;
+    };
+    let problem = format!(
+        "`{}` and `{}` share the session `{session}`, but not the same `{differs}`",
+        app.id, other.id
+    );
+    let fix = format!("give both the same `{differs}`, or one of them another session");
+    Some(Issue::new(format!("apps[{i}].session"), problem, &fix))
 }
 
 /// Whether only modules may have `permission`. A manifest that grants it to an app is rejected.
@@ -191,6 +208,7 @@ pub const fn for_modules_only(permission: Permission) -> bool {
 mod tests {
     use super::*;
     use crate::model::AppSource;
+    use qordia_types::manifest_v1::Allowance;
     use url::Url;
 
     fn record(app_id: &str, url: &str) -> record::App {
@@ -243,7 +261,7 @@ mod tests {
     }
 
     #[test]
-    fn apps_share_a_session_only_if_they_look_alike() {
+    fn apps_share_a_session_only_if_they_look_alike_and_are_protected_alike() {
         let app = |id: &str, session: &str, themed: bool| {
             let mut app = record(id, "a.html");
             app.session = Some(session.to_owned());
@@ -252,22 +270,30 @@ mod tests {
             });
             app
         };
+        let mut protected = app("f", "acme", true);
+        protected.protection = Some(AppProtection {
+            print: Some(Allowance::Block),
+            ..AppProtection::default()
+        });
         let (apps, issues) = check(&[
             app("a", "acme", true),
             app("b", "acme", true),
             app("c", "acme", false),
             app("d", "globex", false),
             record("e", "a.html"),
+            protected,
         ]);
         let shared: Vec<_> = apps.iter().map(|app| app.session.as_deref()).collect();
         assert_eq!(shared, [Some("acme"), Some("acme"), Some("globex"), None]);
-        assert_eq!(issues.len(), 1);
-        assert_eq!(issues[0].path, "apps[2].session");
-        assert!(
-            issues[0]
-                .problem
-                .starts_with("`c` and `a` share the session `acme`")
-        );
+        let found: Vec<_> = issues.iter().map(|i| (&*i.path, &*i.problem)).collect();
+        let differ = |id: &str, what: &str| {
+            format!("`{id}` and `a` share the session `acme`, but not the same `{what}`")
+        };
+        let expected = [
+            ("apps[2].session", &*differ("c", "theme.inject")),
+            ("apps[5].session", &*differ("f", "protection")),
+        ];
+        assert_eq!(found, expected);
         for bad in ["", "Acme", "acme portal", &"a".repeat(65)] {
             let (_, issues) = check(&[app("a", bad, true)]);
             assert_eq!(issues[0].path, "apps[0].session", "{bad}");

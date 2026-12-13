@@ -6,7 +6,9 @@ use base64::engine::general_purpose::STANDARD;
 use qordia_core::Limit;
 use qordia_manifest::{Issue, Issues, LocalMode};
 use qordia_modules::{Lock, ModuleId};
+use qordia_types::manifest_v1::Allowance;
 use qordia_types::policy_settings::{Kind, MACHINE_ONLY, SETTINGS};
+use qordia_windows::Protection;
 use semver::VersionReq;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
@@ -76,6 +78,8 @@ pub(crate) struct Settings {
     pub(crate) single_sign_on: bool,
     /// The most a desk may keep on disk.
     pub(crate) local_mode: LocalMode,
+    /// What users may take out of windows.
+    pub(crate) protection: Protection,
     pub(crate) state_services: Option<Vec<Prefix>>,
     /// Certificates, as DER, that the runtime trusts as roots. Only the computer's policy sets
     /// them, as it does `client_issuers`.
@@ -129,6 +133,11 @@ impl Settings {
                     "cache or memory",
                 )
                 .unwrap_or(LocalMode::Cache),
+            protection: Protection {
+                capture: reader.allowance("DataProtectionCapture"),
+                print: reader.allowance("DataProtectionPrint"),
+                download: reader.allowance("DataProtectionDownload"),
+            },
             state_services: reader.list("AllowedStateServices", Prefix::parse, URL_FIX),
             custom_cas: reader.list("CustomCAs", der, ca_fix).unwrap_or_default(),
             client_issuers: reader
@@ -330,6 +339,11 @@ impl<'a> Reader<'a> {
         let problem = format!("{} is not {values}, so it counts as {its_name}", shown(raw));
         self.issue(key, problem, &format!("set it to {values}"));
         Some(strictest)
+    }
+
+    fn allowance(&mut self, key: &str) -> Allowance {
+        self.choice(key, (Allowance::Block, "block"), "allow or block")
+            .unwrap_or_default()
     }
 
     /// A URL the runtime posts to. One that cannot be read is left out, so nothing goes there.

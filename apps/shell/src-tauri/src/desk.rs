@@ -19,13 +19,12 @@ use qordia_auth::Report;
 use qordia_core::Limit;
 use qordia_manifest::{LocalMode, Manifest};
 use qordia_modules::Registry;
-use qordia_policy::TelemetryPolicy;
+use qordia_policy::Policies;
 use qordia_runtime::{Ports, Runtime, StateSync, store_key};
 use qordia_strings::Strings;
 use qordia_theme::ThemeStack;
 use tauri::image::Image;
 use tauri::{App, Manager};
-use url::Url;
 
 use crate::folders::Kept;
 use crate::{audit, crashes, diagnostics};
@@ -46,18 +45,11 @@ pub(crate) struct Desk {
     pub(crate) secrets: Arc<OsKeyring>,
     /// Started by a developer, with dev tools.
     pub(crate) dev: bool,
-    /// Whether policy lets pages sign in with the Windows account.
-    pub(crate) single_sign_on: bool,
-    /// No policy manages the computer, which the tray says.
-    pub(crate) unmanaged: bool,
+    pub(crate) policies: Policies,
     /// Records what IT may have to account for.
     pub(crate) audit: Arc<Auditor>,
-    /// What telemetry policy wants, if any.
-    pub(crate) telemetry: Option<TelemetryPolicy>,
     /// What the runtime keeps on this computer: its logs, audit files and crash dumps.
     pub(crate) kept: Kept,
-    /// Where crash dumps go: `CrashReportUrl`, if policy sets it.
-    pub(crate) crash_reports: Option<Url>,
 }
 
 /// Starts `desk`'s runtime in `app`, with the threads that keep it up.
@@ -66,7 +58,7 @@ pub(crate) fn setup(app: &mut App, desk: Desk) -> Result<(), Box<dyn Error>> {
     let runtime = Runtime::new(desk.manifest, desk.modules, ports)
         .with_dev(desk.dev)
         .with_own_icon(desk.icon.is_some())
-        .with_unmanaged(desk.unmanaged)
+        .with_unmanaged(!desk.policies.is_managed())
         .with_strings(desk.strings, system_locale());
     let runtime = Arc::new(match desk.theme {
         Some(theme) => runtime.with_theme(theme),
@@ -75,9 +67,9 @@ pub(crate) fn setup(app: &mut App, desk: Desk) -> Result<(), Box<dyn Error>> {
     grant(app, &runtime.access(), &runtime.module_access())?;
     app.manage(Arc::clone(&runtime));
     let (origin, keyring) = (desk.audit.origin(), &desk.secrets);
-    let telemetry = desk.telemetry.as_ref();
+    let telemetry = desk.policies.telemetry();
     let metrics =
-        telemetry.and_then(|it| audit::metrics(&runtime, it, origin, &desk.network, keyring));
+        telemetry.and_then(|it| audit::metrics(&runtime, &it, origin, &desk.network, keyring));
     app.manage(metrics);
     let reports = webview_crash_reports(app.handle());
     if let Some(crashes) = desk.kept.crashes() {
@@ -85,7 +77,7 @@ pub(crate) fn setup(app: &mut App, desk: Desk) -> Result<(), Box<dyn Error>> {
             app.handle(),
             crashes,
             reports.clone(),
-            desk.crash_reports,
+            desk.policies.crash_report_url().cloned(),
             &desk.network,
             keyring,
         );
@@ -126,8 +118,8 @@ fn ports(app: &mut App, desk: &Desk) -> Result<Wired, Box<dyn Error>> {
         .map(|remote| HttpStateService::new(&desk.network, remote.url.clone(), tasks.clone()));
     let service = service.transpose()?;
     let (due, dues) = sync_channel(1);
-    let telemetry = desk.telemetry.as_ref();
-    let spans = telemetry.and_then(|it| audit::spans(it, &desk.network, &desk.secrets));
+    let telemetry = desk.policies.telemetry();
+    let spans = telemetry.and_then(|it| audit::spans(&it, &desk.network, &desk.secrets));
     let ports = Ports {
         host: Arc::new(TauriWindowHost::new(app.handle().clone())),
         ids: random.clone(),

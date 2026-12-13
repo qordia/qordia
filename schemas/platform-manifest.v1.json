@@ -185,8 +185,11 @@
           "$ref": "#/definitions/WindowOptions"
         },
         "session": {
-          "description": "Shares cookies, storage and sign-ins with the other apps that name the same session, such as the apps of one vendor. An app without one keeps its own, which no other app can read. At most 64 lowercase letters, digits and hyphens. Apps of one session also share `prefers-color-scheme`, so their `theme.inject` must agree.",
+          "description": "Shares cookies, storage and sign-ins with the other apps that name the same session, such as the apps of one vendor. An app without one keeps its own, which no other app can read. At most 64 lowercase letters, digits and hyphens. Apps of one session also share `prefers-color-scheme`, so their `theme.inject` must agree, and they can read what each other keeps, so their `protection` must.",
           "type": "string"
+        },
+        "protection": {
+          "$ref": "#/definitions/AppProtection"
         },
         "permissions": {
           "description": "Platform features the app may use. It gets nothing that is not listed here.",
@@ -202,6 +205,34 @@
           "$ref": "#/definitions/AppTheme"
         }
       }
+    },
+    "AppProtection": {
+      "title": "AppProtection",
+      "description": "What its user may take out of the app's windows. Machine policy may allow less, never more. Apps that share a `session` need the same.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "capture": {
+          "description": "Screenshots, recordings and shared screens of the app's windows. With `block`, the windows are black in them. Windows only: elsewhere the desk records that the window is not protected.",
+          "$ref": "#/definitions/Allowance"
+        },
+        "print": {
+          "description": "Printing the app's pages, or saving them as a PDF.",
+          "$ref": "#/definitions/Allowance"
+        },
+        "download": {
+          "description": "Saving files from the app's pages.",
+          "$ref": "#/definitions/Allowance"
+        }
+      }
+    },
+    "Allowance": {
+      "title": "Allowance",
+      "description": "Whether the user may do it.",
+      "$comment": "From the least strict to the strictest, as the strictest of the manifest and policy wins.",
+      "type": "string",
+      "enum": ["allow", "block"],
+      "default": "allow"
     },
     "AppTheme": {
       "title": "AppTheme",

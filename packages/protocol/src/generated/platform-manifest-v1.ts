@@ -55,6 +55,13 @@ export type LocalMode = 'cache' | 'memory';
  * via the `definition` "ModeChoice".
  */
 export type ModeChoice = 'system' | 'light' | 'dark';
+/**
+ * Whether the user may do it.
+ *
+ * This interface was referenced by `PlatformManifest`'s JSON-Schema
+ * via the `definition` "Allowance".
+ */
+export type Allowance = 'allow' | 'block';
 
 /**
  * A Qordia desk: its branding, theme, apps, workspaces, modules, sign-in and state service. The runtime reads it at start-up, so the same runtime binary runs any desk. Relative paths and URLs in it resolve against the manifest's own location.
@@ -197,9 +204,10 @@ export interface App {
   };
   window?: WindowOptions;
   /**
-   * Shares cookies, storage and sign-ins with the other apps that name the same session, such as the apps of one vendor. An app without one keeps its own, which no other app can read. At most 64 lowercase letters, digits and hyphens. Apps of one session also share `prefers-color-scheme`, so their `theme.inject` must agree.
+   * Shares cookies, storage and sign-ins with the other apps that name the same session, such as the apps of one vendor. An app without one keeps its own, which no other app can read. At most 64 lowercase letters, digits and hyphens. Apps of one session also share `prefers-color-scheme`, so their `theme.inject` must agree, and they can read what each other keeps, so their `protection` must.
    */
   session?: string;
+  protection?: AppProtection;
   /**
    * Platform features the app may use. It gets nothing that is not listed here.
    */
@@ -382,6 +390,26 @@ export interface WindowOptions {
    * Whether the user can resize the window. Defaults to true.
    */
   resizable?: boolean;
+}
+/**
+ * What its user may take out of the app's windows. Machine policy may allow less, never more. Apps that share a `session` need the same.
+ *
+ * This interface was referenced by `PlatformManifest`'s JSON-Schema
+ * via the `definition` "AppProtection".
+ */
+export interface AppProtection {
+  /**
+   * Screenshots, recordings and shared screens of the app's windows. With `block`, the windows are black in them. Windows only: elsewhere the desk records that the window is not protected.
+   */
+  capture?: Allowance;
+  /**
+   * Printing the app's pages, or saving them as a PDF.
+   */
+  print?: Allowance;
+  /**
+   * Saving files from the app's pages.
+   */
+  download?: Allowance;
 }
 /**
  * What the app may ask the sign-in broker for.

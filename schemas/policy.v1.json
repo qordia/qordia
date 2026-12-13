@@ -71,6 +71,24 @@
       "$ref": "platform-manifest.v1.json#/definitions/LocalMode",
       "examples": ["memory"]
     },
+    "DataProtectionCapture": {
+      "description": "Whether screenshots, recordings and shared screens may show the windows of desks' apps and modules. With block, the windows are black in them, whatever the desk's manifest says. Windows only: elsewhere the desk records in the audit log that a window is not protected. On macOS, forbid screenshots with your device management.",
+      "x-display-name": "Screenshots and recordings of desk windows",
+      "$ref": "platform-manifest.v1.json#/definitions/Allowance",
+      "examples": ["block"]
+    },
+    "DataProtectionPrint": {
+      "description": "Whether users may print what desks' apps and modules show, or save it as a PDF. With block, they may not, whatever the desk's manifest says.",
+      "x-display-name": "Printing from desk windows",
+      "$ref": "platform-manifest.v1.json#/definitions/Allowance",
+      "examples": ["block"]
+    },
+    "DataProtectionDownload": {
+      "description": "Whether users may save files from what desks' apps and modules show. With block, they may not, whatever the desk's manifest says.",
+      "x-display-name": "Downloads from desk windows",
+      "$ref": "platform-manifest.v1.json#/definitions/Allowance",
+      "examples": ["block"]
+    },
     "AllowedStateServices": {
       "description": "The URLs of the state services desks may keep layouts and state in. One ending in / allows its whole folder.",
       "x-display-name": "State services desks may use",

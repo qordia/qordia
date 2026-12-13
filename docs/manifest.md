@@ -85,12 +85,15 @@ are optional; apps that look for handlers see the `displayName`. An app handles 
 intents. Apps raise intents and send context types by exact name, so names must not be blank
 or have spaces at either end.
 
-Qordia adds five fields:
+Qordia adds six fields:
 - `window`: `width` and `height` in logical pixels (200 to 16384 wide, 150 to 16384 high;
   1024 by 768 by default), and `resizable` (default `true`).
 - `session`: shares cookies, storage and sign-ins with the other apps that name the same session.
   Without it, the app keeps its own, which no other app can read, even on the same address. See
   [apps are apart](data-protection.md#apps-are-apart).
+- `protection`: what its user may not take out of its windows: `capture`, `print` and `download`,
+  each `allow`, the default, or `block`. See
+  [what leaves a window](data-protection.md#what-leaves-a-window).
 - `permissions`: what the app may do beyond FDC3 and its own windows, from its own windows and
   its own origin only. It gets nothing else:
   - `apps.launch`: open windows of the desk's apps.

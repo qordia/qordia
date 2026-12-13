@@ -238,6 +238,7 @@ fn the_rest<'a>(app: &'a AppId, instance: &'a InstanceId, refused: Failure<'a>) 
         },
         Event::AppLaunched(app, instance),
         Event::AppClosed(app, instance),
+        Event::WindowUnprotected(Caller::App(app, instance)),
         Event::BridgeConnected(app),
         Event::BridgeRejected {
             app: None,

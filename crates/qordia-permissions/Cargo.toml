@@ -14,6 +14,7 @@ qordia-core = { workspace = true }
 qordia-manifest = { workspace = true }
 qordia-modules = { workspace = true }
 qordia-types = { workspace = true }
+qordia-windows = { workspace = true }
 thiserror = { workspace = true }
 url = { workspace = true }
 

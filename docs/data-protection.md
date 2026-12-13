@@ -38,6 +38,44 @@ separation, and the apps of a desk there share their storage.
 In this repository, `pnpm test:isolation` checks this on the real runtime, on Windows, with four apps
 on one address.
 
+## What leaves a window
+
+An app's `protection` in the [manifest](manifest.md#apps) says what its user may not take out of its
+windows:
+
+```json
+{ "appId": "acme-orders", "protection": { "capture": "block", "print": "block", "download": "block" } }
+```
+
+IT can block the same for every app and module of every desk by [policy](policy.md#settings), and what
+either blocks is blocked.
+
+| | With `block`, on Windows |
+|---|---|
+| `capture` | Screenshots, recordings and shared screens show the window black. |
+| `print` | Pages cannot print. Ctrl+P, the browser's menu and the print button of its PDF viewer are gone. |
+| `download` | Downloads are cancelled. Pages cannot save to a file of the user's, and users cannot drag text, links or images out. Ctrl+S, the browser's menu and the save buttons of its PDF viewer are gone. |
+
+If Windows does not protect a window, it does not open, and the log says why. It needs version 2004 of
+Windows 10 or later, and version 102 of WebView2.
+
+On macOS and Linux, a window with `capture` `block` opens unprotected. The log says so, and the
+[audit log](telemetry.md) has a `window.unprotected` record. On macOS, forbid screenshots with your
+device management instead: `allowScreenShot` in Apple's restrictions payload. There the desk cancels
+downloads, and stops what pages do themselves and the browser's menu, but this has not been tried on a
+real computer yet.
+
+Block `print` together with `download`, as a printer can make a file too, such as a PDF.
+
+With `print` or `download` blocked, Windows takes away all the browser's own keys, so Ctrl+F and F5 go
+too. A page's own menus and keys still work.
+
+This stops a user, not a camera pointed at the screen, nor an app that means harm: it can send what it
+shows to its own server. Apps that share a `session` can read what each other's pages store, so they
+must have the same `protection`.
+
+In this repository, `pnpm test:protection` checks this on the real runtime, on Windows.
+
 ## The desk's file is encrypted
 
 A desk keeps its user's layouts and state, what its apps save through Qordia, and its copy of the

@@ -8,10 +8,12 @@ use std::sync::mpsc;
 use std::thread::{self, ThreadId};
 
 use webview2_com::Microsoft::Web::WebView2::Win32::{
+    COREWEBVIEW2_PDF_TOOLBAR_ITEMS_NONE, COREWEBVIEW2_PDF_TOOLBAR_ITEMS_PRINT,
+    COREWEBVIEW2_PDF_TOOLBAR_ITEMS_SAVE, COREWEBVIEW2_PDF_TOOLBAR_ITEMS_SAVE_AS,
     COREWEBVIEW2_PREFERRED_COLOR_SCHEME_AUTO, COREWEBVIEW2_SCROLLBAR_STYLE_DEFAULT,
     CreateCoreWebView2EnvironmentWithOptions, ICoreWebView2_13, ICoreWebView2Controller,
     ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler, ICoreWebView2Environment,
-    ICoreWebView2Environment10, ICoreWebView2EnvironmentOptions,
+    ICoreWebView2Environment10, ICoreWebView2EnvironmentOptions, ICoreWebView2Settings7,
 };
 use webview2_com::{CoreWebView2EnvironmentOptions, CreateCoreWebView2EnvironmentCompletedHandler};
 use windows_core::{HRESULT, HSTRING, Interface, PCWSTR};
@@ -124,6 +126,41 @@ pub fn follow_system_scheme(webview: &ICoreWebView2Controller) -> Result<(), Sys
             })
     };
     set.map_err(failed("ICoreWebView2Profile::SetPreferredColorScheme"))
+}
+
+/// Takes away the menu WebView2 shows on a right click, and the buttons of its PDF viewer that
+/// print, with `print`, and that save, with `save`. It counts from the next page of `webview` on, and
+/// for the buttons in every webview of its profile.
+///
+/// # Errors
+///
+/// [`SysError`] when WebView2 refuses, as one older than 102, which cannot hide the buttons.
+#[allow(unsafe_code)]
+pub fn hide_browser_controls(
+    webview: &ICoreWebView2Controller,
+    print: bool,
+    save: bool,
+) -> Result<(), SysError> {
+    let mut hidden = COREWEBVIEW2_PDF_TOOLBAR_ITEMS_NONE;
+    if print {
+        hidden |= COREWEBVIEW2_PDF_TOOLBAR_ITEMS_PRINT;
+    }
+    if save {
+        hidden |= COREWEBVIEW2_PDF_TOOLBAR_ITEMS_SAVE | COREWEBVIEW2_PDF_TOOLBAR_ITEMS_SAVE_AS;
+    }
+    // SAFETY: each call is on a reference that lives until it returns, and WebView2 refuses those
+    // on a thread other than the one that made the webview.
+    let set = unsafe {
+        webview
+            .CoreWebView2()
+            .and_then(|webview| webview.Settings())
+            .and_then(|settings| {
+                settings.SetAreDefaultContextMenusEnabled(false)?;
+                let settings = settings.cast::<ICoreWebView2Settings7>()?;
+                settings.SetHiddenPdfToolbarItems(hidden)
+            })
+    };
+    set.map_err(failed("ICoreWebView2Settings7::SetHiddenPdfToolbarItems"))
 }
 
 /// What to report when `call` fails.
