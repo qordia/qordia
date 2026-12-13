@@ -21,6 +21,11 @@ export function lightColors(
   writeFileSync(path, JSON.stringify(tokens));
 }
 
+/** An npm that says it packs `files` of a package, as `npm pack --dry-run --json` does. */
+export function packs(files: string[]): () => string {
+  return () => JSON.stringify([{ files: files.map((path) => ({ path })) }]);
+}
+
 /** A light muted text colour too pale to read on the default theme's background. */
 export const PALE_TEXT = { $value: { colorSpace: 'srgb', components: [0.8, 0.8, 0.8] } };
 

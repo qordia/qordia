@@ -185,7 +185,24 @@ pub fn default_texts() -> String {
 #[derive(Serialize)]
 struct Resolved {
     tokens: BTreeMap<String, String>,
+    variables: BTreeMap<String, String>,
     declarations: String,
+}
+
+/// The theme in the folder `folder` over the default theme, as [`Theme::resolve`] gives it, reading
+/// the folder as the runtime reads a theme's.
+///
+/// # Errors
+///
+/// The problems, as JSON, when `mode` names no mode or the theme does not load or resolve.
+#[wasm_bindgen(js_name = resolveFolder)]
+pub fn resolve_folder(
+    folder: &Folder,
+    mode: &str,
+    dark: bool,
+    reduced_motion: bool,
+) -> Result<String, String> {
+    resolve_in(folder, mode, dark, reduced_motion)
 }
 
 #[wasm_bindgen]
@@ -211,48 +228,56 @@ impl Theme {
     }
 
     /// The theme over the default theme in the mode named `mode`, as JSON
-    /// `{ "tokens", "declarations" }`: each token's CSS value by its path, and each as a custom
-    /// property a line. `dark` says whether the system is dark, which high contrast follows when
-    /// the theme has no tokens for it, and `reduced_motion` makes every time 0.
+    /// `{ "tokens", "variables", "declarations" }`: each token's CSS value by its path, then by
+    /// its custom property, and each as a custom property a line. `dark` says whether the system
+    /// is dark, which high contrast follows when the theme has no tokens for it, and
+    /// `reduced_motion` makes every time 0.
     ///
     /// # Errors
     ///
     /// The problems, as JSON, when `mode` names no mode or the theme does not load or resolve.
     pub fn resolve(&self, mode: &str, dark: bool, reduced_motion: bool) -> Result<String, String> {
-        let Some(mode) = Mode::parse(mode) else {
-            let fix = format!("give one of {}", Mode::ALL.map(Mode::name).join(", "));
-            let issue = Issue::new("mode", format!("`{mode}` is not a mode"), fix);
-            return Err(problems(&[issue]));
-        };
-        let look = SystemLook {
-            dark,
-            reduced_motion,
-            ..SystemLook::default()
-        };
-        let resolved = self
-            .resolved(mode, &look)
-            .map_err(|error| problems(error.issues()))?;
-        Ok(json(&Resolved {
-            tokens: resolved.tokens(),
-            declarations: resolved.declarations(),
-        }))
+        resolve_in(&self.files, mode, dark, reduced_motion)
     }
 }
 
-impl Theme {
-    fn resolved(
-        &self,
-        mode: Mode,
-        look: &SystemLook,
-    ) -> Result<qordia_theme::Resolved, ThemeError> {
-        let package = load(&self.files)?;
-        let default = default_theme()?;
-        let layers = Layers {
-            package: Some(&package),
-            ..Layers::new(&default)
-        };
-        resolve(&layers, mode, look)
-    }
+/// The theme `files` hold over the default theme, as [`Theme::resolve`] gives it.
+fn resolve_in(
+    files: &dyn ThemeSource,
+    mode: &str,
+    dark: bool,
+    reduced_motion: bool,
+) -> Result<String, String> {
+    let Some(mode) = Mode::parse(mode) else {
+        let fix = format!("give one of {}", Mode::ALL.map(Mode::name).join(", "));
+        let issue = Issue::new("mode", format!("`{mode}` is not a mode"), fix);
+        return Err(problems(&[issue]));
+    };
+    let look = SystemLook {
+        dark,
+        reduced_motion,
+        ..SystemLook::default()
+    };
+    let resolved = resolved(files, mode, &look).map_err(|error| problems(error.issues()))?;
+    Ok(json(&Resolved {
+        tokens: resolved.tokens(),
+        variables: resolved.variables(),
+        declarations: resolved.declarations(),
+    }))
+}
+
+fn resolved(
+    files: &dyn ThemeSource,
+    mode: Mode,
+    look: &SystemLook,
+) -> Result<qordia_theme::Resolved, ThemeError> {
+    let package = load(files)?;
+    let default = default_theme()?;
+    let layers = Layers {
+        package: Some(&package),
+        ..Layers::new(&default)
+    };
+    resolve(&layers, mode, look)
 }
 
 /// What loading the theme `files` hold finds, or when it loads, what checking it and its strings

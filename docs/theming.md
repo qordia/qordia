@@ -42,6 +42,30 @@ a theme package checks as its published package. It prints each problem with its
 
 A file that is not data stops the check there, as it stops the runtime loading the theme.
 
+### Previewing a theme
+
+```sh
+npx @qordia/cli theme preview ./acme-theme
+```
+
+`qordia theme preview [<folder>] [--port <port>] [--no-open]` checks the theme as `theme validate`
+does, then serves a gallery of it at `http://127.0.0.1:<port>/` and opens it in the browser. The
+port is a free one unless `--port` names one, and with `--no-open` the command only prints the
+address. A theme with errors, which a desk would not load, is not served, and the command exits
+with 1; a theme with only warnings is served after them. The gallery serves until Ctrl+C stops it,
+and only to this computer: its own few pages, asked for by its own address.
+
+The gallery shows each of Qordia's own modules in light, dark and high contrast: the dock along an
+edge and along the top, the launcher, notifications and their history, the intent resolver asking
+which app to use, the settings with another module's settings and one locked by machine policy,
+and the inspector. Each runs its own code on a test desk in the browser (`@qordia/testing`, the
+runtime compiled to WebAssembly), in the theme's tokens for that mode. High contrast takes the
+system colours the browser gives, and a theme whose accent comes from the system shows its own.
+
+It does not show what a desk loads from the theme's files: its fonts, logo, icons, sounds, splash
+and window backdrop. Nor does it show the runtime's own windows (splash, sign-in, about), their
+title bars or the tray icon. A desk run with the theme shows them all.
+
 ### Adding a theme from npm
 
 ```sh

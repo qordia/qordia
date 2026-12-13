@@ -232,6 +232,30 @@ importers:
         specifier: workspace:*
         version: link:../theme
     devDependencies:
+      '@qordia/dock':
+        specifier: workspace:*
+        version: link:../../modules/dock
+      '@qordia/inspector':
+        specifier: workspace:*
+        version: link:../../modules/inspector
+      '@qordia/intent-resolver':
+        specifier: workspace:*
+        version: link:../../modules/intent-resolver
+      '@qordia/launcher':
+        specifier: workspace:*
+        version: link:../../modules/launcher
+      '@qordia/module':
+        specifier: workspace:*
+        version: link:../module
+      '@qordia/notification-center':
+        specifier: workspace:*
+        version: link:../../modules/notification-center
+      '@qordia/settings':
+        specifier: workspace:*
+        version: link:../../modules/settings
+      '@qordia/testing':
+        specifier: workspace:*
+        version: link:../testing
       jose:
         specifier: 6.2.19
         version: 6.2.19

@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { checkTheme, newTheme, themeId } from './theme';
-import { DEFAULT_THEME, copyTheme, lightColors, paleText } from './theme.fixture';
+import { DEFAULT_THEME, copyTheme, lightColors, packs, paleText } from './theme.fixture';
 
 const scratch = mkdtempSync(join(tmpdir(), 'qordia-theme-'));
 afterAll(() => {
@@ -68,8 +68,6 @@ describe('qordia theme validate', () => {
       writeFileSync(join(at, '.gitignore'), 'node_modules');
     });
     await expect(checkTheme(folder)).resolves.toMatchObject({ passed: true });
-    const packs = (files: string[]) => () =>
-      JSON.stringify([{ files: files.map((path) => ({ path })) }]);
     const { text } = await checkTheme(folder, packs(['package.json', 'tokens/base.tokens.json']));
     expect(text).toMatch(/^Error: qordia-theme\.json: /);
   });

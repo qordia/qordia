@@ -24,8 +24,7 @@ export async function checkTheme(
   folder: string,
   run: Npm = npm,
 ): Promise<{ text: string; passed: boolean }> {
-  const files = existsSync(join(folder, 'package.json')) ? packedFiles(folder, run) : undefined;
-  const report = await validateFolder(folder, files);
+  const { report } = await readTheme(folder, run);
   const { errors, warnings } = report;
   const lines = issueLines(report);
   const passed = lines.length === 0;
@@ -33,6 +32,18 @@ export async function checkTheme(
   const sum = `${count(errors.length, 'error')} and ${count(warnings.length, 'warning')}`;
   lines.push(passed ? 'The theme passes.' : `The theme does not pass: ${sum}.`);
   return { text: lines.join('\n'), passed };
+}
+
+/**
+ * What the runtime finds in the theme in `folder`, and the files read: those `run` says npm packs
+ * when the folder has a `package.json`, as npm would install it, or else every file in it.
+ */
+export async function readTheme(
+  folder: string,
+  run: Npm,
+): Promise<{ files: string[] | undefined; report: ThemeReport }> {
+  const files = existsSync(join(folder, 'package.json')) ? packedFiles(folder, run) : undefined;
+  return { files, report: await validateFolder(folder, files) };
 }
 
 /** Each problem `report` finds, with its fix. */

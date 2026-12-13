@@ -125,6 +125,7 @@ fn strings_the_runtime_would_refuse_the_theme_for_are_errors() {
 fn a_mode_gives_each_token_and_its_declaration() {
     let dark = parse(&default().resolve("dark", false, false).unwrap());
     assert_eq!(dark["tokens"]["color.surface"], "#1b1d21");
+    assert_eq!(dark["variables"]["--q-color-surface"], "#1b1d21");
     let declarations = dark["declarations"].as_str().unwrap();
     assert!(declarations.contains("--q-color-surface: #1b1d21;\n"));
 

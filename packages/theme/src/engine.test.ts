@@ -16,6 +16,7 @@ import {
   ThemeError,
   checkPackageJson,
   defaultThemeFiles,
+  resolveFolder,
   resolveTheme,
   validateFolder,
   validateTarball,
@@ -69,6 +70,7 @@ describe('@qordia/theme/engine', () => {
     const dark = await resolveTheme(DEFAULT_FILES, { mode: 'dark' });
     expect(dark.tokens['color.surface']).toBe('#1b1d21');
     expect(dark.declarations).toContain('--q-color-surface: #1b1d21;\n');
+    expect(dark.variables['--q-color-surface']).toBe('#1b1d21');
     const still = await resolveTheme(DEFAULT_FILES, { mode: 'light', reducedMotion: true });
     expect(still.tokens['motion.duration.fast']).toBe('0ms');
   });
@@ -80,22 +82,22 @@ describe('@qordia/theme/engine', () => {
   });
 });
 
+const scratch = mkdtempSync(join(tmpdir(), 'qordia-folder-'));
+afterAll(() => {
+  rmSync(scratch, { recursive: true, force: true });
+});
+let folders = 0;
+
+/** A new folder holding the default theme, changed by `change`. */
+function folder(change: (at: string) => void = () => undefined): string {
+  folders += 1;
+  const at = join(scratch, String(folders));
+  cpSync(DEFAULT, at, { recursive: true });
+  change(at);
+  return at;
+}
+
 describe('a theme folder, as the engine reads it', () => {
-  const scratch = mkdtempSync(join(tmpdir(), 'qordia-folder-'));
-  afterAll(() => {
-    rmSync(scratch, { recursive: true, force: true });
-  });
-  let folders = 0;
-
-  /** A new folder holding the default theme, changed by `change`. */
-  function folder(change: (at: string) => void = () => undefined): string {
-    folders += 1;
-    const at = join(scratch, String(folders));
-    cpSync(DEFAULT, at, { recursive: true });
-    change(at);
-    return at;
-  }
-
   const paths = (issues: readonly { path: string }[]) => issues.map((issue) => issue.path);
 
   it('is checked as the runtime checks a folder', async () => {
@@ -135,5 +137,22 @@ describe('a theme folder, as the engine reads it', () => {
 
   it('rejects a folder that is not there', async () => {
     await expect(validateFolder(join(scratch, 'nothing'))).rejects.toThrow('ENOENT');
+  });
+});
+
+describe('a theme folder, resolved', () => {
+  it('resolves as the folder holds it, or rejects with every problem', async () => {
+    const at = folder((theme) => {
+      const path = join(theme, 'tokens', 'dark.tokens.json');
+      const tokens = JSON.parse(readFileSync(path, 'utf8')) as { color: Record<string, unknown> };
+      tokens.color['surface'] = { $value: { colorSpace: 'srgb', components: [0.29, 0.08, 0.55] } };
+      writeFileSync(path, JSON.stringify(tokens));
+    });
+    const dark = await resolveFolder(at, { mode: 'dark', dark: true });
+    expect(dark.variables['--q-color-surface']).toBe('#4a148c');
+    const broken = folder((theme) => {
+      writeFileSync(join(theme, 'qordia-theme.json'), '{');
+    });
+    await expect(resolveFolder(broken, { mode: 'light' })).rejects.toBeInstanceOf(ThemeError);
   });
 });

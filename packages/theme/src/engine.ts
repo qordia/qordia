@@ -52,6 +52,8 @@ export interface ResolveOptions {
 export interface ResolvedTheme {
   /** Each token's CSS value by its path. */
   readonly tokens: ThemeTokens;
+  /** Each token's CSS value by its custom property, such as `--q-color-text`. */
+  readonly variables: Readonly<Record<string, string>>;
   /** Each token as a CSS custom property, a declaration a line. */
   readonly declarations: string;
 }
@@ -114,16 +116,34 @@ export async function resolveTheme(
   options: ResolveOptions,
 ): Promise<ResolvedTheme> {
   const { mode, dark = false, reducedMotion = false } = options;
-  return withTheme(files, (theme) => {
-    try {
-      return JSON.parse(theme.resolve(mode, dark, reducedMotion)) as ResolvedTheme;
-    } catch (thrown) {
-      if (typeof thrown !== 'string') {
-        throw thrown;
-      }
-      throw new ThemeError(JSON.parse(thrown) as ThemeIssue[]);
+  return withTheme(files, (theme) => resolved(() => theme.resolve(mode, dark, reducedMotion)));
+}
+
+/**
+ * Resolves the theme in the folder at `path` as {@link resolveTheme} does, reading the folder as
+ * {@link validateFolder} does, with only `files` of it if given.
+ */
+export async function resolveFolder(
+  path: string,
+  options: ResolveOptions,
+  files?: readonly string[],
+): Promise<ResolvedTheme> {
+  const { mode, dark = false, reducedMotion = false } = options;
+  const folder = nodeFolder(path, files);
+  await engine();
+  return resolved(() => wasm.resolveFolder(folder, mode, dark, reducedMotion));
+}
+
+/** What `resolve` gives, or the {@link ThemeError} of the problems it throws. */
+function resolved(resolve: () => string): ResolvedTheme {
+  try {
+    return JSON.parse(resolve()) as ResolvedTheme;
+  } catch (thrown) {
+    if (typeof thrown !== 'string') {
+      throw thrown;
     }
-  });
+    throw new ThemeError(JSON.parse(thrown) as ThemeIssue[]);
+  }
 }
 
 /** The files of Qordia's default theme, built into the runtime, which a theme may start from. */
