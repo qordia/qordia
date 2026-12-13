@@ -711,6 +711,9 @@ pub enum Permission {
     ///Save, restore, list and delete the user's workspaces, which hold what other apps keep.
     #[serde(rename = "workspaces.manage")]
     WorkspacesManage,
+    ///Give the team a copy of one of the user's own workspaces, for everyone or for one role, and take one back. The user also needs one of the roles in `auth.roles.admins`.
+    #[serde(rename = "workspaces.publish")]
+    WorkspacesPublish,
     ///Sign the user out of the desk.
     #[serde(rename = "auth.signOut")]
     AuthSignOut,
@@ -746,6 +749,7 @@ impl ::std::fmt::Display for Permission {
             Self::WindowsManage => f.write_str("windows.manage"),
             Self::StateShared => f.write_str("state.shared"),
             Self::WorkspacesManage => f.write_str("workspaces.manage"),
+            Self::WorkspacesPublish => f.write_str("workspaces.publish"),
             Self::AuthSignOut => f.write_str("auth.signOut"),
             Self::AuthSignIn => f.write_str("auth.signIn"),
             Self::ChannelsManage => f.write_str("channels.manage"),
@@ -766,6 +770,7 @@ impl ::std::str::FromStr for Permission {
             "windows.manage" => Ok(Self::WindowsManage),
             "state.shared" => Ok(Self::StateShared),
             "workspaces.manage" => Ok(Self::WorkspacesManage),
+            "workspaces.publish" => Ok(Self::WorkspacesPublish),
             "auth.signOut" => Ok(Self::AuthSignOut),
             "auth.signIn" => Ok(Self::AuthSignIn),
             "channels.manage" => Ok(Self::ChannelsManage),

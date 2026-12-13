@@ -1,128 +1,28 @@
 //! Keeping the user's documents the same on this computer and in the state service.
 
 use core::time::Duration;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+use std::sync::atomic::Ordering;
+use std::sync::mpsc::sync_channel;
 use std::thread;
 
-use qordia_auth::{AccessToken, IdpError, Report};
+use qordia_auth::{IdpError, Report};
 use qordia_core::{InstanceId, lock};
+use qordia_manifest::Manifest;
 use qordia_permissions::Command;
-use qordia_runtime::{RuntimeError, StateService};
-use qordia_types::state_v1::{Capabilities, StateDocument};
-use qordia_workspace::fakes::{MemoryStore, document, documents};
+use qordia_runtime::RuntimeError;
+use qordia_workspace::fakes::{document, documents};
 use qordia_workspace::{
-    Etag, Expected, Key, Kind, Owner, Page, Place, PlatformId, StateStore, StoreError, Stored,
-    SyncedKind, UserKey,
+    Expected, Key, Kind, Owner, Place, PlatformId, StateStore, StoreError, SyncedKind, UserKey,
 };
 use serde_json::{Value, json};
 
 use crate::choosing::registry_of;
-use crate::layouts::{apps, open, save};
+use crate::layouts::{apps, open, saved};
+use crate::service::Service;
 use crate::support::{Desk, ISSUER, app, desk_with, manifest_with_sign_in, respond, sign_in};
 
 const THEME: &str = "shared/theme";
-
-/// A state service in memory, which checks that a token only reaches the documents of its user.
-#[derive(Clone, Default)]
-pub(crate) struct Service(Arc<Inner>);
-
-#[derive(Default)]
-struct Inner {
-    documents: MemoryStore,
-    down: AtomicBool,
-    /// Whether it refuses everyone the team's documents.
-    private: AtomicBool,
-    watching: Mutex<Option<SyncSender<()>>>,
-    /// What the next sync waits for once it has its token.
-    gate: Mutex<Option<Receiver<()>>>,
-}
-
-/// The service for the user with this token.
-struct Store(Arc<Inner>, AccessToken);
-
-impl StateService for Service {
-    fn open(&self, token: AccessToken) -> Result<(Box<dyn StateStore>, Capabilities), StoreError> {
-        let gate = lock(&self.0.gate).take();
-        if let Some(gate) = gate {
-            gate.recv().unwrap();
-        }
-        if self.0.down.load(Ordering::SeqCst) {
-            return Err(StoreError::Unavailable("down".to_owned()));
-        }
-        let about = Capabilities {
-            id: "fake".to_owned(),
-            live: true,
-            team_roles: None,
-        };
-        Ok((Box::new(Store(self.0.clone(), token)), about))
-    }
-
-    fn watch(&self, _desk: &PlatformId, _token: &AccessToken, changed: SyncSender<()>) {
-        *lock(&self.0.watching) = Some(changed);
-    }
-
-    fn stop(&self) {
-        *lock(&self.0.watching) = None;
-    }
-}
-
-impl Store {
-    /// The documents, if the token's user may have those in `place`.
-    fn at(&self, place: &Place) -> &MemoryStore {
-        let (user, _) = self.1.expose().split_once('\'').unwrap();
-        let user = UserKey::of(ISSUER, user);
-        let theirs = [Owner::User(user.clone()), Owner::TeamOf(user)];
-        assert!(theirs.contains(&place.owner), "{place}");
-        assert!(
-            place.synced().is_some(),
-            "{place} never leaves the computer"
-        );
-        &self.0.documents
-    }
-}
-
-impl StateStore for Store {
-    fn read(&self, place: &Place, key: &Key) -> Result<Option<Stored>, StoreError> {
-        self.at(place).read(place, key)
-    }
-
-    fn write(
-        &self,
-        place: &Place,
-        key: &Key,
-        document: &StateDocument,
-        expected: &Expected,
-    ) -> Result<Etag, StoreError> {
-        if let Some(changed) = &*lock(&self.0.watching) {
-            let _waits_already = changed.try_send(());
-        }
-        self.at(place).write(place, key, document, expected)
-    }
-
-    fn remove(&self, place: &Place, key: &Key, expected: &Etag) -> Result<(), StoreError> {
-        self.at(place).remove(place, key, expected)
-    }
-
-    fn list(&self, place: &Place, after: Option<&Key>) -> Result<Page, StoreError> {
-        if matches!(place.owner, Owner::TeamOf(_)) && self.0.private.load(Ordering::SeqCst) {
-            return Err(StoreError::Denied("not yours".to_owned()));
-        }
-        self.at(place).list(place, after)
-    }
-}
-
-impl Service {
-    /// The values of the state that the service has of alice, by key.
-    fn state(&self) -> Vec<(String, Value)> {
-        let place = synced(Owner::User(UserKey::of(ISSUER, "alice")));
-        let found = documents(&self.0.documents, &place).unwrap().into_iter();
-        found
-            .map(|(key, document)| (key.to_string(), document.value))
-            .collect()
-    }
-}
 
 /// The state of `owner` that syncs.
 fn synced(owner: Owner) -> Place {
@@ -133,6 +33,15 @@ fn synced(owner: Owner) -> Place {
     }
 }
 
+/// The values of the state that the service has of alice, by key.
+fn state(service: &Service) -> Vec<(String, Value)> {
+    let place = synced(Owner::User(UserKey::of(ISSUER, "alice")));
+    let found = documents(&service.0.documents, &place).unwrap().into_iter();
+    found
+        .map(|(key, document)| (key.to_string(), document.value))
+        .collect()
+}
+
 /// The desk on a computer that is new to alice, who has just signed in.
 fn computer(service: &Service) -> Desk {
     computer_with(service, &[])
@@ -140,10 +49,21 @@ fn computer(service: &Service) -> Desk {
 
 /// The desk on a computer that is new to alice, with a module for each manifest in `modules`.
 pub(crate) fn computer_with(service: &Service, modules: &[Value]) -> Desk {
+    computer_of(service, manifest_with_sign_in(), modules, "alice")
+}
+
+/// The desk of `manifest` on a computer that is new to `user`, with a module for each manifest in
+/// `modules`.
+pub(crate) fn computer_of(
+    service: &Service,
+    manifest: Manifest,
+    modules: &[Value],
+    user: &'static str,
+) -> Desk {
     let service = Arc::new(service.clone());
-    let manifest = manifest_with_sign_in();
     let modules = registry_of(&manifest, modules);
     let desk = desk_with(manifest, modules, Arc::default(), Some(service));
+    desk.user.set(user);
     desk.runtime.start();
     sign_in(&desk);
     desk
@@ -197,9 +117,7 @@ fn a_layout_follows_the_user_to_a_new_computer() {
     sync(&home).unwrap();
     assert_eq!(apps(&home.serve()), ["blotter", "chart"]);
     let dock = open(&home, "dock");
-    let saved = save(&home, &dock, "Morning");
-    home.wait(Duration::from_millis(500));
-    saved.ok();
+    saved(&home, &dock, "Morning");
     let name = json!({ "name": "Morning" });
     home.call(&dock, Command::SetDefaultWorkspace, &name).ok();
     sync(&home).unwrap();
@@ -223,7 +141,7 @@ fn a_new_computer_does_not_wait_long_for_the_service() {
     slow.wait(Duration::from_secs(5));
     assert_eq!(apps(&slow.serve()), ["blotter", "chart"]);
 
-    service.0.down.store(true, Ordering::SeqCst);
+    service.set_down(true);
     let offline = computer(&service);
     assert!(matches!(sync(&offline), Err(StoreError::Unavailable(_))));
     assert_eq!(apps(&offline.serve()), ["blotter", "chart"]);
@@ -248,21 +166,21 @@ fn a_place_the_service_refuses_does_not_stop_the_others() {
     service.0.private.store(true, Ordering::SeqCst);
     set(&desk, &chart, "dark", false);
     assert!(matches!(sync(&desk), Err(StoreError::Denied(_))));
-    assert_eq!(service.state(), [(THEME.to_owned(), json!("dark"))]);
+    assert_eq!(state(&service), [(THEME.to_owned(), json!("dark"))]);
 }
 
 #[test]
 fn edits_made_offline_sync_later() {
     let service = Service::default();
     let (desk, chart) = opened(&service);
-    service.0.down.store(true, Ordering::SeqCst);
+    service.set_down(true);
     set(&desk, &chart, "dark", false);
     sync(&desk).unwrap_err();
-    assert_eq!(service.state(), []);
-    service.0.down.store(false, Ordering::SeqCst);
+    assert_eq!(state(&service), []);
+    service.set_down(false);
     assert!(sync(&desk).unwrap(), "the service tells of the change");
     assert!(!sync(&desk).unwrap(), "and then there is no other");
-    assert_eq!(service.state(), [(THEME.to_owned(), json!("dark"))]);
+    assert_eq!(state(&service), [(THEME.to_owned(), json!("dark"))]);
 }
 
 #[test]
@@ -281,7 +199,7 @@ fn apps_hear_of_state_from_another_computer() {
     assert!(audience.contains(&here));
     assert_eq!(theme(&office, &here), "dark");
 
-    let of_team = synced(Owner::TeamOf(UserKey::of(ISSUER, "alice")));
+    let of_team = synced(Owner::Team);
     let limits = Key::shared("limits").unwrap();
     let documents = &service.0.documents;
     documents
@@ -303,14 +221,14 @@ fn sensitive_state_stays_when_another_computer_shares_its_key() {
     let ((home, there), (office, here)) = (opened(&service), opened(&service));
     set(&home, &there, "secret", true);
     sync(&home).unwrap();
-    assert_eq!(service.state(), []);
+    assert_eq!(state(&service), []);
     set(&office, &here, "dark", false);
     sync(&office).unwrap();
     sync(&home).unwrap();
     assert_eq!(theme(&home, &there), "secret");
     set(&home, &there, "new secret", false);
     sync(&home).unwrap();
-    assert_eq!(service.state(), [(THEME.to_owned(), json!("dark"))]);
+    assert_eq!(state(&service), [(THEME.to_owned(), json!("dark"))]);
 }
 
 #[test]
@@ -335,7 +253,7 @@ fn a_sync_under_way_stays_with_its_user() {
         go_on.send(()).unwrap();
         syncing.join().unwrap().unwrap();
     });
-    assert_eq!(service.state(), [(THEME.to_owned(), json!("dark"))]);
+    assert_eq!(state(&service), [(THEME.to_owned(), json!("dark"))]);
     assert_eq!(
         apps(&desk.serve()),
         [""; 0],

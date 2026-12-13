@@ -32,6 +32,7 @@ export type Permission =
   | 'windows.manage'
   | 'state.shared'
   | 'workspaces.manage'
+  | 'workspaces.publish'
   | 'auth.signOut'
   | 'auth.signIn'
   | 'channels.manage'

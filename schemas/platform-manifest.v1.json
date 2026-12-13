@@ -505,6 +505,10 @@
           "const": "workspaces.manage"
         },
         {
+          "description": "Give the team a copy of one of the user's own workspaces, for everyone or for one role, and take one back. The user also needs one of the roles in `auth.roles.admins`.",
+          "const": "workspaces.publish"
+        },
+        {
           "description": "Sign the user out of the desk.",
           "const": "auth.signOut"
         },

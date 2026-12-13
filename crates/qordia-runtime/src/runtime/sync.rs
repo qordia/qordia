@@ -7,6 +7,7 @@ use std::thread;
 use qordia_auth::{AccessToken, state_scopes};
 use qordia_core::backoff;
 use qordia_manifest::RemoteState;
+use qordia_types::state_v1::Capabilities;
 use qordia_workspace::{
     Place, SettingKey, SettingOf, StateKey, StateStore, StoreError, UserKey, sync,
 };
@@ -24,6 +25,13 @@ const RETRY: Duration = Duration::from_secs(4);
 const RETRIES: usize = 4;
 /// How long an access token may take.
 const TOKEN_TIMEOUT: Duration = Duration::from_secs(30);
+
+/// The state service, opened for a user.
+pub(super) struct Opened {
+    pub(super) store: Box<dyn StateStore>,
+    pub(super) about: Capabilities,
+    pub(super) user: UserKey,
+}
 
 impl Runtime {
     /// Syncs with the desk's state service for as long as the desk runs, if it has one, and whenever
@@ -58,11 +66,21 @@ impl Runtime {
         let (Some(sync), Some(remote)) = (&self.ports.sync, &self.manifest.state().remote) else {
             return Ok(());
         };
-        let Ok(user) = self.user() else {
-            sync.service.stop();
-            return Ok(());
+        let user = match self.user() {
+            Ok(user) => user,
+            Err(error) => {
+                self.refuse_changes(&error);
+                sync.service.stop();
+                return Ok(());
+            }
         };
-        let done = self.sync_all(sync, remote);
+        let opened = self.open_service(sync, remote);
+        let opened = opened.inspect_err(|error| self.refuse_changes(error));
+        // The team's changes first, so the desk has them too.
+        let done = opened.and_then(|opened| {
+            self.make_changes(&opened)?;
+            self.sync_all(&opened)
+        });
         self.synced(&user);
         done
     }
@@ -74,16 +92,20 @@ impl Runtime {
         }
     }
 
-    fn sync_all(&self, sync: &StateSync, remote: &RemoteState) -> Result<(), StoreError> {
-        let desk = &self.manifest.platform().id;
+    fn open_service(&self, sync: &StateSync, remote: &RemoteState) -> Result<Opened, StoreError> {
         let (token, user) = self.service_token(remote)?;
-        let (there, about) = sync.service.open(token.clone())?;
+        let (store, about) = sync.service.open(token.clone())?;
         if remote.live && about.live {
+            let desk = &self.manifest.platform().id;
             sync.service.watch(desk, &token, sync.due.clone());
         }
+        Ok(Opened { store, about, user })
+    }
+
+    fn sync_all(&self, opened: &Opened) -> Result<(), StoreError> {
         let mut done = Ok(());
-        for place in Place::all_synced(desk, &user) {
-            match self.sync_place(&place, &*there, &about.id) {
+        for place in Place::all_synced(&self.manifest.platform().id, &opened.user) {
+            match self.sync_place(&place, &*opened.store, &opened.about.id) {
                 Err(error) if error.is_down() => return Err(error),
                 Err(error) => done = Err(error),
                 Ok(()) => {}

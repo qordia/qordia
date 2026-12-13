@@ -294,7 +294,7 @@ pub struct AuditTeam {
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub url: ::std::option::Option<::std::string::String>,
 }
-///What happened. `bridge.*` come with the local bridge (M7), `update.*` with updates (M9 and E7), and `workspace.published` with team layouts that admins publish; until then nothing records them.
+///What happened. `bridge.*` come with the local bridge (M7), and `update.*` with updates (M9 and E7); until then nothing records them.
 #[derive(
     ::serde::Deserialize,
     ::serde::Serialize,
@@ -476,6 +476,9 @@ pub struct AuditUser {
 pub struct AuditWorkspace {
     ///Its name.
     pub name: ::std::string::String,
+    ///The role whose users a published workspace is for, if it is not for everyone.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub role: ::std::option::Option<::std::string::String>,
 }
 ///Where a policy is set: for the computer, or for the user.
 #[derive(

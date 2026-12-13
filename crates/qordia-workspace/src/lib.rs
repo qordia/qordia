@@ -7,6 +7,7 @@
 mod key;
 mod layouts;
 mod place;
+mod published;
 mod revision;
 mod save;
 mod segment;
@@ -23,6 +24,7 @@ pub mod fakes;
 pub use key::Key;
 pub use layouts::Layouts;
 pub use place::{Kind, Owner, Place, PlatformId, PlatformKind, SyncedKind, UserKey};
+pub use published::TeamWorkspace;
 pub use save::{Documents, put};
 pub use segment::{from_segment, to_segment};
 pub use setting::{SettingKey, SettingOf};

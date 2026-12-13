@@ -109,7 +109,7 @@
   "definitions": {
     "AuditType": {
       "title": "AuditType",
-      "description": "What happened. `bridge.*` come with the local bridge (M7), `update.*` with updates (M9 and E7), and `workspace.published` with team layouts that admins publish; until then nothing records them.",
+      "description": "What happened. `bridge.*` come with the local bridge (M7), and `update.*` with updates (M9 and E7); until then nothing records them.",
       "type": "string",
       "enum": [
         "policy.applied",
@@ -343,6 +343,10 @@
       "properties": {
         "name": {
           "description": "Its name.",
+          "type": "string"
+        },
+        "role": {
+          "description": "The role whose users a published workspace is for, if it is not for everyone.",
           "type": "string"
         }
       }

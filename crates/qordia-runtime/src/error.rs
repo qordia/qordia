@@ -40,6 +40,12 @@ pub enum RuntimeError {
     /// The manifest has no `auth` section.
     #[error("users do not sign in to this desk")]
     NoSignIn,
+    /// The manifest has no `state.remote` section, or its service does not know the desk's roles.
+    #[error("this desk has no state service that lets the team's admins publish")]
+    NoPublishing,
+    /// The desk grants no role with this name.
+    #[error("the desk has no role `{0}`")]
+    UnknownRole(String),
     /// The caller may not do what it asked.
     #[error(transparent)]
     Denied(#[from] Denied),
@@ -141,6 +147,8 @@ impl Classify for RuntimeError {
         match self {
             Self::UnknownApp(_)
             | Self::NoSignIn
+            | Self::NoPublishing
+            | Self::UnknownRole(_)
             | Self::NoWorkspace(_)
             | Self::NoCommand(_)
             | Self::NoSetting { .. }

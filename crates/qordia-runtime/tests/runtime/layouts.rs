@@ -91,6 +91,13 @@ pub(crate) fn save(desk: &Desk, from: &InstanceId, name: &str) -> Answered {
     desk.call(from, Command::SaveWorkspace, &json!({ "name": name }))
 }
 
+/// Saves the desk as `name`, and waits until that is done.
+pub(crate) fn saved(desk: &Desk, from: &InstanceId, name: &str) {
+    let saved = save(desk, from, name);
+    desk.wait(SAVED);
+    saved.ok();
+}
+
 #[test]
 fn a_desk_comes_back_as_it_was() {
     let desk = desk();

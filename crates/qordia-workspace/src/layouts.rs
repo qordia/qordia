@@ -67,10 +67,19 @@ impl Layouts<'_> {
     ///
     /// [`StoreError`] for one that cannot be read, such as [`StoreError::Newer`].
     pub fn get(&self, name: &Key) -> Result<Option<WorkspaceSnapshot>, StoreError> {
-        match self.read(&self.workspaces(), name)? {
+        match self.own(name)? {
             Some(own) => Ok(Some(own)),
             None => self.read(&self.team(), name),
         }
+    }
+
+    /// The user's own workspace `name`.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::get`].
+    pub fn own(&self, name: &Key) -> Result<Option<WorkspaceSnapshot>, StoreError> {
+        self.read(&self.workspaces(), name)
     }
 
     /// The workspaces that [`Self::get`] finds, in order of their names.
@@ -194,7 +203,7 @@ fn has_windows(snapshot: &WorkspaceSnapshot) -> bool {
     !snapshot.windows.is_empty()
 }
 
-fn value(snapshot: WorkspaceSnapshot) -> Result<Value, StoreError> {
+pub(crate) fn value(snapshot: WorkspaceSnapshot) -> Result<Value, StoreError> {
     let value = serde_json::to_value(fit(snapshot)?);
     value.map_err(|error| StoreError::Invalid(error.to_string()))
 }

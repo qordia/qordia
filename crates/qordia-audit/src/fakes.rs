@@ -248,7 +248,10 @@ fn the_rest<'a>(app: &'a AppId, instance: &'a InstanceId, refused: Failure<'a>) 
                 reason: "bad token",
             },
         },
-        Event::WorkspacePublished { name: "trading" },
+        Event::WorkspacePublished {
+            name: "trading",
+            role: Some("trader"),
+        },
         Event::UpdateApplied {
             from: "0.4.0",
             to: "0.4.1",

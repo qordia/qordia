@@ -86,7 +86,8 @@ the users of one of the desks sign in elsewhere than at `QORDIA_ISSUER`.
 - Where a role and everyone have a layout of the same name, the user sees the role's. Of two roles of
   theirs, the one whose name comes first in the alphabet wins.
 - Users with a role in `auth.roles.admins` change the team's layouts, for everyone or for any role of
-  the desk. Nobody else may.
+  the desk. Nobody else may. They do it from an app or module with the `workspaces.publish` permission,
+  with [`workspaces.publish`](platform.md#workspaces).
 
 The roles come from the access token for this service, which needs the claim that `auth.roles.claim`
 names, as the desk's ID token does. In Entra ID, add the groups claim to the access token of the

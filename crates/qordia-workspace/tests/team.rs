@@ -4,11 +4,12 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use proptest::prelude::*;
-use qordia_core::Limit;
+use qordia_core::{Limit, Timestamp};
+use qordia_types::workspace_v1::WorkspaceSnapshot;
 use qordia_workspace::fakes::{MemoryStore, document, place};
 use qordia_workspace::{
     Etag, Expected, Key, Member, Owner, Place, PlatformId, StateStore, StoreError, SyncedKind,
-    UserKey, list_first, read_first,
+    TeamWorkspace, UserKey, list_first, read_first,
 };
 
 /// The team's layouts of `owner`.
@@ -123,4 +124,39 @@ proptest! {
         let missing = Key::parse("missing").unwrap();
         prop_assert_eq!(read_first(&store, places, &missing), Ok(None));
     }
+}
+
+#[test]
+fn a_teams_workspace_is_published_over_the_one_there_and_taken_back() {
+    let store = MemoryStore::new();
+    let desk = PlatformId::parse("trading").unwrap();
+    let name = Key::parse("Morning").unwrap();
+    let workspace = |role| TeamWorkspace {
+        desk: &desk,
+        role,
+        name: &name,
+    };
+    let publish = |role| {
+        let snapshot = WorkspaceSnapshot {
+            channels: Vec::new(),
+            schema_version: 1,
+            windows: Vec::new(),
+        };
+        workspace(role).publish(&store, snapshot, "a", Timestamp::EPOCH)
+    };
+    let saved_at = |place: &Place| {
+        let stored = store.read(place, &name).unwrap();
+        stored.map(|stored| stored.document.revision.at)
+    };
+    publish(None).unwrap();
+    let first = saved_at(&everyone());
+    publish(None).unwrap();
+    assert!(first.is_some() && saved_at(&everyone()) > first);
+    publish(Some("trader")).unwrap();
+    assert_eq!(saved_at(&role("trader")), first);
+
+    workspace(None).unpublish(&store).unwrap();
+    workspace(None).unpublish(&store).unwrap();
+    assert_eq!(saved_at(&everyone()), None);
+    assert_eq!(saved_at(&role("trader")), first, "the role's stays");
 }

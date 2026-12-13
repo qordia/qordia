@@ -4,6 +4,7 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
+use qordia_auth::Broker;
 use qordia_core::lock;
 use qordia_fdc3::Directory;
 use qordia_manifest::{App, Manifest};
@@ -11,6 +12,7 @@ use qordia_modules::Registry;
 use qordia_permissions::Principal;
 
 use super::Runtime;
+use super::answers::Reply;
 
 /// The desk as a user with `roles` has it.
 pub(super) struct Admitted {
@@ -82,5 +84,18 @@ impl Runtime {
         self.open_modules();
         self.refresh_keys();
         self.retext();
+    }
+}
+
+/// Logs the roles of `broker`'s user, so IT can check how the desk grants them, or why they have
+/// none when the provider's ID token did not list them.
+pub(super) fn log_roles(broker: &Broker<Reply>) {
+    let (Some(granting), Some(roles)) = (&broker.auth().roles, broker.roles()) else {
+        return;
+    };
+    if let Some(missing) = broker.missing_roles() {
+        tracing::warn!(claim = granting.claim, "{missing}");
+    } else {
+        tracing::info!(?roles, "the user's roles");
     }
 }

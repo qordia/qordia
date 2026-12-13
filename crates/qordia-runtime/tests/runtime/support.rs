@@ -279,7 +279,6 @@ pub(crate) fn desk_with_sign_in() -> Desk {
     desk_for(manifest_with_sign_in(), Arc::default())
 }
 
-/// The manifest of [`desk_with_sign_in`], which names a state service too.
 /// The `auth` of a desk where users sign in with the fake provider, and which locks after 15 idle
 /// minutes.
 pub(crate) fn sign_in_settings() -> Value {
@@ -289,13 +288,20 @@ pub(crate) fn sign_in_settings() -> Value {
     })
 }
 
+/// The manifest of [`desk_with_sign_in`], which names a state service too.
 pub(crate) fn manifest_with_sign_in() -> Manifest {
+    manifest_signing_in(|_| {})
+}
+
+/// The same, as `edit` changes it.
+pub(crate) fn manifest_signing_in(edit: impl FnOnce(&mut Value)) -> Manifest {
     fixture_with(|manifest| {
         manifest["auth"] = sign_in_settings();
         manifest["apps"][1]["auth"] = json!({ "scopes": ["openid", "trades"] });
         manifest["state"]["remote"] = json!({
             "url": "https://state.acme.example", "scopes": ["documents"],
         });
+        edit(manifest);
     })
 }
 

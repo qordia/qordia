@@ -34,6 +34,52 @@ pub fn put(
     store.write(place, key, document, expected)
 }
 
+/// Changes the document at `key` in `store` with `make`, which gets what is there, and again when
+/// another change comes between.
+pub(crate) fn change(
+    store: &dyn StateStore,
+    place: &Place,
+    key: &Key,
+    mut make: impl FnMut(Option<Stored>) -> Result<(), StoreError>,
+) -> Result<(), StoreError> {
+    for _ in 0..TRIES {
+        match make(store.read(place, key)?) {
+            Err(StoreError::Stale) => {}
+            done => return done,
+        }
+    }
+    Err(StoreError::Stale)
+}
+
+/// A new document with `value`, which the desk `by` makes.
+pub(crate) fn document(value: Value, by: &str, now: Timestamp) -> StateDocument {
+    StateDocument {
+        revision: next_revision(None, now, by),
+        value,
+    }
+}
+
+/// Makes `document` the revision after `old`, which it replaces in `place`.
+///
+/// # Errors
+///
+/// [`StoreError::Newer`] over a workspace that only a newer runtime can read.
+pub(crate) fn revise(
+    document: &mut StateDocument,
+    place: &Place,
+    old: Option<&Stored>,
+    by: &str,
+    now: Timestamp,
+) -> Result<(), StoreError> {
+    let old = old.map(|old| &old.document);
+    let newer = |old: &StateDocument| schema_version(&old.value) > schema_version(&document.value);
+    if place.kind == Kind::Synced(SyncedKind::Workspace) && old.is_some_and(newer) {
+        return Err(StoreError::Newer);
+    }
+    document.revision = next_revision(old.map(|old| &old.revision), now, by);
+    Ok(())
+}
+
 /// The documents on this computer.
 pub struct Documents {
     /// Where they are.
@@ -59,19 +105,9 @@ impl Documents {
         value: Value,
         now: Timestamp,
     ) -> Result<(), StoreError> {
-        let workspace = place.kind == Kind::Synced(SyncedKind::Workspace);
-        let version = schema_version(&value);
-        let mut document = StateDocument {
-            revision: next_revision(None, now, &self.by),
-            value,
-        };
+        let mut document = document(value, &self.by, now);
         self.change(place, key, |old| {
-            let replaced = old.as_ref().map(|old| &old.document);
-            if workspace && replaced.is_some_and(|old| schema_version(&old.value) > version) {
-                return Err(StoreError::Newer);
-            }
-            let replaced = replaced.map(|old| &old.revision);
-            document.revision = next_revision(replaced, now, &self.by);
+            revise(&mut document, place, old.as_ref(), &self.by, now)?;
             let expected = Expected::from(old.map(|old| old.etag));
             put(&*self.store, place, key, &document, &expected).map(drop)
         })
@@ -89,25 +125,22 @@ impl Documents {
         })
     }
 
-    /// Changes the document at `key` with `change`, which gets what is there.
+    /// Changes the document at `key` with `make`, which gets what is there.
     fn change(
         &self,
         place: &Place,
         key: &Key,
-        mut change: impl FnMut(Option<Stored>) -> Result<(), StoreError>,
+        mut make: impl FnMut(Option<Stored>) -> Result<(), StoreError>,
     ) -> Result<(), StoreError> {
         place.check_writable()?;
-        for _ in 0..TRIES {
-            let old = self.store.read(place, key)?;
+        change(&*self.store, place, key, |old| {
             if self.edited.is_some() {
                 check_queue(&*self.store, place, key, old.as_ref().map(|old| &old.etag))?;
             }
-            match change(old) {
-                Err(StoreError::Stale) => {}
-                done => return done.map(|()| self.tell(place)),
-            }
-        }
-        Err(StoreError::Stale)
+            make(old)
+        })?;
+        self.tell(place);
+        Ok(())
     }
 
     fn tell(&self, place: &Place) {

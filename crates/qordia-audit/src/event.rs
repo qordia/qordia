@@ -178,6 +178,8 @@ pub enum Event<'a> {
     WorkspacePublished {
         /// Its name.
         name: &'a str,
+        /// The role it is for, if it is not for everyone.
+        role: Option<&'a str>,
     },
     /// The runtime was updated.
     UpdateApplied {
@@ -333,7 +335,7 @@ impl Event<'_> {
                 from: Some(from),
                 ..
             } => (listed(from), ""),
-            Self::WorkspacePublished { name } => (name, ""),
+            Self::WorkspacePublished { name, role } => (name, role.unwrap_or_default()),
             Self::TeamLoaded { url } | Self::TeamRejected { url, .. } => (url.as_str(), ""),
             Self::StorageWritten(place)
             | Self::StorageDeleted(place)

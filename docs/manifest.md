@@ -102,6 +102,8 @@ Qordia adds seven fields:
   - `windows.manage`: see, control and hear from the windows of every app.
   - `state.shared`: read and change the state that apps share.
   - `workspaces.manage`: save, restore, list and delete the user's workspaces.
+  - `workspaces.publish`: give the team a workspace, or take one back, for a user with a role in
+    `auth.roles.admins`.
   - `auth.signOut`: sign the user out of the desk.
   - `channels.manage`: put the window of any app on a user channel, or take it off.
   - `settings.manage`: see every setting of the desk and the key of each command, and give the

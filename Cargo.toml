@@ -87,6 +87,8 @@ serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 serde_path_to_error = "0.1"
 sha2 = "0.11"
+# Lists an enum's variants and names them, so a command is written once.
+strum = { version = "0.28", default-features = false, features = ["derive"] }
 syn = "2"
 # The languages the user asks the system's apps to show, on each system.
 sys-locale = "0.3"

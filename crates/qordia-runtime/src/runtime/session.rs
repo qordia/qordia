@@ -17,6 +17,7 @@ use qordia_modules::Slot;
 
 use super::Runtime;
 use super::answers::{Answer, Reply};
+use super::roles::log_roles;
 use super::slots::Own;
 use crate::error::{RuntimeError, to_platform_error};
 use crate::events::Event;
@@ -32,6 +33,8 @@ pub(super) struct Session {
     since: Timestamp,
     /// Whose it is, or was last.
     user: UserKey,
+    /// The same, as audit records name them.
+    identity: Option<Identity>,
 }
 
 impl Session {
@@ -41,6 +44,7 @@ impl Session {
             state: broker.map_or(SessionState::Active, Broker::state),
             since: Timestamp::EPOCH,
             user: UserKey::anyone(),
+            identity: None,
         }
     }
 }
@@ -165,9 +169,18 @@ impl Runtime {
     ///
     /// [`AuthError::NotSignedIn`] when the desk is locked or signed out.
     pub(super) fn user(&self) -> Result<UserKey, RuntimeError> {
+        self.signed_in().map(|(user, _)| user)
+    }
+
+    /// The signed-in user, and what audit records call them, if users sign in.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::user`].
+    pub(super) fn signed_in(&self) -> Result<(UserKey, Option<Identity>), RuntimeError> {
         let session = lock(&self.session);
         match session.state {
-            SessionState::Active => Ok(session.user.clone()),
+            SessionState::Active => Ok((session.user.clone(), session.identity.clone())),
             _ => Err(AuthError::NotSignedIn.into()),
         }
     }
@@ -235,7 +248,7 @@ impl Runtime {
                 Action::Clear => self.clear(broker.entry()),
                 Action::KeepRoles(error) => tracing::warn!(
                     %error,
-                    "the user's roles stay as they were, as the new ID token is no good"
+                    "the user's roles stay as they were, as no good ID token came"
                 ),
                 Action::Reply(reply, answer) => {
                     let answer = answer.map(|token| token.map_or(Answer::Passed, Answer::Token));
@@ -261,9 +274,14 @@ impl Runtime {
         }
         (session.state, session.since) = (state, now);
         if let Some(subject) = broker.subject() {
-            session.user = UserKey::of(&broker.auth().issuer, subject);
+            let issuer = &broker.auth().issuer;
+            session.user = UserKey::of(issuer, subject);
+            session.identity = Some(Identity {
+                issuer: issuer.clone(),
+                id: subject.to_owned(),
+            });
         }
-        audit_session(&self.ports.audit, broker, state);
+        audit_session(&self.ports.audit, session.identity.as_ref(), state);
     }
 
     /// Keeps the session for the next start. If that fails, the one there goes too, as its token
@@ -356,15 +374,12 @@ impl Runtime {
     }
 }
 
-/// Has `audit` record that the session of `broker` is now `state`. A session that becomes active
+/// Has `audit` record that the session of `user` is now `state`. A session that becomes active
 /// is a sign-in, as a locked one needs one, and names its user in the records until sign-out.
-fn audit_session(audit: &Auditor, broker: &Broker<Reply>, state: SessionState) {
+fn audit_session(audit: &Auditor, user: Option<&Identity>, state: SessionState) {
     match state {
         SessionState::Active => {
-            audit.set_user(broker.subject().map(|subject| Identity {
-                issuer: broker.auth().issuer.clone(),
-                id: subject.to_owned(),
-            }));
+            audit.set_user(user.cloned());
             audit.record(&Audited::SignedIn);
         }
         SessionState::Locked => audit.record(&Audited::SessionLocked),
@@ -373,18 +388,5 @@ fn audit_session(audit: &Auditor, broker: &Broker<Reply>, state: SessionState) {
             audit.record(&Audited::SignedOut);
             audit.set_user(None);
         }
-    }
-}
-
-/// Logs the roles of `broker`'s user, so IT can check how the desk grants them, or why they have
-/// none when the provider's ID token did not list them.
-fn log_roles(broker: &Broker<Reply>) {
-    let (Some(granting), Some(roles)) = (&broker.auth().roles, broker.roles()) else {
-        return;
-    };
-    if let Some(missing) = broker.missing_roles() {
-        tracing::warn!(claim = granting.claim, "{missing}");
-    } else {
-        tracing::info!(?roles, "the user's roles");
     }
 }

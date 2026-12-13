@@ -2,10 +2,10 @@
 
 use qordia_core::{InstanceId, lock};
 use qordia_manifest::App;
-use qordia_permissions::check_state;
+use qordia_permissions::{Command, check_state};
 use qordia_types::state_event_v1::{StateEvent, StateEventType, StateScope};
 use qordia_windows::WindowError;
-use qordia_workspace::{Owner, StateKey};
+use qordia_workspace::{Key, Owner, StateKey};
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -28,7 +28,32 @@ struct NewValue {
     sensitive: bool,
 }
 
+/// The argument of `save_app_state`.
+#[derive(Deserialize)]
+struct Kept {
+    state: Value,
+}
+
 impl Runtime {
+    /// The calls of `me` about what apps keep.
+    pub(super) fn run_kept(
+        &self,
+        me: &InstanceId,
+        app: &App,
+        command: Command,
+        name: Option<Key>,
+        args: &Value,
+    ) -> Result<Answer, RuntimeError> {
+        match command {
+            Command::GetState => self.get_state(me, app, args),
+            Command::SetState => self.set_state(me, app, args),
+            Command::DeleteState => self.delete_state(me, app, args),
+            Command::SaveAppState => self.save_app_state(me, read::<Kept>(args)?.state),
+            Command::GetSavedState => Ok(self.saved_state(me)),
+            other => self.run_workspaces(other, name),
+        }
+    }
+
     /// `get_state`, for `me`, an instance of `app`.
     pub(super) fn get_state(
         &self,

@@ -210,7 +210,7 @@ pub const fn check_sign_in(command: Command) -> Result<(), Denied> {
 /// The commands [`check_sign_in`] allows.
 #[must_use]
 pub fn sign_in_commands() -> BTreeSet<Command> {
-    let commands = Command::ALL.into_iter();
+    let commands = Command::ALL.iter().copied();
     commands
         .filter(|&command| check_sign_in(command).is_ok())
         .collect()
@@ -250,7 +250,7 @@ pub fn decide(who: Principal<'_>) -> Access {
         },
         Principal::Module(loaded) => (loaded.module.id.key(), Origin::Local),
     };
-    let commands = Command::ALL.into_iter();
+    let commands = Command::ALL.iter().copied();
     let commands = commands.filter(|command| match (who, command.grant()) {
         (Principal::Module(_), Grant::Listed(_)) => true,
         _ => check_command(who, *command).is_ok(),

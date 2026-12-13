@@ -15,9 +15,10 @@ use crate::hotkeys::{hotkey, launcher};
 use crate::loading::fixture_manifest;
 use crate::locking::locks;
 use crate::roaming::with;
+use crate::service::Service;
 use crate::signing::{open_asked, sign_in, sign_out, signed_in_on};
 use crate::support::{Desk, ISSUER, desk_with, manifest_with_sign_in};
-use crate::sync::{Service, computer_with, sync};
+use crate::sync::{computer_with, sync};
 
 /// `user` gives `command` the key `raw`, in the store of `desk`.
 fn give(desk: &Desk, user: UserKey, command: &str, raw: &str) {

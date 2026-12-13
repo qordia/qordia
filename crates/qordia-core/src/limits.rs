@@ -87,7 +87,7 @@ pub enum Limit {
     /// Most messages from one app instance that wait behind its broadcast while the desk's
     /// interceptors look at it.
     MessagesBehindBroadcast,
-    /// Most workspaces being saved at once.
+    /// Most workspaces being saved at once, and most that wait to be published.
     PendingSaves,
     /// Most scopes one app, or the desk, lists.
     Scopes,

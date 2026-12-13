@@ -203,6 +203,7 @@ pub const fn for_modules_only(permission: Permission) -> bool {
         | Permission::WindowsManage
         | Permission::StateShared
         | Permission::WorkspacesManage
+        | Permission::WorkspacesPublish
         | Permission::AuthSignOut
         | Permission::ChannelsManage
         | Permission::SettingsManage => false,

@@ -140,9 +140,9 @@ fn fill(record: &mut AuditRecord, event: &Event<'_>) {
         }
         Event::BridgeConnected(app) => record.app = Some(app_of(app, None)),
         Event::BridgeRejected { app, .. } => record.app = app.map(|app| app_of(app, None)),
-        Event::WorkspacePublished { name } => {
-            let name = name.to_owned();
-            record.workspace = Some(AuditWorkspace { name });
+        Event::WorkspacePublished { name, role } => {
+            let (name, role) = (name.to_owned(), role.map(str::to_owned));
+            record.workspace = Some(AuditWorkspace { name, role });
         }
         Event::UpdateApplied { from, to } | Event::UpdateRejected { from, to, .. } => {
             let (from, to) = (Some(from.to_owned()), Some(to.to_owned()));

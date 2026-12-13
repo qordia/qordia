@@ -20,6 +20,7 @@ mod modules;
 mod monitors;
 mod notifying;
 mod protecting;
+mod publishing;
 mod refusals;
 mod roles;
 mod saving;
@@ -69,6 +70,7 @@ use layouts::Layout;
 use modules::ModuleWindows;
 use monitors::Monitors;
 use notifying::Notifying;
+use publishing::TeamChange;
 use roles::Admitted;
 use session::Session;
 use windows::{Owned, Start, Waiting};
@@ -154,6 +156,8 @@ pub struct Runtime {
     owned: Mutex<BTreeMap<InstanceId, Owned>>,
     /// The desk's layout. The registry may be taken while it is held, but no port is called.
     layout: Mutex<Layout>,
+    /// The changes to the team's workspaces that wait for the next sync, and who hears of each.
+    team_changes: Mutex<Vec<(TeamChange, Reply)>>,
     /// Held only to read or write it.
     monitors: Mutex<Monitors>,
     /// Held while apps hear what a state key or the desk's look has become.
@@ -240,6 +244,7 @@ impl Runtime {
             broker: broker.map(Mutex::new),
             owned: Mutex::new(BTreeMap::new()),
             layout: Mutex::new(Layout::default()),
+            team_changes: Mutex::default(),
             monitors: Mutex::new(Monitors::default()),
             telling: Mutex::new(()),
             theme: default_theme().ok().map(ThemeStack::plain),
