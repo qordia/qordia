@@ -223,8 +223,19 @@
         "download": {
           "description": "Saving files from the app's pages.",
           "$ref": "#/definitions/Allowance"
+        },
+        "clipboard": {
+          "$ref": "#/definitions/ClipboardReach"
         }
       }
+    },
+    "ClipboardReach": {
+      "title": "ClipboardReach",
+      "description": "Where the user may paste what they copy in a window. `allow`: anywhere. `desk`: in the windows of the desk. `app`: in the app's own windows. `block`: nowhere, as they cannot copy.",
+      "$comment": "From the least strict to the strictest, as the strictest of the manifest and policy wins.",
+      "type": "string",
+      "enum": ["allow", "desk", "app", "block"],
+      "default": "allow"
     },
     "Allowance": {
       "title": "Allowance",

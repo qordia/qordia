@@ -5,7 +5,7 @@ use std::time::Duration;
 use qordia_core::Limit;
 use qordia_manifest::LocalMode;
 use qordia_policy::{Level, ModuleOrigin, Policies, PolicyError, Read};
-use qordia_types::manifest_v1::Allowance;
+use qordia_types::manifest_v1::{Allowance, ClipboardReach};
 use qordia_types::policy_settings::{MACHINE_ONLY, SETTINGS};
 use qordia_windows::Protection;
 use semver::Version;
@@ -218,13 +218,16 @@ fn pages_sign_in_with_the_windows_account_only_when_policy_says_so() {
 
 #[test]
 fn users_take_out_of_windows_only_what_every_level_allows() {
-    let machine = json!({ "DataProtectionCapture": "block", "DataProtectionPrint": "allow" });
-    let user = json!({ "DataProtectionCapture": "allow", "DataProtectionDownload": "never" });
-    let policies = levels(Some(machine), Some(user));
+    let computer = json!({ "DataProtectionCapture": "block", "DataProtectionPrint": "allow",
+        "DataProtectionClipboard": "desk" });
+    let user = json!({ "DataProtectionCapture": "allow", "DataProtectionDownload": "never",
+        "DataProtectionClipboard": "app" });
+    let policies = levels(Some(computer), Some(user));
     let expected = Protection {
         capture: Allowance::Block,
         print: Allowance::Allow,
         download: Allowance::Block,
+        clipboard: ClipboardReach::App,
     };
     assert_eq!(policies.protection(), expected);
     let problem = &policies.issues()[0].problem;
@@ -233,6 +236,8 @@ fn users_take_out_of_windows_only_what_every_level_allows() {
         "{problem}"
     );
     assert_eq!(levels(None, None).protection(), Protection::default());
+    let unreadable = machine(json!({ "DataProtectionClipboard": true }));
+    assert_eq!(unreadable.protection().clipboard, ClipboardReach::Block);
 }
 
 #[test]

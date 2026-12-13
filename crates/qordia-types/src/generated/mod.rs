@@ -19,6 +19,7 @@ pub mod ipc_qordia_desk_setting_changed_v1;
 pub mod ipc_qordia_desk_snapshot_v1;
 pub mod ipc_qordia_dock_item_info_v1;
 pub mod ipc_qordia_interception_requested_v1;
+pub mod ipc_qordia_kept_copy_v1;
 pub mod ipc_qordia_module_info_v1;
 pub mod ipc_qordia_monitor_v1;
 pub mod ipc_qordia_monitors_changed_v1;

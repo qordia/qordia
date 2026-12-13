@@ -8,6 +8,13 @@
  */
 export type AppType = 'web';
 /**
+ * Where the user may paste what they copy in a window. `allow`: anywhere. `desk`: in the windows of the desk. `app`: in the app's own windows. `block`: nowhere, as they cannot copy.
+ *
+ * This interface was referenced by `PlatformManifest`'s JSON-Schema
+ * via the `definition` "ClipboardReach".
+ */
+export type ClipboardReach = 'allow' | 'desk' | 'app' | 'block';
+/**
  * A platform feature an app or module may use.
  *
  * This interface was referenced by `PlatformManifest`'s JSON-Schema
@@ -410,6 +417,7 @@ export interface AppProtection {
    * Saving files from the app's pages.
    */
   download?: Allowance;
+  clipboard?: ClipboardReach;
 }
 /**
  * What the app may ask the sign-in broker for.

@@ -64,6 +64,13 @@ pub struct Policy {
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub data_protection_capture: ::std::option::Option<super::platform_manifest_v1::Allowance>,
+    ///Where users may paste what they copy in the windows of apps and modules: anywhere, in the windows of the same desk, in the app or module itself, or nowhere, as they cannot copy. It does not limit what they paste into a desk from other programs. A desk's manifest can limit an app further, never less.
+    #[serde(
+        rename = "DataProtectionClipboard",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub data_protection_clipboard:
+        ::std::option::Option<super::platform_manifest_v1::ClipboardReach>,
     ///Whether users may save files from what desks' apps and modules show. With block, they may not, whatever the desk's manifest says.
     #[serde(
         rename = "DataProtectionDownload",

@@ -91,7 +91,9 @@ open the window.
   IT can forbid screenshots with the restriction `allowScreenShot` of device management.
 - **Clipboard.** `allow`, `desk` (only the desk's apps can paste it), `app` (only the app itself can)
   or `block`. It limits what leaves an app, never what comes in. With `desk` and `app`, the text goes
-  to the runtime, and the system's clipboard gets a sentence that says so.
+  to the runtime, and the system's clipboard gets a sentence that says so. Only the window with the
+  keyboard gives the runtime a copy or gets one, so no app reads another's behind the user's back.
+  Where the page does not paste itself, it gets the text alone: HTML from another app may hold scripts.
 - **Print and downloads.** `block` turns off each way a user has: the page's `print()`, the keys, the
   context menu, the buttons of the PDF viewer, downloads and the save dialog of the File System Access
   API. Browser keys go together in WebView2, so find and reload go too.

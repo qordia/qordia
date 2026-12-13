@@ -82,6 +82,11 @@ impl Runtime {
         });
     }
 
+    /// Whether the window of `instance` has the keyboard.
+    pub(super) fn has_keyboard(&self, instance: &InstanceId) -> bool {
+        lock(&self.keyboard).as_ref() == Some(instance)
+    }
+
     /// Takes the keyboard from a window that has hidden, or from all of them while nobody is
     /// signed in.
     pub(super) fn recheck_keyboard(&self) {

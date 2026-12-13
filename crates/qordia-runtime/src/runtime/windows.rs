@@ -76,6 +76,7 @@ impl Runtime {
             content: content(&app.source),
             storage: self.storage(app.session.clone()),
             protection: self.protection_of(app.into()),
+            copy_notice: self.copy_notice(app.into()),
             spot: start.spot,
             size: start.size.unwrap_or(app.size),
             resizable: app.resizable,

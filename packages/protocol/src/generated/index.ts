@@ -11,6 +11,7 @@ export type * from './ipc-qordia-desk-setting-changed-v1';
 export type * from './ipc-qordia-desk-snapshot-v1';
 export type * from './ipc-qordia-dock-item-info-v1';
 export type * from './ipc-qordia-interception-requested-v1';
+export type * from './ipc-qordia-kept-copy-v1';
 export type * from './ipc-qordia-module-info-v1';
 export type * from './ipc-qordia-monitor-v1';
 export type * from './ipc-qordia-monitors-changed-v1';

@@ -52,6 +52,8 @@
 								</array>
 								<key>DataProtectionCapture</key>
 								<string>block</string>
+								<key>DataProtectionClipboard</key>
+								<string>desk</string>
 								<key>DataProtectionDownload</key>
 								<string>block</string>
 								<key>DataProtectionPrint</key>

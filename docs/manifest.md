@@ -92,7 +92,8 @@ Qordia adds six fields:
   Without it, the app keeps its own, which no other app can read, even on the same address. See
   [apps are apart](data-protection.md#apps-are-apart).
 - `protection`: what its user may not take out of its windows: `capture`, `print` and `download`,
-  each `allow`, the default, or `block`. See
+  each `allow`, the default, or `block`, and `clipboard`, where they may paste what they copy there:
+  `allow`, `desk`, `app` or `block`. See
   [what leaves a window](data-protection.md#what-leaves-a-window).
 - `permissions`: what the app may do beyond FDC3 and its own windows, from its own windows and
   its own origin only. It gets nothing else:
@@ -282,6 +283,7 @@ and `qordia.desk.locale`, with their values), the title of their group, `qordia.
 | `unmanaged` | {desk} (unmanaged) (the tray, where machine policy does not manage the computer) |
 | `aboutDesk`, `aboutRuntime`, `aboutTheme` | Desk, Runtime, Theme (the About page) |
 | `notified`, `newNotification` | {app}: {title}, New notification (system notifications) |
+| `copyStays` | What you copied in {desk} cannot be pasted here. (what is pasted where a [copy may not go](data-protection.md#what-leaves-a-window)) |
 | `didNotRun` | It did not run: {error} (a command of the tray) |
 | `diagnosticsAt` | Diagnostics are in {file}. They name you and this computer, and hold no token, context or document. |
 | `signIn`, `cancel` | Sign in, Cancel (the sign-in page) |

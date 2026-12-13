@@ -158,6 +158,7 @@ fn protection(record: Option<&AppProtection>) -> Protection {
         capture: record.capture.unwrap_or_default(),
         print: record.print.unwrap_or_default(),
         download: record.download.unwrap_or_default(),
+        clipboard: record.clipboard.unwrap_or_default(),
     }
 }
 

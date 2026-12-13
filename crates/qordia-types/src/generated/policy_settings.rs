@@ -18,7 +18,7 @@ pub enum Kind {
 }
 
 /// Every setting, by name.
-pub const SETTINGS: [(&str, Kind); 22] = [
+pub const SETTINGS: [(&str, Kind); 23] = [
     ("AllowedManifestUrls", Kind::List),
     ("AllowedModuleRegistries", Kind::List),
     ("AllowedModules", Kind::List),
@@ -29,6 +29,7 @@ pub const SETTINGS: [(&str, Kind); 22] = [
     ("CrashReportUrl", Kind::Text),
     ("CustomCAs", Kind::List),
     ("DataProtectionCapture", Kind::Text),
+    ("DataProtectionClipboard", Kind::Text),
     ("DataProtectionDownload", Kind::Text),
     ("DataProtectionPrint", Kind::Text),
     ("DevToolsEnabled", Kind::Flag),

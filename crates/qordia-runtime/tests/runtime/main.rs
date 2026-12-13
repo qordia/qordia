@@ -7,6 +7,7 @@ mod channels;
 mod choices;
 mod choosing;
 mod commands;
+mod copying;
 mod desk_settings;
 mod edges;
 mod fdc3;

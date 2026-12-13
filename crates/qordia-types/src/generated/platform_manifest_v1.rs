@@ -193,6 +193,8 @@ pub struct AppProtection {
     ///Screenshots, recordings and shared screens of the app's windows. With `block`, the windows are black in them. Windows only: elsewhere the desk records that the window is not protected.
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub capture: ::std::option::Option<Allowance>,
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub clipboard: ::std::option::Option<ClipboardReach>,
     ///Saving files from the app's pages.
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub download: ::std::option::Option<Allowance>,
@@ -343,6 +345,70 @@ pub struct ChannelUse {
         skip_serializing_if = "::std::vec::Vec::is_empty"
     )]
     pub listens_for: ::std::vec::Vec<::std::string::String>,
+}
+///Where the user may paste what they copy in a window. `allow`: anywhere. `desk`: in the windows of the desk. `app`: in the app's own windows. `block`: nowhere, as they cannot copy.
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd,
+)]
+pub enum ClipboardReach {
+    #[serde(rename = "allow")]
+    Allow,
+    #[serde(rename = "desk")]
+    Desk,
+    #[serde(rename = "app")]
+    App,
+    #[serde(rename = "block")]
+    Block,
+}
+impl ::std::fmt::Display for ClipboardReach {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Allow => f.write_str("allow"),
+            Self::Desk => f.write_str("desk"),
+            Self::App => f.write_str("app"),
+            Self::Block => f.write_str("block"),
+        }
+    }
+}
+impl ::std::str::FromStr for ClipboardReach {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "allow" => Ok(Self::Allow),
+            "desk" => Ok(Self::Desk),
+            "app" => Ok(Self::App),
+            "block" => Ok(Self::Block),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str> for ClipboardReach {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for ClipboardReach {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::default::Default for ClipboardReach {
+    fn default() -> Self {
+        ClipboardReach::Allow
+    }
 }
 ///The team's defaults: a file (`team.v1.json`) of values for settings, keys for commands and tokens over the theme, each over the desk's own. Users may still give settings values of their own, unless machine policy locks them.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]

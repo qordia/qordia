@@ -124,6 +124,8 @@ pub enum Limit {
     LiveStreamsPerUser,
     /// Largest notification an app or module creates, its context included, in bytes (64 KiB).
     NotificationBytes,
+    /// Largest copy the desk keeps for its windows, in bytes (4 MiB).
+    CopyBytes,
     /// Most buttons one notification asks for.
     NotificationButtons,
     /// Most notifications that wait for the notification center's page to listen.
@@ -242,7 +244,7 @@ pub enum Limit {
 
 impl Limit {
     /// Every limit, so tests can hit each one.
-    pub const ALL: [Self; 106] = [
+    pub const ALL: [Self; 107] = [
         Self::ContextPayloadBytes,
         Self::ListenersPerChannel,
         Self::WindowsPerApp,
@@ -298,6 +300,7 @@ impl Limit {
         Self::UnsyncedDocuments,
         Self::LiveStreamsPerUser,
         Self::NotificationBytes,
+        Self::CopyBytes,
         Self::NotificationButtons,
         Self::PendingNotifications,
         Self::SystemNotifications,

@@ -344,7 +344,7 @@ fn describe<'a, R: Runtime>(
         .skip_taskbar(!spec.style.taskbar)
         .focusable(spec.focusable)
         .on_navigation(move |url| *url == first || may_visit(kind, &home, url));
-    builder = protect::protected(builder, spec.protection);
+    builder = protect::protected(builder, spec);
     if kind == Kind::Module {
         // With a shadow, Windows puts an invisible frame around a frameless window, and its
         // content would not be where its module puts it. Its webview would take the keyboard as

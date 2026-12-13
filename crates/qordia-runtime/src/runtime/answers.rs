@@ -10,8 +10,8 @@ use qordia_types::shortcut_info_v1::ShortcutInfo;
 use qordia_types::theme_changed_v1::ThemeState;
 use qordia_types::windows_v1 as wire;
 use qordia_types::{
-    CommandInfo, DockItemInfo, ModuleInfo, PlatformError, StringsInfo, User, WorkspaceInfo,
-    manifest_v1,
+    CommandInfo, DockItemInfo, KeptCopy, ModuleInfo, PlatformError, StringsInfo, User,
+    WorkspaceInfo, manifest_v1,
 };
 use serde::{Serialize, Serializer};
 use serde_json::Value;
@@ -53,6 +53,8 @@ pub enum Answer {
     /// `show_on_system`: whether the operating system shows it; `reserve_edge`: whether the desk
     /// keeps strips along the edges of the screen at all.
     Whether(bool),
+    /// `kept_copy`: `null` when there is none for the window.
+    Copy(Option<KeptCopy>),
     /// `list_commands`.
     Commands(Vec<CommandInfo>),
     /// `list_dock_items`.

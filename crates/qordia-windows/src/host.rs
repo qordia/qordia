@@ -236,6 +236,9 @@ pub struct WindowSpec {
     pub storage: Storage,
     /// What the user may take out of it.
     pub protection: Protection,
+    /// What the system's clipboard holds in place of a copy that stays in the desk, if the user may
+    /// paste any such copy in it.
+    pub copy_notice: Option<String>,
     /// Where its top left corner goes, or `None` to leave it to the window system.
     pub spot: Option<Spot>,
     /// Initial size.

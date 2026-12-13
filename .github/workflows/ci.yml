@@ -150,6 +150,11 @@ jobs:
         if: runner.os == 'Windows'
         run: pnpm test:protection
 
+      # Copies that go no further than the manifest allows. docs/data-protection.md
+      - name: Clipboard
+        if: runner.os == 'Windows'
+        run: pnpm test:clipboard
+
       # For the test proxies, which `pnpm test:network` installs.
       - uses: actions/setup-python@v7
         if: runner.os == 'Windows'

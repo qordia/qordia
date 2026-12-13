@@ -2,7 +2,7 @@
 //! is in docs/data-protection.md.
 
 use qordia_types::manifest_v1::Allowance;
-use qordia_windows::Protection;
+use qordia_windows::{Protection, WindowSpec};
 use serde_json::json;
 #[cfg(windows)]
 use tauri::WebviewWindow;
@@ -17,35 +17,49 @@ use crate::webview::scoped;
 /// `@qordia/sdk-fdc3` by `cargo xtask codegen`.
 const GUARD: &str = include_str!("generated/guard.js");
 
-/// `builder`, for a window out of which the user may take what `protection` allows.
-pub(crate) fn protected<R: Runtime, M: Manager<R>>(
-    mut builder: WebviewWindowBuilder<'_, R, M>,
-    protection: Protection,
-) -> WebviewWindowBuilder<'_, R, M> {
+/// `builder`, for the window of `spec`, out of which the user may take what its protection allows.
+pub(crate) fn protected<'a, R: Runtime, M: Manager<R>>(
+    mut builder: WebviewWindowBuilder<'a, R, M>,
+    spec: &WindowSpec,
+) -> WebviewWindowBuilder<'a, R, M> {
+    let protection = spec.protection;
     if protection.capture == Allowance::Block {
         builder = builder.content_protected(true);
     }
     if protection.download == Allowance::Block {
         builder = builder.on_download(|_, _| false);
     }
-    if limits_browser(protection) {
+    if [protection.print, protection.download].contains(&Allowance::Block) {
         // WebView2 turns off all of the browser's keys or none, so those that find and reload go too.
+        builder = builder.browser_accelerator_keys(false);
+    }
+    if limits_browser(protection) || spec.copy_notice.is_some() {
         builder = builder
-            .browser_accelerator_keys(false)
-            .initialization_script_for_all_frames(guard(protection));
+            .initialization_script_for_all_frames(guard(protection, spec.copy_notice.as_deref()));
     }
     builder
 }
 
-/// Whether `protection` takes away some of what a browser lets its user do.
+/// Whether `protection` takes away some of what a browser's own menu lets its user do.
 pub(crate) fn limits_browser(protection: Protection) -> bool {
-    [protection.print, protection.download].contains(&Allowance::Block)
+    let free = Protection {
+        capture: protection.capture,
+        ..Protection::default()
+    };
+    protection != free
 }
 
-/// [`GUARD`], which finds what `protection` allows as `QORDIA_GUARD` in the function around it.
-fn guard(protection: Protection) -> String {
-    let allowed = json!({ "print": protection.print, "download": protection.download });
-    scoped(&format!("const QORDIA_GUARD = {allowed};\n{GUARD}"))
+/// [`GUARD`], which finds what the user may do, and the notice of copies that stay in the desk, as
+/// `QORDIA_GUARD` in the function around it.
+fn guard(protection: Protection, copy_notice: Option<&str>) -> String {
+    let given = json!({
+        "menu": !limits_browser(protection),
+        "print": protection.print,
+        "download": protection.download,
+        "clipboard": protection.clipboard,
+        "notice": copy_notice,
+    });
+    scoped(&format!("const QORDIA_GUARD = {given};\n{GUARD}"))
 }
 
 /// Does what is left once `window` is made, to let the user take out of it what `protection` allows.
@@ -91,13 +105,28 @@ pub(crate) fn finish<R: Runtime>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use qordia_types::manifest_v1::ClipboardReach;
 
     #[test]
-    fn the_guard_finds_what_is_allowed() {
-        let script = guard(Protection {
+    fn the_guard_finds_what_is_allowed_and_the_notice_of_copies() {
+        let protection = Protection {
             print: Allowance::Block,
+            clipboard: ClipboardReach::Desk,
             ..Protection::default()
-        });
-        assert!(script.contains(r#"const QORDIA_GUARD = {"download":"allow","print":"block"};"#));
+        };
+        let given = r#"const QORDIA_GUARD = {"clipboard":"desk","download":"allow","menu":false,"notice":"It \"stays\".","print":"block"};"#;
+        assert!(guard(protection, Some(r#"It "stays"."#)).contains(given));
+        assert!(guard(protection, None).contains(r#""notice":null"#));
+    }
+
+    #[test]
+    fn a_window_kept_out_of_captures_only_has_the_browsers_controls() {
+        let mut protection = Protection {
+            capture: Allowance::Block,
+            ..Protection::default()
+        };
+        assert!(!limits_browser(protection));
+        protection.clipboard = ClipboardReach::App;
+        assert!(limits_browser(protection));
     }
 }

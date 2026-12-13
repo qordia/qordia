@@ -137,6 +137,34 @@
         </enum>
       </elements>
     </policy>
+    <policy name="DataProtectionClipboard" class="Both" displayName="$(string.DataProtectionClipboard)" explainText="$(string.DataProtectionClipboard_Explain)" key="Software\Policies\Qordia" presentation="$(presentation.DataProtectionClipboard)">
+      <parentCategory ref="Qordia" />
+      <supportedOn ref="SUPPORTED_Qordia" />
+      <elements>
+        <enum id="DataProtectionClipboard" valueName="DataProtectionClipboard" required="true">
+          <item displayName="$(string.DataProtectionClipboard_allow)">
+            <value>
+              <string>allow</string>
+            </value>
+          </item>
+          <item displayName="$(string.DataProtectionClipboard_desk)">
+            <value>
+              <string>desk</string>
+            </value>
+          </item>
+          <item displayName="$(string.DataProtectionClipboard_app)">
+            <value>
+              <string>app</string>
+            </value>
+          </item>
+          <item displayName="$(string.DataProtectionClipboard_block)">
+            <value>
+              <string>block</string>
+            </value>
+          </item>
+        </enum>
+      </elements>
+    </policy>
     <policy name="DataProtectionDownload" class="Both" displayName="$(string.DataProtectionDownload)" explainText="$(string.DataProtectionDownload_Explain)" key="Software\Policies\Qordia" presentation="$(presentation.DataProtectionDownload)">
       <parentCategory ref="Qordia" />
       <supportedOn ref="SUPPORTED_Qordia" />

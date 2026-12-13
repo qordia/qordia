@@ -1,7 +1,7 @@
 //! What the user may take out of a window. The manifest and each level of policy say, and what
 //! [`Protection::and`] makes of them holds.
 
-use qordia_types::manifest_v1::Allowance;
+use qordia_types::manifest_v1::{Allowance, ClipboardReach};
 
 /// What the user may take out of a window: by default, everything.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -12,6 +12,8 @@ pub struct Protection {
     pub print: Allowance,
     /// Saving files from its pages.
     pub download: Allowance,
+    /// Where they may paste what they copy in it.
+    pub clipboard: ClipboardReach,
 }
 
 impl Protection {
@@ -23,6 +25,7 @@ impl Protection {
             capture: self.capture.max(other.capture),
             print: self.print.max(other.print),
             download: self.download.max(other.download),
+            clipboard: self.clipboard.max(other.clipboard),
         }
     }
 }
@@ -49,5 +52,12 @@ mod tests {
         assert_eq!(capture.and(print), both);
         assert_eq!(print.and(capture), both);
         assert_eq!(free.and(free), free);
+        let reaches = [
+            ClipboardReach::Allow,
+            ClipboardReach::Desk,
+            ClipboardReach::App,
+            ClipboardReach::Block,
+        ];
+        assert!(reaches.is_sorted());
     }
 }

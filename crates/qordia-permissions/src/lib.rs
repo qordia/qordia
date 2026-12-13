@@ -31,6 +31,17 @@ pub enum Principal<'a> {
     Module(&'a Loaded),
 }
 
+impl<'a> Principal<'a> {
+    /// Its id, as FDC3 and the window registries know it.
+    #[must_use]
+    pub const fn app_id(self) -> &'a AppId {
+        match self {
+            Self::App(app) => &app.id,
+            Self::Module(loaded) => loaded.module.id.app_id(),
+        }
+    }
+}
+
 impl<'a> From<&'a App> for Principal<'a> {
     fn from(app: &'a App) -> Self {
         Self::App(app)

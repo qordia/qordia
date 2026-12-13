@@ -26,6 +26,7 @@
     "MIIBgTCCASegAwIBAgIU (the rest of the certificate)"
   ],
   "DataProtectionCapture": "block",
+  "DataProtectionClipboard": "desk",
   "DataProtectionDownload": "block",
   "DataProtectionPrint": "block",
   "DevToolsEnabled": false,

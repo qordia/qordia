@@ -77,6 +77,12 @@
       "$ref": "platform-manifest.v1.json#/definitions/Allowance",
       "examples": ["block"]
     },
+    "DataProtectionClipboard": {
+      "description": "Where users may paste what they copy in the windows of apps and modules: anywhere, in the windows of the same desk, in the app or module itself, or nowhere, as they cannot copy. It does not limit what they paste into a desk from other programs. A desk's manifest can limit an app further, never less.",
+      "x-display-name": "Where users may paste what they copy in desk windows",
+      "$ref": "platform-manifest.v1.json#/definitions/ClipboardReach",
+      "examples": ["desk"]
+    },
     "DataProtectionPrint": {
       "description": "Whether users may print what desks' apps and modules show, or save it as a PDF. With block, they may not, whatever the desk's manifest says.",
       "x-display-name": "Printing from desk windows",

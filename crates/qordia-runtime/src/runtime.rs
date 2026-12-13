@@ -6,6 +6,7 @@ mod calls;
 mod choices;
 mod choosing;
 mod commanding;
+mod copying;
 mod desk_settings;
 mod edges;
 mod fdc3;
@@ -34,7 +35,7 @@ mod windows;
 
 use std::collections::BTreeMap;
 use std::sync::atomic::AtomicBool;
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 
 use core::time::Duration;
 use qordia_audit::{Auditor, Telemetry};
@@ -177,6 +178,11 @@ pub struct Runtime {
     /// hears of each change in order; taken before the session and the window registries, never
     /// after.
     keyboard: Mutex<Option<InstanceId>>,
+    /// What the user copied last, if it stays in the desk. Held only to read or write it.
+    copied: Mutex<Option<copying::Copied>>,
+    /// What the system's clipboard holds in its place: the same for every window the desk opens, as
+    /// pages look for it, whatever the user's locale becomes.
+    copy_notice: OnceLock<String>,
     /// Every command with the key that runs it for the signed-in user, in the desk's order. Held
     /// only to read or write it, and taken after the keyboard, never before.
     keys: Mutex<Vec<Contributed<Command>>>,
@@ -239,6 +245,8 @@ impl Runtime {
             appearance: Mutex::default(),
             splash: Mutex::default(),
             keyboard: Mutex::default(),
+            copied: Mutex::default(),
+            copy_notice: OnceLock::new(),
             keys,
             uncleared: AtomicBool::new(false),
             activity: None,

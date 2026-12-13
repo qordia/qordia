@@ -146,6 +146,11 @@ impl Runtime {
             | Command::SetAnySetting
             | Command::ListShortcuts
             | Command::SetShortcut => self.run_desk_settings(command, all).map(Next::Answer),
+            Command::KeepCopy => {
+                self.keep_copy(me, who, all)?;
+                Ok(Next::Answer(Answer::Passed))
+            }
+            Command::KeptCopy => Ok(Next::Answer(Answer::Copy(self.kept_copy(me, who)?))),
             command => self.run_as(me, who, command, args, all),
         }
     }

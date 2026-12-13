@@ -54,7 +54,30 @@ either blocks is blocked.
 |---|---|
 | `capture` | Screenshots, recordings and shared screens show the window black. |
 | `print` | Pages cannot print. Ctrl+P, the browser's menu and the print button of its PDF viewer are gone. |
-| `download` | Downloads are cancelled. Pages cannot save to a file of the user's, and users cannot drag text, links or images out. Ctrl+S, the browser's menu and the save buttons of its PDF viewer are gone. |
+| `download` | Downloads are cancelled. Pages cannot save to a file of the user's, and users cannot drag text, links, images or files out. Ctrl+S, the browser's menu and the save buttons of its PDF viewer are gone. |
+
+`clipboard` says where its user may paste what they copy in its windows:
+
+| `clipboard` | |
+|---|---|
+| `allow`, the default | Anywhere. |
+| `desk` | In the windows of the desk's apps and modules. |
+| `app` | In the app's own windows. |
+| `block` | Nowhere, as they cannot copy. |
+
+It limits only what leaves the app: users can always paste into it. With `desk` and `app`, the desk
+keeps the copy in its memory, at most 4 MiB, and the system's clipboard gets a notice in its place,
+"What you copied in Acme Desk cannot be pasted here.", which is what other programs paste. A page whose
+own code handles the paste gets the copy as HTML too, and in any type of its own; any other gets its
+text.
+
+- Nor can users drag text, links or images out, or use the browser's menu. What a page itself lets them
+  drag, such as a card on a board, moves inside the app, but without text, HTML or links: give it a type
+  of your own, such as `application/x-card`.
+- Images cannot be copied.
+- A frame of another site inside the app, and a page the app goes to on another site, cannot copy.
+- An app where `clipboard` is `allow` can copy on what its user pasted into it from a `desk` app.
+- Ctrl+C in the browser's PDF viewer is not stopped, so show no PDF in an app that must not leak text.
 
 If Windows does not protect a window, it does not open, and the log says why. It needs version 2004 of
 Windows 10 or later, and version 102 of WebView2.
@@ -74,7 +97,8 @@ This stops a user, not a camera pointed at the screen, nor an app that means har
 shows to its own server. Apps that share a `session` can read what each other's pages store, so they
 must have the same `protection`.
 
-In this repository, `pnpm test:protection` checks this on the real runtime, on Windows.
+In this repository, `pnpm test:protection` and `pnpm test:clipboard` check this on the real runtime, on
+Windows.
 
 ## The desk's file is encrypted
 

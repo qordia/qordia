@@ -40,6 +40,8 @@ pub enum OwnText {
     DidNotRun,
     /// Where the diagnostics the user asked for are, with `{file}`.
     DiagnosticsAt,
+    /// What the user pastes where a copy that stays in the desk may not go, with `{desk}`.
+    CopyStays,
 }
 
 impl OwnText {
@@ -57,6 +59,10 @@ impl OwnText {
             Self::Notified => ("notified", "{app}: {title}"),
             Self::NewNotification => ("newNotification", "New notification"),
             Self::DidNotRun => ("didNotRun", "It did not run: {error}"),
+            Self::CopyStays => (
+                "copyStays",
+                "What you copied in {desk} cannot be pasted here.",
+            ),
             Self::DiagnosticsAt => (
                 "diagnosticsAt",
                 "Diagnostics are in {file}. They name you and this computer, and hold no token, \
@@ -122,10 +128,12 @@ impl Texts<'_> {
         setting.enum_.iter().map(label).collect()
     }
 
-    /// `text`, with each `{name}` of `values` filled.
+    /// `text`, with each `{name}` of `values` filled. None of it may be blank, so where the desk's
+    /// own is, it is in English.
     pub(super) fn own(&self, text: OwnText, values: &[(&str, &str)]) -> String {
         let (name, english) = text.parts();
         let own = self.strings.string(DESK_ID, name, &self.chain);
+        let own = own.filter(|own| !own.trim().is_empty());
         fill(own.unwrap_or(english), values)
     }
 }

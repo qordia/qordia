@@ -199,6 +199,7 @@ impl Runtime {
             self.refresh_keys();
             self.retext();
             if state == SessionState::SignedOut {
+                self.forget_copy();
                 let user = lock(&self.session).user.clone();
                 self.save(user, None);
             }

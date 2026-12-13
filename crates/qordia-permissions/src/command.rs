@@ -53,6 +53,10 @@ pub enum Command {
     ListenNotifications,
     /// Show a notification the desk's notification center was given as the operating system's.
     ShowOnSystem,
+    /// Keep what the user copied in the calling window, whose copies stay in the desk.
+    KeepCopy,
+    /// Read what the user copied last, if they may paste it in the calling window.
+    KeptCopy,
     /// Describe the calling module, or answer `null` to an app.
     CurrentModule,
     /// Describe what the desk is doing, for a developer, on a desk started with `--dev`.
@@ -121,7 +125,7 @@ pub enum Command {
 
 impl Command {
     /// Every command.
-    pub const ALL: [Self; 55] = [
+    pub const ALL: [Self; 57] = [
         Self::ListApps,
         Self::LaunchApp,
         Self::Fdc3Connect,
@@ -145,6 +149,8 @@ impl Command {
         Self::CreateNotification,
         Self::ListenNotifications,
         Self::ShowOnSystem,
+        Self::KeepCopy,
+        Self::KeptCopy,
         Self::CurrentModule,
         Self::InspectDesk,
         Self::ListCommands,
@@ -205,6 +211,8 @@ impl Command {
             Self::CreateNotification => "create_notification",
             Self::ListenNotifications => "listen_notifications",
             Self::ShowOnSystem => "show_on_system",
+            Self::KeepCopy => "keep_copy",
+            Self::KeptCopy => "kept_copy",
             Self::CurrentModule => "current_module",
             Self::InspectDesk => "inspect_desk",
             Self::ListCommands => "list_commands",
@@ -309,6 +317,8 @@ impl Command {
             | Self::SetSetting
             | Self::GetStrings => Grant::Modules,
             Self::CreateNotification
+            | Self::KeepCopy
+            | Self::KeptCopy
             | Self::CurrentModule
             | Self::Fdc3Connect
             | Self::Fdc3Post

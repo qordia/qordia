@@ -306,6 +306,7 @@ mod tests {
             },
             storage: Storage::default(),
             protection: Protection::default(),
+            copy_notice: None,
             spot: None,
             size: Size::DEFAULT,
             resizable: true,

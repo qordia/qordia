@@ -88,6 +88,7 @@ impl Runtime {
             },
             storage: self.storage(None),
             protection: self.protection_of(Principal::Module(loaded)),
+            copy_notice: self.copy_notice(Principal::Module(loaded)),
             spot: None,
             size: window.map_or(Size::DEFAULT, |window| window.size),
             resizable: window.is_none_or(|window| window.resizable),
@@ -232,10 +233,7 @@ impl Runtime {
 
     /// The app id FDC3 knows the window of `instance` by: its module's id, or its app's.
     pub(super) fn fdc3_app_of(&self, instance: &InstanceId) -> Result<AppId, RuntimeError> {
-        Ok(match self.owner_of(instance)? {
-            Principal::App(app) => app.id.clone(),
-            Principal::Module(loaded) => loaded.module.id.app_id().clone(),
-        })
+        Ok(self.owner_of(instance)?.app_id().clone())
     }
 
     /// The page of `instance` has gone: it loads another page, or its window closed. What it
