@@ -34,14 +34,15 @@ impl Runtime {
             Command::ListSettings => Ok(Answer::Settings(self.list_settings()?)),
             Command::SetAnySetting => {
                 let SettingCall { setting, value } = read(args)?;
-                let declared = self.modules.declaration(&setting);
+                let admitted = self.admitted();
+                let declared = admitted.modules.declaration(&setting);
                 let declared = declared.ok_or(RuntimeError::UnknownSetting(setting))?;
                 self.set_user_setting(&declared, value)?;
                 Ok(Answer::Passed)
             }
             Command::ListShortcuts => {
                 let keys = self.users_keys(&self.user()?);
-                let shortcuts = self.modules.shortcuts(&keys);
+                let shortcuts = self.admitted().modules.shortcuts(&keys);
                 let (shortcuts, texts) = (shortcuts.iter(), self.texts());
                 let info = shortcuts.map(|shortcut| self.shortcut_info(shortcut, &texts));
                 Ok(Answer::Shortcuts(info.collect()))
@@ -58,7 +59,8 @@ impl Runtime {
     /// Every setting of the desk, with its value for the signed-in user.
     fn list_settings(&self) -> Result<Vec<SettingInfo>, RuntimeError> {
         let user = self.user()?;
-        let (declared, texts) = (self.modules.declarations(), self.texts());
+        let admitted = self.admitted();
+        let (declared, texts) = (admitted.modules.declarations(), self.texts());
         let each = declared
             .iter()
             .map(|declared| self.setting_info(declared, &user, &texts));
@@ -85,7 +87,7 @@ impl Runtime {
             declaration: texts.setting(&id, declared.setting),
             labels: texts.labels(&id, declared.setting),
             from: setting_from(from),
-            locked: self.modules.is_locked(&id),
+            locked: self.all_modules.is_locked(&id),
             module: SettingModule {
                 id: declared.module_id().to_owned(),
                 title,
@@ -110,10 +112,11 @@ impl Runtime {
     /// back the team's, the desk's or its own, is refused when another command has it, naming
     /// that command.
     fn set_shortcut(&self, command: &str, raw: Option<&str>) -> Result<(), RuntimeError> {
-        let Some(contributed) = self.modules.command(command) else {
+        let admitted = self.admitted();
+        let Some(contributed) = admitted.modules.command(command) else {
             return Err(RuntimeError::NoCommand(command.to_owned()));
         };
-        if self.modules.is_locked(command) {
+        if admitted.modules.is_locked(command) {
             return Err(RuntimeError::Locked(command.to_owned()));
         }
         let user = self.user()?;
@@ -131,7 +134,7 @@ impl Runtime {
         };
         let key = raw.map(parse).transpose()?;
         if let Some(wanted) = key.as_ref().or(contributed.item.hotkey.as_ref()) {
-            let now = self.modules.keyed(&self.users_keys(&user));
+            let now = admitted.modules.keyed(&self.users_keys(&user));
             if let Some(holder) = key_holder(&now, wanted, command) {
                 let (key, holder) = (wanted.to_string(), holder.item.id.clone());
                 return Err(RuntimeError::KeyTaken { key, holder });

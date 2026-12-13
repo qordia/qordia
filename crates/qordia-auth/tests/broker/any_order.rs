@@ -85,7 +85,7 @@ impl World {
                 Action::Open(page) => self.page = Some(page),
                 Action::Save(_) => self.stored = true,
                 Action::Clear => self.stored = false,
-                Action::Stop => {}
+                Action::Stop | Action::KeepRoles(_) => {}
                 Action::Reply(to, answer) => {
                     assert!(self.answered.insert(to), "{to} is answered twice");
                     let active = desk.broker.state() == SessionState::Active;

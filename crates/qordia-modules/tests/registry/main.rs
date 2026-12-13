@@ -6,14 +6,17 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use proptest::prelude::*;
 use qordia_core::AppId;
-use qordia_manifest::{Hotkey, ModuleSource, Permission};
-use qordia_modules::{Listed, Lock, Locks, ModuleId, Problem, Registry, fakes, parse};
+use qordia_manifest::{Hotkey, ModuleSource, Permission, TeamDefaults};
+use qordia_modules::{
+    Command, Contributed, Listed, Lock, Locks, ModuleId, Problem, Registry, fakes, parse,
+};
 use semver::Version;
 use serde_json::{Value, json};
 use url::Url;
 
 mod interceptors;
 mod listing;
+mod roles;
 mod slots;
 mod team;
 
@@ -76,6 +79,20 @@ fn desk_keys(keys: &[(&str, &str)]) -> BTreeMap<String, Hotkey> {
     keys.iter()
         .map(|(command, key)| ((*command).to_owned(), parse(key)))
         .collect()
+}
+
+/// The key of each of `commands`, in their order.
+fn keys_of(commands: &[Contributed<Command>]) -> Vec<Option<String>> {
+    let key = |c: &Contributed<Command>| c.item.hotkey.as_ref().map(ToString::to_string);
+    commands.iter().map(key).collect()
+}
+
+fn keys_team(keys: &[(&str, &str)]) -> TeamDefaults {
+    let hotkeys = desk_keys(keys);
+    TeamDefaults {
+        hotkeys,
+        ..TeamDefaults::default()
+    }
 }
 
 fn commands(list: &[(&str, Option<&str>)], prefix: &str) -> Value {

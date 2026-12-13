@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 use std::ops::ControlFlow;
+use std::sync::Arc;
 
 use qordia_core::{AppId, Classify, CoreError, ErrorCode, IdGen, InstanceId, Limit, Timestamp};
 use qordia_types::fdc3::{
@@ -116,7 +117,7 @@ impl Classify for Rejection {
 /// The FDC3 desktop agent.
 #[derive(Debug)]
 pub struct Agent {
-    pub(crate) directory: Directory,
+    pub(crate) directory: Arc<Directory>,
     pub(crate) connections: BTreeMap<InstanceId, Connection>,
     pub(crate) channels: Channels,
     /// The user channel each restored instance starts on, until it joins or leaves one itself.
@@ -136,7 +137,7 @@ pub struct Agent {
 impl Agent {
     /// An agent for the apps in `directory`, with nothing connected.
     #[must_use]
-    pub fn new(directory: Directory) -> Self {
+    pub fn new(directory: Arc<Directory>) -> Self {
         Self {
             directory,
             connections: BTreeMap::new(),
@@ -148,6 +149,12 @@ impl Agent {
             holding: BTreeMap::new(),
             tickets: 0,
         }
+    }
+
+    /// Answers from `directory` from now on, as when the user's roles change. What is connected
+    /// stays.
+    pub fn set_directory(&mut self, directory: Arc<Directory>) {
+        self.directory = directory;
     }
 
     /// Takes one input at time `now`, with new ids from `ids`.

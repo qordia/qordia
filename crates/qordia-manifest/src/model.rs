@@ -179,6 +179,8 @@ pub struct ModuleEntry {
     pub source: ModuleSource,
     /// The most it may have, when the desk lists any (`permissions`).
     pub permissions: Option<BTreeSet<Permission>>,
+    /// The roles whose users have it, all of them the desk's, or none for everyone.
+    pub roles: BTreeSet<String>,
     /// Values for its settings, by name, not yet checked against those it declares.
     pub settings: serde_json::Map<String, serde_json::Value>,
     /// Keys for its commands, by command id, not yet checked against those it contributes.
@@ -192,6 +194,7 @@ impl ModuleEntry {
         Self {
             source: ModuleSource::Package(name.to_owned()),
             permissions: None,
+            roles: BTreeSet::new(),
             settings: serde_json::Map::new(),
             hotkeys: BTreeMap::new(),
         }
@@ -304,6 +307,8 @@ pub struct App {
     pub session: Option<String>,
     /// What the user may take out of its windows, as far as the manifest goes.
     pub protection: Protection,
+    /// The roles whose users have it, all of them the desk's, or none for everyone.
+    pub roles: BTreeSet<String>,
     /// The platform features it may use. Nothing else is granted.
     pub permissions: BTreeSet<Permission>,
     /// The scopes it may have access tokens for, all of them the desk's.

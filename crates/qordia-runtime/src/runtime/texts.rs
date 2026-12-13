@@ -168,14 +168,18 @@ impl Runtime {
     }
 
     /// Shows the desk's tray, About page and module windows' titles in the user's locale, as
-    /// the desk starts and when the locales of the desk's strings change.
+    /// the desk starts and when that or what the desk has for its user changes.
     pub(super) fn retext(&self) {
         let texts = self.texts();
-        let before = lock(&self.texted_locales).replace(texts.chain.clone());
-        if before.as_ref() == Some(&texts.chain) {
+        let text = self.desk_text(&texts);
+        let now = (texts.chain.clone(), text.clone());
+        let (chain, shown) = lock(&self.texted).replace(now).unzip();
+        if shown.as_ref() != Some(&text) {
+            self.ports.host.set_text(text);
+        }
+        if chain.as_ref() == Some(&texts.chain) {
             return;
         }
-        self.ports.host.set_text(self.desk_text(&texts));
         for instance in self.module_instances(|_| true) {
             let Some(loaded) = self.module_of(&instance) else {
                 continue;

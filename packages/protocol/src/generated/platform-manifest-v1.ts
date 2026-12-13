@@ -15,6 +15,13 @@ export type AppType = 'web';
  */
 export type ClipboardReach = 'allow' | 'desk' | 'app' | 'block';
 /**
+ * The roles, from `auth.roles.grants`, whose users the desk has this for: a user needs one of them. For anyone else the desk is as if this were not listed. Without it, everyone has it.
+ *
+ * This interface was referenced by `PlatformManifest`'s JSON-Schema
+ * via the `definition` "RoleNames".
+ */
+export type RoleNames = string[];
+/**
  * A platform feature an app or module may use.
  *
  * This interface was referenced by `PlatformManifest`'s JSON-Schema
@@ -215,6 +222,7 @@ export interface App {
    */
   session?: string;
   protection?: AppProtection;
+  roles?: RoleNames;
   /**
    * Platform features the app may use. It gets nothing that is not listed here.
    */
@@ -491,6 +499,7 @@ export interface Module {
    */
   integrity?: string;
   permissions?: PermissionCeiling;
+  roles?: RoleNames;
   /**
    * Values for the settings the module declares, by name. Users may change them for themselves.
    */
@@ -547,7 +556,7 @@ export interface SessionPolicy {
   maxMinutes?: number;
 }
 /**
- * The roles the desk grants its user, from a claim of the provider's ID token, such as the user's groups. They are worked out at sign-in.
+ * The roles the desk grants its user, from a claim of the provider's ID token, such as the user's groups. They are worked out at sign-in, and again whenever the provider sends a new ID token.
  *
  * This interface was referenced by `PlatformManifest`'s JSON-Schema
  * via the `definition` "Roles".

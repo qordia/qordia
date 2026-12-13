@@ -119,7 +119,7 @@ pub struct Live {
     /// roles. The secret store has little room.
     pub(crate) fingerprint: String,
     pub(crate) roles: BTreeSet<String>,
-    /// Why the ID token granted no roles, at sign-in. A session of an earlier run never says.
+    /// Why the last ID token granted no roles. A session of an earlier run does not say.
     pub(crate) missing: Option<Missing>,
     pub(crate) tokens: Tokens,
     /// When the provider must next hear from the desk.

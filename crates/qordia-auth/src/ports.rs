@@ -66,6 +66,9 @@ pub enum IdpAnswer {
         lasts: Option<Duration>,
         /// The refresh token that replaces the one sent, if it does.
         refresh: Option<RefreshToken>,
+        /// The claims of the ID token, whose signature is good, or why it cannot be read, if it
+        /// sent one and the desk grants roles.
+        claims: Option<Result<Box<Claims>, IdpError>>,
     },
 }
 

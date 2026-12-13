@@ -4,20 +4,20 @@
 use std::collections::BTreeMap;
 
 use qordia_core::{AppId, InstanceId, without_directory};
-use qordia_manifest::{App, Manifest};
+use qordia_manifest::App;
 use qordia_modules::Module;
 use qordia_types::fdc3::{AppIdentifier, AppMetadata, Icon, Image};
 use qordia_types::manifest_v1::IntentHandler;
 
 /// The manifest's apps, in its order, then the desk's modules, as the agent describes them to
 /// other apps.
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct Directory {
     apps: Vec<Listing>,
 }
 
 /// One app of the manifest.
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub(crate) struct Listing {
     pub(crate) id: AppId,
     /// How FDC3 describes it, without an instance.
@@ -30,10 +30,13 @@ pub(crate) struct Listing {
 }
 
 impl Directory {
-    /// The directory of `manifest`'s apps and the desk's `modules`.
+    /// The directory of the manifest's `apps` and the desk's `modules`.
     #[must_use]
-    pub fn new<'a>(manifest: &Manifest, modules: impl IntoIterator<Item = &'a Module>) -> Self {
-        let apps = manifest.apps().iter().map(|app| Listing {
+    pub fn new<'a>(
+        apps: impl IntoIterator<Item = &'a App>,
+        modules: impl IntoIterator<Item = &'a Module>,
+    ) -> Self {
+        let apps = apps.into_iter().map(|app| Listing {
             id: app.id.clone(),
             metadata: app_metadata(app),
             intents: app.intents.clone(),
@@ -224,7 +227,7 @@ mod tests {
         let location = Url::parse("file:///desk/qordia.json").unwrap();
         let text = manifest.to_string();
         let manifest = qordia_manifest::parse(text.as_bytes(), &location).unwrap();
-        let directory = Directory::new(&manifest, []);
+        let directory = Directory::new(manifest.apps(), []);
         for (wanted, found) in [
             ("chart", Some("chart")),
             ("chart@acme.example", Some("chart@acme.example")),

@@ -32,6 +32,16 @@ pub enum Principal<'a> {
 }
 
 impl<'a> Principal<'a> {
+    /// Whether the desk has it for a user with `roles`: one it lists, unless it lists none.
+    #[must_use]
+    pub fn is_for(self, roles: &BTreeSet<String>) -> bool {
+        let listed = match self {
+            Self::App(app) => &app.roles,
+            Self::Module(loaded) => &loaded.entry.roles,
+        };
+        listed.is_empty() || !listed.is_disjoint(roles)
+    }
+
     /// Its id, as FDC3 and the window registries know it.
     #[must_use]
     pub const fn app_id(self) -> &'a AppId {

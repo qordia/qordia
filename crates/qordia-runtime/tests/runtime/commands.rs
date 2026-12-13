@@ -27,7 +27,7 @@ pub(crate) fn audit() -> Value {
 }
 
 /// A module whose command the tray menu lists.
-fn tools() -> Value {
+pub(crate) fn tools() -> Value {
     json!({"id": "acme.tools", "version": "1.0.0", "engine": "*", "title": "Tools",
         "main": "index.js", "contributes": {
             "commands": [{"id": "acme.tools.show", "title": "Show tools", "tray": true}]}})
@@ -49,7 +49,7 @@ pub(crate) fn handle(desk: &Desk, from: &InstanceId, command: &str, listening: b
     desk.call_module(from, Command::ListenCommand, &args)
 }
 
-fn run(desk: &Desk, from: &InstanceId, command: &str) -> Answered {
+pub(crate) fn run(desk: &Desk, from: &InstanceId, command: &str) -> Answered {
     desk.call_module(from, Command::RunCommand, &json!({ "command": command }))
 }
 

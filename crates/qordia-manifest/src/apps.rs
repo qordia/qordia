@@ -25,10 +25,11 @@ fn key_fix() -> String {
 }
 
 /// The apps that pass every check, in manifest order. Ids and keys are unique, and their scopes
-/// are among `scopes`, the desk's.
+/// and roles are among the desk's, `scopes` and `granted`.
 pub(crate) fn apps(
     records: &[record::App],
     scopes: &BTreeSet<Scope>,
+    granted: Option<&record::Roles>,
     base: &Base,
     issues: &mut Issues,
 ) -> Vec<App> {
@@ -37,7 +38,7 @@ pub(crate) fn apps(
     }
     let mut apps: Vec<App> = Vec::with_capacity(records.len());
     for (i, record) in records.iter().enumerate() {
-        let Some(app) = app(i, record, scopes, base, issues) else {
+        let Some(app) = app(i, record, scopes, granted, base, issues) else {
             continue;
         };
         let clash = clash(&apps, &app, i).or_else(|| clash_in_session(&apps, &app, i));
@@ -56,6 +57,7 @@ fn app(
     i: usize,
     record: &record::App,
     scopes: &BTreeSet<Scope>,
+    granted: Option<&record::Roles>,
     base: &Base,
     issues: &mut Issues,
 ) -> Option<App> {
@@ -95,6 +97,7 @@ fn app(
     }
     let listed = record.auth.as_ref().map_or(&[][..], |auth| &auth.scopes);
     let scopes = auth::within_desk(listed, &at("auth.scopes"), scopes, issues);
+    let roles = auth::roles_listed(record.roles.as_ref(), &at("roles"), granted, issues);
     Some(App {
         id: id?,
         key: key?,
@@ -104,6 +107,7 @@ fn app(
         resizable: window.resizable.unwrap_or(true),
         session: record.session.clone(),
         protection: protection(record.protection.as_ref()),
+        roles,
         permissions: record.permissions.iter().copied().collect(),
         scopes,
         listing,
@@ -225,7 +229,7 @@ mod tests {
 
     fn check(records: &[record::App]) -> (Vec<App>, Vec<Issue>) {
         let mut issues = Issues::default();
-        let apps = apps(records, &BTreeSet::new(), &base(), &mut issues);
+        let apps = apps(records, &BTreeSet::new(), None, &base(), &mut issues);
         let found = issues
             .finish(Some(()))
             .err()

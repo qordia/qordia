@@ -7,6 +7,7 @@ use qordia_core::Limit;
 use qordia_types::manifest_v1 as record;
 use url::Url;
 
+use crate::auth::roles_listed;
 use crate::check::{SPLIT, key_path, within};
 use crate::error::{Issue, Issues};
 use crate::hotkey::Hotkey;
@@ -33,9 +34,11 @@ pub const FIRST_PARTY: [&str; 5] = [
 /// it lists.
 pub const INSPECTOR: &str = "@qordia/inspector";
 
-/// The modules listed, in order, or Qordia's own when the manifest has no `modules` list.
+/// The modules listed, in order, or Qordia's own when the manifest has no `modules` list. Their
+/// roles are among the `granted`.
 pub(crate) fn modules(
     records: Option<&record::Modules>,
+    granted: Option<&record::Roles>,
     base: &Base,
     issues: &mut Issues,
 ) -> Vec<ModuleEntry> {
@@ -47,7 +50,7 @@ pub(crate) fn modules(
     }
     let mut modules: Vec<ModuleEntry> = Vec::with_capacity(records.len());
     for (i, record) in records.iter().enumerate() {
-        let Some(module) = module(i, record, base, issues) else {
+        let Some(module) = module(i, record, granted, base, issues) else {
             continue;
         };
         if modules.iter().any(|m| m.source == module.source) {
@@ -65,12 +68,14 @@ pub(crate) fn modules(
 fn module(
     i: usize,
     record: &record::Module,
+    granted: Option<&record::Roles>,
     base: &Base,
     issues: &mut Issues,
 ) -> Option<ModuleEntry> {
     let at = |field: &str| format!("modules[{i}].{field}");
     let limit = Limit::ContributionsPerModule;
     let fix = "set only what the module declares";
+    let roles = roles_listed(record.roles.as_ref(), &at("roles"), granted, issues);
     within(&at("settings"), record.settings.len(), limit, fix, issues);
     within(&at("hotkeys"), record.hotkeys.len(), limit, fix, issues);
     let source = issues.keep(entry_source(
@@ -96,6 +101,7 @@ fn module(
     Some(ModuleEntry {
         source,
         permissions,
+        roles,
         settings: record.settings.clone(),
         hotkeys: hotkeys(&record.hotkeys, &at("hotkeys"), issues),
     })

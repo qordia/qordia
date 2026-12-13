@@ -96,6 +96,30 @@ fn grant(role: &str, values: &[String], path: &str, issues: &mut Issues) -> BTre
     values.iter().cloned().collect()
 }
 
+/// The roles `listed` at `path`, all of them among those `granted`, or none for everyone.
+pub(crate) fn roles_listed(
+    listed: Option<&record::RoleNames>,
+    path: &str,
+    granted: Option<&record::Roles>,
+    issues: &mut Issues,
+) -> BTreeSet<String> {
+    let Some(record::RoleNames(listed)) = listed else {
+        return BTreeSet::new();
+    };
+    if listed.is_empty() {
+        let fix = "list a role, or remove it for everyone";
+        issues.push(Issue::new(path, "it lists no role", fix));
+    }
+    for (i, role) in listed.iter().enumerate() {
+        if !granted.is_some_and(|roles| roles.grants.contains_key(role)) {
+            let problem = format!("`{role}` is not one of the desk's roles");
+            let fix = "add it to the desk's `auth.roles.grants`, or remove it here";
+            issues.push(Issue::new(format!("{path}[{i}]"), problem, fix));
+        }
+    }
+    listed.iter().cloned().collect()
+}
+
 /// The scopes `listed` at `path`, all of them the desk's.
 pub(crate) fn within_desk(
     listed: &[String],

@@ -39,7 +39,7 @@ impl Runtime {
     /// the module windows still open close.
     pub(super) fn open_modules(&self) {
         self.close_modules();
-        for loaded in self.modules.session_modules() {
+        for loaded in self.admitted().modules.session_modules() {
             if let Err(error) = self.open_module(loaded, None) {
                 let module = &loaded.module.id;
                 tracing::warn!(%module, %error, "cannot open a module's window");
@@ -335,7 +335,7 @@ impl Runtime {
     }
 
     fn module_by(&self, app: &AppId) -> Option<&Loaded> {
-        let mut modules = self.modules.modules().iter();
+        let mut modules = self.all_modules.modules().iter();
         modules.find(|loaded| loaded.module.id.app_id() == app)
     }
 

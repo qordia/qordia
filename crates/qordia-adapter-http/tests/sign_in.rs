@@ -11,6 +11,7 @@ use axum::Router;
 use axum::extract::{ConnectInfo, State};
 use axum::http::{StatusCode, Uri, header};
 use axum::response::{IntoResponse, Response};
+use axum::routing::get;
 use qordia_adapter_http::{HttpIdp, Network, SystemBrowser};
 use qordia_auth::{
     Browser, ExchangeId, IdpAnswer, IdpClient, IdpError, IdpRequest, RefreshToken, Report,
@@ -27,6 +28,8 @@ struct Provider {
     answers: Arc<Mutex<Vec<(u16, Value)>>>,
     forms: Arc<Mutex<Vec<String>>>,
     peers: Arc<Mutex<Vec<SocketAddr>>>,
+    /// What signs its tokens. Without any, it never answers who asks for them.
+    keys: Option<Vec<Value>>,
     issuer: String,
 }
 
@@ -37,13 +40,13 @@ impl Provider {
             "issuer": issuer,
             "authorization_endpoint": format!("{issuer}/authorize"),
             "token_endpoint": format!("{issuer}/token"),
-            "jwks_uri": format!("{issuer}/keys"),
+            "jwks_uri": format!("{issuer}{}", if self.keys.is_some() { "/keys" } else { "/slow" }),
             "revocation_endpoint": format!("{issuer}/revoke"),
             "userinfo_endpoint": format!("{issuer}/me"),
         });
         let (status, answer) = match uri.path() {
             "/.well-known/openid-configuration" => (200, document),
-            "/keys" => (200, json!({ "keys": [] })),
+            "/keys" => (200, json!({ "keys": self.keys })),
             _ => {
                 self.forms.lock().unwrap().push(format!("{uri} {body}"));
                 self.answers.lock().unwrap().pop().unwrap()
@@ -65,12 +68,18 @@ struct Desk {
 
 /// A desk whose provider gives `answers`, last first.
 fn desk(answers: Vec<(u16, Value)>) -> Desk {
+    desk_granting(answers, Some(Vec::new()), &json!(null))
+}
+
+/// As [`desk`], whose provider signs with `keys`, and which grants `roles`, if any.
+fn desk_granting(answers: Vec<(u16, Value)>, keys: Option<Vec<Value>>, roles: &Value) -> Desk {
     let tasks = Runtime::new().unwrap();
     let listener = tasks.block_on(tokio::net::TcpListener::bind("127.0.0.1:0"));
     let listener = listener.unwrap();
     let issuer = format!("http://{}", listener.local_addr().unwrap());
     let provider = Provider {
         answers: Arc::new(Mutex::new(answers)),
+        keys,
         issuer: issuer.clone(),
         ..Provider::default()
     };
@@ -81,7 +90,10 @@ fn desk(answers: Vec<(u16, Value)>) -> Desk {
         provider.peers.lock().unwrap().push(peer);
         provider.answer(&uri, &body)
     };
-    let app = Router::new().fallback(answer).with_state(provider.clone());
+    let app = Router::new()
+        .route("/slow", get(core::future::pending::<()>))
+        .fallback(answer)
+        .with_state(provider.clone());
     let server = axum::serve(
         listener,
         app.into_make_service_with_connect_info::<SocketAddr>(),
@@ -89,7 +101,7 @@ fn desk(answers: Vec<(u16, Value)>) -> Desk {
     tasks.spawn(server.into_future());
     let manifest = json!({
         "platform": { "id": "acme", "name": "Acme" }, "apps": [],
-        "auth": { "issuer": issuer, "clientId": "desk" },
+        "auth": { "issuer": issuer, "clientId": "desk", "roles": roles },
     });
     let location = Url::parse("file:///desk/qordia.json").unwrap();
     let manifest = qordia_manifest::parse(manifest.to_string().as_bytes(), &location).unwrap();
@@ -130,6 +142,33 @@ impl Desk {
 }
 
 #[test]
+fn a_refresh_gives_the_claims_of_an_id_token_only_to_a_desk_that_grants_roles() {
+    let fixture: Value = serde_json::from_str(include_str!("fixtures/id-tokens.json")).unwrap();
+    let signed = &fixture["roles"];
+    let part = |i: usize| signed["groups"][i].as_str().unwrap();
+    let token = [part(0), part(1), part(2)].join(".");
+    let roles = json!({ "grants": { "trader": ["g1"] } });
+    for (roles, keys, given) in [
+        (&roles, Some(vec![signed["key"].clone()]), Some(true)),
+        // The session goes on with a token that nobody can check.
+        (&roles, Some(Vec::new()), Some(false)),
+        (&roles, None, Some(false)),
+        (&json!(null), Some(vec![signed["key"].clone()]), None),
+    ] {
+        let tokens = json!({ "access_token": "a1", "id_token": token });
+        let desk = desk_granting(vec![(200, tokens)], keys, roles);
+        let Ok(IdpAnswer::Refreshed { claims, .. }) = desk.refresh() else {
+            panic!("no tokens")
+        };
+        assert_eq!(claims.as_ref().map(Result::is_ok), given, "{roles}");
+        if let Some(Ok(claims)) = claims {
+            let granted = claims.granted(desk.auth.roles.as_ref().unwrap()).unwrap();
+            assert!(granted.contains("trader"));
+        }
+    }
+}
+
+#[test]
 fn a_refresh_gives_the_tokens_the_provider_sends() {
     let tokens = json!({ "access_token": "a1", "expires_in": 60, "refresh_token": "r2" });
     let desk = desk(vec![(200, tokens)]);
@@ -137,9 +176,10 @@ fn a_refresh_gives_the_tokens_the_provider_sends() {
         access,
         lasts,
         refresh,
+        claims: None,
     }) = desk.refresh()
     else {
-        panic!("no tokens")
+        panic!("no tokens, or claims")
     };
     assert_eq!(
         (access.expose(), lasts),

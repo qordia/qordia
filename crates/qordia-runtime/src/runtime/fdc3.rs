@@ -2,7 +2,7 @@
 //! messages, and time passes for its timeouts. An instance the agent launches opens like any
 //! app's window, under the id the agent chose, and one it closes closes like any other.
 
-use std::sync::MutexGuard;
+use std::sync::{Arc, MutexGuard};
 
 use qordia_core::{InstanceId, lock};
 use qordia_fdc3::{Agent, Input, Launch, Outbox, Rejection, Ticket};
@@ -176,8 +176,11 @@ impl Runtime {
     /// The agent, held while it takes one input and its messages go to the transport, so each
     /// instance gets them in the order the agent sent them. `Transport::send` never blocks or
     /// calls back. The registry may be read while it is held, but it is never taken while the
-    /// registry or the broker is, nor held across a call to any other port.
+    /// registry or the broker is, nor held across a call to any other port. It knows the apps and
+    /// modules the desk has for its user now.
     pub(super) fn agent(&self) -> MutexGuard<'_, Agent> {
-        lock(&self.agent)
+        let mut agent = lock(&self.agent);
+        agent.set_directory(Arc::clone(&self.admitted().directory));
+        agent
     }
 }

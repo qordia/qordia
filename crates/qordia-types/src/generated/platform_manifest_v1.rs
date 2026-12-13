@@ -131,6 +131,8 @@ pub struct App {
     ///Who publishes the app.
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub publisher: ::std::option::Option<::std::string::String>,
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub roles: ::std::option::Option<RoleNames>,
     ///Screenshots of the app.
     #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
     pub screenshots: ::std::vec::Vec<Screenshot>,
@@ -655,6 +657,8 @@ pub struct Module {
     pub integrity: ::std::option::Option<::std::string::String>,
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub permissions: ::std::option::Option<PermissionCeiling>,
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub roles: ::std::option::Option<RoleNames>,
     ///Values for the settings the module declares, by name. Users may change them for themselves.
     #[serde(default, skip_serializing_if = "::serde_json::Map::is_empty")]
     pub settings: ::serde_json::Map<::std::string::String, ::serde_json::Value>,
@@ -869,7 +873,27 @@ pub struct RemoteState {
     ///The service's URL.
     pub url: ::std::string::String,
 }
-///The roles the desk grants its user, from a claim of the provider's ID token, such as the user's groups. They are worked out at sign-in.
+///The roles, from `auth.roles.grants`, whose users the desk has this for: a user needs one of them. For anyone else the desk is as if this were not listed. Without it, everyone has it.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]
+#[serde(transparent)]
+pub struct RoleNames(pub ::std::vec::Vec<::std::string::String>);
+impl ::std::ops::Deref for RoleNames {
+    type Target = ::std::vec::Vec<::std::string::String>;
+    fn deref(&self) -> &::std::vec::Vec<::std::string::String> {
+        &self.0
+    }
+}
+impl ::std::convert::From<RoleNames> for ::std::vec::Vec<::std::string::String> {
+    fn from(value: RoleNames) -> Self {
+        value.0
+    }
+}
+impl ::std::convert::From<::std::vec::Vec<::std::string::String>> for RoleNames {
+    fn from(value: ::std::vec::Vec<::std::string::String>) -> Self {
+        Self(value)
+    }
+}
+///The roles the desk grants its user, from a claim of the provider's ID token, such as the user's groups. They are worked out at sign-in, and again whenever the provider sends a new ID token.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct Roles {

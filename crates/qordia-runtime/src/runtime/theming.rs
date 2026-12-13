@@ -208,7 +208,7 @@ impl Runtime {
 
     /// Whether machine policy locks the user's mode.
     fn mode_locked(&self) -> bool {
-        self.modules.is_locked(&setting_id(DESK_ID, THEME_MODE))
+        self.all_modules.is_locked(&setting_id(DESK_ID, THEME_MODE))
     }
 
     /// The signed-in user's mode, unless policy locks it, else the team's, else the desk's.
@@ -222,7 +222,7 @@ impl Runtime {
 
     /// The desk's own setting of its mode.
     fn mode_setting(&self) -> Result<Declared<'_>, RuntimeError> {
-        let own = self.modules.own(THEME_MODE);
+        let own = self.all_modules.own(THEME_MODE);
         own.ok_or_else(|| RuntimeError::UnknownSetting(setting_id(DESK_ID, THEME_MODE)))
     }
 }

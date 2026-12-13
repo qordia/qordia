@@ -86,11 +86,11 @@ impl Runtime {
     }
 
     /// What the system's clipboard holds in place of a copy that stays in the desk, if the user may
-    /// paste any such copy in a window of `who`.
+    /// paste any such copy in a window of `who`: perhaps from an app they get a role for later.
     pub(super) fn copy_notice(&self, who: Principal<'_>) -> Option<String> {
         let reach = |who| self.protection_of(who).clipboard;
         let apps = self.manifest.apps().iter().map(Principal::App);
-        let modules = self.modules.modules().iter().map(Principal::Module);
+        let modules = self.all_modules.modules().iter().map(Principal::Module);
         let desks = |it| reach(it) == ClipboardReach::Desk;
         let pastes = stays(reach(who)) || apps.chain(modules).any(desks);
         let notice = || {

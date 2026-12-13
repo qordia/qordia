@@ -184,7 +184,8 @@ impl Runtime {
         let mut actions = request.actions;
         let kind = request.context.get("type").and_then(Value::as_str);
         if let Some(kind) = kind {
-            let contributed = self.modules.notification_actions(kind);
+            let modules = &self.admitted().modules;
+            let contributed = modules.notification_actions(kind);
             actions.extend(contributed.map(|(_, action)| NotificationButton {
                 app: serde_json::Map::new(),
                 context: serde_json::Map::new(),
@@ -239,7 +240,8 @@ impl Runtime {
 
     /// Whether the notification center's module is up: its window opens or is open.
     fn notification_center_up(&self) -> bool {
-        let Some(center) = self.modules.notification_center() else {
+        let modules = &self.admitted().modules;
+        let Some(center) = modules.notification_center() else {
             return false;
         };
         let windows = self.module_instances(|loaded| loaded.module.id == *center);

@@ -90,6 +90,10 @@ impl Runtime {
             if self.is_layout_due() {
                 return Err(RuntimeError::Unsettled);
             }
+            // Reserved now, so it closes with the others if its user loses it from here on.
+            if !self.admitted().has(app) {
+                return Err(RuntimeError::UnknownApp(app.id.clone()));
+            }
             let state = start.state;
             let owned = Owned {
                 user,
@@ -147,7 +151,7 @@ impl Runtime {
         Ok(WindowInfo {
             instance_id: window.instance.to_string(),
             app_id: window.app.to_string(),
-            title: self.app(&window.app)?.title.clone(),
+            title: self.any_app(&window.app)?.title.clone(),
             position: window.state.corner.position().into(),
             size: window.state.size.into(),
             focused: window.state.focused,

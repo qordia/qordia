@@ -15,8 +15,8 @@ use qordia_workspace::{Key, StoreError};
 /// Why a runtime command failed.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum RuntimeError {
-    /// The manifest has no app with this id.
-    #[error("the manifest has no app `{0}`")]
+    /// The desk has no app with this id, or not for its user.
+    #[error("the desk has no app `{0}`")]
     UnknownApp(AppId),
     /// A malformed id, or a cap from [`Limit`].
     #[error(transparent)]
@@ -215,7 +215,7 @@ mod tests {
         let error = RuntimeError::UnknownApp(AppId::parse("chart").unwrap());
         let public = to_platform_error(&error);
         assert_eq!(public.code, ErrorCode::NotFound);
-        assert_eq!(public.message, "the manifest has no app `chart`");
+        assert_eq!(public.message, "the desk has no app `chart`");
     }
 
     #[test]

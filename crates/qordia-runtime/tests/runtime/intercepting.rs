@@ -17,14 +17,19 @@ use crate::layouts::{CHANNEL, broadcast, current, instrument};
 use crate::support::{Answered, Desk};
 
 /// A module granted `broadcasts.intercept`, whose interceptor `<id>.broadcasts` comes at `order`.
-fn interceptor(id: &str, order: u32) -> Value {
+pub(crate) fn interceptor(id: &str, order: u32) -> Value {
     json!({"id": id, "version": "1.0.0", "engine": "*", "title": id, "main": "index.js",
         "permissions": ["broadcasts.intercept", "desk.inspect"],
         "contributes": {"interceptors": [
             {"id": format!("{id}.broadcasts"), "on": "fdc3.broadcast", "order": order}]}})
 }
 
-fn listen(desk: &Desk, page: &InstanceId, interceptor: &str, listening: bool) -> Answered {
+pub(crate) fn listen(
+    desk: &Desk,
+    page: &InstanceId,
+    interceptor: &str,
+    listening: bool,
+) -> Answered {
     let args = json!({ "interceptor": interceptor, "listening": listening });
     desk.call_module(page, Command::ListenInterceptor, &args)
 }
@@ -56,7 +61,7 @@ fn guarded() -> (Desk, [InstanceId; 3]) {
 }
 
 /// The questions since the last look, and the page asked each.
-fn questions(desk: &Desk) -> Vec<(Value, InstanceId)> {
+pub(crate) fn questions(desk: &Desk) -> Vec<(Value, InstanceId)> {
     let events = desk.events.take().into_iter();
     let asked = events.filter(|(event, _)| event["type"] == "interception.requested");
     let asked = asked.map(|(event, to)| {

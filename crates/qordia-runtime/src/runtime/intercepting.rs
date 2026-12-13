@@ -48,7 +48,8 @@ impl Runtime {
     ) -> Result<(), RuntimeError> {
         let module = &loaded.module.id;
         let own = |stop: &&Stop| stop.module == *module && stop.interceptor == id;
-        let all = self.modules.interceptors(InterceptionPoint::Fdc3Broadcast);
+        let modules = &self.admitted().modules;
+        let all = modules.interceptors(InterceptionPoint::Fdc3Broadcast);
         let Some(stop) = all.iter().find(own).cloned() else {
             let module = module.clone();
             return Err(RuntimeError::NoInterceptor {
@@ -82,7 +83,8 @@ impl Runtime {
         if holds.is_empty() {
             return;
         }
-        let order = self.modules.interceptors(InterceptionPoint::Fdc3Broadcast);
+        let modules = &self.admitted().modules;
+        let order = modules.interceptors(InterceptionPoint::Fdc3Broadcast);
         let now = self.now();
         let held = holds.iter().map(|held| {
             // The agent checked that the context is an object.

@@ -4,24 +4,10 @@ use std::collections::BTreeMap;
 
 use proptest::prelude::*;
 use qordia_manifest::{Hotkey, TeamDefaults};
-use qordia_modules::{Command, Contributed, Lock, Locks, THEME_MODE};
+use qordia_modules::{Lock, Locks, THEME_MODE};
 use serde_json::json;
 
-use super::{build, commands, desk_keys, id, listed, toasts, value};
-
-/// The key of each of `commands`, in their order.
-fn keys_of(commands: &[Contributed<Command>]) -> Vec<Option<String>> {
-    let key = |c: &Contributed<Command>| c.item.hotkey.as_ref().map(ToString::to_string);
-    commands.iter().map(key).collect()
-}
-
-fn keys_team(keys: &[(&str, &str)]) -> TeamDefaults {
-    let hotkeys = desk_keys(keys);
-    TeamDefaults {
-        hotkeys,
-        ..TeamDefaults::default()
-    }
-}
+use super::{build, commands, desk_keys, id, keys_of, keys_team, listed, toasts, value};
 
 #[test]
 fn the_teams_values_come_between_the_users_and_the_desks() {

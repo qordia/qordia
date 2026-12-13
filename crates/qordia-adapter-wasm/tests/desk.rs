@@ -158,7 +158,7 @@ fn mistakes_are_reported_as_text() {
     let (desk, blotter) = connected();
     assert_eq!(
         desk.open("chart").unwrap_err(),
-        "the manifest has no app `chart`"
+        "the desk has no app `chart`"
     );
     assert!(desk.open("").is_err());
     assert!(desk.connect("", 0).is_err());

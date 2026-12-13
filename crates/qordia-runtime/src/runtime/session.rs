@@ -3,6 +3,7 @@
 //! shows no session to its pages.
 
 use core::time::Duration;
+use std::collections::BTreeSet;
 use std::sync::MutexGuard;
 use std::sync::atomic::Ordering;
 
@@ -141,6 +142,10 @@ impl Runtime {
         {
             self.close_apps();
             self.close_modules();
+            if self.set_roles(&BTreeSet::new()) {
+                self.refresh_keys();
+                self.retext();
+            }
         }
     }
 
@@ -182,12 +187,17 @@ impl Runtime {
 
     /// Gives the held broker one input, and lets the desk know if that changes the session.
     fn drive(&self, broker: &mut Broker<Reply>, input: Input<Reply>) {
-        let before = self.session();
+        let (before, had) = (self.session(), self.admitted());
         if let Some(error) = self.act(broker, input) {
             // No browser, so nobody comes back from it.
             self.act(broker, Input::GiveUp(error));
         }
         let state = self.session();
+        // Before the windows of a locked desk show again. A new session opens what it may itself.
+        let goes_on = state == SessionState::Active && before != SessionState::SignedOut;
+        if goes_on && !self.admitted().is_same_desk(&had) {
+            self.readmit();
+        }
         if state != before {
             let event = Event::Session(SessionEvent {
                 type_: SessionEventType::SessionChanged,
@@ -223,6 +233,10 @@ impl Runtime {
                 Action::Stop => self.ports.browser.stop(),
                 Action::Save(session) => self.keep(broker.entry(), &session),
                 Action::Clear => self.clear(broker.entry()),
+                Action::KeepRoles(error) => tracing::warn!(
+                    %error,
+                    "the user's roles stay as they were, as the new ID token is no good"
+                ),
                 Action::Reply(reply, answer) => {
                     let answer = answer.map(|token| token.map_or(Answer::Passed, Answer::Token));
                     reply(answer.map_err(|error| to_platform_error(&error)));
@@ -235,16 +249,19 @@ impl Runtime {
     /// Notes the state of the session, before anyone who waited for it goes on.
     fn note(&self, broker: &Broker<Reply>, now: Timestamp) {
         let state = broker.state();
+        // A locked desk keeps its windows, and one whose user has signed out until they close.
+        let regranted = broker.roles().is_some_and(|roles| self.set_roles(roles));
         let mut session = lock(&self.session);
-        if session.state == state {
+        let changed = session.state != state;
+        if state == SessionState::Active && (changed || regranted) {
+            log_roles(broker);
+        }
+        if !changed {
             return;
         }
         (session.state, session.since) = (state, now);
         if let Some(subject) = broker.subject() {
             session.user = UserKey::of(&broker.auth().issuer, subject);
-        }
-        if state == SessionState::Active {
-            log_roles(broker);
         }
         audit_session(&self.ports.audit, broker, state);
     }
@@ -300,8 +317,10 @@ impl Runtime {
     pub(super) fn launch_start_workspace(&self) {
         let apps = self.manifest.start_workspace().map(|space| &space.apps);
         for app in apps.into_iter().flatten() {
-            if let Err(error) = self.launch_app(app) {
-                tracing::warn!(%error, "cannot open a start-up app");
+            match self.launch_app(app) {
+                // Everyone starts with the same apps, less those that are not for their roles.
+                Ok(_) | Err(RuntimeError::UnknownApp(_)) => {}
+                Err(error) => tracing::warn!(%error, "cannot open a start-up app"),
             }
         }
     }
@@ -320,7 +339,8 @@ impl Runtime {
         }
     }
 
-    /// Closes the window of `instance`, which has just opened, if its session is over.
+    /// Closes the window of `instance`, which has just opened, if its session is over, or its user
+    /// lost its app meanwhile.
     pub(super) fn close_if_over(&self, instance: &InstanceId) {
         let over = self.registry().closes(instance);
         if over {

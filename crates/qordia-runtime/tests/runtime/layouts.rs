@@ -67,7 +67,7 @@ pub(crate) fn broadcast(desk: &Desk, from: &InstanceId, context: &Value) {
 }
 
 /// What the agent answers `kind` from `from` with.
-fn ask(desk: &Desk, from: &InstanceId, kind: &str, payload: &Value) -> Value {
+pub(crate) fn ask(desk: &Desk, from: &InstanceId, kind: &str, payload: &Value) -> Value {
     desk.sent.take();
     desk.post(from, kind, payload);
     desk.one_sent().1["payload"].clone()

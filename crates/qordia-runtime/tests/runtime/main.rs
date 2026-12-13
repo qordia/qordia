@@ -26,6 +26,7 @@ mod notifications;
 mod pinning;
 mod reloading;
 mod roaming;
+mod roles;
 mod session;
 mod settings;
 mod shortcuts;

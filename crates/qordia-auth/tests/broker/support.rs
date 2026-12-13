@@ -136,7 +136,12 @@ impl Desk {
 
     /// The claims of a good ID token for a sign-in on `page`, changed by `change`.
     pub(crate) fn claims(&self, page: &Url, change: &Value) -> Claims {
-        let claims = id_token(self.broker.auth(), "alice", &field(page, "nonce"), self.now);
+        self.claims_with(&field(page, "nonce"), change)
+    }
+
+    /// As [`Self::claims`], with `nonce`, which the ID token of a refresh may leave empty.
+    pub(crate) fn claims_with(&self, nonce: &str, change: &Value) -> Claims {
+        let claims = id_token(self.broker.auth(), "alice", nonce, self.now);
         serde_json::from_value(changed(claims, change)).unwrap()
     }
 
@@ -229,6 +234,7 @@ pub(crate) fn refreshed(access: &str, refresh: Option<&str>) -> IdpAnswer {
         access: AccessToken::new(access.to_owned()),
         lasts: Some(Duration::from_hours(1)),
         refresh: refresh.map(|token| RefreshToken::new(token.to_owned())),
+        claims: None,
     }
 }
 

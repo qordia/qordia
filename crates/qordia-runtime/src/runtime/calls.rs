@@ -126,7 +126,7 @@ impl Runtime {
         let args: Args = read(all)?;
         match command {
             Command::ListApps => {
-                let apps = self.manifest.apps().iter().map(qordia_fdc3::app_metadata);
+                let apps = self.apps().map(qordia_fdc3::app_metadata);
                 Ok(Next::Answer(Answer::Apps(apps.collect())))
             }
             Command::LaunchApp => {

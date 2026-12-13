@@ -191,6 +191,9 @@
         "protection": {
           "$ref": "#/definitions/AppProtection"
         },
+        "roles": {
+          "$ref": "#/definitions/RoleNames"
+        },
         "permissions": {
           "description": "Platform features the app may use. It gets nothing that is not listed here.",
           "type": "array",
@@ -617,6 +620,9 @@
         "permissions": {
           "$ref": "#/definitions/PermissionCeiling"
         },
+        "roles": {
+          "$ref": "#/definitions/RoleNames"
+        },
         "settings": {
           "description": "Values for the settings the module declares, by name. Users may change them for themselves.",
           "type": "object",
@@ -730,9 +736,17 @@
         }
       }
     },
+    "RoleNames": {
+      "title": "RoleNames",
+      "description": "The roles, from `auth.roles.grants`, whose users the desk has this for: a user needs one of them. For anyone else the desk is as if this were not listed. Without it, everyone has it.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "Roles": {
       "title": "Roles",
-      "description": "The roles the desk grants its user, from a claim of the provider's ID token, such as the user's groups. They are worked out at sign-in.",
+      "description": "The roles the desk grants its user, from a claim of the provider's ID token, such as the user's groups. They are worked out at sign-in, and again whenever the provider sends a new ID token.",
       "type": "object",
       "additionalProperties": false,
       "required": ["grants"],

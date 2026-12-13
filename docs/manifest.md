@@ -85,7 +85,7 @@ are optional; apps that look for handlers see the `displayName`. An app handles 
 intents. Apps raise intents and send context types by exact name, so names must not be blank
 or have spaces at either end.
 
-Qordia adds six fields:
+Qordia adds seven fields:
 - `window`: `width` and `height` in logical pixels (200 to 16384 wide, 150 to 16384 high;
   1024 by 768 by default), and `resizable` (default `true`).
 - `session`: shares cookies, storage and sign-ins with the other apps that name the same session.
@@ -95,6 +95,7 @@ Qordia adds six fields:
   each `allow`, the default, or `block`, and `clipboard`, where they may paste what they copy there:
   `allow`, `desk`, `app` or `block`. See
   [what leaves a window](data-protection.md#what-leaves-a-window).
+- `roles`: the [roles](#roles) whose users have the app. Without it, everyone does.
 - `permissions`: what the app may do beyond FDC3 and its own windows, from its own windows and
   its own origin only. It gets nothing else:
   - `apps.launch`: open windows of the desk's apps.
@@ -152,6 +153,7 @@ menu and a second start do.
   the desk's copy, never starts. The runtime keeps a copy among the desk's local data, and loads
   the file again only when the copy does not match. [Machine policy](policy.md#modules) can run
   only pinned modules (`RequireModuleIntegrity`).
+- `roles`: the [roles](#roles) whose users have the module. Without it, everyone does.
 - `permissions`: the most the module may have. It gets the permissions its own `qordia-module.json`
   asks for that are also listed here, so `[]` gives it none. A module from a folder at a URL other
   than localhost must have this list, because its manifest could change after the desk listed it;
@@ -401,14 +403,35 @@ roles:
   holds any of its values, matched exactly. A role's name is at most 64 lowercase letters, digits
   and hyphens. A desk grants at most 32 roles, each from at most 64 values.
 
-The desk works out the roles at sign-in and keeps them with the session, so they change only when
-the user signs in again. With `maxMinutes`, that is at least that often; without it, a user moved
-between groups keeps their old roles until the session ends. When the `roles` section changes,
-every user signs in again at the next start. The desk uses roles from milestone E6; until then it
-logs each user's roles at sign-in, so IT can check the grants. Apps do not see them.
+An app or a module may then list the `roles` it is for:
+
+```json
+"apps": [
+  { "appId": "risk-limits", "title": "Risk limits", "roles": ["risk-manager"], "type": "web",
+    "details": { "url": "https://risk.acme.example/" } }
+],
+"modules": [
+  { "source": "@qordia/launcher" },
+  { "source": "@acme/trade-desk", "roles": ["trader", "risk-manager"] }
+]
+```
+
+A user with any of them has it. For anyone else the desk is as if it did not list the app or module:
+no launcher, channel, intent, notification or layout shows it, and opening it fails as for an app the
+desk does not have. A module with `roles` starts with the session,
+so it cannot fill the [`sign-in` slot](modules.md#slots), which shows before anyone has a role.
+
+The desk works out the roles at sign-in, and again whenever the provider sends a new ID token with
+fresh access tokens. It asks for those at least every 25 minutes, so a user moved between groups has
+their new roles soon after the provider knows. The windows of the apps they lost then close, and the
+modules start again. A provider that sends no new ID token leaves the roles as they were at sign-in,
+until `maxMinutes` at the latest. When the `roles` section changes, every user signs in again at the
+next start. The desk logs each user's roles when it works them out, so IT can check the grants. Apps
+do not see them.
 
 The desk's roles decide what the desk shows, not what a service allows: a program running as the
-user can change the session the desk keeps. A service checks the user's token itself.
+user can change the session the desk keeps, and anyone who can fetch the manifest can read it. An
+app's own server checks the user's token itself.
 
 The provider must put the claim in the ID token:
 

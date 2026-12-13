@@ -1,8 +1,9 @@
 //! The roles a desk grants from the provider's ID token.
 
+use core::time::Duration;
 use std::collections::BTreeSet;
 
-use qordia_auth::{Input, Missing};
+use qordia_auth::{AccessToken, Action, IdpAnswer, Input, Missing};
 use qordia_types::session_v1::SessionState;
 use secrecy::{ExposeSecret as _, SecretString};
 use serde_json::{Value, json};
@@ -106,4 +107,76 @@ fn a_session_kept_by_a_desk_without_roles_goes_on_there_only() {
     let mut granting = desk_granting(&grants());
     granting.give(Input::Start(Some(kept.to_string().into())));
     assert_eq!(granting.broker.state(), SessionState::SignedOut);
+}
+
+/// The provider answers the next refresh of `desk` with an ID token changed by `change`, or with none.
+/// Returns what the desk does.
+fn refresh(desk: &mut Desk, change: Option<&Value>) -> Vec<Action<u32>> {
+    desk.take();
+    desk.pass(Duration::from_hours(12));
+    let (id, ..) = desk.sent_refresh();
+    let claims = change.map(|change| Ok(Box::new(desk.claims_with("", change))));
+    let answer = IdpAnswer::Refreshed {
+        access: AccessToken::new("a1".to_owned()),
+        lasts: None,
+        refresh: None,
+        claims,
+    };
+    desk.report(id, Ok(answer));
+    desk.take()
+}
+
+#[test]
+fn a_refresh_works_the_roles_out_again() {
+    let mut desk = desk_granting(&grants());
+    signed_in(&mut desk, &json!({ "groups": ["g1"] }));
+    let moved = kept(&refresh(
+        &mut desk,
+        Some(&json!({ "groups": ["g2", "g3"] })),
+    ));
+    assert_eq!(desk.broker.roles(), Some(&roles(&["ops", "risk"])));
+    // The next start has them too.
+    let [Some(session)] = &moved[..] else {
+        panic!("{moved:?}")
+    };
+    let session: Value = serde_json::from_str(session.expose_secret()).unwrap();
+    assert_eq!(session["roles"], json!([0, 1]));
+
+    assert_eq!(
+        refresh(&mut desk, Some(&json!({ "groups": ["g2", "g3"] }))).len(),
+        0
+    );
+    // A token without the claim grants nothing, but no token says nothing.
+    assert_eq!(refresh(&mut desk, None).len(), 0);
+    assert_eq!(desk.broker.roles(), Some(&roles(&["ops", "risk"])));
+    refresh(&mut desk, Some(&json!({})));
+    assert_eq!(desk.broker.roles(), Some(&BTreeSet::new()));
+    assert_eq!(desk.broker.missing_roles(), Some(Missing::Absent));
+}
+
+#[test]
+fn a_refresh_grants_nothing_by_a_token_for_someone_else() {
+    let mut desk = desk_granting(&grants());
+    signed_in(&mut desk, &json!({ "groups": ["g1"] }));
+    let hour = 3600;
+    let now = desk.now.as_millis() / 1000;
+    for wrong in [
+        json!({ "sub": "bob" }),
+        json!({ "iss": "https://login.other.example" }),
+        json!({ "aud": "another-desk" }),
+        json!({ "aud": ["desk", "another-desk"] }),
+        json!({ "azp": "another-desk" }),
+        json!({ "exp": now - hour }),
+        json!({ "iat": now + 1000 * hour }),
+    ] {
+        let mut token = wrong.clone();
+        token["groups"] = json!(["g3"]);
+        let done = refresh(&mut desk, Some(&token));
+        assert!(
+            matches!(done[..], [Action::KeepRoles(_)]),
+            "{wrong} {done:?}"
+        );
+        assert_eq!(desk.broker.roles(), Some(&roles(&["trader"])), "{wrong}");
+        assert_eq!(desk.broker.state(), SessionState::Active);
+    }
 }

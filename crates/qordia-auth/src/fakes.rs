@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 use url::Url;
 
 use crate::attempt::field;
+use crate::claims::Claims;
 use crate::ports::{
     Browser, BrowserError, Entropy, ExchangeId, IdpAnswer, IdpClient, IdpError, IdpRequest,
     NoEntropy, Presence, Report, SecretStore, StoreError,
@@ -31,8 +32,9 @@ pub fn reports(
     let pages = browser.take().into_iter();
     let redirects = pages.map(|page| Report::Redirected(signed_in_on(&page)));
     let sent = idp.take().into_iter();
+    let claims = |nonce: &str| idp.claims(auth, user, nonce, now);
     let answers =
-        sent.map(|(id, request)| Report::Answered(id, Ok(answer(auth, user, request, now))));
+        sent.map(|(id, request)| Report::Answered(id, Ok(answer(auth, user, request, claims))));
     redirects.chain(answers).collect()
 }
 
@@ -47,21 +49,24 @@ fn signed_in_on(page: &Url) -> Url {
     back
 }
 
-fn answer(auth: &Auth, user: &str, request: IdpRequest, now: Timestamp) -> IdpAnswer {
+fn answer(
+    auth: &Auth,
+    user: &str,
+    request: IdpRequest,
+    claims: impl Fn(&str) -> Result<Box<Claims>, IdpError>,
+) -> IdpAnswer {
     match request {
         // No browser opens the page, so any will do.
         IdpRequest::Discover => IdpAnswer::Discovered(auth.redirect.clone()),
-        IdpRequest::Redeem { code, .. } => {
-            let claims = serde_json::from_value(id_token(auth, user, code.expose_secret(), now));
-            IdpAnswer::Redeemed {
-                claims: claims.map_err(|error| IdpError::Invalid(error.to_string())),
-                refresh: Some(RefreshToken::new("refresh-token".to_owned())),
-            }
-        }
+        IdpRequest::Redeem { code, .. } => IdpAnswer::Redeemed {
+            claims: claims(code.expose_secret()),
+            refresh: Some(RefreshToken::new("refresh-token".to_owned())),
+        },
         IdpRequest::Refresh { scopes, .. } => IdpAnswer::Refreshed {
             access: AccessToken::new(format!("{user}'s token for {scopes}")),
             lasts: None,
             refresh: None,
+            claims: auth.roles.as_ref().map(|_| claims("")),
         },
     }
 }
@@ -82,9 +87,29 @@ pub fn id_token(auth: &Auth, user: &str, nonce: &str, now: Timestamp) -> Value {
 pub struct FakeIdp {
     sent: Mutex<Vec<(ExchangeId, IdpRequest)>>,
     revoked: Mutex<Vec<RefreshToken>>,
+    claims: Mutex<BTreeMap<String, Value>>,
 }
 
 impl FakeIdp {
+    /// Every later ID token has `claim` too, such as the user's groups.
+    pub fn set_claim(&self, claim: &str, value: Value) {
+        lock(&self.claims).insert(claim.to_owned(), value);
+    }
+
+    fn claims(
+        &self,
+        auth: &Auth,
+        user: &str,
+        nonce: &str,
+        now: Timestamp,
+    ) -> Result<Box<Claims>, IdpError> {
+        let mut token = id_token(auth, user, nonce, now);
+        if let Some(claims) = token.as_object_mut() {
+            claims.extend(lock(&self.claims).clone());
+        }
+        serde_json::from_value(token).map_err(|error| IdpError::Invalid(error.to_string()))
+    }
+
     /// The requests since the last call, oldest first.
     pub fn take(&self) -> Vec<(ExchangeId, IdpRequest)> {
         std::mem::take(&mut *lock(&self.sent))

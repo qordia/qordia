@@ -107,12 +107,14 @@ An app or a module may list `roles`, from `auth.roles.grants`; a user with any o
 without `roles` everyone does. The desk has one lookup of the apps its user may open, which the
 launcher, FDC3, notifications and layouts all use. An app the user may not open answers as one the
 desk does not have. The roles come from the ID token, at sign-in and again from each refresh that
-returns one, checked for its issuer, audience, times and user. A refresh without an ID token changes
-nothing, and an ID token without the claim grants no role. A user who loses a role loses the windows
-of its apps and modules.
+returns one, checked for its issuer, audience, times and user. A refresh without an ID token, or with
+one that fails a check, changes nothing, and an ID token without the claim grants no role. A user who
+loses a role loses the windows of its apps and modules.
 
 A module with roles has no commands, keys, dock items, intents, interceptors or settings until its
-user has one. It cannot fill the `sign-in` slot, which comes before any role.
+user has one. It cannot fill the `sign-in` slot, which comes before any role. Where one module alone
+may do something, such as resolve intents, modules for different roles may each be granted it: a user
+with both has the first.
 
 Anyone who can fetch the manifest can read it, before signing in. `roles` hides an app from a user;
 it does not keep the app's existence secret, and the app's own server checks who uses it.
