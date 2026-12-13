@@ -47,7 +47,7 @@ export interface ThemeManifest {
    */
   name: string;
   /**
-   * What the runtime calls itself: in its About box, the tray's tooltip and the splash. `Qordia` by default.
+   * What the runtime calls itself: in its About box and on the splash. `Qordia` by default.
    */
   productName?: string;
   /**

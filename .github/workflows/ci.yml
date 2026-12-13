@@ -123,6 +123,11 @@ jobs:
         if: runner.os == 'Windows'
         run: pnpm test:state
 
+      # A brand theme on every window, and a title bar read with PrintWindow. docs/theming.md
+      - name: Theme
+        if: runner.os == 'Windows'
+        run: pnpm test:theme
+
       # For the test proxies, which `pnpm test:network` installs.
       - uses: actions/setup-python@v7
         if: runner.os == 'Windows'

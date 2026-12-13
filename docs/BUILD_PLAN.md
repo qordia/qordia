@@ -784,17 +784,19 @@ Do milestone M6. Start with the module manifest schema, the qordia-modules API a
 - **Replaceable surfaces.** Beyond the M6 rule that any first-party module can be swapped, add named slots for a custom title bar, sign-in screen, splash and empty-workspace screen. A slot is filled by a web module and falls back to the default.
 - **Localisation.** All first-party strings go through one i18n package with locale fallback and right-to-left support. A theme package or a separate locale package can add or override strings.
 - **Per-team defaults.** Team-scoped theme, settings and layouts can be published by an admin (uses the admin service from E6 when it exists; until then, a team defaults file referenced from the manifest).
-- **From E2 (tracked TODO):** the policy key `LockedSettings` goes in `schemas/policy.v1.json` with what enforces it.
+- **From E2 (tracked TODO):** the policy key `LockedSettings` goes in `schemas/policy.v1.json` with what enforces it. Done in E5: it names settings, commands (for their keys) and prefixes such as `qordia.dock.*`; the runtime keeps the desk's or the team's value of a locked one, the settings page shows it locked, and the SDK refuses to change it with `permission_denied`.
 
 ### Acceptance
-- [ ] Switching the theme package in the manifest rebrands the dock, launcher, notifications, resolver, title bars, tray icon and splash, with no rebuild.
+- [x] Switching the theme package in the manifest rebrands the dock, launcher, notifications, resolver, title bars, tray icon and splash, with no rebuild.
 - [ ] Switching the OS to dark or high contrast updates every first-party module and every app that uses the variables, live, with no reload.
 - [ ] An app with `theme.inject: off` renders exactly as before (screenshot test).
-- [ ] `qordia theme validate` fails on a missing contract token and on a text pair below WCAG 2.2 AA contrast.
-- [ ] A theme package that contains a `.js` file is refused.
-- [ ] A setting locked by machine policy shows as locked in the settings UI and cannot be changed through the SDK.
-- [ ] The settings UI renders settings for a third-party module with no code in `modules/settings` for it.
-- [ ] Theme resolution is property-tested (precedence, no cycles, every contract token present after resolution).
+- [x] `qordia theme validate` fails on a missing contract token and on a text pair below WCAG 2.2 AA contrast.
+- [x] A theme package that contains a `.js` file is refused.
+- [x] A setting locked by machine policy shows as locked in the settings UI and cannot be changed through the SDK.
+- [x] The settings UI renders settings for a third-party module with no code in `modules/settings` for it.
+- [x] Theme resolution is property-tested (precedence, no cycles, every contract token present after resolution).
+
+Left open when E5's code was done (13 Dec 2026): the second check, whose first step, Windows telling the runtime of a new dark, light or high-contrast mode, needs the computer's own setting changed. What follows that step is checked: the runtime's tests give every page and title bar the new look, and `pnpm test:theme` shows a new mode reaching every module and app page on the real runtime with none loaded again. The third check passes with the desk on `system`, its default: under a brand theme, the page of an app with `inject` `off` matches its capture under the default theme pixel for pixel. A desk that shows the other mode gives that page its `prefers-color-scheme`, as the desk's webviews share one profile, which E6 tracks. In the first check, the runtime's tests over a fake host show the tray takes the theme's icon, which a remote session's screen cannot show; `pnpm test:theme` checks the rest on the real runtime. Also left: what E6, E9 and M8 track as "From E5" TODOs. Changed from the tasks: settings have the scopes `user` and `machine`, and the team is a layer of values, from a team file the manifest names, rather than a scope. The `title-bar` slot moved to E9, with custom title bars. A theme's `package.json` may list no dependencies, as a later `npm install` without `--ignore-scripts` would run their scripts. A slot's module opens and closes rather than shows and hides, and one that fails gives way to the runtime's own screen until the next session. The desk's error messages, for developers and the log, stay in English. `qordia theme preview` runs on `@qordia/testing` in the browser, not on the runtime (`docs/theming.md`). `pnpm test:theme` joins the CI steps that run the runtime on Windows, but has not run in CI yet, as CI waits on its runners.
 
 ### Prompt
 ```
@@ -902,7 +904,7 @@ Tasks:
 - **From E12 (tracked TODO):** `qordia storage serve --provider <package>` (local dev, over `@qordia/storage-server`), `qordia storage test <url>` (over `@qordia/storage-conformance`), and `qordia storage export` and `import`, which move documents between services as JSON lines.
 - **From E3 (tracked TODO):** the CLI's downloads (the runtime packages, the release URL and `QORDIA_RUNTIME_MIRROR`) work behind a proxy that wants a password and inspects TLS. Node.js uses the computer's CAs and the `HTTPS_PROXY` variables only when asked, with `NODE_USE_SYSTEM_CA=1` (from 22.19) and `NODE_USE_ENV_PROXY=1` (from 22.21), and the repo asks only for Node.js 22. So the CLI either needs those versions or handles both itself, and `qordia doctor` says which proxy and CAs it uses.
 - **From E2 (tracked TODO):** `qordia validate --policy <file>` checks a policy file against `schemas/policy.v1.json` and says what each setting would refuse. `qordia manifest keygen` and `sign` (E2) move into the command structure.
-- **From E5 (tracked TODO):** the branded installer takes its name, icons and splash from the desk's theme package (`productName`, `appIcon`, `splash`), so branding is set once. `qordia add theme` and `qordia theme new`, `validate` and `preview` (E5) move into the command structure, and `qordia theme preview` may then open the cached runtime instead of the browser gallery over `@qordia/testing`.
+- **From E5 (tracked TODO):** the branded installer takes its name, icons and splash from the desk's theme package (`productName`, `appIcon`, `splash`), so branding is set once. `qordia add theme` and `qordia theme new`, `validate` and `preview` (E5) move into the command structure, and `qordia theme preview` may then open the cached runtime instead of the browser gallery over `@qordia/testing`. Until then, `@qordia/testing`'s `createDesk` could take a theme, so the gallery's module pages also get the theme's logo, product name and notification sound through `ctx.theme`, as a desk gives them, rather than the test desk's default.
 - **From E4 (tracked TODO):** `qordia diagnostics [--manifest <path or URL>] [<file>]`, which runs the cached runtime with `--diagnostics`, its stderr piped, and prints where the zip is. A release build on Windows is no console program, so without it a script must redirect stderr itself (`docs/telemetry.md`).
 
 Acceptance:

@@ -239,7 +239,7 @@ pub struct ThemeManifest {
     pub id: ::std::string::String,
     ///The theme's name for people.
     pub name: ::std::string::String,
-    ///What the runtime calls itself: in its About box, the tray's tooltip and the splash. `Qordia` by default.
+    ///What the runtime calls itself: in its About box and on the splash. `Qordia` by default.
     #[serde(
         rename = "productName",
         skip_serializing_if = "::std::option::Option::is_none"

@@ -4,6 +4,130 @@ A desk's look comes from a theme package: design tokens, images, fonts and sound
 A desk's manifest names its theme ([manifest](manifest.md#theme)), and a desk without one has
 Qordia's default theme.
 
+## A theme package
+
+A theme is a folder of data, published as an npm package or kept beside the desk's manifest.
+`qordia theme new` writes one to start from (see [Starting a theme](#starting-a-theme)).
+
+```text
+acme-theme/
+├── qordia-theme.json         the theme: its id, names, options and assets
+├── default.resolver.json     which token files make each mode
+├── tokens/
+│   ├── base.tokens.json      tokens every mode shares: space, radius, font, motion
+│   ├── light.tokens.json     colours, title bar and elevation in light
+│   └── dark.tokens.json      the same in dark
+├── logo.svg                  each asset qordia-theme.json names
+└── package.json              to publish it on npm
+```
+
+```json
+{
+  "$schema": "https://qordia.dev/schemas/theme.v1.json",
+  "id": "acme.brand",
+  "version": "1.0.0",
+  "engine": "^0.5.0",
+  "name": "Acme",
+  "productName": "Acme Desk",
+  "tokens": "default.resolver.json",
+  "accent": "theme",
+  "chrome": { "backdrop": "mica" },
+  "assets": {
+    "logo": "logo.svg",
+    "logoDark": "logo-dark.svg",
+    "appIcon": "icon.png",
+    "trayIcon": "tray.png",
+    "trayIconDark": "tray-dark.png",
+    "splash": "splash.png",
+    "fonts": [{ "family": "Acme Sans", "src": "fonts/acme-sans.woff2", "weight": "400 700" }],
+    "sounds": { "notification": "sounds/new.ogg" }
+  },
+  "strings": "strings"
+}
+```
+
+- `engine`: the versions of the runtime the theme works with, as a semantic versioning range.
+- `productName`: what the runtime calls itself in the About box and on the splash. The tray's
+  tooltip stays the desk's name, as several desks may run under one theme.
+- `tokens`: the theme's resolver document.
+- `accent`: `theme`, the default, keeps the theme's `color.accent`; `system` takes the system's
+  accent colour, or the first of its shades with a contrast of 4.5:1 on `color.surface`.
+- `chrome.backdrop`: `none`, the default, colours title bars from the `chrome.titleBar` tokens;
+  `mica` and `acrylic` show Windows 11's backdrops behind module windows.
+- `assets`: the logo, on the splash, the About box and the settings page, and `logoDark` on dark
+  backgrounds; the PNG icon of the desk's windows, taskbar buttons and system notifications; the
+  tray's icon for a light and a dark taskbar, by default the app icon; the image the splash shows
+  while the desk starts; the fonts the tokens name; and the sound of a new notification.
+- `strings`: a folder of strings by locale, as a [string package](manifest.md#strings) holds.
+
+The [schema](../schemas/theme.v1.json) says what each field takes.
+
+### Tokens and modes
+
+Tokens use the W3C design tokens format 2025.10, so designers can export them from their tools.
+The resolver document (Resolver 2025.10) names the token files of each context of its modifier
+`mode`: `light`, `dark`, and `high-contrast` if the theme has it. A theme fills every token of
+Qordia's token contract, [`schemas/theme-tokens.v1.json`](../schemas/theme-tokens.v1.json), in each
+mode it has, and may add tokens of its own. Qordia's default theme, which `theme new` copies, fills
+every one. Each token reaches pages as a CSS custom property: `--q-` and its path, with `.` as `-`
+and camel case as kebab case, so `color.textMuted` is `--q-color-text-muted`.
+
+The tokens a desk shows come from these layers, lowest first: Qordia's default theme, the theme
+package, the manifest's [`theme.overrides`](manifest.md#theme), then the team's tokens
+([team defaults](manifest.md#team-defaults)). A later layer's token replaces an earlier one, and
+aliases resolve after, so overriding `color.brand` reaches every alias of it.
+
+### Modes and the system
+
+The mode a desk shows, who picks it, and what of the system it follows, live, are in
+[the platform API](platform.md#the-desks-look). In high contrast every colour of the contract is
+the system's contrast colour (`Canvas`, `CanvasText`, `Highlight` and so on), title bars are the
+system's, and the tray shows the windows' icon. macOS's accent, contrast and motion settings come
+later.
+
+### What a desk refuses
+
+A theme holds only data: JSON, images, fonts, sounds and text. Any other file, such as a script or a
+page, refuses it. So do a `package.json` with `bin`, an install script or dependencies, and an
+`npm-shrinkwrap.json` or a `node_modules` folder, whose packages npm would install. A desk whose
+theme is refused, does not resolve in every mode, or needs another runtime shows the default theme
+and says why ([manifest](manifest.md#theme)).
+
+### In apps and modules
+
+An app's own pages get every token as a variable, in the cascade layer `qordia.theme`, so the app's
+own rules for them win, and nothing else: no reset and no colour scheme, so a page that uses none of
+them looks as before. An app with [`theme.inject`](manifest.md#apps) `off` gets none, though its
+pages take the colour scheme of the mode the desk shows ([manifest](manifest.md#theme)). For
+script, `theme` in `@qordia/platform` gives the tokens and the look, and `useTheme()` in React
+([platform](platform.md#the-desks-look)). For pages outside the desk, `@qordia/theme` gives the
+default theme as CSS, Tailwind v4 utilities over it, and each token's property name. Modules get
+the same, with the look and controls of `@qordia/ui-kit` ([modules](modules.md#its-look)).
+
+### On the runtime
+
+In this repository, `pnpm test:theme` checks a theme on the real runtime, on Windows. It runs one
+desk in the default theme, then with a brand theme in its manifest, with nothing rebuilt between.
+Every module page, app page and title bar must take the theme's colours, and the splash its image
+and product name. A change of the user's mode must reach every page with none loaded again. The
+page of an app with `inject` `off` must match its capture under the default theme, pixel for pixel.
+A theme that holds a script must be left out.
+
+## Customising a desk
+
+A desk is customised with its manifest and npm packages, without code:
+
+- each module's settings, shown on the settings page, set by the desk, the team or the user
+  ([modules](modules.md#settings), [platform](platform.md#the-desks-settings));
+- the team's defaults for settings, keys and theme tokens ([manifest](manifest.md#team-defaults));
+- keys for commands, which the user may change on the settings page
+  ([platform](platform.md#the-desks-settings));
+- modules in place of the sign-in page, the splash and the empty workspace
+  ([modules](modules.md#slots));
+- strings in the user's language, from the theme and string packages
+  ([manifest](manifest.md#strings), [modules](modules.md#its-strings));
+- machine policy's locks on any of them ([policy](policy.md#locked-settings)).
+
 ## The theme CLI
 
 The `qordia` CLI (`@qordia/cli`) checks a theme with Qordia's own theme engine, the code the
@@ -32,9 +156,8 @@ it, a link as a file, and reads only the files the theme names. A folder with a 
 checked as npm would install it, with only the files `npm pack` would publish, so a git checkout of
 a theme package checks as its published package. It prints each problem with its fix:
 
-- a file that is not JSON, an image, a font, a sound or text, such as any `.js`; a `package.json`
-  with `bin`, an install script or dependencies; or an `npm-shrinkwrap.json` or a `node_modules`
-  folder, whose packages npm would install;
+- anything a desk refuses in a theme ([What a desk refuses](#what-a-desk-refuses)), such as any
+  `.js`;
 - a token that does not resolve, or a token of Qordia's theme contract that is missing or of the
   wrong type, in light, dark, or high contrast when the theme has that mode;
 - text whose contrast is below WCAG 2.2 AA. A desk shows such a theme and only logs it; the CLI

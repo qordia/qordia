@@ -2,7 +2,14 @@
 // the runtime starts with `--remote-debugging-port` in WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS.
 import { setTimeout as sleep } from 'node:timers/promises';
 
-/** @typedef {{ id: string, type: string, url: string, webSocketDebuggerUrl: string }} Page */
+/**
+ * @typedef {object} Page
+ * @property {string} id
+ * @property {string} type
+ * @property {string} url
+ * @property {string} title
+ * @property {string} webSocketDebuggerUrl
+ */
 /** @typedef {{ result?: { value?: unknown }, exceptionDetails?: unknown }} Evaluated */
 /** @typedef {{ instanceId: string, position: unknown, size: unknown }} WindowInfo */
 /**
@@ -11,21 +18,23 @@ import { setTimeout as sleep } from 'node:timers/promises';
  */
 
 /**
- * Calls `check` four times a second until it returns something, for up to `timeout` ms.
+ * Calls `check` every `every` ms, by default four times a second, until it returns something, for
+ * up to `timeout` ms.
  * @template T
  * @param {() => Promise<T | undefined>} check
  * @param {number} timeout
  * @param {string} missing what failed to happen, for the error
+ * @param {number} [every]
  * @returns {Promise<T>}
  */
-export async function poll(check, timeout, missing) {
+export async function poll(check, timeout, missing, every = 250) {
   const end = Date.now() + timeout;
   while (Date.now() < end) {
     const found = await check();
     if (found !== undefined) {
       return found;
     }
-    await sleep(250);
+    await sleep(every);
   }
   throw new Error(`${missing} within ${String(timeout / 1000)} s`);
 }

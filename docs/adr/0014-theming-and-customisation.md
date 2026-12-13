@@ -3,8 +3,9 @@
 - Status: accepted
 - Date: 2026-12-10
 - Milestone: E5
-- Changes: ADR 0001 (new crates `qordia-theme` and `qordia-strings`), ADR 0009 (themes and string
-  packages load as modules do; modules fill slots), ADR 0011 (`LockedSettings`)
+- Changes: ADR 0001 (new crates `qordia-theme`, `qordia-strings` and `qordia-adapter-theme-wasm`),
+  ADR 0009 (themes and string packages load as modules do; modules fill slots), ADR 0011
+  (`LockedSettings`)
 
 ## Context
 
@@ -253,6 +254,14 @@ values and keys are checked as the desk's are, and its tokens go over the manife
 whatever does not apply is left out and reported, and the rest kept. The audit records say whether
 the file loaded; what in it does not apply is only logged and notified, like a module's settings
 the desk gives wrongly. E6 replaces it with defaults chosen by role.
+
+### The CLI
+
+The CLI's theme commands check a theme with the runtime's own code, `qordia-theme` in WebAssembly
+(`qordia-adapter-theme-wasm`), so they find what a desk would. `qordia add theme` checks a theme's
+`.tgz` before npm installs anything, and installs it without its scripts. `qordia theme preview`
+runs the first-party modules on `@qordia/testing` in the browser rather than on the runtime, so it
+needs no runtime download. [Theming](../theming.md#the-theme-cli) describes each command.
 
 ## Consequences
 
