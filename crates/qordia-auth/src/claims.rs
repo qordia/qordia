@@ -165,7 +165,7 @@ impl Claims {
     ///
     /// [`TokenError`] when the token is not for that service, or not good any more.
     pub fn bearer(
-        self,
+        &self,
         issuer: &str,
         audience: &str,
         now: Timestamp,
@@ -173,7 +173,7 @@ impl Claims {
         let for_us = self.aud.names().iter().any(|name| name == audience);
         self.check([("issuer", self.iss == issuer), ("audience", for_us)], now)?;
         Ok(Bearer {
-            user: self.sub,
+            user: self.sub.clone(),
             lasts: seconds(self.exp).saturating_since(now),
         })
     }

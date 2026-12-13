@@ -764,6 +764,13 @@
               "type": "string"
             }
           }
+        },
+        "admins": {
+          "description": "The roles, from `grants`, whose users may change the team's layouts: those for everyone, and those for one role. The storage service reads this from the manifest too. Without it, nobody may.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       }
     },

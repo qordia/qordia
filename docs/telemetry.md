@@ -77,7 +77,7 @@ they log on standard error. The records have no
 chain, so `qordia audit verify` is for the runtime's files only. The user is the token's issuer and
 subject, once the token is verified. A request refused before that names no user, desk or place, so
 whoever sends one cannot choose what its record says. Otherwise the desk and the place, its scope,
-kind and key, are named when the request spells them as the protocol does. A refusal has its `code`
+kind, role and key, are named when the request spells them as the protocol does. A refusal has its `code`
 and no `reason`. Reads are not recorded, nor is the document or the token.
 
 A write or a delete that the database takes too long over is refused with the code `timeout`: the

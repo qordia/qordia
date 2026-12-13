@@ -181,10 +181,10 @@ impl Layouts<'_> {
         self.place(Kind::Synced(SyncedKind::Workspace))
     }
 
-    /// Where the team's workspaces are.
+    /// Where the team's workspaces are, those the user sees.
     fn team(&self) -> Place {
         Place {
-            owner: Owner::Team,
+            owner: Owner::TeamOf(self.user.clone()),
             ..self.workspaces()
         }
     }

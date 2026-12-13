@@ -93,8 +93,8 @@ impl Runtime {
             None => check_state(app.into(), scope).is_ok(),
         };
         let audience = match at.owner() {
-            Owner::User(user) => self.windows_of(user, may),
-            Owner::Team | Owner::Machine => self.instances_of(may),
+            Owner::User(user) | Owner::TeamOf(user) => self.windows_of(user, may),
+            Owner::Team | Owner::Role(_) | Owner::Machine => self.instances_of(may),
         };
         // Each event reads the value in its turn, so the last one has the value that stays.
         let _turn = lock(&self.telling);

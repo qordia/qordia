@@ -17,6 +17,7 @@ mod id_gen;
 mod json;
 mod limits;
 mod lock;
+mod name;
 mod queue;
 mod redact;
 
@@ -35,5 +36,6 @@ pub use id_gen::IdGen;
 pub use json::json_length;
 pub use limits::Limit;
 pub use lock::lock;
+pub use name::{is_given_name, is_lowercase_name};
 pub use queue::{BoundedQueue, Overflow};
 pub use redact::{Clean, REDACTED, names_secret, redact};

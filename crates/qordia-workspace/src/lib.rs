@@ -15,6 +15,7 @@ mod snapshot;
 mod state;
 mod store;
 mod sync;
+mod team;
 
 #[cfg(any(test, feature = "fakes"))]
 pub mod fakes;
@@ -31,3 +32,4 @@ pub use store::{
     Etag, Expected, Page, StateStore, StoreError, Stored, check_value, decode, encode,
 };
 pub use sync::{Report, sync};
+pub use team::{Member, list_first, read_first};

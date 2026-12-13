@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use qordia_adapter_http::{HttpFetch, verify};
-use qordia_auth::{Bearer, Provider};
+use qordia_auth::{Bearer, Claims, Provider};
 use qordia_core::{Clock, Limit, Timestamp, lock};
 use qordia_runtime::Fetch;
 
@@ -34,13 +34,14 @@ pub(crate) struct Keys {
 }
 
 impl Access {
-    /// Who sent `token`.
-    pub(crate) async fn check(self: &Arc<Self>, token: &str) -> Result<Bearer, Refusal> {
+    /// Who sent `token`, and all that it says of them.
+    pub(crate) async fn check(self: &Arc<Self>, token: &str) -> Result<(Bearer, Claims), Refusal> {
         let claims = match verify(token, &self.keys(KEYS).await?) {
             Ok(claims) => claims,
             Err(_) => verify(token, &self.keys(NEW_KEYS).await?)?,
         };
-        Ok(claims.bearer(&self.issuer, &self.audience, self.clock.now())?)
+        let bearer = claims.bearer(&self.issuer, &self.audience, self.clock.now())?;
+        Ok((bearer, claims))
     }
 
     /// The provider's keys, fetched again if that was longer than `age` ago.

@@ -25,12 +25,13 @@ mod strings;
 mod team;
 mod theme;
 
+use qordia_types::manifest_v1 as record;
+use qordia_workspace::PlatformId;
+use serde::Deserialize;
 use url::Url;
 
 pub use apps::{for_modules_only, window_size};
-pub use check::{
-    is_identifier, is_lowercase_name, is_module_id, key_path, not_blank, short_name, within,
-};
+pub use check::{is_identifier, is_module_id, key_path, not_blank, short_name, within};
 pub use decode::{decode, utf8_text};
 pub use desk_id::is_desk_id;
 pub use error::{Issue, Issues, ManifestError};
@@ -48,6 +49,9 @@ pub use qordia_types::manifest_v1::{LocalMode, ModeChoice, Permission};
 pub use team::{DeskTeam, TeamDefaults, parse_team};
 pub use theme::DeskTheme;
 
+/// The name of a desk's manifest in its folder.
+pub const MANIFEST_FILE: &str = "qordia.json";
+
 /// Parses and checks a manifest that was loaded from `location`, a `file:` URL or a network
 /// URL. `bytes` is UTF-8, with or without a byte-order mark. Relative paths and URLs in it
 /// resolve against `location`.
@@ -61,6 +65,27 @@ pub fn parse(bytes: &[u8], location: &Url) -> Result<Manifest, ManifestError> {
     let base = location::Base::new(location)?;
     let record = decode::decode(bytes, decode::SCHEMA)?;
     check::check(&record, &base, bytes)
+}
+
+/// The desk's id and its `auth` section in a manifest, checked as [`parse`] checks them, for a
+/// service that need not have it from where the desk opens it. The rest of it may resolve only from
+/// there, so nothing else is checked.
+///
+/// # Errors
+///
+/// As [`parse`], for what is wrong with those two.
+pub fn parse_auth(bytes: &[u8]) -> Result<(PlatformId, Option<Auth>), ManifestError> {
+    #[derive(Deserialize)]
+    struct Signing {
+        platform: record::Platform,
+        auth: Option<record::Auth>,
+    }
+    let Signing { platform, auth } = decode::decode(bytes, decode::SCHEMA)?;
+    let mut issues = Issues::default();
+    let id = check::platform_id(&platform.id, &mut issues);
+    let scopes = auth::desk_scopes(auth.as_ref(), &mut issues);
+    let auth = auth.and_then(|auth| auth::check(&auth, scopes, &mut issues));
+    issues.finish(id.map(|id| (id, auth)))
 }
 
 /// The JSON of a manifest, read as [`parse`] reads it, but not checked.

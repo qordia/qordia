@@ -74,6 +74,7 @@ fn check_roles(record: &record::Roles, issues: &mut Issues) -> Roles {
     Roles {
         claim: claim.to_owned(),
         grants,
+        admins: all_granted(&record.admins, "auth.roles.admins", Some(record), issues),
     }
 }
 
@@ -110,6 +111,16 @@ pub(crate) fn roles_listed(
         let fix = "list a role, or remove it for everyone";
         issues.push(Issue::new(path, "it lists no role", fix));
     }
+    all_granted(listed, path, granted, issues)
+}
+
+/// The roles `listed` at `path`, all of them among those `granted`.
+fn all_granted(
+    listed: &[String],
+    path: &str,
+    granted: Option<&record::Roles>,
+    issues: &mut Issues,
+) -> BTreeSet<String> {
     for (i, role) in listed.iter().enumerate() {
         if !granted.is_some_and(|roles| roles.grants.contains_key(role)) {
             let problem = format!("`{role}` is not one of the desk's roles");

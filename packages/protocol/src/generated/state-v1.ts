@@ -103,5 +103,9 @@ export interface Capabilities {
    * Whether it has `/v1/{desk}/events`.
    */
   live: boolean;
+  /**
+   * Whether it has the team's documents for one role each, and lets admins write the team's documents: the `role` of requests. Without it, the team's documents are for everyone, and read-only.
+   */
+  teamRoles?: boolean;
   [k: string]: unknown;
 }

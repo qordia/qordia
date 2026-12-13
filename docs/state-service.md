@@ -34,6 +34,7 @@ Without Docker, `cargo run -p qordia-state-server` takes these settings from the
 | `QORDIA_ISSUER` | The sign-in provider that the desks use, exactly as in their manifests |
 | `QORDIA_AUDIENCE` | The `aud` of the access tokens for this service. Give it its own, not the desk's client id |
 | `QORDIA_LISTEN` | Where to listen, such as `127.0.0.1:8787` |
+| `QORDIA_DESKS` | The folder of the desks' manifests, for [team layouts by role](storage-server.md#team-layouts-by-role). Without it, the team's documents are read-only. Optional |
 
 Access tokens must be JWTs, signed with RS256, PS256 or ES256. Who the user is comes from the token,
 so nobody reads or changes the documents of another user.

@@ -3,6 +3,7 @@
 // docs/storage-server.md.
 import { readFileSync } from 'node:fs';
 
+import { loadDesks } from './desks';
 import { loadProvider } from './load';
 import { createStorageServer } from './server';
 
@@ -40,10 +41,24 @@ function tls() {
   return { tls: { cert: readFileSync(cert, 'utf8'), key: readFileSync(key, 'utf8') } };
 }
 
+/** The roles of the desks whose manifests are in `QORDIA_DESKS`, if it is set. */
+function desks(issuer: string) {
+  const folder = process.env['QORDIA_DESKS'];
+  if (!folder) return {};
+  try {
+    return { desks: loadDesks(folder, issuer) };
+  } catch (error) {
+    return fail(`QORDIA_DESKS: ${error instanceof Error ? error.message : String(error)}`);
+  }
+}
+
+const issuer = setting('QORDIA_ISSUER');
+const roles = desks(issuer);
 const provider = await loadProvider(setting('QORDIA_STORAGE_PROVIDER'), process.env);
 const server = createStorageServer({
   provider,
-  issuer: setting('QORDIA_ISSUER'),
+  issuer,
+  ...roles,
   audience: setting('QORDIA_AUDIENCE'),
   ...(process.env['QORDIA_JWKS_URL'] ? { keys: process.env['QORDIA_JWKS_URL'] } : {}),
   ...tls(),

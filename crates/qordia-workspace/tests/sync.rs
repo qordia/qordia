@@ -12,7 +12,7 @@ use qordia_types::state_v1::StateDocument;
 use qordia_workspace::fakes::{self, MemoryStore, check_store, document, place};
 use qordia_workspace::{
     Documents, Etag, Expected, Key, Owner, Page, Place, PlatformId, Report, StateStore, StoreError,
-    Stored, SyncedKind, sync,
+    Stored, SyncedKind, UserKey, sync,
 };
 use serde_json::json;
 
@@ -290,7 +290,7 @@ fn a_service_that_went_back_to_a_backup_gets_newer_documents_again() {
 fn a_desk_always_takes_the_teams_documents() {
     let (service, desk) = (Service::new(), Desk::new("a", 0));
     let team = Place {
-        owner: Owner::Team,
+        owner: Owner::TeamOf(UserKey::anyone()),
         ..state()
     };
     let key = Key::parse("layout").unwrap();

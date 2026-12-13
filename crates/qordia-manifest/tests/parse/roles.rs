@@ -43,3 +43,29 @@ fn a_role_the_desk_does_not_grant_is_a_problem() {
         assert_eq!(paths, expected, "{roles} {top}");
     }
 }
+
+#[test]
+fn the_admins_of_the_teams_layouts_are_roles_of_the_desk() {
+    let admins = |listed: &str| {
+        let auth = AUTH.replace(
+            r#""roles": {"#,
+            &format!(r#""roles": {{"admins": {listed}, "#),
+        );
+        manifest(BLOTTER, "", &auth)
+    };
+    let roles = |text: &str| {
+        let desk = parse(text.as_bytes(), &local()).unwrap();
+        desk.auth().unwrap().roles.clone().unwrap().admins
+    };
+    assert_eq!(
+        roles(&admins(r#"["risk"]"#)),
+        BTreeSet::from(["risk".to_owned()])
+    );
+    assert!(
+        roles(&manifest(BLOTTER, "", AUTH)).is_empty(),
+        "nobody by default"
+    );
+    let found = issues(&admins(r#"["risk", "ops"]"#));
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].path, "auth.roles.admins[1]");
+}

@@ -129,6 +129,7 @@ mod tests {
         let roles = qordia_manifest::Roles {
             claim: "groups".to_owned(),
             grants: BTreeMap::from([("trader".to_owned(), trader.clone())]),
+            ..qordia_manifest::Roles::default()
         };
         let granted = |token: [String; 3]| {
             let claims = verify(&token.join("."), keys.as_bytes()).unwrap();

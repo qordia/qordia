@@ -6,6 +6,9 @@
 import { deepEqual, equal, ok } from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 
 import { toSegment } from '@qordia/protocol/storage';
@@ -37,6 +40,9 @@ if (chosen.length === 0 && !withPython)
   throw new Error(`no provider is named ${named.join(' or ')}`);
 if (chosen.some(({ rust }) => rust)) run('cargo', ['build', '-p', 'qordia-state-server'], '.');
 const issuer = await testIssuer();
+const desks = mkdtempSync(join(tmpdir(), 'qordia-desks-'));
+mkdirSync(join(desks, 'trading'));
+writeFileSync(join(desks, 'trading', 'qordia.json'), JSON.stringify(manifest()));
 /** @type {string[]} */
 const failures = [];
 try {
@@ -46,11 +52,26 @@ try {
   if (withPython) await report('conformance of the Python sample', testPython);
 } finally {
   await issuer.close();
+  rmSync(desks, { recursive: true });
 }
 console.log(
   failures.length === 0 ? '\nEverything passed.' : `\nFailed:\n  ${failures.join('\n  ')}`,
 );
 process.exitCode = failures.length === 0 ? 0 : 1;
+
+/** The manifest of a desk with a role, and one that may write the team's documents. */
+function manifest() {
+  const grants = { trader: ['g-traders'], 'desk-team': ['g-desk-team'] };
+  return {
+    platform: { id: 'trading', name: 'Trading' },
+    auth: {
+      issuer: issuer.issuer,
+      clientId: 'desk',
+      roles: { grants, admins: ['desk-team'] },
+    },
+    apps: [],
+  };
+}
 
 /**
  * Runs `checkProvider` on the provider of `database`, then the suite on the Node service with it,
@@ -124,6 +145,7 @@ async function start(name, command, args, env) {
     QORDIA_ISSUER: issuer.issuer,
     QORDIA_AUDIENCE: AUDIENCE,
     QORDIA_LISTEN: listen,
+    QORDIA_DESKS: desks,
   };
   const child = spawn(command, args, {
     env: { ...process.env, ...settings, ...env },
@@ -159,8 +181,11 @@ async function conform(service) {
   const tokens = {
     QORDIA_TOKEN: await issuer.token('alice', AUDIENCE),
     QORDIA_OTHER_TOKEN: await issuer.token('bob', AUDIENCE),
+    QORDIA_MEMBER_TOKEN: await issuer.token('carol', AUDIENCE, { groups: ['g-traders'] }),
+    QORDIA_ADMIN_TOKEN: await issuer.token('dave', AUDIENCE, { groups: ['g-desk-team'] }),
   };
-  const args = ['--url', service.url, ...bad.flatMap((token) => ['--bad-token', token])];
+  const team = ['--team-desk', 'trading', '--team-role', 'trader'];
+  const args = ['--url', service.url, ...team, ...bad.flatMap((it) => ['--bad-token', it])];
   const cli = 'packages/storage-conformance/dist/cli.js';
   console.log(`\nConformance of ${service.name}:`);
   // Not spawnSync, which would keep the issuer in this process from answering.

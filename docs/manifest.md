@@ -393,8 +393,10 @@ roles:
   "claim": "groups",
   "grants": {
     "trader": ["<trading group id>"],
-    "risk-manager": ["<risk group id>", "<audit group id>"]
-  }
+    "risk-manager": ["<risk group id>", "<audit group id>"],
+    "desk-lead": ["<desk lead group id>"]
+  },
+  "admins": ["desk-lead"]
 }
 ```
 
@@ -402,6 +404,8 @@ roles:
 - `grants`: each role and the values of the claim that grant it. A user has a role when the claim
   holds any of its values, matched exactly. A role's name is at most 64 lowercase letters, digits
   and hyphens. A desk grants at most 32 roles, each from at most 64 values.
+- `admins`: the roles whose users may change the [team's layouts](storage-server.md#team-layouts-by-role)
+  on the storage service. Nobody by default.
 
 An app or a module may then list the `roles` it is for:
 

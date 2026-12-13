@@ -5,12 +5,9 @@
 
 use std::path::{Path, PathBuf};
 
-use qordia_manifest::{NetworkRefusal, check_network};
+use qordia_manifest::{MANIFEST_FILE, NetworkRefusal, check_network};
 use qordia_policy::Policies;
 use url::Url;
-
-/// The manifest file the runtime looks for next to its binary.
-const MANIFEST_FILE: &str = "qordia.json";
 
 /// The URL scheme of links to the runtime.
 const LINK_SCHEME: &str = "qordia";

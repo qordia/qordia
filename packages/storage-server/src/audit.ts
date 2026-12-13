@@ -4,9 +4,9 @@ import { readFileSync } from 'node:fs';
 import { hostname, release, type } from 'node:os';
 
 import type { AuditRecord, ErrorCode } from '@qordia/protocol';
-import { isDocumentKind, isDocumentScope } from '@qordia/protocol/storage';
 
 import type { Who } from './access';
+import { EVERYONE, placeOf } from './places';
 import { deskOf, keyOf } from './rules';
 
 /** The program and the computer that every record names. */
@@ -46,6 +46,7 @@ export function recordOf(
   if (parts[0] !== 'v1' || parts.length !== 5 || (method !== 'PUT' && method !== 'DELETE')) {
     return undefined;
   }
+  const role = url.searchParams.get('role');
   const done = method === 'PUT' ? 'storage.written' : 'storage.deleted';
   return {
     time: new Date().toISOString(),
@@ -53,15 +54,24 @@ export function recordOf(
       ? { type: done, outcome: 'success' }
       : { type: 'storage.refused', outcome: 'failure', code }),
     ...ORIGIN,
-    ...(who === undefined ? {} : { user: { issuer, id: who.id }, ...named(parts) }),
+    ...(who === undefined ? {} : { user: { issuer, id: who.id }, ...named(parts, role) }),
   };
 }
 
-/** The desk and the place that the path `[v1, desk, scope, kind, key]` names, for a record. */
-function named([, desk, scope, kind, key]: string[]): Pick<AuditRecord, 'desk' | 'storage'> {
-  if (!isDocumentScope(scope) || !isDocumentKind(kind)) return {};
+/** The desk and place of the path `[v1, desk, scope, kind, key]` and of `role`, for a record. */
+function named(
+  [, desk, scope, kind, key]: string[],
+  role: string | null,
+): Pick<AuditRecord, 'desk' | 'storage'> {
   try {
-    return { desk: { id: deskOf(desk) }, storage: { scope, kind, key: keyOf('the key', key) } };
+    const place = placeOf(scope, kind, role);
+    const storage = {
+      scope: place.scope,
+      kind: place.kind,
+      ...(place.role === null || place.role === EVERYONE ? {} : { role: place.role }),
+      key: keyOf('the key', key),
+    };
+    return { desk: { id: deskOf(desk) }, storage };
   } catch {
     return {};
   }

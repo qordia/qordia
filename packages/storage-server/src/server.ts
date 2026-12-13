@@ -12,6 +12,7 @@ import type { StorageProvider } from '@qordia/storage-provider-kit';
 
 import { type Who, access } from './access';
 import { recordOf, toStdout } from './audit';
+import type { DeskRoles } from './desks';
 import { Streams } from './events';
 import { refuse } from './refusal';
 import { type Service, route } from './routes';
@@ -24,6 +25,11 @@ export interface StorageServerOptions {
   readonly issuer: string;
   /** What tokens must have in `aud`. */
   readonly audience: string;
+  /**
+   * The roles of each desk, by its `platform.id`, such as `loadDesks` reads. On a desk that is not
+   * here, nobody has a role and the team's documents are read-only.
+   */
+  readonly desks?: ReadonlyMap<string, DeskRoles>;
   /** Where the issuer's keys are, if not where its discovery document says. */
   readonly keys?: string;
   /** A certificate and its key, in PEM, to serve HTTPS rather than HTTP. */
@@ -56,7 +62,8 @@ export function createStorageServer(options: StorageServerOptions): Server {
       console.error(line);
     });
   const audit = options.audit ?? toStdout;
-  const service: Service = { provider: options.provider, streams: new Streams() };
+  const { provider, desks = new Map<string, DeskRoles>() } = options;
+  const service: Service = { provider, desks, streams: new Streams() };
   const answer = async (request: IncomingMessage, response: ServerResponse) => {
     const started = Date.now();
     const url = new URL(request.url ?? '/', 'http://storage');

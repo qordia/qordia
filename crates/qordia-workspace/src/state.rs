@@ -32,7 +32,7 @@ impl StateKey {
     ) -> Result<Self, CoreError> {
         let owner = match scope {
             StateScope::App | StateScope::User => Owner::User(user),
-            StateScope::Team => Owner::Team,
+            StateScope::Team => Owner::TeamOf(user),
             StateScope::Machine => Owner::Machine,
         };
         let key = match scope {
@@ -64,7 +64,7 @@ impl StateKey {
         let scope = match (&self.place.owner, app) {
             (Owner::User(_), Some(_)) => StateScope::App,
             (Owner::User(_), None) => StateScope::User,
-            (Owner::Team, _) => StateScope::Team,
+            (Owner::Team | Owner::Role(_) | Owner::TeamOf(_), _) => StateScope::Team,
             (Owner::Machine, _) => StateScope::Machine,
         };
         (scope, name, app)

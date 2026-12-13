@@ -1,3 +1,6 @@
+{{- if and .Values.desks.configMap (not .Values.desks.names) }}
+{{- fail "desks.configMap is set, but desks.names is not" }}
+{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -51,6 +54,10 @@ spec:
             - name: QORDIA_TLS_KEY
               value: /tls/tls.key
             {{- end }}
+            {{- if .Values.desks.names }}
+            - name: QORDIA_DESKS
+              value: /desks
+            {{- end }}
             {{- range $name, $value := .Values.env }}
             - name: {{ $name }}
               value: {{ $value | quote }}
@@ -82,15 +89,34 @@ spec:
           resources:
             {{- toYaml . | nindent 12 }}
           {{- end }}
-          {{- if .Values.tlsSecret }}
+          {{- if or .Values.tlsSecret .Values.desks.names }}
           volumeMounts:
+            {{- if .Values.tlsSecret }}
             - name: tls
               mountPath: /tls
               readOnly: true
+            {{- end }}
+            {{- if .Values.desks.names }}
+            - name: desks
+              mountPath: /desks
+              readOnly: true
+            {{- end }}
           {{- end }}
-      {{- if .Values.tlsSecret }}
+      {{- if or .Values.tlsSecret .Values.desks.names }}
       volumes:
+        {{- if .Values.tlsSecret }}
         - name: tls
           secret:
             secretName: {{ .Values.tlsSecret }}
+        {{- end }}
+        {{- if .Values.desks.names }}
+        - name: desks
+          configMap:
+            name: {{ required "desks.names is set, but desks.configMap is not" .Values.desks.configMap }}
+            items:
+              {{- range .Values.desks.names }}
+              - key: {{ . | quote }}
+                path: {{ printf "%v/qordia.json" . | quote }}
+              {{- end }}
+        {{- end }}
       {{- end }}

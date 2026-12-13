@@ -11,17 +11,24 @@ export function userKey(issuer: string, subject: string): string {
   return createHash('sha256').update(length).update(issuer).update(subject).digest('hex');
 }
 
+/** Whose documents are in a namespace: one user's, all of the team's, or those of one role in it. */
+export type Owner = { readonly user: string } | { readonly role: string } | 'team';
+
 /**
- * Where a desk's documents of one kind are: those of the user with the key `user`, or the team's.
- * It is the same text as a place of the Rust stores, so both servers can share one database.
+ * Where the documents of `owner` of one kind are on a desk. It is the same text as a place of the
+ * Rust stores, so both servers can share one database.
  */
-export function namespace(desk: string, user: string | null, kind: DocumentKind): string {
-  return `${desk}/${user === null ? 'team' : `user.${user}`}/${kind}`;
+export function namespace(desk: string, owner: Owner, kind: DocumentKind): string {
+  if (owner === 'team') return `${desk}/team/${kind}`;
+  const named = 'user' in owner ? `user.${owner.user}` : `team.${owner.role}`;
+  return `${desk}/${named}/${kind}`;
 }
 
 /** How long the longest namespace is, for providers that size their columns. */
 export const longestNamespace = Math.max(
-  ...documentKinds.map(
-    (kind) => namespace('d'.repeat(Limit.deskLength), userKey('', ''), kind).length,
+  ...documentKinds.flatMap((kind) =>
+    [{ user: userKey('', '') }, { role: 'r'.repeat(Limit.roleLength) }].map(
+      (owner) => namespace('d'.repeat(Limit.deskLength), owner, kind).length,
+    ),
   ),
 );

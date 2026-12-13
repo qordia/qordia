@@ -244,12 +244,14 @@ pub struct Auth {
 }
 
 /// The roles a desk grants its user, from a claim of the provider's ID token.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Roles {
     /// The claim, as the provider names it, such as `groups`.
     pub claim: String,
     /// Each role, by name, and the values of the claim that grant it.
     pub grants: BTreeMap<String, BTreeSet<String>>,
+    /// Those whose users may publish the team's layouts.
+    pub admins: BTreeSet<String>,
 }
 
 /// How layouts and app state are kept.

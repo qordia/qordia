@@ -221,8 +221,9 @@ pub fn one_of_each(about: &About) -> Vec<Event<'_>> {
 
 fn the_rest<'a>(app: &'a AppId, instance: &'a InstanceId, refused: Failure<'a>) -> Vec<Event<'a>> {
     let place = Place {
-        scope: DocumentScope::User,
+        scope: DocumentScope::Team,
         kind: DocumentKind::Workspace,
+        role: Some("trader"),
         key: "trading",
     };
     vec![

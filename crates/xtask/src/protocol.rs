@@ -32,9 +32,14 @@ const fn rule(name: &'static str, limit: &'static str, stated: &'static str) -> 
     }
 }
 
-const RULES: [Rule; 7] = [
+const RULES: [Rule; 8] = [
     rule("keyBytes", "DocumentKeyBytes", "A key is 1 to # bytes"),
     rule("deskLength", "IdLength", "A desk is 1 to # visible"),
+    rule(
+        "roleLength",
+        "GivenNameLength",
+        "A role's name is 1 to # lowercase",
+    ),
     Rule {
         unit: 1024 * 1024,
         ..rule("bodyBytes", "DocumentBytes", "A body is at most # MiB")

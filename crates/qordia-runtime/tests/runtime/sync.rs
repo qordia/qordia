@@ -54,6 +54,7 @@ impl StateService for Service {
         let about = Capabilities {
             id: "fake".to_owned(),
             live: true,
+            team_roles: None,
         };
         Ok((Box::new(Store(self.0.clone(), token)), about))
     }
@@ -71,8 +72,9 @@ impl Store {
     /// The documents, if the token's user may have those in `place`.
     fn at(&self, place: &Place) -> &MemoryStore {
         let (user, _) = self.1.expose().split_once('\'').unwrap();
-        let own = Owner::User(UserKey::of(ISSUER, user));
-        assert!([own, Owner::Team].contains(&place.owner), "{user} {place}");
+        let user = UserKey::of(ISSUER, user);
+        let theirs = [Owner::User(user.clone()), Owner::TeamOf(user)];
+        assert!(theirs.contains(&place.owner), "{place}");
         assert!(
             place.synced().is_some(),
             "{place} never leaves the computer"
@@ -104,7 +106,7 @@ impl StateStore for Store {
     }
 
     fn list(&self, place: &Place, after: Option<&Key>) -> Result<Page, StoreError> {
-        if place.owner == Owner::Team && self.0.private.load(Ordering::SeqCst) {
+        if matches!(place.owner, Owner::TeamOf(_)) && self.0.private.load(Ordering::SeqCst) {
             return Err(StoreError::Denied("not yours".to_owned()));
         }
         self.at(place).list(place, after)
@@ -279,7 +281,8 @@ fn apps_hear_of_state_from_another_computer() {
     assert!(audience.contains(&here));
     assert_eq!(theme(&office, &here), "dark");
 
-    let (limits, of_team) = (Key::shared("limits").unwrap(), synced(Owner::Team));
+    let of_team = synced(Owner::TeamOf(UserKey::of(ISSUER, "alice")));
+    let limits = Key::shared("limits").unwrap();
     let documents = &service.0.documents;
     documents
         .write(&of_team, &limits, &document(1), &Expected::Absent)

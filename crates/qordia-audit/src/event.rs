@@ -42,6 +42,8 @@ pub struct Place<'a> {
     pub scope: DocumentScope,
     /// What kind.
     pub kind: DocumentKind,
+    /// The role it is for, if it is the team's and not for everyone.
+    pub role: Option<&'a str>,
     /// The document's key.
     pub key: &'a str,
 }

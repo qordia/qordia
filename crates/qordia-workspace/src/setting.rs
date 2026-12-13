@@ -243,7 +243,7 @@ mod tests {
         let shortcut = SettingKey::at(at.place.clone(), key).unwrap();
         assert_eq!(shortcut.of(), SettingOf::Command("acme.toasts.show"));
         let team = Place {
-            owner: Owner::Team,
+            owner: Owner::TeamOf(UserKey::anyone()),
             ..at.place.clone()
         };
         assert_eq!(SettingKey::at(team, at.key), None);

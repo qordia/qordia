@@ -250,6 +250,7 @@ jobs:
           helm lint --strict packages/storage-server/chart --set image.repository=storage
           --set image.tag=test --set provider=@qordia/storage-postgres
           --set issuer=https://login.example.com --set audience=qordia.state
+          --set desks.configMap=desks --set desks.names={trading}
 
       # Slow, as it compiles everything again.
       - name: Build the state service's image

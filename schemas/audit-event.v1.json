@@ -377,6 +377,10 @@
           "description": "What kind of document.",
           "$ref": "state.v1.json#/definitions/DocumentKind"
         },
+        "role": {
+          "description": "The role whose users the team's document is for, if it is not for everyone.",
+          "type": "string"
+        },
         "key": {
           "description": "The document's key.",
           "type": "string"

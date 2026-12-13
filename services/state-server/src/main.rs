@@ -8,6 +8,8 @@
 mod access;
 mod api;
 mod audit;
+mod changes;
+mod desks;
 mod refusal;
 #[cfg(test)]
 mod tests;
@@ -15,6 +17,7 @@ mod tests;
 use std::env;
 use std::error::Error;
 use std::io;
+use std::path::Path;
 use std::process::ExitCode;
 use std::sync::{Arc, Mutex};
 use std::time::UNIX_EPOCH;
@@ -26,6 +29,7 @@ use tokio::net::TcpListener;
 
 use access::{Access, Keys};
 use audit::{Records, to_stdout};
+use desks::Desks;
 
 struct SystemClock;
 
@@ -51,6 +55,9 @@ fn serve() -> Result<(), Box<dyn Error>> {
     let store = Arc::new(PostgresStore::open(&setting("DATABASE_URL")?)?);
     let clock = Arc::new(SystemClock);
     let issuer = setting("QORDIA_ISSUER")?;
+    let desks = env::var_os("QORDIA_DESKS").filter(|folder| !folder.is_empty());
+    let desks = desks.map(|folder| Desks::read(Path::new(&folder), &issuer));
+    let desks = desks.transpose()?.unwrap_or_default();
     let records = Records::new(issuer.clone(), clock.clone(), to_stdout()?);
     let access = Access {
         issuer,
@@ -62,7 +69,7 @@ fn serve() -> Result<(), Box<dyn Error>> {
             document: None,
         }),
     };
-    let service = api::router(store.id()?, store.clone(), access, records);
+    let service = api::router(store.id()?, store.clone(), access, desks, records);
     let listen = setting("QORDIA_LISTEN")?;
     tokio::runtime::Runtime::new()?.block_on(async {
         let listener = TcpListener::bind(&listen).await?;

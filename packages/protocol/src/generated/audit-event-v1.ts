@@ -364,6 +364,10 @@ export interface AuditStorage {
    */
   kind?: DocumentKind;
   /**
+   * The role whose users the team's document is for, if it is not for everyone.
+   */
+  role?: string;
+  /**
    * The document's key.
    */
   key?: string;

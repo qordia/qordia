@@ -897,6 +897,9 @@ impl ::std::convert::From<::std::vec::Vec<::std::string::String>> for RoleNames 
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct Roles {
+    ///The roles, from `grants`, whose users may change the team's layouts: those for everyone, and those for one role. The storage service reads this from the manifest too. Without it, nobody may.
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub admins: ::std::vec::Vec<::std::string::String>,
     ///The ID token's claim that lists the user's groups or roles, exactly as the provider names it. `groups` by default; `roles` for app roles in Entra ID.
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub claim: ::std::option::Option<::std::string::String>,

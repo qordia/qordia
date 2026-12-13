@@ -16,6 +16,7 @@ qordia-adapter-postgres = { workspace = true }
 qordia-audit = { workspace = true }
 qordia-auth = { workspace = true }
 qordia-core = { workspace = true }
+qordia-manifest = { workspace = true }
 qordia-runtime = { workspace = true }
 qordia-types = { workspace = true }
 qordia-workspace = { workspace = true }
@@ -32,6 +33,7 @@ whoami = { workspace = true }
 qordia-core = { workspace = true, features = ["fakes"] }
 qordia-workspace = { workspace = true, features = ["fakes"] }
 reqwest = { workspace = true }
+tempfile = { workspace = true }
 
 [lints]
 workspace = true

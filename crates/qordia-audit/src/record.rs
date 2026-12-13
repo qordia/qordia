@@ -201,6 +201,7 @@ fn storage(place: Place<'_>) -> AuditStorage {
     AuditStorage {
         scope: Some(place.scope),
         kind: Some(place.kind),
+        role: place.role.map(str::to_owned),
         key: Some(place.key.to_owned()),
     }
 }

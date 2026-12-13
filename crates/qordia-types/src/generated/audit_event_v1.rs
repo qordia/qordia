@@ -279,6 +279,9 @@ pub struct AuditStorage {
     ///What kind of document.
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub kind: ::std::option::Option<super::state_v1::DocumentKind>,
+    ///The role whose users the team's document is for, if it is not for everyone.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub role: ::std::option::Option<::std::string::String>,
     ///Whose documents: the user's own, or their team's.
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub scope: ::std::option::Option<super::state_v1::DocumentScope>,

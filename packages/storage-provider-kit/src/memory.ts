@@ -3,8 +3,8 @@ import { randomUUID } from 'node:crypto';
 import type { StorageProvider, Stored } from './index';
 import { type Placed, scanFrom, scanPage } from './scan';
 
-/** Orders text as the bytes of its UTF-8 do. */
-function byUtf8(a: string, b: string): number {
+/** Orders text as the bytes of its UTF-8 do, as providers order keys. */
+export function byUtf8(a: string, b: string): number {
   return Buffer.compare(Buffer.from(a), Buffer.from(b));
 }
 
