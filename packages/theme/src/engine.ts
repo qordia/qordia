@@ -8,7 +8,7 @@ import { readFile } from 'node:fs/promises';
 
 import type { ThemeTokens } from '@qordia/protocol';
 
-import { Theme, initSync, validateFolder as checkFolder } from '../wasm/theme.js';
+import { Theme, validateFolder as checkFolder, defaultFiles, initSync } from '../wasm/theme.js';
 import { nodeFolder } from './folder';
 
 /** A theme package's files, each by its path from `qordia-theme.json` with `/` between folders. */
@@ -96,6 +96,16 @@ export async function resolveTheme(
       throw new ThemeError(JSON.parse(thrown) as ThemeIssue[]);
     }
   });
+}
+
+/** The files of Qordia's default theme, built into the runtime, which a theme may start from. */
+export async function defaultThemeFiles(): Promise<ThemeFiles> {
+  await engine();
+  const texts = JSON.parse(defaultFiles()) as Record<string, string>;
+  const encoder = new TextEncoder();
+  return Object.fromEntries(
+    Object.entries(texts).map(([path, text]) => [path, encoder.encode(text)]),
+  );
 }
 
 /** The engine, next to this module. Not a literal in `new URL`, which Vite would rewrite. */

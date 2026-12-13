@@ -1,10 +1,11 @@
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 import { afterAll, describe, expect, it } from 'vitest';
 
-import { checkTheme } from './theme';
+import { checkTheme, newTheme, themeId } from './theme';
 
 const DEFAULT = new URL('../../../crates/qordia-theme/default/', import.meta.url);
 
@@ -94,5 +95,40 @@ describe('qordia theme validate', () => {
       throw new Error('npm error Invalid package');
     };
     await expect(checkTheme(folder, fails)).rejects.toThrow('Invalid package');
+  });
+});
+
+describe('qordia theme new', () => {
+  it('writes the default theme, named for its folder, which passes as it is', async () => {
+    const folder = join(scratch, 'Acme Brand');
+    await expect(newTheme(folder)).resolves.toBe('acme-brand');
+    const manifest = JSON.parse(readFileSync(join(folder, 'qordia-theme.json'), 'utf8')) as object;
+    expect(manifest).toMatchObject({ id: 'acme-brand', name: 'Acme Brand' });
+    const tokens = (at: string | URL) => readFileSync(new URL('tokens/light.tokens.json', at));
+    expect(tokens(pathToFileURL(`${folder}/`))).toEqual(tokens(DEFAULT));
+    await expect(checkTheme(folder)).resolves.toEqual({ text: 'The theme passes.', passed: true });
+  });
+
+  it('writes into an empty folder, never over files', async () => {
+    const empty = join(scratch, 'empty');
+    mkdirSync(empty);
+    await expect(newTheme(empty)).resolves.toBe('empty');
+    await expect(newTheme(empty)).rejects.toThrow('is not empty');
+    await expect(newTheme('')).rejects.toThrow(`${process.cwd()} is not empty`);
+  });
+
+  it('gives a long name with other characters an id the engine takes', async () => {
+    const name = `.Thème d'été ${'x'.repeat(60)}.`;
+    const folder = join(scratch, name);
+    await expect(newTheme(folder)).resolves.toBe(`th-me-d-t-${'x'.repeat(46)}`);
+    await expect(checkTheme(folder)).resolves.toMatchObject({ passed: true });
+  });
+
+  it("makes the folder's name an id a theme may have", () => {
+    expect(themeId('Acme Brand')).toBe('acme-brand');
+    expect(themeId('.acme.brand-')).toBe('acme.brand');
+    expect(themeId('Thème été')).toBe('th-me-t');
+    expect(themeId('!!!')).toBe('theme');
+    expect(themeId(`${'a'.repeat(55)}-b`)).toBe('a'.repeat(55));
   });
 });

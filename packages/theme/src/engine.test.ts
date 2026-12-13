@@ -3,9 +3,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
-  readdirSync,
   rmSync,
-  statSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
@@ -14,17 +12,18 @@ import { join } from 'node:path';
 
 import { afterAll, describe, expect, it } from 'vitest';
 
-import { ThemeError, resolveTheme, validateFolder, validateTheme } from './engine.js';
+import {
+  ThemeError,
+  defaultThemeFiles,
+  resolveTheme,
+  validateFolder,
+  validateTheme,
+} from './engine.js';
 
 const DEFAULT = new URL('../../../crates/qordia-theme/default/', import.meta.url);
 
 /** The default theme's files. */
-const DEFAULT_FILES: Readonly<Record<string, Uint8Array>> = Object.fromEntries(
-  readdirSync(DEFAULT, { recursive: true, encoding: 'utf8' })
-    .map((name) => [name.replaceAll('\\', '/'), new URL(name, DEFAULT)] as const)
-    .filter(([, url]) => statSync(url).isFile())
-    .map(([path, url]) => [path, readFileSync(url)]),
-);
+const DEFAULT_FILES = await defaultThemeFiles();
 
 /** The default theme with the value of its light `color.<token>` replaced. */
 function withLightColor(token: string, $value: unknown): Record<string, Uint8Array> {

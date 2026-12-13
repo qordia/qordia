@@ -50,27 +50,24 @@ pub use stack::{Face, ThemeStack};
 pub use stylesheet::stylesheet;
 pub use tree::TokenTree;
 
-/// The default theme's files, built into the runtime.
-const DEFAULT: [(&str, &[u8]); 5] = [
-    (
-        MANIFEST_FILE,
-        include_bytes!("../default/qordia-theme.json"),
-    ),
+/// The default theme's files, built into the runtime: each file's text by its path.
+pub const DEFAULT_FILES: [(&str, &str); 5] = [
+    (MANIFEST_FILE, include_str!("../default/qordia-theme.json")),
     (
         "default.resolver.json",
-        include_bytes!("../default/default.resolver.json"),
+        include_str!("../default/default.resolver.json"),
     ),
     (
         "tokens/base.tokens.json",
-        include_bytes!("../default/tokens/base.tokens.json"),
+        include_str!("../default/tokens/base.tokens.json"),
     ),
     (
         "tokens/light.tokens.json",
-        include_bytes!("../default/tokens/light.tokens.json"),
+        include_str!("../default/tokens/light.tokens.json"),
     ),
     (
         "tokens/dark.tokens.json",
-        include_bytes!("../default/tokens/dark.tokens.json"),
+        include_str!("../default/tokens/dark.tokens.json"),
     ),
 ];
 
@@ -87,8 +84,8 @@ pub fn default_theme() -> Result<ThemePackage, ThemeError> {
 #[must_use]
 pub fn default_files() -> MemoryTheme {
     let mut files = MemoryTheme::default();
-    for (path, bytes) in DEFAULT {
-        files.insert(path, bytes);
+    for (path, text) in DEFAULT_FILES {
+        files.insert(path, text.as_bytes());
     }
     files
 }

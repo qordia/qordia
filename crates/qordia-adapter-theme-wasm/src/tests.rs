@@ -15,6 +15,16 @@ fn parse(json: &str) -> Value {
 }
 
 #[test]
+fn the_default_themes_files_start_a_theme() {
+    let texts = parse(&default_texts());
+    let mut theme = Theme::new();
+    for (path, text) in texts.as_object().unwrap() {
+        theme.add(path, text.as_str().unwrap().as_bytes());
+    }
+    assert_eq!(theme.files, default_files());
+}
+
+#[test]
 fn the_default_theme_checks_clean() {
     assert_eq!(default().validate(), r#"{"errors":[],"warnings":[]}"#);
 }

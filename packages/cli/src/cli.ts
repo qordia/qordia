@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 // `qordia manifest keygen` and `qordia manifest sign`, which make the keys and signatures of
 // signed desks, `qordia audit verify`, which checks the runtime's audit files, and
-// `qordia theme validate`, which checks a theme. Only the public part of a key is ever printed.
+// `qordia theme validate` and `qordia theme new`, which check and start a theme. Only the public
+// part of a key is ever printed.
 import { parseArgs } from 'node:util';
 
 import { auditFolder, verifyAudit } from './audit';
 import { signDesk, writeKey } from './sign';
-import { checkTheme } from './theme';
+import { checkTheme, newTheme } from './theme';
 
 const USAGE = `Usage:
   qordia manifest keygen <key.pem>
@@ -22,7 +23,10 @@ const USAGE = `Usage:
   qordia theme validate [<folder>]
       Checks the theme in folder, by default this one, as the runtime does: it holds no code, its
       tokens resolve and fill Qordia's theme contract in each of its modes, and its text has WCAG
-      2.2 AA contrast. Exits with 1 if not.`;
+      2.2 AA contrast. Exits with 1 if not.
+  qordia theme new <folder>
+      Writes a theme to start from in folder, which must be new or empty: Qordia's default theme,
+      with the id and the name of the folder's name.`;
 
 const args = parsed();
 const [group, command, ...operands] = args?.positionals ?? [];
@@ -34,6 +38,8 @@ const signing = key !== undefined || place !== undefined;
 try {
   if (group === 'theme' && command === 'validate' && !signing && operands.length <= 1) {
     await validate(file ?? '.');
+  } else if (group === 'theme' && command === 'new' && !signing && operands.length === 1) {
+    console.log(`Wrote the theme ${await newTheme(String(file))} in ${String(file)}.`);
   } else if (group === 'audit' && command === 'verify' && !signing) {
     verify(operands.length > 0 ? operands : [auditFolder()]);
   } else if (group !== 'manifest' || file === undefined || operands.length > 1) {

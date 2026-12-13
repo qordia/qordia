@@ -8,8 +8,8 @@ use std::collections::BTreeMap;
 use qordia_manifest::Issue;
 use qordia_strings::catalogs_in;
 use qordia_theme::{
-    Layers, Listed, MemoryTheme, Mode, SourceError, SystemLook, ThemeError, ThemeFile, ThemeSource,
-    check, default_theme, load, resolve,
+    DEFAULT_FILES, Layers, Listed, MemoryTheme, Mode, SourceError, SystemLook, ThemeError,
+    ThemeFile, ThemeSource, check, default_theme, load, resolve,
 };
 use serde::{Deserialize, Serialize};
 use wasm_bindgen::prelude::wasm_bindgen;
@@ -105,6 +105,14 @@ impl ThemeSource for Folder {
 #[must_use]
 pub fn validate_folder(folder: &Folder) -> String {
     report(folder)
+}
+
+/// The files of Qordia's default theme, built into the runtime, as JSON: each file's text by its
+/// path. `qordia theme new` starts a theme from them.
+#[wasm_bindgen(js_name = defaultFiles)]
+#[must_use]
+pub fn default_texts() -> String {
+    json(&BTreeMap::from(DEFAULT_FILES))
 }
 
 #[derive(Serialize)]

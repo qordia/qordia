@@ -9,10 +9,21 @@ Qordia's default theme.
 The `qordia` CLI (`@qordia/cli`) checks a theme with Qordia's own theme engine, the code the
 runtime runs, so it finds what a desk would. It needs only Node.js.
 
+### Starting a theme
+
+```sh
+npx @qordia/cli theme new acme-theme
+```
+
+`qordia theme new <folder>` writes Qordia's default theme into the folder, which must be new or
+empty, with the id and the name of the folder's name (`acme-theme`). Change the tokens in
+`tokens/`. A desk uses the folder as it is, with
+`"theme": { "source": "./acme-theme" }`. To publish the theme on npm, add a `package.json`.
+
 ### Checking a theme
 
 ```sh
-npx qordia theme validate ./acme-theme
+npx @qordia/cli theme validate ./acme-theme
 ```
 
 `qordia theme validate [<folder>]` checks the theme in the folder, by default the current one, and
