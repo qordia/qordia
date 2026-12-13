@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://qordia.dev/schemas/module-manifest.v1.json",
+  "$id": "https://qordia.app/schemas/module-manifest.v1.json",
   "title": "ModuleManifest",
   "description": "A Qordia module (`qordia-module.json`, at the root of its package or folder): what it is, the prebuilt script that runs it, what it may do, and what it adds to the desk. Relative paths in it resolve against its own location.",
   "type": "object",

@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://qordia.dev/schemas/theme-tokens.v1.json",
+  "$id": "https://qordia.app/schemas/theme-tokens.v1.json",
   "title": "ThemeTokens",
   "description": "The desk's theme as pages get it: each token by its path, as a CSS value. Every token of Qordia's contract is here, which first-party modules use and every theme fills, and so are the theme's own. A token's CSS variable is `--q-` and its path, with `.` as `-` and camelCase as kebab case, such as `--q-color-text-muted`; two tokens with one name refuse the theme. `x-token-type` is the token's type in the W3C design tokens format, `x-forced-color` the CSS system colour it takes in high contrast, and `x-contrast` the pairs whose contrast must meet WCAG 2.2 AA in every mode.",
   "type": "object",

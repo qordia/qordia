@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://qordia.dev/schemas/ipc/qordia/state-event.v1.json",
+  "$id": "https://qordia.app/schemas/ipc/qordia/state-event.v1.json",
   "title": "StateEvent",
   "description": "The value of a state key changed, in this app, another one or on another computer.",
   "type": "object",

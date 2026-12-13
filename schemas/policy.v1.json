@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://qordia.dev/schemas/policy.v1.json",
+  "$id": "https://qordia.app/schemas/policy.v1.json",
   "title": "Policy",
   "description": "What IT allows Qordia to do on this computer, set by Group Policy, an MDM profile or /etc/qordia/policy.json. A setting narrows what Qordia may do: one that is not set allows everything it covers, and a user's policy can only narrow the computer's. The settings marked x-machine-only grant trust instead: they are read from the computer's policy only, and grant nothing when not set.",
   "type": "object",

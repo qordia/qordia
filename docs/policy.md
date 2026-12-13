@@ -14,7 +14,7 @@ ADMX file with its en-US ADML, a macOS configuration profile, and a sample `poli
 | System | Machine | User |
 |---|---|---|
 | Windows | `HKLM\Software\Policies\Qordia` | `HKCU\Software\Policies\Qordia` |
-| macOS | managed preferences for `dev.qordia.desktop` | none yet |
+| macOS | managed preferences for `app.qordia.desktop` | none yet |
 | Linux | `/etc/qordia/policy.json` | none yet |
 
 **Windows.** Copy `Qordia.admx` to `C:\Windows\PolicyDefinitions` and `en-US\Qordia.adml` to
@@ -31,7 +31,7 @@ the templates write:
   set too, so to unset a list by hand, delete both. A DWORD other than 1 cannot be read, so the
   list allows nothing.
 
-**macOS.** Start from `policy/dev.qordia.desktop.mobileconfig`. Keep the settings you set, with
+**macOS.** Start from `policy/app.qordia.desktop.mobileconfig`. Keep the settings you set, with
 your values, and give the profile your own identifiers and UUIDs. Deploy it with your MDM.
 
 **Linux.** Write `/etc/qordia/policy.json`, as in `policy/policy.json`. Only root should be able to

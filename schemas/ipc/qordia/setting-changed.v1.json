@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://qordia.dev/schemas/ipc/qordia/setting-changed.v1.json",
+  "$id": "https://qordia.app/schemas/ipc/qordia/setting-changed.v1.json",
   "title": "SettingChanged",
   "description": "One of the module's settings has a new value for the user: they set it, here or on another computer, or took their value back. Only the module's pages hear of it.",
   "type": "object",

@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://qordia.dev/schemas/ipc/qordia/workspace-info.v1.json",
+  "$id": "https://qordia.app/schemas/ipc/qordia/workspace-info.v1.json",
   "title": "WorkspaceInfo",
   "description": "A saved workspace.",
   "type": "object",

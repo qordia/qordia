@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://qordia.dev/schemas/ipc/qordia/desk-snapshot.v1.json",
+  "$id": "https://qordia.app/schemas/ipc/qordia/desk-snapshot.v1.json",
   "title": "DeskSnapshot",
   "description": "What the desk is doing, for a developer: its windows, modules, FDC3 channels and listeners, and what happened lately. Only a module granted `desk.inspect`, on a desk started with `--dev`, gets it.",
   "type": "object",

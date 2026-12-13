@@ -8,7 +8,7 @@ desk lists it in its [`modules`](manifest.md#modules). Nothing needs Rust.
 
 ```json
 {
-  "$schema": "https://qordia.dev/schemas/module-manifest.v1.json",
+  "$schema": "https://qordia.app/schemas/module-manifest.v1.json",
   "id": "acme.channel-log",
   "version": "1.0.0",
   "engine": "*",
