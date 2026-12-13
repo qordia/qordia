@@ -262,8 +262,6 @@ pub(crate) enum Grant {
     Modules,
     /// Apps and modules granted this permission.
     Listed(Permission),
-    /// The runtime's own pages.
-    BuiltIn,
 }
 
 impl Command {
@@ -290,7 +288,7 @@ impl Command {
             Self::ListSettings | Self::SetAnySetting | Self::ListShortcuts | Self::SetShortcut => {
                 Grant::Listed(Permission::SettingsManage)
             }
-            Self::SignIn | Self::CancelSignIn => Grant::BuiltIn,
+            Self::SignIn | Self::CancelSignIn => Grant::Listed(Permission::AuthSignIn),
             Self::CurrentWindow
             | Self::DeleteState
             | Self::GetManifest

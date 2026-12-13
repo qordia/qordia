@@ -3,7 +3,7 @@
 
 use qordia_core::Limit;
 use qordia_manifest::Permission;
-use qordia_modules::{Contributions, InterceptionPoint, Module, image_type, parse};
+use qordia_modules::{Contributions, InterceptionPoint, Module, Slot, image_type, parse};
 use serde_json::{Value, json};
 use url::Url;
 
@@ -28,7 +28,8 @@ fn full() -> Value {
             "settings": {"level": {"type": "string", "default": "all", "enum": ["all", "errors"]}},
             "intents": {"ViewAudit": {"contexts": ["fdc3.instrument"]}},
             "notificationActions": [{"id": "acme.audit.open", "title": "Open", "intent": "ViewAudit", "contexts": ["fdc3.instrument"]}],
-            "interceptors": [{"id": "acme.audit.broadcasts", "on": "fdc3.broadcast"}]
+            "interceptors": [{"id": "acme.audit.broadcasts", "on": "fdc3.broadcast"}],
+            "slots": ["empty-workspace"]
         }
     })
 }
@@ -94,6 +95,51 @@ fn a_full_manifests_contributions_are_read_field_for_field() {
     assert_eq!(
         contributes.interceptors[0].on,
         InterceptionPoint::Fdc3Broadcast
+    );
+    assert_eq!(contributes.slots, [Slot::EmptyWorkspace]);
+}
+
+#[test]
+fn a_module_that_shows_a_slot_on_its_own_asks_for_what_it_needs_and_contributes_nothing_else() {
+    let brand = |extra: Value| {
+        let mut manifest = json!({"id": "acme.brand", "version": "1.0.0", "engine": "^0.4.0",
+            "title": "Brand", "main": "index.js"});
+        let fields = manifest.as_object_mut().unwrap();
+        fields.extend(extra.as_object().unwrap().clone());
+        manifest
+    };
+    let splash_and_sign_in = brand(json!({"permissions": ["auth.signIn"],
+        "contributes": {"slots": ["splash", "sign-in"]}}));
+    let module = module(&splash_and_sign_in, &location()).unwrap();
+    assert_eq!(module.contributes.slots, [Slot::Splash, Slot::SignIn]);
+    let more = brand(
+        json!({"contributes": {"slots": ["sign-in", "empty-workspace"],
+        "commands": [{"id": "acme.brand.show", "title": "Show"}]}}),
+    );
+    let alone = "runs only while it shows, so it contributes nothing else";
+    assert_eq!(
+        issues(&more),
+        [
+            "contributes.slots[0]: the `sign-in` slot needs the `auth.signIn` permission"
+                .to_owned(),
+            format!("contributes.slots[0]: a module that fills `sign-in` {alone}"),
+        ]
+    );
+    let unused =
+        brand(json!({"permissions": ["auth.signIn"], "contributes": {"slots": ["splash"]}}));
+    assert_eq!(
+        issues(&unused),
+        ["permissions[0]: `auth.signIn` is for the module that fills the `sign-in` slot"]
+    );
+    let role = brand(
+        json!({"permissions": ["auth.signIn", "auth.signOut", "intents.resolve"],
+        "contributes": {"slots": ["sign-in"]}}),
+    );
+    assert_eq!(
+        issues(&role),
+        [
+            "permissions[2]: a module that fills `sign-in` runs only while it shows, when nobody may be signed in, so it cannot use `intents.resolve`"
+        ]
     );
 }
 

@@ -89,6 +89,14 @@ export interface ModuleContext<Name extends string = string> {
 export interface ModuleAuth extends Pick<Auth, 'signOut' | 'onSessionChange'> {
   /** The session now, or `null` on a desk users do not sign in to. */
   getSession(): Promise<SessionState | null>;
+  /**
+   * Signs the user in through their identity provider, in the system's browser, as the runtime's
+   * sign-in page does. Resolves once they have signed in, and rejects when they give up or it
+   * fails. For the module that fills the `sign-in` slot, which needs `auth.signIn`.
+   */
+  signIn(): Promise<void>;
+  /** Gives up the sign-in under way, if there is one. Needs `auth.signIn`. */
+  cancelSignIn(): Promise<void>;
 }
 
 /** What the desk is doing, for a developer. */
@@ -158,7 +166,12 @@ export function createContext(
     windows,
     events,
     workspaces,
-    auth: { ...auth, getSession: () => connection.invoke('get_session') },
+    auth: {
+      ...auth,
+      getSession: () => connection.invoke('get_session'),
+      signIn: () => connection.invoke('sign_in'),
+      cancelSignIn: () => connection.invoke('cancel_sign_in'),
+    },
     intents: createIntents(connection),
     notifications: createModuleNotifications(connection, notifications),
     commands: createCommands(connection),

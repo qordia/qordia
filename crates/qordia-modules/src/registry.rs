@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use qordia_core::{AppId, Limit};
 use qordia_manifest::{Hotkey, ModuleEntry, ModuleSource, Permission};
-use qordia_types::module_manifest_v1::{InterceptionPoint, NotificationAction};
+use qordia_types::module_manifest_v1::{InterceptionPoint, NotificationAction, Slot};
 use semver::Version;
 use serde_json::Value;
 use url::Url;
@@ -19,6 +19,7 @@ use crate::keys::{self, Clash};
 use crate::locks::Locks;
 use crate::module::Module;
 use crate::resolve;
+use crate::slots::shown_alone;
 
 mod settings;
 mod shortcuts;
@@ -48,7 +49,11 @@ pub struct Loaded {
 }
 
 /// The permissions only the first module granted each uses.
-const ROLES: [Permission; 2] = [Permission::IntentsResolve, Permission::NotificationsManage];
+const ROLES: [Permission; 3] = [
+    Permission::IntentsResolve,
+    Permission::NotificationsManage,
+    Permission::AuthSignIn,
+];
 
 /// Something one module contributes.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -246,31 +251,50 @@ impl Registry {
     /// `intents.resolve`.
     #[must_use]
     pub fn resolver(&self) -> Option<&ModuleId> {
-        self.first_granted(Permission::IntentsResolve)
+        self.holder(Permission::IntentsResolve)
     }
 
     /// The module that receives every notification: the first granted `notifications.manage`.
     #[must_use]
     pub fn notification_center(&self) -> Option<&ModuleId> {
-        self.first_granted(Permission::NotificationsManage)
+        self.holder(Permission::NotificationsManage)
     }
 
     /// The module that alone uses `permission`, when it is a role, such as `intents.resolve`,
     /// and a module has it.
     #[must_use]
     pub fn holder(&self, permission: Permission) -> Option<&ModuleId> {
-        ROLES
+        let holder = ROLES
             .contains(&permission)
-            .then(|| self.first_granted(permission))
-            .flatten()
+            .then(|| self.first_granted(permission));
+        holder.flatten().map(|m| &m.module.id)
     }
 
-    fn first_granted(&self, permission: Permission) -> Option<&ModuleId> {
-        let holder = self
-            .modules
+    /// The module that shows `slot`: the first in the desk's order that fills it. The holder of
+    /// `auth.signIn`, which only a module that fills `sign-in` may ask for, shows `sign-in`, so a
+    /// desk that does not grant it shows the runtime's own page.
+    #[must_use]
+    pub fn slot(&self, slot: Slot) -> Option<&Loaded> {
+        match slot {
+            Slot::SignIn => self.first_granted(Permission::AuthSignIn),
+            Slot::Splash | Slot::EmptyWorkspace => {
+                let mut modules = self.modules.iter();
+                modules.find(|m| m.module.contributes.slots.contains(&slot))
+            }
+        }
+    }
+
+    /// The modules that run while someone is signed in, in the desk's order: all but those that
+    /// show a slot on their own, which run only in the windows the desk opens for it.
+    pub fn session_modules(&self) -> impl Iterator<Item = &Loaded> {
+        let alone = |m: &&Loaded| m.module.contributes.slots.iter().any(|s| shown_alone(*s));
+        self.modules.iter().filter(move |m| !alone(m))
+    }
+
+    fn first_granted(&self, permission: Permission) -> Option<&Loaded> {
+        self.modules
             .iter()
-            .find(|m| m.granted.contains(&permission));
-        holder.map(|m| &m.module.id)
+            .find(|m| m.granted.contains(&permission))
     }
 }
 

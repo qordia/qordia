@@ -59,6 +59,7 @@ impl Runtime {
                 version,
                 title,
                 permissions,
+                ..
             } = module_info(loaded, &texts);
             InspectedModule {
                 id,

@@ -152,6 +152,7 @@ pub const fn for_modules_only(permission: Permission) -> bool {
     match permission {
         Permission::IntentsResolve
         | Permission::NotificationsManage
+        | Permission::AuthSignIn
         | Permission::BroadcastsIntercept
         | Permission::DeskInspect
         | Permission::ScreenReserve => true,

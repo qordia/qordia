@@ -29,6 +29,7 @@ mod session;
 mod settings;
 mod shortcuts;
 mod signing;
+mod slots;
 mod splashing;
 mod state;
 mod strings;

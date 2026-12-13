@@ -43,6 +43,17 @@ describe('runModule', () => {
     expect(deactivate).toHaveBeenCalledOnce();
   });
 
+  it('keeps a page the desk opened for a slot going as the user signs out', async () => {
+    const deactivate = vi.fn();
+    const page = modulePage({ ...audit, slot: 'sign-in' });
+    const end = await runModule({ activate: vi.fn(), deactivate }, page.connection, fdc3);
+
+    page.signOut();
+    expect(deactivate).not.toHaveBeenCalled();
+    end();
+    expect(deactivate).toHaveBeenCalledOnce();
+  });
+
   it("refuses an app's page", async () => {
     const activate = vi.fn();
     await expect(runModule({ activate }, modulePage(null).connection, fdc3)).rejects.toThrow(

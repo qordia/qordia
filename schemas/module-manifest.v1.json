@@ -133,6 +133,13 @@
           "items": {
             "$ref": "#/definitions/Interceptor"
           }
+        },
+        "slots": {
+          "description": "Screens of the desk the module shows in place of the runtime's own. For each slot, the first module in the desk's order that fills it shows it. A module that fills `sign-in` or `splash` contributes nothing else, as its page runs only while its slot shows.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Slot"
+          }
         }
       }
     },
@@ -270,6 +277,24 @@
           }
         }
       }
+    },
+    "Slot": {
+      "title": "Slot",
+      "description": "A screen of the desk that a module may show in place of the runtime's own. The desk opens or shows the module's window when the screen is due, and closes or hides it after. If the window cannot open, the runtime's own screen shows.",
+      "oneOf": [
+        {
+          "description": "Where the user signs in, in place of the runtime's sign-in page: as the desk starts with nobody signed in, after sign-out, and while the desk is locked. The desk opens a window of the module for it, and closes it once someone signs in. Needs `auth.signIn`.",
+          "const": "sign-in"
+        },
+        {
+          "description": "What shows while the desk starts, until its first layout shows or sign-in is due, in place of the theme's splash. The desk opens a window of the module for it, and closes it after.",
+          "const": "splash"
+        },
+        {
+          "description": "What shows while the user's workspace has no app window open. The desk shows the module's window then, and hides it once an app window opens.",
+          "const": "empty-workspace"
+        }
+      ]
     },
     "Interceptor": {
       "title": "Interceptor",

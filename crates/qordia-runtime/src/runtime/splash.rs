@@ -3,18 +3,20 @@
 use core::time::Duration;
 
 use qordia_core::lock;
+use qordia_modules::Slot;
 
 use super::Runtime;
+use super::slots::Own;
 
 /// The longest the splash shows, as when the layout waits for a sync that does not come.
 const SPLASH_LIMIT: Duration = Duration::from_secs(10);
 
 impl Runtime {
-    /// Shows the splash, until the first layout shows a window or opens none, sign-in shows, or
-    /// [`SPLASH_LIMIT`] passes.
+    /// Shows the splash, the `splash` module's or else the theme's, until the first layout shows
+    /// a window or opens none, sign-in shows, or [`SPLASH_LIMIT`] passes.
     pub(super) fn show_splash(&self) {
         *lock(&self.splash) = Some(self.ports.clock.now());
-        self.ports.host.show_splash(true);
+        self.show_screen(Slot::Splash, Own::Show);
     }
 
     /// Closes the splash once the desk shows something else: no layout waits, and a window of
@@ -35,7 +37,7 @@ impl Runtime {
     /// Closes the splash, if it shows.
     pub(super) fn end_splash(&self) {
         if lock(&self.splash).take().is_some() {
-            self.ports.host.show_splash(false);
+            self.hide_screen(Slot::Splash);
         }
     }
 

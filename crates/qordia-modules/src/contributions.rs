@@ -8,7 +8,9 @@ use qordia_manifest::{
     Base, Hotkey, Issue, Issues, check_contexts, check_intents, not_blank, short_name, within,
 };
 use qordia_types::manifest_v1::IntentHandler;
-use qordia_types::module_manifest_v1::{self as record, Interceptor, NotificationAction, Setting};
+use qordia_types::module_manifest_v1::{
+    self as record, Interceptor, NotificationAction, Setting, Slot,
+};
 use url::Url;
 
 use crate::id::{ModuleId, is_dotted};
@@ -29,6 +31,8 @@ pub struct Contributions {
     pub notification_actions: Vec<NotificationAction>,
     /// Interceptors, in the module's order.
     pub interceptors: Vec<Interceptor>,
+    /// The screens of the desk it shows in place of the runtime's own, in the module's order.
+    pub slots: Vec<Slot>,
 }
 
 /// An action people run.
@@ -96,6 +100,7 @@ pub(crate) fn check(
             issues,
         ),
         interceptors: interceptors.clone(),
+        slots: record.slots.clone(),
     }
 }
 

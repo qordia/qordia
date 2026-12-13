@@ -45,15 +45,16 @@ export default defineModule({
 - `title`, and `description`: for people.
 - `main`: the script, in the module's folder. It runs as a `<script type="module">` on a page of
   its own, at an origin of its own.
-- `permissions`: what the module may use, from the same list as apps', plus four for modules only
+- `permissions`: what the module may use, from the same list as apps', plus those for modules only
   (see [the manifest](manifest.md#modules)). The desk may give it fewer.
 - `window`: the size and look of its window: `width`, `height`, `resizable`, `frame`,
   `alwaysOnTop`, `taskbar`, and `focusable`, which a window for toasts turns off so a click on it
   leaves the keyboard with the app the user works in.
 - `contributes`: what the module adds to the desk, such as `commands` and `dockItems` (see
   [below](#commands-and-dock-items)), `settings` (see [below](#settings)),
-  `notificationActions` (see [below](#showing-notifications)) and `interceptors` (see
-  [below](#intercepting-broadcasts)). Each id starts with the module's id and a `.`.
+  `notificationActions` (see [below](#showing-notifications)), `interceptors` (see
+  [below](#intercepting-broadcasts)) and `slots` (see [below](#slots)). Each id starts with the
+  module's id and a `.`.
 
 ## Its window
 
@@ -121,11 +122,13 @@ from `changed`. The event is `monitors.changed`, and every module's pages hear i
 ## Its context
 
 `defineModule(definition)` runs `definition.activate(context)` once, as the window loads, and
-`definition.deactivate()` once, when the user signs out or the page goes away. Outside a module's
+`definition.deactivate()` once, when the user signs out or the page goes away; a page the desk
+opened for a [slot](#slots) goes on as the user signs out. Outside a module's
 window, such as in a test, it only returns `definition`. The context has:
 
-- `module`: the module's `id`, `version` and `title`, and the `permissions` it was
-  [granted](manifest.md#modules).
+- `module`: the module's `id`, `version` and `title`, the `permissions` it was
+  [granted](manifest.md#modules), and the `slot` its page shows, if the desk opened it for one
+  (see [slots](#slots)).
 - `fdc3`: the module's own `window.fdc3`.
 - `window`: `show({ focus })`, `hide()`, `setBounds()`, `monitors()`, `place()`,
   `onMonitorsChange()` and `reserveEdge()`, for its own window.
@@ -135,7 +138,8 @@ window, such as in a test, it only returns `definition`. The context has:
 - `channels`: `join(instanceId, channelId)`, which needs `channels.manage`, as in
   [`@qordia/platform`](platform.md).
 - `auth`: `getSession()`, the session now, or `null` on a desk users do not sign in to;
-  `signOut()`, which needs `auth.signOut`; and `onSessionChange(handler)`.
+  `signOut()`, which needs `auth.signOut`; `onSessionChange(handler)`; and `signIn()` and
+  `cancelSignIn()`, for the module that shows the sign-in page (see [slots](#slots)).
 - `intents`: `onChoose(handler)`, which needs `intents.resolve`, makes the module the desk's
   intent resolver: see [below](#resolving-intents).
 - `notifications`: see [below](#showing-notifications).
@@ -336,6 +340,65 @@ interceptors on a broadcast.
 
 [`examples/modules/audit-log`](../examples/modules/audit-log) is such a module: it logs each
 broadcast and lets it through, and `pnpm dev:audit` runs it on a desk.
+
+## Slots
+
+A module may show some screens of the desk in place of the runtime's own, by naming them in
+`contributes.slots`. For each slot, the first module in the desk's order that fills it shows it;
+with none, the runtime's own screen shows.
+
+- `sign-in`: where the user signs in, as the desk starts with nobody signed in, after they sign
+  out, and while the desk is locked. It needs `auth.signIn`, which only the first module granted it
+  has, and a desk that does not grant it shows the runtime's sign-in page. The page signs in with
+  `ctx.auth.signIn()`, which opens the identity provider in the system's browser and resolves once
+  the user has signed in, gives up with `ctx.auth.cancelSignIn()`, and hears the session change with
+  `ctx.auth.onSessionChange()`. Signing out of a locked desk also needs `auth.signOut`.
+- `splash`: what shows while the desk starts, in place of the theme's splash, until its first layout
+  shows or sign-in is due, and for ten seconds at most.
+- `empty-workspace`: what shows while the user's workspace has no app window open, as once they
+  close the last one.
+
+For `sign-in` and `splash`, the desk opens a window of the module when the slot is due, shows it at
+the front once it has opened, and closes it after; `ctx.module.slot` names the slot the page shows.
+Such a module runs only in those windows, when nobody may be signed in, so it contributes nothing
+but these two slots and asks for no permission but `auth.signIn` and `auth.signOut`, or the desk
+refuses its manifest. Its page has the desk's strings and look and hears the session change, but
+calls that need someone signed in, such as for settings or app windows, are refused until then,
+and `deactivate` does not run as the user signs out. The page may hide its window, and the user
+closing it hides it too; the desk shows it again when the slot is due again, as when the user
+clicks the tray icon. If the window does not open, or closes while the slot is due, the runtime's
+own screen shows instead until the next sign-in.
+
+The `empty-workspace` module is an ordinary module, with a window of its own: the desk shows it
+when the workspace has no app window open, and hides it once one opens. It does so only when that
+changes, so the module may hide or show its window itself in between.
+
+```json
+{
+  "id": "acme.brand",
+  "version": "1.0.0",
+  "engine": "^0.4.0",
+  "title": "Acme",
+  "main": "index.js",
+  "permissions": ["auth.signIn"],
+  "window": { "width": 420, "height": 520, "frame": false },
+  "contributes": { "slots": ["splash", "sign-in"] }
+}
+```
+
+```ts
+export default defineModule({
+  activate({ module, auth }) {
+    const button = document.querySelector<HTMLButtonElement>('#sign-in');
+    if (button !== null && module.slot === 'sign-in') {
+      button.hidden = false;
+      button.onclick = () => auth.signIn().catch((error: unknown) => showWhy(error));
+    }
+  },
+});
+```
+
+The title bar of app windows is not yet a slot.
 
 ## Inspecting the desk
 

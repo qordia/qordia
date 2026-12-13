@@ -22,6 +22,7 @@ mod refusals;
 mod saving;
 mod session;
 mod settings;
+mod slots;
 mod splash;
 mod state;
 mod sync;

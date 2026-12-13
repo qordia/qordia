@@ -19,6 +19,7 @@ export type Permission =
   | 'state.shared'
   | 'workspaces.manage'
   | 'auth.signOut'
+  | 'auth.signIn'
   | 'channels.manage'
   | 'intents.resolve'
   | 'notifications.manage'

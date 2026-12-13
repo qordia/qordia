@@ -16,7 +16,6 @@ use serde_json::{Map, Value};
 
 use super::Runtime;
 use super::answers::{Answer, Reply};
-use super::modules::{module_info, of};
 use super::windows::Start;
 use crate::error::{RuntimeError, to_platform_error};
 
@@ -140,8 +139,9 @@ impl Runtime {
                 };
                 Ok(Next::Describe(self.launch(&app, start)?))
             }
-            // The other session calls are for the sign-in page only.
-            Command::GetSession | Command::SignOut => self.run_session(command),
+            Command::GetSession | Command::SignIn | Command::CancelSignIn | Command::SignOut => {
+                self.run_session(command)
+            }
             Command::ListSettings
             | Command::SetAnySetting
             | Command::ListShortcuts
@@ -151,7 +151,8 @@ impl Runtime {
     }
 
     /// The calls about the user's session, and for the runtime's own strings, the only ones the
-    /// sign-in page may make.
+    /// runtime's sign-in page may make. A module's page, in the `sign-in` slot or not, makes the
+    /// session calls its permissions allow.
     fn run_session(&self, command: Command) -> Result<Next, RuntimeError> {
         check_sign_in(command)?;
         match command {
@@ -193,8 +194,7 @@ impl Runtime {
             (Command::SaveWorkspace, _) => Ok(Next::Save(need(args.name, "name")?)),
             (Command::CurrentWindow, Principal::App(_)) => Ok(Next::Describe(me.clone())),
             (Command::CurrentModule, _) => {
-                let info = of(who).map(|loaded| module_info(loaded, &self.texts()));
-                Ok(Next::Answer(Answer::Module(info)))
+                Ok(Next::Answer(Answer::Module(self.current_module(me, who))))
             }
             (Command::GetStrings, _) => Ok(Next::Answer(self.strings_for(who))),
             // A module's window hides rather than closes, so its module goes on.

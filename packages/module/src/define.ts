@@ -128,7 +128,10 @@ async function run(
       console.error(`Qordia: module ${module.id} failed to deactivate`, error);
     });
   };
-  await createPlatform(connection).auth.onSignOut(deactivate);
+  // A page the desk opened for a slot shows while nobody is signed in, so it goes on.
+  if (module.slot === undefined) {
+    await createPlatform(connection).auth.onSignOut(deactivate);
+  }
   if ('addEventListener' in globalThis) {
     globalThis.addEventListener('pagehide', deactivate);
   }

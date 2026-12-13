@@ -460,6 +460,10 @@
           "const": "auth.signOut"
         },
         {
+          "description": "Modules only: fill the desk's `sign-in` slot, and sign the user in. Only the first module granted it uses it.",
+          "const": "auth.signIn"
+        },
+        {
           "description": "Put any app's windows on a user channel, or take them off it.",
           "const": "channels.manage"
         },

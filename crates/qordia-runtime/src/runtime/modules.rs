@@ -1,13 +1,14 @@
 //! Module windows: one for each of the desk's modules while someone is signed in. Each starts
 //! hidden and shows when its module asks, hides while the desk is locked, and closes once the
 //! user has signed out. A window keeps the edge of the screen its module asks for only while it
-//! shows. They have a registry of their own, so apps never see them.
+//! shows. They have a registry of their own, so apps never see them. A module that shows a slot
+//! on its own runs only in the windows the desk opens for it (see `runtime/slots.rs`).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::MutexGuard;
 
 use qordia_core::{AppId, InstanceId, lock};
-use qordia_modules::{Loaded, ModuleId};
+use qordia_modules::{Loaded, ModuleId, Slot};
 use qordia_permissions::Principal;
 use qordia_types::ModuleInfo;
 use qordia_types::choice_requested_v1::ChoiceApp;
@@ -18,6 +19,7 @@ use qordia_windows::{
 };
 
 use super::Runtime;
+use super::slots::{SlotWindow, slot_of};
 use super::texts::Texts;
 use crate::error::RuntimeError;
 use crate::reloading::Changed;
@@ -25,8 +27,13 @@ use crate::reloading::Changed;
 /// The module windows, opening, open or closing, and those their modules want shown.
 #[derive(Default)]
 pub(super) struct ModuleWindows {
-    registry: WindowRegistry,
+    pub(super) registry: WindowRegistry,
     shown: BTreeSet<InstanceId>,
+    /// The windows of the slots modules show on their own, by slot.
+    pub(super) slots: BTreeMap<Slot, SlotWindow>,
+    /// Whether the user's workspace had no app window open when the desk last looked, so the
+    /// `empty-workspace` module's window shows or hides only when that changes.
+    pub(super) empty: Option<bool>,
 }
 
 impl Runtime {
@@ -34,20 +41,31 @@ impl Runtime {
     /// the module windows still open close.
     pub(super) fn open_modules(&self) {
         self.close_modules();
-        for loaded in self.modules.modules() {
-            if let Err(error) = self.open_module(loaded) {
+        for loaded in self.modules.session_modules() {
+            if let Err(error) = self.open_module(loaded, None) {
                 let module = &loaded.module.id;
                 tracing::warn!(%module, %error, "cannot open a module's window");
             }
         }
     }
 
-    fn open_module(&self, loaded: &Loaded) -> Result<(), RuntimeError> {
+    /// Opens a window for the module `loaded`, for `slot` if one is given.
+    pub(super) fn open_module(
+        &self,
+        loaded: &Loaded,
+        slot: Option<Slot>,
+    ) -> Result<(), RuntimeError> {
         let app = loaded.module.id.app_id();
-        let instance = self
-            .module_windows()
-            .registry
-            .reserve(app, &*self.ports.ids)?;
+        let instance = {
+            let mut windows = self.module_windows();
+            let instance = windows.registry.reserve(app, &*self.ports.ids)?;
+            if let Some(slot) = slot {
+                windows
+                    .slots
+                    .insert(slot, SlotWindow::Open(instance.clone()));
+            }
+            instance
+        };
         let window = spec(
             loaded,
             instance.clone(),
@@ -57,7 +75,7 @@ impl Runtime {
         );
         let asked = self.ports.host.open(window);
         if asked.is_err() {
-            // A refused request gets no report from the host, so free the slot here.
+            // A refused request gets no report from the host, so free its place here.
             self.module_windows().registry.release(&instance)?;
         }
         Ok(asked?)
@@ -74,12 +92,22 @@ impl Runtime {
         }
     }
 
-    /// Closes every module's window. The next pages, of the next user, are given their strings
-    /// afresh.
+    /// Closes every module's window but those the desk opened for slots. The next pages, of the
+    /// next user, are given their strings afresh.
     pub(super) fn close_modules(&self) {
         let mut windows = self.module_windows();
         windows.shown.clear();
-        let closing = windows.registry.close_all();
+        windows.empty = None;
+        windows
+            .slots
+            .retain(|_, window| *window != SlotWindow::Failed);
+        let instances = windows.registry.instances().map(|(each, _)| each.clone());
+        let closing: Vec<InstanceId> = instances
+            .filter(|each| slot_of(&windows.slots, each).is_none())
+            .collect();
+        for instance in &closing {
+            windows.registry.close(instance);
+        }
         drop(windows);
         *lock(&self.given_locales) = None;
         self.edges_gone(&closing);
@@ -87,7 +115,9 @@ impl Runtime {
     }
 
     /// `show_window`: the module whose window `me` is shows or hides it. While nobody may use
-    /// the desk, it only notes whether to show it, for when someone may, and not the focus.
+    /// the desk, it only notes whether to show it, for when someone may, and not the focus. The
+    /// desk shows a window it opened for a slot when the slot is due, so its page or the user
+    /// may only hide it.
     pub(super) fn show_window(
         &self,
         me: &InstanceId,
@@ -96,6 +126,13 @@ impl Runtime {
     ) -> Result<(), RuntimeError> {
         let mut windows = self.module_windows();
         if windows.registry.closes(me) {
+            return Ok(());
+        }
+        if slot_of(&windows.slots, me).is_some() {
+            drop(windows);
+            if !shown {
+                self.show_module(me, false)?;
+            }
             return Ok(());
         }
         if shown {
@@ -229,8 +266,12 @@ impl Runtime {
             change,
             Change::Failed(_) | Change::Event(WindowEventType::AppClosed, _)
         );
+        let slot = slot_of(&windows.slots, instance);
         if gone {
             windows.shown.remove(instance);
+            if let Some(slot) = slot {
+                windows.slots.insert(slot, SlotWindow::Failed);
+            }
         }
         drop(windows);
         if gone {
@@ -243,8 +284,14 @@ impl Runtime {
             Change::Event(WindowEventType::AppLaunched, _) if over => {
                 self.close_windows(core::slice::from_ref(instance));
             }
+            Change::Event(WindowEventType::AppLaunched, _) if slot.is_some() => {
+                self.raise_slot(instance);
+            }
             _ if gone => self.fdc3_gone(instance),
             _ => {}
+        }
+        if let (true, Some(slot)) = (gone, slot) {
+            self.slot_gone(slot);
         }
         Ok(true)
     }
@@ -276,7 +323,7 @@ impl Runtime {
 
     /// The module windows, held only to read or write them, never with the app windows' registry
     /// nor across a call to a port.
-    fn module_windows(&self) -> MutexGuard<'_, ModuleWindows> {
+    pub(super) fn module_windows(&self) -> MutexGuard<'_, ModuleWindows> {
         lock(&self.module_windows)
     }
 }
@@ -319,6 +366,7 @@ pub(super) fn module_info(loaded: &Loaded, texts: &Texts<'_>) -> ModuleInfo {
         version: module.version.to_string(),
         title: texts.module_title(loaded),
         permissions: loaded.granted.iter().copied().collect(),
+        slot: None,
     }
 }
 

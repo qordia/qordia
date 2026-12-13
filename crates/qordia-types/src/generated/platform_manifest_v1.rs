@@ -569,6 +569,9 @@ pub enum Permission {
     ///Sign the user out of the desk.
     #[serde(rename = "auth.signOut")]
     AuthSignOut,
+    ///Modules only: fill the desk's `sign-in` slot, and sign the user in. Only the first module granted it uses it.
+    #[serde(rename = "auth.signIn")]
+    AuthSignIn,
     ///Put any app's windows on a user channel, or take them off it.
     #[serde(rename = "channels.manage")]
     ChannelsManage,
@@ -599,6 +602,7 @@ impl ::std::fmt::Display for Permission {
             Self::StateShared => f.write_str("state.shared"),
             Self::WorkspacesManage => f.write_str("workspaces.manage"),
             Self::AuthSignOut => f.write_str("auth.signOut"),
+            Self::AuthSignIn => f.write_str("auth.signIn"),
             Self::ChannelsManage => f.write_str("channels.manage"),
             Self::IntentsResolve => f.write_str("intents.resolve"),
             Self::NotificationsManage => f.write_str("notifications.manage"),
@@ -618,6 +622,7 @@ impl ::std::str::FromStr for Permission {
             "state.shared" => Ok(Self::StateShared),
             "workspaces.manage" => Ok(Self::WorkspacesManage),
             "auth.signOut" => Ok(Self::AuthSignOut),
+            "auth.signIn" => Ok(Self::AuthSignIn),
             "channels.manage" => Ok(Self::ChannelsManage),
             "intents.resolve" => Ok(Self::IntentsResolve),
             "notifications.manage" => Ok(Self::NotificationsManage),

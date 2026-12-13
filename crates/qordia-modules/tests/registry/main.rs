@@ -14,6 +14,7 @@ use url::Url;
 
 mod interceptors;
 mod listing;
+mod slots;
 mod team;
 
 fn runtime() -> Version {

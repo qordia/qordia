@@ -12,8 +12,11 @@ use qordia_core::{InstanceId, Timestamp, lock};
 use qordia_types::session_v1::{SessionEvent, SessionEventType, SessionState};
 use qordia_workspace::UserKey;
 
+use qordia_modules::Slot;
+
 use super::Runtime;
 use super::answers::{Answer, Reply};
+use super::slots::Own;
 use crate::error::{RuntimeError, to_platform_error};
 use crate::events::Event;
 #[cfg(not(target_arch = "wasm32"))]
@@ -278,7 +281,7 @@ impl Runtime {
             self.show_modules(false);
             self.recheck_keyboard();
             self.end_splash();
-            return host.show_sign_in(true);
+            return self.show_screen(Slot::SignIn, Own::Show);
         };
         if new {
             self.forget_activity();
@@ -288,7 +291,7 @@ impl Runtime {
         host.show_apps(true);
         self.show_modules(true);
         if !new {
-            host.show_sign_in(false);
+            self.hide_screen(Slot::SignIn);
         }
     }
 

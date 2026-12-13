@@ -172,8 +172,10 @@ On macOS, `security add-generic-password -s Qordia -a registry:https://npm.acme.
 asks for it. That line is not yet tested on a Mac, nor whether the Mac asks the user to let the
 desk read it; macOS is tested with M9.
 
-Five permissions are for modules only, and a manifest that gives one to an app is rejected:
+Six permissions are for modules only, and a manifest that gives one to an app is rejected:
 - `intents.resolve`: answer the user's intent choices. Only the first module granted it does.
+- `auth.signIn`: show the desk's sign-in page in place of the runtime's, and sign the user in (see
+  [slots](modules.md#slots)). Only the first module granted it does.
 - `notifications.manage`: receive the desk's notifications, and have the operating system show them. Only the first module granted it does.
 - `broadcasts.intercept`: see each context apps broadcast before it is delivered, and stop it.
 - `desk.inspect`: see the desk's windows, channels, contexts, listeners and modules, on a desk

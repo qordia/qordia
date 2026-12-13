@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::sync::MutexGuard;
 
 use qordia_core::{InstanceId, lock};
-use qordia_modules::Contributed;
+use qordia_modules::{Contributed, Slot};
 use qordia_permissions::{Command, Principal};
 use qordia_types::command_run_v1::{CommandRun, CommandRunType};
 use qordia_types::{CommandInfo, DockItemInfo};
@@ -13,6 +13,7 @@ use qordia_types::{CommandInfo, DockItemInfo};
 use super::Runtime;
 use super::answers::Answer;
 use super::calls::need;
+use super::slots::Own;
 use super::texts::{OwnText, Texts};
 use crate::error::RuntimeError;
 use crate::events::Event;
@@ -67,7 +68,7 @@ impl Runtime {
     /// Runs the command `id` for the user, and tells them if it does not run.
     fn for_user(&self, id: Option<&str>) {
         if self.user().is_err() {
-            return self.ports.host.raise_sign_in();
+            return self.show_screen(Slot::SignIn, Own::Raise);
         }
         let Some(id) = id else {
             return;

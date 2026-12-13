@@ -71,9 +71,6 @@ pub enum Denied {
     /// Only modules may call the command.
     #[error("`{}` is for modules, not apps", .0.name())]
     ModulesOnly(Command),
-    /// Only the runtime's own windows may call the command.
-    #[error("`{}` is for the runtime's own pages", .0.name())]
-    Reserved(Command),
     /// The runtime's sign-in page only signs the user in or out.
     #[error("the sign-in page cannot call `{}`", .0.name())]
     NotForSignIn(Command),
@@ -111,7 +108,6 @@ pub fn check_command(who: Principal<'_>, command: Command) -> Result<(), Denied>
             Err(Denied::ModulesOnly(command))
         }
         (Grant::Listed(permission), who) => listed(who, permission),
-        (Grant::BuiltIn, _) => Err(Denied::Reserved(command)),
     }
 }
 
@@ -162,17 +158,19 @@ fn listed(who: Principal<'_>, needs: Permission) -> Result<(), Denied> {
     }
 }
 
-/// Whether the runtime's own sign-in page may call `command`: those for the runtime's own pages,
-/// reading the session and its own strings, and signing out.
+/// Whether the runtime's own sign-in page may call `command`: reading the session and its own
+/// strings, signing in, and signing out.
 ///
 /// # Errors
 ///
 /// [`Denied::NotForSignIn`] when it may not.
-pub fn check_sign_in(command: Command) -> Result<(), Denied> {
-    match (command.grant(), command) {
-        (Grant::BuiltIn, _) | (_, Command::GetSession | Command::GetStrings | Command::SignOut) => {
-            Ok(())
-        }
+pub const fn check_sign_in(command: Command) -> Result<(), Denied> {
+    match command {
+        Command::GetSession
+        | Command::GetStrings
+        | Command::SignIn
+        | Command::CancelSignIn
+        | Command::SignOut => Ok(()),
         _ => Err(Denied::NotForSignIn(command)),
     }
 }
@@ -297,10 +295,10 @@ mod tests {
             for_modules.to_string(),
             "`answer_choice` is for modules, not apps"
         );
-        let reserved = check_command((&chart).into(), Command::SignIn).unwrap_err();
+        let for_modules = check_command((&chart).into(), Command::SignIn).unwrap_err();
         assert_eq!(
-            reserved.to_string(),
-            "`sign_in` is for the runtime's own pages"
+            for_modules.to_string(),
+            "`sign_in` is for modules, not apps"
         );
     }
 

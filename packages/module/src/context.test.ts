@@ -100,3 +100,20 @@ describe("a module's ctx.theme", () => {
     expect(heard.mock.calls).toEqual([[dark]]);
   });
 });
+
+describe("a module's ctx.auth", () => {
+  it('signs the user in and gives up, as the sign-in page does', async () => {
+    const { connection, calls } = fakePage({ get_session: 'signedOut' });
+    const { auth } = createContext(audit, connection, {} as DesktopAgent, english);
+
+    await expect(auth.getSession()).resolves.toBe('signedOut');
+    await auth.signIn();
+    await auth.cancelSignIn();
+
+    expect(calls).toEqual([
+      ['get_session', undefined],
+      ['sign_in', undefined],
+      ['cancel_sign_in', undefined],
+    ]);
+  });
+});

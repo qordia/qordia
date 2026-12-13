@@ -9,6 +9,8 @@ use qordia_types::workspace_v1::{SavedWindow, WorkspaceSnapshot};
 use qordia_windows::{Monitor, Spot, restore};
 use qordia_workspace::{Key, Layouts, UserKey};
 
+use qordia_modules::Slot;
+
 use super::Runtime;
 use super::answers::Answer;
 use super::calls::need;
@@ -146,8 +148,9 @@ impl Runtime {
             layout.phase = Phase::Open(now);
         }
         drop(layout);
-        self.ports.host.show_sign_in(false);
+        self.hide_screen(Slot::SignIn);
         self.check_splash();
+        self.check_empty();
     }
 
     fn take_next(&self, user: &UserKey, now: Timestamp) -> Option<Next> {
@@ -168,6 +171,11 @@ impl Runtime {
     /// Whether a layout waits. A window that opened now would be in its way.
     pub(super) fn is_layout_due(&self) -> bool {
         matches!(lock(&self.layout).phase, Phase::Waiting(_))
+    }
+
+    /// Whether the session's layout has opened, and no other waits or opens.
+    pub(super) fn is_layout_open(&self) -> bool {
+        matches!(lock(&self.layout).phase, Phase::Open(_))
     }
 
     /// Opens the layout that waits for the first sync of `user`, if one does.
