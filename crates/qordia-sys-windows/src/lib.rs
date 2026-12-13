@@ -26,4 +26,4 @@ pub use negotiate::{Negotiate, Package};
 #[cfg(windows)]
 pub use proxy::{ProxySettings, pac_answer, proxy_settings};
 #[cfg(windows)]
-pub use webview::WebViewEnvironment;
+pub use webview::{WebViewEnvironment, follow_system_scheme};

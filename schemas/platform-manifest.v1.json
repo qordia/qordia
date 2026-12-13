@@ -184,6 +184,10 @@
         "window": {
           "$ref": "#/definitions/WindowOptions"
         },
+        "session": {
+          "description": "Shares cookies, storage and sign-ins with the other apps that name the same session, such as the apps of one vendor. An app without one keeps its own, which no other app can read. At most 64 lowercase letters, digits and hyphens. Apps of one session also share `prefers-color-scheme`, so their `theme.inject` must agree.",
+          "type": "string"
+        },
         "permissions": {
           "description": "Platform features the app may use. It gets nothing that is not listed here.",
           "type": "array",
@@ -206,7 +210,7 @@
       "additionalProperties": false,
       "properties": {
         "inject": {
-          "description": "`vars`, the default: the app's own pages get every token of the desk's theme as a CSS custom property, such as `--q-color-surface`, which follows the mode the desk shows. `off`: nothing is injected, so the pages look as they would anywhere else.",
+          "description": "`vars`, the default: the app's own pages get every token of the desk's theme as a CSS custom property, such as `--q-color-surface`, which follows the mode the desk shows. `off`: nothing is injected, and `prefers-color-scheme` is the system's, so the pages look as they would anywhere else.",
           "type": "string",
           "enum": ["vars", "off"]
         }
@@ -696,7 +700,7 @@
           "type": "string"
         },
         "grants": {
-          "description": "Each role, by name, and the values of the claim that grant it, such as group ids. A role's name is lowercase letters, digits and hyphens.",
+          "description": "Each role, by name, and the values of the claim that grant it, such as group ids. A role's name is at most 64 lowercase letters, digits and hyphens.",
           "type": "object",
           "additionalProperties": {
             "type": "array",

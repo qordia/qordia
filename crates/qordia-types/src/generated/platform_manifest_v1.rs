@@ -76,6 +76,9 @@ pub struct App {
     ///Screenshots of the app.
     #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
     pub screenshots: ::std::vec::Vec<Screenshot>,
+    ///Shares cookies, storage and sign-ins with the other apps that name the same session, such as the apps of one vendor. An app without one keeps its own, which no other app can read. At most 64 lowercase letters, digits and hyphens. Apps of one session also share `prefers-color-scheme`, so their `theme.inject` must agree.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub session: ::std::option::Option<::std::string::String>,
     ///Support email for the app.
     #[serde(
         rename = "supportEmail",
@@ -129,11 +132,11 @@ pub struct AppChannelUse {
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Default, Eq, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct AppTheme {
-    ///`vars`, the default: the app's own pages get every token of the desk's theme as a CSS custom property, such as `--q-color-surface`, which follows the mode the desk shows. `off`: nothing is injected, so the pages look as they would anywhere else.
+    ///`vars`, the default: the app's own pages get every token of the desk's theme as a CSS custom property, such as `--q-color-surface`, which follows the mode the desk shows. `off`: nothing is injected, and `prefers-color-scheme` is the system's, so the pages look as they would anywhere else.
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub inject: ::std::option::Option<AppThemeInject>,
 }
-///`vars`, the default: the app's own pages get every token of the desk's theme as a CSS custom property, such as `--q-color-surface`, which follows the mode the desk shows. `off`: nothing is injected, so the pages look as they would anywhere else.
+///`vars`, the default: the app's own pages get every token of the desk's theme as a CSS custom property, such as `--q-color-surface`, which follows the mode the desk shows. `off`: nothing is injected, and `prefers-color-scheme` is the system's, so the pages look as they would anywhere else.
 #[derive(
     ::serde::Deserialize,
     ::serde::Serialize,
@@ -735,7 +738,7 @@ pub struct Roles {
     ///The ID token's claim that lists the user's groups or roles, exactly as the provider names it. `groups` by default; `roles` for app roles in Entra ID.
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub claim: ::std::option::Option<::std::string::String>,
-    ///Each role, by name, and the values of the claim that grant it, such as group ids. A role's name is lowercase letters, digits and hyphens.
+    ///Each role, by name, and the values of the claim that grant it, such as group ids. A role's name is at most 64 lowercase letters, digits and hyphens.
     pub grants:
         ::std::collections::BTreeMap<::std::string::String, ::std::vec::Vec<::std::string::String>>,
 }

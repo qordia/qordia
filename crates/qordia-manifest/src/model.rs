@@ -285,6 +285,9 @@ pub struct App {
     pub size: Size,
     /// Whether the user can resize its windows.
     pub resizable: bool,
+    /// The session whose cookies and storage it shares with the other apps that name it, or
+    /// `None` to keep its own.
+    pub session: Option<String>,
     /// The platform features it may use. Nothing else is granted.
     pub permissions: BTreeSet<Permission>,
     /// The scopes it may have access tokens for, all of them the desk's.

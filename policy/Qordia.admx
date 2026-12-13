@@ -235,5 +235,15 @@
         </enum>
       </elements>
     </policy>
+    <policy name="WebViewSingleSignOn" class="Machine" displayName="$(string.WebViewSingleSignOn)" explainText="$(string.WebViewSingleSignOn_Explain)" key="Software\Policies\Qordia" valueName="WebViewSingleSignOn">
+      <parentCategory ref="Qordia" />
+      <supportedOn ref="SUPPORTED_Qordia" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
   </policies>
 </policyDefinitions>

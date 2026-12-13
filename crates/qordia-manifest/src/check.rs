@@ -134,6 +134,24 @@ pub fn is_identifier(text: &str, limit: Limit) -> bool {
     first && limit.check(text.len()).is_ok() && text.bytes().all(allowed)
 }
 
+/// Reports the `name` the desk gives a role or a session at `path`, as `kind` and an example of one
+/// say, unless it is lowercase letters, digits and hyphens, within [`Limit::GivenNameLength`].
+pub(crate) fn given_name(
+    name: &str,
+    path: &str,
+    (kind, example): (&str, &str),
+    issues: &mut Issues,
+) {
+    let most = Limit::GivenNameLength;
+    if !is_lowercase_name(name, b"-") || most.check(name.len()).is_err() {
+        let problem = format!("`{name}` is not a {kind}'s name");
+        let max = most.max();
+        let fix =
+            format!("use at most {max} lowercase letters, digits and hyphens, such as `{example}`");
+        issues.push(Issue::new(path, problem, fix));
+    }
+}
+
 /// Whether `id` is the id of a module, a theme or a string package, such as `acme.brand`:
 /// lowercase letters and digits with `.` and `-` inside, within [`Limit::ModuleIdLength`].
 #[must_use]

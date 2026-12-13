@@ -83,7 +83,8 @@ machine policy, AllowedManifestUrls: it does not allow the desk at https://desks
 | `AllowedModules` | list of ids | The module ids desks may run, such as `qordia.dock`, or a prefix such as `acme.*`. |
 | `AllowedModuleRegistries` | list of URLs | Where modules may download from: a module's `.tgz`, or a module served from a folder URL. It does not cover modules on this computer. |
 | `RequireModuleIntegrity` | boolean | Every module is a `.tgz` pinned by its integrity in the desk's manifest, or one of the runtime's own. |
-| `StateLocalMode` | `cache` or `memory` | With `memory`, a desk keeps its layouts and state off the disk, whatever its manifest says. They come back only from the state service. What a desk kept on disk before is not removed. |
+| `WebViewSingleSignOn` | boolean | Machine only. Pages sign in to Microsoft Entra ID and Microsoft accounts with the account the user is logged on to Windows with, as in Edge. Each app [keeps its own cookies](data-protection.md#apps-are-apart), so without it a user may have to sign in to each. Any page a desk shows can use it. Windows only. |
+| `StateLocalMode` | `cache` or `memory` | With `memory`, a desk keeps its layouts and state and what its pages store off the disk, whatever its manifest says. Its layouts and state come back only from the state service. What a desk kept on disk before is not removed. |
 | `AllowedStateServices` | list of URLs | The state services desks may keep layouts and state in. |
 | `CustomCAs` | list of certificates | Machine only. CAs that the runtime's own requests trust beside the computer's, each the base64 of its DER: the body of a PEM file on one line. Pages trust only the computer's store. See [the network](network.md). |
 | `ClientCertificateIssuers` | list of names | Machine only. The CAs whose client certificates the runtime may present, each a part of the issuer's name. Left out, it presents none. Windows only for now. See [the network](network.md). |

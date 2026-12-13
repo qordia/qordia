@@ -30,7 +30,7 @@ impl Limit {
             Self::BundlePathBytes | Self::ErrorMessageChars | Self::IconSide => 1024,
             Self::IdLength | Self::DocumentKeyBytes => 256,
             Self::DeskIdLength => 100,
-            Self::SettingNameLength | Self::StringNameLength => 64,
+            Self::SettingNameLength | Self::StringNameLength | Self::GivenNameLength => 64,
             Self::AppKeyLength => 59,
             Self::ModuleIdLength => 56,
             _ => 0,

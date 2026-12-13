@@ -85,9 +85,12 @@ are optional; apps that look for handlers see the `displayName`. An app handles 
 intents. Apps raise intents and send context types by exact name, so names must not be blank
 or have spaces at either end.
 
-Qordia adds four fields:
+Qordia adds five fields:
 - `window`: `width` and `height` in logical pixels (200 to 16384 wide, 150 to 16384 high;
   1024 by 768 by default), and `resizable` (default `true`).
+- `session`: shares cookies, storage and sign-ins with the other apps that name the same session.
+  Without it, the app keeps its own, which no other app can read, even on the same address. See
+  [apps are apart](data-protection.md#apps-are-apart).
 - `permissions`: what the app may do beyond FDC3 and its own windows, from its own windows and
   its own origin only. It gets nothing else:
   - `apps.launch`: open windows of the desk's apps.
@@ -105,7 +108,8 @@ Qordia adds four fields:
   [theme](#theme) as a CSS custom property, such as `--q-color-surface`, in the cascade layer
   `qordia.theme`, kept current as the mode changes. The page's own rules for those properties win
   if they are in no layer; a page that keeps them in layers names `qordia.theme` first, as in
-  `@layer qordia.theme, app;`. `off` gives them nothing.
+  `@layer qordia.theme, app;`. `off` gives them nothing, and on Windows their `prefers-color-scheme`
+  is the system's rather than the desk's.
 
 ### Modules
 
@@ -389,8 +393,8 @@ roles:
 
 - `claim`: the claim, exactly as the provider names it. `groups` by default.
 - `grants`: each role and the values of the claim that grant it. A user has a role when the claim
-  holds any of its values, matched exactly. A role's name is lowercase letters, digits and
-  hyphens. A desk grants at most 32 roles, each from at most 64 values.
+  holds any of its values, matched exactly. A role's name is at most 64 lowercase letters, digits
+  and hyphens. A desk grants at most 32 roles, each from at most 64 values.
 
 The desk works out the roles at sign-in and keeps them with the session, so they change only when
 the user signs in again. With `maxMinutes`, that is at least that often; without it, a user moved
@@ -440,10 +444,10 @@ computers:
 With `local.mode` `memory`, a desk loses what it has not sent to the state service when it quits:
 the changes to its windows since the last autosave, edits made while the service could not be
 reached, and sensitive state and users' values of `machine` settings, which never leave the
-computer. Without `remote`, it loses everything. The mode is about the desk's own copy of the user's documents. What apps store in
-their pages, such as cookies and local storage, WebView2 keeps in the desk's folder of the user's
-local app data, as in `cache`. Signing in keeps a refresh token in the system's credential store,
-such as Windows Credential Manager.
+computer. Without `remote`, it loses everything. What apps store in their pages, such as cookies and
+local storage, stays off the disk too, and an app forgets it when its last window closes, its sign-in
+included. Apps that share a `session` forget it with the last window of any of them. Signing in to the
+desk keeps a refresh token in the system's credential store, such as Windows Credential Manager.
 
 ### Where an app loads from
 

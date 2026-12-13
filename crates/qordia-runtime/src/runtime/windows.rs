@@ -7,11 +7,11 @@ use std::sync::MutexGuard;
 
 use qordia_audit::Event as Audited;
 use qordia_core::{AppId, InstanceId, Limit, Timestamp, lock};
-use qordia_manifest::{App, AppSource};
+use qordia_manifest::{App, AppSource, LocalMode};
 use qordia_permissions::{Principal, check_window};
 use qordia_types::windows_v1::{WindowEvent, WindowEventType, WindowInfo};
 use qordia_windows::{
-    Change, Content, HostEvent, Kind, Size, Spot, Style, Window, WindowError, WindowSpec,
+    Change, Content, HostEvent, Kind, Size, Spot, Storage, Style, Window, WindowError, WindowSpec,
 };
 use qordia_workspace::UserKey;
 use serde_json::Value;
@@ -74,6 +74,7 @@ impl Runtime {
             key: app.key.clone(),
             title: app.title.clone(),
             content: content(&app.source),
+            storage: self.storage(app.session.clone()),
             spot: start.spot,
             size: start.size.unwrap_or(app.size),
             resizable: app.resizable,
@@ -102,6 +103,15 @@ impl Runtime {
             self.registry().release(instance)?;
         }
         asked
+    }
+
+    /// Where the pages of an app or module of `session` keep what they store: off the disk when the
+    /// desk's layouts and state are.
+    pub(super) fn storage(&self, session: Option<String>) -> Storage {
+        Storage {
+            session,
+            private: self.manifest.state().local == LocalMode::Memory,
+        }
     }
 
     /// The open app windows `who` may control.

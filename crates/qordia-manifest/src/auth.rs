@@ -7,7 +7,7 @@ use qordia_core::{Limit, Scope};
 use qordia_types::manifest_v1 as record;
 use url::Url;
 
-use crate::check::{is_lowercase_name, key_path, not_blank, short_name, within};
+use crate::check::{given_name, key_path, not_blank, short_name, within};
 use crate::error::{Issue, Issues};
 use crate::location::check_network;
 use crate::model::{Auth, Roles};
@@ -79,11 +79,7 @@ fn check_roles(record: &record::Roles, issues: &mut Issues) -> Roles {
 
 /// The values at `path` that grant `role`.
 fn grant(role: &str, values: &[String], path: &str, issues: &mut Issues) -> BTreeSet<String> {
-    if !is_lowercase_name(role, b"-") || Limit::IdLength.check(role.len()).is_err() {
-        let problem = format!("`{role}` is not a role's name");
-        let fix = "use lowercase letters, digits and hyphens, such as `risk-manager`";
-        issues.push(Issue::new(path, problem, fix));
-    }
+    given_name(role, path, ("role", "risk-manager"), issues);
     let most = Limit::ValuesPerRole.max();
     let fix = format!("list at most {most} values for one role");
     if !within(path, values.len(), Limit::ValuesPerRole, &fix, issues) {

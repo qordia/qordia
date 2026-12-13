@@ -18,7 +18,7 @@ pub enum Kind {
 }
 
 /// Every setting, by name.
-pub const SETTINGS: [(&str, Kind); 18] = [
+pub const SETTINGS: [(&str, Kind); 19] = [
     ("AllowedManifestUrls", Kind::List),
     ("AllowedModuleRegistries", Kind::List),
     ("AllowedModules", Kind::List),
@@ -37,15 +37,17 @@ pub const SETTINGS: [(&str, Kind); 18] = [
     ("StateLocalMode", Kind::Text),
     ("TelemetryEndpoint", Kind::Text),
     ("TelemetryMode", Kind::Text),
+    ("WebViewSingleSignOn", Kind::Flag),
 ];
 
 /// The settings that grant trust, read from the computer's policy only.
-pub const MACHINE_ONLY: [&str; 5] = [
+pub const MACHINE_ONLY: [&str; 6] = [
     "AuditSinks",
     "ClientCertificateIssuers",
     "CrashReportUrl",
     "CustomCAs",
     "TelemetryEndpoint",
+    "WebViewSingleSignOn",
 ];
 
 /// Where Group Policy writes policy: under `HKLM` for the machine and `HKCU` for the user.

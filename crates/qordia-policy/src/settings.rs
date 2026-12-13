@@ -58,6 +58,10 @@ impl ModulePattern {
 
 /// What one level sets. A list it leaves out is `None`, which allows everything.
 #[derive(Clone, Debug)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is a setting of its own"
+)]
 pub(crate) struct Settings {
     pub(crate) level: Level,
     pub(crate) manifest_urls: Option<Vec<Prefix>>,
@@ -68,6 +72,8 @@ pub(crate) struct Settings {
     pub(crate) modules: Option<Vec<ModulePattern>>,
     pub(crate) registries: Option<Vec<Prefix>>,
     pub(crate) require_integrity: bool,
+    /// Whether pages sign in with the Windows account. Only the computer's policy sets it.
+    pub(crate) single_sign_on: bool,
     /// The most a desk may keep on disk.
     pub(crate) local_mode: LocalMode,
     pub(crate) state_services: Option<Vec<Prefix>>,
@@ -115,6 +121,7 @@ impl Settings {
             modules: reader.list("AllowedModules", ModulePattern::parse, modules_fix),
             registries: reader.list("AllowedModuleRegistries", Prefix::parse, URL_FIX),
             require_integrity: reader.flag("RequireModuleIntegrity", true),
+            single_sign_on: reader.flag("WebViewSingleSignOn", false),
             local_mode: reader
                 .choice(
                     "StateLocalMode",
@@ -200,10 +207,11 @@ impl<'a> Reader<'a> {
         Some(value)
     }
 
-    /// True or false. Left out, the opposite of `strictest`.
+    /// True or false. Left out, the opposite of `strictest`, but for one that grants, which then
+    /// grants nothing.
     fn flag(&mut self, key: &str, strictest: bool) -> bool {
         let raw = match self.get(key) {
-            None => return !strictest,
+            None => return !strictest && !MACHINE_ONLY.contains(&key),
             Some(Value::Bool(value)) => return *value,
             Some(raw) => raw,
         };

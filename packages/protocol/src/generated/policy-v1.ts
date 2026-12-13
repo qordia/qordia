@@ -53,7 +53,11 @@ export interface Policy {
    */
   RequireModuleIntegrity?: boolean;
   /**
-   * How much of its layouts and state a desk may keep on this computer. With memory, they stay off the disk whatever the desk's manifest says, and come back only from the state service. What a desk kept on disk before is not removed.
+   * When enabled, pages in desks sign in to Microsoft Entra ID and Microsoft accounts with the account the user is logged on to Windows with, as in Edge. Each app keeps its own cookies, so without it a user may have to sign in to each app. Any page a desk shows can use it. Windows only. Computer policy only: a user's value is ignored.
+   */
+  WebViewSingleSignOn?: boolean;
+  /**
+   * How much of its layouts and state a desk may keep on this computer. With memory, they and what its pages store stay off the disk whatever the desk's manifest says, and its layouts and state come back only from the state service. What a desk kept on disk before is not removed.
    */
   StateLocalMode?: LocalMode;
   /**

@@ -104,7 +104,7 @@ mod tests {
     use super::*;
     use qordia_core::fakes::SequentialIdGen;
     use qordia_core::{AppId, AppKey, InstanceId};
-    use qordia_windows::{PageFont, PageTheme, Size, Style};
+    use qordia_windows::{PageFont, PageTheme, Size, Storage, Style};
 
     fn spec(content: Content) -> WindowSpec {
         let app = AppId::parse("Blotter").unwrap();
@@ -115,6 +115,7 @@ mod tests {
             instance: InstanceId::generate(&SequentialIdGen::new()),
             title: "Blotter".to_owned(),
             content,
+            storage: Storage::default(),
             spot: None,
             size: Size::DEFAULT,
             resizable: true,

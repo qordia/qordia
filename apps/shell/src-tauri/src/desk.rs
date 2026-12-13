@@ -46,6 +46,8 @@ pub(crate) struct Desk {
     pub(crate) secrets: Arc<OsKeyring>,
     /// Started by a developer, with dev tools.
     pub(crate) dev: bool,
+    /// Whether policy lets pages sign in with the Windows account.
+    pub(crate) single_sign_on: bool,
     /// No policy manages the computer, which the tray says.
     pub(crate) unmanaged: bool,
     /// Records what IT may have to account for.

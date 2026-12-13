@@ -58,8 +58,15 @@
       "type": "boolean",
       "examples": [true]
     },
+    "WebViewSingleSignOn": {
+      "description": "When enabled, pages in desks sign in to Microsoft Entra ID and Microsoft accounts with the account the user is logged on to Windows with, as in Edge. Each app keeps its own cookies, so without it a user may have to sign in to each app. Any page a desk shows can use it. Windows only. Computer policy only: a user's value is ignored.",
+      "x-display-name": "Sign pages in with the Windows account",
+      "x-machine-only": true,
+      "type": "boolean",
+      "examples": [true]
+    },
     "StateLocalMode": {
-      "description": "How much of its layouts and state a desk may keep on this computer. With memory, they stay off the disk whatever the desk's manifest says, and come back only from the state service. What a desk kept on disk before is not removed.",
+      "description": "How much of its layouts and state a desk may keep on this computer. With memory, they and what its pages store stay off the disk whatever the desk's manifest says, and its layouts and state come back only from the state service. What a desk kept on disk before is not removed.",
       "x-display-name": "What state desks may keep on disk",
       "$ref": "platform-manifest.v1.json#/definitions/LocalMode",
       "examples": ["memory"]

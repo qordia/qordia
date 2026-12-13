@@ -73,6 +73,8 @@
 								<string>https://otel.acme.example:4318/</string>
 								<key>TelemetryMode</key>
 								<string>metrics</string>
+								<key>WebViewSingleSignOn</key>
+								<true/>
 							</dict>
 						</dict>
 					</array>

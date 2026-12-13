@@ -38,7 +38,7 @@
       <string id="RequireSignedManifest">Open only signed desks</string>
       <string id="RequireSignedManifest_Explain">When enabled, a desk opens only with a valid signature from a key in Keys that sign desks, wherever it comes from.</string>
       <string id="StateLocalMode">What state desks may keep on disk</string>
-      <string id="StateLocalMode_Explain">How much of its layouts and state a desk may keep on this computer. With memory, they stay off the disk whatever the desk's manifest says, and come back only from the state service. What a desk kept on disk before is not removed.</string>
+      <string id="StateLocalMode_Explain">How much of its layouts and state a desk may keep on this computer. With memory, they and what its pages store stay off the disk whatever the desk's manifest says, and its layouts and state come back only from the state service. What a desk kept on disk before is not removed.</string>
       <string id="StateLocalMode_cache">cache</string>
       <string id="StateLocalMode_memory">memory</string>
       <string id="TelemetryEndpoint">Telemetry collector</string>
@@ -49,6 +49,8 @@
       <string id="TelemetryMode_heartbeat">heartbeat</string>
       <string id="TelemetryMode_metrics">metrics</string>
       <string id="TelemetryMode_full">full</string>
+      <string id="WebViewSingleSignOn">Sign pages in with the Windows account</string>
+      <string id="WebViewSingleSignOn_Explain">When enabled, pages in desks sign in to Microsoft Entra ID and Microsoft accounts with the account the user is logged on to Windows with, as in Edge. Each app keeps its own cookies, so without it a user may have to sign in to each app. Any page a desk shows can use it. Windows only. Computer policy only: a user's value is ignored.</string>
     </stringTable>
     <presentationTable>
       <presentation id="AllowedManifestUrls"><listBox refId="AllowedManifestUrls">Desks Qordia may open</listBox></presentation>

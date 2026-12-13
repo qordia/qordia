@@ -20,7 +20,7 @@ use crate::support::{
     CannedFetch, Desk, manifest_with_sign_in, no_fetch, sign_in, sign_in_page, signed_in_on,
 };
 
-fn audit() -> Value {
+pub(crate) fn audit() -> Value {
     json!({"id": "acme.audit", "version": "1.2.0", "engine": "*", "title": "Audit log",
         "main": "index.js", "permissions": ["apps.launch", "windows.manage"],
         "window": {"width": 480, "height": 360, "alwaysOnTop": true, "focusable": false}})

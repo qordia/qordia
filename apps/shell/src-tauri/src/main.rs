@@ -160,6 +160,7 @@ fn open(
         network,
         secrets,
         dev,
+        single_sign_on: policies.single_sign_on(),
         unmanaged: !policies.is_managed(),
         audit: Arc::clone(audit),
         telemetry: policies.telemetry(),
@@ -185,7 +186,7 @@ fn run(
         // First, so starting a desk that already runs hands over before the other plugins start.
         .plugin(single_instance())
         .plugin(tauri_plugin_deep_link::init())
-        .plugin(plugin());
+        .plugin(plugin(desk.single_sign_on));
     let builder = serve_bundles(builder, desk.manifest.apps()).map_err(|e| e.to_string())?;
     let version = context.package_info().version.to_string();
     let name = &desk.manifest.platform().name;

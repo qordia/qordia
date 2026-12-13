@@ -38,5 +38,6 @@
   "RequireSignedManifest": true,
   "StateLocalMode": "memory",
   "TelemetryEndpoint": "https://otel.acme.example:4318/",
-  "TelemetryMode": "metrics"
+  "TelemetryMode": "metrics",
+  "WebViewSingleSignOn": true
 }

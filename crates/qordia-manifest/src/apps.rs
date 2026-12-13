@@ -7,7 +7,7 @@ use qordia_core::{AppId, AppKey, Limit, Scope};
 use qordia_types::manifest_v1::{self as record, AppThemeInject, Permission};
 use qordia_windows::{Kind, Size};
 
-use crate::check::{SPLIT, not_blank, within};
+use crate::check::{SPLIT, given_name, not_blank, within};
 use crate::error::{Issue, Issues};
 use crate::intents::check_intents;
 use crate::location::{self, Base};
@@ -40,7 +40,8 @@ pub(crate) fn apps(
         let Some(app) = app(i, record, scopes, base, issues) else {
             continue;
         };
-        if let Some(clash) = clash(&apps, &app, i) {
+        let clash = clash(&apps, &app, i).or_else(|| clashing_looks(&apps, &app, i));
+        if let Some(clash) = clash {
             issues.push(clash);
             continue;
         }
@@ -76,6 +77,9 @@ fn app(
     let window = record.window.clone().unwrap_or_default();
     let size = window_size(Kind::App, window.width, window.height, &at("window"));
     let size = issues.keep(size);
+    if let Some(session) = &record.session {
+        given_name(session, &at("session"), ("session", "acme-portal"), issues);
+    }
     let listing = listing::check(record, &at, base, issues);
     let handled = record.interop.as_ref().and_then(|i| i.intents.as_ref());
     let path = at("interop.intents.listensFor");
@@ -98,6 +102,7 @@ fn app(
         source: location::app_source(source?),
         size: size?,
         resizable: window.resizable.unwrap_or(true),
+        session: record.session.clone(),
         permissions: record.permissions.iter().copied().collect(),
         scopes,
         listing,
@@ -143,6 +148,22 @@ fn clash(apps: &[App], app: &App, i: usize) -> Option<Issue> {
         app.id, other.id
     );
     Some(Issue::new(path, problem, "rename one of the two apps"))
+}
+
+/// An issue when `app` shares a session with an app already accepted, and one of them takes the
+/// desk's theme and the other does not: their pages share `prefers-color-scheme` too.
+fn clashing_looks(apps: &[App], app: &App, i: usize) -> Option<Issue> {
+    let session = app.session.as_ref()?;
+    let shares = |other: &&App| other.session.as_ref() == Some(session);
+    let other = apps.iter().find(shares)?;
+    (other.themed != app.themed).then(|| {
+        let problem = format!(
+            "`{}` and `{}` share the session `{session}`, and only one of them has `theme.inject` `off`",
+            app.id, other.id
+        );
+        let fix = "give both the same `theme.inject`, or one of them another session";
+        Issue::new(format!("apps[{i}].session"), problem, fix)
+    })
 }
 
 /// Whether only modules may have `permission`. A manifest that grants it to an app is rejected.
@@ -219,6 +240,38 @@ mod tests {
         };
         assert!(with(AppThemeInject::Vars));
         assert!(!with(AppThemeInject::Off));
+    }
+
+    #[test]
+    fn apps_share_a_session_only_if_they_look_alike() {
+        let app = |id: &str, session: &str, themed: bool| {
+            let mut app = record(id, "a.html");
+            app.session = Some(session.to_owned());
+            app.theme = Some(record::AppTheme {
+                inject: (!themed).then_some(AppThemeInject::Off),
+            });
+            app
+        };
+        let (apps, issues) = check(&[
+            app("a", "acme", true),
+            app("b", "acme", true),
+            app("c", "acme", false),
+            app("d", "globex", false),
+            record("e", "a.html"),
+        ]);
+        let shared: Vec<_> = apps.iter().map(|app| app.session.as_deref()).collect();
+        assert_eq!(shared, [Some("acme"), Some("acme"), Some("globex"), None]);
+        assert_eq!(issues.len(), 1);
+        assert_eq!(issues[0].path, "apps[2].session");
+        assert!(
+            issues[0]
+                .problem
+                .starts_with("`c` and `a` share the session `acme`")
+        );
+        for bad in ["", "Acme", "acme portal", &"a".repeat(65)] {
+            let (_, issues) = check(&[app("a", bad, true)]);
+            assert_eq!(issues[0].path, "apps[0].session", "{bad}");
+        }
     }
 
     #[test]

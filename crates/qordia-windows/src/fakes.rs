@@ -281,7 +281,7 @@ impl WindowHost for FakeWindowHost {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Content, Kind, Scheme, Style};
+    use crate::{Content, Kind, Scheme, Storage, Style};
     use qordia_core::fakes::SequentialIdGen;
     use qordia_core::{AppId, AppKey};
 
@@ -299,6 +299,7 @@ mod tests {
             content: Content::Bundle {
                 path: "/index.html".to_owned(),
             },
+            storage: Storage::default(),
             spot: None,
             size: Size::DEFAULT,
             resizable: true,

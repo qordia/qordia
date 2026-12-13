@@ -93,6 +93,7 @@ fn settings_that_grant_come_from_the_computer_only() {
         "TelemetryEndpoint": "https://otel.other.example/",
         "AuditSinks": ["https://audit.other.example/"],
         "CrashReportUrl": "https://crashes.other.example/",
+        "WebViewSingleSignOn": true,
     });
     let both = levels(
         Some(json!({ "CustomCAs": [ca()], "ClientCertificateIssuers": ["Acme CA"] })),
@@ -115,6 +116,7 @@ fn settings_that_grant_come_from_the_computer_only() {
     let alone = levels(None, Some(user));
     assert_eq!(alone.custom_cas(), Vec::<&[u8]>::new());
     assert_eq!(alone.client_certificate_issuers(), Vec::<&str>::new());
+    assert!(!alone.single_sign_on());
 }
 
 #[test]
@@ -198,6 +200,18 @@ fn misspelt_names_hide_no_setting_and_no_problem() {
     let user = json!({"AllowedModules": 7});
     let policies = levels(Some(Value::Object(policy)), Some(user));
     assert_eq!(policies.issues()[1].path, "user policy: AllowedModules");
+}
+
+#[test]
+fn pages_sign_in_with_the_windows_account_only_when_policy_says_so() {
+    assert!(machine(json!({ "WebViewSingleSignOn": true })).single_sign_on());
+    for other in [
+        json!({}),
+        json!({ "WebViewSingleSignOn": false }),
+        json!({ "WebViewSingleSignOn": 1 }),
+    ] {
+        assert!(!machine(other.clone()).single_sign_on(), "{other}");
+    }
 }
 
 #[test]

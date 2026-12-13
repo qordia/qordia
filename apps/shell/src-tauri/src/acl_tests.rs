@@ -98,7 +98,7 @@ fn desk_locking(locks: Locks) -> App<MockRuntime> {
     let manifest = manifest();
     let mut modules = modules(&manifest);
     modules.set_locks(locks);
-    let builder = mock_builder().plugin(plugin());
+    let builder = mock_builder().plugin(plugin(false));
     let builder = serve_modules(builder, modules.modules()).unwrap();
     let app = builder.build(crate::context()).unwrap();
     let pages = manage_pages(&app);

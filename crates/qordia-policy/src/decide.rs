@@ -202,6 +202,13 @@ impl Policies {
         requested && self.levels.iter().all(|s| s.dev_tools)
     }
 
+    /// Whether pages may sign in with the account the user is logged on to Windows with:
+    /// `WebViewSingleSignOn`, which only the computer's policy sets.
+    #[must_use]
+    pub fn single_sign_on(&self) -> bool {
+        self.levels.iter().any(|s| s.single_sign_on)
+    }
+
     /// The most a desk may keep on disk, of what it `wants`.
     #[must_use]
     pub fn local_mode(&self, wants: LocalMode) -> LocalMode {

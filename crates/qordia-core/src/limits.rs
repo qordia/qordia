@@ -235,11 +235,14 @@ pub enum Limit {
     /// Longest name of a string, in bytes, such as `apps` in `qordia.dock.apps`, and longest value
     /// a string labels, such as `left` in `qordia.dock.position=left`.
     StringNameLength,
+    /// Longest name a desk gives a role or a session, in bytes: short enough for a role's place in
+    /// a state service to be no longer than a user's.
+    GivenNameLength,
 }
 
 impl Limit {
     /// Every limit, so tests can hit each one.
-    pub const ALL: [Self; 105] = [
+    pub const ALL: [Self; 106] = [
         Self::ContextPayloadBytes,
         Self::ListenersPerChannel,
         Self::WindowsPerApp,
@@ -345,6 +348,7 @@ impl Limit {
         Self::StringEntries,
         Self::StringBytes,
         Self::StringNameLength,
+        Self::GivenNameLength,
     ];
 
     /// The largest allowed value.

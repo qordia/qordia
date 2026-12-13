@@ -197,6 +197,10 @@ export interface App {
   };
   window?: WindowOptions;
   /**
+   * Shares cookies, storage and sign-ins with the other apps that name the same session, such as the apps of one vendor. An app without one keeps its own, which no other app can read. At most 64 lowercase letters, digits and hyphens. Apps of one session also share `prefers-color-scheme`, so their `theme.inject` must agree.
+   */
+  session?: string;
+  /**
    * Platform features the app may use. It gets nothing that is not listed here.
    */
   permissions?: Permission[];
@@ -399,7 +403,7 @@ export interface AppAuth {
  */
 export interface AppTheme {
   /**
-   * `vars`, the default: the app's own pages get every token of the desk's theme as a CSS custom property, such as `--q-color-surface`, which follows the mode the desk shows. `off`: nothing is injected, so the pages look as they would anywhere else.
+   * `vars`, the default: the app's own pages get every token of the desk's theme as a CSS custom property, such as `--q-color-surface`, which follows the mode the desk shows. `off`: nothing is injected, and `prefers-color-scheme` is the system's, so the pages look as they would anywhere else.
    */
   inject?: 'vars' | 'off';
 }
@@ -518,7 +522,7 @@ export interface Roles {
    */
   claim?: string;
   /**
-   * Each role, by name, and the values of the claim that grant it, such as group ids. A role's name is lowercase letters, digits and hyphens.
+   * Each role, by name, and the values of the claim that grant it, such as group ids. A role's name is at most 64 lowercase letters, digits and hyphens.
    */
   grants: {
     [k: string]: string[];

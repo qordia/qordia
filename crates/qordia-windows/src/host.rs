@@ -227,6 +227,8 @@ pub struct WindowSpec {
     pub title: String,
     /// What the window shows.
     pub content: Content,
+    /// Where its pages keep their cookies and storage.
+    pub storage: Storage,
     /// Where its top left corner goes, or `None` to leave it to the window system.
     pub spot: Option<Spot>,
     /// Initial size.
@@ -242,6 +244,16 @@ pub struct WindowSpec {
     /// Whether it is built see-through where the system can draw a backdrop, for the frame's to
     /// show behind its page. Only a module's window may be.
     pub translucent: bool,
+}
+
+/// Where the pages of a window keep their cookies and storage.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Storage {
+    /// The session they share with the other apps that name it, or `None` for what only the windows
+    /// of their own app or module share.
+    pub session: Option<String>,
+    /// Whether it stays off the disk, and is forgotten with the last window that shares it.
+    pub private: bool,
 }
 
 /// The desk's theme, as a window's pages get it.

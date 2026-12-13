@@ -14,7 +14,7 @@ use tauri::{
 
 use crate::brand;
 use crate::edges;
-use crate::environment::build_window;
+use crate::environment::{Profile, build_window};
 use crate::frame;
 use crate::reports::{News, Reports};
 use crate::sign_in::{SIGN_IN, raise};
@@ -342,7 +342,11 @@ fn build<R: Runtime>(
         Some(Spot::Corner(_)) => builder = builder.visible(false),
         None => {}
     }
-    let window = build_window(builder, app).map_err(HostError::Failed)?;
+    let window = build_window(builder, &Profile::of(spec), app).map_err(HostError::Failed)?;
+    #[cfg(windows)]
+    if spec.theme.is_none() {
+        frame::follow_system(&window);
+    }
     let failed = |error: tauri::Error| HostError::Failed(error.to_string());
     if let Some(spot @ Spot::Corner(_)) = spec.spot {
         window.set_position(position(spot)).map_err(failed)?;

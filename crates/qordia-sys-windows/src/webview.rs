@@ -8,12 +8,13 @@ use std::sync::mpsc;
 use std::thread::{self, ThreadId};
 
 use webview2_com::Microsoft::Web::WebView2::Win32::{
-    COREWEBVIEW2_SCROLLBAR_STYLE_DEFAULT, CreateCoreWebView2EnvironmentWithOptions,
+    COREWEBVIEW2_PREFERRED_COLOR_SCHEME_AUTO, COREWEBVIEW2_SCROLLBAR_STYLE_DEFAULT,
+    CreateCoreWebView2EnvironmentWithOptions, ICoreWebView2_13, ICoreWebView2Controller,
     ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler, ICoreWebView2Environment,
-    ICoreWebView2EnvironmentOptions,
+    ICoreWebView2Environment10, ICoreWebView2EnvironmentOptions,
 };
 use webview2_com::{CoreWebView2EnvironmentOptions, CreateCoreWebView2EnvironmentCompletedHandler};
-use windows_core::{HRESULT, HSTRING, PCWSTR};
+use windows_core::{HRESULT, HSTRING, Interface, PCWSTR};
 use windows_sys::Win32::Foundation::{E_ABORT, E_POINTER};
 use windows_sys::Win32::Globalization::{
     GetUserDefaultUILanguage, LCIDToLocaleName, LOCALE_ALLOW_NEUTRAL_NAMES,
@@ -56,17 +57,19 @@ impl Drop for WebViewEnvironment {
 
 impl WebViewEnvironment {
     /// The environment of the webviews that keep their data in `data_folder`, set as wry sets it,
-    /// with crash reports kept on this computer. On the thread that runs the windows' messages
-    /// only: it runs them while it waits for WebView2.
+    /// with crash reports kept on this computer and, with `single_sign_on`, pages signed in with
+    /// the account the user is logged on to Windows with. On the thread that runs the windows'
+    /// messages only: it runs them while it waits for WebView2.
     ///
     /// # Errors
     ///
-    /// [`SysError`] when WebView2 cannot make the environment, as when it is not installed.
-    pub fn new(data_folder: &Path) -> Result<Self, SysError> {
-        let made = make(data_folder).map_err(|error| SysError {
-            call: "CreateCoreWebView2EnvironmentWithOptions",
-            code: code(&error),
-        })?;
+    /// [`SysError`] when WebView2 cannot make the environment, as when it is not installed, or is
+    /// older than 101 and has no profiles: wry would then put every webview in the same one.
+    pub fn new(data_folder: &Path, single_sign_on: bool) -> Result<Self, SysError> {
+        let made = make(data_folder, &options(single_sign_on))
+            .map_err(failed("CreateCoreWebView2EnvironmentWithOptions"))?;
+        made.cast::<ICoreWebView2Environment10>()
+            .map_err(failed("ICoreWebView2Environment10"))?;
         Ok(Self {
             com: ManuallyDrop::new(made),
             thread: thread::current().id(),
@@ -82,7 +85,10 @@ impl WebViewEnvironment {
 }
 
 /// Makes the environment, running the thread's messages until WebView2 answers.
-fn make(data_folder: &Path) -> webview2_com::Result<ICoreWebView2Environment> {
+fn make(
+    data_folder: &Path,
+    options: &ICoreWebView2EnvironmentOptions,
+) -> webview2_com::Result<ICoreWebView2Environment> {
     join_apartment();
     let (made, done) = mpsc::sync_channel(1);
     let handler = CreateCoreWebView2EnvironmentCompletedHandler::create(Box::new(
@@ -94,8 +100,38 @@ fn make(data_folder: &Path) -> webview2_com::Result<ICoreWebView2Environment> {
             Ok(())
         },
     ));
-    create(data_folder, &options(), &handler)?;
+    create(data_folder, options, &handler)?;
     Ok(webview2_com::wait_with_pump(done)??)
+}
+
+/// Has the pages in the profile of `webview` see the system's `prefers-color-scheme`, and not that
+/// of the window they are in.
+///
+/// # Errors
+///
+/// [`SysError`] when WebView2 refuses, as while the webview closes.
+#[allow(unsafe_code)]
+pub fn follow_system_scheme(webview: &ICoreWebView2Controller) -> Result<(), SysError> {
+    // SAFETY: each call is on a reference that lives until it returns, and WebView2 refuses those
+    // on a thread other than the one that made the webview.
+    let set = unsafe {
+        webview
+            .CoreWebView2()
+            .and_then(|webview| webview.cast::<ICoreWebView2_13>())
+            .and_then(|webview| webview.Profile())
+            .and_then(|profile| {
+                profile.SetPreferredColorScheme(COREWEBVIEW2_PREFERRED_COLOR_SCHEME_AUTO)
+            })
+    };
+    set.map_err(failed("ICoreWebView2Profile::SetPreferredColorScheme"))
+}
+
+/// What to report when `call` fails.
+fn failed<E: Into<webview2_com::Error>>(call: &'static str) -> impl FnOnce(E) -> SysError {
+    move |error| SysError {
+        call,
+        code: code(&error.into()),
+    }
 }
 
 /// The `HRESULT` of `error`, or `E_ABORT` when the thread was told to quit before WebView2
@@ -117,9 +153,9 @@ fn join_apartment() {
         unsafe { CoInitializeEx(core::ptr::null(), COINIT_APARTMENTTHREADED.cast_unsigned()) };
 }
 
-/// Options as wry sets them, with crash reports kept here.
+/// Options as wry sets them, with crash reports kept here, and `single_sign_on`.
 #[allow(unsafe_code)]
-fn options() -> ICoreWebView2EnvironmentOptions {
+fn options(single_sign_on: bool) -> ICoreWebView2EnvironmentOptions {
     let options = CoreWebView2EnvironmentOptions::default();
     // SAFETY: the setters only store their values in `options`, which is ours.
     unsafe {
@@ -128,6 +164,7 @@ fn options() -> ICoreWebView2EnvironmentOptions {
         options.set_language(language());
         options.set_scroll_bar_style(COREWEBVIEW2_SCROLLBAR_STYLE_DEFAULT);
         options.set_is_custom_crash_reporting_enabled(true);
+        options.set_allow_single_sign_on_using_os_primary_account(single_sign_on);
     }
     options.into()
 }
