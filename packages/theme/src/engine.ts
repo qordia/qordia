@@ -8,7 +8,7 @@ import { readFile } from 'node:fs/promises';
 
 import type { ThemeTokens } from '@qordia/protocol';
 
-import { Theme, validateFolder as checkFolder, defaultFiles, initSync } from '../wasm/theme.js';
+import * as wasm from '../wasm/theme.js';
 import { nodeFolder } from './folder';
 
 /** A theme package's files, each by its path from `qordia-theme.json` with `/` between folders. */
@@ -28,6 +28,12 @@ export interface ThemeReport {
   readonly errors: readonly ThemeIssue[];
   /** Problems the runtime logs and `qordia theme validate` refuses: contrast below WCAG 2.2 AA. */
   readonly warnings: readonly ThemeIssue[];
+}
+
+/** What checking a theme's `.tgz` finds, with what its `package.json` names, if anything. */
+export interface TarballReport extends ThemeReport {
+  readonly name?: string;
+  readonly version?: string;
 }
 
 /** A mode a desk shows. */
@@ -74,7 +80,29 @@ export async function validateFolder(
 ): Promise<ThemeReport> {
   const folder = nodeFolder(path, files);
   await engine();
-  return JSON.parse(checkFolder(folder)) as ThemeReport;
+  return JSON.parse(wasm.validateFolder(folder)) as ThemeReport;
+}
+
+/**
+ * Checks the theme in the `.tgz` `bytes`, as npm packs it, as the runtime checks a theme pinned to
+ * it by `integrity`, such as `sha512-...`: that it is the one pinned, holds only files and folders
+ * inside it, and makes a theme.
+ */
+export async function validateTarball(
+  bytes: Uint8Array,
+  integrity: string,
+): Promise<TarballReport> {
+  await engine();
+  return JSON.parse(wasm.validateTarball(bytes, integrity)) as TarballReport;
+}
+
+/**
+ * Checks a theme's `package.json` holding `bytes` as the runtime does: that it gives no commands,
+ * runs no install script and brings no other package.
+ */
+export async function checkPackageJson(bytes: Uint8Array): Promise<ThemeReport> {
+  await engine();
+  return JSON.parse(wasm.checkPackageJson(bytes)) as ThemeReport;
 }
 
 /**
@@ -101,7 +129,7 @@ export async function resolveTheme(
 /** The files of Qordia's default theme, built into the runtime, which a theme may start from. */
 export async function defaultThemeFiles(): Promise<ThemeFiles> {
   await engine();
-  const texts = JSON.parse(defaultFiles()) as Record<string, string>;
+  const texts = JSON.parse(wasm.defaultFiles()) as Record<string, string>;
   const encoder = new TextEncoder();
   return Object.fromEntries(
     Object.entries(texts).map(([path, text]) => [path, encoder.encode(text)]),
@@ -115,15 +143,15 @@ let loaded: Promise<void> | undefined;
 /** Loads the engine the first time. */
 function engine(): Promise<void> {
   loaded ??= readFile(new URL(ENGINE, import.meta.url)).then((module) => {
-    initSync({ module });
+    wasm.initSync({ module });
   });
   return loaded;
 }
 
 /** Runs `use` on a theme of `files`. */
-async function withTheme<T>(files: ThemeFiles, use: (theme: Theme) => T): Promise<T> {
+async function withTheme<T>(files: ThemeFiles, use: (theme: wasm.Theme) => T): Promise<T> {
   await engine();
-  const theme = new Theme();
+  const theme = new wasm.Theme();
   try {
     for (const [path, bytes] of Object.entries(files)) {
       theme.add(path, bytes);

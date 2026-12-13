@@ -13,11 +13,15 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 qordia-manifest = { workspace = true }
+qordia-modules = { workspace = true, features = ["tgz"] }
 qordia-strings = { workspace = true }
 qordia-theme = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 wasm-bindgen = { workspace = true }
+
+[dev-dependencies]
+qordia-modules = { workspace = true, features = ["fakes", "tgz"] }
 
 # wasm-opt would be downloaded on every build.
 [package.metadata.wasm-pack.profile.release]

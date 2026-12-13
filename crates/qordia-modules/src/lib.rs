@@ -21,6 +21,8 @@ mod registry;
 mod resolve;
 mod settings;
 mod slots;
+#[cfg(feature = "tgz")]
+mod tgz;
 
 pub use chain::{
     CHAIN_BUDGET, Chain, Expired, Outcome, STOP_TIMEOUT, STRIKES, Step, Stop, Strikes, Verdict,
@@ -38,3 +40,5 @@ pub use qordia_types::module_manifest_v1::{
 pub use registry::{Contributed, Declared, Listed, Loaded, Problem, Registry, Shortcut, Source};
 pub use resolve::{admits, engine_problem};
 pub use slots::shown_alone;
+#[cfg(feature = "tgz")]
+pub use tgz::tgz_files;

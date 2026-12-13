@@ -5,11 +5,12 @@
 
 use std::collections::BTreeMap;
 
-use qordia_manifest::Issue;
+use qordia_manifest::{Integrity, Issue, Issues, utf8_text};
+use qordia_modules::tgz_files;
 use qordia_strings::catalogs_in;
 use qordia_theme::{
     DEFAULT_FILES, Layers, Listed, MemoryTheme, Mode, SourceError, SystemLook, ThemeError,
-    ThemeFile, ThemeSource, check, default_theme, load, resolve,
+    ThemeFile, ThemeSource, check, check_package_json, default_theme, load, resolve,
 };
 use serde::{Deserialize, Serialize};
 use wasm_bindgen::prelude::wasm_bindgen;
@@ -25,6 +26,28 @@ pub struct Theme {
 struct Report<'a> {
     errors: Vec<Finding<'a>>,
     warnings: Vec<Finding<'a>>,
+    /// What the `package.json` of a `.tgz` names.
+    #[serde(flatten)]
+    named: Named,
+}
+
+impl<'a> Report<'a> {
+    fn of(errors: &'a [Issue], warnings: &'a [Issue]) -> Self {
+        Self {
+            errors: errors.iter().map(Finding::from).collect(),
+            warnings: warnings.iter().map(Finding::from).collect(),
+            named: Named::default(),
+        }
+    }
+}
+
+/// The name and version a `package.json` gives, as far as each is a string.
+#[derive(Default, Deserialize, Serialize)]
+struct Named {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    version: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -105,6 +128,50 @@ impl ThemeSource for Folder {
 #[must_use]
 pub fn validate_folder(folder: &Folder) -> String {
     report(folder)
+}
+
+/// Checks the theme in the `.tgz` `bytes`, as npm packs it, as the runtime checks a theme pinned to
+/// it by `integrity`: that it is the one pinned, holds only files and folders inside it, and makes
+/// a theme. Gives the JSON of a report, with the `name` and `version` its `package.json` gives.
+#[wasm_bindgen(js_name = validateTarball)]
+#[must_use]
+pub fn validate_tarball(bytes: &[u8], integrity: &str) -> String {
+    let refused = |problem: String, fix: &str| {
+        let issue = Issue::new(".", problem, fix);
+        json(&Report::of(std::slice::from_ref(&issue), &[]))
+    };
+    if !Integrity::parse(integrity).is_some_and(|pin| pin.matches(bytes)) {
+        let problem = format!("it is not the .tgz the integrity {integrity} pins");
+        return refused(problem, "pack the package the registry lists");
+    }
+    let files = match tgz_files(bytes) {
+        Ok(files) => files,
+        Err(problem) => return refused(problem, "pack the theme with `npm pack`"),
+    };
+    let named = files
+        .iter()
+        .find(|(path, _)| path == "package.json")
+        .and_then(|(_, bytes)| serde_json::from_str(utf8_text(bytes).ok()?).ok())
+        .unwrap_or_default();
+    let mut theme = MemoryTheme::default();
+    for (path, bytes) in files {
+        theme.insert(path, bytes);
+    }
+    let (errors, warnings) = findings(&theme);
+    json(&Report {
+        named,
+        ..Report::of(&errors, &warnings)
+    })
+}
+
+/// What the runtime refuses in a theme's `package.json` holding `bytes`, as the JSON of a report.
+/// `qordia add theme` checks with it what the registry says of a package, which npm installs by.
+#[wasm_bindgen(js_name = checkPackageJson)]
+#[must_use]
+pub fn check_package(bytes: &[u8]) -> String {
+    let mut issues = Issues::default();
+    check_package_json(bytes, &mut issues);
+    json(&Report::of(&issues.into_vec(), &[]))
 }
 
 /// The files of Qordia's default theme, built into the runtime, as JSON: each file's text by its
@@ -191,7 +258,14 @@ impl Theme {
 /// What loading the theme `files` hold finds, or when it loads, what checking it and its strings
 /// finds, as JSON.
 fn report(files: &dyn ThemeSource) -> String {
-    let (errors, warnings) = match load(files) {
+    let (errors, warnings) = findings(files);
+    json(&Report::of(&errors, &warnings))
+}
+
+/// The errors and the warnings loading the theme `files` hold finds, or when it loads, checking it
+/// and its strings.
+fn findings(files: &dyn ThemeSource) -> (Vec<Issue>, Vec<Issue>) {
+    match load(files) {
         Ok(package) => {
             let mut report = check(&package);
             let strings = package.strings().map(|at| catalogs_in(files, at));
@@ -201,11 +275,7 @@ fn report(files: &dyn ThemeSource) -> String {
             (report.errors, report.warnings)
         }
         Err(error) => (error.issues().to_vec(), Vec::new()),
-    };
-    json(&Report {
-        errors: errors.iter().map(Finding::from).collect(),
-        warnings: warnings.iter().map(Finding::from).collect(),
-    })
+    }
 }
 
 fn problems(issues: &[Issue]) -> String {

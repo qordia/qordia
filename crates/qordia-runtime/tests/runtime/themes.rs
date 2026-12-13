@@ -17,8 +17,9 @@ use qordia_types::audit_event_v1::AuditType;
 use serde_json::{Value, json};
 
 use crate::loading::{VERSION, desk_in, machine_policy, unmanaged};
-use crate::pinning::{PackageLoad, cache, kept, packed, served_from};
+use crate::pinning::{PackageLoad, cache, kept, served_from};
 use crate::support::{CannedFetch, no_fetch, now};
+use qordia_modules::fakes::packed;
 
 const TARBALL: &str = "https://themes.acme.example/brand/-/brand-1.2.0.tgz";
 

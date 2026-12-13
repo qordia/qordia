@@ -31,15 +31,17 @@ range, name, the product name the runtime shows, its resolver document, whether 
 follows the system's accent colour, the backdrop of module windows, and its assets (logo, app and
 tray icons, splash, fonts, the notification sound) and strings. A package may hold only JSON,
 images, fonts, sounds and text: any other file type, so any script or page, refuses it, as does a
-`package.json` with `bin` or an install script. npm runs a package's scripts when it installs it,
-so `qordia add theme` checks a package before installing it, and installs it with
-`--ignore-scripts`. Every path in a theme stays inside its folder. The runtime serves a theme's
-assets on a scheme of its own, `qordia-theme`, and only the files its manifest names as assets, each
-with a fixed content type and a content security policy that runs no script, so an SVG cannot run
-one either. No window may go to that scheme. Only fonts are served to other origins, to any origin
-as a web font is, so a site a desk window visits can read them too. Pages of an https origin load
-them from WebView2's `http://qordia-theme.localhost`, a secure origin to it (tried on Windows 11
-with WebView2 158); that WebKit loads them from `qordia-theme://localhost` is not yet tried.
+`package.json` with `bin`, an install script or dependencies, or an `npm-shrinkwrap.json` or a
+`node_modules` folder, whose packages npm would install. npm runs a package's scripts when it
+installs it, so `qordia add theme` checks a package before installing it, installs it with
+`--ignore-scripts`, and checks it again before the manifest names it. Every path in a theme stays
+inside its folder. The runtime serves a theme's assets on a scheme of its own, `qordia-theme`, and
+only the files its manifest names as assets, each with a fixed content type and a content security
+policy that runs no script, so an SVG cannot run one either. No window may go to that scheme. Only
+fonts are served to other origins, to any origin as a web font is, so a site a desk window visits
+can read them too. Pages of an https origin load them from WebView2's
+`http://qordia-theme.localhost`, a secure origin to it (tried on Windows 11 with WebView2 158); that
+WebKit loads them from `qordia-theme://localhost` is not yet tried.
 
 Supported from the format: `$value`, `$type` (its own, else the token it refers to, else its
 group's, never guessed), `$description`, `$extensions`, `$deprecated`, groups with `$extends` and

@@ -1,4 +1,4 @@
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -6,8 +6,7 @@ import { pathToFileURL } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { checkTheme, newTheme, themeId } from './theme';
-
-const DEFAULT = new URL('../../../crates/qordia-theme/default/', import.meta.url);
+import { DEFAULT_THEME, copyTheme, lightColors, paleText } from './theme.fixture';
 
 const scratch = mkdtempSync(join(tmpdir(), 'qordia-theme-'));
 afterAll(() => {
@@ -20,17 +19,9 @@ let themes = 0;
 function theme(change: (folder: string) => void = () => undefined): string {
   themes += 1;
   const folder = join(scratch, String(themes));
-  cpSync(DEFAULT, folder, { recursive: true });
+  copyTheme(folder);
   change(folder);
   return folder;
-}
-
-/** Changes the light colours of the theme in `folder` with `change`. */
-function lightColors(folder: string, change: (colors: Record<string, unknown>) => void): void {
-  const path = join(folder, 'tokens', 'light.tokens.json');
-  const tokens = JSON.parse(readFileSync(path, 'utf8')) as { color: Record<string, unknown> };
-  change(tokens.color);
-  writeFileSync(path, JSON.stringify(tokens));
 }
 
 describe('qordia theme validate', () => {
@@ -52,10 +43,7 @@ describe('qordia theme validate', () => {
   });
 
   it('fails text below WCAG 2.2 AA contrast, which the runtime only logs', async () => {
-    const folder = theme((at) => {
-      const grey = { colorSpace: 'srgb', components: [0.8, 0.8, 0.8] };
-      lightColors(at, (colors) => (colors['textMuted'] = { $value: grey }));
-    });
+    const folder = theme(paleText);
     const { text, passed } = await checkTheme(folder);
     expect(passed).toBe(false);
     expect(text).toMatch(/^Warning: light mode: `color\.textMuted` on .*\n {2}Fix: /);
@@ -105,7 +93,7 @@ describe('qordia theme new', () => {
     const manifest = JSON.parse(readFileSync(join(folder, 'qordia-theme.json'), 'utf8')) as object;
     expect(manifest).toMatchObject({ id: 'acme-brand', name: 'Acme Brand' });
     const tokens = (at: string | URL) => readFileSync(new URL('tokens/light.tokens.json', at));
-    expect(tokens(pathToFileURL(`${folder}/`))).toEqual(tokens(DEFAULT));
+    expect(tokens(pathToFileURL(`${folder}/`))).toEqual(tokens(DEFAULT_THEME));
     await expect(checkTheme(folder)).resolves.toEqual({ text: 'The theme passes.', passed: true });
   });
 

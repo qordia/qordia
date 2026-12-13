@@ -5,13 +5,12 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use flate2::Compression;
-use flate2::write::GzEncoder;
 use qordia_audit::Auditor;
 use qordia_audit::fakes::{RecordedAudit, recorded};
 use qordia_auth::fakes::MemorySecrets;
 use qordia_auth::{ExposeSecret, SecretStore, SecretString, StoreError};
 use qordia_manifest::Integrity;
+use qordia_modules::fakes::packed;
 use qordia_policy::Policies;
 use qordia_runtime::{Fetch, FetchError, Fetched, ModuleFolders, Oversight, forget_unpinned};
 use serde_json::{Value, json};
@@ -32,18 +31,6 @@ fn tgz(id: &str, script: &str) -> Vec<u8> {
         ("qordia-module.json", module.as_bytes()),
         ("index.js", script.as_bytes()),
     ])
-}
-
-/// A `.tgz` of `files`, by path, as npm packs a package.
-pub(crate) fn packed(files: &[(&str, &[u8])]) -> Vec<u8> {
-    let mut builder = tar::Builder::new(GzEncoder::new(Vec::new(), Compression::fast()));
-    for (path, data) in files {
-        let path = format!("package/{path}");
-        let mut header = tar::Header::new_gnu();
-        header.set_size(u64::try_from(data.len()).unwrap());
-        builder.append_data(&mut header, path, *data).unwrap();
-    }
-    builder.into_inner().unwrap().finish().unwrap()
 }
 
 fn served(bytes: &[u8]) -> CannedFetch {

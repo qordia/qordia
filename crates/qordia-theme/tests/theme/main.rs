@@ -7,6 +7,7 @@
 mod check;
 mod default;
 mod load;
+mod package;
 mod properties;
 mod resolve;
 mod resolver;

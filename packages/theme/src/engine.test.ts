@@ -14,9 +14,11 @@ import { afterAll, describe, expect, it } from 'vitest';
 
 import {
   ThemeError,
+  checkPackageJson,
   defaultThemeFiles,
   resolveTheme,
   validateFolder,
+  validateTarball,
   validateTheme,
 } from './engine.js';
 
@@ -48,6 +50,19 @@ describe('@qordia/theme/engine', () => {
     const faint = await validateTheme(withLightColor('textMuted', grey));
     expect(faint.errors).toEqual([]);
     expect(faint.warnings.map((issue) => issue.problem).join()).toContain('color.textMuted');
+  });
+
+  it('refuses a .tgz other than the integrity pins', async () => {
+    const bytes = new TextEncoder().encode('not a tgz');
+    const { errors } = await validateTarball(bytes, 'sha512-AAAA');
+    expect(errors.map(({ path }) => path)).toEqual(['.']);
+    expect(errors[0]?.problem).toMatch(/^it is not the \.tgz the integrity sha512-AAAA pins/);
+  });
+
+  it('checks a package.json alone, as npm says a package has it', async () => {
+    const listed = { name: 't', dependencies: { x: '1' }, dist: {} };
+    const { errors } = await checkPackageJson(new TextEncoder().encode(JSON.stringify(listed)));
+    expect(errors.map((issue) => issue.path)).toEqual(['package.json#dependencies']);
   });
 
   it('resolves a theme over the default theme as a desk shows it', async () => {

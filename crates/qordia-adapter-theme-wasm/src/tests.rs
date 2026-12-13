@@ -1,4 +1,6 @@
-use qordia_theme::{ThemeFile, ThemeSource, default_files};
+use qordia_manifest::Integrity;
+use qordia_modules::fakes::{packed, tgz};
+use qordia_theme::{DEFAULT_FILES, ThemeFile, ThemeSource, default_files};
 use serde_json::Value;
 
 use super::*;
@@ -22,6 +24,58 @@ fn the_default_themes_files_start_a_theme() {
         theme.add(path, text.as_str().unwrap().as_bytes());
     }
     assert_eq!(theme.files, default_files());
+}
+
+/// The report on the theme in the `.tgz` `bytes`, checked against their own integrity.
+fn tarball_report(bytes: &[u8]) -> Value {
+    parse(&validate_tarball(bytes, &Integrity::of(bytes).to_string()))
+}
+
+#[test]
+fn a_theme_is_checked_in_its_tgz_as_npm_packs_it() {
+    let package = br#"{ "name": "@acme/t", "version": "1.2.0" }"#;
+    let mut files: Vec<(&str, &[u8])> = DEFAULT_FILES
+        .iter()
+        .map(|(path, text)| (*path, text.as_bytes()))
+        .collect();
+    let bare = packed(&files);
+    assert_eq!(
+        tarball_report(&bare),
+        parse(r#"{"errors":[],"warnings":[]}"#)
+    );
+    files.push(("package.json", package));
+    let named = tarball_report(&packed(&files));
+    assert_eq!(
+        (&named["name"], &named["version"]),
+        (&"@acme/t".into(), &"1.2.0".into())
+    );
+    files.push(("x.js", b"alert(1)"));
+    assert_eq!(tarball_report(&packed(&files))["errors"][0]["path"], "x.js");
+    let loose = tarball_report(&tgz(&[(b"x.json", b"{}")]));
+    assert_eq!(loose["errors"][0]["path"], ".");
+}
+
+#[test]
+fn a_tgz_is_checked_only_when_it_is_the_one_pinned() {
+    let bytes = packed(&[("qordia-theme.json", b"{}")]);
+    for integrity in [Integrity::of(b"other").to_string(), "sha1-x".to_owned()] {
+        let report = parse(&validate_tarball(&bytes, &integrity));
+        let problem = report["errors"][0]["problem"].as_str().unwrap();
+        assert!(
+            problem.starts_with("it is not the .tgz the integrity "),
+            "{problem}"
+        );
+        assert_eq!(report["errors"].as_array().unwrap().len(), 1);
+    }
+}
+
+#[test]
+fn a_package_json_is_checked_alone() {
+    let listed = br#"{ "name": "t", "dependencies": { "x": "1" }, "dist": {} }"#;
+    let report = parse(&check_package(listed));
+    assert_eq!(report["errors"][0]["path"], "package.json#dependencies");
+    assert_eq!(report["errors"].as_array().unwrap().len(), 1);
+    assert_eq!(check_package(b"{}"), r#"{"errors":[],"warnings":[]}"#);
 }
 
 #[test]

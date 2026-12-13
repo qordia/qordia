@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 // `qordia manifest keygen` and `qordia manifest sign`, which make the keys and signatures of
 // signed desks, `qordia audit verify`, which checks the runtime's audit files, and
-// `qordia theme validate` and `qordia theme new`, which check and start a theme. Only the public
-// part of a key is ever printed.
+// `qordia theme validate`, `qordia theme new` and `qordia add theme`, which check, start and add a
+// theme. Only the public part of a key is ever printed.
 import { parseArgs } from 'node:util';
 
+import { addTheme } from './add';
 import { auditFolder, verifyAudit } from './audit';
 import { signDesk, writeKey } from './sign';
 import { checkTheme, newTheme } from './theme';
@@ -26,23 +27,37 @@ const USAGE = `Usage:
       2.2 AA contrast. Exits with 1 if not.
   qordia theme new <folder>
       Writes a theme to start from in folder, which must be new or empty: Qordia's default theme,
-      with the id and the name of the folder's name.`;
+      with the id and the name of the folder's name.
+  qordia add theme <package> [--manifest <qordia.json>]
+      Checks the one version of the theme npm's registry lists as theme validate checks a folder,
+      then installs it where npm keeps the packages of the desk whose manifest it names, by default
+      qordia.json here, with no install script run, and names it in the manifest's theme.source. A
+      theme the runtime would refuse changes nothing, and the command exits with 1. <package> is a
+      package's name, with a version or a tag if any.`;
 
 const args = parsed();
 const [group, command, ...operands] = args?.positionals ?? [];
 const [file] = operands;
 const key = args?.values.key;
 const place = args?.values.for;
+const manifest = args?.values.manifest;
 const signing = key !== undefined || place !== undefined;
+const plain = !signing && manifest === undefined;
 
 try {
-  if (group === 'theme' && command === 'validate' && !signing && operands.length <= 1) {
-    await validate(file ?? '.');
-  } else if (group === 'theme' && command === 'new' && !signing && operands.length === 1) {
+  if (group === 'theme' && command === 'validate' && plain && operands.length <= 1) {
+    const { text, passed } = await checkTheme(file ?? '.');
+    report(text, passed);
+  } else if (group === 'theme' && command === 'new' && plain && operands.length === 1) {
     console.log(`Wrote the theme ${await newTheme(String(file))} in ${String(file)}.`);
-  } else if (group === 'audit' && command === 'verify' && !signing) {
+  } else if (group === 'add' && command === 'theme' && !signing && operands.length === 1) {
+    const { text, added } = await addTheme(String(file), manifest ?? 'qordia.json');
+    report(text, added);
+  } else if (group === 'audit' && command === 'verify' && plain) {
     verify(operands.length > 0 ? operands : [auditFolder()]);
   } else if (group !== 'manifest' || file === undefined || operands.length > 1) {
+    usage();
+  } else if (manifest !== undefined) {
     usage();
   } else if (command === 'keygen' && !signing) {
     console.log(writeKey(file));
@@ -68,17 +83,17 @@ function verify(paths: string[]): void {
   process.exitCode = broken ? 1 : 0;
 }
 
-/** Prints what `qordia theme validate` finds in the theme in `folder`. */
-async function validate(folder: string): Promise<void> {
-  const { text, passed } = await checkTheme(folder);
+/** Prints `text`, and exits with 1 unless `ok`. */
+function report(text: string, ok: boolean): void {
   console.log(text);
-  process.exitCode = passed ? 0 : 1;
+  process.exitCode = ok ? 0 : 1;
 }
 
 /** The arguments, or `undefined` for an option the commands do not have. */
 function parsed() {
   try {
-    const options = { key: { type: 'string' }, for: { type: 'string' } } as const;
+    const string = { type: 'string' } as const;
+    const options = { key: string, for: string, manifest: string };
     return parseArgs({ allowPositionals: true, options });
   } catch {
     return undefined;

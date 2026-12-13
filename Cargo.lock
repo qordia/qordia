@@ -4444,6 +4444,7 @@ name = "qordia-adapter-theme-wasm"
 version = "0.0.0"
 dependencies = [
  "qordia-manifest",
+ "qordia-modules",
  "qordia-strings",
  "qordia-theme",
  "serde",
@@ -4556,6 +4557,7 @@ dependencies = [
 name = "qordia-modules"
 version = "0.0.0"
 dependencies = [
+ "flate2",
  "proptest",
  "qordia-core",
  "qordia-manifest",
@@ -4564,6 +4566,7 @@ dependencies = [
  "qordia-windows",
  "semver",
  "serde_json",
+ "tar",
  "url",
 ]
 
@@ -4608,7 +4611,6 @@ name = "qordia-runtime"
 version = "0.0.0"
 dependencies = [
  "base64 0.23.1",
- "flate2",
  "futures-util",
  "proptest",
  "qordia-audit",
@@ -4628,7 +4630,6 @@ dependencies = [
  "semver",
  "serde",
  "serde_json",
- "tar",
  "tempfile",
  "thiserror 2.0.21",
  "tracing",

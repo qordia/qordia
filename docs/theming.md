@@ -32,11 +32,49 @@ it, a link as a file, and reads only the files the theme names. A folder with a 
 checked as npm would install it, with only the files `npm pack` would publish, so a git checkout of
 a theme package checks as its published package. It prints each problem with its fix:
 
-- a file that is not JSON, an image, a font, a sound or text, such as any `.js`, or a `package.json`
-  with `bin` or an install script;
+- a file that is not JSON, an image, a font, a sound or text, such as any `.js`; a `package.json`
+  with `bin`, an install script or dependencies; or an `npm-shrinkwrap.json` or a `node_modules`
+  folder, whose packages npm would install;
 - a token that does not resolve, or a token of Qordia's theme contract that is missing or of the
   wrong type, in light, dark, or high contrast when the theme has that mode;
 - text whose contrast is below WCAG 2.2 AA. A desk shows such a theme and only logs it; the CLI
   fails it.
 
 A file that is not data stops the check there, as it stops the runtime loading the theme.
+
+### Adding a theme from npm
+
+```sh
+npx @qordia/cli add theme @acme/qordia-theme@1.2.0
+```
+
+`qordia add theme <package> [--manifest <qordia.json>]` adds a theme from npm to the desk whose
+manifest it names, by default `qordia.json` in the current folder. It asks npm's registry, with the
+desk's npm settings, which one version `<package>` names, has npm pack that version, and checks the
+`.tgz` as the runtime checks a theme pinned to one: it must be the one the registry lists, hold only
+files and folders, each once, and nothing after the end of its archive, and name that version in its
+`package.json`. The check is the one `theme validate` makes, and it covers what the registry says of
+the package's commands, scripts and dependencies too, which npm installs by. A package the check
+refuses changes nothing, and the command exits with 1.
+
+Otherwise npm installs the version checked, with `npm install --save --save-prod --save-exact
+--ignore-scripts`, which beat the desk's npm settings, in the folder where it keeps the desk's
+packages: the manifest's folder or the nearest one above it with a `package.json` or a
+`node_modules`, which the command names. The command checks the theme there again, then sets
+`theme.source` to the package's name. If that check fails, the manifest is not changed, and the
+command says what npm installed and how to remove it; a desk whose manifest already names the
+package shows Qordia's default theme until then. The command prints any warning, such as low
+contrast, which the runtime only logs. It keeps the rest of `theme`, such as `mode` and `overrides`,
+and removes `integrity`. A computer whose machine policy sets
+[`RequireModuleIntegrity`](policy.md#modules) shows only a pinned theme, so the command says when it
+removes one, and it says when a signed manifest must be signed again.
+
+`<package>` is the package's name, with a version or a tag after `@` if any, not a path or a URL.
+The command installs nothing when npm would keep the theme where the desk does not look for it, such
+as at the root of a drive, or on Windows for any desk in a network folder, a `\\server\share` path,
+since npm runs there through `cmd.exe`, which cannot work in one; when npm would add, change or
+remove any other package there, such as one no `package.json` lists, or all of a desk not installed
+yet: run `npm install` first; when npm does not print what it would install; or when pnpm or yarn
+keeps the desk's packages: install the theme with that tool, check it with `qordia theme validate`,
+and name it in `theme.source`. The check does not cover whether the theme's `engine` takes the
+desk's runtime, nor whether the manifest's `overrides` resolve over it.

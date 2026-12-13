@@ -19,10 +19,11 @@ use serde_json::{Value, json};
 use crate::choosing::{by_app, listen, registry_of, resolver, signed_in_with, start, window};
 use crate::desk_settings::{set_any, settings_page};
 use crate::loading::{VERSION, desk_in, fixture_manifest, machine_policy, unmanaged};
-use crate::pinning::{PackageLoad, cache, kept, packed, served_from};
+use crate::pinning::{PackageLoad, cache, kept, served_from};
 use crate::settings::toasts;
 use crate::signing::{sign_in, sign_out};
 use crate::support::{CannedFetch, Desk, desk_with, no_fetch, now, open_asked};
+use qordia_modules::fakes::packed;
 
 const TARBALL: &str = "https://strings.acme.example/fr/-/fr-1.0.0.tgz";
 
