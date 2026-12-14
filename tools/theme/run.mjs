@@ -9,16 +9,7 @@ import { deepEqual, equal, ok } from 'node:assert/strict';
 import { copyFileSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import {
-  call,
-  closed,
-  command,
-  evaluate,
-  openApp,
-  page,
-  poll,
-  until,
-} from '../runtime/devtools.mjs';
+import { call, closed, command, evaluate, openApp, page, until } from '../runtime/devtools.mjs';
 import { build, drive, forget, testApp } from '../runtime/launch.mjs';
 import { windowShows } from '../runtime/window.mjs';
 
