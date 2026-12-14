@@ -1,38 +1,64 @@
 //! The team's defaults, as the desk starts: their file, from where the desk's manifest says and
 //! policy lets it come, checked, then laid over the desk's settings, keys and theme.
 
+use std::collections::BTreeSet;
+
 use qordia_audit::{Event, Failure};
 use qordia_core::Classify;
-use qordia_manifest::{DeskTeam, Manifest, TeamDefaults, parse_team};
+use qordia_manifest::{Manifest, TeamDefaults, TeamFile, parse_team};
 use qordia_modules::Registry;
+use qordia_permissions::Principal;
 use qordia_policy::Policies;
 use qordia_strings::{Catalogs, Locale, Strings, StringsPackage};
-use qordia_theme::{ThemeError, ThemeStack, TokenTree, default_theme};
-use serde_json::{Map, Value};
+use qordia_theme::ThemeStack;
 use url::Url;
 
 use crate::load::{Fetch, LoadError, Oversight, read_checked};
+use crate::runtime::{RoleDefaults, with_tokens};
 use crate::strings::desk_strings;
 
+/// The team's defaults that a desk loaded.
+#[derive(Debug, Default, PartialEq)]
+pub struct Team {
+    /// Those for everyone.
+    pub everyone: TeamDefaults,
+    /// Those over them for some.
+    pub roles: RoleDefaults,
+    /// Why others are refused, so the desk does without them.
+    pub refused: Vec<String>,
+}
+
 /// The team's defaults the desk's `manifest` names, once policy lets them come from where they
-/// are, after any redirect, and they match the integrity that pins them, if any. `None` when the
-/// manifest names none. The auditor records whether they loaded, and from where.
-///
-/// # Errors
-///
-/// Why they are refused, so the desk does without them.
-pub async fn load_team(
-    manifest: &Manifest,
+/// are, after any redirect, and they match the integrity that pins them, if any. The auditor
+/// records whether each file loaded, and from where.
+pub async fn load_team(manifest: &Manifest, fetch: &impl Fetch, oversight: Oversight<'_>) -> Team {
+    let mut loaded = Team::default();
+    let Some(team) = manifest.team() else {
+        return loaded;
+    };
+    let roles = team.roles.iter().map(|(role, file)| (Some(role), file));
+    let loads = [(None, &team.file)].into_iter().chain(roles);
+    let loads = loads.map(async |(role, file)| (role, load_file(file, fetch, oversight).await));
+    for (role, defaults) in futures_util::future::join_all(loads).await {
+        match (role, defaults) {
+            (None, Ok(defaults)) => loaded.everyone = defaults,
+            (Some(role), Ok(defaults)) => drop(loaded.roles.insert(role.clone(), defaults)),
+            (_, Err(reason)) => loaded.refused.push(reason),
+        }
+    }
+    loaded
+}
+
+/// The defaults in `file`, recorded, or why they are refused.
+async fn load_file(
+    file: &TeamFile,
     fetch: &impl Fetch,
     oversight: Oversight<'_>,
-) -> Result<Option<TeamDefaults>, String> {
-    let Some(team) = manifest.team() else {
-        return Ok(None);
-    };
-    match team_file(team, fetch, oversight.policies).await {
+) -> Result<TeamDefaults, String> {
+    match read_file(file, fetch, oversight.policies).await {
         Ok((defaults, url)) => {
             oversight.audit.record(&Event::TeamLoaded { url: &url });
-            Ok(Some(defaults))
+            Ok(defaults)
         }
         Err(error) => {
             let reason = error.to_string();
@@ -40,24 +66,24 @@ pub async fn load_team(
                 code: error.code(),
                 reason: &reason,
             };
-            let url = &team.url;
+            let url = &file.url;
             oversight.audit.record(&Event::TeamRejected { url, why });
             Err(reason)
         }
     }
 }
 
-/// The team's defaults, and where they came from after any redirect.
-async fn team_file(
-    team: &DeskTeam,
+/// The defaults in `file`, and where they came from after any redirect.
+async fn read_file(
+    file: &TeamFile,
     fetch: &impl Fetch,
     policies: &Policies,
 ) -> Result<(TeamDefaults, Url), LoadError> {
-    let pinned = team.integrity.is_some();
+    let pinned = file.integrity.is_some();
     let check = |url: &Url| policies.check_team(url, pinned);
-    let loaded = read_checked(&team.url, check, fetch).await?;
-    let location = team.url.clone();
-    if team
+    let loaded = read_checked(&file.url, check, fetch).await?;
+    let location = file.url.clone();
+    if file
         .integrity
         .as_ref()
         .is_some_and(|i| !i.matches(&loaded.body))
@@ -70,17 +96,17 @@ async fn team_file(
 }
 
 /// The desk's theme and strings, once what loads alongside its modules has: the one `theme`
-/// loaded, or none when it is refused, with the team's defaults that `team` loaded laid over it
-/// and over `modules`; and its strings with those of each of the string packages `strings`
-/// loaded over them, whose locales `modules` offers. Adds what the desk does without to `left_out`, for people, each
-/// also logged.
+/// loaded, or none when it is refused, with the defaults of `team` for everyone laid over it and
+/// over `modules`; and its strings with those of each of the string packages `strings` loaded over
+/// them, whose locales `modules` offers. With them, the defaults for roles, without the tokens that
+/// do not resolve. Adds what the desk does without to `left_out`, for people, each also logged.
 pub fn settle(
     modules: &mut Registry,
     theme: Result<Option<(ThemeStack, Catalogs)>, String>,
     strings: Vec<Result<StringsPackage, String>>,
-    team: Result<Option<TeamDefaults>, String>,
+    mut team: Team,
     left_out: &mut Vec<String>,
-) -> (Option<ThemeStack>, Strings) {
+) -> (Option<ThemeStack>, Strings, RoleDefaults) {
     let loaded = theme.unwrap_or_else(|reason| {
         tracing::warn!(%reason, "the desk's theme is left out");
         left_out.push(reason);
@@ -90,52 +116,42 @@ pub fn settle(
     let strings = desk_strings(theirs.unwrap_or_default(), strings, left_out);
     // Before the team's values, whose locale is one of these.
     modules.set_locales(strings.locales().map(Locale::as_str));
-    left_out.extend(apply_team(team, modules, &mut theme));
-    (theme, strings)
+    let mut reasons = team.refused;
+    reasons.extend(lay(
+        &mut team.everyone,
+        "the team's defaults",
+        modules,
+        &mut theme,
+    ));
+    for (role, defaults) in &mut team.roles {
+        let whose = format!("the team's defaults for the role `{role}`");
+        // As a user with this role alone has the desk.
+        let theirs = BTreeSet::from([role.clone()]);
+        let mut modules = modules.only(|loaded| Principal::Module(loaded).is_for(&theirs));
+        let mut theme = theme.clone();
+        reasons.extend(lay(defaults, &whose, &mut modules, &mut theme));
+    }
+    for reason in &reasons {
+        tracing::warn!(%reason, "some of the team's defaults are left out");
+    }
+    left_out.extend(reasons);
+    (theme, strings, team.roles)
 }
 
-/// Gives `modules` the team's values for settings and keys for commands, and lays its tokens over
-/// `theme`, or over the default theme when the desk has none, from the team's defaults that
-/// `loaded`, if any. Returns what is left out, each also logged.
-fn apply_team(
-    loaded: Result<Option<TeamDefaults>, String>,
+/// Gives `modules` the values for settings and keys for commands of `team`, and lays its tokens over
+/// `theme`, or over the default theme when the desk has none. Takes out of `team` the tokens that do
+/// not resolve there. Returns what is left out, for people, who know the file as `whose`.
+fn lay(
+    team: &mut TeamDefaults,
+    whose: &str,
     modules: &mut Registry,
     theme: &mut Option<ThemeStack>,
 ) -> Vec<String> {
-    let team = match loaded {
-        Ok(Some(team)) => team,
-        Ok(None) => return Vec::new(),
-        Err(reason) => {
-            tracing::warn!(%reason, "the team's defaults are left out");
-            return vec![reason];
-        }
-    };
-    let issues = modules.set_team(&team).into_iter();
-    let mut left_out: Vec<String> = issues
-        .map(|issue| format!("in the team's defaults, {issue}"))
-        .collect();
-    if let Err(error) = with_tokens(theme, team.theme) {
-        left_out.push(format!("the team's theme is left out\n{error}"));
-    }
-    for reason in &left_out {
-        tracing::warn!(%reason, "some of the team's defaults are left out");
+    let issues = modules.add_team(team).into_iter();
+    let mut left_out: Vec<String> = issues.map(|issue| format!("in {whose}, {issue}")).collect();
+    if let Err(error) = with_tokens(theme, &team.theme) {
+        left_out.push(format!("the theme in {whose} is left out\n{error}"));
+        team.theme.clear();
     }
     left_out
-}
-
-/// Lays the team's `tokens` over `theme`, once they resolve in every mode, or leaves it be.
-fn with_tokens(
-    theme: &mut Option<ThemeStack>,
-    tokens: Map<String, Value>,
-) -> Result<(), ThemeError> {
-    if tokens.is_empty() {
-        return Ok(());
-    }
-    let team = TokenTree::parse(&Value::Object(tokens), "team.theme")?;
-    let under = match theme.as_ref() {
-        Some(stack) => stack.clone(),
-        None => ThemeStack::plain(default_theme()?),
-    };
-    *theme = Some(under.with_team(team)?);
-    Ok(())
 }

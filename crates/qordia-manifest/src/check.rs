@@ -40,7 +40,7 @@ pub(crate) fn check(
     let workspaces = workspaces.unwrap_or_default();
     let modules = modules::modules(manifest.modules.as_ref(), granted, base, &mut issues);
     let theme = theme::theme(manifest.theme.as_ref(), base, &mut issues);
-    let team = team::team(manifest.team.as_ref(), base, &mut issues);
+    let team = team::team(manifest.team.as_ref(), granted, base, &mut issues);
     let strings = strings::strings(&manifest.strings, base, &mut issues);
     let desk_id = desk_id(base, &manifest.platform.id, &mut issues);
     issues.finish(platform.map(|platform| Manifest {

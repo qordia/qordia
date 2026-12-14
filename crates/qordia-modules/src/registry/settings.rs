@@ -143,7 +143,7 @@ impl Registry {
     }
 
     /// Offers `locales`, each a locale the desk has strings for, as values of the runtime's own
-    /// setting [`LOCALE`](crate::LOCALE). Before [`set_team`](Self::set_team), so the team may
+    /// setting [`LOCALE`](crate::LOCALE). Before [`add_team`](Self::add_team), so the team may
     /// pick one of them.
     pub fn set_locales<'a>(&mut self, locales: impl IntoIterator<Item = &'a str>) {
         self.own = desk::declare(locales);

@@ -147,7 +147,7 @@ fn open(
     for reason in &left_out {
         tracing::warn!(%reason, "a module is left out");
     }
-    let (theme, strings) = settle(&mut modules, theme, strings, team, &mut left_out);
+    let (theme, strings, team) = settle(&mut modules, theme, strings, team, &mut left_out);
     if let Some(icon) = windows_icon(icon.as_ref(), theme.as_ref()) {
         context.set_default_window_icon(Some(icon));
     }
@@ -156,6 +156,7 @@ fn open(
         modules,
         left_out,
         theme,
+        team,
         strings,
         icon,
         network,

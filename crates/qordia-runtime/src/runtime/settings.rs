@@ -103,7 +103,11 @@ impl Runtime {
             .module
             .is_none()
             .then(|| self.own_desk(declared.name));
-        self.all_modules
+        // The team's value may be one for the user's roles.
+        let admitted = self.admitted_now();
+        let modules = admitted.as_ref().map(|it| &it.modules);
+        modules
+            .unwrap_or(&self.all_modules)
             .valued(declared, user, own_desk.flatten().as_ref())
     }
 

@@ -346,6 +346,23 @@ comes from, as for a manifest (`AllowedManifestUrls`), unless the manifest pins 
 be loaded, is not valid or does not match is left out: the user gets a notification, the log
 says why, and so do the [audit records](telemetry.md) (`team.loaded`, `team.rejected`).
 
+Users with one of the desk's [roles](#roles) may have a file more, over the one for everyone:
+
+```json
+"team": {
+  "source": "./team.json",
+  "roles": {
+    "trader": { "source": "./traders.json" },
+    "risk-manager": { "source": "./risk.json" }
+  }
+}
+```
+
+It may give only what differs. Where two of a user's roles give the same value, the role whose name
+comes first in the alphabet wins. The desk loads every file as it starts, and a user who signs in, or
+whose roles change, gets what theirs give. Nobody is kept from reading a file, so put nothing secret
+in one.
+
 The team's keys go before the desk's and the commands' own: a command the team gives no key loses
 one the team gives another. Within the file, a value no setting allows, a key for no command, a key
 another of its commands has, and tokens that do not resolve are left out and the rest applies; the

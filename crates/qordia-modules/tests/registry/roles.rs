@@ -24,7 +24,7 @@ fn a_registry_of_some_modules_is_as_if_the_desk_listed_no_others() {
     let (mut all, problems) = build(vec![first, second]);
     assert_eq!(problems.len(), 1, "both want Ctrl+K: {problems:?}");
     let team = keys_team(&[("acme.second.stop", "Ctrl+J")]);
-    assert_eq!(all.set_team(&team), []);
+    assert_eq!(all.add_team(&team), []);
     all.set_locks(Locks::new(vec![Lock::parse("acme.second.run").unwrap()]));
     let keys = |registry: &Registry| keys_of(registry.commands());
     let [k, j] = ["Ctrl+K", "Ctrl+J"].map(|key| Some(key.to_owned()));

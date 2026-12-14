@@ -115,7 +115,7 @@ pub(crate) fn roles_listed(
 }
 
 /// The roles `listed` at `path`, all of them among those `granted`.
-fn all_granted(
+pub(crate) fn all_granted(
     listed: &[String],
     path: &str,
     granted: Option<&record::Roles>,

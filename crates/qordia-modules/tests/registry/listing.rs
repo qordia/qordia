@@ -21,7 +21,7 @@ fn every_setting_is_listed_with_its_value_and_where_it_comes_from() {
         settings: BTreeMap::from([("acme.toasts.position".to_owned(), json!("left"))]),
         ..TeamDefaults::default()
     };
-    assert_eq!(registry.set_team(&team), []);
+    assert_eq!(registry.add_team(&team), []);
     registry.set_locks(Locks::new(vec![
         Lock::parse("acme.toasts.seconds").unwrap(),
     ]));
@@ -72,7 +72,7 @@ fn each_commands_key_says_where_it_comes_from() {
         hotkeys: desk_keys(&[("acme.one.find", "Alt+T")]),
         ..TeamDefaults::default()
     };
-    assert_eq!(registry.set_team(&team), []);
+    assert_eq!(registry.add_team(&team), []);
     registry.set_locks(Locks::new(vec![Lock::parse("acme.one.last").unwrap()]));
     let user = desk_keys(&[("acme.one.open", "Alt+U"), ("acme.one.last", "Alt+X")]);
 

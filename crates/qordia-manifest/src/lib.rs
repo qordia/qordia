@@ -46,7 +46,7 @@ pub use model::{
 pub use modules::{FIRST_PARTY, INSPECTOR};
 pub use place::{hides_separator, inside, is_plain_name};
 pub use qordia_types::manifest_v1::{LocalMode, ModeChoice, Permission};
-pub use team::{DeskTeam, TeamDefaults, parse_team};
+pub use team::{DeskTeam, TeamDefaults, TeamFile, parse_team};
 pub use theme::DeskTheme;
 
 /// The name of a desk's manifest in its folder.

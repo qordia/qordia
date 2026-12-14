@@ -412,13 +412,19 @@ impl ::std::default::Default for ClipboardReach {
         ClipboardReach::Allow
     }
 }
-///The team's defaults: a file (`team.v1.json`) of values for settings, keys for commands and tokens over the theme, each over the desk's own. Users may still give settings values of their own, unless machine policy locks them.
+///The team's defaults: a file (`team.v1.json`) of values for settings, keys for commands and tokens over the theme, each over the desk's own, and others over those for some of the desk's roles. Users may still give settings values of their own, unless machine policy locks them.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct DeskTeam {
     ///Pins the file: its sha512 hash, as `sha512-<base64>`, as npm writes `dist.integrity`. The file is used only if it matches. A file from a place machine policy does not allow by itself, or any file when policy wants manifests signed, needs it.
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub integrity: ::std::option::Option<::std::string::String>,
+    ///Files for users with a role, by its name in `auth.roles.grants`, each over the file for everyone. Where two of a user's roles give the same value, the one whose name comes first in the alphabet wins.
+    #[serde(
+        default,
+        skip_serializing_if = "::std::collections::BTreeMap::is_empty"
+    )]
+    pub roles: ::std::collections::BTreeMap<::std::string::String, TeamFile>,
     ///Where the file is: its path relative to this manifest, or an https URL. Machine policy must let the desk open it, as it must let the desk open its manifest.
     pub source: ::std::string::String,
 }
@@ -975,6 +981,16 @@ pub struct StringPackage {
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub integrity: ::std::option::Option<::std::string::String>,
     ///Where the package comes from: an npm package name such as `@acme/qordia-strings-fr`, installed beside this manifest, or the path of its folder relative to this manifest, each holding a `qordia-strings.json`; or, with `integrity`, the path or https URL of the package's `.tgz`. A package is never loaded from the URL of a folder, which could change under the desk.
+    pub source: ::std::string::String,
+}
+///A file of the team's defaults (`team.v1.json`).
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct TeamFile {
+    ///Pins the file, as in `team.integrity`.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub integrity: ::std::option::Option<::std::string::String>,
+    ///Where the file is, as in `team.source`.
     pub source: ::std::string::String,
 }
 ///Where a web app loads from.

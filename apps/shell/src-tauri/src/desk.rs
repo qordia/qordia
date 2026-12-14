@@ -20,7 +20,7 @@ use qordia_core::Limit;
 use qordia_manifest::{LocalMode, Manifest};
 use qordia_modules::Registry;
 use qordia_policy::Policies;
-use qordia_runtime::{Ports, Runtime, StateSync, store_key};
+use qordia_runtime::{Ports, RoleDefaults, Runtime, StateSync, store_key};
 use qordia_strings::Strings;
 use qordia_theme::ThemeStack;
 use tauri::image::Image;
@@ -37,6 +37,8 @@ pub(crate) struct Desk {
     pub(crate) left_out: Vec<String>,
     /// The desk's theme, unless it has Qordia's default.
     pub(crate) theme: Option<ThemeStack>,
+    /// The team's defaults for users with a role.
+    pub(crate) team: RoleDefaults,
     /// The strings of its theme and string packages.
     pub(crate) strings: Strings,
     pub(crate) icon: Option<Image<'static>>,
@@ -59,6 +61,7 @@ pub(crate) fn setup(app: &mut App, desk: Desk) -> Result<(), Box<dyn Error>> {
         .with_dev(desk.dev)
         .with_own_icon(desk.icon.is_some())
         .with_unmanaged(!desk.policies.is_managed())
+        .with_team(desk.team)
         .with_strings(desk.strings, system_locale());
     let runtime = Arc::new(match desk.theme {
         Some(theme) => runtime.with_theme(theme),

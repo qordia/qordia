@@ -131,8 +131,8 @@ pub struct Registry {
     locks: Locks,
     /// The team's values for settings, each one the setting allows, by id.
     team: BTreeMap<String, Value>,
-    /// The team's keys for commands, by command id.
-    team_keys: BTreeMap<String, Hotkey>,
+    /// The team's keys for commands, by command id, the last added first.
+    team_keys: Vec<BTreeMap<String, Hotkey>>,
     /// The runtime's own settings, by name.
     own: Own,
 }
@@ -174,7 +174,8 @@ impl Registry {
     /// Works out what the modules contribute together.
     fn merge(&mut self, problems: &mut Vec<Problem>) {
         let clash = &mut |clash: Clash<'_>| problems.push(keys::desk_clash(&clash));
-        self.commands = keys::commands(&self.modules, &[&self.team_keys], clash);
+        let layers: Vec<_> = self.team_keys.iter().collect();
+        self.commands = keys::commands(&self.modules, &layers, clash);
         self.dock_items = resolve::dock_items(&self.modules, &self.commands, problems);
         let point = InterceptionPoint::Fdc3Broadcast;
         self.broadcast = resolve::interceptors(&self.modules, point, problems);

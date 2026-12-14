@@ -82,7 +82,7 @@ fn tray(desk: &Desk) -> Vec<String> {
 
 /// The provider answers the session's next refresh for a user now in `groups`. Returns what the
 /// desk asked of the host.
-fn moved_to(desk: &Desk, groups: &[&str]) -> Vec<Request> {
+pub(crate) fn moved_to(desk: &Desk, groups: &[&str]) -> Vec<Request> {
     desk.serve();
     desk.idp.set_claim("groups", json!(groups));
     desk.wait(ASLEEP);

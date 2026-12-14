@@ -4,8 +4,8 @@
 
 use core::time::Duration;
 use std::collections::BTreeSet;
-use std::sync::MutexGuard;
 use std::sync::atomic::Ordering;
+use std::sync::{Arc, MutexGuard};
 
 use qordia_audit::{Auditor, Event as Audited, Identity};
 use qordia_auth::{Action, AppScopes, AuthError, Broker, Input, Report, SecretString, Secrets};
@@ -208,8 +208,14 @@ impl Runtime {
         let state = self.session();
         // Before the windows of a locked desk show again. A new session opens what it may itself.
         let goes_on = state == SessionState::Active && before != SessionState::SignedOut;
-        if goes_on && !self.admitted().is_same_desk(&had) {
-            self.readmit();
+        if goes_on {
+            let admitted = self.admitted();
+            if !Arc::ptr_eq(&admitted, &had) {
+                self.theme_changed();
+            }
+            if !admitted.is_same_desk(&had) {
+                self.readmit();
+            }
         }
         if state != before {
             let event = Event::Session(SessionEvent {

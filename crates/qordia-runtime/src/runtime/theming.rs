@@ -51,7 +51,9 @@ impl Runtime {
 
     /// The desk's look now, and the frame of its windows in it.
     fn look_now(&self) -> Result<(ThemeState, Frame), RuntimeError> {
-        let theme = self.theme.as_ref();
+        let admitted = self.admitted_now();
+        let theirs = admitted.as_ref().and_then(|it| it.theme.as_ref());
+        let theme = theirs.or(self.theme.as_ref());
         let built_in = || RuntimeError::Theme("the built-in theme did not load".to_owned());
         let theme = theme.ok_or_else(built_in)?;
         let look = lock(&self.appearance).look.clone();

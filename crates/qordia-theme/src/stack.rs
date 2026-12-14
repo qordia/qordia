@@ -55,17 +55,15 @@ impl ThemeStack {
         stack.checked()
     }
 
-    /// The stack with the team's tokens over the desk's, once it resolves as [`Self::new`] checks.
+    /// The stack with the team's tokens over the desk's and any of the team's it has, once it
+    /// resolves as [`Self::new`] checks.
     ///
     /// # Errors
     ///
     /// [`ThemeError`] with the problems of the first mode that does not resolve.
-    pub fn with_team(self, team: TokenTree) -> Result<Self, ThemeError> {
-        Self {
-            team: Some(team),
-            ..self
-        }
-        .checked()
+    pub fn with_team(mut self, team: &TokenTree) -> Result<Self, ThemeError> {
+        self.team.get_or_insert_default().merge(team);
+        self.checked()
     }
 
     /// The stack, once it resolves in every mode, with and without an accent of the system's.

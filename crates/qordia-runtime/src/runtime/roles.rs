@@ -1,18 +1,23 @@
 //! What the desk has for its user: the apps and modules that list no roles, and those that list one
 //! of the user's. For anyone else the desk is as if they were not listed.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use qordia_auth::Broker;
 use qordia_core::lock;
 use qordia_fdc3::Directory;
-use qordia_manifest::{App, Manifest};
+use qordia_manifest::{App, Manifest, TeamDefaults};
 use qordia_modules::Registry;
 use qordia_permissions::Principal;
+use qordia_theme::{ThemeError, ThemeStack, TokenTree, default_theme};
+use serde_json::{Map, Value};
 
 use super::Runtime;
 use super::answers::Reply;
+
+/// The team's defaults for users with a role, by its name.
+pub type RoleDefaults = BTreeMap<String, TeamDefaults>;
 
 /// The desk as a user with `roles` has it.
 pub(super) struct Admitted {
@@ -21,6 +26,8 @@ pub(super) struct Admitted {
     pub(super) modules: Registry,
     /// What the desktop agent knows.
     pub(super) directory: Arc<Directory>,
+    /// The desk's theme with the tokens of the user's roles, if any has some.
+    pub(super) theme: Option<ThemeStack>,
 }
 
 impl Admitted {
@@ -34,7 +41,31 @@ impl Admitted {
             directory: Arc::new(Directory::new(apps, listed)),
             roles,
             modules,
+            theme: None,
         }
+    }
+
+    /// The same with the defaults in `team` for the user's roles, and their tokens over `theme`.
+    fn with_team(mut self, team: &RoleDefaults, theme: Option<&ThemeStack>) -> Self {
+        // The last one laid wins, so the first in the alphabet goes last.
+        let theirs = team
+            .iter()
+            .rev()
+            .filter(|(role, _)| self.roles.contains(*role));
+        for (role, defaults) in theirs {
+            // The desk said what does not apply as it started, but for a module the user has not.
+            let _known = self.modules.add_team(defaults);
+            if defaults.theme.is_empty() {
+                continue;
+            }
+            let mut over = self.theme.take().or_else(|| theme.cloned());
+            // Each role's tokens resolve alone, though perhaps not over those of another.
+            if let Err(error) = with_tokens(&mut over, &defaults.theme) {
+                tracing::warn!(role, %error, "the team's theme for a role is left out");
+            }
+            self.theme = over;
+        }
+        self
     }
 
     pub(super) fn has(&self, app: &App) -> bool {
@@ -49,10 +80,23 @@ impl Admitted {
 }
 
 impl Runtime {
+    /// The team's defaults for users with a role are `team`.
+    #[must_use]
+    pub fn with_team(mut self, team: RoleDefaults) -> Self {
+        self.team = team;
+        self
+    }
+
     /// What the desk has for its user now, until their windows have closed. With nobody signed in,
     /// what it has for everyone.
     pub(super) fn admitted(&self) -> Arc<Admitted> {
         Arc::clone(&lock(&self.admitted))
+    }
+
+    /// The same, but nothing once the user has signed out, as the next may have other roles: for
+    /// the values of settings and the look.
+    pub(super) fn admitted_now(&self) -> Option<Arc<Admitted>> {
+        self.owner().map(|_| self.admitted())
     }
 
     /// The manifest's apps that the desk has for its user.
@@ -67,7 +111,8 @@ impl Runtime {
         if *roles == self.admitted().roles {
             return false;
         }
-        let admitted = Admitted::new(&self.manifest, &self.all_modules, roles.clone());
+        let admitted = Admitted::new(&self.manifest, &self.all_modules, roles.clone())
+            .with_team(&self.team, self.theme.as_ref());
         *lock(&self.admitted) = Arc::new(admitted);
         true
     }
@@ -98,4 +143,22 @@ pub(super) fn log_roles(broker: &Broker<Reply>) {
     } else {
         tracing::info!(?roles, "the user's roles");
     }
+}
+
+/// Lays the team's `tokens` over `theme`, or over the default theme when the desk has none, once
+/// they resolve in every mode, or leaves it be.
+pub(crate) fn with_tokens(
+    theme: &mut Option<ThemeStack>,
+    tokens: &Map<String, Value>,
+) -> Result<(), ThemeError> {
+    if tokens.is_empty() {
+        return Ok(());
+    }
+    let team = TokenTree::parse(&Value::Object(tokens.clone()), "team.theme")?;
+    let under = match theme.as_ref() {
+        Some(stack) => stack.clone(),
+        None => ThemeStack::plain(default_theme()?),
+    };
+    *theme = Some(under.with_team(&team)?);
+    Ok(())
 }

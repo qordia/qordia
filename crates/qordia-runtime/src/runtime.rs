@@ -55,6 +55,9 @@ use qordia_workspace::{Documents, StateStore};
 pub use answers::{Answer, Reply};
 pub use calls::Caller;
 pub use choosing::Chosen;
+pub use roles::RoleDefaults;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use roles::with_tokens;
 pub use texts::OwnText;
 pub use theming::theme_app_icon;
 
@@ -130,6 +133,8 @@ pub struct Runtime {
     manifest: Manifest,
     /// Every module the desk lists. What its user has of them is in `admitted`.
     all_modules: Registry,
+    /// The team's defaults for users with a role.
+    team: RoleDefaults,
     /// What the desk has for its user. Held only to read or write it.
     admitted: Mutex<Arc<Admitted>>,
     registry: Mutex<WindowRegistry>,
@@ -230,6 +235,7 @@ impl Runtime {
         Self {
             manifest,
             all_modules: modules,
+            team: RoleDefaults::new(),
             admitted: Mutex::new(admitted),
             registry: Mutex::new(WindowRegistry::new()),
             module_windows: Mutex::default(),

@@ -45,7 +45,7 @@ fn desk(team: &[(&str, &str)], locked: &[&str]) -> Desk {
         hotkeys: hotkeys.collect(),
         ..TeamDefaults::default()
     };
-    assert_eq!(modules.set_team(&team), []);
+    assert_eq!(modules.add_team(&team), []);
     modules.set_locks(locks(locked));
     desk_with(manifest, modules, Arc::default(), None)
 }

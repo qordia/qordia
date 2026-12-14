@@ -658,7 +658,7 @@ export interface DeskTheme {
   };
 }
 /**
- * The team's defaults: a file (`team.v1.json`) of values for settings, keys for commands and tokens over the theme, each over the desk's own. Users may still give settings values of their own, unless machine policy locks them.
+ * The team's defaults: a file (`team.v1.json`) of values for settings, keys for commands and tokens over the theme, each over the desk's own, and others over those for some of the desk's roles. Users may still give settings values of their own, unless machine policy locks them.
  *
  * This interface was referenced by `PlatformManifest`'s JSON-Schema
  * via the `definition` "DeskTeam".
@@ -670,6 +670,28 @@ export interface DeskTeam {
   source: string;
   /**
    * Pins the file: its sha512 hash, as `sha512-<base64>`, as npm writes `dist.integrity`. The file is used only if it matches. A file from a place machine policy does not allow by itself, or any file when policy wants manifests signed, needs it.
+   */
+  integrity?: string;
+  /**
+   * Files for users with a role, by its name in `auth.roles.grants`, each over the file for everyone. Where two of a user's roles give the same value, the one whose name comes first in the alphabet wins.
+   */
+  roles?: {
+    [k: string]: TeamFile;
+  };
+}
+/**
+ * A file of the team's defaults (`team.v1.json`).
+ *
+ * This interface was referenced by `PlatformManifest`'s JSON-Schema
+ * via the `definition` "TeamFile".
+ */
+export interface TeamFile {
+  /**
+   * Where the file is, as in `team.source`.
+   */
+  source: string;
+  /**
+   * Pins the file, as in `team.integrity`.
    */
   integrity?: string;
 }

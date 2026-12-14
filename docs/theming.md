@@ -74,8 +74,9 @@ and camel case as kebab case, so `color.textMuted` is `--q-color-text-muted`.
 
 The tokens a desk shows come from these layers, lowest first: Qordia's default theme, the theme
 package, the manifest's [`theme.overrides`](manifest.md#theme), then the team's tokens
-([team defaults](manifest.md#team-defaults)). A later layer's token replaces an earlier one, and
-aliases resolve after, so overriding `color.brand` reaches every alias of it.
+([team defaults](manifest.md#team-defaults)), those for everyone and then those for the user's
+roles. A later layer's token replaces an earlier one, and aliases resolve after, so overriding
+`color.brand` reaches every alias of it.
 
 ### Modes and the system
 
