@@ -38,7 +38,7 @@ export async function container({ image, env, port, args = [], ready }) {
     image,
     ...args,
   ]);
-  const stop = () => docker(['rm', '-f', name]);
+  const stop = () => docker(['rm', '-f', '-v', name]);
   const exec = (/** @type {string[]} */ command) => docker(['exec', name, ...command]);
   const [address = ''] = docker(['port', name, String(port)]).split(/\r?\n/);
   const answers = () => {

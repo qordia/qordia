@@ -1,10 +1,11 @@
 // `pnpm test:storage`: each provider against its real database, and the conformance suite against
 // each storage service, whose audit records it then reads on stdout, on databases in Docker, and
-// against the sample service in Python, with tokens of a sign-in provider on this computer.
+// against the sample service in Python, with tokens of a sign-in provider on this computer. On each
+// database it also runs the Node service's `prune` and `erase`.
 // `node tools/storage/run.mjs @qordia/storage-s3` tests only the providers named, and `python` the
 // sample, which needs no Docker.
 import { deepEqual, equal, ok } from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -13,7 +14,7 @@ import { createInterface } from 'node:readline';
 
 import { toSegment } from '@qordia/protocol/storage';
 import { testIssuer } from '@qordia/storage-conformance';
-import { checkProvider } from '@qordia/storage-provider-kit';
+import { checkProvider, namespace, userKey } from '@qordia/storage-provider-kit';
 
 import { poll } from '../runtime/devtools.mjs';
 import { freePort, run, venv } from '../runtime/launch.mjs';
@@ -93,6 +94,7 @@ async function test(database) {
     for (const service of services) {
       await report(`conformance of ${service.name}`, () => conform(service));
       await report(`the audit records of ${service.name}`, () => audited(service));
+      await report(`prune and erase for ${service.name}`, () => deletes(service, provider, env));
     }
     const [a, b] = services;
     if (a && b) await report(`${a.name} and ${b.name} share a database`, () => shared(a, b));
@@ -251,4 +253,48 @@ async function shared(a, b) {
   deepEqual(await read(b), { etag: first, value: 'first' });
   const second = await put(b, { 'if-match': String(first) }, 'second');
   deepEqual(await read(a), { etag: second, value: 'second' });
+}
+
+/**
+ * A user writes through `service`. `prune` leaves them alone, as it reads that `service` just saw
+ * them, and `erase` deletes all they have in the database of `provider`.
+ * @param {Service} service
+ * @param {string} provider
+ * @param {Env} env
+ */
+async function deletes(service, provider, env) {
+  const user = `who left ${service.name}`;
+  const authorization = `Bearer ${await issuer.token(user, AUDIENCE)}`;
+  const url = `${service.url}/v1/${toSegment('trading')}/user/state/${toSegment('k')}`;
+  const ask = async (/** @type {RequestInit} */ request) => {
+    const answer = await fetch(url, { ...request, signal: AbortSignal.timeout(ANSWER) });
+    return answer.status;
+  };
+  const read = () => ask({ headers: { authorization } });
+  const command = (/** @type {string[]} */ ...args) => {
+    const settings = { QORDIA_STORAGE_PROVIDER: provider, QORDIA_ISSUER: issuer.issuer };
+    execFileSync(process.execPath, [SERVER, ...args], {
+      env: { ...process.env, ...env, ...settings },
+      stdio: 'inherit',
+    });
+  };
+  const body = JSON.stringify({ revision: { at: 1, by: 'deletes' }, value: 1 });
+  const headers = { authorization, 'if-none-match': '*' };
+  equal(await ask({ method: 'PUT', headers, body }), 204);
+
+  const store = await createProvider(provider, env);
+  try {
+    const at = namespace('trading', { user: userKey(issuer.issuer, user) }, 'seen');
+    const seen = async () => (await store.get(at, 'seen'))?.document;
+    const known = `"value":"${await store.id()}"`;
+    const noted = async () => (await seen())?.replaceAll(' ', '').includes(known) || undefined;
+    await poll(noted, ANSWER, 'the service did not keep when it saw the user, as prune reads it');
+    command('prune', '7');
+    equal(await read(), 200, 'prune deleted what a user just wrote');
+    command('erase', user);
+    equal(await read(), 404, 'erase left the document');
+    equal(await seen(), undefined, 'erase left when the user was seen');
+  } finally {
+    await store.close();
+  }
 }
