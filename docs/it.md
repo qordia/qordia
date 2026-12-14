@@ -1,0 +1,98 @@
+---
+layout: it
+title: For IT and security
+description: What leaves the computer, what you can lock, where the secrets are, and what we have not finished.
+heading: Take this page to the security review.
+lead: Qordia is a desktop program that runs your web apps in their own windows and passes messages between them. Here is what leaves the computer, what you can lock, where the secrets are and what we have not finished.
+note: All of it was tested on Windows 11. The macOS version has not been through these checks, so read this as Windows only.
+---
+
+## What leaves the computer
+
+Your apps talk to their own servers, as they would in a browser, and the desk loads from the
+addresses in its manifest. Telemetry, audit records and crash reports stay where they are until
+machine policy says where to send them. None of them come to us.
+
+| What | Where it goes | If you set nothing |
+|---|---|---|
+| Sign-in | Your OpenID Connect provider, through the person's own browser | Nobody signs in |
+| Layouts and app state | Your storage service, over HTTPS | They stay on the computer |
+| Audit records | Syslog, OpenTelemetry, Splunk or any HTTPS address in `AuditSinks` | They stay in a file on the computer |
+| Telemetry | Your OpenTelemetry collector, in `TelemetryEndpoint` | It is off |
+| Crash reports | The address in `CrashReportUrl` | They stay on the computer |
+| WebView2, Microsoft's browser engine | Microsoft, for its settings and updates: `config.edge.skype.com`, `edge.microsoft.com` and `*.dl.delivery.mp.microsoft.com` | It does this by itself, and sends Microsoft diagnostic data |
+
+Those addresses are what WebView2 asked for in five minutes on a desk whose only page was on the
+computer, in December 2026. Some of its diagnostic data is always sent, and the Windows setting for
+diagnostic data decides the rest: see [Microsoft's
+page](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/data-privacy). Qordia runs
+it with SmartScreen off, so it does not check the pages people open with Microsoft.
+
+[Audit and telemetry, in full](telemetry.md)
+
+## What you can set
+
+Use Group Policy or Intune. Machine policy comes first, then user policy, the desk's manifest, and
+the person at the desk. Each one can tighten what the one above it allows. None can loosen it.
+
+| Setting | What it does |
+|---|---|
+| `AllowedManifestUrls` | Where desks may load from. A desk from anywhere else has to be signed |
+| `RequireSignedManifest` | Every desk has to be signed, wherever it comes from |
+| `AllowedModules` | Which modules may run, by name or prefix |
+| `RequireModuleIntegrity` | A module has to match its hash in the manifest, unless it is one of ours |
+| `StateLocalMode` | With `memory`, a desk stops keeping layouts and state on the disk. What is there stays, and so do the apps' own cookies and storage |
+| `OfflineGraceMinutes` | How long a desk keeps working when your sign-in provider is down |
+| `CustomCAs` | More certificate authorities for what the runtime itself fetches. Web apps trust the computer's only |
+| `LockedSettings` | Settings that people cannot change for themselves |
+
+[Every setting, the ADMX template and a sample file](policy.md)
+
+## Where the secrets are
+
+| Secret | Kept in | Who can read it |
+|---|---|---|
+| Refresh token | The runtime's memory, and Windows Credential Manager between runs | The runtime. It never reaches a web page |
+| Access tokens | The runtime's memory | Each app, for the scopes its manifest entry lists |
+| Database credentials | Your storage service | The storage service. A desk never has one |
+
+[Sign-in and tokens](security/auth.md) lists the threats we thought of and how each one is tested.
+
+## What it writes down
+
+One line for each desk, module and app that starts or is turned away, each sign-in, and each call an
+app had no permission to make. Every line carries the hash of the one before, so
+`qordia audit verify` finds a line that was changed, added or taken out.
+
+```json
+{
+  "hash": "9f2c41…", "prev": "51b8e0…", "seq": 9,
+  "time": "2026-12-10T10:54:15.486Z",
+  "type": "permission.denied", "outcome": "failure",
+  "code": "permission_denied",
+  "reason": "app `orders` needs the `admin` scope in the desk's manifest",
+  "app": { "id": "orders" },
+  "desk": { "id": "acme-support", "name": "Acme Support" },
+  "user": { "account": "ACME\\jdoe" }
+}
+```
+
+That is an example, shortened and spread over lines. A record never holds a token, a document, or
+what the apps said to each other.
+
+## What it will not stop
+
+Your review would find these anyway.
+
+- Another program running as the same person. It can read their credential store and the runtime's
+  memory.
+- An app that holds on to its access token after sign-out. The token works until it expires.
+- Two apps from the same address reading each other's cookies. A profile for each app is the next
+  thing we build.
+- Somebody deleting the last lines of the audit file on their own computer. That leaves no trace, so
+  trust the copy in your SIEM.
+
+## If you find a hole
+
+[Report it privately on GitHub](https://github.com/qordia/qordia/security/advisories/new). Please
+don't open a public issue.
