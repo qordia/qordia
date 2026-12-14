@@ -16,6 +16,7 @@
     "format": "prettier --write .",
     "test": "vitest run --coverage",
     "reference": "typedoc",
+    "site": "pnpm -r --if-present run build:wasm && pnpm reference && pnpm --filter @qordia/site run build:site",
     "conformance": "node tools/conformance/run.mjs",
     "test:audit": "pnpm --filter @qordia/cli... build && node tools/audit/run.mjs",
     "test:telemetry": "pnpm --filter @qordia/cli... build && node tools/telemetry/run.mjs",

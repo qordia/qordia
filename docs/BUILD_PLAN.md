@@ -938,7 +938,7 @@ Tasks:
 - **From E4 (tracked TODO):** macOS, which E4 wrote for but never built or ran: the log, audit and crash folders, the Crashpad monitor and its dumps, `--diagnostics`, and `pnpm test:audit`, `test:telemetry`, `test:crashes` and `test:diagnostics`. WKWebView's crashes are not gathered: WebView2's crash folder is Windows only.
 - **From E3 (tracked TODO):** the updater's requests go through `Network`, so updates follow the computer's proxies, `CustomCAs` and client certificates. Check whether the Tauri updater plugin can make its requests through `Network`'s client; if not, fetch the update through `Network` and hand the plugin the bytes.
 - **From E3 (tracked TODO):** macOS, which E3 wrote for but never built or ran: the proxies in System Settings, `CustomCAs` beside the system's trust, a proxy that wants a password, a registry token kept with `security add-generic-password` (and whether macOS asks the user before the desk reads it), and how WKWebView pages follow proxies and CAs. Signing in to a proxy as the user (Kerberos) and client certificates from the Keychain are Windows only for now.
-- A docs site (Docusaurus or VitePress):
+- A docs site (Docusaurus or VitePress). Made early, as `apps/site` (ADR 0016). Left for M9 is what needs a release: the quick start with Node.js only, docs kept per version, and these pages:
   - quick start (Node.js only)
   - FDC3 recipes
   - the module guide and extension guide

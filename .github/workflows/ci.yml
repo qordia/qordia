@@ -62,6 +62,10 @@ jobs:
       - name: API reference
         run: pnpm reference
 
+      # It fails on a link in the docs that leads nowhere.
+      - name: Website
+        run: pnpm --filter @qordia/site run build:site
+
   build:
     name: ${{ matrix.os }}
     needs: typescript

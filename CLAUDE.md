@@ -64,6 +64,7 @@ Rust (`crates/`):
 
 Apps and services:
 - `apps/shell`: the Tauri 2 app, shipped as the signed prebuilt **Qordia runtime**. It is a composition root only: it builds adapters, injects them into the runtime and registers commands. It holds no logic and no customer-specific configuration. It reads the manifest at start-up (`--manifest <path|url>` or `qordia://launch?manifest=<url>`).
+- `apps/site`: the website, qordia.app (ADR 0016): VitePress with our own theme. Its docs pages are the files of `docs/`, and `src/nav.ts` is their sidebar. A change to `docs/` is a change to the site.
 - `apps/launcher`: a tiny launcher that installs and selects side-by-side runtime versions, so each desk can pin `runtime.version` in its manifest.
 - `services/state-server`: the reference central state service (axum plus Postgres). It reuses `qordia-types`, `qordia-workspace` and `qordia-audit`, and leaves conflicts to the desk (ADR 0007). It is one implementation of the Storage Protocol v1 (ADR 0008).
 
