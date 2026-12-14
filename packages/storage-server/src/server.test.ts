@@ -204,7 +204,7 @@ describe('the storage server', () => {
 
 describe('the storage server on a desk with roles', () => {
   it.each(GENEROUS)(
-    'makes the suite fail "%s" where everyone has the role, and leaves nothing',
+    'makes the suite fail "%s" where everyone has the role, and leaves no document',
     async (name, roles) => {
       const provider = new MemoryProvider();
       const use = async (url: string) => {
@@ -212,7 +212,10 @@ describe('the storage server on a desk with roles', () => {
       };
       const desks = new Map([['trading', { ...TRADING, ...roles }]]);
       await serve(provider, use, { desks });
-      expect((await provider.scan(null, 256)).found).toEqual([]);
+      const { found } = await provider.scan(null, 256);
+      const seen = found.filter(({ namespace }) => namespace.endsWith('/seen'));
+      expect(found).toEqual(seen);
+      expect(found).not.toEqual([]);
     },
     120_000,
   );

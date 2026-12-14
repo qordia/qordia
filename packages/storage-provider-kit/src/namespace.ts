@@ -15,10 +15,11 @@ export function userKey(issuer: string, subject: string): string {
 export type Owner = { readonly user: string } | { readonly role: string } | 'team';
 
 /**
- * Where the documents of `owner` of one kind are on a desk. It is the same text as a place of the
- * Rust stores, so both servers can share one database.
+ * Where the documents of `owner` of one kind are on a desk, or where the service keeps when a user
+ * was last `seen` there. It is the same text as a place of the Rust stores, so both servers can share
+ * one database.
  */
-export function namespace(desk: string, owner: Owner, kind: DocumentKind): string {
+export function namespace(desk: string, owner: Owner, kind: DocumentKind | 'seen'): string {
   if (owner === 'team') return `${desk}/team/${kind}`;
   const named = 'user' in owner ? `user.${owner.user}` : `team.${owner.role}`;
   return `${desk}/${named}/${kind}`;

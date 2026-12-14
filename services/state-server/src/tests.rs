@@ -56,6 +56,7 @@ impl Service {
             access,
             desks,
             audit,
+            Arc::clone(&clock) as Arc<dyn Clock>,
         );
         let tasks = Runtime::new().unwrap();
         let kept = Arc::clone(&records);

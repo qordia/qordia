@@ -115,6 +115,8 @@ pub enum Kind {
     Sensitive,
     /// Users' values of the settings that stay on this computer.
     LocalSettings,
+    /// When the state service last saw the user, which it tells no desk.
+    Seen,
 }
 
 /// What the protocol calls the role that everyone has.
@@ -233,6 +235,7 @@ impl fmt::Display for Place {
             Kind::Session => f.write_str("session"),
             Kind::Sensitive => f.write_str("sensitive"),
             Kind::LocalSettings => f.write_str("local-settings"),
+            Kind::Seen => f.write_str("seen"),
         }
     }
 }
@@ -274,6 +277,7 @@ mod tests {
             (alice.clone(), Kind::Sensitive),
             (alice.clone(), Kind::LocalSettings),
             (alice.clone(), Kind::Session),
+            (alice.clone(), Kind::Seen),
             (alice, Kind::Marks(SyncedKind::State)),
         ] {
             assert_eq!(place("trading", owner, kind).synced(), None);
@@ -317,15 +321,13 @@ mod tests {
     fn places_are_named_as_the_node_server_names_them() {
         let alice = UserKey::of("https://login.example", "alice");
         let key = "7fed9e998d3d156cc6b26f2dbf3c0ed7f7f1ee0ce74b14fa3e283eaf713c2de0";
-        let workspace = place(
-            "trading",
-            Owner::User(alice),
-            Kind::Synced(SyncedKind::Workspace),
-        );
-        assert_eq!(
-            workspace.to_string(),
-            format!("trading/user.{key}/workspace")
-        );
+        for (kind, name) in [
+            (Kind::Synced(SyncedKind::Workspace), "workspace"),
+            (Kind::Seen, "seen"),
+        ] {
+            let place = place("trading", Owner::User(alice.clone()), kind);
+            assert_eq!(place.to_string(), format!("trading/user.{key}/{name}"));
+        }
         let theme = place("trading", Owner::Team, Kind::Synced(SyncedKind::Theme));
         assert_eq!(theme.to_string(), "trading/team/theme");
         let theme = place(
@@ -355,7 +357,7 @@ mod tests {
     proptest! {
         #[test]
         fn places_have_their_own_names(
-            a in "[a-z/.-]{1,12}", b in "[a-z/.-]{1,12}", kind in 0usize..10, other in 0usize..10,
+            a in "[a-z/.-]{1,12}", b in "[a-z/.-]{1,12}", kind in 0usize..11, other in 0usize..11,
         ) {
             let kinds = [
                 (Owner::Team, Kind::Synced(SyncedKind::State)),
@@ -368,6 +370,7 @@ mod tests {
                 (Owner::User(UserKey::anyone()), Kind::Session),
                 (Owner::User(UserKey::anyone()), Kind::Sensitive),
                 (Owner::User(UserKey::anyone()), Kind::LocalSettings),
+                (Owner::User(UserKey::anyone()), Kind::Seen),
             ];
             let at = |desk: &str, i: usize| {
                 let (owner, kind) = kinds[i].clone();

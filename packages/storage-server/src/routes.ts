@@ -9,6 +9,7 @@ import type { Streams } from './events';
 import { type Place, getFirst, listFirst, placeOf, readsOf, writesOf } from './places';
 import { Refusal, json, notFound } from './refusal';
 import { deskOf, documentOf, expected, ifMatch, keyOf } from './rules';
+import type { Seen } from './seen';
 
 /** How long a provider may take to answer, in ms. */
 const PATIENCE = 30_000;
@@ -19,6 +20,7 @@ export interface Service {
   /** The roles of each desk, by its id. */
   readonly desks: ReadonlyMap<string, DeskRoles>;
   readonly streams: Streams;
+  readonly seen: Seen;
 }
 
 /** A request to a place, by a user. */
@@ -99,6 +101,8 @@ async function list({ service, who, desk, member, place, response }: Asked, afte
   const from = after === null ? null : keyOf('`after`', after);
   const rows = Limit.documentsPerPage + 1;
   const namespaces = readsOf(who, desk, member, place);
+  // A desk lists the user's documents each time it syncs. The answer does not wait for this.
+  if (place.scope === 'user') void service.seen.note(desk, who.user);
   const entries = await within(listFirst(service.provider, namespaces, from, rows));
   const page = entries.slice(0, Limit.documentsPerPage);
   const next = entries.length > page.length ? { next: page.at(-1)?.key } : {};

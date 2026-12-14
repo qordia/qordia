@@ -16,6 +16,7 @@ import type { DeskRoles } from './desks';
 import { Streams } from './events';
 import { refuse } from './refusal';
 import { type Service, route } from './routes';
+import { Seen } from './seen';
 
 /** What a storage service is made of. */
 export interface StorageServerOptions {
@@ -63,7 +64,12 @@ export function createStorageServer(options: StorageServerOptions): Server {
     });
   const audit = options.audit ?? toStdout;
   const { provider, desks = new Map<string, DeskRoles>() } = options;
-  const service: Service = { provider, desks, streams: new Streams() };
+  const service: Service = {
+    provider,
+    desks,
+    streams: new Streams(),
+    seen: new Seen(provider, log),
+  };
   const answer = async (request: IncomingMessage, response: ServerResponse) => {
     const started = Date.now();
     const url = new URL(request.url ?? '/', 'http://storage');

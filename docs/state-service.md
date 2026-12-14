@@ -42,12 +42,7 @@ so nobody reads or changes the documents of another user.
 The service logs on standard error. On standard output, it writes its audit records (see
 `docs/telemetry.md`).
 
-## Restore a backup
+## In production
 
-After you restore a backup of the database, give the documents a new name, and restart the service:
-
-```sql
-DELETE FROM service;
-```
-
-The desks then send theirs again. Without it, they delete what they made after the backup.
+[Run a storage service in production](storage-operations.md) says how to delete what users leave, what
+to do after you restore a backup, and how to run more than one.

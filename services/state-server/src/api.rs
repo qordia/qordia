@@ -14,7 +14,7 @@ use axum::{Json, Router};
 use futures_util::stream::unfold;
 use qordia_adapter_http::Access;
 use qordia_auth::Claims;
-use qordia_core::{CoreError, Limit};
+use qordia_core::{Clock, CoreError, Limit};
 use qordia_types::state_v1::{Capabilities, DocumentEntry, DocumentPage, StateDocument};
 use qordia_workspace::{
     Etag, Expected, Key, Member, Place, PlatformId, StateStore, StoreError, UserKey, from_segment,
@@ -28,6 +28,7 @@ use crate::audit::{Asked, Change, Records};
 use crate::changes::Listeners;
 use crate::desks::Desks;
 use crate::refusal::Refusal;
+use crate::seen::Seen;
 
 /// How long one stream of changes lasts at most.
 const STREAM: Duration = Duration::from_hours(1);
@@ -39,6 +40,7 @@ struct Service {
     access: Arc<Access>,
     desks: Desks,
     listeners: Listeners,
+    seen: Arc<Seen>,
     records: Records,
     /// A permit for each write and delete under way.
     changing: Arc<Semaphore>,
@@ -54,8 +56,10 @@ pub(crate) fn router(
     access: Access,
     desks: Desks,
     records: Records,
+    clock: Arc<dyn Clock>,
 ) -> Router {
     let service = Service {
+        seen: Arc::new(Seen::new(id.clone(), clock)),
         id,
         store,
         access: Arc::new(access),
@@ -82,6 +86,12 @@ impl Service {
         let store = Arc::clone(&self.store);
         let done = tokio::task::spawn_blocking(move || work(&*store)).await;
         done.map_err(|error| StoreError::unavailable(&error))?
+    }
+
+    /// Keeps that the user of `place` was there. The request does not wait for this.
+    fn note(&self, place: Place) {
+        let (seen, store) = (Arc::clone(&self.seen), Arc::clone(&self.store));
+        let _on_its_own = tokio::task::spawn_blocking(move || seen.note(&*store, place));
     }
 
     /// The place that the path and the `role` of a request name, and who `user` is on its desk.
@@ -171,6 +181,7 @@ async fn list(
     Query(Which { after, role }): Query<Which>,
 ) -> Result<Json<DocumentPage>, Refusal> {
     let (place, member) = service.place(user, [&desk, &scope, &kind], role.as_deref())?;
+    service.note(place.clone());
     let places = member.reads(place)?;
     let after = after.map(|after| parsed("`after`", &after, Key::parse));
     let after = after.transpose()?;

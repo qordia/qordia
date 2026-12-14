@@ -41,6 +41,8 @@ ones:
   which the service reads from a folder of its own (`QORDIA_DESKS`). The documents for a role the user
   does not have get `403`, and lists leave them out. Only a user with a role in `auth.roles.admins`
   changes the team's documents. On a desk whose manifest the service does not have, nobody does.
+- **What is kept.** When each user last used each desk, to the day, beside their documents, so that
+  those of users who left [can be deleted](../storage-operations.md#users-who-leave).
 - **Limits.** The size, depth and number of documents are the generated limits that desks keep to
   as well. Each user has only so many streams of changes on each replica.
 

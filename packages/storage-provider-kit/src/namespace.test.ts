@@ -11,6 +11,7 @@ describe('namespace', () => {
     expect(namespace('trading', { user: alice }, 'workspace')).toBe(
       `trading/user.${alice}/workspace`,
     );
+    expect(namespace('trading', { user: alice }, 'seen')).toBe(`trading/user.${alice}/seen`);
     expect(namespace('trading', 'team', 'theme')).toBe('trading/team/theme');
     const traders = namespace('trading', { role: 'trader' }, 'theme');
     expect(traders).toBe('trading/team.trader/theme');

@@ -10,6 +10,7 @@ mod audit;
 mod changes;
 mod desks;
 mod refusal;
+mod seen;
 #[cfg(test)]
 mod tests;
 
@@ -41,8 +42,8 @@ fn serve() -> Result<(), Box<dyn Error>> {
     let desks = desks.transpose()?.unwrap_or_default();
     let records = Records::new(issuer.clone(), clock.clone(), to_stdout()?);
     let fetch = HttpFetch::new(&Network::new(&[], &[])?, FETCH_TIMEOUT)?;
-    let access = Access::new(issuer, setting("QORDIA_AUDIENCE")?, fetch, clock);
-    let service = api::router(store.id()?, store.clone(), access, desks, records);
+    let access = Access::new(issuer, setting("QORDIA_AUDIENCE")?, fetch, clock.clone());
+    let service = api::router(store.id()?, store.clone(), access, desks, records, clock);
     let listen = setting("QORDIA_LISTEN")?;
     tokio::runtime::Runtime::new()?.block_on(async {
         let listener = TcpListener::bind(&listen).await?;

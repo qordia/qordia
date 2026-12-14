@@ -138,6 +138,12 @@ helm upgrade storage packages/storage-server/chart --reuse-values \
 The pods run as a user other than root, on a file system they cannot write. When told to stop, a
 server lets the requests under way finish, for up to 10 seconds.
 
+### In production
+
+[Run a storage service in production](storage-operations.md) says how to delete what users leave
+(`qordia-storage-server prune` and `erase`), what to do after you restore a backup, and how to run more
+than one server.
+
 ## Write a provider
 
 A provider package's default export is a `CreateProvider` of `@qordia/storage-provider-kit`. The
