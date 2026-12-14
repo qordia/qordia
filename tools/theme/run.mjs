@@ -5,17 +5,17 @@
 // app with `theme.inject` `off` renders exactly as before, its page captured and compared pixel for
 // pixel, and that a theme that holds code is left out. Each run starts with the desk forgotten, so
 // no user's choice carries over. Windows only. See docs/theming.md.
-import { AssertionError, deepEqual, equal, ok } from 'node:assert/strict';
+import { deepEqual, equal, ok } from 'node:assert/strict';
 import { copyFileSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import {
   call,
+  closed,
   command,
   evaluate,
   openApp,
   page,
-  pages,
   poll,
   until,
 } from '../runtime/devtools.mjs';
@@ -40,21 +40,8 @@ const PLAIN = `({
   scheme: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light',
 })`;
 
-/**
- * What the splash shows, once its image has loaded: its title, and its image's name and file.
- * The page waits for it, as the splash closes once a window of the desk opens, within a second.
- */
-const SPLASH = `new Promise((shown) => {
-  const read = () => {
-    const image = document.querySelector('img');
-    if (image?.complete && image.naturalWidth > 0) {
-      shown([document.title, image.alt, new URL(image.src).pathname]);
-    } else {
-      setTimeout(read, 10);
-    }
-  };
-  read();
-})`;
+/** What the splash shows: its title, and its image's name and file. */
+const SPLASH = `(({ alt, src }) => [document.title, alt, new URL(src).pathname])(document.images[0])`;
 
 /** The brand theme's colours in each mode, as `#rrggbb`. */
 const BRAND = {
@@ -106,6 +93,7 @@ async function look(name, theme, expected, live = false) {
   return drive(join(DIR, 'qordia.json'), join(DIR, `${name}.log`), async (port, pid) => {
     const themed = await openApp(port, 'app-themed.localhost');
     const plain = await openApp(port, 'app-plain.localhost');
+    await closed(port, '/splash', 10_000);
     const modules = MODULES.map((id) => page(port, `module-qordia-${id}.localhost`, 60_000));
     const desk = { pid, targets: [themed, ...(await Promise.all(modules))] };
     const state = /** @type {{ mode: string }} */ (await call(themed, 'get_theme'));
@@ -209,36 +197,19 @@ function defaultColours(mode) {
 /** @typedef {{ $value: { hex: string } }} Hex */
 
 /**
- * Runs the brand desk until it reads its splash, and checks that the splash shows the theme's
- * image, named for it. The splash shows only until the first window of the desk opens, about half
- * a second here, so a run that misses it is tried again, twice at most.
+ * Checks that the brand desk's splash shows the theme's image, named for it. The runtime keeps the
+ * splash up for this, as a quick computer opens the desk before the splash has loaded.
  */
 async function splash() {
-  for (let tries = 1; ; tries += 1) {
-    try {
-      await readSplash();
-      return;
-    } catch (error) {
-      if (tries === 3 || error instanceof AssertionError) {
-        throw error;
-      }
-      console.warn(`The splash went before it was read, so the desk runs again: ${String(error)}`);
-    }
-  }
-}
-
-/** Runs the brand desk, and checks what its splash shows. */
-async function readSplash() {
   forget(ID);
   writeManifest({ source: './brand' });
-  await drive(join(DIR, 'qordia.json'), join(DIR, 'splash.log'), async (port) => {
-    // Listed with its address before its page replaces `about:blank`.
-    const loaded = (/** @type {Page} */ { url, title }) =>
-      url.endsWith('/splash') && title !== 'about:blank';
-    const shown = async () => (await pages(port)).find(loaded);
-    const target = await poll(shown, 10_000, 'no splash', 10);
-    deepEqual(await evaluate(target, SPLASH, 10_000), ['Acme Desk', 'Acme Desk', '/logo.png']);
-  });
+  const read = async (/** @type {number} */ port) => {
+    const target = await page(port, '/splash', 60_000);
+    await until(target, 'document.images[0]?.naturalWidth > 0', 10_000);
+    deepEqual(await evaluate(target, SPLASH), ['Acme Desk', 'Acme Desk', '/logo.png']);
+  };
+  const env = { QORDIA_TEST_SPLASH: 'keep' };
+  await drive(join(DIR, 'qordia.json'), join(DIR, 'splash.log'), read, env);
 }
 
 /**
