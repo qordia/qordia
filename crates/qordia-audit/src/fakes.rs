@@ -1,5 +1,7 @@
 //! A sink, records and events for tests in any crate.
 
+mod fleet;
+
 use core::time::Duration;
 use std::sync::{Arc, Mutex};
 
@@ -15,6 +17,8 @@ use crate::{
     AuditSink, Auditor, Caller, Context, Event, Failure, Origin, Place, Sealed, Span, Telemetry,
     record,
 };
+
+pub use fleet::{MemoryFleet, check_fleet, heartbeat};
 
 /// A sink that keeps what it is sent.
 #[derive(Debug, Default)]

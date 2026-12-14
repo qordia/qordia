@@ -5,42 +5,26 @@ use std::sync::mpsc::{Receiver, sync_channel};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use qordia_adapter_http::{FETCH_TIMEOUT, HttpFetch, HttpStateService, Network};
+use qordia_adapter_http::fakes::{ISSUER, MADE, signed};
+use qordia_adapter_http::{HttpStateService, Network};
 use qordia_auth::AccessToken;
 use qordia_core::fakes::FakeClock;
-use qordia_core::{Clock, Limit, Timestamp};
+use qordia_core::{Clock, Limit};
 use qordia_runtime::StateService;
 use qordia_types::PlatformError;
 use qordia_types::audit_event_v1::{AuditRecord, AuditServiceName, AuditType};
 use qordia_types::state_v1::{DocumentKind, DocumentScope, StateDocument};
 use qordia_workspace::fakes::{MemoryStore, check_store, document, place};
 use qordia_workspace::{Expected, Key, PlatformId, StateStore, StoreError, SyncedKind, to_segment};
-use serde::Deserialize;
-use serde_json::Value;
 use tokio::net::TcpListener;
 use tokio::runtime::Runtime;
 use url::Url;
 
-use crate::access::{Access, Keys};
 use crate::api::router;
 use crate::audit::Records;
 use crate::desks::Desks;
 
 mod roles;
-
-/// Keys of a provider and tokens it signed, in their three parts, made with Node.js. Nobody has the
-/// private key.
-#[derive(Deserialize)]
-struct Signed {
-    keys: Value,
-    tokens: BTreeMap<String, [String; 3]>,
-}
-
-/// Who signed the tokens.
-const ISSUER: &str = "https://login.acme.example";
-
-/// When the tokens were made. They last an hour.
-const MADE: Timestamp = Timestamp::from_millis(1_796_385_600_000);
 
 /// How long a change may take to reach a stream.
 const SOON: Duration = Duration::from_secs(10);
@@ -49,7 +33,7 @@ struct Service {
     tasks: Runtime,
     url: Url,
     clock: Arc<FakeClock>,
-    tokens: BTreeMap<String, [String; 3]>,
+    tokens: BTreeMap<String, String>,
     /// The audit records it wrote.
     records: Arc<Mutex<Vec<AuditRecord>>>,
 }
@@ -61,24 +45,11 @@ impl Service {
 
     /// The service with the roles of `desks`.
     fn with(desks: Desks) -> Self {
-        let signed = include_str!("../tests/fixtures/access-tokens.json");
-        let Signed { keys, tokens } = serde_json::from_str(signed).unwrap();
         let clock = Arc::new(FakeClock::new(MADE));
-        let access = Access {
-            issuer: ISSUER.to_owned(),
-            audience: "state".to_owned(),
-            fetch: HttpFetch::new(&Network::new(&[], &[]).unwrap(), FETCH_TIMEOUT).unwrap(),
-            clock: Arc::clone(&clock) as Arc<dyn Clock>,
-            keys: Mutex::new(Keys {
-                // No test asks the provider.
-                asked: Timestamp::from_millis(u64::MAX),
-                document: Some(keys.to_string().into_bytes().into()),
-            }),
-        };
+        let (access, tokens) = signed(Arc::clone(&clock) as Arc<dyn Clock>).unwrap();
         let records = Arc::new(Mutex::new(Vec::new()));
         let (out, mut written) = tokio::sync::mpsc::channel(Limit::QueueDepth.max());
-        let issuer = access.issuer.clone();
-        let audit = Records::new(issuer, Arc::clone(&clock) as Arc<dyn Clock>, out);
+        let audit = Records::new(ISSUER.to_owned(), Arc::clone(&clock) as Arc<dyn Clock>, out);
         let service = router(
             "one".to_owned(),
             Arc::new(MemoryStore::new()),
@@ -106,7 +77,13 @@ impl Service {
     }
 
     fn token(&self, name: &str) -> AccessToken {
-        AccessToken::new(self.tokens[name].join("."))
+        AccessToken::new(self.tokens[name].clone())
+    }
+
+    /// The header, the claims and the signature of a token.
+    fn parts(&self, name: &str) -> [&str; 3] {
+        let parts: Vec<_> = self.tokens[name].split('.').collect();
+        parts.try_into().unwrap()
     }
 
     /// What tells of changes to what `name` sees, once their stream of those is open.
@@ -207,8 +184,8 @@ fn users_have_their_own_documents() {
 #[test]
 fn only_a_good_token_gets_in() {
     let service = Service::start();
-    let [header, claims, signature] = &service.tokens["alice"];
-    let bobs = &service.tokens["bob"][1];
+    let [[header, claims, signature], [_, bobs, _]] =
+        ["alice", "bob"].map(|name| service.parts(name));
     let forged = AccessToken::new(format!("{header}.{bobs}.{signature}"));
     let unsigned = AccessToken::new(format!("{header}.{claims}."));
     let [other, another] = ["other audience", "other issuer"].map(|name| service.token(name));
@@ -355,7 +332,7 @@ fn writes_and_deletes_are_recorded_by_place_never_by_document_or_token() {
     assert!(unsigned.user.is_none() && unsigned.desk.is_none() && unsigned.storage.is_none());
     assert_eq!(unsigned.code.unwrap().to_string(), "unauthenticated");
     let all = serde_json::to_string(&records).unwrap();
-    let [_, _, signature] = &service.tokens["alice"];
+    let [_, _, signature] = service.parts("alice");
     for secret in ["DOCSECRET", "TOKENSECRET", signature] {
         assert!(!all.contains(secret), "{secret} is in a record");
     }

@@ -9,11 +9,12 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender, sync_channel};
 use std::thread;
 
 use opentelemetry_proto::tonic::collector::metrics::v1::ExportMetricsServiceRequest;
+use opentelemetry_proto::tonic::common::v1::{KeyValue, any_value};
 use opentelemetry_proto::tonic::metrics::v1::{
     self as proto, Gauge, NumberDataPoint, ResourceMetrics, ScopeMetrics, number_data_point,
 };
-use prost::Message as _;
-use qordia_audit::{Heartbeat, Measure, Metric, Rounds, Sample, Value};
+use prost::{DecodeError, Message as _};
+use qordia_audit::{Heartbeat, Installation, Measure, Metric, Rounds, Sample, Value};
 use qordia_auth::SecretStore;
 use qordia_core::Clock;
 use qordia_policy::TelemetryPolicy;
@@ -40,6 +41,8 @@ static METRICS: Posting<Round> = Posting {
 pub struct Readings {
     /// The desk's id, which every metric names.
     pub desk: String,
+    /// The id of the installation, if it has one.
+    pub installation: Option<String>,
     /// What its heartbeat says.
     pub heartbeat: Heartbeat,
     /// What it reads of itself, if policy wants metrics. It runs on the exporter's thread.
@@ -68,12 +71,14 @@ pub fn metrics_exporter(
     let queue = post::spawn(network, &policy.endpoint, &METRICS, secrets.cloned())?;
     let Readings {
         desk,
+        installation,
         heartbeat,
         sample,
         clock,
         every,
     } = readings;
-    let rounds = Rounds::new(&desk, heartbeat, policy.metrics().then_some(sample));
+    let sample = policy.metrics().then_some(sample);
+    let rounds = Rounds::new(&desk, installation.as_deref(), heartbeat, sample);
     let (stop, stopped) = sync_channel(0);
     let thread = thread::Builder::new().name("qordia metrics".to_owned());
     let spawned = thread.spawn(move || send_rounds(&stopped, &queue, rounds, &*clock, every));
@@ -129,6 +134,38 @@ fn otlp_metrics(rounds: &[Round]) -> Vec<u8> {
         }],
     };
     request.encode_to_vec()
+}
+
+/// The installations whose heartbeats are in `request`, the body of an OTLP request of metrics. It
+/// has nothing of the other metrics.
+///
+/// # Errors
+///
+/// When it is not one in protobuf.
+pub fn heartbeats(request: &[u8]) -> Result<Vec<Installation>, DecodeError> {
+    let request = ExportMetricsServiceRequest::decode(request)?;
+    let resources = request.resource_metrics.into_iter();
+    let scopes = resources.flat_map(|resource| resource.scope_metrics);
+    let metrics = scopes.flat_map(|scope| scope.metrics);
+    let beats = metrics.filter(|metric| metric.name == Measure::Heartbeat.name());
+    let points = beats.filter_map(|metric| match metric.data? {
+        proto::metric::Data::Gauge(gauge) => Some(gauge.data_points),
+        _ => None,
+    });
+    let told = points.flatten().filter_map(|point| {
+        let attributes = point.attributes;
+        Installation::told(|key| said(&attributes, key))
+    });
+    Ok(told.collect())
+}
+
+/// What `attributes` have under `key`, if that is text.
+fn said(attributes: &[KeyValue], key: &str) -> Option<String> {
+    let value = attributes.iter().find(|it| it.key == key)?.value.clone()?;
+    match value.value? {
+        any_value::Value::StringValue(text) => Some(text),
+        _ => None,
+    }
 }
 
 fn point(metric: &Metric) -> NumberDataPoint {

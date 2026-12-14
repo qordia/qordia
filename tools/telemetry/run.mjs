@@ -86,15 +86,21 @@ async function modes() {
   const collector = await collecting();
   const sent = (/** @type {string} */ path) => () =>
     Promise.resolve(collector.paths().includes(path) || undefined);
+  // In protobuf, the attribute's name, a few bytes of lengths, and its value.
+  const installation = () =>
+    /qordia\.installation[^]{1,8}?([0-9a-f]{32})/.exec(collector.bodies().toString('latin1'))?.[1];
   try {
     await withMode(collector, 'full', () => poll(sent('/v1/traces'), 10_000, 'no span'));
     ok(collector.paths().includes('/v1/metrics'), 'full sends the heartbeat');
+    const before = installation();
+    ok(before, 'the heartbeat names the installation');
     // Each waits longer than a span takes to arrive with telemetry full.
     await withMode(collector, 'heartbeat', async () => {
       await poll(sent('/v1/metrics'), 10_000, 'no heartbeat');
       await sleep(3000);
     });
     deepEqual(new Set(collector.paths()), new Set(['/v1/metrics']), 'a heartbeat alone');
+    equal(installation(), before, 'an installation keeps its id');
     await withMode(collector, 'off', () => sleep(3000));
     deepEqual([collector.connections(), collector.paths()], [0, []], 'nothing is sent');
   } finally {

@@ -44,16 +44,16 @@ Rust (`crates/`):
   - `qordia-policy`: machine policy (`schemas/policy.v1.json`): the levels and their precedence, the decisions they make (which desks open, signed desks, which modules run, what a desk keeps on disk, which CAs and client certificates the runtime trusts and presents, how long a desk works offline, what users may take out of windows, which settings are locked), with a `PolicySource` port
   - `qordia-theme`: themes (`qordia-theme.json`, `schemas/theme.v1.json`) in the W3C design tokens format 2025.10: reading a package, resolving it by mode over the default theme, the manifest's overrides and the team's tokens, the token contract (`schemas/theme-tokens.v1.json`), checks with a fix for every problem, WCAG 2.2 contrast, and the system's look, with `ThemeSource` and `SystemAppearance` ports
   - `qordia-strings`: strings for people by locale: the catalogs of modules, themes and string packages (`schemas/strings.v1.json`, `schemas/catalog.v1.json`), locale chains and fallback, read through `ThemeSource`
-  - `qordia-audit`: audit records (`schemas/audit-event.v1.json`): the events and what a record says of each, the hash chain that seals them, holding back repeats, and what records, telemetry and diagnostics may show, with `AuditSink` and `Telemetry` ports
+  - `qordia-audit`: audit records (`schemas/audit-event.v1.json`): the events and what a record says of each, the hash chain that seals them, holding back repeats, and what records, telemetry and diagnostics may show, with `AuditSink` and `Telemetry` ports; and the installations that heartbeats tell of (`schemas/fleet.v1.json`), with a `Fleet` port
 - `qordia-runtime`: the application layer. It holds use cases (launch app, save workspace, sign in) and the internal event bus. It depends only on domain crates and their ports.
 - Adapters. Each implements ports and holds no business rules:
   - `qordia-adapter-tauri`: `WindowHost` and `Transport` over Tauri IPC, and `SystemAppearance` from WinRT; it draws the desk's frame, title bars and tray, and serves the theme's assets and the runtime's own pages (splash, About)
   - `qordia-adapter-sqlite`: `StateStore`, in a file that SQLCipher encrypts
-  - `qordia-adapter-http`: remote `StateStore` and `IdpClient`, and `Network`, which makes every HTTP client of the runtime so each follows the computer's certificates and proxies (ADR 0012); `AuditSink` to syslog, OTLP, Splunk and HTTP, `Telemetry` and metrics over OTLP, and the crash upload
-  - `qordia-adapter-postgres`: `StateStore` for the state service
+  - `qordia-adapter-http`: remote `StateStore` and `IdpClient`, and `Network`, which makes every HTTP client of the runtime so each follows the computer's certificates and proxies (ADR 0012); `AuditSink` to syslog, OTLP, Splunk and HTTP, `Telemetry` and metrics over OTLP, and the crash upload; and what Qordia's own services share: how they run, who sends a request, by their access token, and how it is refused
+  - `qordia-adapter-postgres`: `StateStore` for the state service, and `Fleet` for the admin service
   - `qordia-adapter-keyring`: `SecretStore`
   - `qordia-adapter-policy`: `PolicySource` from the Windows registry, macOS managed preferences and `/etc/qordia/policy.json`
-  - `qordia-adapter-audit`: `AuditSink` to the rotating audit files, the runtime's log files, who and where a desk's records come from, what its processes use, its crash dumps, and the diagnostics zip
+  - `qordia-adapter-audit`: `AuditSink` to the rotating audit files, the runtime's log files, who and where a desk's records come from, what its processes use, its crash dumps, the id of the installation, and the diagnostics zip
   - `qordia-adapter-bridge`: `Transport` over a local authenticated WebSocket (FDC3 Desktop Agent Communication Protocol), used by `@qordia/node` and out-of-process extensions
   - `qordia-adapter-wasm`: the runtime compiled to WebAssembly for `@qordia/testing`, with in-memory adapters
   - `qordia-adapter-theme-wasm`: `qordia-theme` and `qordia-strings` compiled to WebAssembly for `@qordia/theme/engine`, so the CLI checks and resolves a theme as the runtime does
@@ -66,6 +66,7 @@ Apps and services:
 - `apps/shell`: the Tauri 2 app, shipped as the signed prebuilt **Qordia runtime**. It is a composition root only: it builds adapters, injects them into the runtime and registers commands. It holds no logic and no customer-specific configuration. It reads the manifest at start-up (`--manifest <path|url>` or `qordia://launch?manifest=<url>`).
 - `apps/launcher`: a tiny launcher that installs and selects side-by-side runtime versions, so each desk can pin `runtime.version` in its manifest.
 - `services/state-server`: the reference central state service (axum plus Postgres). It reuses `qordia-types`, `qordia-workspace` and `qordia-audit`, and leaves conflicts to the desk (ADR 0007). It is one implementation of the Storage Protocol v1 (ADR 0008).
+- `services/admin-server`: the admin service (axum, and Postgres for the fleet): the desks IT signed and the files they name, their apps as FDC3 app directories filtered by role, and how many installations run which version (ADR 0015). It holds no signing key.
 
 TypeScript (`packages/`):
 - `protocol`: types generated from `schemas/`, plus the single IPC client (request/response, events, errors). Every other package uses it, and none talks to Tauri directly.

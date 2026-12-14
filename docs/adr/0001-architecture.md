@@ -26,7 +26,7 @@ Dependencies point strictly inward. `cargo xtask check deps` enforces this table
 | L2 domain | `qordia-fdc3`, `-windows`, `-permissions`, `-auth`, `-workspace`, `-modules` | L0, L1, other domain crates (Cargo rejects cycles) |
 | L3 runtime | `qordia-runtime` | L0 to L2 |
 | L4 adapters | `qordia-adapter-*`, `qordia-plugin-*` | L0 to L3 and sys, never each other |
-| L5 roots | `qordia-shell` (`apps/shell`), `qordia-state-server` (`services/state-server`) | L0 to L4, never each other |
+| L5 roots | `qordia-shell` (`apps/shell`), `qordia-state-server` (`services/state-server`), `qordia-admin-server` (`services/admin-server`, ADR 0015) | L0 to L4, never each other |
 | sys | `qordia-sys-*` (ADR 0010) | external crates only; only adapters depend on it |
 | tooling | `xtask` | no workspace crate; nothing depends on it |
 
@@ -38,7 +38,7 @@ Dependencies point strictly inward. `cargo xtask check deps` enforces this table
     `async-std`, `smol`, `mio`) or concrete I/O (`reqwest`, `hyper`, `axum`, `rusqlite`, `sqlx`,
     `keyring`, `openidconnect`).
   - L3 may use `tokio` but nothing else on that list.
-  - `qordia-state-server` may not reach Tauri.
+  - The services may not reach Tauri.
 - The `src/` of pure crates (L0 to L2) also may not name `std::fs`, `std::net`, `std::process`,
   `std::thread`, `std::env`, `std::time::SystemTime` or `std::time::Instant`. xtask parses each
   file with `syn`, so grouped imports (`use std::{fs, env}`), aliases and globs count.

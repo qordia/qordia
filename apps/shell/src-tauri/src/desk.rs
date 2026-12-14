@@ -7,12 +7,12 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, sync_channel};
 use std::thread;
 
-use qordia_adapter_http::{HttpIdp, HttpStateService, Network, SystemBrowser};
+use qordia_adapter_http::{HttpIdp, HttpStateService, Network, SystemBrowser, SystemClock};
 use qordia_adapter_keyring::OsKeyring;
 use qordia_adapter_sqlite::SqliteStore;
 use qordia_adapter_tauri::{
-    OsNotifier, OsPresence, OsRandom, SystemClock, SystemLookReader, TauriWindowHost, grant,
-    hotkeys, manage_pages, system_locale, tray, webview_crash_reports,
+    OsNotifier, OsPresence, OsRandom, SystemLookReader, TauriWindowHost, grant, hotkeys,
+    manage_pages, system_locale, tray, webview_crash_reports,
 };
 use qordia_audit::Auditor;
 use qordia_auth::Report;
@@ -69,10 +69,11 @@ pub(crate) fn setup(app: &mut App, desk: Desk) -> Result<(), Box<dyn Error>> {
     });
     grant(app, &runtime.access(), &runtime.module_access())?;
     app.manage(Arc::clone(&runtime));
-    let (origin, keyring) = (desk.audit.origin(), &desk.secrets);
+    let (keyring, random) = (&desk.secrets, OsRandom::default());
     let telemetry = desk.policies.telemetry();
-    let metrics =
-        telemetry.and_then(|it| audit::metrics(&runtime, &it, origin, &desk.network, keyring));
+    let metrics = telemetry.and_then(|it| {
+        audit::metrics(&runtime, &it, (&desk.kept, &random), &desk.network, keyring)
+    });
     app.manage(metrics);
     let reports = webview_crash_reports(app.handle());
     if let Some(crashes) = desk.kept.crashes() {

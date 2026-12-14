@@ -2,7 +2,7 @@
 //! for. An [`Auditor`] makes the record of each [`Event`], seals it into its run's hash chain, and
 //! gives the line to every [`AuditSink`]. Spans of what apps ask of the desk go to a
 //! [`Telemetry`]; [`Metric`]s are what the desk reads of itself, and a [`Minidump`] what is left
-//! of a crash.
+//! of a crash. A [`Fleet`] keeps what the heartbeats of a company's desks tell.
 //!
 //! Domain crate: pure Rust with no I/O. Sinks are adapters.
 #![forbid(unsafe_code)]
@@ -12,6 +12,7 @@ mod auditor;
 mod chain;
 mod crash;
 mod event;
+mod fleet;
 mod metrics;
 mod record;
 mod repeats;
@@ -26,6 +27,7 @@ pub use auditor::{AuditSink, Auditor};
 pub use chain::{FIRST, Sealed};
 pub use crash::{Crashed, Minidump};
 pub use event::{Caller, Event, Failure, Place};
+pub use fleet::{Fleet, FleetError, Installation, is_installation};
 pub use metrics::{Heartbeat, Measure, Metric, ROUND, Rounds, Sample, Value};
 pub use record::{Context, Identity, Origin, bare, record};
 pub use shown::{shown, shown_manifest};

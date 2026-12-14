@@ -25,11 +25,11 @@ serde_json = { workspace = true }
 thiserror = { workspace = true }
 tokio = { workspace = true, features = ["net", "rt-multi-thread", "sync", "time"] }
 tracing = { workspace = true }
-tracing-subscriber = { workspace = true }
 url = { workspace = true }
 whoami = { workspace = true }
 
 [dev-dependencies]
+qordia-adapter-http = { workspace = true, features = ["fakes"] }
 qordia-core = { workspace = true, features = ["fakes"] }
 qordia-workspace = { workspace = true, features = ["fakes"] }
 reqwest = { workspace = true }

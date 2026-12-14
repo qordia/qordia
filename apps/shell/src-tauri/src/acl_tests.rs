@@ -5,9 +5,8 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use qordia_adapter_tauri::{
-    SIGN_IN, SystemClock, grant, manage_pages, plugin, serve_modules, window_label,
-};
+use qordia_adapter_http::SystemClock;
+use qordia_adapter_tauri::{SIGN_IN, grant, manage_pages, plugin, serve_modules, window_label};
 use qordia_audit::{Auditor, fakes::origin};
 use qordia_auth::fakes::{FakeBrowser, FakeEntropy, FakeIdp, FakePresence, MemorySecrets};
 use qordia_core::fakes::SequentialIdGen;

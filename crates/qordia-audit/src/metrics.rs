@@ -104,8 +104,8 @@ impl Metric {
     }
 }
 
-/// What the heartbeat says beside its desk: the versions of the runtime and its webview, and the
-/// operating system. Never the computer's name, which often names its user.
+/// What the heartbeat says beside its desk and installation: the versions of the runtime and its
+/// webview, and the operating system. Never the computer's name, which often names its user.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Heartbeat {
     /// The runtime's version.
@@ -123,18 +123,25 @@ pub type Sample = Box<dyn FnMut(Timestamp) -> Vec<Metric> + Send>;
 /// readings in every round, if it has any to send. Each metric names the desk.
 pub struct Rounds {
     desk: Attribute,
+    installation: Option<Attribute>,
     heartbeat: Heartbeat,
     sample: Option<Sample>,
     next: u64,
 }
 
 impl Rounds {
-    /// The rounds of the desk `desk`, which beats with `heartbeat` and reads itself with
-    /// `sample`, if it sends metrics.
+    /// The rounds of the desk `desk` on `installation`, which beats with `heartbeat` and reads
+    /// itself with `sample`, if it sends metrics.
     #[must_use]
-    pub fn new(desk: &str, heartbeat: Heartbeat, sample: Option<Sample>) -> Self {
+    pub fn new(
+        desk: &str,
+        installation: Option<&str>,
+        heartbeat: Heartbeat,
+        sample: Option<Sample>,
+    ) -> Self {
         Self {
             desk: Attribute::desk(desk),
+            installation: installation.map(Attribute::installation),
             heartbeat,
             sample,
             next: 0,
@@ -159,6 +166,7 @@ impl Rounds {
             beat.attributes
                 .extend(webview.as_deref().map(Attribute::webview));
             beat.attributes.extend(os.as_deref().map(Attribute::os));
+            beat.attributes.extend(self.installation.clone());
             metrics.push(beat);
         }
         if let Some(sample) = &mut self.sample {
@@ -175,26 +183,20 @@ impl Rounds {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn heartbeat() -> Heartbeat {
-        Heartbeat {
-            version: "0.4.0".to_owned(),
-            webview: Some("143.0.3650.75".to_owned()),
-            os: None,
-        }
-    }
+    use crate::fakes::heartbeat;
 
     #[test]
     fn the_heartbeat_comes_first_and_every_fifteenth_round_with_the_desk_and_its_versions() {
-        let mut rounds = Rounds::new("acme-trading", heartbeat(), None);
+        let mut rounds = Rounds::new("acme-trading", None, heartbeat("0.4.0"), None);
         let at = Timestamp::from_millis(1_000);
         let beats: Vec<usize> = (0..31).map(|_| rounds.next(at).len()).collect();
         let beating: Vec<usize> = (0..31).filter(|round| beats[*round] == 1).collect();
         assert_eq!(beating, [0, 15, 30]);
-        let beat = Rounds::new("acme-trading", heartbeat(), None).next(at);
+        let beat = Rounds::new("acme-trading", Some("1a"), heartbeat("0.4.0"), None).next(at);
         let said = [
             Attribute::version("0.4.0"),
             Attribute::webview("143.0.3650.75"),
+            Attribute::installation("1a"),
             Attribute::desk("acme-trading"),
         ];
         assert_eq!(beat[0].attributes, said);
@@ -210,7 +212,7 @@ mod tests {
             let of = Attribute::queue("saves");
             vec![Metric::count(Measure::Queued, 2, at, of)]
         });
-        let mut rounds = Rounds::new("acme-trading", heartbeat(), Some(sample));
+        let mut rounds = Rounds::new("acme-trading", None, heartbeat("0.4.0"), Some(sample));
         let at = Timestamp::from_millis(1_000);
         assert_eq!(rounds.next(at).len(), 2, "the heartbeat and a reading");
         let second = rounds.next(at);

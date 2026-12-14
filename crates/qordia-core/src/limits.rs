@@ -198,6 +198,9 @@ pub enum Limit {
     AuditDestinations,
     /// Most audit records, or spans, sent to a place in one request or write.
     SendBatch,
+    /// Largest OTLP request of metrics the admin service takes, in bytes (16 MiB): a collector's
+    /// batch of those of many desks.
+    MetricsBytes,
     /// Most times a batch of audit records, or spans, is sent again. Past them, it is dropped.
     SendRetries,
     /// Most crash dumps the runtime keeps. Past them, the oldest go.
@@ -244,7 +247,7 @@ pub enum Limit {
 
 impl Limit {
     /// Every limit, so tests can hit each one.
-    pub const ALL: [Self; 107] = [
+    pub const ALL: [Self; 108] = [
         Self::ContextPayloadBytes,
         Self::ListenersPerChannel,
         Self::WindowsPerApp,
@@ -332,6 +335,7 @@ impl Limit {
         Self::DiagnosticsBytes,
         Self::AuditDestinations,
         Self::SendBatch,
+        Self::MetricsBytes,
         Self::SendRetries,
         Self::CrashDumps,
         Self::CrashFolderBytes,
@@ -384,17 +388,5 @@ impl Limit {
             });
         }
         Ok(())
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn each_limit_is_in_one_table() {
-        for limit in Limit::ALL {
-            assert!((limit.size() == 0) != (limit.count() == 0), "{limit}");
-        }
     }
 }

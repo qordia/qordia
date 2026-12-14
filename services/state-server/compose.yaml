@@ -5,7 +5,8 @@ services:
   state:
     build:
       context: ../..
-      dockerfile: services/state-server/Dockerfile
+      dockerfile: services/Dockerfile
+      args: { SERVICE: qordia-state-server }
     init: true
     restart: unless-stopped
     ports: ['127.0.0.1:8787:8787']

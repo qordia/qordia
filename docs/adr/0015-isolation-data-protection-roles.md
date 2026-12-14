@@ -155,8 +155,10 @@ holds the key that signs. From the manifest it answers the FDC3 app directory, w
 token's roles allow. Desks do not read that directory: their apps come from the signed manifest.
 
 It takes the runtime's heartbeat as any OTLP collector does, with a token of its own for that
-(`QORDIA_INGEST_TOKEN`), keeps the last of each installation in Postgres, and counts them for admins.
-The heartbeat gains a random id of the installation, and still names no user and no computer.
+(`QORDIA_INGEST_TOKEN`), keeps the last of each installation in Postgres for 30 days, and counts them
+for admins. The heartbeat gains a random id of the installation, and still names no user and no
+computer. What this service shares with the state service, such as checking an access token, is in
+`qordia-adapter-http`, which desks use too.
 
 The plan has this service hold team layouts, settings and theme too. Layouts are the storage
 service's, which syncs them already, over any provider; a second owner would need a second sync. The

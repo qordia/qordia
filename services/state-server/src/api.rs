@@ -12,6 +12,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
 use futures_util::stream::unfold;
+use qordia_adapter_http::Access;
 use qordia_auth::Claims;
 use qordia_core::{CoreError, Limit};
 use qordia_types::state_v1::{Capabilities, DocumentEntry, DocumentPage, StateDocument};
@@ -23,7 +24,6 @@ use serde::Deserialize;
 use tokio::sync::Semaphore;
 use tokio::time::{Instant, timeout_at};
 
-use crate::access::Access;
 use crate::audit::{Asked, Change, Records};
 use crate::changes::Listeners;
 use crate::desks::Desks;
@@ -126,12 +126,9 @@ impl FromRequestParts<Arc<Service>> for User {
         parts: &mut Parts,
         service: &Arc<Service>,
     ) -> Result<Self, Refusal> {
-        let token = parts.headers.get(header::AUTHORIZATION);
-        let token = token.and_then(|token| token.to_str().ok()?.strip_prefix("Bearer "));
-        let access = &service.access;
-        let (bearer, claims) = access.check(token.ok_or(Refusal::NoToken)?).await?;
+        let (bearer, claims) = service.access.user(&parts.headers).await?;
         Ok(Self {
-            key: UserKey::of(&access.issuer, &bearer.user),
+            key: UserKey::of(service.access.issuer(), &bearer.user),
             id: bearer.user,
             lasts: bearer.lasts,
             claims,

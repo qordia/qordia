@@ -48,7 +48,7 @@ Thresholds (`clippy.toml`): `too-many-lines-threshold = 60`, `cognitive-complexi
 
 Use these patterns, and only these, unless an ADR says otherwise:
 - **Hexagonal architecture (ports and adapters).** Domain crates define traits for what they need (ports). Adapters implement them. Swapping SQLite for Postgres, or Tauri IPC for WebSocket, touches only an adapter.
-- **Dependency inversion and a single composition root.** Only `apps/shell` (and `services/state-server`) build concrete adapters and wire them together.
+- **Dependency inversion and a single composition root.** Only `apps/shell` (and the services in `services/`) build concrete adapters and wire them together.
 - **Functional core, imperative shell.** Domain logic is pure functions over data: inputs in, decisions and events out. Side effects happen in the runtime and adapters. This makes domain code deterministic and easy to test.
 - **Commands and events.** Use cases are explicit command handlers (`LaunchApp`, `SaveWorkspace`, `RaiseIntent`). State changes are published as typed events on one internal bus.
 - **Typed newtypes and state machines.** Use `AppId`, `InstanceId`, `ChannelId` and `Scope`, not bare strings. Lifecycles (window, session, sync) are explicit enums with transition functions, and illegal transitions are unrepresentable.

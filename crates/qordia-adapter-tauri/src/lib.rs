@@ -49,7 +49,7 @@ pub use notifier::OsNotifier;
 pub use pages::{Pages, manage_pages};
 pub use plugin::plugin;
 pub use sign_in::SIGN_IN;
-pub use system::{OsPresence, OsRandom, SystemClock};
+pub use system::{OsPresence, OsRandom};
 pub use theme::serve_theme;
 
 /// What the labels, schemes and capabilities of windows of `kind` start with. An app and a module

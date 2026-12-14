@@ -21,6 +21,9 @@ use qordia_policy::{TelemetryMode, TelemetryPolicy};
 
 use crate::support::{Got, http_server};
 
+/// The id of the installation that sends.
+const INSTALLATION: &str = "00000000000000000000000000000001";
+
 /// A point as a collector reads it: the metric's name, its value, and its attributes.
 type Point = (String, f64, Vec<(String, String)>);
 
@@ -32,6 +35,7 @@ async fn exported(mode: TelemetryMode, sample: Sample, enough: usize) -> Vec<Poi
     let network = Network::new(&[], &[]).unwrap();
     let readings = Readings {
         desk: "acme-trading".to_owned(),
+        installation: Some(INSTALLATION.to_owned()),
         heartbeat: Heartbeat {
             version: "0.4.0".to_owned(),
             webview: Some("143.0.3650.75".to_owned()),
@@ -121,6 +125,7 @@ async fn a_heartbeat_alone_says_the_versions_and_reads_nothing_of_the_desk() {
         ("qordia.version", "0.4.0"),
         ("qordia.webview.version", "143.0.3650.75"),
         ("os.description", "Windows 11 Pro 26300"),
+        ("qordia.installation", INSTALLATION),
         ("qordia.desk", "acme-trading"),
     ];
     for (name, value, attributes) in &points {

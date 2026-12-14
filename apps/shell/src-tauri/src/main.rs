@@ -19,12 +19,12 @@ use std::process::ExitCode;
 use std::sync::Arc;
 
 use qordia_adapter_audit::{run_crash_watcher, watch_for_crashes};
-use qordia_adapter_http::{FETCH_TIMEOUT, HttpFetch, Network};
+use qordia_adapter_http::{FETCH_TIMEOUT, HttpFetch, Network, SystemClock};
 use qordia_adapter_keyring::OsKeyring;
 use qordia_adapter_policy::{Place, StoredPolicy};
 use qordia_adapter_tauri::{
-    SystemClock, confirm_link, keep_running_in_tray, plugin, report_failure, serve_bundles,
-    serve_modules, serve_theme, with_desk,
+    confirm_link, keep_running_in_tray, plugin, report_failure, serve_bundles, serve_modules,
+    serve_theme, with_desk,
 };
 use qordia_audit::Auditor;
 use qordia_auth::desk_of;

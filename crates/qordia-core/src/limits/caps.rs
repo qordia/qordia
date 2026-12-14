@@ -19,7 +19,7 @@ impl Limit {
                 64 * 1024 * 1024
             }
             Self::BundleFileBytes | Self::ModuleBytes => 32 * 1024 * 1024,
-            Self::DiagnosticsBytes => 16 * 1024 * 1024,
+            Self::DiagnosticsBytes | Self::MetricsBytes => 16 * 1024 * 1024,
             Self::AuditFileBytes | Self::LogFileBytes => 8 * 1024 * 1024,
             Self::DocumentBytes | Self::ThemeBytes | Self::StringBytes | Self::CopyBytes => {
                 4 * 1024 * 1024
@@ -100,6 +100,18 @@ impl Limit {
             | Self::SendRetries => 5,
             Self::NotificationButtons => 4,
             _ => 0,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_limit_is_in_one_table() {
+        for limit in Limit::ALL {
+            assert!((limit.size() == 0) != (limit.count() == 0), "{limit}");
         }
     }
 }

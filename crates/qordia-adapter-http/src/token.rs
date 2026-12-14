@@ -13,7 +13,7 @@ const ALLOWED: [Algorithm; 3] = [Algorithm::RS256, Algorithm::PS256, Algorithm::
 /// # Errors
 ///
 /// [`TokenError`] for any other token.
-pub fn verify(token: &str, keys: &[u8]) -> Result<Claims, TokenError> {
+pub(crate) fn verify(token: &str, keys: &[u8]) -> Result<Claims, TokenError> {
     let invalid = |why: String| TokenError(format!("the token cannot be trusted: {why}"));
     let header = decode_header(token).map_err(|error| invalid(error.to_string()))?;
     if !ALLOWED.contains(&header.alg) {

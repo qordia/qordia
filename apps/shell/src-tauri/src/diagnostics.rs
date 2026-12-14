@@ -6,8 +6,8 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use qordia_adapter_audit::{Diagnostics, write_diagnostics};
-use qordia_adapter_http::{FETCH_TIMEOUT, HttpFetch};
-use qordia_adapter_tauri::{SystemClock, tell};
+use qordia_adapter_http::{FETCH_TIMEOUT, HttpFetch, SystemClock};
+use qordia_adapter_tauri::tell;
 use qordia_core::Clock;
 use qordia_policy::PolicySource;
 use qordia_runtime::{OwnText, Runtime, diagnostics_file, manifest_bytes, read_policy};

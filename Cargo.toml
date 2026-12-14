@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/*", "apps/shell/src-tauri", "services/state-server"]
+members = ["crates/*", "apps/shell/src-tauri", "services/admin-server", "services/state-server"]
 
 [workspace.package]
 version = "0.0.0"
@@ -110,6 +110,8 @@ tokio = "1"
 # Syslog over TLS, with the TLS of `Network` (ADR 0012).
 tokio-rustls = { version = "0.26", default-features = false }
 toml = "1"
+# Serves the files of the admin service's desks.
+tower-http = { version = "0.6", default-features = false }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "env-filter"] }
 typify = { version = "0.10", default-features = false }

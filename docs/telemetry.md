@@ -151,11 +151,13 @@ origin, as for [audit records](#sending-records-to-a-siem).
 
 From `heartbeat` up, the runtime posts gauges to `/v1/metrics` under `TelemetryEndpoint`, as OTLP
 protobuf, from the service `qordia-runtime`. Each names its desk (`qordia.desk`), and none names
-the computer, whose name often names its user.
+the computer, whose name often names its user. The heartbeat also has a random id of the
+installation, made the first time it is sent, so that the [admin service](admin-service.md) can count
+what your desks run.
 
 | Metric | Unit | What it reads | Attributes |
 |---|---|---|---|
-| `qordia.heartbeat` | `1` | 1, as the desk starts and every 15 minutes | `qordia.version`, `qordia.webview.version`, `os.description` |
+| `qordia.heartbeat` | `1` | 1, as the desk starts and every 15 minutes | `qordia.version`, `qordia.webview.version`, `os.description`, `qordia.installation` |
 | `qordia.windows` | `{window}` | The windows of an app, opening or open | `qordia.app` |
 | `qordia.queue.depth` | `{item}` | What waits in a queue | `qordia.queue` |
 | `qordia.queue.limit` | `{item}` | The most that queue holds | `qordia.queue` |

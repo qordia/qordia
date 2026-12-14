@@ -258,9 +258,11 @@ jobs:
           --set desks.configMap=desks --set desks.names={trading}
 
       # Slow, as it compiles everything again.
-      - name: Build the state service's image
+      - name: Build the images of the Rust services
         if: github.event_name != 'pull_request'
-        run: docker build -f services/state-server/Dockerfile .
+        run: >-
+          for service in qordia-state-server qordia-admin-server; do
+          docker build -f services/Dockerfile --build-arg SERVICE=$service . || exit 1; done
 
   # A smoke run of each fuzz target (docs/adr/0002). Linux, because libFuzzer on Windows needs
   # the MSVC ASan runtime on PATH; the parsers are pure, so the OS does not matter.
