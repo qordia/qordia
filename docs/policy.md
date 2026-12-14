@@ -162,8 +162,8 @@ A module that downloads, a pinned `.tgz` or a module served from a folder URL, i
 `AllowedModuleRegistries` where it comes from, before it is fetched, and again where it lands after
 a redirect. A module on this computer is not from a registry: a package in `node_modules`, a folder
 of the desk, or a pinned `.tgz` there. Every module's id is then checked against `AllowedModules`.
-When `RequireModuleIntegrity` refuses a package installed beside the desk, the runtime's own copy
-of it runs, if it has one.
+When a desk started with `--dev` has a package installed beside it that `RequireModuleIntegrity`
+refuses, the runtime's own copy of it runs, if it has one.
 
 `RequireModuleIntegrity` runs only the runtime's own modules and those the desk's manifest pins to
 a `.tgz` by its `integrity`. The hash is checked every time the desk starts, so a changed file never

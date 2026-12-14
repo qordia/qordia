@@ -56,6 +56,9 @@ pub struct ModuleFolders<'a> {
     pub own: Option<&'a Path>,
     /// The desk's own folder for pinned modules, which [`crate::forget_unpinned`] tidies.
     pub pinned: Option<&'a Path>,
+    /// Whether the desk is in development: a package installed beside it comes before the runtime's
+    /// own, and it gets the inspector.
+    pub dev: bool,
 }
 
 /// What a desk answers to as it loads: machine policy, which may refuse what it lists, and the
@@ -201,12 +204,11 @@ pub async fn load_modules(
     version: &Version,
     fetch: &impl Fetch,
     folders: ModuleFolders<'_>,
-    dev: bool,
     oversight: Oversight<'_>,
     secrets: &dyn SecretStore,
 ) -> (Registry, Vec<String>) {
     let (policies, audit) = (oversight.policies, oversight.audit);
-    let inspector = if dev {
+    let inspector = if folders.dev {
         inspector(manifest, folders.own)
     } else {
         None
@@ -323,8 +325,8 @@ async fn load_module(
             from_folders(folders, &entry.source, fetch, own, policies).await?
         }
         ModuleSource::Package(name) => {
-            let folders = package_folders(manifest.location(), name, own)?;
-            from_folders(folders, &entry.source, fetch, own, policies).await?
+            let found = package_folders(manifest.location(), name, folders)?;
+            from_folders(found, &entry.source, fetch, own, policies).await?
         }
     };
     let module = parsed(&loaded, qordia_modules::parse)?;

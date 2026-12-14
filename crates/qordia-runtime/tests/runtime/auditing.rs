@@ -98,12 +98,11 @@ fn each_module_is_recorded_loaded_or_left_out() {
     let folders = ModuleFolders {
         own: None,
         pinned: None,
+        dev: false,
     };
     let secrets = MemorySecrets::default();
     let (fetch, version) = (no_fetch(), VERSION);
-    let loading = load_modules(
-        &manifest, &version, &fetch, folders, false, oversight, &secrets,
-    );
+    let loading = load_modules(&manifest, &version, &fetch, folders, oversight, &secrets);
     now(loading);
     let made = [
         AuditType::ModuleRejected,

@@ -129,6 +129,7 @@ fn open(
     let folders = ModuleFolders {
         own: own.as_deref(),
         pinned: pinned.as_deref(),
+        dev,
     };
     let secrets = secrets?;
     // At once, so a slow server holds the desk up for two fetch timeouts at most: the modules'
@@ -138,9 +139,7 @@ fn open(
     let (icon, (mut modules, mut left_out), theme, strings, team) =
         tauri::async_runtime::block_on(futures_util::future::join5(
             desk_icon(&manifest, &fetch),
-            load_modules(
-                &manifest, &version, &fetch, folders, dev, oversight, keyring,
-            ),
+            load_modules(&manifest, &version, &fetch, folders, oversight, keyring),
             load_theme(&manifest, &version, &fetch, folders, oversight, keyring),
             load_strings(&manifest, &version, &fetch, folders, oversight, keyring),
             load_team(&manifest, &fetch, oversight),

@@ -157,7 +157,14 @@ async fn data_folder(
             let unpacked = unpack_pinned(pinned, folders.pinned, fetch, policies, secrets).await?;
             return local(&unpacked, package);
         }
-        ModuleSource::Package(name) => package_folders(manifest.location(), name, None)?.0,
+        ModuleSource::Package(name) => {
+            // The runtime has no theme and no strings of its own in a package.
+            let folders = ModuleFolders {
+                own: None,
+                ..folders
+            };
+            package_folders(manifest.location(), name, folders)?.0
+        }
         ModuleSource::Folder(url) | ModuleSource::Remote(url) => url.clone(),
     };
     policies

@@ -12,7 +12,7 @@ fn with_require_module_integrity_only_the_runtimes_own_modules_run() {
     let root = tempfile::tempdir().unwrap();
     let write = |at: &str, id: &str| write_module(root.path(), at, id, "*");
     write("desk/modules/audit", "acme.audit");
-    // The runtime's own comes first, as one installed beside the desk may not run.
+    // In development, the one installed beside the desk would come first, but it may not run.
     write("node_modules/@acme/dock", "acme.dock");
     write("runtime/@acme/dock", "acme.own-dock");
     write("node_modules/@acme/clock", "acme.clock");
@@ -20,9 +20,10 @@ fn with_require_module_integrity_only_the_runtimes_own_modules_run() {
         {"source": "@acme/clock"}]);
     let policies = machine_policy(json!({"RequireModuleIntegrity": true}));
 
-    let (registry, left_out) = load_desk(root.path(), &modules, &no_fetch(), false, &policies);
+    let (registry, left_out) = load_desk(root.path(), &modules, &no_fetch(), true, &policies);
     assert_eq!(ids(&registry), ["acme.own-dock"]);
-    assert_eq!(left_out.len(), 2, "{left_out:?}");
+    // The third is the inspector, which this runtime does not have.
+    assert_eq!(left_out.len(), 3, "{left_out:?}");
     let refused = " may not run: machine policy, RequireModuleIntegrity: it runs only modules pinned by an integrity hash";
     assert!(left_out[0].ends_with(&format!("/desk/modules/audit/{refused}\n  fix: give the module's .tgz and its integrity in the desk's manifest")), "{left_out:?}");
     assert!(

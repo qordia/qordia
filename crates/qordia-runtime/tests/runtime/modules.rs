@@ -301,13 +301,15 @@ fn modules_load_from_a_folder_a_package_the_runtime_and_a_url_and_the_rest_are_l
     let root = tempfile::tempdir().unwrap();
     let write = |at: &str, id: &str, engine: &str| write_module(root.path(), at, id, engine);
     write("desk/modules/audit", "acme.audit", "^0.4.0");
-    write("node_modules/@acme/dock", "acme.dock", "*");
-    // A package installed beside the desk comes before the runtime's own.
-    write("runtime/@acme/dock", "acme.old-dock", "*");
+    // Another user may have put this one there, so the runtime's own comes first.
+    write("node_modules/@acme/dock", "acme.planted", "*");
+    write("runtime/@acme/dock", "acme.dock", "*");
+    write("node_modules/@acme/list", "acme.list", "*");
     write("runtime/@acme/clock", "acme.clock", "*");
     write("desk/modules/next", "acme.next", "^0.5.0");
     let modules = json!([
         {"source": "./modules/audit"}, {"source": "@acme/dock"}, {"source": "@acme/clock"},
+        {"source": "@acme/list"},
         {"source": "@acme/missing"},
         {"source": "https://modules.acme.example/tools/", "permissions": []}, {"source": "./modules/next"}]);
     let tools = json!({"id": "acme.tools", "version": "1.0.0", "engine": "*", "title": "Tools",
@@ -320,11 +322,22 @@ fn modules_load_from_a_folder_a_package_the_runtime_and_a_url_and_the_rest_are_l
     let (registry, left_out) = load_desk(root.path(), &modules, &served, false, &unmanaged());
     assert_eq!(
         ids(&registry),
-        ["acme.audit", "acme.dock", "acme.clock", "acme.tools"]
+        [
+            "acme.audit",
+            "acme.dock",
+            "acme.clock",
+            "acme.list",
+            "acme.tools"
+        ]
     );
     assert_eq!(left_out.len(), 2, "{left_out:?}");
     assert!(left_out[0].contains("`@acme/missing` is not in a node_modules folder"));
     assert!(left_out[1].contains("acme.next"), "{left_out:?}");
+
+    // In development, so that a module can be worked on.
+    let dock = json!([{ "source": "@acme/dock" }]);
+    let (registry, _) = load_desk(root.path(), &dock, &served, true, &unmanaged());
+    assert_eq!(ids(&registry), ["acme.planted"]);
 }
 
 #[test]
