@@ -107,15 +107,21 @@ mod tests {
         assert_eq!(parse_team(b"{}").unwrap(), TeamDefaults::default());
     }
 
+    /// Where the first problem of the team's file `json` is.
+    fn wrong(json: &str) -> String {
+        let error = parse_team(json.as_bytes()).unwrap_err();
+        error.issues().first().unwrap().path.clone()
+    }
+
     #[test]
     fn a_teams_file_says_what_is_wrong_where() {
-        let wrong = |json: &str| {
-            let error = parse_team(json.as_bytes()).unwrap_err();
-            let issue = error.issues().first().unwrap().clone();
-            issue.path
-        };
         assert_eq!(wrong(r#"{"hotkeys": {"a.b": "K"}}"#), "hotkeys[\"a.b\"]");
         assert_eq!(wrong(r#"{"layouts": {}}"#), "layouts");
+    }
+
+    #[test]
+    #[cfg_attr(miri, ignore = "4097 settings, slow under Miri; the test step runs it")]
+    fn a_teams_file_has_a_largest_number_of_settings() {
         let many: Map<String, Value> = (0..=Limit::TeamEntries.max())
             .map(|i| (format!("acme.toasts.s{i}"), Value::Bool(true)))
             .collect();
