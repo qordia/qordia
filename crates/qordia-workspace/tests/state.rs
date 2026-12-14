@@ -178,6 +178,10 @@ fn one_app_leaves_room_for_the_others() {
 }
 
 #[test]
+#[cfg_attr(
+    miri,
+    ignore = "a 64 KiB value, slow under Miri; the test step runs it"
+)]
 fn a_value_has_a_largest_size() {
     let desk = Desk::new();
     let at = key("alice", "chart", StateScope::App);

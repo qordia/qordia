@@ -142,6 +142,8 @@ enum Step {
     Outage(usize),
 }
 
+const MAX_STEPS: usize = if cfg!(miri) { 10 } else { 39 };
+
 /// Steps where removals weigh `removals`.
 fn steps(removals: u32) -> impl Strategy<Value = Vec<Step>> {
     let step = prop_oneof![
@@ -150,7 +152,7 @@ fn steps(removals: u32) -> impl Strategy<Value = Vec<Step>> {
         3 => (0usize..3).prop_map(Step::Sync),
         1 => (0usize..12).prop_map(Step::Outage),
     ];
-    prop::collection::vec(step, 1..40)
+    prop::collection::vec(step, 1..=MAX_STEPS)
 }
 
 /// Every save, by key.

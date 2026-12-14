@@ -146,6 +146,7 @@ fn a_run_that_ends_before_it_begins_still_gives_what_it_held() {
 }
 
 #[test]
+#[cfg_attr(miri, ignore = "1024 records, slow under Miri; the test step runs it")]
 fn past_what_it_holds_the_run_begins_rather_than_lose_a_record() {
     let Run {
         clock,
