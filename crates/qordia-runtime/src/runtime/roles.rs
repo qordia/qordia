@@ -58,12 +58,13 @@ impl Admitted {
             if defaults.theme.is_empty() {
                 continue;
             }
-            let mut over = self.theme.take().or_else(|| theme.cloned());
             // Each role's tokens resolve alone, though perhaps not over those of another.
-            if let Err(error) = with_tokens(&mut over, &defaults.theme) {
-                tracing::warn!(role, %error, "the team's theme for a role is left out");
+            match with_tokens(self.theme.as_ref().or(theme), &defaults.theme) {
+                Ok(laid) => self.theme = Some(laid),
+                Err(error) => {
+                    tracing::warn!(role, %error, "the team's theme for a role is left out");
+                }
             }
-            self.theme = over;
         }
         self
     }
@@ -74,8 +75,7 @@ impl Admitted {
 
     /// Whether it has the same apps and modules as `other`.
     pub(super) fn is_same_desk(&self, other: &Self) -> bool {
-        core::ptr::eq(self, other)
-            || (self.directory == other.directory && self.modules == other.modules)
+        self.directory == other.directory && self.modules == other.modules
     }
 }
 
@@ -145,20 +145,16 @@ pub(super) fn log_roles(broker: &Broker<Reply>) {
     }
 }
 
-/// Lays the team's `tokens` over `theme`, or over the default theme when the desk has none, once
-/// they resolve in every mode, or leaves it be.
+/// The team's `tokens` over `theme`, or over the default theme when the desk has none, once they
+/// resolve in every mode.
 pub(crate) fn with_tokens(
-    theme: &mut Option<ThemeStack>,
+    theme: Option<&ThemeStack>,
     tokens: &Map<String, Value>,
-) -> Result<(), ThemeError> {
-    if tokens.is_empty() {
-        return Ok(());
-    }
+) -> Result<ThemeStack, ThemeError> {
     let team = TokenTree::parse(&Value::Object(tokens.clone()), "team.theme")?;
-    let under = match theme.as_ref() {
+    let under = match theme {
         Some(stack) => stack.clone(),
         None => ThemeStack::plain(default_theme()?),
     };
-    *theme = Some(under.with_team(&team)?);
-    Ok(())
+    under.with_team(&team)
 }

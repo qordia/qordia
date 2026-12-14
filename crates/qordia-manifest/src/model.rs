@@ -250,8 +250,17 @@ pub struct Roles {
     pub claim: String,
     /// Each role, by name, and the values of the claim that grant it.
     pub grants: BTreeMap<String, BTreeSet<String>>,
-    /// Those whose users may publish the team's layouts.
+    /// Those whose users are admins: they publish the team's layouts, and see what the desk's
+    /// installations run.
     pub admins: BTreeSet<String>,
+}
+
+impl Roles {
+    /// Whether a user with the roles `granted` is an admin.
+    #[must_use]
+    pub fn has_admin(&self, granted: &BTreeSet<String>) -> bool {
+        !self.admins.is_disjoint(granted)
+    }
 }
 
 /// How layouts and app state are kept.

@@ -3,10 +3,12 @@
 use std::io::ErrorKind::{InvalidFilename, NotADirectory, NotFound};
 use std::path::PathBuf;
 
+use qordia_adapter_http::under;
 use qordia_core::Limit;
 use qordia_manifest::{MANIFEST_FILE, Manifest, is_plain_name};
+use qordia_permissions::bundle_file;
 use qordia_policy::{Policies, Read};
-use qordia_runtime::{ReadError, read_file};
+use qordia_runtime::{ReadError, inside, read_file};
 use serde_json::json;
 use url::Url;
 
@@ -21,11 +23,12 @@ pub(crate) struct Desks {
     policies: Policies,
 }
 
-/// A desk whose signature is good.
-pub(crate) struct Desk {
-    /// Its folder.
-    pub(crate) folder: PathBuf,
-    pub(crate) manifest: Manifest,
+/// A desk's folder, where its signature is good.
+struct Signed {
+    folder: PathBuf,
+    manifest: Vec<u8>,
+    /// Where a desk loads the manifest from.
+    url: Url,
 }
 
 impl Desks {
@@ -50,16 +53,41 @@ impl Desks {
         if let Some(issue) = policies.issues().first() {
             return Err(issue.to_string());
         }
-        let url = under(service, &["desks"]).ok_or("the service's URL has no path")?;
+        if service.cannot_be_a_base() {
+            return Err("the service's URL has no path".to_owned());
+        }
         Ok(Self {
             folder,
-            url,
+            url: under(service, ["desks"]),
             policies,
         })
     }
 
     /// The desk in the folder `name`, as it is now. This blocks.
-    pub(crate) fn open(&self, name: &str) -> Result<Desk, Refusal> {
+    pub(crate) fn open(&self, name: &str) -> Result<Manifest, Refusal> {
+        let signed = self.signed(name)?;
+        let manifest = qordia_manifest::parse(&signed.manifest, &signed.url);
+        manifest.map_err(|error| broken(name, &error.to_string()))
+    }
+
+    /// The file that `path` of a request names in the folder `name`, as it does on a desk that has
+    /// the files itself. This blocks.
+    pub(crate) fn file(&self, name: &str, path: &str) -> Result<PathBuf, Refusal> {
+        let folder = self.signed(name)?.folder;
+        let file = bundle_file(path).map_err(|_| Refusal::NotFound)?;
+        // On Windows, `GIT~1` may be `.git`.
+        let hidden = |part: &str| part.starts_with('.') || (cfg!(windows) && part.contains('~'));
+        if file.split('/').any(hidden) {
+            return Err(Refusal::NotFound);
+        }
+        let root = folder.canonicalize();
+        let file = root.and_then(|root| inside(&root, &folder.join(file)));
+        let file = file.ok().filter(|file| file.is_file());
+        file.ok_or(Refusal::NotFound)
+    }
+
+    /// The folder `name`, once the signature of its manifest is checked.
+    fn signed(&self, name: &str) -> Result<Signed, Refusal> {
         // Kubernetes keeps what it mounts in folders that start with a dot.
         if !is_plain_name(name) || name.starts_with('.') {
             return Err(Refusal::NotFound);
@@ -74,25 +102,20 @@ impl Desks {
             }
             Err(error) => Err(Refusal::Broken(error.to_string())),
         };
-        let bytes = file(MANIFEST_FILE, Limit::ManifestBytes)?.ok_or(Refusal::NotFound)?;
+        let manifest = file(MANIFEST_FILE, Limit::ManifestBytes)?.ok_or(Refusal::NotFound)?;
         let signature = file(&format!("{MANIFEST_FILE}.jws"), Limit::SignatureBytes)?;
-        let broken = |error: String| Refusal::Broken(format!("the desk in {name}: {error}"));
-        let url = under(&self.url, &[name, MANIFEST_FILE]).ok_or(Refusal::NotFound)?;
+        let url = under(&self.url, [name, MANIFEST_FILE]);
         self.policies
-            .check_manifest(&url, &bytes, signature.as_deref())
-            .map_err(|error| broken(error.to_string()))?;
-        let manifest =
-            qordia_manifest::parse(&bytes, &url).map_err(|error| broken(error.to_string()))?;
-        Ok(Desk { folder, manifest })
+            .check_manifest(&url, &manifest, signature.as_deref())
+            .map_err(|error| broken(name, &error.to_string()))?;
+        Ok(Signed {
+            folder,
+            manifest,
+            url,
+        })
     }
 }
 
-/// `base` with `segments` after its path.
-fn under(base: &Url, segments: &[&str]) -> Option<Url> {
-    let mut url = base.clone();
-    url.path_segments_mut()
-        .ok()?
-        .pop_if_empty()
-        .extend(segments);
-    Some(url)
+fn broken(name: &str, error: &str) -> Refusal {
+    Refusal::Broken(format!("the desk in {name}: {error}"))
 }

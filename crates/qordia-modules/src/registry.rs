@@ -174,8 +174,7 @@ impl Registry {
     /// Works out what the modules contribute together.
     fn merge(&mut self, problems: &mut Vec<Problem>) {
         let clash = &mut |clash: Clash<'_>| problems.push(keys::desk_clash(&clash));
-        let layers: Vec<_> = self.team_keys.iter().collect();
-        self.commands = keys::commands(&self.modules, &layers, clash);
+        self.commands = keys::commands(&self.modules, &self.team_keys, clash);
         self.dock_items = resolve::dock_items(&self.modules, &self.commands, problems);
         let point = InterceptionPoint::Fdc3Broadcast;
         self.broadcast = resolve::interceptors(&self.modules, point, problems);

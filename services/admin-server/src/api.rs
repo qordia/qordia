@@ -2,33 +2,26 @@
 
 use std::collections::BTreeSet;
 use std::sync::Arc;
-use std::time::Duration;
 
 use axum::body::{Body, to_bytes};
 use axum::extract::{Path, Request, State};
-use axum::http::{HeaderMap, StatusCode, Uri, header};
+use axum::http::{HeaderMap, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use qordia_adapter_http::{Access, bearer, heartbeats};
 use qordia_audit::Fleet;
 use qordia_core::{Clock, Limit};
-use qordia_manifest::Roles;
+use qordia_manifest::{Manifest, Roles};
 use qordia_types::fleet_v1::FleetReport;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use tower_http::decompression::RequestDecompressionLayer;
-use tower_http::services::ServeDir;
+use tower_http::services::ServeFile;
 
-use crate::desks::{Desk, Desks};
+use crate::desks::Desks;
 use crate::directory::applications;
 use crate::refusal::Refusal;
-
-/// How long an installation counts after its last heartbeat.
-pub(crate) const KEPT: Duration = Duration::from_hours(30 * 24);
-
-/// The same for one that runs now, which is two heartbeats.
-const RUNNING: Duration = Duration::from_mins(30);
 
 /// What the service answers from.
 pub(crate) struct Service {
@@ -62,7 +55,7 @@ pub(crate) fn router(service: Service) -> Router {
 
 impl Service {
     /// The desk in the folder `name`, once its signature is checked.
-    async fn desk(self: &Arc<Self>, name: String) -> Result<Desk, Refusal> {
+    async fn desk(self: &Arc<Self>, name: String) -> Result<Manifest, Refusal> {
         let service = Arc::clone(self);
         blocking(move || service.desks.open(&name)).await
     }
@@ -70,12 +63,12 @@ impl Service {
     /// The roles that `desk` has, and those of them that the token in `headers` grants.
     async fn roles<'a>(
         &self,
-        desk: &'a Desk,
+        desk: &'a Manifest,
         headers: &HeaderMap,
     ) -> Result<(Option<&'a Roles>, BTreeSet<String>), Refusal> {
         let (_, claims) = self.access.user(headers).await?;
         // The users of a desk that signs in elsewhere are not those of this provider.
-        let auth = desk.manifest.auth();
+        let auth = desk.auth();
         let auth = auth.filter(|auth| auth.issuer == self.access.issuer());
         let roles = auth.and_then(|auth| auth.roles.as_ref());
         let theirs = roles.and_then(|roles| claims.granted(roles).ok());
@@ -95,7 +88,7 @@ impl Service {
         } else {
             BTreeSet::new()
         };
-        let apps = applications(&desk.manifest, &roles);
+        let apps = applications(&desk, &roles);
         apps.map_err(|error| Refusal::Broken(error.to_string()))
     }
 }
@@ -133,31 +126,15 @@ async fn app(
 /// A file of a desk, such as its manifest, as whoever opens the desk loads it before they sign in.
 async fn file(
     State(service): Shared,
-    Path((desk, path)): Path<(String, String)>,
-    mut request: Request,
+    Path((desk, _)): Path<(String, String)>,
+    request: Request,
 ) -> Result<Response, Refusal> {
-    // On Windows, `GIT~1` may be `.git`.
-    let hidden = |part: &str| part.starts_with('.') || (cfg!(windows) && part.contains('~'));
-    if path.split(['/', '\\']).any(hidden) {
-        return Err(Refusal::NotFound);
-    }
-    let desk = service.desk(desk).await?;
-    // Below `/desks/<desk>`, still as the client wrote it. A folder is its page, as it is on a desk
-    // that has the files itself.
-    let below = request.uri().path().splitn(4, '/').nth(3);
-    let page = if path.ends_with('/') {
-        "index.html"
-    } else {
-        ""
-    };
-    let below = below.and_then(|below| format!("/{below}{page}").parse::<Uri>().ok());
-    *request.uri_mut() = below.ok_or(Refusal::NotFound)?;
-    let mut files = ServeDir::new(desk.folder).append_index_html_on_directories(false);
-    let answer = files.try_call(request).await;
+    // Below `/desks/<desk>`, still as the client wrote it.
+    let path = request.uri().path().splitn(4, '/').nth(3);
+    let path = path.unwrap_or_default().to_owned();
+    let file = blocking(move || service.desks.file(&desk, &path)).await?;
+    let answer = ServeFile::new(file).try_call(request).await;
     let answer = answer.map_err(|error| Refusal::Broken(error.to_string()))?;
-    if answer.status() == StatusCode::NOT_FOUND {
-        return Err(Refusal::NotFound);
-    }
     Ok(answer.map(Body::new))
 }
 
@@ -169,18 +146,13 @@ async fn fleet(
 ) -> Result<Json<FleetReport>, Refusal> {
     let desk = service.desk(desk).await?;
     let (roles, theirs) = service.roles(&desk, &headers).await?;
-    if roles.is_none_or(|roles| roles.admins.is_disjoint(&theirs)) {
+    if !roles.is_some_and(|roles| roles.has_admin(&theirs)) {
         return Err(Refusal::NotAdmin);
     }
     let store = service.fleet.as_ref().ok_or(Refusal::NotFound)?;
     let (store, now) = (Arc::clone(&store.store), service.clock.now());
-    let desk = desk.manifest.desk_id().to_owned();
-    let report = blocking(move || {
-        let (since, lately) = (now.saturating_sub(KEPT), now.saturating_sub(RUNNING));
-        let groups = store.groups(&desk, since, lately)?;
-        Ok(FleetReport { desk, groups })
-    });
-    Ok(Json(report.await?))
+    let desk = desk.desk_id().to_owned();
+    Ok(Json(blocking(move || Ok(store.report(&desk, now)?)).await?))
 }
 
 /// Keeps the heartbeats in an OTLP request, and no other metric.

@@ -3,7 +3,7 @@
 use core::time::Duration;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
-use std::sync::mpsc::sync_channel;
+use std::sync::mpsc::{SyncSender, sync_channel};
 use std::thread;
 
 use qordia_auth::{IdpError, Report};
@@ -290,12 +290,12 @@ fn computer_with_own(kind: SyncedKind) -> (Desk, [Service; 2]) {
 }
 
 #[test]
-fn a_service_that_does_not_answer_holds_up_no_other() {
-    let (desk, [themes, _]) = computer_with_own(SyncedKind::Theme);
+fn a_service_that_does_not_answer_holds_up_no_other_and_its_changes_wake_none() {
+    let (desk, [themes, others]) = computer_with_own(SyncedKind::Theme);
     let (go_on, gate) = sync_channel(1);
     *lock(&themes.0.gate) = Some(gate);
     let (runtime, (wake, due)) = (&desk.runtime, sync_channel(1));
-    thread::scope(|scope| {
+    let slept = thread::scope(|scope| {
         scope.spawn(move || runtime.keep_synced(&due));
         while lock(&themes.0.gate).is_some() {
             respond(&desk);
@@ -307,8 +307,24 @@ fn a_service_that_does_not_answer_holds_up_no_other() {
         }
         assert_eq!(apps(&opened), ["blotter", "chart"]);
         go_on.send(()).unwrap();
+
+        let (_never, gate) = sync_channel(1);
+        *lock(&others.0.gate) = Some(gate);
+        let (go_on, gate) = sync_channel(1);
+        go_on.send(()).unwrap();
+        *lock(&themes.0.gate) = Some(gate);
+        let told = |changed: &SyncSender<()>| changed.try_send(()).is_ok();
+        while !lock(&themes.0.watching).as_ref().is_some_and(told) {
+            respond(&desk);
+        }
+        while lock(&themes.0.gate).is_some() {
+            respond(&desk);
+        }
+        let slept = lock(&others.0.gate).take().is_some();
         drop(wake);
+        slept
     });
+    assert!(slept, "a change at one service woke the other");
 }
 
 #[test]

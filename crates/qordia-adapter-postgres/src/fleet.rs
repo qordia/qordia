@@ -10,7 +10,6 @@ use crate::{Manager, pool};
 use r2d2_postgres::r2d2::{Pool, PooledConnection};
 
 /// The fleet in a Postgres database, which may be the state service's too.
-#[derive(Clone)]
 pub struct PostgresFleet(Pool<Manager>);
 
 impl PostgresFleet {
@@ -38,7 +37,7 @@ impl Fleet for PostgresFleet {
         let mut connection = self.connection()?;
         for Installation { desk, id, runs } in heard {
             let sql = include_str!("fleet/keep.sql");
-            let (seen, version) = (millis(at), &runs.version);
+            let (seen, version) = (at.as_signed_millis(), &runs.version);
             let row = connection.execute(sql, &[desk, id, &seen, version, &runs.webview, &runs.os]);
             row.map_err(failed)?;
         }
@@ -53,7 +52,8 @@ impl Fleet for PostgresFleet {
     ) -> Result<Vec<FleetGroup>, FleetError> {
         let sql = include_str!("fleet/groups.sql");
         let mut connection = self.connection()?;
-        let rows = connection.query(sql, &[&desk, &millis(since), &millis(lately)]);
+        let (since, lately) = (since.as_signed_millis(), lately.as_signed_millis());
+        let rows = connection.query(sql, &[&desk, &since, &lately]);
         let group = |row: &r2d2_postgres::postgres::Row| FleetGroup {
             version: row.get(0),
             webview: row.get(1),
@@ -66,15 +66,11 @@ impl Fleet for PostgresFleet {
 
     fn forget(&self, since: Timestamp) -> Result<(), FleetError> {
         let mut connection = self.connection()?;
-        let gone = connection.execute(include_str!("fleet/forget.sql"), &[&millis(since)]);
+        let since = since.as_signed_millis();
+        let gone = connection.execute(include_str!("fleet/forget.sql"), &[&since]);
         gone.map_err(failed)?;
         Ok(())
     }
-}
-
-/// `time` as the table has it.
-fn millis(time: Timestamp) -> i64 {
-    i64::try_from(time.as_millis()).unwrap_or(i64::MAX)
 }
 
 fn failed(error: impl Error + 'static) -> FleetError {

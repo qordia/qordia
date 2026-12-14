@@ -7,7 +7,7 @@ use qordia_core::{Clock, Timestamp};
 use serde::Deserialize;
 use serde_json::Value;
 
-use crate::{Access, FETCH_TIMEOUT, HttpFetch, Network};
+use crate::Access;
 
 /// Who signed the tokens of [`signed`].
 pub const ISSUER: &str = "https://login.acme.example";
@@ -34,8 +34,7 @@ pub fn signed(
 ) -> Result<(Access, BTreeMap<String, String>), Box<dyn std::error::Error>> {
     let signed = include_str!("../tests/fixtures/access-tokens.json");
     let Signed { keys, tokens } = serde_json::from_str(signed)?;
-    let fetch = HttpFetch::new(&Network::new(&[], &[])?, FETCH_TIMEOUT)?;
-    let access = Access::new(ISSUER.to_owned(), "state".to_owned(), fetch, clock);
+    let access = Access::new(ISSUER.to_owned(), "state".to_owned(), clock)?;
     let access = access.with_keys(keys.to_string().as_bytes());
     let tokens = tokens.into_iter();
     let tokens = tokens.map(|(name, parts)| (name, parts.join(".")));

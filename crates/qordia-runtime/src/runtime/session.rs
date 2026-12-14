@@ -208,11 +208,9 @@ impl Runtime {
         let state = self.session();
         // Before the windows of a locked desk show again. A new session opens what it may itself.
         let goes_on = state == SessionState::Active && before != SessionState::SignedOut;
-        if goes_on {
-            let admitted = self.admitted();
-            if !Arc::ptr_eq(&admitted, &had) {
-                self.theme_changed();
-            }
+        let admitted = self.admitted();
+        if goes_on && !Arc::ptr_eq(&admitted, &had) {
+            self.theme_changed();
             if !admitted.is_same_desk(&had) {
                 self.readmit();
             }

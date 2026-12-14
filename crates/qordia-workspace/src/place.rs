@@ -1,6 +1,7 @@
 //! Where documents are.
 
 use core::fmt;
+use std::collections::BTreeSet;
 use std::iter;
 
 use qordia_core::{Id, IdKind, hex, is_given_name};
@@ -180,11 +181,18 @@ impl Place {
         Some(Self { desk, owner, kind })
     }
 
-    /// Every place of `user` that a desk keeps the same as its state service, the team's among them,
-    /// whose settings and theme the manifest names instead. Those with layouts come first, as a new
-    /// computer waits for them.
-    pub fn all_synced(desk: &PlatformId, user: &UserKey) -> impl Iterator<Item = Self> {
-        SyncedKind::ALL.into_iter().flat_map(move |kind| {
+    /// Every place of `user` with documents of `kinds` that a desk keeps the same as its state
+    /// service, the team's among them, whose settings and theme the manifest names instead. Those with
+    /// layouts come first, as a new computer waits for them.
+    pub fn all_synced(
+        desk: &PlatformId,
+        user: &UserKey,
+        kinds: &BTreeSet<SyncedKind>,
+    ) -> impl Iterator<Item = Self> {
+        let kinds = SyncedKind::ALL
+            .into_iter()
+            .filter(|kind| kinds.contains(kind));
+        kinds.flat_map(move |kind| {
             let shared = matches!(kind, SyncedKind::Workspace | SyncedKind::State);
             let team = shared.then(|| Owner::TeamOf(user.clone()));
             let owners = iter::once(Owner::User(user.clone())).chain(team);

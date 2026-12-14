@@ -8,12 +8,14 @@ import { DAY, Seen } from './seen';
 const ISSUER = 'https://login.example';
 const DOCUMENT = JSON.stringify({ revision: { at: 1, by: 'a' }, value: 1 });
 
+/** What `services/state-server/src/seen.rs` has too: the document of a user seen in 1970. */
+const SEEN = '{"revision":{"at":86400000,"by":"service"},"value":"a"}';
+
 const key = (subject: string) => userKey(ISSUER, subject);
 
 /** Writes a document at `name` of a kind of `subject`'s on `desk`. */
 async function write(provider: MemoryProvider, desk: string, subject: string, name = 'a') {
-  const at = namespace(desk, { user: key(subject) }, 'workspace');
-  await provider.put(at, name, DOCUMENT, null);
+  await provider.put(layouts(desk, subject), name, DOCUMENT, null);
 }
 
 /** A provider with a document of alice's on the desk `trading`, where they were just seen. */
@@ -115,6 +117,26 @@ describe('prune', () => {
     expect(await namespaces(provider)).toEqual([]);
   });
 
+  it('goes by what the Rust service keeps', async () => {
+    const provider = new MemoryProvider();
+    vi.spyOn(provider, 'id').mockResolvedValue('a');
+    await write(provider, 'trading', 'alice');
+    await provider.put(sightings('trading', 'alice'), 'seen', SEEN, null);
+    expect(await prune(provider, 30)).toEqual({ documents: 1, users: 1 });
+    expect(await namespaces(provider)).toEqual([]);
+  });
+
+  it('starts the days again once a restored backup has a new name', async () => {
+    const provider = await visited();
+    pass(30);
+    vi.spyOn(provider, 'id').mockResolvedValue('another');
+    expect(await prune(provider, 30)).toEqual({ documents: 0, users: 0 });
+    pass(30);
+    expect(await prune(provider, 30)).toEqual({ documents: 1, users: 1 });
+  });
+});
+
+describe('prune, cut short or late', () => {
   it('leaves the documents of a user who comes back while it runs', async () => {
     const provider = await visited();
     pass(30);
@@ -128,13 +150,18 @@ describe('prune', () => {
     expect(await namespaces(provider)).toEqual(left);
   });
 
-  it('starts the days again once a restored backup has a new name', async () => {
+  it('starts the days again for what a run that fails leaves', async () => {
     const provider = await visited();
+    await write(provider, 'trading', 'alice', 'b');
     pass(30);
-    vi.spyOn(provider, 'id').mockResolvedValue('another');
+    const remove = provider.delete.bind(provider);
+    const spy = vi.spyOn(provider, 'delete').mockImplementationOnce(remove);
+    spy.mockRejectedValueOnce(new Error('down'));
+    await expect(prune(provider, 30)).rejects.toThrow('down');
+    expect(await namespaces(provider)).toEqual([layouts('trading', 'alice')]);
     expect(await prune(provider, 30)).toEqual({ documents: 0, users: 0 });
     pass(30);
-    expect(await prune(provider, 30)).toEqual({ documents: 1, users: 1 });
+    expect(await prune(provider, 30)).toEqual({ documents: 2, users: 1 });
   });
 });
 

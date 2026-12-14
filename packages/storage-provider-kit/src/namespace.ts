@@ -25,6 +25,12 @@ export function namespace(desk: string, owner: Owner, kind: DocumentKind | 'seen
   return `${desk}/${named}/${kind}`;
 }
 
+/** The user and the desk whose namespace `text` is, as `namespace` has it, or `null` if no user's. */
+export function userOf(text: string): { readonly desk: string; readonly user: string } | null {
+  const [, desk, user] = /^(.*)\/user\.([0-9a-f]{64})\/[^/]+$/.exec(text) ?? [];
+  return desk === undefined || user === undefined ? null : { desk, user };
+}
+
 /** How long the longest namespace is, for providers that size their columns. */
 export const longestNamespace = Math.max(
   ...documentKinds.flatMap((kind) =>

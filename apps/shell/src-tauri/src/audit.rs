@@ -57,15 +57,15 @@ pub(crate) fn spans(
 pub(crate) fn metrics(
     runtime: &Arc<Runtime>,
     policy: &TelemetryPolicy,
-    (kept, ids): (&Kept, &dyn IdGen),
+    kept: &Kept,
+    ids: &dyn IdGen,
     network: &Network,
     secrets: &Arc<OsKeyring>,
 ) -> Option<Exporting> {
-    let id = kept.installation().map(|file| installation(&file, ids));
-    let id = id.and_then(|id| {
-        id.inspect_err(|error| tracing::warn!(%error, "the heartbeat names no installation"))
-            .ok()
-    });
+    let nameless = |error: &_| tracing::warn!(%error, "the heartbeat names no installation");
+    let id = kept
+        .installation()
+        .and_then(|file| installation(&file, ids).inspect_err(nameless).ok());
     let mut processes = Processes::new();
     let reading = Arc::clone(runtime);
     let readings = Readings {

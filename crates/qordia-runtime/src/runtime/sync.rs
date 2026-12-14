@@ -3,7 +3,8 @@
 use core::time::Duration;
 use std::collections::BTreeSet;
 use std::sync::Arc;
-use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender, sync_channel};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
 use std::thread;
 
 use qordia_auth::{AccessToken, state_scopes};
@@ -11,7 +12,7 @@ use qordia_core::backoff;
 use qordia_manifest::RemoteState;
 use qordia_types::state_v1::Capabilities;
 use qordia_workspace::{
-    Kind, Place, SettingKey, SettingOf, StateKey, StateStore, StoreError, SyncedKind, UserKey, sync,
+    Place, SettingKey, SettingOf, StateKey, StateStore, StoreError, SyncedKind, UserKey, sync,
 };
 
 use super::Runtime;
@@ -47,11 +48,13 @@ impl Runtime {
         let Some(sync) = &self.ports.sync else {
             return;
         };
+        let ended = &AtomicBool::new(false);
         thread::scope(|scope| {
             let start = |service| {
                 let (tell, due) = sync_channel(1);
+                let changed = tell.clone();
                 let thread = thread::Builder::new().name("qordia-sync".to_owned());
-                let keep = move || self.keep_synced_with(service, &sync.due, &due);
+                let keep = move || self.keep_synced_with(service, &changed, &due, ended);
                 let started = thread.spawn_scoped(scope, keep);
                 let failed = |error: &_| tracing::error!(%error, "cannot start to sync");
                 started.inspect_err(failed).ok().map(|_| tell)
@@ -60,15 +63,19 @@ impl Runtime {
             for () in due {
                 wakes.iter().for_each(wake);
             }
+            ended.store(true, Ordering::Release);
+            wakes.iter().for_each(wake);
         });
     }
 
-    /// Syncs with one service whenever `due` hears, until nobody can tell it.
+    /// Syncs with one service whenever `due` hears, of a change there through `changed` too, until
+    /// the desk has `ended`.
     fn keep_synced_with(
         &self,
         service: &(RemoteState, Arc<dyn StateService>),
         changed: &SyncSender<()>,
         due: &Receiver<()>,
+        ended: &AtomicBool,
     ) {
         let mut retries = None;
         loop {
@@ -83,8 +90,8 @@ impl Runtime {
                 .map(|_| retries.unwrap_or_else(|| backoff(RETRY, RETRIES)));
             let wait = retries.as_mut().and_then(Iterator::next);
             thread::sleep(PAUSE);
-            let heard = due.recv_timeout(wait.unwrap_or(EVERY));
-            if heard == Err(RecvTimeoutError::Disconnected) {
+            let _none_in_time = due.recv_timeout(wait.unwrap_or(EVERY));
+            if ended.load(Ordering::Acquire) {
                 return;
             }
         }
@@ -154,23 +161,20 @@ impl Runtime {
         &self,
         remote: &RemoteState,
         service: &dyn StateService,
-        due: &SyncSender<()>,
+        changed: &SyncSender<()>,
     ) -> Result<Opened, StoreError> {
         let (token, user) = self.service_token(remote)?;
         let (store, about) = service.open(token.clone())?;
         if remote.live && about.live {
             let desk = &self.manifest.platform().id;
-            service.watch(desk, &token, due.clone());
+            service.watch(desk, &token, changed.clone());
         }
         Ok(Opened { store, about, user })
     }
 
     fn sync_all(&self, opened: &Opened, kinds: &BTreeSet<SyncedKind>) -> Result<(), StoreError> {
         let mut done = Ok(());
-        let places = Place::all_synced(&self.manifest.platform().id, &opened.user);
-        let here =
-            |place: &Place| matches!(place.kind, Kind::Synced(kind) if kinds.contains(&kind));
-        for place in places.filter(here) {
+        for place in Place::all_synced(&self.manifest.platform().id, &opened.user, kinds) {
             match self.sync_place(&place, &*opened.store, &opened.about.id) {
                 Err(error) if error.is_down() => return Err(error),
                 Err(error) => done = Err(error),

@@ -25,35 +25,24 @@ impl Fleet for MemoryFleet {
         since: Timestamp,
         lately: Timestamp,
     ) -> Result<Vec<FleetGroup>, FleetError> {
-        let mut groups: Vec<FleetGroup> = Vec::new();
-        for ((of, _), (seen, runs)) in lock(&self.0).iter() {
-            if of != desk || *seen < since {
-                continue;
+        let installations = lock(&self.0);
+        let mut groups = BTreeMap::new();
+        for ((of, _), (seen, runs)) in installations.iter() {
+            if of == desk && *seen >= since {
+                let runs = (&runs.version, &runs.webview, &runs.os);
+                let (installations, running) = groups.entry(runs).or_insert((0, 0));
+                *installations += 1;
+                *running += i64::from(*seen >= lately);
             }
-            let Heartbeat {
-                version,
-                webview,
-                os,
-            } = runs.clone();
-            let running = i64::from(*seen >= lately);
-            let same = |it: &&mut FleetGroup| {
-                (&it.version, &it.webview, &it.os) == (&version, &webview, &os)
-            };
-            if let Some(group) = groups.iter_mut().find(same) {
-                group.installations += 1;
-                group.running += running;
-                continue;
-            }
-            groups.push(FleetGroup {
-                version,
-                webview,
-                os,
-                installations: 1,
-                running,
-            });
         }
-        groups.sort_by(|a, b| a.version.cmp(&b.version));
-        Ok(groups)
+        let group = |((version, webview, os), (installations, running))| FleetGroup {
+            version: String::clone(version),
+            webview: Option::clone(webview),
+            os: Option::clone(os),
+            installations,
+            running,
+        };
+        Ok(groups.into_iter().map(group).collect())
     }
 
     fn forget(&self, since: Timestamp) -> Result<(), FleetError> {

@@ -71,9 +71,8 @@ pub(crate) fn setup(app: &mut App, desk: Desk) -> Result<(), Box<dyn Error>> {
     app.manage(Arc::clone(&runtime));
     let (keyring, random) = (&desk.secrets, OsRandom::default());
     let telemetry = desk.policies.telemetry();
-    let metrics = telemetry.and_then(|it| {
-        audit::metrics(&runtime, &it, (&desk.kept, &random), &desk.network, keyring)
-    });
+    let metrics = telemetry
+        .and_then(|it| audit::metrics(&runtime, &it, &desk.kept, &random, &desk.network, keyring));
     app.manage(metrics);
     let reports = webview_crash_reports(app.handle());
     if let Some(crashes) = desk.kept.crashes() {

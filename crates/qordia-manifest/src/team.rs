@@ -60,13 +60,9 @@ pub(crate) fn team(
 ) -> Option<DeskTeam> {
     let record = record?;
     let named = record.roles.keys().cloned().collect::<Vec<_>>();
-    let known = all_granted(&named, "team.roles", granted, issues);
+    all_granted(&named, "team.roles", granted, issues);
     let mut roles = BTreeMap::new();
-    for (role, it) in record
-        .roles
-        .iter()
-        .filter(|(role, _)| known.contains(*role))
-    {
+    for (role, it) in &record.roles {
         let at = key_path("team.roles", role);
         let file = team_file(&it.source, it.integrity.as_deref(), &at, base, issues);
         roles.extend(file.map(|file| (role.clone(), file)));

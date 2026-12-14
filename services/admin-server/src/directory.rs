@@ -50,3 +50,29 @@ fn entry(app: &App) -> Result<Value> {
     }
     Ok(entry)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_field_of_a_manifests_app_is_for_the_directory_or_the_desk() {
+        let desk = [
+            "name",
+            "customConfig",
+            "localizedVersions",
+            "window",
+            "session",
+            "protection",
+            "roles",
+            "permissions",
+            "auth",
+            "theme",
+        ];
+        let schema = include_str!("../../../schemas/platform-manifest.v1.json");
+        let schema: Value = serde_json::from_str(schema).unwrap();
+        let app = schema["definitions"]["App"]["properties"].as_object();
+        let fields: BTreeSet<&str> = app.unwrap().keys().map(String::as_str).collect();
+        assert_eq!(fields, FIELDS.into_iter().chain(desk).collect());
+    }
+}

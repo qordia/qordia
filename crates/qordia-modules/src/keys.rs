@@ -27,9 +27,9 @@ pub(crate) struct Clash<'a> {
 /// that has one for it, highest first, else the desk's, else its own. Each layer's keys go before
 /// those of the layers below, in the desk's order; a key that overlaps one already given is left
 /// out, the command falls back to its next key, and `clash` hears of it.
-pub(crate) fn commands(
+pub(crate) fn commands<'a>(
     modules: &[Loaded],
-    layers: &[&BTreeMap<String, Hotkey>],
+    layers: impl IntoIterator<Item = &'a BTreeMap<String, Hotkey>>,
     clash: &mut impl FnMut(Clash<'_>),
 ) -> Vec<Contributed<Command>> {
     let mut commands = Vec::new();

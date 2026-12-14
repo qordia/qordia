@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { longestNamespace, namespace, userKey } from './namespace';
+import { longestNamespace, namespace, userKey, userOf } from './namespace';
 
 // crates/qordia-workspace/src/place.rs has the same names, so the Rust and Node servers share one
 // database.
@@ -16,6 +16,16 @@ describe('namespace', () => {
     const traders = namespace('trading', { role: 'trader' }, 'theme');
     expect(traders).toBe('trading/team.trader/theme');
     expect(longestNamespace).toBe(336);
+  });
+
+  it('tells whose a namespace is', () => {
+    const user = userKey('https://login.example', 'alice');
+    // A desk's id may have slashes too.
+    for (const desk of ['trading', `sales/user.${user}`]) {
+      expect(userOf(namespace(desk, { user }, 'seen'))).toEqual({ desk, user });
+      expect(userOf(namespace(desk, 'team', 'theme'))).toBeNull();
+      expect(userOf(namespace(desk, { role: 'trader' }, 'theme'))).toBeNull();
+    }
   });
 
   it('tells the users of two providers apart', () => {

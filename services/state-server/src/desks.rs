@@ -51,7 +51,7 @@ impl Desks {
             return Member::default();
         };
         let roles = claims.granted(desk).unwrap_or_default();
-        let admin = !roles.is_disjoint(&desk.admins);
+        let admin = desk.has_admin(&roles);
         Member {
             roles,
             manages: admin.then(|| desk.grants.keys().cloned().collect()),

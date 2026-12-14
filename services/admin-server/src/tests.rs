@@ -24,7 +24,7 @@ use tempfile::TempDir;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 
-use crate::api::{Heartbeats, KEPT, Service, router};
+use crate::api::{Heartbeats, Service, router};
 use crate::desks::Desks;
 
 /// Where the desks load from, by their manifests' signatures.
@@ -215,6 +215,7 @@ async fn nothing_outside_a_desk_and_nothing_hidden_is_served() {
         "/desks/trading/%2E%2E/secret.txt",
         "/desks/trading/..%2Fsecret.txt",
         "/desks/trading/..%5Csecret.txt",
+        "/desks/trading/qordia.json%3A%3A$DATA",
         "/desks/%2E/trading/qordia.json",
         "/desks/none/qordia.json",
         "/desks/secret.txt/v2/apps",
@@ -281,8 +282,9 @@ async fn admins_see_what_the_installations_run() {
     };
     let hour = Duration::from_hours(1);
     let before = |time| MADE.saturating_sub(time);
+    let month = 30 * 24 * hour;
     let keep = |heard: &[Installation], at| service.fleet.keep(heard, at).unwrap();
-    keep(&[installation(1, "0.3.0")], before(KEPT + hour));
+    keep(&[installation(1, "0.3.0")], before(month + hour));
     keep(&[installation(2, "0.4.0")], before(hour));
     keep(&[installation(3, "0.4.0")], MADE);
 

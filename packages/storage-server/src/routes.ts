@@ -80,6 +80,8 @@ export async function route(
     return;
   }
   const named = deskOf(desk);
+  // The answer does not wait for this.
+  void service.seen.note(named, who.user);
   const asked = {
     service,
     who,
@@ -101,8 +103,6 @@ async function list({ service, who, desk, member, place, response }: Asked, afte
   const from = after === null ? null : keyOf('`after`', after);
   const rows = Limit.documentsPerPage + 1;
   const namespaces = readsOf(who, desk, member, place);
-  // A desk lists the user's documents each time it syncs. The answer does not wait for this.
-  if (place.scope === 'user') void service.seen.note(desk, who.user);
   const entries = await within(listFirst(service.provider, namespaces, from, rows));
   const page = entries.slice(0, Limit.documentsPerPage);
   const next = entries.length > page.length ? { next: page.at(-1)?.key } : {};

@@ -4,6 +4,7 @@
 // the desk again is still one, until the provider says otherwise. Windows only for now.
 import { deepEqual, equal, ok } from 'node:assert/strict';
 
+import { toSegment } from '@qordia/protocol/storage';
 import { MemoryProvider } from '@qordia/storage-provider-kit';
 import { loadDesks } from '@qordia/storage-server';
 
@@ -141,8 +142,7 @@ async function finds(port, titles) {
  */
 async function status(url, authorization) {
   ok(authorization.startsWith('Bearer '), 'the desk sent the service a token');
-  const desk = Buffer.from(ID).toString('base64url');
-  const at = `${url}/v1/${desk}/team/workspace?role=trader`;
+  const at = `${url}/v1/${toSegment(ID)}/team/workspace?role=trader`;
   const answer = await fetch(at, { headers: { authorization } });
   return answer.status;
 }

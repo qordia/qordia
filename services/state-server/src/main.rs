@@ -14,13 +14,12 @@ mod seen;
 #[cfg(test)]
 mod tests;
 
-use std::env;
 use std::error::Error;
 use std::path::Path;
 use std::process::ExitCode;
 use std::sync::Arc;
 
-use qordia_adapter_http::{Access, FETCH_TIMEOUT, HttpFetch, Network, SystemClock, run_service};
+use qordia_adapter_http::{Access, SystemClock, optional_setting, run_service, setting};
 use qordia_adapter_postgres::PostgresStore;
 use tokio::net::TcpListener;
 
@@ -32,17 +31,15 @@ fn main() -> ExitCode {
 }
 
 fn serve() -> Result<(), Box<dyn Error>> {
-    let setting = |name| env::var(name).map_err(|_| format!("{name} is not set"));
     // Opened and dropped outside the tasks, as the Postgres client may not block one.
     let store = Arc::new(PostgresStore::open(&setting("DATABASE_URL")?)?);
     let clock = Arc::new(SystemClock);
     let issuer = setting("QORDIA_ISSUER")?;
-    let desks = env::var_os("QORDIA_DESKS").filter(|folder| !folder.is_empty());
-    let desks = desks.map(|folder| Desks::read(Path::new(&folder), &issuer));
+    let desks =
+        optional_setting("QORDIA_DESKS").map(|folder| Desks::read(Path::new(&folder), &issuer));
     let desks = desks.transpose()?.unwrap_or_default();
     let records = Records::new(issuer.clone(), clock.clone(), to_stdout()?);
-    let fetch = HttpFetch::new(&Network::new(&[], &[])?, FETCH_TIMEOUT)?;
-    let access = Access::new(issuer, setting("QORDIA_AUDIENCE")?, fetch, clock.clone());
+    let access = Access::new(issuer, setting("QORDIA_AUDIENCE")?, clock.clone())?;
     let service = api::router(store.id()?, store.clone(), access, desks, records, clock);
     let listen = setting("QORDIA_LISTEN")?;
     tokio::runtime::Runtime::new()?.block_on(async {

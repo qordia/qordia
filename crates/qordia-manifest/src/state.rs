@@ -55,7 +55,8 @@ fn team_workspace(name: &str) -> Result<Key, Issue> {
     })
 }
 
-/// The state services of `record`: one for each kind that names its own, and one for the rest.
+/// The state services of `record`: those that kinds name as their own, and one for the rest. What
+/// names the same one twice shares it.
 fn services(
     record: record::RemoteState,
     apps: &[record::App],
@@ -70,13 +71,23 @@ fn services(
         (SyncedKind::Theme, kinds.theme),
     ];
     let mut rest = BTreeSet::from(SyncedKind::ALL);
-    let mut services = Vec::new();
+    let mut services: Vec<RemoteState> = Vec::new();
+    let mut add = |service: RemoteState| {
+        let same = |it: &&mut RemoteState| {
+            (&it.url, &it.scopes, it.live) == (&service.url, &service.scopes, service.live)
+        };
+        match services.iter_mut().find(same) {
+            Some(it) => it.kinds.extend(service.kinds),
+            None => services.push(service),
+        }
+    };
     for (kind, service) in own {
         let Some(service) = service else { continue };
         rest.remove(&kind);
         let at = format!("state.remote.kinds.{}", DocumentKind::from(kind));
         let kinds = BTreeSet::from([kind]);
-        services.extend(check_service(&service, &at, kinds, apps, desk, issues));
+        let service = check_service(&service, &at, kinds, apps, desk, issues);
+        service.into_iter().for_each(&mut add);
     }
     let shared = record::KindService {
         url: record.url,
@@ -84,7 +95,8 @@ fn services(
         live: record.live,
     };
     let shared = check_service(&shared, "state.remote", rest, apps, desk, issues);
-    services.extend(shared.filter(|service| !service.kinds.is_empty()));
+    let shared = shared.filter(|service| !service.kinds.is_empty());
+    shared.into_iter().for_each(&mut add);
     services
 }
 
@@ -184,23 +196,24 @@ mod tests {
         assert_eq!(scopes, ["state"]);
     }
 
+    /// The state service at `name`.
+    fn at(name: &str) -> Value {
+        json!({ "url": format!("https://{name}.example"), "scopes": ["state"] })
+    }
+
+    /// The services of a desk whose `kinds` name theirs, and what each keeps.
+    fn kept(kinds: Value) -> Vec<(String, BTreeSet<SyncedKind>)> {
+        let mut remote = at("shared");
+        remote["kinds"] = kinds;
+        let desk = desk(&json!({ "remote": remote })).unwrap();
+        let services = desk.state().remote.iter();
+        let host = |service: &RemoteState| service.url.host_str().unwrap().to_owned();
+        let kept = services.map(|service| (host(service), service.kinds.clone()));
+        kept.collect()
+    }
+
     #[test]
     fn a_kind_of_document_may_have_a_service_of_its_own() {
-        let at =
-            |name: &str| json!({ "url": format!("https://{name}.example"), "scopes": ["state"] });
-        let kept = |kinds: Value| {
-            let mut remote = at("shared");
-            remote["kinds"] = kinds;
-            let desk = desk(&json!({ "remote": remote })).unwrap();
-            let services = desk.state().remote.iter();
-            let kept = services.map(|service| {
-                (
-                    service.url.host_str().unwrap().to_owned(),
-                    service.kinds.clone(),
-                )
-            });
-            kept.collect::<Vec<_>>()
-        };
         let one = |name: &str, kinds: &[SyncedKind]| {
             (
                 format!("{name}.example"),
@@ -213,6 +226,14 @@ mod tests {
             [
                 one("layouts", &[workspace]),
                 one("shared", &[settings, state, theme])
+            ]
+        );
+        let twice = json!({ "workspace": at("own"), "settings": at("own"), "theme": at("shared") });
+        assert_eq!(
+            kept(twice),
+            [
+                one("own", &[workspace, settings]),
+                one("shared", &[state, theme])
             ]
         );
         let all = ["workspace", "state", "settings", "theme"].map(|kind| (kind, at(kind)));

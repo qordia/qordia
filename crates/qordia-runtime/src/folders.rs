@@ -8,7 +8,7 @@ use qordia_modules::MANIFEST_FILE;
 use qordia_policy::{Policies, PolicyError};
 use url::Url;
 
-use crate::load::{Fetch, Fetched, LoadError, ModuleFolders, Package, load_bytes};
+use crate::load::{Fetch, Fetched, LoadError, Package, load_bytes};
 use crate::policy::origin;
 
 /// The `qordia-module.json` of the module listed as `source`, and the folder it loaded from after
@@ -60,15 +60,16 @@ pub(crate) fn refused(package: Package, folder: &Url, source: PolicyError) -> Lo
     }
 }
 
-/// The folder of the npm package `name`: the runtime's own, else the one in the nearest
+/// The folder of the npm package `name`: the runtime's own in `own`, else the one in the nearest
 /// `node_modules` above the folder of `manifest` when that is a local file. Another user of the
-/// computer may have put that one there, so only in development does it go first, with the
+/// computer may have put that one there, so only in development (`dev`) does it go first, with the
 /// runtime's own for when it may not run. Package managers may link it from elsewhere: the bundle
 /// server follows the link.
 pub(crate) fn package_folders(
     manifest: &Url,
     name: &str,
-    folders: ModuleFolders<'_>,
+    own: Option<&Path>,
+    dev: bool,
 ) -> Result<(Url, Option<Url>), LoadError> {
     let missing = || LoadError::NoPackage {
         name: name.to_owned(),
@@ -83,10 +84,10 @@ pub(crate) fn package_folders(
         let package = folder.join("node_modules").join(name);
         package.is_dir().then_some(package)
     });
-    let own = folders.own.map(|own| own.join(name)).filter(|p| p.is_dir());
+    let own = own.map(|own| own.join(name)).filter(|p| p.is_dir());
     let url = |folder: PathBuf| Url::from_directory_path(folder).map_err(|()| missing());
     match (installed, own) {
-        (Some(installed), Some(own)) if folders.dev => Ok((url(installed)?, Some(url(own)?))),
+        (Some(installed), Some(own)) if dev => Ok((url(installed)?, Some(url(own)?))),
         (_, Some(only)) | (Some(only), None) => Ok((url(only)?, None)),
         (None, None) => Err(missing()),
     }

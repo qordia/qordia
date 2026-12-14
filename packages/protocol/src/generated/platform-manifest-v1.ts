@@ -574,7 +574,7 @@ export interface Roles {
     [k: string]: string[];
   };
   /**
-   * The roles, from `grants`, whose users may change the team's layouts: those for everyone, and those for one role. The storage service reads this from the manifest too. Without it, nobody may.
+   * The roles, from `grants`, whose users may change the team's layouts, those for everyone and those for one role, and see in the admin service what the desk's installations run. The services read this from the manifest. Without it, nobody may.
    */
   admins?: string[];
 }

@@ -47,7 +47,7 @@ pub use crashes::{CrashReporter, crash_reporter};
 pub use idp::HttpIdp;
 pub use metrics::{Exporting, Readings, heartbeats, metrics_exporter};
 pub use network::{Network, NetworkError};
-pub use service::run_service;
+pub use service::{optional_setting, run_service, setting};
 pub use state::HttpStateService;
 pub use telemetry::telemetry_exporter;
 
@@ -187,7 +187,8 @@ impl Fetch for HttpFetch {
 
 /// `base` with `segments` after its path, whether it ends in a slash or not, as a service's API
 /// goes under the URL it is given. With no segments, `base` as it is.
-fn under<'a>(base: &Url, segments: impl IntoIterator<Item = &'a str>) -> Url {
+#[must_use]
+pub fn under<'a>(base: &Url, segments: impl IntoIterator<Item = &'a str>) -> Url {
     let mut segments = segments.into_iter().peekable();
     let mut url = base.clone();
     if segments.peek().is_some()

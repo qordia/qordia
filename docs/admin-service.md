@@ -63,7 +63,7 @@ private key away from the service: it only needs the public ones.
 
 **What is in the folder is public to everyone who reaches the service.** A desk is read before anyone
 signs in, so put no secret there. Files and folders whose names start with a dot are not served, nor,
-on Windows, those with a `~` in their names.
+on Windows, those with a `~` in their names, nor what a link in the folder leads to outside it.
 
 ## The app directory
 

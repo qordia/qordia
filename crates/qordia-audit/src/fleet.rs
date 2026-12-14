@@ -1,10 +1,18 @@
 //! The installations that run a company's desks, as their heartbeats tell.
 
+use core::time::Duration;
+
 use qordia_core::{Limit, Timestamp};
-use qordia_types::fleet_v1::FleetGroup;
+use qordia_types::fleet_v1::{FleetGroup, FleetReport};
 
 use crate::attribute::{DESK, INSTALLATION, OS, VERSION, WEBVIEW};
-use crate::metrics::Heartbeat;
+use crate::metrics::{HEARTBEAT_ROUNDS, Heartbeat, ROUND};
+
+/// How long an installation counts after its last heartbeat.
+const KEPT: Duration = Duration::from_hours(30 * 24);
+
+/// The same for one that runs now: two heartbeats.
+const RUNNING: Duration = Duration::from_secs(2 * HEARTBEAT_ROUNDS * ROUND.as_secs());
 
 /// An installation that runs a desk, as a heartbeat tells of it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -78,6 +86,28 @@ pub trait Fleet: Send + Sync {
     ///
     /// [`FleetError`] when they cannot be deleted.
     fn forget(&self, since: Timestamp) -> Result<(), FleetError>;
+
+    /// What the installations of `desk` that count at `now` run.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::groups`].
+    fn report(&self, desk: &str, now: Timestamp) -> Result<FleetReport, FleetError> {
+        let (since, lately) = (now.saturating_sub(KEPT), now.saturating_sub(RUNNING));
+        Ok(FleetReport {
+            desk: desk.to_owned(),
+            groups: self.groups(desk, since, lately)?,
+        })
+    }
+
+    /// Forgets the installations that no longer count at `now`.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::forget`].
+    fn tidy(&self, now: Timestamp) -> Result<(), FleetError> {
+        self.forget(now.saturating_sub(KEPT))
+    }
 }
 
 #[cfg(test)]
@@ -129,5 +159,24 @@ mod tests {
     #[test]
     fn a_fleet_in_memory_is_a_fleet() {
         check_fleet(&MemoryFleet::default()).unwrap();
+    }
+
+    #[test]
+    fn an_installation_runs_for_two_heartbeats_and_counts_for_thirty_days() {
+        let fleet = MemoryFleet::default();
+        let heard = heard(Some(ID)).unwrap();
+        let at = Timestamp::from_millis(1_000);
+        fleet.keep(&[heard], at).unwrap();
+        let counts = |after| {
+            let now = at.saturating_add(after);
+            fleet.tidy(now).unwrap();
+            let groups = fleet.report("acme-trading", now).unwrap().groups;
+            groups.first().map(|it| (it.installations, it.running))
+        };
+        let moment = Duration::from_millis(1);
+        assert_eq!(counts(Duration::from_mins(30)), Some((1, 1)));
+        assert_eq!(counts(Duration::from_mins(30) + moment), Some((1, 0)));
+        assert_eq!(counts(KEPT), Some((1, 0)));
+        assert_eq!(counts(KEPT + moment), None);
     }
 }

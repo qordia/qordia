@@ -149,9 +149,15 @@ fn lay(
 ) -> Vec<String> {
     let issues = modules.add_team(team).into_iter();
     let mut left_out: Vec<String> = issues.map(|issue| format!("in {whose}, {issue}")).collect();
-    if let Err(error) = with_tokens(theme, &team.theme) {
-        left_out.push(format!("the theme in {whose} is left out\n{error}"));
-        team.theme.clear();
+    if team.theme.is_empty() {
+        return left_out;
+    }
+    match with_tokens(theme.as_ref(), &team.theme) {
+        Ok(laid) => *theme = Some(laid),
+        Err(error) => {
+            left_out.push(format!("the theme in {whose} is left out\n{error}"));
+            team.theme.clear();
+        }
     }
     left_out
 }

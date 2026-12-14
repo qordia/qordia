@@ -88,10 +88,13 @@ impl Service {
         done.map_err(|error| StoreError::unavailable(&error))?
     }
 
-    /// Keeps that the user of `place` was there. The request does not wait for this.
-    fn note(&self, place: Place) {
+    /// Keeps that `user` uses `desk`. The request does not wait for this.
+    fn note(&self, desk: &PlatformId, user: &UserKey) {
+        let Some(visit) = self.seen.visit(desk, user) else {
+            return;
+        };
         let (seen, store) = (Arc::clone(&self.seen), Arc::clone(&self.store));
-        let _on_its_own = tokio::task::spawn_blocking(move || seen.note(&*store, place));
+        let _on_its_own = tokio::task::spawn_blocking(move || seen.keep(&*store, &visit));
     }
 
     /// The place that the path and the `role` of a request name, and who `user` is on its desk.
@@ -102,6 +105,7 @@ impl Service {
         role: Option<&str>,
     ) -> Result<(Place, Member), Refusal> {
         let desk = parsed("the desk", desk, PlatformId::parse)?;
+        self.note(&desk, &user.key);
         let member = self.desks.member(&desk, &user.claims);
         let place = Place::at(desk, user.key, scope, kind, role).ok_or(Refusal::NoPlace)?;
         Ok((place, member))
@@ -181,7 +185,6 @@ async fn list(
     Query(Which { after, role }): Query<Which>,
 ) -> Result<Json<DocumentPage>, Refusal> {
     let (place, member) = service.place(user, [&desk, &scope, &kind], role.as_deref())?;
-    service.note(place.clone());
     let places = member.reads(place)?;
     let after = after.map(|after| parsed("`after`", &after, Key::parse));
     let after = after.transpose()?;

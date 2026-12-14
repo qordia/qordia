@@ -11,7 +11,7 @@ use crate::Attribute;
 pub const ROUND: Duration = Duration::from_secs(60);
 
 /// The rounds from one heartbeat to the next: 15 minutes.
-const HEARTBEAT_ROUNDS: u64 = 15;
+pub(crate) const HEARTBEAT_ROUNDS: u64 = 15;
 
 /// What a metric measures. Each is a gauge: a reading at a time.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]

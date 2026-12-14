@@ -1,6 +1,7 @@
 //! Who sends a request to one of Qordia's own services, by the signature, issuer and audience of
 //! their access token, and what the service answers when it refuses one.
 
+use std::error::Error;
 use std::fmt::Display;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -12,8 +13,8 @@ use qordia_auth::{Bearer, Claims, Provider, TokenError};
 use qordia_core::{Classify, Clock, ErrorCode, Limit, Timestamp, lock};
 use qordia_runtime::{Fetch, to_platform_error};
 
-use crate::HttpFetch;
 use crate::token::verify;
+use crate::{FETCH_TIMEOUT, HttpFetch, Network};
 
 /// How long the provider's keys are used before they are fetched again, as it may have revoked one.
 const KEYS: Duration = Duration::from_hours(1);
@@ -62,19 +63,26 @@ impl Classify for AccessError {
 }
 
 impl Access {
-    /// Tokens of `issuer` for `audience`, whose keys `fetch` gets.
-    #[must_use]
-    pub fn new(issuer: String, audience: String, fetch: HttpFetch, clock: Arc<dyn Clock>) -> Self {
-        Self {
+    /// Tokens of `issuer` for `audience`.
+    ///
+    /// # Errors
+    ///
+    /// When the system cannot make an HTTP client, which gets the issuer's keys.
+    pub fn new(
+        issuer: String,
+        audience: String,
+        clock: Arc<dyn Clock>,
+    ) -> Result<Self, Box<dyn Error>> {
+        Ok(Self {
             issuer,
             audience,
-            fetch,
+            fetch: HttpFetch::new(&Network::new(&[], &[])?, FETCH_TIMEOUT)?,
             clock,
             keys: Mutex::new(Keys {
                 asked: Timestamp::EPOCH,
                 document: None,
             }),
-        }
+        })
     }
 
     /// The same with the provider's `keys`, a JWKS document, which it never asks for.

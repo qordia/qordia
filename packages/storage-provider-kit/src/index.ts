@@ -7,7 +7,7 @@
  */
 export { checkProvider } from './check';
 export { MemoryProvider, byUtf8 } from './memory';
-export { type Owner, longestNamespace, namespace, userKey } from './namespace';
+export { type Owner, longestNamespace, namespace, userKey, userOf } from './namespace';
 export { type Placed, scanFrom, scanPage } from './scan';
 
 /** A document as a provider keeps it. */

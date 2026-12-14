@@ -34,8 +34,7 @@ impl Registry {
         }
         let clash = &mut |clash: Clash<'_>| issues.extend(team_clash(&clash, over));
         self.team_keys.insert(0, over.clone());
-        let layers: Vec<_> = self.team_keys.iter().collect();
-        self.commands = keys::commands(&self.modules, &layers, clash);
+        self.commands = keys::commands(&self.modules, &self.team_keys, clash);
         issues
     }
 

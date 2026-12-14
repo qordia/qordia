@@ -22,6 +22,12 @@ impl Timestamp {
         self.0
     }
 
+    /// The same as a signed number, as documents and databases have it, or the largest one.
+    #[must_use]
+    pub fn as_signed_millis(self) -> i64 {
+        i64::try_from(self.0).unwrap_or(i64::MAX)
+    }
+
     /// `self + duration`, or the last timestamp there is.
     #[must_use]
     pub fn saturating_add(self, duration: Duration) -> Self {
