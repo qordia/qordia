@@ -9,6 +9,8 @@ mod error;
 #[cfg(windows)]
 mod negotiate;
 #[cfg(windows)]
+mod processes;
+#[cfg(windows)]
 mod proxy;
 #[cfg(windows)]
 mod webview;
@@ -23,6 +25,8 @@ pub use crash::crash;
 pub use error::SysError;
 #[cfg(windows)]
 pub use negotiate::{Negotiate, Package};
+#[cfg(windows)]
+pub use processes::{ProcessFailure, on_process_failed};
 #[cfg(windows)]
 pub use proxy::{ProxySettings, pac_answer, proxy_settings};
 #[cfg(windows)]

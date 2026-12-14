@@ -346,6 +346,8 @@ pub enum AuditType {
     AppClosed,
     #[serde(rename = "window.unprotected")]
     WindowUnprotected,
+    #[serde(rename = "page.failed")]
+    PageFailed,
     #[serde(rename = "bridge.connected")]
     BridgeConnected,
     #[serde(rename = "bridge.rejected")]
@@ -385,6 +387,7 @@ impl ::std::fmt::Display for AuditType {
             Self::AppLaunched => f.write_str("app.launched"),
             Self::AppClosed => f.write_str("app.closed"),
             Self::WindowUnprotected => f.write_str("window.unprotected"),
+            Self::PageFailed => f.write_str("page.failed"),
             Self::BridgeConnected => f.write_str("bridge.connected"),
             Self::BridgeRejected => f.write_str("bridge.rejected"),
             Self::WorkspacePublished => f.write_str("workspace.published"),
@@ -419,6 +422,7 @@ impl ::std::str::FromStr for AuditType {
             "app.launched" => Ok(Self::AppLaunched),
             "app.closed" => Ok(Self::AppClosed),
             "window.unprotected" => Ok(Self::WindowUnprotected),
+            "page.failed" => Ok(Self::PageFailed),
             "bridge.connected" => Ok(Self::BridgeConnected),
             "bridge.rejected" => Ok(Self::BridgeRejected),
             "workspace.published" => Ok(Self::WorkspacePublished),

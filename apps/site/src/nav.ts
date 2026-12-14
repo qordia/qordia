@@ -36,6 +36,7 @@ export const SIDEBAR: Group[] = [
       page('Storage in production', '/docs/storage-operations'),
       page('The admin service', '/docs/admin-service'),
       page('Audit and telemetry', '/docs/telemetry'),
+      page('When things fail', '/docs/resilience'),
     ],
   },
   {

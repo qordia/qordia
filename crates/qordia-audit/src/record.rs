@@ -134,7 +134,7 @@ fn fill(record: &mut AuditRecord, event: &Event<'_>) {
             needs,
             ..
         } => refused_call(record, caller, command, needs),
-        Event::WindowUnprotected(whose) => caller(record, whose),
+        Event::WindowUnprotected(whose) | Event::PageFailed { whose, .. } => caller(record, whose),
         Event::AppLaunched(app, instance) | Event::AppClosed(app, instance) => {
             record.app = Some(app_of(app, Some(instance)));
         }

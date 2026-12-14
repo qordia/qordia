@@ -6,11 +6,11 @@ use std::sync::Arc;
 use tauri::image::Image;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Manager, RunEvent, Runtime};
+use tauri::{AppHandle, Manager, RunEvent, Runtime, WebviewWindow};
 
 use qordia_core::Limit;
 use qordia_runtime::Runtime as Desk;
-use qordia_windows::DeskText;
+use qordia_windows::{DeskText, Question};
 
 use crate::brand;
 use crate::desk;
@@ -204,6 +204,25 @@ pub fn confirm_link(origin: &str, name: &str) -> bool {
         .set_buttons(rfd::MessageButtons::OkCancel)
         .show();
     answer == rfd::MessageDialogResult::Ok
+}
+
+/// Asks the user `question` in a dialog over `window`, and waits for the answer. The answer that
+/// changes nothing comes first, so it is what Enter gives, and what closing the dialog gives too.
+pub(crate) fn answers<R: Runtime>(window: &WebviewWindow<R>, question: Question) -> bool {
+    let Question {
+        title,
+        text,
+        yes,
+        no,
+    } = question;
+    let answer = rfd::MessageDialog::new()
+        .set_parent(window)
+        .set_level(rfd::MessageLevel::Warning)
+        .set_title(title)
+        .set_description(text)
+        .set_buttons(rfd::MessageButtons::OkCancelCustom(no, yes.clone()))
+        .show();
+    answer == rfd::MessageDialogResult::Custom(yes)
 }
 
 /// Tells the user what happened, in a dialog: `Ok` as news, `Err` as a failure.

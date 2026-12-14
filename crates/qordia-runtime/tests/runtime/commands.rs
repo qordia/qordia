@@ -39,7 +39,7 @@ pub(crate) fn told(command: &str) -> Value {
 }
 
 /// A module that runs other modules' commands.
-fn dock() -> Value {
+pub(crate) fn dock() -> Value {
     json!({"id": "acme.dock", "version": "1.0.0", "engine": "*", "title": "Dock",
         "main": "index.js"})
 }

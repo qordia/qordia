@@ -8,9 +8,10 @@ use qordia_core::{InstanceId, lock};
 
 use crate::edge::Strip;
 use crate::geometry::{Corner, Position, Size};
-use crate::host::{Frame, HostError, HostEvent, Spot, WindowHost, WindowSpec, WindowState};
+use crate::host::{Frame, HostError, HostEvent, Spot, WindowHost, WindowState};
 use crate::monitor::{Area, Monitor};
-use crate::text::DeskText;
+use crate::spec::WindowSpec;
+use crate::text::{DeskText, Question, StoppedText};
 
 /// A request the fake host received.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -29,6 +30,10 @@ pub enum Request {
     Show(InstanceId, bool),
     /// `WindowHost::reload`.
     Reload(InstanceId),
+    /// `WindowHost::rebuild`.
+    Rebuild(Box<WindowSpec>, Option<StoppedText>),
+    /// `WindowHost::ask`.
+    Ask(InstanceId, Question),
     /// `WindowHost::retitle`.
     Retitle(InstanceId, String),
     /// `WindowHost::reserve`.
@@ -60,6 +65,7 @@ impl Request {
                 let instance = spec.instance;
                 HostEvent::Opened { instance, state }
             }
+            Self::Rebuild(spec, _) => HostEvent::Rebuilt(spec.instance),
             Self::Close(instance) => HostEvent::Closed(instance),
             Self::Move(instance, spot) => HostEvent::Moved {
                 instance,
@@ -76,6 +82,7 @@ impl Request {
             },
             Self::Show(..)
             | Self::Reload(_)
+            | Self::Ask(..)
             | Self::Retitle(..)
             | Self::Reserve(..)
             | Self::ShowApps(_)
@@ -226,6 +233,14 @@ impl WindowHost for FakeWindowHost {
 
     fn reload(&self, instance: &InstanceId) -> Result<(), HostError> {
         self.record(Request::Reload(instance.clone()))
+    }
+
+    fn rebuild(&self, spec: WindowSpec, stopped: Option<StoppedText>) -> Result<(), HostError> {
+        self.record(Request::Rebuild(Box::new(spec), stopped))
+    }
+
+    fn ask(&self, instance: &InstanceId, question: Question) -> Result<(), HostError> {
+        self.record(Request::Ask(instance.clone(), question))
     }
 
     fn retitle(&self, instance: &InstanceId, title: &str) -> Result<(), HostError> {

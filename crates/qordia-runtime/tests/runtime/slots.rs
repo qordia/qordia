@@ -19,14 +19,14 @@ use crate::signing::{respond, sign_in, sign_out};
 use crate::support::{Desk, desk_with, fixture_with, manifest_with_sign_in, no_fetch};
 
 /// A module that shows the splash and the sign-in page.
-fn brand() -> Value {
+pub(crate) fn brand() -> Value {
     json!({"id": "acme.brand", "version": "1.0.0", "engine": "*", "title": "Brand",
         "main": "index.js", "permissions": ["auth.signIn"], "window": {"width": 420, "height": 520},
         "contributes": {"slots": ["splash", "sign-in"]}})
 }
 
 /// A module that shows while the workspace has no app window open.
-fn welcome() -> Value {
+pub(crate) fn welcome() -> Value {
     json!({"id": "acme.welcome", "version": "1.0.0", "engine": "*", "title": "Welcome",
         "main": "index.js", "contributes": {"slots": ["empty-workspace"]}})
 }
@@ -54,7 +54,7 @@ fn signed_out_with(modules: &[Value]) -> (Desk, InstanceId) {
 }
 
 /// A sign-in desk with `modules`, started with nobody signed in: the brand's window, opened.
-fn signed_out_shown(modules: &[Value]) -> (Desk, InstanceId) {
+pub(crate) fn signed_out_shown(modules: &[Value]) -> (Desk, InstanceId) {
     let (desk, brand) = signed_out_with(modules);
     desk.opened(&brand);
     let shown = [

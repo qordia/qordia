@@ -21,6 +21,7 @@ mod monitors;
 mod notifying;
 mod protecting;
 mod publishing;
+mod recovering;
 mod refusals;
 mod roles;
 mod saving;
@@ -74,6 +75,7 @@ use modules::ModuleWindows;
 use monitors::Monitors;
 use notifying::Notifying;
 use publishing::TeamChange;
+use recovering::Recovering;
 use roles::Admitted;
 use session::Session;
 use windows::{Owned, Start, Waiting};
@@ -163,6 +165,8 @@ pub struct Runtime {
     layout: Mutex<Layout>,
     /// The changes to the team's workspaces that wait for the next sync, and who hears of each.
     team_changes: Mutex<Vec<(TeamChange, Reply)>>,
+    /// The pages that failed. Held only to read or write it.
+    recovering: Mutex<Recovering>,
     /// Held only to read or write it.
     monitors: Mutex<Monitors>,
     /// Held while apps hear what a state key or the desk's look has become.
@@ -251,6 +255,7 @@ impl Runtime {
             owned: Mutex::new(BTreeMap::new()),
             layout: Mutex::new(Layout::default()),
             team_changes: Mutex::default(),
+            recovering: Mutex::default(),
             monitors: Mutex::new(Monitors::default()),
             telling: Mutex::new(()),
             theme: default_theme().ok().map(ThemeStack::plain),
@@ -320,6 +325,7 @@ impl Runtime {
         self.choices_tick();
         self.notifications_tick();
         self.expire_waiting();
+        self.recover_tick();
         self.reload_modules();
         self.ports.audit.tick();
     }

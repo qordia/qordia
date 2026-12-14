@@ -170,6 +170,18 @@ impl Runtime {
             tracing::warn!(%instance, %error, "cannot show or hide the empty workspace's window");
         }
     }
+
+    /// Shows the window of `instance` again if it is the `empty-workspace` module's, hidden as its
+    /// page started again, and the workspace is empty.
+    pub(super) fn check_empty_again(&self, instance: &InstanceId) {
+        let modules = &self.admitted().modules;
+        let shows = modules.slot(Slot::EmptyWorkspace);
+        let whose = self.module_of(instance);
+        if shows.is_some_and(|shows| whose.is_some_and(|it| it.module.id == shows.module.id)) {
+            self.module_windows().empty = None;
+            self.check_empty();
+        }
+    }
 }
 
 /// The slot whose window is `instance`, among the windows of `slots`.

@@ -24,7 +24,7 @@ use qordia_adapter_keyring::OsKeyring;
 use qordia_adapter_policy::{Place, StoredPolicy};
 use qordia_adapter_tauri::{
     confirm_link, keep_running_in_tray, plugin, report_failure, serve_bundles, serve_modules,
-    serve_theme, with_desk,
+    serve_theme, watch_pages, with_desk,
 };
 use qordia_audit::Auditor;
 use qordia_auth::desk_of;
@@ -186,7 +186,8 @@ fn run(
         .plugin(single_instance())
         .plugin(tauri_plugin_deep_link::init())
         .plugin(plugin(desk.policies.single_sign_on()));
-    let builder = serve_bundles(builder, desk.manifest.apps()).map_err(|e| e.to_string())?;
+    let builder =
+        serve_bundles(watch_pages(builder), desk.manifest.apps()).map_err(|e| e.to_string())?;
     let version = context.package_info().version.to_string();
     let name = &desk.manifest.platform().name;
     let builder = serve_theme(builder, desk.theme.as_ref(), name, &version);

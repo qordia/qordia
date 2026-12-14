@@ -3,14 +3,16 @@
 //! So reports come in order, a window dragged across the screen reports at most once a frame,
 //! and the event loop never waits for the desktop agent.
 
+use std::collections::BTreeMap;
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::thread;
 use std::time::Duration;
 
 use qordia_core::{InstanceId, lock};
-use qordia_windows::{Corner, HostError, HostEvent, Kind, Size, WindowState};
+use qordia_windows::{Corner, HostError, HostEvent, Kind, PageFailure, Size, WindowState};
 use tauri::{AppHandle, Manager, Runtime, WebviewWindow};
 
+use crate::brand::Brand;
 use crate::host::dpi;
 use crate::{desk, page_of, pages, window_of};
 
@@ -27,15 +29,21 @@ pub(crate) enum News {
     Closed,
     /// The user closed a module's window, which stays open.
     CloseRequested,
+    PageFailed(PageFailure),
+    Rebuilt,
+    /// The user said yes or no.
+    Answered(bool),
 }
 
-/// News not yet reported, oldest first: at most one [`News::Changed`] for each window, and one
-/// of each other kind.
 #[derive(Debug, Default)]
 struct Pending {
+    /// News not yet reported, oldest first: at most one [`News::Changed`] for each window, and one
+    /// of each other kind.
     news: Vec<(InstanceId, News)>,
     /// The window with the keyboard. Tauri's own `is_focused` is false while its webview has it.
     focused: Option<InstanceId>,
+    /// The windows being made again, and whether each is to close once it is.
+    rebuilding: BTreeMap<InstanceId, bool>,
 }
 
 #[derive(Debug, Default)]
@@ -47,6 +55,41 @@ pub(crate) struct Reports {
 impl Reports {
     pub(crate) fn add(&self, instance: InstanceId, news: News) {
         self.update(|pending| pending.add(instance, news));
+    }
+
+    /// The window of `instance` is made again from now on, and does not count as closed as it goes.
+    pub(crate) fn rebuild(&self, instance: InstanceId) {
+        lock(&self.pending).rebuilding.insert(instance, false);
+    }
+
+    /// If the window of `instance` is being made again, notes that it is to close once it is.
+    pub(crate) fn close_rebuilt(&self, instance: &InstanceId) -> bool {
+        let mut pending = lock(&self.pending);
+        let closes = pending.rebuilding.get_mut(instance);
+        closes.is_some_and(|closes| {
+            *closes = true;
+            true
+        })
+    }
+
+    /// The window of `instance` is made again, or cannot be. Whether it is to close now.
+    pub(crate) fn rebuilt(&self, instance: &InstanceId) -> bool {
+        let closes = lock(&self.pending).rebuilding.remove(instance);
+        closes.unwrap_or(false)
+    }
+
+    /// Notes that a window of `instance` is gone.
+    pub(crate) fn gone(&self, instance: InstanceId) {
+        self.update(|pending| {
+            if !pending.rebuilding.contains_key(&instance) {
+                pending.add(instance, News::Closed);
+            }
+        });
+    }
+
+    /// Whether the window of `instance` has the keyboard.
+    pub(crate) fn has_keyboard(&self, instance: &InstanceId) -> bool {
+        lock(&self.pending).focused.as_ref() == Some(instance)
     }
 
     /// Notes that the window of `instance` gained or lost the keyboard.
@@ -66,16 +109,13 @@ impl Reports {
         self.ready.notify_one();
     }
 
-    /// Waits for news, and takes it all.
-    fn take(&self) -> Pending {
+    /// Waits for news, and takes it all, with which window has the keyboard.
+    fn take(&self) -> (Vec<(InstanceId, News)>, Option<InstanceId>) {
         let wait = self
             .ready
             .wait_while(lock(&self.pending), |p| p.news.is_empty());
         let mut pending = wait.unwrap_or_else(PoisonError::into_inner);
-        Pending {
-            news: std::mem::take(&mut pending.news),
-            focused: pending.focused.clone(),
-        }
+        (std::mem::take(&mut pending.news), pending.focused.clone())
     }
 }
 
@@ -94,7 +134,7 @@ pub(crate) fn start<R: Runtime>(app: AppHandle<R>) -> std::io::Result<()> {
     app.manage(Arc::clone(&reports));
     let reporting = move || {
         loop {
-            let Pending { news, focused } = reports.take();
+            let (news, focused) = reports.take();
             for (instance, news) in news {
                 let has_focus = focused.as_ref() == Some(&instance);
                 report(&app, &instance, news, has_focus);
@@ -112,13 +152,18 @@ fn report<R: Runtime>(app: &AppHandle<R>, instance: &InstanceId, news: News, foc
         return;
     };
     let closed = news == News::Closed;
+    // Nothing more goes to a page that failed, though one that hangs may go on.
+    let lost = matches!(&news, News::PageFailed(how) if *how != PageFailure::Hung);
     for event in events(app, instance, news, focused) {
         if let Err(error) = runtime.on_host_event(&event) {
             tracing::warn!(%error, ?event, "window report rejected");
         }
     }
-    if closed {
+    if closed || lost {
         pages::gone(app, instance);
+    }
+    if closed && let Some(brand) = app.try_state::<Brand>() {
+        brand.pages.forget_stopped(instance);
     }
 }
 
@@ -135,6 +180,9 @@ fn events<R: Runtime>(
         (News::Closed, _) => vec![HostEvent::Closed(instance)],
         (News::CloseRequested, _) => vec![HostEvent::CloseRequested(instance)],
         (News::OpenFailed(reason), _) => vec![HostEvent::OpenFailed { instance, reason }],
+        (News::PageFailed(how), _) => vec![HostEvent::PageFailed { instance, how }],
+        (News::Rebuilt, _) => vec![HostEvent::Rebuilt(instance)],
+        (News::Answered(yes), _) => vec![HostEvent::Answered { instance, yes }],
         (_, None) => Vec::new(),
         (News::Opened, Some(window)) => {
             let opened = |state| HostEvent::Opened { instance, state };
@@ -203,7 +251,24 @@ mod tests {
             (b, News::Opened),
             (a, News::Closed),
         ];
-        assert_eq!(reports.take().news, news);
+        assert_eq!(reports.take().0, news);
+    }
+
+    #[test]
+    fn a_window_made_again_does_not_count_as_closed() {
+        let (reports, ids) = (Reports::default(), SequentialIdGen::new());
+        let a = InstanceId::generate(&ids);
+        assert!(!reports.close_rebuilt(&a), "it closes as any window does");
+        reports.rebuild(a.clone());
+        reports.gone(a.clone());
+        assert!(!reports.rebuilt(&a));
+        reports.add(a.clone(), News::Rebuilt);
+        assert_eq!(reports.take().0, [(a.clone(), News::Rebuilt)]);
+        reports.gone(a.clone());
+        assert_eq!(reports.take().0, [(a.clone(), News::Closed)]);
+        reports.rebuild(a.clone());
+        assert!(reports.close_rebuilt(&a));
+        assert!(reports.rebuilt(&a), "it was to close meanwhile");
     }
 
     #[test]
@@ -213,8 +278,8 @@ mod tests {
         reports.focus(a.clone(), true);
         reports.focus(b.clone(), true);
         reports.focus(a, false);
-        assert_eq!(reports.take().focused, Some(b.clone()));
+        assert_eq!(reports.take().1, Some(b.clone()));
         reports.focus(b, false);
-        assert_eq!(reports.take().focused, None);
+        assert_eq!(reports.take().1, None);
     }
 }

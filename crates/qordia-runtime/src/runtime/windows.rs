@@ -67,25 +67,7 @@ impl Runtime {
         instance: &InstanceId,
         start: Start,
     ) -> Result<(), RuntimeError> {
-        let spec = WindowSpec {
-            kind: Kind::App,
-            app: app.id.clone(),
-            instance: instance.clone(),
-            key: app.key.clone(),
-            title: app.title.clone(),
-            content: content(&app.source),
-            storage: self.storage(app.session.clone()),
-            protection: self.protection_of(app.into()),
-            copy_notice: self.copy_notice(app.into()),
-            spot: start.spot,
-            size: start.size.unwrap_or(app.size),
-            resizable: app.resizable,
-            focusable: true,
-            style: Style::NORMAL,
-            theme: if app.themed { self.page_theme() } else { None },
-            // Apps paint their own pages, as they do anywhere else.
-            translucent: false,
-        };
+        let spec = self.app_spec(app, instance, &start);
         let asked = self.user().and_then(|user| {
             if self.is_layout_due() {
                 return Err(RuntimeError::Unsettled);
@@ -109,6 +91,29 @@ impl Runtime {
             self.registry().release(instance)?;
         }
         asked
+    }
+
+    /// The window of `app`, as `instance`, where it is to `start`.
+    pub(super) fn app_spec(&self, app: &App, instance: &InstanceId, start: &Start) -> WindowSpec {
+        WindowSpec {
+            kind: Kind::App,
+            app: app.id.clone(),
+            instance: instance.clone(),
+            key: app.key.clone(),
+            title: app.title.clone(),
+            content: content(&app.source),
+            storage: self.storage(app.session.clone()),
+            protection: self.protection_of(app.into()),
+            copy_notice: self.copy_notice(app.into()),
+            spot: start.spot,
+            size: start.size.unwrap_or(app.size),
+            resizable: app.resizable,
+            focusable: true,
+            style: Style::NORMAL,
+            theme: if app.themed { self.page_theme() } else { None },
+            // Apps paint their own pages, as they do anywhere else.
+            translucent: false,
+        }
     }
 
     /// Where the pages of an app or module of `session` keep what they store: off the disk when the
@@ -161,7 +166,7 @@ impl Runtime {
 
     /// The user channel of the app in the window of `instance`. It takes the agent, so never
     /// while the registry is held.
-    fn channel_of(&self, instance: &InstanceId) -> Option<String> {
+    pub(super) fn channel_of(&self, instance: &InstanceId) -> Option<String> {
         self.agent().user_channel(instance).map(str::to_owned)
     }
 
@@ -246,6 +251,7 @@ impl Runtime {
             HostEvent::Closed(instance) => self.keyboard_moved(instance, false),
             _ => {}
         }
+        self.on_page_event(event);
         applied
     }
 

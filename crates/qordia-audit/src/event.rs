@@ -165,6 +165,13 @@ pub enum Event<'a> {
     AppClosed(&'a AppId, &'a InstanceId),
     /// A window opened that should stay out of captures, on a system that cannot keep it out.
     WindowUnprotected(Caller<'a>),
+    /// The page in a window failed.
+    PageFailed {
+        /// Whose window.
+        whose: Caller<'a>,
+        /// How.
+        reason: &'a str,
+    },
     /// A bridge client connected as an app.
     BridgeConnected(&'a AppId),
     /// A bridge client was refused.
@@ -235,6 +242,7 @@ impl Event<'_> {
             Self::AppLaunched(..) => AuditType::AppLaunched,
             Self::AppClosed(..) => AuditType::AppClosed,
             Self::WindowUnprotected(_) => AuditType::WindowUnprotected,
+            Self::PageFailed { .. } => AuditType::PageFailed,
             Self::BridgeConnected(_) => AuditType::BridgeConnected,
             Self::BridgeRejected { .. } => AuditType::BridgeRejected,
             Self::WorkspacePublished { .. } => AuditType::WorkspacePublished,
@@ -289,6 +297,7 @@ impl Event<'_> {
                 ErrorCode::Unavailable,
                 Some("this system cannot keep the window out of screenshots and recordings"),
             )),
+            Self::PageFailed { reason, .. } => Some((ErrorCode::Unavailable, Some(reason))),
             Self::StorageRefused { code, .. } => Some((code, None)),
             Self::PolicyApplied { refused: None, .. }
             | Self::ManifestLoaded { .. }
@@ -317,7 +326,7 @@ impl Event<'_> {
             Self::PermissionDenied {
                 caller, command, ..
             } => (caller.id(), command),
-            Self::WindowUnprotected(whose) => (whose.id(), ""),
+            Self::WindowUnprotected(whose) | Self::PageFailed { whose, .. } => (whose.id(), ""),
             Self::AppLaunched(app, _) | Self::AppClosed(app, _) | Self::BridgeConnected(app) => {
                 (app.as_str(), "")
             }

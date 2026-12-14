@@ -175,6 +175,15 @@ function outcome({ error, result }, expression) {
 }
 
 /**
+ * Crashes the process that runs the page, which answers with an event rather than a reply.
+ * @param {Page} target
+ */
+export async function crash(target) {
+  const crashed = (/** @type {Reply} */ it) => it.method === 'Inspector.targetCrashed';
+  await command(target, 'Page.crash', {}, 10_000, crashed);
+}
+
+/**
  * Calls a command as the page's app does.
  * @param {Page} target
  * @param {string} command

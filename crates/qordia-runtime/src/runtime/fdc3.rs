@@ -87,6 +87,13 @@ impl Runtime {
         self.page_left(instance);
     }
 
+    /// As [`Self::fdc3_gone`], for a page that failed in a window that stays: the page that takes
+    /// its place starts on the user channel it was on.
+    pub(super) fn fdc3_lost(&self, instance: &InstanceId) {
+        self.report(Input::PageLost { instance });
+        self.page_left(instance);
+    }
+
     fn fdc3_input(&self, input: Input<'_>) -> Result<(), RuntimeError> {
         let outbox = self.feed(self.agent(), input, || {})?;
         self.fdc3_act(&outbox);

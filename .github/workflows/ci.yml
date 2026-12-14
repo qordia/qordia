@@ -159,6 +159,11 @@ jobs:
         if: runner.os == 'Windows'
         run: pnpm test:clipboard
 
+      # Pages that crash, hang or lose their processes come back. docs/resilience.md
+      - name: Resilience
+        if: runner.os == 'Windows'
+        run: pnpm test:resilience
+
       # An app and a team layout for one role, which others do not get. docs/manifest.md
       - name: Roles
         if: runner.os == 'Windows'

@@ -25,6 +25,7 @@ mod monitors;
 mod notifications;
 mod pinning;
 mod publishing;
+mod recovering;
 mod reloading;
 mod roaming;
 mod roles;

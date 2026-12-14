@@ -243,11 +243,13 @@ pub enum Limit {
     /// Longest name a desk gives a role or a session, in bytes: short enough for a role's place in
     /// a state service to be no longer than a user's.
     GivenNameLength,
+    /// Most tries in ten minutes to start again what failed, such as a page.
+    Retries,
 }
 
 impl Limit {
     /// Every limit, so tests can hit each one.
-    pub const ALL: [Self; 108] = [
+    pub const ALL: [Self; 109] = [
         Self::ContextPayloadBytes,
         Self::ListenersPerChannel,
         Self::WindowsPerApp,
@@ -356,6 +358,7 @@ impl Limit {
         Self::StringBytes,
         Self::StringNameLength,
         Self::GivenNameLength,
+        Self::Retries,
     ];
 
     /// The largest allowed value.

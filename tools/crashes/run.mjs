@@ -10,7 +10,7 @@ import { hostname, userInfo } from 'node:os';
 import { join, resolve } from 'node:path';
 import { buffer } from 'node:stream/consumers';
 
-import { command, openApp, poll } from '../runtime/devtools.mjs';
+import { crash as crashPage, openApp, poll } from '../runtime/devtools.mjs';
 import {
   IDENTIFIER,
   KEPT,
@@ -74,9 +74,7 @@ async function crash() {
     `${DIR}/runtime-crash.log`,
     async (port) => {
       const blotter = await openApp(port, 'app-blotter');
-      const gone = (/** @type {{ method?: string }} */ it) =>
-        it.method === 'Inspector.targetCrashed';
-      await command(blotter, 'Page.crash', {}, 10_000, gone);
+      await crashPage(blotter);
       const kept = () => Promise.resolve(dumps(REPORTS).length > 0 || undefined);
       await poll(kept, 30_000, 'WebView2 kept no dump of the page');
       writeFileSync(CRASH_NOW, '');

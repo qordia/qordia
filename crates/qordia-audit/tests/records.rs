@@ -29,7 +29,7 @@ fn each_type_has_an_event_whose_record_reads_back() {
     let about = about().unwrap();
     let events = one_of_each(&about);
     let types: BTreeSet<AuditType> = events.iter().map(Event::kind).collect();
-    assert_eq!(types.len(), 27, "one event of each type");
+    assert_eq!(types.len(), 28, "one event of each type");
     for event in &events {
         let made = made(event);
         assert_eq!(made.type_, event.kind());

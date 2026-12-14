@@ -93,7 +93,9 @@ impl Runtime {
                 let (what, detail) = summary(json)?;
                 (*from, what, detail)
             }
-            Input::Disconnected { instance } if agent.is_connected(instance) => {
+            Input::Disconnected { instance } | Input::PageLost { instance }
+                if agent.is_connected(instance) =>
+            {
                 (*instance, "disconnected".to_owned(), String::new())
             }
             Input::SetUserChannel { instance, channel } => {
@@ -101,6 +103,7 @@ impl Runtime {
                 (*instance, "userChannelSet".to_owned(), channel)
             }
             Input::Disconnected { .. }
+            | Input::PageLost { .. }
             | Input::CloseFailed(_)
             | Input::Release { .. }
             | Input::Tick => {

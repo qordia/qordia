@@ -137,7 +137,9 @@ pub(crate) fn build_window<R: Runtime, M: Manager<R>>(
     // Released on the main thread, where it was made: had Tauri refused the window, it dropped its
     // reference here, which was not the last. If the desk is closing, it stays alive.
     app.run_on_main_thread(move || drop(environment)).ok();
-    built.map_err(|e| e.to_string())
+    let window = built.map_err(|e| e.to_string())?;
+    crate::failures::watch(&window);
+    Ok(window)
 }
 
 /// Builds the window `builder` describes, with its pages in `profile`.

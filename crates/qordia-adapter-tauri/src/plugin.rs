@@ -16,11 +16,13 @@ use tauri::ipc::{Channel, Invoke};
 use tauri::plugin::{Builder, TauriPlugin};
 use tauri::webview::PageLoadEvent;
 use tauri::{AppHandle, Manager, RunEvent, Runtime, State, Webview, WindowEvent};
+use url::Url;
 
 use crate::edges::{self, Edges};
 use crate::environment::SingleSignOn;
 use crate::frame::{self, DeskFrame};
 use crate::host::Hidden;
+use crate::own_pages::says_stopped;
 use crate::pages::{self, Pages};
 use crate::reports::{self, News, Reports};
 use crate::{calls, desk, instance_of, page_of};
@@ -50,12 +52,7 @@ pub fn plugin<R: Runtime>(single_sign_on: bool) -> TauriPlugin<R> {
             if let Some(instance) = instance_of(webview.label())
                 && page.event() == PageLoadEvent::Started
             {
-                // Before the next page can call. The runtime's own close path covers closes. The
-                // runtime first, so it sends nothing more to the page once it is gone.
-                if let Some(desk) = desk(webview.app_handle()) {
-                    desk.page_left(&instance);
-                }
-                pages::gone(webview.app_handle(), &instance);
+                page_starts(webview.app_handle(), &instance, page.url());
             }
         })
         .on_event(|app, event| match event {
@@ -69,6 +66,19 @@ pub fn plugin<R: Runtime>(single_sign_on: bool) -> TauriPlugin<R> {
             _ => {}
         })
         .build()
+}
+
+/// The page at `url` starts to load in the window of `instance`, in place of the one before, which
+/// is gone before this one can call. The runtime's own close path covers closes.
+fn page_starts<R: Runtime>(app: &AppHandle<R>, instance: &InstanceId, url: &Url) {
+    // The runtime first, so it sends nothing more to the page once it is gone.
+    if let Some(desk) = desk(app) {
+        desk.page_left(instance);
+        if !says_stopped(url) {
+            desk.page_starts(instance);
+        }
+    }
+    pages::gone(app, instance);
 }
 
 fn window_event<R: Runtime>(app: &AppHandle<R>, label: &str, event: &WindowEvent) {
@@ -93,7 +103,7 @@ fn window_event<R: Runtime>(app: &AppHandle<R>, label: &str, event: &WindowEvent
         WindowEvent::Focused(focused) => reports.focus(instance, *focused),
         WindowEvent::Destroyed => {
             edges::release(app, &instance);
-            reports.add(instance, News::Closed);
+            reports.gone(instance);
         }
         _ => {}
     }

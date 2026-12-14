@@ -244,6 +244,10 @@ fn the_rest<'a>(app: &'a AppId, instance: &'a InstanceId, refused: Failure<'a>) 
         Event::AppLaunched(app, instance),
         Event::AppClosed(app, instance),
         Event::WindowUnprotected(Caller::App(app, instance)),
+        Event::PageFailed {
+            whose: Caller::App(app, instance),
+            reason: "the process that ran it ended",
+        },
         Event::BridgeConnected(app),
         Event::BridgeRejected {
             app: None,

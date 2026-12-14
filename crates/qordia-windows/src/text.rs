@@ -1,4 +1,4 @@
-//! The desk's own text, which the host shows.
+//! The runtime's own text, which the host shows.
 
 use qordia_types::CommandInfo;
 
@@ -22,4 +22,30 @@ pub struct DeskText {
     pub quit: String,
     /// The About page's labels of the desk, the runtime and the theme.
     pub about_labels: [String; 3],
+}
+
+/// What the page in place of an app's says, once that has failed too often, in the user's locale.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StoppedText {
+    /// The locale it is in, such as `fr`.
+    pub lang: String,
+    /// What happened.
+    pub title: String,
+    /// Why the app is not there.
+    pub why: String,
+    /// The link that loads the app again.
+    pub again: String,
+}
+
+/// A question to the user, in their locale, with two answers.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Question {
+    /// What happened.
+    pub title: String,
+    /// What the answers do.
+    pub text: String,
+    /// The answer that changes something.
+    pub yes: String,
+    /// The answer that changes nothing.
+    pub no: String,
 }

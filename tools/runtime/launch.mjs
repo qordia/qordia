@@ -149,6 +149,16 @@ async function launch(desk, log, env) {
 }
 
 /**
+ * The PowerShell that lists WebView2's processes of the desk `id`. Each has the folder of the desk's
+ * profile in its command line.
+ * @param {string} id
+ */
+export function webViewProcesses(id) {
+  const profile = `\\${IDENTIFIER}.${id}\\EBWebView`;
+  return `Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Where-Object { $_.CommandLine -like '*${profile}*' }`;
+}
+
+/**
  * Waits until WebView2 has quit after the runtime on `desk`: until then, it has the desk's files
  * open, and changes some of them. It quits a while after its DevTools do.
  * @param {string} desk
@@ -157,9 +167,7 @@ async function webViewQuit(desk) {
   /** @type {unknown} */
   const manifest = JSON.parse(readFileSync(desk, 'utf8'));
   const { id } = /** @type {{ platform: { id: string } }} */ (manifest).platform;
-  // Each of its processes has the folder of the desk's profile in its command line.
-  const profile = `\\${IDENTIFIER}.${id}\\EBWebView`;
-  const running = `@(Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Where-Object { $_.CommandLine -like '*${profile}*' }).Count`;
+  const running = `@(${webViewProcesses(id)}).Count`;
   const quit = () => Promise.resolve(powershell(running).trim() === '0' || undefined);
   await poll(quit, 20_000, 'WebView2 did not quit');
 }
