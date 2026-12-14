@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://qordia.dev/schemas/state.v1.json",
+  "$id": "https://qordia.app/schemas/state.v1.json",
   "title": "StateDocument",
   "description": "One saved thing, such as a workspace or the value of a state key. Stores keep `revision` and `value` as they are, and only the desk reads them.",
   "type": "object",

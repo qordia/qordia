@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://qordia.dev/schemas/fleet.v1.json",
+  "$id": "https://qordia.app/schemas/fleet.v1.json",
   "title": "FleetReport",
   "description": "The installations of a desk, as the admin service answers `/desks/<desk>/v1/fleet` from their heartbeats.",
   "type": "object",

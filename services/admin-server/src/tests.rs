@@ -50,7 +50,7 @@ fn manifest(issuer: &str) -> String {
     };
     let icons = json!([{ "src": "apps/chart.png" }]);
     let manifest = json!({
-        "$schema": "https://qordia.dev/schemas/platform-manifest.v1.json",
+        "$schema": "https://qordia.app/schemas/platform-manifest.v1.json",
         "platform": { "id": "trading", "name": "Trading" },
         "auth": {
             "issuer": issuer,

@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://qordia.dev/schemas/platform-manifest.v1.json",
+  "$id": "https://qordia.app/schemas/platform-manifest.v1.json",
   "title": "PlatformManifest",
   "description": "A Qordia desk: its branding, theme, apps, workspaces, modules, sign-in and state service. The runtime reads it at start-up, so the same runtime binary runs any desk. Relative paths and URLs in it resolve against the manifest's own location.",
   "type": "object",

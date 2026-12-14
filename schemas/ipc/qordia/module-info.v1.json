@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://qordia.dev/schemas/ipc/qordia/module-info.v1.json",
+  "$id": "https://qordia.app/schemas/ipc/qordia/module-info.v1.json",
   "title": "ModuleInfo",
   "description": "The module whose window calls: its id, version and title from its `qordia-module.json`, and the permissions the desk granted it. `slot` names the slot the page shows, when the desk opened it for its module's `sign-in` or `splash` slot; the module's own window has none.",
   "type": "object",

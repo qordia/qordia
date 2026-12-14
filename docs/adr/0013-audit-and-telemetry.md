@@ -58,7 +58,7 @@ from a link that the user declines writes nothing.
 
 The audit file is always written, in `qordia-adapter-audit`, and rotates at 8 MiB. It is in
 `audit/`, beside `logs/` and `crashes/`, in the local data folder of the runtime
-(`dev.qordia.desktop`), not of a desk, as policy may refuse a desk before it is known, and records
+(`app.qordia.desktop`), not of a desk, as policy may refuse a desk before it is known, and records
 name their desk. Each line is written as it comes, with no buffer, so a runtime that is killed
 loses none. The folder keeps 64 MiB in 1,000 files: as a file starts, the oldest runs' files go,
 each run's lowest `seq` first, so what is left of a run is whole to its end. A runtime opens its

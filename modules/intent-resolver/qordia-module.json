@@ -1,5 +1,5 @@
 {
-  "$schema": "https://qordia.dev/schemas/module-manifest.v1.json",
+  "$schema": "https://qordia.app/schemas/module-manifest.v1.json",
   "id": "qordia.intent-resolver",
   "version": "0.0.0",
   "engine": "~0.0.0",

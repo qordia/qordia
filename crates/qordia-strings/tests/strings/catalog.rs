@@ -18,7 +18,7 @@ fn read(json: &str) -> (Entries, Vec<String>) {
 fn a_catalog_keeps_strings_and_plurals_by_key() {
     let (entries, problems) = read(
         r#"{
-            "$schema": "https://qordia.dev/schemas/catalog.v1.json",
+            "$schema": "https://qordia.app/schemas/catalog.v1.json",
             "qordia.dock.pin": "Épingler",
             "acme.toasts.count": { "one": "{count} toast", "other": "{count} toasts" }
         }"#,

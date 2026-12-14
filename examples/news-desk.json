@@ -1,5 +1,5 @@
 {
-  "$schema": "https://qordia.dev/schemas/platform-manifest.v1.json",
+  "$schema": "https://qordia.app/schemas/platform-manifest.v1.json",
   "platform": {
     "id": "news-desk",
     "name": "News Desk",

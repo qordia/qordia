@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://qordia.dev/schemas/ipc/qordia/strings.v1.json",
+  "$id": "https://qordia.app/schemas/ipc/qordia/strings.v1.json",
   "title": "StringsInfo",
   "description": "What `get_strings` answers a module: the locales its strings come from, and the strings the desk's theme and string packages give it, by locale and name, over its own.",
   "type": "object",

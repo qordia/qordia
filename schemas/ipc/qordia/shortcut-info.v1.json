@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://qordia.dev/schemas/ipc/qordia/shortcut-info.v1.json",
+  "$id": "https://qordia.app/schemas/ipc/qordia/shortcut-info.v1.json",
   "title": "ShortcutInfo",
   "description": "A command of the desk with the key that runs it for the user, as a settings page shows it. `list_shortcuts` answers with every one.",
   "type": "object",

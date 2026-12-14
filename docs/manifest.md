@@ -27,7 +27,7 @@ runs does not change it.
 
 ```json
 {
-  "$schema": "https://qordia.dev/schemas/platform-manifest.v1.json",
+  "$schema": "https://qordia.app/schemas/platform-manifest.v1.json",
   "platform": { "id": "acme-trading", "name": "Acme Trading", "icon": "branding/icon.png", "startWorkspace": "trading" },
   "apps": [
     { "appId": "blotter", "title": "Blotter", "type": "web",

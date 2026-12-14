@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://qordia.dev/schemas/ipc/qordia/notification-request.v1.json",
+  "$id": "https://qordia.app/schemas/ipc/qordia/notification-request.v1.json",
   "title": "NotificationRequest",
   "description": "A notification an app or module creates, of 64 KiB at most.",
   "type": "object",

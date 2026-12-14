@@ -96,7 +96,7 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         assert_eq!(json(&folder.path().join("policy.json")), Ok(None));
         assert_eq!(
-            plist(&folder.path().join("dev.qordia.desktop.plist")),
+            plist(&folder.path().join("app.qordia.desktop.plist")),
             Ok(None)
         );
     }
@@ -113,7 +113,7 @@ mod tests {
     #[test]
     fn a_property_list_holds_the_settings() {
         let (_folder, path) = written(
-            "dev.qordia.desktop.plist",
+            "app.qordia.desktop.plist",
             r#"<?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0">
 <dict>
@@ -143,7 +143,7 @@ mod tests {
     #[test]
     fn a_binary_property_list_holds_the_settings() {
         let folder = tempfile::tempdir().unwrap();
-        let path = folder.path().join("dev.qordia.desktop.plist");
+        let path = folder.path().join("app.qordia.desktop.plist");
         let mut settings = plist::Dictionary::new();
         settings.insert("DevToolsEnabled".to_owned(), false.into());
         let list = vec![plist::Value::from("https://a.example/")];

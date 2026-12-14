@@ -58,4 +58,4 @@ pub const MACHINE_ONLY: [&str; 6] = [
 pub const REGISTRY_KEY: &str = "Software\\Policies\\Qordia";
 
 /// The domain of the runtime's managed preferences on macOS: its bundle identifier.
-pub const PREFERENCE_DOMAIN: &str = "dev.qordia.desktop";
+pub const PREFERENCE_DOMAIN: &str = "app.qordia.desktop";

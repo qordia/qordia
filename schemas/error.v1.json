@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://qordia.dev/schemas/error.v1.json",
+  "$id": "https://qordia.app/schemas/error.v1.json",
   "title": "PlatformError",
   "description": "The one public error model. Every crate's error maps onto it before it crosses a boundary (IPC, HTTP, SDK).",
   "type": "object",

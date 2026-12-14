@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://qordia.dev/schemas/theme.v1.json",
+  "$id": "https://qordia.app/schemas/theme.v1.json",
   "title": "ThemeManifest",
   "description": "A Qordia theme (`qordia-theme.json`, at the root of its package or folder): its tokens, in the W3C design tokens format, and its assets. A theme is data: its package holds JSON, images, fonts, sounds and text, and no code. Every path in it is relative to this file and stays inside the theme's folder: no absolute path, URL or `..` above it.",
   "type": "object",

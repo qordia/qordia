@@ -18,7 +18,7 @@ import { join, resolve } from 'node:path';
 import { poll } from './devtools.mjs';
 
 /** The Tauri identifier of the runtime, which each desk's own one starts with. */
-export const IDENTIFIER = 'dev.qordia.desktop';
+export const IDENTIFIER = 'app.qordia.desktop';
 /** Where the runtime keeps its logs, audit files and crash dumps, beside the desks' own folders. */
 export const KEPT = join(process.env['LOCALAPPDATA'] ?? '', IDENTIFIER);
 /** The runtime that `build` makes. */

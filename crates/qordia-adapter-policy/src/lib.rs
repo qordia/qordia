@@ -134,7 +134,7 @@ mod tests {
         assert_eq!(
             place,
             Place::Plist(PathBuf::from(
-                "/Library/Managed Preferences/dev.qordia.desktop.plist"
+                "/Library/Managed Preferences/app.qordia.desktop.plist"
             ))
         );
         #[cfg(not(any(windows, target_os = "macos")))]

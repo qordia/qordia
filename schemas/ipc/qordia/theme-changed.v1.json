@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://qordia.dev/schemas/ipc/qordia/theme-changed.v1.json",
+  "$id": "https://qordia.app/schemas/ipc/qordia/theme-changed.v1.json",
   "title": "ThemeChanged",
   "description": "The desk's look changed: the system turned dark, light or high contrast, asked for less motion or changed its accent, the user picked another mode, or another user signed in. Every page hears of it, with the look the desk now has.",
   "type": "object",

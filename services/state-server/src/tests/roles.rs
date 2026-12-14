@@ -11,7 +11,7 @@ use crate::desks::Desks;
 
 /// The desk's manifest, whose users have two roles and may have a third.
 const MANIFEST: &str = r#"{
-    "$schema": "https://qordia.dev/schemas/platform-manifest.v1.json",
+    "$schema": "https://qordia.app/schemas/platform-manifest.v1.json",
     "platform": {"id": "trading", "name": "Trading"},
     "auth": {
         "issuer": "https://login.acme.example",

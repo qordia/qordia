@@ -14,7 +14,7 @@ Background and reasoning are in the plan doc: https://claude.ai/artifact/XRwePVo
 6. Only start the next milestone when every acceptance check on the current one passes, including the quality gates.
 7. **Added 3 Dec 2026, after M4:** enterprise milestones E1 to E12 now sit between the M milestones, in the order given at the top of Part C. M0 to M9 are unchanged. Part A below is the original CLAUDE.md. The repo's `CLAUDE.md` was updated on the same day for FDC3 3.0 and the E milestones (see `plans/CLAUDE.md`); where they differ, the repo's `CLAUDE.md` wins.
 
-The product is **Qordia**. Use `qordia` for the CLI, crate and package names, `@qordia` as the npm scope, and `Qordia` in user-facing text. A good macOS bundle id is `dev.qordia.desktop` and the sign-in URL scheme is `qordia://`. Reserve the npm org, crates.io name and GitHub org, and check the domain and trademark before a public launch.
+The product is **Qordia**. Use `qordia` for the CLI, crate and package names, `@qordia` as the npm scope, and `Qordia` in user-facing text. A good macOS bundle id is `app.qordia.desktop` and the sign-in URL scheme is `qordia://`. Reserve the npm org, crates.io name and GitHub org, and check the domain and trademark before a public launch.
 
 ---
 
@@ -516,7 +516,7 @@ Acceptance:
 Design:
 - New domain crate `qordia-policy` (pure). It owns the policy schema, the precedence rule and decisions such as "is this manifest origin allowed".
 - Precedence, highest first: **machine policy** > **user policy** (both from GPO or MDM) > **signed manifest** > **user settings**. A lower level can only narrow what a higher level allows.
-- `PolicySource` port with adapters: Windows registry (`HKLM\Software\Policies\Qordia`, `HKCU\…`), macOS managed preferences (`/Library/Managed Preferences/dev.qordia.desktop.plist`), Linux `/etc/qordia/policy.json`, and a fake.
+- `PolicySource` port with adapters: Windows registry (`HKLM\Software\Policies\Qordia`, `HKCU\…`), macOS managed preferences (`/Library/Managed Preferences/app.qordia.desktop.plist`), Linux `/etc/qordia/policy.json`, and a fake.
 - First policy keys: `AllowedManifestUrls`, `ManifestSigningKeys`, `RequireSignedManifest`, `AllowedRuntimeVersions`, `AllowedModuleRegistries`, `AllowedModules`, `DevToolsEnabled`, `UpdateMode` (`self`, `managed`, `off`), `UpdateChannel`, `UpdateMirrorUrl`, `TelemetryMode`, `TelemetryEndpoint`, `AuditSinks`, `BridgeEnabled`, `ProxyMode`, `CustomCAs`, `LockedSettings` (E5) and `DataProtection.*` (E6).
 - Manifest trust: accepted only from a place in `AllowedManifestUrls`, or with a detached signature (JWS) from a key in `ManifestSigningKeys`. With no policy at all (developer machines), any manifest opens with an "unmanaged" banner.
 - Module, extension and theme trust (after M6): entries must pin an exact version and an integrity hash (`sha512-…`, the npm format). The module host refuses a hash mismatch or a registry outside `AllowedModuleRegistries`.

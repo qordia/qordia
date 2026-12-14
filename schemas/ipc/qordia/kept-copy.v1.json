@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://qordia.dev/schemas/ipc/qordia/kept-copy.v1.json",
+  "$id": "https://qordia.app/schemas/ipc/qordia/kept-copy.v1.json",
   "title": "KeptCopy",
   "description": "What the user copied in a window whose copies may not leave the desk, as text, by its media type, such as `text/plain`.",
   "type": "object",
