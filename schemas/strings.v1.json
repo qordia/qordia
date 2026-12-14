@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://qordia.dev/schemas/strings.v1.json",
+  "$id": "https://qordia.app/schemas/strings.v1.json",
   "title": "StringsManifest",
   "description": "A string package's `qordia-strings.json`: strings, in one locale or more, that add to or replace the strings of the desk's modules and of the runtime. A string package holds only data, never code.",
   "type": "object",

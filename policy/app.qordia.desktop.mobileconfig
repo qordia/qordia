@@ -8,7 +8,7 @@
 		<dict>
 			<key>PayloadContent</key>
 			<dict>
-				<key>dev.qordia.desktop</key>
+				<key>app.qordia.desktop</key>
 				<dict>
 					<key>Forced</key>
 					<array>
@@ -81,7 +81,7 @@
 			<key>PayloadDisplayName</key>
 			<string>Qordia policy</string>
 			<key>PayloadIdentifier</key>
-			<string>dev.qordia.desktop.policy.preferences</string>
+			<string>app.qordia.desktop.policy.preferences</string>
 			<key>PayloadType</key>
 			<string>com.apple.ManagedClient.preferences</string>
 			<key>PayloadUUID</key>
@@ -93,7 +93,7 @@
 	<key>PayloadDisplayName</key>
 	<string>Qordia policy</string>
 	<key>PayloadIdentifier</key>
-	<string>dev.qordia.desktop.policy</string>
+	<string>app.qordia.desktop.policy</string>
 	<key>PayloadScope</key>
 	<string>System</string>
 	<key>PayloadType</key>

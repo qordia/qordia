@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://qordia.dev/schemas/ipc/qordia/choice-requested.v1.json",
+  "$id": "https://qordia.app/schemas/ipc/qordia/choice-requested.v1.json",
   "title": "ChoiceRequested",
   "description": "An app or module raised an intent that more than one app or window can handle, so the user picks one. Only the module that resolves intents hears of it, once it listens.",
   "type": "object",

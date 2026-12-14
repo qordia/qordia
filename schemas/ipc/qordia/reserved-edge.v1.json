@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://qordia.dev/schemas/ipc/qordia/reserved-edge.v1.json",
+  "$id": "https://qordia.app/schemas/ipc/qordia/reserved-edge.v1.json",
   "title": "ReservedEdge",
   "description": "A strip along an edge of the primary monitor that a module keeps for its window while it shows. The system leaves it out of every program's work area, so windows maximise beside it.",
   "type": "object",

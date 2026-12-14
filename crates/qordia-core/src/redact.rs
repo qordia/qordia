@@ -168,7 +168,7 @@ mod tests {
     #[test]
     fn ordinary_lines_stay_whole() {
         let data =
-            r"C:\Users\me\AppData\Local\dev.qordia.desktop.acme.https.desks.acme.example-3a443";
+            r"C:\Users\me\AppData\Local\app.qordia.desktop.acme.https.desks.acme.example-3a443";
         for line in [
             format!(
                 "2026-12-03T10:15:30.123456Z  INFO qordia_adapter_tauri::pages: app.launched app=\"blotter\" instance=\"{INSTANCE}\""

@@ -23,7 +23,7 @@ acme-theme/
 
 ```json
 {
-  "$schema": "https://qordia.dev/schemas/theme.v1.json",
+  "$schema": "https://qordia.app/schemas/theme.v1.json",
   "id": "acme.brand",
   "version": "1.0.0",
   "engine": "^0.5.0",

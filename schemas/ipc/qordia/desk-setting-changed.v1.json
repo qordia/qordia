@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://qordia.dev/schemas/ipc/qordia/desk-setting-changed.v1.json",
+  "$id": "https://qordia.app/schemas/ipc/qordia/desk-setting-changed.v1.json",
   "title": "DeskSettingChanged",
   "description": "A setting of the desk has a new value for the user, or its value now comes from elsewhere: they set it or took their value back, here or on another computer. Only pages with the permission `settings.manage` hear of it.",
   "type": "object",

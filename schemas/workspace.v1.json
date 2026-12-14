@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://qordia.dev/schemas/workspace.v1.json",
+  "$id": "https://qordia.app/schemas/workspace.v1.json",
   "title": "WorkspaceSnapshot",
   "description": "A saved desk: its app windows, what each kept, and the contexts on its channels.",
   "type": "object",

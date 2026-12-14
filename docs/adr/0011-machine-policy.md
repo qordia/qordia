@@ -32,7 +32,7 @@ Policy is read from:
   a DWORD of the same name that is 1 while the list is set: Group Policy empties the subkey both
   when a list is set empty and when it is disabled, so only the DWORD tells them apart. The
   adapter reads each setting by name and hands on the schema's JSON.
-- macOS: the managed preferences of the runtime's bundle identifier, `dev.qordia.desktop`, for the
+- macOS: the managed preferences of the runtime's bundle identifier, `app.qordia.desktop`, for the
   machine.
 - Linux: `/etc/qordia/policy.json`, for the machine.
 

@@ -44,7 +44,7 @@ the limit.
 ### The audit file and its chain
 
 The runtime always writes its records to files of its own in its audit folder:
-`%LOCALAPPDATA%\dev.qordia.desktop\audit` on Windows, shared by every desk. Each record is written
+`%LOCALAPPDATA%\app.qordia.desktop\audit` on Windows, shared by every desk. Each record is written
 as it happens, so a runtime that is ended loses none. A file is named by the run and the first
 record in it, such as `20261210T143005123Z-4321-0.ndjson`, and holds at most 8 MiB. The folder keeps
 at most 64 MiB in 1,000 files: past them, the oldest files go first, but never one that a running
@@ -243,7 +243,7 @@ sent without `CrashReportUrl`, and that with it each dump is sent once.
 ## The log
 
 The runtime logs what it does to stderr, and to files of its own in its logs folder:
-`%LOCALAPPDATA%\dev.qordia.desktop\logs` on Windows, beside the audit folder, shared by every
+`%LOCALAPPDATA%\app.qordia.desktop\logs` on Windows, beside the audit folder, shared by every
 desk. Release builds on Windows show stderr nowhere, so the files are the log. A file is named by
 the run and how many lines it wrote before, such as `20261210T143005123Z-4321-0.log`, and holds at
 most 8 MiB. The folder keeps at most 64 MiB in 1,000 files, oldest first. A run that logs nothing

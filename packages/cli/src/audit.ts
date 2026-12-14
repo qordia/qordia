@@ -42,7 +42,7 @@ export interface Verified {
 
 /** The folder where the runtime keeps its audit files on this computer. */
 export function auditFolder(): string {
-  const identifier = 'dev.qordia.desktop';
+  const identifier = 'app.qordia.desktop';
   const home = homedir();
   if (process.platform === 'win32') {
     const local = process.env['LOCALAPPDATA'] ?? join(home, 'AppData', 'Local');

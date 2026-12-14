@@ -46,7 +46,7 @@ rejects two apps that share a key, such as `Blotter` and `blotter`.
 
 ### Desk identity
 
-The runtime's app identifier is `dev.qordia.desktop.<desk id>`. The identifier keys the desk's
+The runtime's app identifier is `app.qordia.desktop.<desk id>`. The identifier keys the desk's
 WebView2 data folder and its single-instance lock. The desk id is:
 - `platform.id` for a local manifest;
 - `platform.id` plus the manifest's origin (scheme, host and port) for a manifest from the
@@ -55,6 +55,10 @@ WebView2 data folder and its single-instance lock. The desk id is:
   `desks.acme.example` never share an id.
 
 The whole desk id is capped at `Limit::DeskIdLength`, because it names a folder on disk.
+
+The identifier follows the project's domain, `qordia.app`, which also serves the schemas at
+`https://qordia.app/schemas/`. Until 13 Dec 2026, before any release, it was `dev.qordia.desktop`.
+Nothing moves data from the old folders. After a release, a change would lose people their layouts.
 
 So two desks run side by side, and starting the same desk again shows its launcher. A
 manifest from another site cannot claim a local desk's id and inherit its cookies and storage.

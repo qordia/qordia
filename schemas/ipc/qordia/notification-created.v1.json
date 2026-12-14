@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://qordia.dev/schemas/ipc/qordia/notification-created.v1.json",
+  "$id": "https://qordia.app/schemas/ipc/qordia/notification-created.v1.json",
   "title": "NotificationCreated",
   "description": "An app or module created a notification. Only the module that manages notifications hears of it, once it listens.",
   "type": "object",

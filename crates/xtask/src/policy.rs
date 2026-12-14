@@ -204,7 +204,7 @@ fn kind(name: &str, referred: bool, schema: &Value) -> Result<Kind> {
     }
 }
 
-/// The runtime's bundle identifier, such as `dev.qordia.desktop`.
+/// The runtime's bundle identifier, such as `app.qordia.desktop`.
 fn identifier(root: &Path) -> Result<String> {
     let conf = repo::json(root, TAURI_CONF)?;
     let identifier = conf.get("identifier").and_then(Value::as_str);
@@ -292,7 +292,7 @@ mod tests {
         assert!(text(&outputs, ".admx").contains("<string>memory</string>"));
         assert!(text(&outputs, ".adml").contains("&gt;=0.4, &lt;0.6"));
         let profile = text(&outputs, ".mobileconfig");
-        assert!(profile.contains("<key>dev.qordia.desktop</key>"));
+        assert!(profile.contains("<key>app.qordia.desktop</key>"));
         assert!(profile.contains("<integer>480</integer>"));
     }
 

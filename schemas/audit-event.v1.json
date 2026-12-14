@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://qordia.dev/schemas/audit-event.v1.json",
+  "$id": "https://qordia.app/schemas/audit-event.v1.json",
   "title": "AuditRecord",
   "description": "Something Qordia did that IT may have to account for. A desk writes each record as one line of JSON that starts with {\"hash\":\"<hash>\", and gives every sink that same line. `hash` is the SHA-256, in lowercase hex, of the line's bytes after that prefix, up to and including its closing }, and `prev` is the hash of the record before it in the same run of the runtime, or 64 zeros for the run's first. A changed, removed or added line therefore breaks the chain where it is. A record never holds a token, a context, a document, a manifest or a policy value.",
   "type": "object",

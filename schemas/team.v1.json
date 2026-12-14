@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://qordia.dev/schemas/team.v1.json",
+  "$id": "https://qordia.app/schemas/team.v1.json",
   "title": "TeamDefaults",
   "description": "A team's defaults, which a desk's manifest names as `team`: values for its settings and keys for its commands over the desk's own, and tokens over its theme. Users may still give settings values of their own, unless machine policy locks them.",
   "type": "object",
