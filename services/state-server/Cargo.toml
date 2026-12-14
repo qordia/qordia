@@ -16,6 +16,7 @@ qordia-adapter-postgres = { workspace = true }
 qordia-audit = { workspace = true }
 qordia-auth = { workspace = true }
 qordia-core = { workspace = true }
+qordia-manifest = { workspace = true }
 qordia-runtime = { workspace = true }
 qordia-types = { workspace = true }
 qordia-workspace = { workspace = true }
@@ -24,14 +25,15 @@ serde_json = { workspace = true }
 thiserror = { workspace = true }
 tokio = { workspace = true, features = ["net", "rt-multi-thread", "sync", "time"] }
 tracing = { workspace = true }
-tracing-subscriber = { workspace = true }
 url = { workspace = true }
 whoami = { workspace = true }
 
 [dev-dependencies]
+qordia-adapter-http = { workspace = true, features = ["fakes"] }
 qordia-core = { workspace = true, features = ["fakes"] }
 qordia-workspace = { workspace = true, features = ["fakes"] }
 reqwest = { workspace = true }
+tempfile = { workspace = true }
 
 [lints]
 workspace = true

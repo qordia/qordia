@@ -41,12 +41,17 @@ the person at the desk. Each one can tighten what the one above it allows. None 
 | `RequireSignedManifest` | Every desk has to be signed, wherever it comes from |
 | `AllowedModules` | Which modules may run, by name or prefix |
 | `RequireModuleIntegrity` | A module has to match its hash in the manifest, unless it is one of ours |
-| `StateLocalMode` | With `memory`, a desk stops keeping layouts and state on the disk. What is there stays, and so do the apps' own cookies and storage |
+| `StateLocalMode` | With `memory`, a desk keeps its layouts, its state and what web pages store off the disk. What is there already stays |
+| `DataProtectionCapture` | With `block`, screenshots, recordings and shared screens show the apps' windows black |
+| `DataProtectionClipboard` | Where people may paste what they copy in an app: anywhere, in the same desk, in that app, or nowhere |
+| `DataProtectionPrint`, `DataProtectionDownload` | Whether people can print from the apps, or save files from them |
 | `OfflineGraceMinutes` | How long a desk keeps working when your sign-in provider is down |
 | `CustomCAs` | More certificate authorities for what the runtime itself fetches. Web apps trust the computer's only |
 | `LockedSettings` | Settings that people cannot change for themselves |
 
 [Every setting, the ADMX template and a sample file](policy.md)
+
+[What each block covers, and what it does not](data-protection.md)
 
 ## Where the secrets are
 
@@ -54,6 +59,7 @@ the person at the desk. Each one can tighten what the one above it allows. None 
 |---|---|---|
 | Refresh token | The runtime's memory, and Windows Credential Manager between runs | The runtime. It never reaches a web page |
 | Access tokens | The runtime's memory | Each app, for the scopes its manifest entry lists |
+| The key to a desk's layouts and state, which are encrypted on the disk | Windows Credential Manager | The runtime |
 | Database credentials | Your storage service | The storage service. A desk never has one |
 
 [Sign-in and tokens](security/auth.md) lists the threats we thought of and how each one is tested.
@@ -87,8 +93,12 @@ Your review would find these anyway.
 - Another program running as the same person. It can read their credential store and the runtime's
   memory.
 - An app that holds on to its access token after sign-out. The token works until it expires.
-- Two apps from the same address reading each other's cookies. A profile for each app is the next
-  thing we build.
+- Two apps that the manifest gives one `session` reading each other's cookies. Every other app has
+  its own, even beside one from the same address.
+- Somebody with the disk reading what web pages stored there. Only the desk's own file and the pages'
+  cookies are encrypted, so use BitLocker, or set `StateLocalMode` to `memory`.
+- A camera pointed at the screen. `DataProtectionCapture` also misses what WebView2 draws in windows
+  of its own, such as the list of a drop-down box.
 - Somebody deleting the last lines of the audit file on their own computer. That leaves no trace, so
   trust the copy in your SIEM.
 

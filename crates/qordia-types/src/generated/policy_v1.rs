@@ -58,6 +58,31 @@ pub struct Policy {
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub custom_c_as: ::std::option::Option<Strings>,
+    ///Whether screenshots, recordings and shared screens may show the windows of desks' apps and modules. With block, the windows are black in them, whatever the desk's manifest says. Windows only: elsewhere the desk records in the audit log that a window is not protected. On macOS, forbid screenshots with your device management.
+    #[serde(
+        rename = "DataProtectionCapture",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub data_protection_capture: ::std::option::Option<super::platform_manifest_v1::Allowance>,
+    ///Where users may paste what they copy in the windows of apps and modules: anywhere, in the windows of the same desk, in the app or module itself, or nowhere, as they cannot copy. It does not limit what they paste into a desk from other programs. A desk's manifest can limit an app further, never less.
+    #[serde(
+        rename = "DataProtectionClipboard",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub data_protection_clipboard:
+        ::std::option::Option<super::platform_manifest_v1::ClipboardReach>,
+    ///Whether users may save files from what desks' apps and modules show. With block, they may not, whatever the desk's manifest says.
+    #[serde(
+        rename = "DataProtectionDownload",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub data_protection_download: ::std::option::Option<super::platform_manifest_v1::Allowance>,
+    ///Whether users may print what desks' apps and modules show, or save it as a PDF. With block, they may not, whatever the desk's manifest says.
+    #[serde(
+        rename = "DataProtectionPrint",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub data_protection_print: ::std::option::Option<super::platform_manifest_v1::Allowance>,
     ///When disabled, starting a desk with --dev gives it no inspector and does not reload modules when they change.
     #[serde(
         rename = "DevToolsEnabled",
@@ -94,7 +119,7 @@ pub struct Policy {
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub require_signed_manifest: ::std::option::Option<bool>,
-    ///How much of its layouts and state a desk may keep on this computer. With memory, they stay off the disk whatever the desk's manifest says, and come back only from the state service. What a desk kept on disk before is not removed.
+    ///How much of its layouts and state a desk may keep on this computer. With memory, they and what its pages store stay off the disk whatever the desk's manifest says, and its layouts and state come back only from the state service. What a desk kept on disk before is not removed.
     #[serde(
         rename = "StateLocalMode",
         skip_serializing_if = "::std::option::Option::is_none"
@@ -112,6 +137,12 @@ pub struct Policy {
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub telemetry_mode: ::std::option::Option<TelemetryMode>,
+    ///When enabled, pages in desks sign in to Microsoft Entra ID and Microsoft accounts with the account the user is logged on to Windows with, as in Edge. Each app keeps its own cookies, so without it a user may have to sign in to each app. Any page a desk shows can use it. Windows only. Computer policy only: a user's value is ignored.
+    #[serde(
+        rename = "WebViewSingleSignOn",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub web_view_single_sign_on: ::std::option::Option<bool>,
 }
 ///A list of strings. Once set, even empty, it applies: only what it names is allowed.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]

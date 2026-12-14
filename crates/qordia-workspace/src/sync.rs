@@ -152,7 +152,7 @@ impl Pass<'_> {
     ) -> Result<(), StoreError> {
         let edited = self.marks.edited(key, ours);
         let moved = theirs != self.marks.documents.get(key).map(|mark| &mark.there);
-        let team = self.place.owner == Owner::Team;
+        let team = matches!(self.place.owner, Owner::TeamOf(_));
         match (ours, theirs) {
             _ if !edited && !moved => Ok(()),
             (Some(_), Some(_)) if moved && !team => self.compare(key),

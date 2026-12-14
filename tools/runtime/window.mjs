@@ -1,8 +1,9 @@
 // A window's own pixels, which Windows draws for it even over Remote Desktop, where a capture of
 // the screen comes back blank.
-import { powershell } from '../runtime/launch.mjs';
+import { poll } from './devtools.mjs';
+import { powershell } from './launch.mjs';
 
-const TITLE_BAR = `
+const WINDOW = `
 Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @'
 using System;
 using System.Drawing;
@@ -34,8 +35,8 @@ public static class QordiaWindow {
     return found;
   }
 
-  // The colour of the middle of the title bar, 10 pixels down, as #rrggbb, or "" with no window.
-  public static string TitleBar(uint pid, string title) {
+  // The colour of the middle of the window, \`down\` pixels down, as #rrggbb, or "" with no window.
+  public static string Colour(uint pid, string title, int down) {
     IntPtr window = Find(pid, title);
     Rect rect;
     if (window == IntPtr.Zero || !GetWindowRect(window, out rect)) return "";
@@ -46,7 +47,7 @@ public static class QordiaWindow {
         PrintWindow(window, dc, 2);
         graphics.ReleaseHdc(dc);
       }
-      Color pixel = image.GetPixel(image.Width / 2, 10);
+      Color pixel = image.GetPixel(image.Width / 2, down);
       return string.Format("#{0:x2}{1:x2}{2:x2}", pixel.R, pixel.G, pixel.B);
     }
   }
@@ -55,12 +56,16 @@ public static class QordiaWindow {
 `;
 
 /**
- * The colour of the title bar of the window titled `title` of the process `pid`, as `#rrggbb`, or
- * `undefined` before it shows.
+ * Waits until the window titled `title` of the process `pid` shows `colour`, as `#rrggbb`, in its
+ * middle and `down` pixels down. Its title bar is 10 pixels down.
  * @param {number} pid
  * @param {string} title a fixed title, with no quote in it
+ * @param {number} down
+ * @param {string} colour
  */
-export function titleBarColour(pid, title) {
-  const colour = powershell(`${TITLE_BAR}[QordiaWindow]::TitleBar(${String(pid)}, '${title}')`);
-  return colour.trim() || undefined;
+export async function windowShows(pid, title, down, colour) {
+  const read = `${WINDOW}[QordiaWindow]::Colour(${String(pid)}, '${title}', ${String(down)})`;
+  const shown = () => Promise.resolve(powershell(read).trim() === colour || undefined);
+  // Each read starts PowerShell, which may take seconds on a busy computer.
+  await poll(shown, 30_000, `\`${title}\` did not show ${colour} ${String(down)} pixels down`);
 }

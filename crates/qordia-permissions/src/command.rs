@@ -1,10 +1,24 @@
 //! The IPC commands, and who may call each.
 
 use qordia_manifest::Permission;
+use strum::{EnumString, IntoStaticStr, VariantArray};
 
 /// An IPC command the platform exposes to apps: the one list of them. The Tauri adapter's
 /// build script generates an `allow-<command>` permission for each.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    EnumString,
+    IntoStaticStr,
+    VariantArray,
+)]
+#[strum(serialize_all = "snake_case")]
 pub enum Command {
     /// List the desk's apps.
     ListApps,
@@ -53,6 +67,10 @@ pub enum Command {
     ListenNotifications,
     /// Show a notification the desk's notification center was given as the operating system's.
     ShowOnSystem,
+    /// Keep what the user copied in the calling window, whose copies stay in the desk.
+    KeepCopy,
+    /// Read what the user copied last, if they may paste it in the calling window.
+    KeptCopy,
     /// Describe the calling module, or answer `null` to an app.
     CurrentModule,
     /// Describe what the desk is doing, for a developer, on a desk started with `--dev`.
@@ -105,6 +123,10 @@ pub enum Command {
     DeleteWorkspace,
     /// Choose the workspace the desk opens with when it has no last session.
     SetDefaultWorkspace,
+    /// Give the team a workspace.
+    PublishWorkspace,
+    /// Take a workspace back from the team.
+    UnpublishWorkspace,
     /// Get an access token for a service.
     GetToken,
     /// Learn who is signed in.
@@ -121,130 +143,18 @@ pub enum Command {
 
 impl Command {
     /// Every command.
-    pub const ALL: [Self; 55] = [
-        Self::ListApps,
-        Self::LaunchApp,
-        Self::Fdc3Connect,
-        Self::Fdc3Post,
-        Self::Fdc3ChooseIntent,
-        Self::CloseWindow,
-        Self::AnswerChoice,
-        Self::ListenChoices,
-        Self::ListenInterceptor,
-        Self::AnswerInterceptor,
-        Self::GetManifest,
-        Self::CurrentWindow,
-        Self::ListWindows,
-        Self::MoveWindow,
-        Self::ResizeWindow,
-        Self::FocusWindow,
-        Self::JoinChannel,
-        Self::ShowWindow,
-        Self::ListMonitors,
-        Self::ReserveEdge,
-        Self::CreateNotification,
-        Self::ListenNotifications,
-        Self::ShowOnSystem,
-        Self::CurrentModule,
-        Self::InspectDesk,
-        Self::ListCommands,
-        Self::ListenCommand,
-        Self::RunCommand,
-        Self::ListDockItems,
-        Self::GetSetting,
-        Self::SetSetting,
-        Self::ListSettings,
-        Self::SetAnySetting,
-        Self::ListShortcuts,
-        Self::SetShortcut,
-        Self::GetTheme,
-        Self::SetThemeMode,
-        Self::GetStrings,
-        Self::WatchEvents,
-        Self::GetState,
-        Self::SetState,
-        Self::DeleteState,
-        Self::SaveAppState,
-        Self::GetSavedState,
-        Self::SaveWorkspace,
-        Self::RestoreWorkspace,
-        Self::ListWorkspaces,
-        Self::DeleteWorkspace,
-        Self::SetDefaultWorkspace,
-        Self::GetToken,
-        Self::GetUser,
-        Self::GetSession,
-        Self::SignIn,
-        Self::CancelSignIn,
-        Self::SignOut,
-    ];
+    pub const ALL: &[Self] = Self::VARIANTS;
 
-    /// The command's IPC name.
+    /// The command's IPC name: its own in snake case.
     #[must_use]
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::ListApps => "list_apps",
-            Self::LaunchApp => "launch_app",
-            Self::Fdc3Connect => "fdc3_connect",
-            Self::Fdc3Post => "fdc3_post",
-            Self::Fdc3ChooseIntent => "fdc3_choose_intent",
-            Self::CloseWindow => "close_window",
-            Self::AnswerChoice => "answer_choice",
-            Self::ListenChoices => "listen_choices",
-            Self::ListenInterceptor => "listen_interceptor",
-            Self::AnswerInterceptor => "answer_interceptor",
-            Self::GetManifest => "get_manifest",
-            Self::CurrentWindow => "current_window",
-            Self::ListWindows => "list_windows",
-            Self::MoveWindow => "move_window",
-            Self::ResizeWindow => "resize_window",
-            Self::FocusWindow => "focus_window",
-            Self::JoinChannel => "join_channel",
-            Self::ShowWindow => "show_window",
-            Self::ListMonitors => "list_monitors",
-            Self::CreateNotification => "create_notification",
-            Self::ListenNotifications => "listen_notifications",
-            Self::ShowOnSystem => "show_on_system",
-            Self::CurrentModule => "current_module",
-            Self::InspectDesk => "inspect_desk",
-            Self::ListCommands => "list_commands",
-            Self::ListenCommand => "listen_command",
-            Self::RunCommand => "run_command",
-            Self::ListDockItems => "list_dock_items",
-            Self::ReserveEdge => "reserve_edge",
-            Self::GetSetting => "get_setting",
-            Self::SetSetting => "set_setting",
-            Self::ListSettings => "list_settings",
-            Self::SetAnySetting => "set_any_setting",
-            Self::ListShortcuts => "list_shortcuts",
-            Self::SetShortcut => "set_shortcut",
-            Self::GetTheme => "get_theme",
-            Self::SetThemeMode => "set_theme_mode",
-            Self::GetStrings => "get_strings",
-            Self::WatchEvents => "watch_events",
-            Self::GetState => "get_state",
-            Self::SetState => "set_state",
-            Self::DeleteState => "delete_state",
-            Self::SaveAppState => "save_app_state",
-            Self::GetSavedState => "get_saved_state",
-            Self::SaveWorkspace => "save_workspace",
-            Self::RestoreWorkspace => "restore_workspace",
-            Self::ListWorkspaces => "list_workspaces",
-            Self::DeleteWorkspace => "delete_workspace",
-            Self::SetDefaultWorkspace => "set_default_workspace",
-            Self::GetToken => "get_token",
-            Self::GetUser => "get_user",
-            Self::GetSession => "get_session",
-            Self::SignIn => "sign_in",
-            Self::CancelSignIn => "cancel_sign_in",
-            Self::SignOut => "sign_out",
-        }
+    pub fn name(self) -> &'static str {
+        self.into()
     }
 
     /// The command with this IPC name.
     #[must_use]
     pub fn named(name: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|command| command.name() == name)
+        name.parse().ok()
     }
 }
 
@@ -276,6 +186,9 @@ impl Command {
             | Self::ListWorkspaces
             | Self::DeleteWorkspace
             | Self::SetDefaultWorkspace => Grant::Listed(Permission::WorkspacesManage),
+            Self::PublishWorkspace | Self::UnpublishWorkspace => {
+                Grant::Listed(Permission::WorkspacesPublish)
+            }
             Self::AnswerChoice | Self::ListenChoices => Grant::Listed(Permission::IntentsResolve),
             Self::ListenInterceptor | Self::AnswerInterceptor => {
                 Grant::Listed(Permission::BroadcastsIntercept)
@@ -309,6 +222,8 @@ impl Command {
             | Self::SetSetting
             | Self::GetStrings => Grant::Modules,
             Self::CreateNotification
+            | Self::KeepCopy
+            | Self::KeptCopy
             | Self::CurrentModule
             | Self::Fdc3Connect
             | Self::Fdc3Post
@@ -331,7 +246,7 @@ mod tests {
 
     #[test]
     fn every_command_is_found_by_its_own_name() {
-        for command in Command::ALL {
+        for &command in Command::ALL {
             assert_eq!(Command::named(command.name()), Some(command));
         }
         assert_eq!(Command::named("format_disk"), None);

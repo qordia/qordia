@@ -1,0 +1,53 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://qordia.app/schemas/fleet.v1.json",
+  "title": "FleetReport",
+  "description": "The installations of a desk, as the admin service answers `/desks/<desk>/v1/fleet` from their heartbeats.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["desk", "groups"],
+  "properties": {
+    "desk": {
+      "description": "The desk's id, as its telemetry names it.",
+      "type": "string"
+    },
+    "groups": {
+      "description": "Those heard in the last 30 days, by what they run.",
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/FleetGroup"
+      }
+    }
+  },
+  "definitions": {
+    "FleetGroup": {
+      "title": "FleetGroup",
+      "description": "The installations that run the same versions.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "installations", "running"],
+      "properties": {
+        "version": {
+          "description": "The version of the runtime.",
+          "type": "string"
+        },
+        "webview": {
+          "description": "The version of the webview, such as WebView2's.",
+          "type": "string"
+        },
+        "os": {
+          "description": "The operating system, as it names itself.",
+          "type": "string"
+        },
+        "installations": {
+          "description": "How many there are.",
+          "type": "integer"
+        },
+        "running": {
+          "description": "How many of them were heard in the last 30 minutes, so they run now.",
+          "type": "integer"
+        }
+      }
+    }
+  }
+}

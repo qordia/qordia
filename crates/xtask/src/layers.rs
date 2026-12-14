@@ -71,14 +71,18 @@ pub(crate) const HTTP_CLIENT_HOME: &str = "qordia-adapter-http";
 /// npm packages allowed to depend on `@tauri-apps/*`.
 pub(crate) const TAURI_JS_ALLOWED: [&str; 2] = ["@qordia/protocol", "@qordia/shell"];
 
+/// Qordia's own services, which run on servers and not on desks.
+const SERVICES: [&str; 2] = ["qordia-admin-server", "qordia-state-server"];
+
 /// The layer of a workspace crate, or `None` for a crate missing from the table.
 pub(crate) fn layer_of(name: &str) -> Option<Layer> {
     let layer = match name {
         "qordia-types" => Layer::Types,
         "qordia-core" => Layer::Core,
         "qordia-runtime" => Layer::Runtime,
-        "qordia-shell" | "qordia-state-server" => Layer::Root,
+        "qordia-shell" => Layer::Root,
         "xtask" => Layer::Tooling,
+        n if SERVICES.contains(&n) => Layer::Root,
         n if n.starts_with("qordia-sys-") => Layer::Sys,
         n if DOMAIN.contains(&n) => Layer::Domain,
         n if n.starts_with("qordia-adapter-") || n.starts_with("qordia-plugin-") => Layer::Adapter,
@@ -129,7 +133,7 @@ impl Layer {
 pub(crate) type Bans = &'static [&'static [&'static str]];
 
 /// External crates `name` must not reach through its normal dependency tree. Pure and `Sys`
-/// crates get none of the families, the runtime may use tokio, the state server is headless, and
+/// crates get none of the families, the runtime may use tokio, the services are headless, and
 /// every other composition root is a desk, with no database client.
 pub(crate) fn banned_for(name: &str, layer: Layer) -> Bans {
     match layer {
@@ -141,7 +145,7 @@ pub(crate) fn banned_for(name: &str, layer: Layer) -> Bans {
             DATABASE_CLIENTS,
         ],
         Layer::Runtime => &[TAURI, IO_LIBS, HTTP_CLIENTS, DATABASE_CLIENTS],
-        Layer::Root if name == "qordia-state-server" => &[TAURI],
+        Layer::Root if SERVICES.contains(&name) => &[TAURI],
         Layer::Root => &[DATABASE_CLIENTS],
         _ => &[],
     }

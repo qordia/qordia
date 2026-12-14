@@ -13,7 +13,7 @@ use qordia_windows::DeskText;
 use tauri::{AppHandle, Manager, Runtime, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 use crate::bundle::html_escaped;
-use crate::environment::{OwnPage, build_window, raise_page};
+use crate::environment::{OwnPage, Profile, build_window, raise_page};
 use crate::scheme_url;
 use crate::theme::{THEME_SCHEME, theme_file_path};
 
@@ -227,10 +227,14 @@ pub(crate) fn show_splash<R: Runtime>(app: &AppHandle<R>, shown: bool) {
     let Some(brand) = app.try_state::<Brand>() else {
         return;
     };
-    brand.splash_wanted.store(shown, Ordering::Relaxed);
+    // For `pnpm test:theme`, as a desk may open before its splash loads. Never in a release build.
+    let kept = cfg!(debug_assertions) && std::env::var_os("QORDIA_TEST_SPLASH").is_some();
+    brand.splash_wanted.store(shown || kept, Ordering::Relaxed);
     let window = app.get_webview_window(SPLASH);
     if !shown {
-        if let Some(window) = window {
+        if let Some(window) = window
+            && !kept
+        {
             close(&window);
         }
         return;
@@ -250,7 +254,7 @@ pub(crate) fn show_splash<R: Runtime>(app: &AppHandle<R>, shown: bool) {
             .decorations(false)
             .resizable(false)
             .skip_taskbar(true);
-        match build_window(builder, &app) {
+        match build_window(builder, &Profile::desk(), &app) {
             Ok(window) if !splash_wanted(&app) => close(&window),
             Ok(_) => {}
             Err(error) => tracing::warn!(%error, "cannot show the splash"),

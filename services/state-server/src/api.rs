@@ -1,7 +1,6 @@
 //! The protocol in `schemas/state-api.yaml`.
 
-use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::Duration;
 
 use axum::body::{Body, to_bytes};
@@ -13,36 +12,35 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
 use futures_util::stream::unfold;
-use qordia_core::{CoreError, Limit, lock};
-use qordia_types::state_v1::{
-    Capabilities, DocumentChanged, DocumentEntry, DocumentPage, StateDocument,
-};
+use qordia_adapter_http::Access;
+use qordia_auth::Claims;
+use qordia_core::{Clock, CoreError, Limit};
+use qordia_types::state_v1::{Capabilities, DocumentEntry, DocumentPage, StateDocument};
 use qordia_workspace::{
-    Etag, Expected, Key, Owner, Place, PlatformId, StateStore, StoreError, UserKey, from_segment,
-    put,
+    Etag, Expected, Key, Member, Place, PlatformId, StateStore, StoreError, UserKey, from_segment,
+    list_first, put, read_first,
 };
 use serde::Deserialize;
 use tokio::sync::Semaphore;
-use tokio::sync::broadcast::{Receiver, Sender};
 use tokio::time::{Instant, timeout_at};
 
-use crate::access::Access;
 use crate::audit::{Asked, Change, Records};
+use crate::changes::Listeners;
+use crate::desks::Desks;
 use crate::refusal::Refusal;
+use crate::seen::Seen;
 
 /// How long one stream of changes lasts at most.
 const STREAM: Duration = Duration::from_hours(1);
-
-/// How many changes a stream may be behind. One that is further behind ends.
-const BEHIND: usize = 64;
 
 struct Service {
     /// Names the documents in `store`.
     id: String,
     store: Arc<dyn StateStore>,
     access: Arc<Access>,
-    /// Who listens for changes to the documents of one user on one desk.
-    listeners: Mutex<HashMap<(PlatformId, Owner), Sender<DocumentChanged>>>,
+    desks: Desks,
+    listeners: Listeners,
+    seen: Arc<Seen>,
     records: Records,
     /// A permit for each write and delete under way.
     changing: Arc<Semaphore>,
@@ -50,19 +48,23 @@ struct Service {
 
 type Shared = State<Arc<Service>>;
 
-/// The service for the documents in `store`, which are named `id`, with `records` of what is
-/// written and deleted.
+/// The service for the documents in `store`, which are named `id`, with the roles of `desks` and
+/// `records` of what is written and deleted.
 pub(crate) fn router(
     id: String,
     store: Arc<dyn StateStore>,
     access: Access,
+    desks: Desks,
     records: Records,
+    clock: Arc<dyn Clock>,
 ) -> Router {
     let service = Service {
+        seen: Arc::new(Seen::new(id.clone(), clock)),
         id,
         store,
         access: Arc::new(access),
-        listeners: Mutex::default(),
+        desks,
+        listeners: Listeners::default(),
         records,
         changing: Arc::new(Semaphore::new(Limit::QueueDepth.max())),
     };
@@ -86,30 +88,38 @@ impl Service {
         done.map_err(|error| StoreError::unavailable(&error))?
     }
 
-    /// Changes to the documents of `mine`, from now on, unless their owner has too many streams of
-    /// changes open. Each stream has one receiver.
-    fn listen(&self, mine: (PlatformId, Owner)) -> Result<Receiver<DocumentChanged>, Refusal> {
-        let mut listeners = lock(&self.listeners);
-        listeners.retain(|_, sender| sender.receiver_count() > 0);
-        let theirs = listeners.iter().filter(|((_, owner), _)| *owner == mine.1);
-        let open: usize = theirs.map(|(_, sender)| sender.receiver_count()).sum();
-        let limit = Limit::LiveStreamsPerUser.check(open + 1);
-        limit.map_err(Refusal::Streams)?;
-        let sender = listeners.entry(mine);
-        Ok(sender.or_insert_with(|| Sender::new(BEHIND)).subscribe())
+    /// Keeps that `user` uses `desk`. The request does not wait for this.
+    fn note(&self, desk: &PlatformId, user: &UserKey) {
+        let Some(visit) = self.seen.visit(desk, user) else {
+            return;
+        };
+        let (seen, store) = (Arc::clone(&self.seen), Arc::clone(&self.store));
+        let _on_its_own = tokio::task::spawn_blocking(move || seen.keep(&*store, &visit));
     }
 
-    /// Tells the other desks of the user whose documents in `place` changed.
-    fn changed(&self, place: Place) {
-        let change = place.synced().map(|(scope, kind)| DocumentChanged {
-            kind: kind.into(),
-            scope,
-        });
-        let listeners = lock(&self.listeners);
-        let sender = listeners.get(&(place.desk, place.owner));
-        if let (Some(sender), Some(change)) = (sender, change) {
-            let _nobody_listens = sender.send(change);
-        }
+    /// The place that the path and the `role` of a request name, and who `user` is on its desk.
+    fn place(
+        &self,
+        user: User,
+        [desk, scope, kind]: [&str; 3],
+        role: Option<&str>,
+    ) -> Result<(Place, Member), Refusal> {
+        let desk = parsed("the desk", desk, PlatformId::parse)?;
+        self.note(&desk, &user.key);
+        let member = self.desks.member(&desk, &user.claims);
+        let place = Place::at(desk, user.key, scope, kind, role).ok_or(Refusal::NoPlace)?;
+        Ok((place, member))
+    }
+
+    /// The document that a request names, likewise.
+    fn document(
+        &self,
+        user: User,
+        [desk, scope, kind, key]: &[String; 4],
+        role: Option<&str>,
+    ) -> Result<(Place, Key, Member), Refusal> {
+        let (place, member) = self.place(user, [desk, scope, kind], role)?;
+        Ok((place, parsed("the key", key, Key::parse)?, member))
     }
 }
 
@@ -120,6 +130,7 @@ struct User {
     id: String,
     /// How much longer the token is good.
     lasts: Duration,
+    claims: Claims,
 }
 
 impl FromRequestParts<Arc<Service>> for User {
@@ -129,28 +140,13 @@ impl FromRequestParts<Arc<Service>> for User {
         parts: &mut Parts,
         service: &Arc<Service>,
     ) -> Result<Self, Refusal> {
-        let token = parts.headers.get(header::AUTHORIZATION);
-        let token = token.and_then(|token| token.to_str().ok()?.strip_prefix("Bearer "));
-        let access = &service.access;
-        let bearer = access.check(token.ok_or(Refusal::NoToken)?).await?;
+        let (bearer, claims) = service.access.user(&parts.headers).await?;
         Ok(Self {
-            key: UserKey::of(&access.issuer, &bearer.user),
+            key: UserKey::of(service.access.issuer(), &bearer.user),
             id: bearer.user,
             lasts: bearer.lasts,
+            claims,
         })
-    }
-}
-
-impl User {
-    /// The place at a path.
-    fn place(self, desk: &str, scope: &str, kind: &str) -> Result<Place, Refusal> {
-        let place = Place::at(
-            parsed("the desk", desk, PlatformId::parse)?,
-            self.key,
-            scope,
-            kind,
-        );
-        place.ok_or(Refusal::NoPlace)
     }
 }
 
@@ -167,25 +163,32 @@ fn parsed<T>(
 }
 
 async fn capabilities(State(service): Shared, _: User) -> Json<Capabilities> {
-    let id = service.id.clone();
-    Json(Capabilities { id, live: true })
+    Json(Capabilities {
+        id: service.id.clone(),
+        live: true,
+        team_roles: Some(service.desks.any()),
+    })
 }
 
+/// What a request asks of a place.
 #[derive(Deserialize)]
-struct After {
+struct Which {
+    /// Where a list goes on.
     after: Option<String>,
+    role: Option<String>,
 }
 
 async fn list(
     State(service): Shared,
     user: User,
     Path([desk, scope, kind]): Path<[String; 3]>,
-    Query(After { after }): Query<After>,
+    Query(Which { after, role }): Query<Which>,
 ) -> Result<Json<DocumentPage>, Refusal> {
-    let place = user.place(&desk, &scope, &kind)?;
+    let (place, member) = service.place(user, [&desk, &scope, &kind], role.as_deref())?;
+    let places = member.reads(place)?;
     let after = after.map(|after| parsed("`after`", &after, Key::parse));
     let after = after.transpose()?;
-    let page = service.with(move |store| Ok(store.list(&place, after.as_ref())?));
+    let page = service.with(move |store| Ok(list_first(store, &places, after.as_ref())?));
     let page = page.await?;
     let entry = |(key, etag): (Key, Etag)| DocumentEntry {
         etag: quoted(&etag),
@@ -201,46 +204,45 @@ async fn read(
     State(service): Shared,
     user: User,
     Path(path): Path<[String; 4]>,
+    Query(Which { role, .. }): Query<Which>,
 ) -> Result<Response, Refusal> {
-    let (place, key) = document(user, &path)?;
+    let (place, key, member) = service.document(user, &path, role.as_deref())?;
+    let places = member.reads(place)?;
     let answer = service.with(move |store| {
-        let stored = store.read(&place, &key)?.ok_or(Refusal::NotFound)?;
+        let stored = read_first(store, &places, &key)?.ok_or(Refusal::NotFound)?;
         let etag = [(header::ETAG, quoted(&stored.etag))];
         Ok((etag, Json(stored.document)).into_response())
     });
     answer.await
 }
 
-/// The document that `user` names at `path`.
-fn document(user: User, [desk, scope, kind, key]: &[String; 4]) -> Result<(Place, Key), Refusal> {
-    Ok((
-        user.place(desk, scope, kind)?,
-        parsed("the key", key, Key::parse)?,
-    ))
-}
-
-/// Who sent a write or delete to `path`, once their token is verified, and the document it names,
-/// or why there is none.
-fn target(
+/// Who sent a write or delete to `path` for `role`, once their token is verified, and the document
+/// it names, or why they may not change it.
+fn named(
+    service: &Service,
     user: Result<User, Refusal>,
     path: &[String; 4],
+    role: Option<&str>,
 ) -> (Asked, Result<(Place, Key), Refusal>) {
     let id = user.as_ref().ok().map(|user| user.id.clone());
-    let document = user.and_then(|user| document(user, path));
+    let named = user.and_then(|user| service.document(user, path, role));
+    let asked = named.as_ref().ok();
     let asked = Asked {
         user: id,
-        document: document.as_ref().ok().cloned(),
+        document: asked.map(|(place, key, _)| (place.clone(), key.clone())),
     };
+    let document = named.and_then(|(place, key, member)| Ok((member.writes(place)?, key)));
     (asked, document)
 }
 
-/// Does `work` on the document that `user` names at `path`, to its end even if the client goes
-/// away, and records the `change` it made or was refused. A slow reader of the records holds up the
+/// Does `work` on the document that `user` names with `path` and `role`, to its end even if the
+/// client goes away, and records the `change` it made or was refused. A slow reader of the records holds up the
 /// writes and deletes under way, and past [`Limit::QueueDepth`] of them, more are refused.
 async fn recorded<T, F>(
     service: Arc<Service>,
     user: Result<User, Refusal>,
     path: [String; 4],
+    role: Option<String>,
     change: Change,
     work: impl FnOnce(Arc<Service>, Result<(Place, Key), Refusal>) -> F + Send + 'static,
 ) -> Result<T, Refusal>
@@ -253,7 +255,7 @@ where
         .try_acquire_owned()
         .map_err(busy)?;
     let done = tokio::spawn(async move {
-        let (asked, document) = target(user, &path);
+        let (asked, document) = named(&service, user, &path, role.as_deref());
         let answer = work(Arc::clone(&service), document).await;
         service
             .records
@@ -273,13 +275,14 @@ async fn write(
     State(service): Shared,
     user: Result<User, Refusal>,
     Path(path): Path<[String; 4]>,
+    Query(Which { role, .. }): Query<Which>,
     headers: HeaderMap,
     body: Body,
 ) -> Result<Written, Refusal> {
     let work = move |service: Arc<Service>, document| async move {
         put_document(&service, document, headers, body).await
     };
-    recorded(service, user, path, Change::Write, work).await
+    recorded(service, user, path, role, Change::Write, work).await
 }
 
 async fn put_document(
@@ -289,7 +292,6 @@ async fn put_document(
     body: Body,
 ) -> Result<Written, Refusal> {
     let (place, key) = document?;
-    place.check_writable()?;
     let expected = expected(&headers)?;
     let body = to_bytes(body, Limit::DocumentBytes.max()).await;
     let body = body.map_err(|_| Refusal::TooLong)?;
@@ -300,7 +302,7 @@ async fn put_document(
         Ok(put(store, &at, &key, &document, &expected)?)
     });
     let etag = quoted(&etag.await?);
-    service.changed(place);
+    service.listeners.changed(&place);
     Ok((StatusCode::NO_CONTENT, [(header::ETAG, etag)]))
 }
 
@@ -308,12 +310,13 @@ async fn remove(
     State(service): Shared,
     user: Result<User, Refusal>,
     Path(path): Path<[String; 4]>,
+    Query(Which { role, .. }): Query<Which>,
     headers: HeaderMap,
 ) -> Result<StatusCode, Refusal> {
     let work = move |service: Arc<Service>, document| async move {
         delete_document(&service, document, headers).await
     };
-    recorded(service, user, path, Change::Delete, work).await
+    recorded(service, user, path, role, Change::Delete, work).await
 }
 
 async fn delete_document(
@@ -322,19 +325,18 @@ async fn delete_document(
     headers: HeaderMap,
 ) -> Result<StatusCode, Refusal> {
     let (place, key) = document?;
-    place.check_writable()?;
     let Expected::Is(etag) = expected(&headers)? else {
         return Err(Refusal::Unconditional);
     };
     let at = place.clone();
     let removed = service.with(move |store| Ok(store.remove(&at, &key, &etag)?));
     removed.await?;
-    service.changed(place);
+    service.listeners.changed(&place);
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// An event for each change to the user's documents. The team's never change here. The stream ends
-/// with the token, or when it is too far behind.
+/// An event for each change to the documents of the user or the team. The stream ends with the token,
+/// or when it is too far behind.
 async fn events(
     State(service): Shared,
     user: User,
@@ -342,7 +344,8 @@ async fn events(
 ) -> Result<impl IntoResponse, Refusal> {
     let ends = Instant::now() + user.lasts.min(STREAM);
     let desk = parsed("the desk", &desk, PlatformId::parse)?;
-    let changes = service.listen((desk, Owner::User(user.key)))?;
+    let changes = service.listeners.listen(desk, user.key);
+    let changes = changes.map_err(Refusal::Streams)?;
     let events = unfold(changes, move |mut changes| async move {
         let change = timeout_at(ends, changes.recv()).await.ok()?.ok()?;
         Some((Event::default().json_data(change), changes))

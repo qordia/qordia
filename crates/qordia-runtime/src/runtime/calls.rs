@@ -2,7 +2,6 @@
 
 use qordia_auth::{AppScopes, check_scopes};
 use qordia_core::{AppId, InstanceId};
-use qordia_manifest::App;
 use qordia_permissions::{Command, Denied, Principal, check_command, check_sign_in, check_window};
 use qordia_types::NotificationRequest;
 use qordia_types::fdc3::AppIntent;
@@ -16,6 +15,7 @@ use serde_json::{Map, Value};
 
 use super::Runtime;
 use super::answers::{Answer, Reply};
+use super::publishing::TeamChange;
 use super::windows::Start;
 use crate::error::{RuntimeError, to_platform_error};
 
@@ -42,6 +42,7 @@ struct Args {
     message: Option<String>,
     scopes: Option<Vec<String>>,
     name: Option<Key>,
+    role: Option<String>,
     shown: Option<bool>,
     focus: Option<bool>,
     reserved: Option<ReservedEdge>,
@@ -54,12 +55,6 @@ struct Args {
     index: Option<usize>,
     interceptor: Option<String>,
     block: Option<String>,
-}
-
-/// The argument of `save_app_state`.
-#[derive(Deserialize)]
-struct Kept {
-    state: Value,
 }
 
 /// The argument of `show_on_system`: the notification to show, in the shape the center is given.
@@ -84,6 +79,8 @@ enum Next {
     SignIn,
     /// Answer once the desk is saved as this workspace.
     Save(Key),
+    /// Answer once the state service has made this change.
+    Publish(TeamChange),
     /// Answer once the user has picked from these options for a raise by this instance, with
     /// this context.
     Choose(InstanceId, Vec<AppIntent>, Map<String, Value>),
@@ -102,6 +99,7 @@ impl Runtime {
             }
             Ok(Next::SignIn) => self.sign_in(reply),
             Ok(Next::Save(name)) => self.save_workspace(name, reply),
+            Ok(Next::Publish(change)) => self.change_team(change, reply),
             Ok(Next::Choose(me, options, context)) => self.choose(&me, &options, context, reply),
             Err(error) => {
                 self.audit_refusal(caller, command, &error);
@@ -126,7 +124,7 @@ impl Runtime {
         let args: Args = read(all)?;
         match command {
             Command::ListApps => {
-                let apps = self.manifest.apps().iter().map(qordia_fdc3::app_metadata);
+                let apps = self.apps().map(qordia_fdc3::app_metadata);
                 Ok(Next::Answer(Answer::Apps(apps.collect())))
             }
             Command::LaunchApp => {
@@ -146,6 +144,16 @@ impl Runtime {
             | Command::SetAnySetting
             | Command::ListShortcuts
             | Command::SetShortcut => self.run_desk_settings(command, all).map(Next::Answer),
+            Command::KeepCopy => {
+                self.keep_copy(me, who, all)?;
+                Ok(Next::Answer(Answer::Passed))
+            }
+            Command::KeptCopy => Ok(Next::Answer(Answer::Copy(self.kept_copy(me, who)?))),
+            Command::SaveWorkspace => Ok(Next::Save(need(args.name, "name")?)),
+            Command::PublishWorkspace | Command::UnpublishWorkspace => {
+                let change = self.team_change(command, args.name, args.role)?;
+                Ok(Next::Publish(change))
+            }
             command => self.run_as(me, who, command, args, all),
         }
     }
@@ -191,7 +199,6 @@ impl Runtime {
             (Command::GetManifest, Principal::App(app)) => {
                 Ok(Next::Answer(Answer::Manifest(Box::new(app.record.clone()))))
             }
-            (Command::SaveWorkspace, _) => Ok(Next::Save(need(args.name, "name")?)),
             (Command::CurrentWindow, Principal::App(_)) => Ok(Next::Describe(me.clone())),
             (Command::CurrentModule, _) => {
                 Ok(Next::Answer(Answer::Module(self.current_module(me, who))))
@@ -346,25 +353,6 @@ impl Runtime {
             }
         }
         Ok(Answer::Passed)
-    }
-
-    /// The calls of `me` about what apps keep.
-    fn run_kept(
-        &self,
-        me: &InstanceId,
-        app: &App,
-        command: Command,
-        name: Option<Key>,
-        args: &Value,
-    ) -> Result<Answer, RuntimeError> {
-        match command {
-            Command::GetState => self.get_state(me, app, args),
-            Command::SetState => self.set_state(me, app, args),
-            Command::DeleteState => self.delete_state(me, app, args),
-            Command::SaveAppState => self.save_app_state(me, read::<Kept>(args)?.state),
-            Command::GetSavedState => Ok(self.saved_state(me)),
-            other => self.run_workspaces(other, name),
-        }
     }
 
     /// The app instance `id` names, whose window `who` must be allowed to control, or with no

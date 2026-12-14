@@ -58,6 +58,7 @@ mod tests {
     use serde_json::json;
 
     #[test]
+    #[cfg_attr(miri, ignore = "loads themes, slow under Miri; the test step runs it")]
     fn a_theme_made_from_the_default_stacks_over_it_with_its_files() {
         let mut files = default_with(|manifest| {
             manifest["id"] = json!("acme.brand");

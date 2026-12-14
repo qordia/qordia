@@ -27,7 +27,7 @@ pub use error::AuthError;
 pub use ports::{
     Browser, BrowserError, Entropy, ExchangeId, IdpAnswer, IdpClient, IdpError, IdpRequest,
     NoEntropy, Presence, Report, SecretStore, StoreError, TokenError, authorization,
-    endpoint_entry, registry_entry,
+    endpoint_entry, registry_entry, store_entry,
 };
 pub use provider::Provider;
 pub use roles::Missing;

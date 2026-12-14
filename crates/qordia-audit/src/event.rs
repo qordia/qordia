@@ -6,7 +6,7 @@ use qordia_types::audit_event_v1::{AuditPolicy, AuditType};
 use qordia_types::state_v1::{DocumentKind, DocumentScope};
 use url::Url;
 
-/// An app's instance or a module: what a refused call came from.
+/// An app's instance or a module: what a refused call came from, or whose a window is.
 #[derive(Clone, Copy, Debug)]
 pub enum Caller<'a> {
     /// An app's instance.
@@ -42,6 +42,8 @@ pub struct Place<'a> {
     pub scope: DocumentScope,
     /// What kind.
     pub kind: DocumentKind,
+    /// The role it is for, if it is the team's and not for everyone.
+    pub role: Option<&'a str>,
     /// The document's key.
     pub key: &'a str,
 }
@@ -161,6 +163,8 @@ pub enum Event<'a> {
     AppLaunched(&'a AppId, &'a InstanceId),
     /// An app's instance closed.
     AppClosed(&'a AppId, &'a InstanceId),
+    /// A window opened that should stay out of captures, on a system that cannot keep it out.
+    WindowUnprotected(Caller<'a>),
     /// A bridge client connected as an app.
     BridgeConnected(&'a AppId),
     /// A bridge client was refused.
@@ -174,6 +178,8 @@ pub enum Event<'a> {
     WorkspacePublished {
         /// Its name.
         name: &'a str,
+        /// The role it is for, if it is not for everyone.
+        role: Option<&'a str>,
     },
     /// The runtime was updated.
     UpdateApplied {
@@ -228,6 +234,7 @@ impl Event<'_> {
             Self::PermissionDenied { .. } => AuditType::PermissionDenied,
             Self::AppLaunched(..) => AuditType::AppLaunched,
             Self::AppClosed(..) => AuditType::AppClosed,
+            Self::WindowUnprotected(_) => AuditType::WindowUnprotected,
             Self::BridgeConnected(_) => AuditType::BridgeConnected,
             Self::BridgeRejected { .. } => AuditType::BridgeRejected,
             Self::WorkspacePublished { .. } => AuditType::WorkspacePublished,
@@ -278,6 +285,10 @@ impl Event<'_> {
             Self::PermissionDenied { reason, .. } => {
                 Some((ErrorCode::PermissionDenied, Some(reason)))
             }
+            Self::WindowUnprotected(_) => Some((
+                ErrorCode::Unavailable,
+                Some("this system cannot keep the window out of screenshots and recordings"),
+            )),
             Self::StorageRefused { code, .. } => Some((code, None)),
             Self::PolicyApplied { refused: None, .. }
             | Self::ManifestLoaded { .. }
@@ -306,6 +317,7 @@ impl Event<'_> {
             Self::PermissionDenied {
                 caller, command, ..
             } => (caller.id(), command),
+            Self::WindowUnprotected(whose) => (whose.id(), ""),
             Self::AppLaunched(app, _) | Self::AppClosed(app, _) | Self::BridgeConnected(app) => {
                 (app.as_str(), "")
             }
@@ -323,7 +335,7 @@ impl Event<'_> {
                 from: Some(from),
                 ..
             } => (listed(from), ""),
-            Self::WorkspacePublished { name } => (name, ""),
+            Self::WorkspacePublished { name, role } => (name, role.unwrap_or_default()),
             Self::TeamLoaded { url } | Self::TeamRejected { url, .. } => (url.as_str(), ""),
             Self::StorageWritten(place)
             | Self::StorageDeleted(place)

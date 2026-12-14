@@ -38,7 +38,7 @@ export type { DeskSettings, SettingValue } from './settings';
 export type { SetOptions, State, StateOptions } from './state';
 export type { Theme } from './theme';
 export type { Placement, Windows } from './windows';
-export type { Workspaces } from './workspaces';
+export type { PublishOptions, Workspaces } from './workspaces';
 
 export const {
   windows,

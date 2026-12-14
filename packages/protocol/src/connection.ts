@@ -99,9 +99,18 @@ export const connection: Connection = {
   watch: (handler) => onPage((page) => page.watch(handler)),
 };
 
+/** The connection of the page of `window`, or undefined without one, or if it is of another site. */
+export function connectionOf(window: object | null): Connection | undefined {
+  try {
+    return (window as { __QORDIA__?: Connection } | null)?.__QORDIA__;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Runs `call` on the page's connection. Its errors are of the preload's copy of `QordiaError`. */
 async function onPage<T>(call: (page: Connection) => Promise<T>): Promise<T> {
-  const { __QORDIA__: page } = globalThis as { __QORDIA__?: Connection };
+  const page = connectionOf(globalThis);
   if (page === undefined) {
     const message = 'this page is not in a window of the Qordia runtime';
     throw new QordiaError({ code: 'unavailable', message });

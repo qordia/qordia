@@ -108,6 +108,22 @@ await workspaces.restore('Morning');
 That closes every window, and opens those of the workspace where they were, with their channels, what
 those held, and their state. No other app opens until then: `windows.open` fails with `conflict`.
 
+With the `workspaces.publish` permission, an app gives the team a copy of one of the user's own
+workspaces, for everyone who uses the desk or for those with one of its [roles](manifest.md#roles):
+
+```ts
+await workspaces.publish('Morning');
+await workspaces.publish('Morning', { role: 'trader' });
+await workspaces.unpublish('Morning', { role: 'trader' });
+```
+
+The copy has all that the workspace has: the windows, their channels, the contexts on those and the
+state the apps kept. Others find it in their list within a minute, unless they have a workspace of
+their own with that name, and publishing it again replaces it. The call settles once the desk's
+[storage service](storage-server.md#team-layouts-by-role) has it, which refuses users without one of
+the roles in `auth.roles.admins` with `permission_denied`. Without the network it fails with
+`unavailable`, and is not tried again.
+
 ## Notifications
 
 Any app may show the user a notification, of 64 KiB at most:

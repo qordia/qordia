@@ -40,7 +40,7 @@ impl Runtime {
         let holder = lock(&self.keyboard);
         let user = self.user();
         let given = user.as_ref().map(|user| self.users_keys(user));
-        let keyed = self.modules.keyed(&given.unwrap_or_default());
+        let keyed = self.admitted().modules.keyed(&given.unwrap_or_default());
         let mut keys = lock(&self.keys);
         if *keys == keyed {
             return;
@@ -56,7 +56,8 @@ impl Runtime {
     /// The keys `user` gave commands, by command id. A key that cannot be read is passed over.
     pub(super) fn users_keys(&self, user: &UserKey) -> BTreeMap<String, Hotkey> {
         let desk = self.manifest.platform().id.clone();
-        let commands = self.modules.commands().iter().map(|c| c.item.id.as_str());
+        let modules = &self.admitted().modules;
+        let commands = modules.commands().iter().map(|c| c.item.id.as_str());
         let given = commands.filter_map(|command| {
             let at = SettingKey::shortcut(desk.clone(), user.clone(), command).ok()?;
             let kept = self.documents.setting(&at);
@@ -80,6 +81,11 @@ impl Runtime {
                 *holder = None;
             }
         });
+    }
+
+    /// Whether the window of `instance` has the keyboard.
+    pub(super) fn has_keyboard(&self, instance: &InstanceId) -> bool {
+        lock(&self.keyboard).as_ref() == Some(instance)
     }
 
     /// Takes the keyboard from a window that has hidden, or from all of them while nobody is

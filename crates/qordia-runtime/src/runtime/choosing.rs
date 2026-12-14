@@ -89,7 +89,7 @@ impl Runtime {
         context: Map<String, Value>,
         reply: Reply,
     ) {
-        if self.modules.resolver().is_none() {
+        if self.admitted().modules.resolver().is_none() {
             tracing::warn!("no module answers intent choices, so the choice is cancelled");
             return reply(Ok(Answer::Choice(None)));
         }

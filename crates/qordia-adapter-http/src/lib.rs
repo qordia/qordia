@@ -1,12 +1,15 @@
 //! HTTPS adapters: `Fetch` for manifests, `IdpClient` and `Browser` for signing in,
-//! `StateService` for synced state, and `AuditSink`s for the places audit records go.
+//! `StateService` for synced state, and `AuditSink`s for the places audit records go. And what
+//! Qordia's own services share: how they run, who sends a request, and how it is refused.
 //!
 //! Adapter crate: implements ports and holds no business rules. Which URLs may be loaded is
 //! decided by `qordia_manifest::check_network`; this crate only applies it on every hop.
 #![forbid(unsafe_code)]
 
+mod access;
 mod audit;
 mod browser;
+mod clock;
 mod crashes;
 mod endpoint;
 mod idp;
@@ -15,9 +18,13 @@ mod network;
 mod otlp;
 mod post;
 mod queue;
+mod service;
 mod state;
 mod telemetry;
 mod token;
+
+#[cfg(any(test, feature = "fakes"))]
+pub mod fakes;
 
 use std::sync::mpsc::SyncSender;
 use std::time::Duration;
@@ -32,15 +39,17 @@ use reqwest::header::{AUTHORIZATION, HeaderValue};
 use reqwest::redirect::{Action, Attempt, Policy};
 use url::Url;
 
+pub use access::{Access, AccessError, bearer, refused, status_of};
 pub use audit::audit_sinks;
 pub use browser::SystemBrowser;
+pub use clock::SystemClock;
 pub use crashes::{CrashReporter, crash_reporter};
 pub use idp::HttpIdp;
-pub use metrics::{Exporting, Readings, metrics_exporter};
+pub use metrics::{Exporting, Readings, heartbeats, metrics_exporter};
 pub use network::{Network, NetworkError};
+pub use service::{optional_setting, run_service, setting};
 pub use state::HttpStateService;
 pub use telemetry::telemetry_exporter;
-pub use token::verify;
 
 /// The longest a place that audit records or spans go to may take to connect, or to answer at all.
 const SILENCE: Duration = Duration::from_secs(5);
@@ -178,7 +187,8 @@ impl Fetch for HttpFetch {
 
 /// `base` with `segments` after its path, whether it ends in a slash or not, as a service's API
 /// goes under the URL it is given. With no segments, `base` as it is.
-fn under<'a>(base: &Url, segments: impl IntoIterator<Item = &'a str>) -> Url {
+#[must_use]
+pub fn under<'a>(base: &Url, segments: impl IntoIterator<Item = &'a str>) -> Url {
     let mut segments = segments.into_iter().peekable();
     let mut url = base.clone();
     if segments.peek().is_some()

@@ -54,5 +54,17 @@ describe('workspaces', () => {
     const blotter = await (await createDesk(manifest)).connect('blotter');
     const denied = { code: 'permission_denied' };
     await expect(blotter.workspaces.list()).rejects.toMatchObject(denied);
+    await expect(blotter.workspaces.publish('Morning')).rejects.toMatchObject(denied);
+  });
+
+  it('publishes only on a desk with a state service, which a test desk has not', async () => {
+    const chart = await (await createDesk(manifest)).connect('chart');
+    await chart.workspaces.save('Morning');
+    const refused = {
+      code: 'not_found',
+      message: "this desk has no state service that lets the team's admins publish",
+    };
+    await expect(chart.workspaces.publish('Morning')).rejects.toMatchObject(refused);
+    await expect(chart.workspaces.unpublish('Morning')).rejects.toMatchObject(refused);
   });
 });

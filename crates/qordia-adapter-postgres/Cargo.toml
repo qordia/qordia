@@ -1,6 +1,6 @@
 [package]
 name = "qordia-adapter-postgres"
-description = "The state service's StateStore, on Postgres."
+description = "The state service's StateStore and the admin service's Fleet, on Postgres."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -11,11 +11,14 @@ publish.workspace = true
 [dependencies]
 native-tls = { workspace = true }
 postgres-native-tls = { workspace = true }
+qordia-audit = { workspace = true }
+qordia-core = { workspace = true }
 qordia-types = { workspace = true }
 qordia-workspace = { workspace = true }
 r2d2_postgres = { workspace = true }
 
 [dev-dependencies]
+qordia-audit = { workspace = true, features = ["fakes"] }
 qordia-workspace = { workspace = true, features = ["fakes"] }
 
 [lints]

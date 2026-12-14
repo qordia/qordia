@@ -239,7 +239,7 @@ fn calls_that_make_no_sense_say_why() {
         (
             Command::LaunchApp,
             json!({ "appId": "nope" }),
-            "the manifest has no app `nope`",
+            "the desk has no app `nope`",
         ),
         (
             Command::MoveWindow,

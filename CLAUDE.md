@@ -37,28 +37,28 @@ Rust (`crates/`):
   - `qordia-manifest`: the platform manifest (`qordia.json`): parsing, checks with a JSON path and a fix for every problem, and the typed apps, workspaces, branding, theme, strings and team file (`schemas/team.v1.json`)
   - `qordia-fdc3`: desktop agent (channels, intents, routing, resolution), with a `Transport` port
   - `qordia-windows`: window registry, geometry, monitor clamping, snapping maths, with a `WindowHost` port
-  - `qordia-permissions`: manifest permissions to capability decisions
+  - `qordia-permissions`: manifest permissions to capability decisions, and what the user may take out of each window
   - `qordia-auth`: token broker logic, scope checks, session policy, with `SecretStore` and `IdpClient` ports
   - `qordia-workspace`: snapshots, schema migrations, conflict policy, with a `StateStore` port
   - `qordia-modules`: module manifests (`qordia-module.json`), the module registry, contribution resolution, interceptor chain, settings and their scopes, slots, and the `.tgz` reader (feature `tgz`) that pinned modules, themes and string packages share
-  - `qordia-policy`: machine policy (`schemas/policy.v1.json`): the levels and their precedence, the decisions they make (which desks open, signed desks, which modules run, what a desk keeps on disk, which CAs and client certificates the runtime trusts and presents, how long a desk works offline, which settings are locked), with a `PolicySource` port
+  - `qordia-policy`: machine policy (`schemas/policy.v1.json`): the levels and their precedence, the decisions they make (which desks open, signed desks, which modules run, what a desk keeps on disk, which CAs and client certificates the runtime trusts and presents, how long a desk works offline, what users may take out of windows, which settings are locked), with a `PolicySource` port
   - `qordia-theme`: themes (`qordia-theme.json`, `schemas/theme.v1.json`) in the W3C design tokens format 2025.10: reading a package, resolving it by mode over the default theme, the manifest's overrides and the team's tokens, the token contract (`schemas/theme-tokens.v1.json`), checks with a fix for every problem, WCAG 2.2 contrast, and the system's look, with `ThemeSource` and `SystemAppearance` ports
   - `qordia-strings`: strings for people by locale: the catalogs of modules, themes and string packages (`schemas/strings.v1.json`, `schemas/catalog.v1.json`), locale chains and fallback, read through `ThemeSource`
-  - `qordia-audit`: audit records (`schemas/audit-event.v1.json`): the events and what a record says of each, the hash chain that seals them, holding back repeats, and what records, telemetry and diagnostics may show, with `AuditSink` and `Telemetry` ports
+  - `qordia-audit`: audit records (`schemas/audit-event.v1.json`): the events and what a record says of each, the hash chain that seals them, holding back repeats, and what records, telemetry and diagnostics may show, with `AuditSink` and `Telemetry` ports; and the installations that heartbeats tell of (`schemas/fleet.v1.json`), with a `Fleet` port
 - `qordia-runtime`: the application layer. It holds use cases (launch app, save workspace, sign in) and the internal event bus. It depends only on domain crates and their ports.
 - Adapters. Each implements ports and holds no business rules:
   - `qordia-adapter-tauri`: `WindowHost` and `Transport` over Tauri IPC, and `SystemAppearance` from WinRT; it draws the desk's frame, title bars and tray, and serves the theme's assets and the runtime's own pages (splash, About)
-  - `qordia-adapter-sqlite`: `StateStore`
-  - `qordia-adapter-http`: remote `StateStore` and `IdpClient`, and `Network`, which makes every HTTP client of the runtime so each follows the computer's certificates and proxies (ADR 0012); `AuditSink` to syslog, OTLP, Splunk and HTTP, `Telemetry` and metrics over OTLP, and the crash upload
-  - `qordia-adapter-postgres`: `StateStore` for the state service
+  - `qordia-adapter-sqlite`: `StateStore`, in a file that SQLCipher encrypts
+  - `qordia-adapter-http`: remote `StateStore` and `IdpClient`, and `Network`, which makes every HTTP client of the runtime so each follows the computer's certificates and proxies (ADR 0012); `AuditSink` to syslog, OTLP, Splunk and HTTP, `Telemetry` and metrics over OTLP, and the crash upload; and what Qordia's own services share: how they run, who sends a request, by their access token, and how it is refused
+  - `qordia-adapter-postgres`: `StateStore` for the state service, and `Fleet` for the admin service
   - `qordia-adapter-keyring`: `SecretStore`
   - `qordia-adapter-policy`: `PolicySource` from the Windows registry, macOS managed preferences and `/etc/qordia/policy.json`
-  - `qordia-adapter-audit`: `AuditSink` to the rotating audit files, the runtime's log files, who and where a desk's records come from, what its processes use, its crash dumps, and the diagnostics zip
+  - `qordia-adapter-audit`: `AuditSink` to the rotating audit files, the runtime's log files, who and where a desk's records come from, what its processes use, its crash dumps, the id of the installation, and the diagnostics zip
   - `qordia-adapter-bridge`: `Transport` over a local authenticated WebSocket (FDC3 Desktop Agent Communication Protocol), used by `@qordia/node` and out-of-process extensions
   - `qordia-adapter-wasm`: the runtime compiled to WebAssembly for `@qordia/testing`, with in-memory adapters
   - `qordia-adapter-theme-wasm`: `qordia-theme` and `qordia-strings` compiled to WebAssembly for `@qordia/theme/engine`, so the CLI checks and resolves a theme as the runtime does
 - `qordia-sys-*`: system calls that no safe crate wraps, and nothing else, behind a safe API. These are the only crates where `unsafe` code may appear: each call allows it per function and documents each block with `// SAFETY:` (ADR 0010).
-  - `qordia-sys-windows`: app bars over `SHAppBarMessage`, so the dock can keep an edge of the screen; the proxies WinHTTP names for a URL; and signing in to a proxy as the logged-on user through SSPI
+  - `qordia-sys-windows`: app bars over `SHAppBarMessage`, so the dock can keep an edge of the screen; the proxies WinHTTP names for a URL; signing in to a proxy as the logged-on user through SSPI; and the WebView2 environment, with its crash dumps, single sign-on and profiles
 - `qordia-plugin-*`: thin Tauri plugins for features built into the official runtime (snapping, hotkeys, tray). Third parties do not need these; see "extension tiers" below.
 - `xtask`: repo automation (`cargo xtask check`, codegen, dependency-direction check, release artifacts).
 
@@ -67,10 +67,11 @@ Apps and services:
 - `apps/site`: the website, qordia.app (ADR 0016): VitePress with our own theme. Its docs pages are the files of `docs/`, and `src/nav.ts` is their sidebar. A change to `docs/` is a change to the site.
 - `apps/launcher`: a tiny launcher that installs and selects side-by-side runtime versions, so each desk can pin `runtime.version` in its manifest.
 - `services/state-server`: the reference central state service (axum plus Postgres). It reuses `qordia-types`, `qordia-workspace` and `qordia-audit`, and leaves conflicts to the desk (ADR 0007). It is one implementation of the Storage Protocol v1 (ADR 0008).
+- `services/admin-server`: the admin service (axum, and Postgres for the fleet): the desks IT signed and the files they name, their apps as FDC3 app directories filtered by role, and how many installations run which version (ADR 0015). It holds no signing key.
 
 TypeScript (`packages/`):
 - `protocol`: types generated from `schemas/`, plus the single IPC client (request/response, events, errors). Every other package uses it, and none talks to Tauri directly.
-- `sdk-fdc3`: the preload script that injects `window.fdc3`. It is a thin mapping onto `protocol`.
+- `sdk-fdc3`: the preload script that injects `window.fdc3`. It is a thin mapping onto `protocol`. Also the guard script of windows that the user may not print or save from.
 - `platform`: the `@qordia/platform` API (windows, workspaces, state, notifications, auth, events).
 - `module`: `defineModule()` plus the contribution-point types.
 - `react`: hooks over `platform`.
@@ -81,7 +82,7 @@ TypeScript (`packages/`):
 - `node`: `@qordia/node`, a standalone Node.js SDK for headless and backend services. It joins the desktop's FDC3 bus over the local bridge (broadcast, listen, raise and handle intents), and calls the state service and auth broker. It has the same API shape as the browser SDK and is built on `@qordia/protocol`.
 - `cli`: the `qordia` CLI and `create-qordia`. It downloads, verifies and caches the prebuilt runtime, and never requires Rust. Its theme commands check, start, preview and add themes.
 - `runtime-<os>-<arch>`: platform packages (`@qordia/runtime-win32-x64`, `-win32-arm64`, `-darwin-universal`, `-linux-x64`) that carry the signed runtime binary as optional dependencies of the CLI, the same pattern esbuild uses. A direct download from release assets is the fallback.
-- `storage-server`: `@qordia/storage-server`, the Node storage service (Storage Protocol v1, ADR 0008), also built as a Docker image with a Helm chart. It checks tokens and limits and keeps users apart by the token; a provider package holds the documents. The desk never holds database credentials.
+- `storage-server`: `@qordia/storage-server`, the Node storage service (Storage Protocol v1, ADR 0008), also built as a Docker image with a Helm chart. It checks tokens and limits and keeps users apart by the token; a provider package holds the documents. Its commands delete the documents of users who left. The desk never holds database credentials.
 - `storage-provider-kit`: the `StorageProvider` interface, `MemoryProvider`, the provider contract tests (`checkProvider`) and scan helpers.
 - `storage-postgres`, `storage-sqlserver`, `storage-mongodb`, `storage-s3`: the first-party providers, configured by environment variables.
 - `storage-conformance`: the protocol test suite and its CLI, for any storage service in any language. Every first-party service passes it.

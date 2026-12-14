@@ -11,14 +11,16 @@ use tauri::{
     AppHandle, LogicalPosition, LogicalSize, Manager, PhysicalPosition, PhysicalSize, Runtime,
     WebviewUrl, WebviewWindow, WebviewWindowBuilder,
 };
+use url::Url;
 
 use crate::brand;
 use crate::edges;
-use crate::environment::build_window;
+use crate::environment::{Profile, build_window};
 use crate::frame;
+use crate::protect;
 use crate::reports::{News, Reports};
 use crate::sign_in::{SIGN_IN, raise};
-use crate::webview::{may_visit, origin, preload, webview_url};
+use crate::webview::{address, may_visit, origin, page_address, preload};
 use crate::{page_of, window_label, window_of};
 
 /// Whether the windows of apps are hidden, held while they are shown or hidden.
@@ -64,16 +66,23 @@ impl<R: Runtime> TauriWindowHost<R> {
 
 impl<R: Runtime> WindowHost for TauriWindowHost<R> {
     fn open(&self, spec: WindowSpec) -> Result<(), HostError> {
-        let url = webview_url(&spec)?;
+        let page = page_address(&spec)?;
         let app = self.app.clone();
         // Building a webview inside an event handler deadlocks on Windows, and the build
         // blocks until the event loop has made the window: build on a blocking worker.
         tauri::async_runtime::spawn_blocking(move || {
-            let news = match build(&app, &spec, url) {
-                Ok(()) => News::Opened,
-                Err(reason) => News::OpenFailed(reason),
+            let built = build(&app, &spec, page);
+            let label = window_label(spec.kind, &spec.key, &spec.instance);
+            let reports = app.state::<Arc<Reports>>();
+            let Err(reason) = built else {
+                reports.add(spec.instance, News::Opened);
+                return;
             };
-            app.state::<Arc<Reports>>().add(spec.instance, news);
+            // Before the window reports that it closed, which does not say why.
+            reports.add(spec.instance, News::OpenFailed(reason));
+            if let Some(window) = app.get_webview_window(&label) {
+                window.destroy().ok();
+            }
         });
         Ok(())
     }
@@ -101,6 +110,10 @@ impl<R: Runtime> WindowHost for TauriWindowHost<R> {
             let apply = move || edges::apply(&window, &instance);
             self.app.run_on_main_thread(apply)
         })
+    }
+
+    fn blocks_capture(&self) -> bool {
+        cfg!(windows)
     }
 
     fn keeps_edges(&self) -> bool {
@@ -309,16 +322,17 @@ pub(crate) fn dpi(factor: f64) -> u32 {
     LogicalSize::new(96, 96).to_physical(factor).width
 }
 
-fn build<R: Runtime>(
-    app: &AppHandle<R>,
+/// The window of `spec`, which opens on the page `start`.
+fn describe<'a, R: Runtime>(
+    app: &'a AppHandle<R>,
     spec: &WindowSpec,
-    url: WebviewUrl,
-) -> Result<(), HostError> {
+    start: Url,
+) -> WebviewWindowBuilder<'a, R, AppHandle<R>> {
     let label = window_label(spec.kind, &spec.key, &spec.instance);
-    let (kind, home) = (spec.kind, origin(spec));
+    let (kind, home, first) = (spec.kind, origin(spec), start.clone());
     let axes = |size: Size| (f64::from(size.width()), f64::from(size.height()));
     let ((width, height), (min_width, min_height)) = (axes(spec.size), axes(Size::min(spec.kind)));
-    let mut builder = WebviewWindowBuilder::new(app, label, url)
+    let mut builder = WebviewWindowBuilder::new(app, label, WebviewUrl::External(start))
         .initialization_script(preload(spec))
         .title(&spec.title)
         .inner_size(width, height)
@@ -329,7 +343,8 @@ fn build<R: Runtime>(
         .always_on_top(spec.style.always_on_top)
         .skip_taskbar(!spec.style.taskbar)
         .focusable(spec.focusable)
-        .on_navigation(move |url| may_visit(kind, &home, url));
+        .on_navigation(move |url| *url == first || may_visit(kind, &home, url));
+    builder = protect::protected(builder, spec);
     if kind == Kind::Module {
         // With a shadow, Windows puts an invisible frame around a frameless window, and its
         // content would not be where its module puts it. Its webview would take the keyboard as
@@ -342,12 +357,35 @@ fn build<R: Runtime>(
         Some(Spot::Corner(_)) => builder = builder.visible(false),
         None => {}
     }
-    let window = build_window(builder, app).map_err(HostError::Failed)?;
+    builder
+}
+
+/// Builds the window of `spec`, and opens `page` in it. One that fails may leave the window there.
+fn build<R: Runtime>(app: &AppHandle<R>, spec: &WindowSpec, page: Url) -> Result<(), HostError> {
+    // WebView2 takes away its own controls only from a window's next page on.
+    let blank_first = cfg!(windows) && protect::limits_browser(spec.protection);
+    let start = if blank_first {
+        address("about:blank")?
+    } else {
+        page.clone()
+    };
+    let builder = describe(app, spec, start);
+    let window = build_window(builder, &Profile::of(spec), app).map_err(HostError::Failed)?;
     let failed = |error: tauri::Error| HostError::Failed(error.to_string());
+    #[cfg(windows)]
+    {
+        protect::finish(&window, spec.protection).map_err(HostError::Failed)?;
+        if spec.theme.is_none() {
+            frame::follow_system(&window);
+        }
+    }
+    if blank_first {
+        window.navigate(page).map_err(failed)?;
+    }
     if let Some(spot @ Spot::Corner(_)) = spec.spot {
         window.set_position(position(spot)).map_err(failed)?;
     }
-    match kind {
+    match spec.kind {
         Kind::App => opened(&window).map_err(failed),
         Kind::Module => {
             crate::frame::module_ready(&window);

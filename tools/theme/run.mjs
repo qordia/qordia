@@ -3,24 +3,15 @@
 // page, app page and title bar takes the theme's colours, and the splash its product name and
 // image. It checks that the user's mode reaches every page live, with none reloaded, and that an
 // app with `theme.inject` `off` renders exactly as before, its page captured and compared pixel for
-// pixel, and that a theme that holds code is left out. Each run starts with the desk forgotten, so
+// pixel, even on a desk in the other mode, and that a theme that holds code is left out. Each run starts with the desk forgotten, so
 // no user's choice carries over. Windows only. See docs/theming.md.
-import { AssertionError, deepEqual, equal, ok } from 'node:assert/strict';
+import { deepEqual, equal, ok } from 'node:assert/strict';
 import { copyFileSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import {
-  call,
-  command,
-  evaluate,
-  openApp,
-  page,
-  pages,
-  poll,
-  until,
-} from '../runtime/devtools.mjs';
+import { call, closed, command, evaluate, openApp, page, until } from '../runtime/devtools.mjs';
 import { build, drive, forget, testApp } from '../runtime/launch.mjs';
-import { titleBarColour } from './window.mjs';
+import { windowShows } from '../runtime/window.mjs';
 
 /** @typedef {import('../runtime/devtools.mjs').Page} Page */
 /** @typedef {'light' | 'dark'} Mode */
@@ -38,23 +29,11 @@ const PLAIN = `({
   sheets: document.adoptedStyleSheets.length,
   background: getComputedStyle(document.body).backgroundColor,
   scheme: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light',
+  startedDark: window.__startedDark,
 })`;
 
-/**
- * What the splash shows, once its image has loaded: its title, and its image's name and file.
- * The page waits for it, as the splash closes once a window of the desk opens, within a second.
- */
-const SPLASH = `new Promise((shown) => {
-  const read = () => {
-    const image = document.querySelector('img');
-    if (image?.complete && image.naturalWidth > 0) {
-      shown([document.title, image.alt, new URL(image.src).pathname]);
-    } else {
-      setTimeout(read, 10);
-    }
-  };
-  read();
-})`;
+/** What the splash shows: its title, and its image's name and file. */
+const SPLASH = `(({ alt, src }) => [document.title, alt, new URL(src).pathname])(document.images[0])`;
 
 /** The brand theme's colours in each mode, as `#rrggbb`. */
 const BRAND = {
@@ -78,8 +57,8 @@ try {
   const other = opposite(mode);
   const forced = await look('forced', { source: './brand', mode: other }, brandColours);
   equal(forced.mode, other);
-  const shared = 'pages take the scheme the desk shows, until E6 gives each app a profile';
-  deepEqual(forced.plain, { ...before.plain, scheme: other }, shared);
+  deepEqual(forced.plain, before.plain, "the page with `inject` `off` left the system's scheme");
+  equal(forced.shot, before.shot);
   const refused = await look('code', { source: './code' }, defaultColours);
   equal(refused.mode, mode);
   ok(readFileSync(join(DIR, 'code.log'), 'utf8').includes('extra.js'), 'the log says why');
@@ -106,6 +85,7 @@ async function look(name, theme, expected, live = false) {
   return drive(join(DIR, 'qordia.json'), join(DIR, `${name}.log`), async (port, pid) => {
     const themed = await openApp(port, 'app-themed.localhost');
     const plain = await openApp(port, 'app-plain.localhost');
+    await closed(port, '/splash', 10_000);
     const modules = MODULES.map((id) => page(port, `module-qordia-${id}.localhost`, 60_000));
     const desk = { pid, targets: [themed, ...(await Promise.all(modules))] };
     const state = /** @type {{ mode: string }} */ (await call(themed, 'get_theme'));
@@ -129,21 +109,19 @@ async function shows({ pid, targets }, colours) {
   for (const target of targets) {
     await until(target, `${SURFACE} === '${colours.surface}'`, 10_000);
   }
-  const bar = () =>
-    Promise.resolve(titleBarColour(pid, 'themed') === colours.titleBar || undefined);
-  // Each read starts PowerShell, which may take seconds on a busy computer.
-  await poll(bar, 30_000, `the title bar did not turn ${colours.titleBar}`);
+  await windowShows(pid, 'themed', 10, colours.titleBar);
 }
 
 /**
  * Switches the user's mode to the other one, then back to the system's, from the themed app's
  * page. Each time every page and the title bar take the brand's colours of the new mode, with no
- * page loaded again, and the plain app gets no variable.
+ * page loaded again, and the plain app's page stays as it was.
  * @param {{ pid: number, targets: Page[], mode: Mode, themed: Page, plain: Page }} desk
  */
 async function checkLive(desk) {
   const { mode, themed, targets, plain } = desk;
   const all = [...targets, plain];
+  const before = await evaluate(plain, PLAIN);
   await Promise.all(all.map((target) => evaluate(target, 'window.__kept = 7')));
   const other = opposite(mode);
   /** @type {[string, Mode][]} */
@@ -158,8 +136,7 @@ async function checkLive(desk) {
   for (const target of all) {
     equal(await evaluate(target, 'window.__kept'), 7, `${target.url} loaded again`);
   }
-  const { variables } = /** @type {{ variables: string[] }} */ (await evaluate(plain, PLAIN));
-  deepEqual(variables, []);
+  deepEqual(await evaluate(plain, PLAIN), before, 'the plain app follows the desk');
 }
 
 /**
@@ -167,9 +144,7 @@ async function checkLive(desk) {
  * @param {Page} plain
  */
 async function plainPage(plain) {
-  const state = /** @type {{ variables: string[], scheme: string }} */ (
-    await evaluate(plain, PLAIN)
-  );
+  const state = await evaluate(plain, PLAIN);
   const { result } = await command(plain, 'Page.captureScreenshot', { format: 'png' }, 30_000);
   const shot = String(/** @type {{ data?: string }} */ (result ?? {}).data);
   ok(shot.length > 1000, 'the capture of the plain page is empty');
@@ -209,36 +184,19 @@ function defaultColours(mode) {
 /** @typedef {{ $value: { hex: string } }} Hex */
 
 /**
- * Runs the brand desk until it reads its splash, and checks that the splash shows the theme's
- * image, named for it. The splash shows only until the first window of the desk opens, about half
- * a second here, so a run that misses it is tried again, twice at most.
+ * Checks that the brand desk's splash shows the theme's image, named for it. The runtime keeps the
+ * splash up for this, as a quick computer opens the desk before the splash has loaded.
  */
 async function splash() {
-  for (let tries = 1; ; tries += 1) {
-    try {
-      await readSplash();
-      return;
-    } catch (error) {
-      if (tries === 3 || error instanceof AssertionError) {
-        throw error;
-      }
-      console.warn(`The splash went before it was read, so the desk runs again: ${String(error)}`);
-    }
-  }
-}
-
-/** Runs the brand desk, and checks what its splash shows. */
-async function readSplash() {
   forget(ID);
   writeManifest({ source: './brand' });
-  await drive(join(DIR, 'qordia.json'), join(DIR, 'splash.log'), async (port) => {
-    // Listed with its address before its page replaces `about:blank`.
-    const loaded = (/** @type {Page} */ { url, title }) =>
-      url.endsWith('/splash') && title !== 'about:blank';
-    const shown = async () => (await pages(port)).find(loaded);
-    const target = await poll(shown, 10_000, 'no splash', 10);
-    deepEqual(await evaluate(target, SPLASH, 10_000), ['Acme Desk', 'Acme Desk', '/logo.png']);
-  });
+  const read = async (/** @type {number} */ port) => {
+    const target = await page(port, '/splash', 60_000);
+    await until(target, 'document.images[0]?.naturalWidth > 0', 10_000);
+    deepEqual(await evaluate(target, SPLASH), ['Acme Desk', 'Acme Desk', '/logo.png']);
+  };
+  const env = { QORDIA_TEST_SPLASH: 'keep' };
+  await drive(join(DIR, 'qordia.json'), join(DIR, 'splash.log'), read, env);
 }
 
 /**
@@ -269,7 +227,8 @@ function writeApps() {
     ['themed', themed],
   ])) {
     mkdirSync(join(DIR, appId), { recursive: true });
-    const html = `<!doctype html><title>${appId}</title><style>${style}</style><p>${appId} app</p>`;
+    const html = `<!doctype html><title>${appId}</title><style>${style}</style><p>${appId} app</p>
+      <script>window.__startedDark = matchMedia('(prefers-color-scheme: dark)').matches</script>`;
     writeFileSync(join(DIR, appId, 'index.html'), html);
   }
 }

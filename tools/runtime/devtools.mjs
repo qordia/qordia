@@ -13,8 +13,9 @@ import { setTimeout as sleep } from 'node:timers/promises';
 /** @typedef {{ result?: { value?: unknown }, exceptionDetails?: unknown }} Evaluated */
 /** @typedef {{ instanceId: string, position: unknown, size: unknown }} WindowInfo */
 /**
- * A message from a page: the reply to a command, with its `id`, or an event, with its `method`.
- * @typedef {{ id?: number, method?: string, error?: { message: string }, result?: Evaluated }} Reply
+ * A message from a page: the reply to a command, with its `id`, or an event, with its `method` and
+ * `params`.
+ * @typedef {{ id?: number, method?: string, params?: Record<string, unknown>, error?: { message: string }, result?: Evaluated }} Reply
  */
 
 /**
@@ -53,14 +54,15 @@ export function page(port, part, timeout, skip = new Set()) {
 }
 
 /**
- * The page of the app at `part`, once it can call the runtime.
+ * The page of the app at `part`, once it can call the runtime. On a slow computer that takes a while
+ * after its window opens, as the desk's modules load first.
  * @param {number} port
  * @param {string} part
  * @param {Set<string>} [skip] the ids of pages that are not it
  */
 export async function openApp(port, part, skip) {
   const target = await page(port, part, 60_000, skip);
-  await until(target, "typeof fdc3 === 'object' && typeof __QORDIA__ === 'object'", 10_000);
+  await until(target, "typeof fdc3 === 'object' && typeof __QORDIA__ === 'object'", 60_000);
   return target;
 }
 

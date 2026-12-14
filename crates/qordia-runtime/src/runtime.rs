@@ -6,6 +6,7 @@ mod calls;
 mod choices;
 mod choosing;
 mod commanding;
+mod copying;
 mod desk_settings;
 mod edges;
 mod fdc3;
@@ -18,7 +19,10 @@ mod locales;
 mod modules;
 mod monitors;
 mod notifying;
+mod protecting;
+mod publishing;
 mod refusals;
+mod roles;
 mod saving;
 mod session;
 mod settings;
@@ -31,26 +35,29 @@ mod theming;
 mod traces;
 mod windows;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::AtomicBool;
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 
 use core::time::Duration;
 use qordia_audit::{Auditor, Telemetry};
 use qordia_auth::{Broker, Browser, Entropy, IdpClient, Presence, SecretStore};
 use qordia_core::{AppId, AppKey, Clock, IdGen, InstanceId, Timestamp, lock};
-use qordia_fdc3::{Agent, Directory, Transport};
+use qordia_fdc3::{Agent, Transport};
 use qordia_manifest::{App, Manifest};
 use qordia_modules::{Command, Contributed, Registry};
 use qordia_permissions::{Access, Principal};
 use qordia_strings::{Locale, Strings};
 use qordia_theme::{SystemAppearance, ThemeStack, default_theme};
-use qordia_windows::{Kind, WindowError, WindowHost, WindowRegistry};
+use qordia_windows::{DeskText, Kind, WindowError, WindowHost, WindowRegistry};
 use qordia_workspace::{Documents, StateStore};
 
 pub use answers::{Answer, Reply};
 pub use calls::Caller;
 pub use choosing::Chosen;
+pub use roles::RoleDefaults;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use roles::with_tokens;
 pub use texts::OwnText;
 pub use theming::theme_app_icon;
 
@@ -66,6 +73,8 @@ use layouts::Layout;
 use modules::ModuleWindows;
 use monitors::Monitors;
 use notifying::Notifying;
+use publishing::TeamChange;
+use roles::Admitted;
 use session::Session;
 use windows::{Owned, Start, Waiting};
 
@@ -122,7 +131,12 @@ pub struct Ports {
 /// it works through.
 pub struct Runtime {
     manifest: Manifest,
-    modules: Registry,
+    /// Every module the desk lists. What its user has of them is in `admitted`.
+    all_modules: Registry,
+    /// The team's defaults for users with a role.
+    team: RoleDefaults,
+    /// What the desk has for its user. Held only to read or write it.
+    admitted: Mutex<Arc<Admitted>>,
     registry: Mutex<WindowRegistry>,
     module_windows: Mutex<ModuleWindows>,
     /// The strip each module window keeps while it shows. Held across the calls to the host that
@@ -147,6 +161,8 @@ pub struct Runtime {
     owned: Mutex<BTreeMap<InstanceId, Owned>>,
     /// The desk's layout. The registry may be taken while it is held, but no port is called.
     layout: Mutex<Layout>,
+    /// The changes to the team's workspaces that wait for the next sync, and who hears of each.
+    team_changes: Mutex<Vec<(TeamChange, Reply)>>,
     /// Held only to read or write it.
     monitors: Mutex<Monitors>,
     /// Held while apps hear what a state key or the desk's look has become.
@@ -164,9 +180,10 @@ pub struct Runtime {
     given_locales: Mutex<Option<Vec<Locale>>>,
     /// Whether machine policy leaves the computer unmanaged, which the tray says.
     unmanaged: bool,
-    /// The locales of the desk's own text in its tray, About page and module windows' titles,
-    /// once shown. Held only to read or write it.
-    texted_locales: Mutex<Option<Vec<Locale>>>,
+    /// What the desk's own text in its tray, About page and module windows' titles was for, once
+    /// shown: the locales, and the roles of the user, who has only some commands. Held only to
+    /// read or write it.
+    texted: Mutex<Option<(Vec<Locale>, DeskText)>>,
     /// What the system last asked for, and the look pages last heard of. Held only to read or
     /// write it.
     appearance: Mutex<theming::Appearance>,
@@ -176,6 +193,11 @@ pub struct Runtime {
     /// hears of each change in order; taken before the session and the window registries, never
     /// after.
     keyboard: Mutex<Option<InstanceId>>,
+    /// What the user copied last, if it stays in the desk. Held only to read or write it.
+    copied: Mutex<Option<copying::Copied>>,
+    /// What the system's clipboard holds in its place: the same for every window the desk opens, as
+    /// pages look for it, whatever the user's locale becomes.
+    copy_notice: OnceLock<String>,
     /// Every command with the key that runs it for the signed-in user, in the desk's order. Held
     /// only to read or write it, and taken after the keyboard, never before.
     keys: Mutex<Vec<Contributed<Command>>>,
@@ -199,12 +221,12 @@ impl Runtime {
     #[must_use]
     pub fn new(manifest: Manifest, modules: Registry, ports: Ports) -> Self {
         ports.audit.begin();
-        let listed = modules.modules().iter().map(|loaded| &loaded.module);
-        let agent = Agent::new(Directory::new(&manifest, listed));
+        let admitted = Arc::new(Admitted::new(&manifest, &modules, BTreeSet::new()));
+        let agent = Agent::new(Arc::clone(&admitted.directory));
         let broker = manifest
             .auth()
             .map(|auth| Broker::new(manifest.desk_id(), auth));
-        let keys = Mutex::new(modules.commands().to_vec());
+        let keys = Mutex::new(admitted.modules.commands().to_vec());
         let documents = Documents {
             store: Arc::clone(&ports.state),
             by: InstanceId::generate(&*ports.ids).to_string().into(),
@@ -212,7 +234,9 @@ impl Runtime {
         };
         Self {
             manifest,
-            modules,
+            all_modules: modules,
+            team: RoleDefaults::new(),
+            admitted: Mutex::new(admitted),
             registry: Mutex::new(WindowRegistry::new()),
             module_windows: Mutex::default(),
             edges: Mutex::default(),
@@ -226,6 +250,7 @@ impl Runtime {
             broker: broker.map(Mutex::new),
             owned: Mutex::new(BTreeMap::new()),
             layout: Mutex::new(Layout::default()),
+            team_changes: Mutex::default(),
             monitors: Mutex::new(Monitors::default()),
             telling: Mutex::new(()),
             theme: default_theme().ok().map(ThemeStack::plain),
@@ -234,10 +259,12 @@ impl Runtime {
             system_locale: None,
             given_locales: Mutex::default(),
             unmanaged: false,
-            texted_locales: Mutex::default(),
+            texted: Mutex::default(),
             appearance: Mutex::default(),
             splash: Mutex::default(),
             keyboard: Mutex::default(),
+            copied: Mutex::default(),
+            copy_notice: OnceLock::new(),
             keys,
             uncleared: AtomicBool::new(false),
             activity: None,
@@ -265,7 +292,7 @@ impl Runtime {
     /// What each module may do over IPC, likewise.
     #[must_use]
     pub fn module_access(&self) -> Vec<Access> {
-        let modules = self.modules.modules().iter();
+        let modules = self.all_modules.modules().iter();
         let modules = modules.map(|loaded| qordia_permissions::decide(Principal::Module(loaded)));
         modules.collect()
     }
@@ -274,9 +301,9 @@ impl Runtime {
     ///
     /// # Errors
     ///
-    /// [`RuntimeError::UnknownApp`] for an app not in the manifest, [`RuntimeError::Auth`] when
-    /// nobody is signed in, [`RuntimeError::Window`] at a window cap, and [`RuntimeError::Host`]
-    /// when the host refuses the request.
+    /// [`RuntimeError::UnknownApp`] for an app the desk does not have for its user,
+    /// [`RuntimeError::Auth`] when nobody is signed in, [`RuntimeError::Window`] at a window cap,
+    /// and [`RuntimeError::Host`] when the host refuses the request.
     pub fn launch_app(&self, app: &AppId) -> Result<InstanceId, RuntimeError> {
         self.launch(app, Start::default())
     }
@@ -312,16 +339,23 @@ impl Runtime {
         }
     }
 
-    /// The manifest's app `id`.
-    fn app(&self, id: &AppId) -> Result<&App, RuntimeError> {
+    /// The manifest's app `id`, for the user or not.
+    fn any_app(&self, id: &AppId) -> Result<&App, RuntimeError> {
         let app = self.manifest.app(id);
+        app.ok_or_else(|| RuntimeError::UnknownApp(id.clone()))
+    }
+
+    /// The app `id`. One that is not for the user's roles is as unknown as one that is not in the
+    /// manifest.
+    fn app(&self, id: &AppId) -> Result<&App, RuntimeError> {
+        let app = self.any_app(id).ok().filter(|app| self.admitted().has(app));
         app.ok_or_else(|| RuntimeError::UnknownApp(id.clone()))
     }
 
     /// The app of `instance`, whose window is opening or open.
     fn app_of(&self, instance: &InstanceId) -> Result<&App, RuntimeError> {
         let app = self.registry().app_of(instance).cloned();
-        self.app(&app.ok_or_else(|| WindowError::UnknownInstance(instance.clone()))?)
+        self.any_app(&app.ok_or_else(|| WindowError::UnknownInstance(instance.clone()))?)
     }
 
     /// The kind and key of the window of `instance`, an app's or a module's, opening or open:

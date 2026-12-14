@@ -21,6 +21,7 @@ These describe what Qordia writes:
 | An error, in every SDK and the storage service | [error.v1.json](../schemas/error.v1.json) |
 | A saved layout | [workspace.v1.json](../schemas/workspace.v1.json) |
 | A saved document, as [a storage service](storage-server.md) keeps it | [state.v1.json](../schemas/state.v1.json) |
+| What the [admin service](admin-service.md#the-fleet) says runs where | [fleet.v1.json](../schemas/fleet.v1.json) |
 | The theme's tokens, as pages get them | [theme-tokens.v1.json](../schemas/theme-tokens.v1.json) |
 
 A schema's version is in its name. A change that would break a file you have written gets a new

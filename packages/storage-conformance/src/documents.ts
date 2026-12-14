@@ -1,9 +1,9 @@
 import { deepEqual, equal, notEqual, ok } from 'node:assert/strict';
 
-import { Limit, isCapabilities, isStateDocument, toSegment } from '@qordia/protocol/storage';
+import { Limit, isCapabilities, toSegment } from '@qordia/protocol/storage';
 
-import { type Answer, etagOf, expect, path } from './http';
-import { type Check, create, document, each, pageOf } from './service';
+import { etagOf, expect, path } from './http';
+import { type Check, byUtf8, create, document, each, kept, pageOf } from './service';
 
 /** In the byte order of their UTF-8, which is not that of their UTF-16. */
 const ORDERED = ['!', 'A', 'B', 'a', 'b', 'é', '\uffff', '😀'];
@@ -13,18 +13,8 @@ function tampered(token: string, other: string): string {
   return `${token.slice(0, token.lastIndexOf('.'))}${other.slice(other.lastIndexOf('.'))}`;
 }
 
-/** The revision and value of the document in `answer`, which is all that services keep. */
-function kept(answer: Answer) {
-  expect(answer, 200);
-  const found: unknown = JSON.parse(answer.text);
-  ok(isStateDocument(found), `${answer.text.slice(0, 200)} is no document`);
-  return { revision: found.revision, value: found.value };
-}
-
 /** How many desks change one document at once. */
 const RACERS = 8;
-
-const byUtf8 = (a: string, b: string) => Buffer.compare(Buffer.from(a), Buffer.from(b));
 
 /** Checks of documents, and who may read and change them. */
 export const DOCUMENTS: Readonly<Record<string, Check>> = {

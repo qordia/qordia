@@ -9,8 +9,9 @@ use qordia_auth::{IdpAnswer, IdpError, Input};
 use qordia_core::Timestamp;
 use qordia_types::session_v1::SessionState;
 use secrecy::SecretString;
+use serde_json::json;
 
-use crate::support::{Desk, desk_offline, kept, refreshed, refreshes, revoked};
+use crate::support::{Desk, build, kept, refreshed, refreshes, revoked};
 
 /// How often these tests tick: often enough that no tick looks like the computer waking.
 const STEP: Duration = Duration::from_secs(30);
@@ -25,6 +26,11 @@ const ALMOST_MARGIN: Duration = Duration::from_secs(270);
 
 /// What the provider answers a refresh for some scopes.
 type Answer<'a> = dyn Fn(&str) -> Result<IdpAnswer, IdpError> + 'a;
+
+/// A desk that may work for `grace` when it cannot reach its provider, as machine policy says.
+fn desk_offline(grace: Duration) -> Desk {
+    build(&json!({}), &["openid", "trades"], Some(grace))
+}
 
 /// A provider that answers every refresh with a token.
 fn up() -> impl Fn(&str) -> Result<IdpAnswer, IdpError> {
@@ -105,8 +111,16 @@ fn run_until(desk: &mut Desk, until: Timestamp, answer: &Answer<'_>) {
 
 #[test]
 fn a_desk_cut_off_from_its_provider_locks_when_its_grace_is_over() {
-    for cut_off in [&down as &Answer<'_>, &portal] {
-        let mut desk = signed_in(GRACE);
+    let granting = json!({ "roles": { "grants": { "trader": ["g1"] } } });
+    for (cut_off, auth) in [
+        (&down as &Answer<'_>, json!({})),
+        (&portal, json!({})),
+        (&down, granting.clone()),
+        (&portal, granting),
+    ] {
+        let mut desk = build(&auth, &["openid", "trades"], Some(GRACE));
+        desk.sign_in("alice", "r1");
+        desk.take();
         let heard = desk.now;
         expires_after_grace(&mut desk, heard, cut_off);
         assert!(matches!(kept(&desk.actions)[..], [None]));

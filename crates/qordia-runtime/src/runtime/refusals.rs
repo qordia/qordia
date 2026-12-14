@@ -20,7 +20,7 @@ impl Runtime {
         else {
             return Ok(());
         };
-        match self.modules.holder(permission) {
+        match self.admitted().modules.holder(permission) {
             Some(holder) if *holder != loaded.module.id => Err(RuntimeError::NotTheHolder {
                 holder: holder.clone(),
                 permission,

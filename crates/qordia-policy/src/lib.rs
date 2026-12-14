@@ -17,6 +17,7 @@ pub mod fakes;
 mod jws;
 mod locks;
 mod prefix;
+mod reader;
 mod settings;
 mod team;
 mod telemetry;

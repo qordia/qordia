@@ -7,25 +7,24 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, sync_channel};
 use std::thread;
 
-use qordia_adapter_http::{HttpIdp, HttpStateService, Network, SystemBrowser};
+use qordia_adapter_http::{HttpIdp, HttpStateService, Network, SystemBrowser, SystemClock};
 use qordia_adapter_keyring::OsKeyring;
 use qordia_adapter_sqlite::SqliteStore;
 use qordia_adapter_tauri::{
-    OsNotifier, OsPresence, OsRandom, SystemClock, SystemLookReader, TauriWindowHost, grant,
-    hotkeys, manage_pages, system_locale, tray, webview_crash_reports,
+    OsNotifier, OsPresence, OsRandom, SystemLookReader, TauriWindowHost, grant, hotkeys,
+    manage_pages, system_locale, tray, webview_crash_reports,
 };
 use qordia_audit::Auditor;
 use qordia_auth::Report;
 use qordia_core::Limit;
 use qordia_manifest::{LocalMode, Manifest};
 use qordia_modules::Registry;
-use qordia_policy::TelemetryPolicy;
-use qordia_runtime::{Ports, Runtime, StateSync};
+use qordia_policy::Policies;
+use qordia_runtime::{Ports, RoleDefaults, Runtime, StateService, StateSync, store_key};
 use qordia_strings::Strings;
 use qordia_theme::ThemeStack;
 use tauri::image::Image;
 use tauri::{App, Manager};
-use url::Url;
 
 use crate::folders::Kept;
 use crate::{audit, crashes, diagnostics};
@@ -38,6 +37,8 @@ pub(crate) struct Desk {
     pub(crate) left_out: Vec<String>,
     /// The desk's theme, unless it has Qordia's default.
     pub(crate) theme: Option<ThemeStack>,
+    /// The team's defaults for users with a role.
+    pub(crate) team: RoleDefaults,
     /// The strings of its theme and string packages.
     pub(crate) strings: Strings,
     pub(crate) icon: Option<Image<'static>>,
@@ -46,16 +47,11 @@ pub(crate) struct Desk {
     pub(crate) secrets: Arc<OsKeyring>,
     /// Started by a developer, with dev tools.
     pub(crate) dev: bool,
-    /// No policy manages the computer, which the tray says.
-    pub(crate) unmanaged: bool,
+    pub(crate) policies: Policies,
     /// Records what IT may have to account for.
     pub(crate) audit: Arc<Auditor>,
-    /// What telemetry policy wants, if any.
-    pub(crate) telemetry: Option<TelemetryPolicy>,
     /// What the runtime keeps on this computer: its logs, audit files and crash dumps.
     pub(crate) kept: Kept,
-    /// Where crash dumps go: `CrashReportUrl`, if policy sets it.
-    pub(crate) crash_reports: Option<Url>,
 }
 
 /// Starts `desk`'s runtime in `app`, with the threads that keep it up.
@@ -64,7 +60,8 @@ pub(crate) fn setup(app: &mut App, desk: Desk) -> Result<(), Box<dyn Error>> {
     let runtime = Runtime::new(desk.manifest, desk.modules, ports)
         .with_dev(desk.dev)
         .with_own_icon(desk.icon.is_some())
-        .with_unmanaged(desk.unmanaged)
+        .with_unmanaged(!desk.policies.is_managed())
+        .with_team(desk.team)
         .with_strings(desk.strings, system_locale());
     let runtime = Arc::new(match desk.theme {
         Some(theme) => runtime.with_theme(theme),
@@ -72,10 +69,10 @@ pub(crate) fn setup(app: &mut App, desk: Desk) -> Result<(), Box<dyn Error>> {
     });
     grant(app, &runtime.access(), &runtime.module_access())?;
     app.manage(Arc::clone(&runtime));
-    let (origin, keyring) = (desk.audit.origin(), &desk.secrets);
-    let telemetry = desk.telemetry.as_ref();
-    let metrics =
-        telemetry.and_then(|it| audit::metrics(&runtime, it, origin, &desk.network, keyring));
+    let (keyring, random) = (&desk.secrets, OsRandom::default());
+    let telemetry = desk.policies.telemetry();
+    let metrics = telemetry
+        .and_then(|it| audit::metrics(&runtime, &it, &desk.kept, &random, &desk.network, keyring));
     app.manage(metrics);
     let reports = webview_crash_reports(app.handle());
     if let Some(crashes) = desk.kept.crashes() {
@@ -83,7 +80,7 @@ pub(crate) fn setup(app: &mut App, desk: Desk) -> Result<(), Box<dyn Error>> {
             app.handle(),
             crashes,
             reports.clone(),
-            desk.crash_reports,
+            desk.policies.crash_report_url().cloned(),
             &desk.network,
             keyring,
         );
@@ -111,17 +108,22 @@ fn ports(app: &mut App, desk: &Desk) -> Result<Wired, Box<dyn Error>> {
     let tasks = tauri::async_runtime::handle().inner().clone();
     let random = Arc::new(OsRandom::default());
     let state = match desk.manifest.state().local {
-        // Not the roaming folder, as Windows copies that to the user's other computers.
-        LocalMode::Cache => SqliteStore::open(&app.path().app_local_data_dir()?.join("state.db"))?,
+        LocalMode::Cache => {
+            // Not the roaming folder, as Windows copies that to the user's other computers.
+            let path = app.path().app_local_data_dir()?.join("state.db");
+            let key = store_key(desk.manifest.desk_id(), &*desk.secrets, &*random);
+            SqliteStore::open(&path, key)?
+        }
         LocalMode::Memory => SqliteStore::in_memory()?,
     };
-    let remote = desk.manifest.state().remote.as_ref();
-    let service = remote
-        .map(|remote| HttpStateService::new(&desk.network, remote.url.clone(), tasks.clone()));
-    let service = service.transpose()?;
+    let mut services: Vec<(_, Arc<dyn StateService>)> = Vec::new();
+    for remote in &desk.manifest.state().remote {
+        let service = HttpStateService::new(&desk.network, remote.url.clone(), tasks.clone())?;
+        services.push((remote.clone(), Arc::new(service)));
+    }
     let (due, dues) = sync_channel(1);
-    let telemetry = desk.telemetry.as_ref();
-    let spans = telemetry.and_then(|it| audit::spans(it, &desk.network, &desk.secrets));
+    let telemetry = desk.policies.telemetry();
+    let spans = telemetry.and_then(|it| audit::spans(&it, &desk.network, &desk.secrets));
     let ports = Ports {
         host: Arc::new(TauriWindowHost::new(app.handle().clone())),
         ids: random.clone(),
@@ -136,10 +138,7 @@ fn ports(app: &mut App, desk: &Desk) -> Result<Wired, Box<dyn Error>> {
         presence: Arc::new(OsPresence),
         entropy: random,
         state: Arc::new(state),
-        sync: service.map(|service| StateSync {
-            service: Arc::new(service),
-            due,
-        }),
+        sync: (!services.is_empty()).then(|| StateSync { services, due }),
         audit: Arc::clone(&desk.audit),
         telemetry: spans,
         appearance: Arc::new(SystemLookReader),

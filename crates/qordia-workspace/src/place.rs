@@ -1,8 +1,10 @@
 //! Where documents are.
 
 use core::fmt;
+use std::collections::BTreeSet;
+use std::iter;
 
-use qordia_core::{Id, IdKind, hex};
+use qordia_core::{Id, IdKind, hex, is_given_name};
 use qordia_types::state_v1::{DocumentKind, DocumentScope};
 use sha2::{Digest, Sha256};
 
@@ -49,8 +51,12 @@ impl UserKey {
 pub enum Owner {
     /// One user.
     User(UserKey),
-    /// Everyone who uses the desk's state service.
+    /// Everyone who uses the desk: the team's documents for all of them, on its state service.
     Team,
+    /// The team's documents for those with one role, on its state service.
+    Role(Box<str>),
+    /// The team's documents as one user sees them: what a desk keeps of them.
+    TeamOf(UserKey),
     /// Everyone on this computer.
     Machine,
 }
@@ -110,7 +116,12 @@ pub enum Kind {
     Sensitive,
     /// Users' values of the settings that stay on this computer.
     LocalSettings,
+    /// When the state service last saw the user, which it tells no desk.
+    Seen,
 }
+
+/// What the protocol calls the role that everyone has.
+const EVERYONE: &str = "*";
 
 /// Where documents are. The runtime decides it, or the state service from an access token, and
 /// never a page or a URL.
@@ -131,28 +142,61 @@ impl Place {
     pub const fn synced(&self) -> Option<(DocumentScope, SyncedKind)> {
         match (&self.owner, self.kind) {
             (Owner::User(_), Kind::Synced(kind)) => Some((DocumentScope::User, kind)),
-            (Owner::Team, Kind::Synced(kind)) => Some((DocumentScope::Team, kind)),
+            (Owner::Team | Owner::Role(_) | Owner::TeamOf(_), Kind::Synced(kind)) => {
+                Some((DocumentScope::Team, kind))
+            }
             _ => None,
         }
     }
 
-    /// The place of `user` with this scope and kind in the protocol: the inverse of
-    /// [`Self::synced`].
+    /// The `role` that a request for the place names in the protocol: `*` for what everyone has.
+    /// Without one it is for all that the user may see.
     #[must_use]
-    pub fn at(desk: PlatformId, user: UserKey, scope: &str, kind: &str) -> Option<Self> {
-        let owner = match scope.parse::<DocumentScope>().ok()? {
-            DocumentScope::User => Owner::User(user),
-            DocumentScope::Team => Owner::Team,
+    pub const fn role(&self) -> Option<&str> {
+        match &self.owner {
+            Owner::Team => Some(EVERYONE),
+            Owner::Role(role) => Some(role),
+            _ => None,
+        }
+    }
+
+    /// The place of `user` with this scope, kind and role in the protocol: the inverse of
+    /// [`Self::synced`] and [`Self::role`].
+    #[must_use]
+    pub fn at(
+        desk: PlatformId,
+        user: UserKey,
+        scope: &str,
+        kind: &str,
+        role: Option<&str>,
+    ) -> Option<Self> {
+        let owner = match (scope.parse().ok()?, role) {
+            (DocumentScope::User, None) => Owner::User(user),
+            (DocumentScope::Team, None) => Owner::TeamOf(user),
+            (DocumentScope::Team, Some(EVERYONE)) => Owner::Team,
+            (DocumentScope::Team, Some(role)) if is_given_name(role) => Owner::Role(role.into()),
+            _ => return None,
         };
         let kind = Kind::Synced(kind.parse::<DocumentKind>().ok()?.into());
         Some(Self { desk, owner, kind })
     }
 
-    /// Every place of `user` that a state service has, the team's among them. Those with layouts come
-    /// first, as a new computer waits for them.
-    pub fn all_synced(desk: &PlatformId, user: &UserKey) -> impl Iterator<Item = Self> {
-        SyncedKind::ALL.into_iter().flat_map(|kind| {
-            [Owner::User(user.clone()), Owner::Team].map(|owner| Self {
+    /// Every place of `user` with documents of `kinds` that a desk keeps the same as its state
+    /// service, the team's among them, whose settings and theme the manifest names instead. Those with
+    /// layouts come first, as a new computer waits for them.
+    pub fn all_synced(
+        desk: &PlatformId,
+        user: &UserKey,
+        kinds: &BTreeSet<SyncedKind>,
+    ) -> impl Iterator<Item = Self> {
+        let kinds = SyncedKind::ALL
+            .into_iter()
+            .filter(|kind| kinds.contains(kind));
+        kinds.flat_map(move |kind| {
+            let shared = matches!(kind, SyncedKind::Workspace | SyncedKind::State);
+            let team = shared.then(|| Owner::TeamOf(user.clone()));
+            let owners = iter::once(Owner::User(user.clone())).chain(team);
+            owners.map(move |owner| Self {
                 desk: desk.clone(),
                 owner,
                 kind: Kind::Synced(kind),
@@ -166,10 +210,10 @@ impl Place {
     ///
     /// [`StoreError::ReadOnly`] for the team's.
     pub fn check_writable(&self) -> Result<(), StoreError> {
-        if self.owner == Owner::Team {
-            return Err(StoreError::ReadOnly);
+        match self.owner {
+            Owner::Team | Owner::Role(_) | Owner::TeamOf(_) => Err(StoreError::ReadOnly),
+            Owner::User(_) | Owner::Machine => Ok(()),
         }
-        Ok(())
     }
 
     /// Where the marks for this place are, if it syncs.
@@ -189,6 +233,8 @@ impl fmt::Display for Place {
         match &self.owner {
             Owner::User(UserKey(key)) => write!(f, "user.{key}/"),
             Owner::Team => f.write_str("team/"),
+            Owner::Role(role) => write!(f, "team.{role}/"),
+            Owner::TeamOf(UserKey(key)) => write!(f, "team-of.{key}/"),
             Owner::Machine => f.write_str("machine/"),
         }?;
         match self.kind {
@@ -197,6 +243,7 @@ impl fmt::Display for Place {
             Kind::Session => f.write_str("session"),
             Kind::Sensitive => f.write_str("sensitive"),
             Kind::LocalSettings => f.write_str("local-settings"),
+            Kind::Seen => f.write_str("seen"),
         }
     }
 }
@@ -204,6 +251,7 @@ impl fmt::Display for Place {
 #[cfg(test)]
 mod tests {
     use proptest::prelude::*;
+    use qordia_core::Limit;
 
     use super::*;
 
@@ -222,15 +270,22 @@ mod tests {
             Some((DocumentScope::User, SyncedKind::State))
         );
         assert_eq!(user.marks().unwrap().kind, Kind::Marks(SyncedKind::State));
-        assert_eq!(
-            place("trading", Owner::Team, state).synced().unwrap().0,
-            DocumentScope::Team
-        );
+        let teams = [
+            Owner::Team,
+            Owner::Role("trader".into()),
+            Owner::TeamOf(UserKey::anyone()),
+        ];
+        for team in teams {
+            let place = place("trading", team, state);
+            assert_eq!(place.synced().unwrap().0, DocumentScope::Team);
+            assert_eq!(place.check_writable(), Err(StoreError::ReadOnly));
+        }
         for (owner, kind) in [
             (Owner::Machine, state),
             (alice.clone(), Kind::Sensitive),
             (alice.clone(), Kind::LocalSettings),
             (alice.clone(), Kind::Session),
+            (alice.clone(), Kind::Seen),
             (alice, Kind::Marks(SyncedKind::State)),
         ] {
             assert_eq!(place("trading", owner, kind).synced(), None);
@@ -240,20 +295,32 @@ mod tests {
     #[test]
     fn a_place_is_where_its_scope_and_kind_say() {
         let alice = UserKey::of("https://login.example", "alice");
-        let at = |scope: &str, kind: &str| {
+        let at = |scope: &str, kind: &str, role: Option<&str>| {
             let desk = PlatformId::parse("trading").unwrap();
-            Place::at(desk, alice.clone(), scope, kind)
+            Place::at(desk, alice.clone(), scope, kind, role)
         };
+        let owners = [
+            Owner::User(alice.clone()),
+            Owner::Team,
+            Owner::Role("risk-manager".into()),
+            Owner::TeamOf(alice.clone()),
+        ];
         for kind in SyncedKind::ALL {
-            for owner in [Owner::User(alice.clone()), Owner::Team] {
+            for owner in owners.clone() {
                 let place = place("trading", owner, Kind::Synced(kind));
                 let (scope, kind) = place.synced().unwrap();
                 let kind = DocumentKind::from(kind).to_string();
-                assert_eq!(at(&scope.to_string(), &kind), Some(place));
+                let found = at(&scope.to_string(), &kind, place.role());
+                assert_eq!(found, Some(place));
             }
         }
-        assert_eq!(at("machine", "state"), None);
-        assert_eq!(at("user", "sensitive"), None);
+        assert_eq!(at("machine", "state", None), None);
+        assert_eq!(at("user", "sensitive", None), None);
+        assert_eq!(at("user", "state", Some("trader")), None);
+        let long = "r".repeat(Limit::GivenNameLength.max() + 1);
+        for role in ["", "Trader", "a/b", "a.b", "-a", "**", &long] {
+            assert_eq!(at("team", "state", Some(role)), None, "{role}");
+        }
     }
 
     /// `@qordia/storage-provider-kit` has the same names, so the Rust and Node servers share one
@@ -262,21 +329,28 @@ mod tests {
     fn places_are_named_as_the_node_server_names_them() {
         let alice = UserKey::of("https://login.example", "alice");
         let key = "7fed9e998d3d156cc6b26f2dbf3c0ed7f7f1ee0ce74b14fa3e283eaf713c2de0";
-        let workspace = place(
-            "trading",
-            Owner::User(alice),
-            Kind::Synced(SyncedKind::Workspace),
-        );
-        assert_eq!(
-            workspace.to_string(),
-            format!("trading/user.{key}/workspace")
-        );
+        for (kind, name) in [
+            (Kind::Synced(SyncedKind::Workspace), "workspace"),
+            (Kind::Seen, "seen"),
+        ] {
+            let place = place("trading", Owner::User(alice.clone()), kind);
+            assert_eq!(place.to_string(), format!("trading/user.{key}/{name}"));
+        }
         let theme = place("trading", Owner::Team, Kind::Synced(SyncedKind::Theme));
         assert_eq!(theme.to_string(), "trading/team/theme");
-        let desk = "d".repeat(qordia_core::Limit::IdLength.max());
-        let user = || Owner::User(UserKey::of("", ""));
-        let lengths = SyncedKind::ALL.map(|kind| place(&desk, user(), Kind::Synced(kind)));
-        let longest = lengths.iter().map(|it| it.to_string().len()).max();
+        let theme = place(
+            "trading",
+            Owner::Role("trader".into()),
+            Kind::Synced(SyncedKind::Theme),
+        );
+        assert_eq!(theme.to_string(), "trading/team.trader/theme");
+        let desk = "d".repeat(Limit::IdLength.max());
+        let role = "r".repeat(Limit::GivenNameLength.max());
+        let owners = [Owner::User(UserKey::of("", "")), Owner::Role(role.into())];
+        let places = owners.iter().flat_map(|owner| {
+            SyncedKind::ALL.map(|kind| place(&desk, owner.clone(), Kind::Synced(kind)))
+        });
+        let longest = places.map(|it| it.to_string().len()).max();
         assert_eq!(longest, Some(336));
     }
 
@@ -291,16 +365,20 @@ mod tests {
     proptest! {
         #[test]
         fn places_have_their_own_names(
-            a in "[a-z/.-]{1,12}", b in "[a-z/.-]{1,12}", kind in 0usize..7, other in 0usize..7,
+            a in "[a-z/.-]{1,12}", b in "[a-z/.-]{1,12}", kind in 0usize..11, other in 0usize..11,
         ) {
             let kinds = [
                 (Owner::Team, Kind::Synced(SyncedKind::State)),
+                (Owner::Role("anyone".into()), Kind::Synced(SyncedKind::State)),
+                (Owner::TeamOf(UserKey::anyone()), Kind::Synced(SyncedKind::State)),
+                (Owner::TeamOf(UserKey::anyone()), Kind::Marks(SyncedKind::State)),
                 (Owner::Machine, Kind::Synced(SyncedKind::State)),
                 (Owner::User(UserKey::anyone()), Kind::Marks(SyncedKind::State)),
                 (Owner::User(UserKey::anyone()), Kind::Synced(SyncedKind::State)),
                 (Owner::User(UserKey::anyone()), Kind::Session),
                 (Owner::User(UserKey::anyone()), Kind::Sensitive),
                 (Owner::User(UserKey::anyone()), Kind::LocalSettings),
+                (Owner::User(UserKey::anyone()), Kind::Seen),
             ];
             let at = |desk: &str, i: usize| {
                 let (owner, kind) = kinds[i].clone();

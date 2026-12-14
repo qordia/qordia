@@ -5,4 +5,5 @@
  *
  * @packageDocumentation
  */
+export { type DeskRoles, loadDesks } from './desks';
 export { type StorageServerOptions, createStorageServer } from './server';

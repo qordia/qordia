@@ -19,6 +19,7 @@ import {
   build,
   drive,
   forget,
+  notRun,
   powershell,
   stopAll,
   testApp,
@@ -144,9 +145,11 @@ try {
     console.log('Through a proxy that signs the Windows user in, with mTLS: passed.');
   }
 
-  const named = await serveSignIn((url) => signIn(url, 'alice'), undefined, `https://${IDP}`);
+  const named = await serveSignIn((url) => signIn(url, 'alice'), { named: `https://${IDP}` });
   stops.unshift(named.close);
-  const behind = await serveState(new MemoryProvider(), named.issuer, `${named.address}/jwks`);
+  const behind = await serveState(new MemoryProvider(), named.issuer, {
+    keys: `${named.address}/jwks`,
+  });
   stops.unshift(() => {
     behind.close();
   });
@@ -195,11 +198,10 @@ try {
     console.log("With the proxy's CA in the computer's store, no policy: passed.");
   }
   if (clientName === undefined) {
-    const why = `This logon cannot hold a key in the user's store, so these did not run: ${CLIENT_CHECKS}.`;
-    console.log(`Network: the other checks passed. ${why}`);
-    if (process.env['GITHUB_ACTIONS']) {
-      console.log(`::warning title=Network checks not run::${why}`);
-    }
+    notRun(
+      'Network',
+      `This logon cannot hold a key in the user's store, so these did not run: ${CLIENT_CHECKS}.`,
+    );
   } else {
     console.log('Network: all checks passed.');
   }

@@ -2,7 +2,7 @@
 //! user's own values, and telling pages when one changes.
 
 use qordia_core::{AppId, AppKey, CoreError, lock};
-use qordia_modules::{DESK_ID, Declared, LOCALE, Loaded, Source, THEME_MODE};
+use qordia_modules::{DESK_ID, Declared, LOCALE, Loaded, Registry, Source, THEME_MODE};
 use qordia_permissions::{Command, check_command};
 use qordia_types::desk_setting_changed_v1::{DeskSettingChanged, DeskSettingChangedType};
 use qordia_types::setting_changed_v1::{SettingChanged, SettingChangedType};
@@ -35,7 +35,7 @@ impl Runtime {
     ) -> Result<Answer, RuntimeError> {
         let SettingCall { setting, value } = read(args)?;
         let id = &loaded.module.id;
-        let Some(declared) = self.modules.declared(id, &setting) else {
+        let Some(declared) = self.all_modules.declared(id, &setting) else {
             let module = id.clone();
             return Err(RuntimeError::NoSetting { module, setting });
         };
@@ -65,7 +65,7 @@ impl Runtime {
         value: Option<Value>,
     ) -> Result<(), RuntimeError> {
         let id = declared.id();
-        if self.modules.is_locked(&id) {
+        if self.all_modules.is_locked(&id) {
             return Err(RuntimeError::Locked(id));
         }
         if let Some(value) = &value {
@@ -103,7 +103,11 @@ impl Runtime {
             .module
             .is_none()
             .then(|| self.own_desk(declared.name));
-        self.modules
+        // The team's value may be one for the user's roles.
+        let admitted = self.admitted_now();
+        let modules = admitted.as_ref().map(|it| &it.modules);
+        modules
+            .unwrap_or(&self.all_modules)
             .valued(declared, user, own_desk.flatten().as_ref())
     }
 
@@ -115,7 +119,7 @@ impl Runtime {
 
     /// The value of the runtime's own setting `name` for `user`, as [`Self::own_value`].
     pub(super) fn own_value_for(&self, name: &str, user: Option<UserKey>) -> Option<Value> {
-        let declared = self.modules.own(name)?;
+        let declared = self.all_modules.own(name)?;
         let at = user.and_then(|user| self.key_of(&declared, user).ok());
         let kept = at.and_then(|at| self.documents.setting(&at).ok()).flatten();
         Some(self.value_of(&declared, kept.as_ref()).0)
@@ -133,12 +137,13 @@ impl Runtime {
         let SettingOf::Module { module, name } = at.of() else {
             return;
         };
-        let Some(declared) = self.declared_at(module, name) else {
+        let modules = &self.admitted().modules;
+        let Some(declared) = declared_at(modules, module, name) else {
             return;
         };
         // A copy kept elsewhere, from when the setting had another scope, is not the user's value.
         if self.key_of(&declared, user.clone()).ok().as_ref() != Some(at)
-            || self.modules.is_locked(&declared.id())
+            || self.all_modules.is_locked(&declared.id())
         {
             return;
         }
@@ -188,16 +193,6 @@ impl Runtime {
         self.announce(&Event::SettingChanged(event), &audience);
     }
 
-    /// The setting `name` of the module whose key is `module`, or of the desk's own.
-    fn declared_at(&self, module: &str, name: &str) -> Option<Declared<'_>> {
-        if own_key().is_ok_and(|key| key.as_str() == module) {
-            return self.modules.own(name);
-        }
-        let mut modules = self.modules.modules().iter();
-        let loaded = modules.find(|l| l.module.id.key().as_str() == module)?;
-        self.modules.declared(&loaded.module.id, name)
-    }
-
     /// Where `user`'s value of `declared` is kept.
     pub(super) fn key_of(
         &self,
@@ -218,6 +213,16 @@ impl Runtime {
         let mode = self.manifest.theme().mode.filter(|_| name == THEME_MODE);
         mode.map(|mode| Value::from(mode.to_string()))
     }
+}
+
+/// The setting `name` of the one of `modules` whose key is `module`, or of the desk's own.
+fn declared_at<'a>(modules: &'a Registry, module: &str, name: &str) -> Option<Declared<'a>> {
+    if own_key().is_ok_and(|key| key.as_str() == module) {
+        return modules.own(name);
+    }
+    let mut all = modules.modules().iter();
+    let loaded = all.find(|l| l.module.id.key().as_str() == module)?;
+    modules.declared(&loaded.module.id, name)
 }
 
 /// The key the runtime's own settings are kept under.

@@ -1,17 +1,21 @@
-//! `StateStore` on a SQLite file: the desk's own copy of its documents.
+//! `StateStore` on a SQLite file that SQLCipher encrypts: the desk's own copy of its documents.
 //!
 //! Adapter crate: implements ports and holds no business rules.
 #![forbid(unsafe_code)]
+// OpenSSL's library names debug files that its build does not keep.
+#![cfg_attr(all(windows, test), allow(linker_messages))]
 
-use std::fs;
+mod file;
+
 use std::path::Path;
 use std::sync::Mutex;
 use std::time::Duration;
 
+use qordia_auth::SecretString;
 use qordia_core::lock;
 use qordia_types::state_v1::StateDocument;
 use qordia_workspace::{Etag, Expected, Key, Page, Place, StateStore, StoreError, Stored, encode};
-use rusqlite::{Connection, ErrorCode, OptionalExtension, Row, params};
+use rusqlite::{Connection, OptionalExtension, Row, params};
 
 /// How long a write waits for another program that has the file, such as a virus scanner.
 const BUSY: Duration = Duration::from_secs(5);
@@ -31,15 +35,21 @@ const TABLE: &str = "
 pub struct SqliteStore(Mutex<Connection>);
 
 impl SqliteStore {
-    /// The store in the file at `path`, which is made if it is not there. A damaged file is set
-    /// aside, as `.damaged`. A file that cannot be used, such as on a full disk, leaves a store that
+    /// The store in the file at `path`, encrypted with `key`, 64 hexadecimal digits. It is made if
+    /// it is not there, and encrypted if it is not yet, as no desk's was before E6. A file that is
+    /// damaged or has another key is set aside, as `.damaged`. Without the key, or with a file that
+    /// cannot be used, such as on a full disk, this leaves the file alone and gives a store that
     /// lasts as long as the desk runs, so its apps open all the same.
     ///
     /// # Errors
     ///
     /// [`StoreError::Unavailable`] when SQLite does not even work in memory.
-    pub fn open(path: &Path) -> Result<Self, StoreError> {
-        match open_file(path) {
+    pub fn open(
+        path: &Path,
+        key: Result<SecretString, qordia_auth::StoreError>,
+    ) -> Result<Self, StoreError> {
+        let opened = key.map_err(Box::from);
+        match opened.and_then(|key| file::open(path, &key)) {
             Ok(connection) => Ok(Self(Mutex::new(connection))),
             Err(error) => {
                 tracing::error!(%error, "the desk forgets its layouts and state when it quits");
@@ -64,20 +74,6 @@ impl SqliteStore {
     }
 }
 
-fn open_file(path: &Path) -> rusqlite::Result<Connection> {
-    // What goes wrong with the folder or the old file shows when the file is opened.
-    let _made = path.parent().map(fs::create_dir_all);
-    match Connection::open(path).and_then(connect) {
-        Err(error) if is_damaged(&error) => {
-            let aside = path.with_extension("damaged");
-            tracing::warn!(%error, ?aside, "the saved state is damaged, and is set aside");
-            let _moved = fs::rename(path, aside);
-            Connection::open(path).and_then(connect)
-        }
-        opened => opened,
-    }
-}
-
 fn connect(connection: Connection) -> rusqlite::Result<Connection> {
     connection.busy_timeout(BUSY)?;
     // Readers and the writer do not wait for each other, and neither waits for the disk. A crash of
@@ -86,14 +82,6 @@ fn connect(connection: Connection) -> rusqlite::Result<Connection> {
     connection.pragma_update(None, "synchronous", "NORMAL")?;
     connection.execute_batch(TABLE)?;
     Ok(connection)
-}
-
-fn is_damaged(error: &rusqlite::Error) -> bool {
-    let code = error.sqlite_error_code();
-    matches!(
-        code,
-        Some(ErrorCode::NotADatabase | ErrorCode::DatabaseCorrupt)
-    )
 }
 
 fn etag(row: &Row<'_>) -> rusqlite::Result<Etag> {
@@ -181,25 +169,9 @@ impl StateStore for SqliteStore {
 
 #[cfg(test)]
 mod tests {
-    use qordia_workspace::fakes::{check_store, document, place};
-    use qordia_workspace::{PlatformId, SyncedKind};
+    use qordia_workspace::{PlatformId, fakes::check_store};
 
     use super::*;
-
-    fn layout() -> (Place, Key) {
-        let desk = PlatformId::parse("trading").unwrap();
-        (
-            place(&desk, SyncedKind::Workspace),
-            Key::parse("Morning").unwrap(),
-        )
-    }
-
-    #[test]
-    fn a_file_is_a_store() {
-        let folder = tempfile::tempdir().unwrap();
-        let store = SqliteStore::open(&folder.path().join("new/state.db")).unwrap();
-        check_store(&store, &PlatformId::parse("trading").unwrap()).unwrap();
-    }
 
     #[test]
     fn memory_is_a_store_that_keeps_nothing_in_files() {
@@ -211,67 +183,5 @@ mod tests {
             .unwrap();
         // 2 is MEMORY.
         assert_eq!(temp_store, 2);
-    }
-
-    #[test]
-    fn documents_outlast_the_desk() {
-        let folder = tempfile::tempdir().unwrap();
-        let path = folder.path().join("state.db");
-        let (place, key) = layout();
-        let store = SqliteStore::open(&path).unwrap();
-        let etag = store
-            .write(&place, &key, &document(1), &Expected::Absent)
-            .unwrap();
-        drop(store);
-        let read = SqliteStore::open(&path)
-            .unwrap()
-            .read(&place, &key)
-            .unwrap();
-        assert_eq!(
-            read,
-            Some(Stored {
-                document: document(1),
-                etag
-            })
-        );
-    }
-
-    #[test]
-    fn a_desk_without_a_usable_file_still_has_a_store() {
-        let folder = tempfile::tempdir().unwrap();
-        let file = folder.path().join("file");
-        fs::write(&file, "").unwrap();
-        for path in [folder.path(), &file.join("state.db")] {
-            let store = SqliteStore::open(path).unwrap();
-            check_store(&store, &PlatformId::parse("trading").unwrap()).unwrap();
-        }
-    }
-
-    #[test]
-    fn a_damaged_file_is_set_aside() {
-        let folder = tempfile::tempdir().unwrap();
-        let path = folder.path().join("state.db");
-        let (place, key) = layout();
-        let store = SqliteStore::open(&path).unwrap();
-        let first = store
-            .write(&place, &key, &document(1), &Expected::Absent)
-            .unwrap();
-        // From here on the log has only the pages that change, so it cannot make up for the file.
-        lock(&store.0)
-            .execute_batch("PRAGMA wal_checkpoint(TRUNCATE)")
-            .unwrap();
-        store
-            .write(&place, &key, &document(2), &Expected::Is(first))
-            .unwrap();
-        let log = fs::read(path.with_extension("db-wal")).unwrap();
-        drop(store);
-        fs::write(&path, "x".repeat(8192)).unwrap();
-        fs::write(path.with_extension("db-wal"), log).unwrap();
-        let store = SqliteStore::open(&path).unwrap();
-        assert_eq!(store.read(&place, &key).unwrap(), None);
-        store
-            .write(&place, &key, &document(3), &Expected::Absent)
-            .unwrap();
-        assert!(path.with_extension("damaged").exists());
     }
 }

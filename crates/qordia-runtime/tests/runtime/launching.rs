@@ -6,11 +6,17 @@ use qordia_runtime::{
     FetchError, Fetched, LoadError, ManifestSource, RuntimeError, load_bytes, load_manifest,
 };
 use qordia_windows::fakes::Request;
-use qordia_windows::{Content, HostError, HostEvent, Size, WindowError};
+use qordia_windows::{Content, HostError, HostEvent, Size, Storage, WindowError};
+use serde_json::json;
 use url::Url;
 
+use crate::choosing::desk_with_modules;
+use crate::layouts::opened;
 use crate::loading::{overseen, unmanaged};
-use crate::support::{CannedFetch, STATE, app, desk, fixture, fixture_path, no_fetch, now};
+use crate::modules::audit;
+use crate::support::{
+    CannedFetch, STATE, app, desk, fixture, fixture_path, fixture_with, no_fetch, now,
+};
 
 #[test]
 fn a_launched_app_opens_then_closes_with_events() {
@@ -42,6 +48,32 @@ fn a_launched_app_opens_then_closes_with_events() {
     let closed = HostEvent::Closed(instance);
     desk.runtime.on_host_event(&closed).unwrap();
     assert_eq!(desk.event_types(), ["app.closed"]);
+}
+
+#[test]
+fn pages_store_apart_and_off_the_disk_in_memory_mode() {
+    let kept = |mode: &str| {
+        let manifest = fixture_with(|manifest| {
+            manifest["apps"][0]["session"] = json!("acme");
+            manifest["state"]["local"]["mode"] = json!(mode);
+        });
+        let desk = desk_with_modules(manifest, &[audit()]);
+        desk.runtime.start();
+        for id in ["blotter", "chart"] {
+            desk.runtime.launch_app(&app(id)).unwrap();
+        }
+        let requests = desk.host.take();
+        let opened = opened(&requests);
+        ["blotter", "chart", "acme.audit"].map(|id| {
+            let spec = opened.iter().find(|spec| spec.app.as_str() == id).unwrap();
+            let Storage { session, private } = spec.storage.clone();
+            (session, private)
+        })
+    };
+    let acme = || Some("acme".to_owned());
+    let on_disk = [(acme(), false), (None, false), (None, false)];
+    assert_eq!(kept("cache"), on_disk);
+    assert_eq!(kept("memory"), on_disk.map(|(session, _)| (session, true)));
 }
 
 #[test]

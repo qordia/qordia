@@ -10,6 +10,9 @@ which takes a while. After that, a desk is only a file and some web pages.
 - [Rust](https://rustup.rs). It installs the version the repository asks for by itself.
 - What Tauri needs on Windows: the Microsoft C++ Build Tools and WebView2, which Windows 11 has. See
   [Tauri's prerequisites](https://tauri.app/start/prerequisites/).
+- [Strawberry Perl](https://strawberryperl.com), to build the library that encrypts a desk's file. In
+  Git Bash, also set `OPENSSL_SRC_PERL=C:/Strawberry/perl/bin/perl.exe`, as it finds a Perl of its own
+  first, which does not work here.
 
 ## Run the example desk
 

@@ -60,32 +60,35 @@ pub(crate) fn refused(package: Package, folder: &Url, source: PolicyError) -> Lo
     }
 }
 
-/// The folders of the npm package `name`, the one the desk prefers first: in the nearest
-/// `node_modules` above the folder of `manifest` when that is a local file, and in `own`. Package
-/// managers may link it from elsewhere: the bundle server follows the link.
+/// The folder of the npm package `name`: the runtime's own in `own`, else the one in the nearest
+/// `node_modules` above the folder of `manifest` when that is a local file. Another user of the
+/// computer may have put that one there, so only in development (`dev`) does it go first, with the
+/// runtime's own for when it may not run. Package managers may link it from elsewhere: the bundle
+/// server follows the link.
 pub(crate) fn package_folders(
     manifest: &Url,
     name: &str,
     own: Option<&Path>,
+    dev: bool,
 ) -> Result<(Url, Option<Url>), LoadError> {
     let missing = || LoadError::NoPackage {
         name: name.to_owned(),
     };
     let path = manifest.to_file_path().unwrap_or_default();
     // Not at the root of a drive, where on Windows any user may make folders.
-    let mut folders = path
+    let mut above = path
         .ancestors()
         .skip(1)
         .take_while(|folder| folder.parent().is_some());
-    let installed = folders.find_map(|folder| {
+    let installed = above.find_map(|folder| {
         let package = folder.join("node_modules").join(name);
         package.is_dir().then_some(package)
     });
     let own = own.map(|own| own.join(name)).filter(|p| p.is_dir());
     let url = |folder: PathBuf| Url::from_directory_path(folder).map_err(|()| missing());
     match (installed, own) {
-        (Some(installed), own) => Ok((url(installed)?, own.map(url).transpose()?)),
-        (None, Some(own)) => Ok((url(own)?, None)),
+        (Some(installed), Some(own)) if dev => Ok((url(installed)?, Some(url(own)?))),
+        (_, Some(only)) | (Some(only), None) => Ok((url(only)?, None)),
         (None, None) => Err(missing()),
     }
 }

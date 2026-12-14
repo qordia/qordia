@@ -10,7 +10,7 @@ use qordia_core::{ErrorCode, InstanceId};
 use qordia_manifest::{Integrity, parse_team};
 use qordia_permissions::Command;
 use qordia_policy::Policies;
-use qordia_runtime::{forget_unpinned, load_strings, settle};
+use qordia_runtime::{Team, forget_unpinned, load_strings, settle};
 use qordia_strings::{Locale, Strings, StringsPackage};
 use qordia_types::audit_event_v1::AuditType;
 use qordia_windows::fakes::Request;
@@ -23,6 +23,7 @@ use crate::pinning::{PackageLoad, cache, kept, served_from};
 use crate::settings::toasts;
 use crate::signing::{sign_in, sign_out};
 use crate::support::{CannedFetch, Desk, desk_with, no_fetch, now, open_asked};
+use crate::teams::everyones;
 use qordia_modules::fakes::packed;
 
 const TARBALL: &str = "https://strings.acme.example/fr/-/fr-1.0.0.tgz";
@@ -188,11 +189,11 @@ fn a_module_page_gets_its_strings_in_the_locale_picked_and_loads_again_when_it_c
     let team = parse_team(br#"{"settings": {"qordia.desk.locale": "fr"}}"#).unwrap();
     let mut left_out = Vec::new();
     let loaded = translated(root.path());
-    let (_, strings) = settle(
+    let (_, strings, _) = settle(
         &mut modules,
         Ok(None),
         loaded,
-        Ok(Some(team)),
+        everyones(team),
         &mut left_out,
     );
     assert!(
@@ -241,7 +242,13 @@ fn pages_load_again_only_when_their_locales_change_and_the_resolver_hides_first(
     let pages = [toasts(), settings_page(), resolver("acme.resolver")];
     let mut modules = registry_of(&manifest, &pages);
     let loaded = translated(root.path());
-    let (_, strings) = settle(&mut modules, Ok(None), loaded, Ok(None), &mut Vec::new());
+    let (_, strings, _) = settle(
+        &mut modules,
+        Ok(None),
+        loaded,
+        Team::default(),
+        &mut Vec::new(),
+    );
     let mut desk = desk_with(manifest, modules, Arc::default(), None);
     desk.runtime = desk.runtime.with_strings(strings, None);
     let (desk, opened) = start(desk);

@@ -58,6 +58,24 @@ fn refused<'a>(app: &'a AppId, instance: &'a InstanceId, command: &'a str) -> Ev
 }
 
 #[test]
+fn what_a_user_asked_for_names_them_after_they_sign_out() {
+    let run = run();
+    let alice = Some(Identity {
+        issuer: "https://login.acme.example/".to_owned(),
+        id: "alice".to_owned(),
+    });
+    let published = Event::WorkspacePublished {
+        name: "Morning",
+        role: None,
+    };
+    run.auditor.record_of(alice, &published);
+    run.auditor.record(&published);
+    let names = run.sinks[0].records().into_iter();
+    let names: Vec<_> = names.map(|it| it.user.unwrap().id).collect();
+    assert_eq!(names, [Some("alice".to_owned()), None]);
+}
+
+#[test]
 fn every_sink_gets_the_same_lines_in_the_order_of_the_chain() {
     let run = run();
     let url = Url::parse("https://desks.acme.example/qordia.json?sig=abc").unwrap();
@@ -146,6 +164,7 @@ fn a_run_that_ends_before_it_begins_still_gives_what_it_held() {
 }
 
 #[test]
+#[cfg_attr(miri, ignore = "1024 records, slow under Miri; the test step runs it")]
 fn past_what_it_holds_the_run_begins_rather_than_lose_a_record() {
     let Run {
         clock,

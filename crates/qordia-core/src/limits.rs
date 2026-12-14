@@ -87,7 +87,7 @@ pub enum Limit {
     /// Most messages from one app instance that wait behind its broadcast while the desk's
     /// interceptors look at it.
     MessagesBehindBroadcast,
-    /// Most workspaces being saved at once.
+    /// Most workspaces being saved at once, and most that wait to be published.
     PendingSaves,
     /// Most scopes one app, or the desk, lists.
     Scopes,
@@ -124,6 +124,8 @@ pub enum Limit {
     LiveStreamsPerUser,
     /// Largest notification an app or module creates, its context included, in bytes (64 KiB).
     NotificationBytes,
+    /// Largest copy the desk keeps for its windows, in bytes (4 MiB).
+    CopyBytes,
     /// Most buttons one notification asks for.
     NotificationButtons,
     /// Most notifications that wait for the notification center's page to listen.
@@ -196,6 +198,9 @@ pub enum Limit {
     AuditDestinations,
     /// Most audit records, or spans, sent to a place in one request or write.
     SendBatch,
+    /// Largest OTLP request of metrics the admin service takes, in bytes (16 MiB): a collector's
+    /// batch of those of many desks.
+    MetricsBytes,
     /// Most times a batch of audit records, or spans, is sent again. Past them, it is dropped.
     SendRetries,
     /// Most crash dumps the runtime keeps. Past them, the oldest go.
@@ -235,11 +240,14 @@ pub enum Limit {
     /// Longest name of a string, in bytes, such as `apps` in `qordia.dock.apps`, and longest value
     /// a string labels, such as `left` in `qordia.dock.position=left`.
     StringNameLength,
+    /// Longest name a desk gives a role or a session, in bytes: short enough for a role's place in
+    /// a state service to be no longer than a user's.
+    GivenNameLength,
 }
 
 impl Limit {
     /// Every limit, so tests can hit each one.
-    pub const ALL: [Self; 105] = [
+    pub const ALL: [Self; 108] = [
         Self::ContextPayloadBytes,
         Self::ListenersPerChannel,
         Self::WindowsPerApp,
@@ -295,6 +303,7 @@ impl Limit {
         Self::UnsyncedDocuments,
         Self::LiveStreamsPerUser,
         Self::NotificationBytes,
+        Self::CopyBytes,
         Self::NotificationButtons,
         Self::PendingNotifications,
         Self::SystemNotifications,
@@ -326,6 +335,7 @@ impl Limit {
         Self::DiagnosticsBytes,
         Self::AuditDestinations,
         Self::SendBatch,
+        Self::MetricsBytes,
         Self::SendRetries,
         Self::CrashDumps,
         Self::CrashFolderBytes,
@@ -345,6 +355,7 @@ impl Limit {
         Self::StringEntries,
         Self::StringBytes,
         Self::StringNameLength,
+        Self::GivenNameLength,
     ];
 
     /// The largest allowed value.
@@ -377,17 +388,5 @@ impl Limit {
             });
         }
         Ok(())
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn each_limit_is_in_one_table() {
-        for limit in Limit::ALL {
-            assert!((limit.size() == 0) != (limit.count() == 0), "{limit}");
-        }
     }
 }

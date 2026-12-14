@@ -7,11 +7,11 @@ use std::sync::MutexGuard;
 
 use qordia_audit::Event as Audited;
 use qordia_core::{AppId, InstanceId, Limit, Timestamp, lock};
-use qordia_manifest::{App, AppSource};
+use qordia_manifest::{App, AppSource, LocalMode};
 use qordia_permissions::{Principal, check_window};
 use qordia_types::windows_v1::{WindowEvent, WindowEventType, WindowInfo};
 use qordia_windows::{
-    Change, Content, HostEvent, Kind, Size, Spot, Style, Window, WindowError, WindowSpec,
+    Change, Content, HostEvent, Kind, Size, Spot, Storage, Style, Window, WindowError, WindowSpec,
 };
 use qordia_workspace::UserKey;
 use serde_json::Value;
@@ -74,6 +74,9 @@ impl Runtime {
             key: app.key.clone(),
             title: app.title.clone(),
             content: content(&app.source),
+            storage: self.storage(app.session.clone()),
+            protection: self.protection_of(app.into()),
+            copy_notice: self.copy_notice(app.into()),
             spot: start.spot,
             size: start.size.unwrap_or(app.size),
             resizable: app.resizable,
@@ -86,6 +89,10 @@ impl Runtime {
         let asked = self.user().and_then(|user| {
             if self.is_layout_due() {
                 return Err(RuntimeError::Unsettled);
+            }
+            // Reserved now, so it closes with the others if its user loses it from here on.
+            if !self.admitted().has(app) {
+                return Err(RuntimeError::UnknownApp(app.id.clone()));
             }
             let state = start.state;
             let owned = Owned {
@@ -102,6 +109,15 @@ impl Runtime {
             self.registry().release(instance)?;
         }
         asked
+    }
+
+    /// Where the pages of an app or module of `session` keep what they store: off the disk when the
+    /// desk's layouts and state are.
+    pub(super) fn storage(&self, session: Option<String>) -> Storage {
+        Storage {
+            session,
+            private: self.manifest.state().local == LocalMode::Memory,
+        }
     }
 
     /// The open app windows `who` may control.
@@ -135,7 +151,7 @@ impl Runtime {
         Ok(WindowInfo {
             instance_id: window.instance.to_string(),
             app_id: window.app.to_string(),
-            title: self.app(&window.app)?.title.clone(),
+            title: self.any_app(&window.app)?.title.clone(),
             position: window.state.corner.position().into(),
             size: window.state.size.into(),
             focused: window.state.focused,
@@ -255,6 +271,7 @@ impl Runtime {
                         self.ports
                             .audit
                             .record(&Audited::AppLaunched(app, instance));
+                        self.check_capture(instance);
                     }
                     WindowEventType::AppClosed => {
                         self.ports.audit.record(&Audited::AppClosed(app, instance));
@@ -275,6 +292,7 @@ impl Runtime {
                     HostEvent::OpenFailed { reason, .. } => reason.clone().into(),
                     _ => RuntimeError::NeverOpened,
                 };
+                tracing::warn!(%instance, %error, "an app's window did not open");
                 self.resume(|call| call.instance == instance, &Err(error));
             }
             Change::Ignored => {}

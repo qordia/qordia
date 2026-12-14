@@ -19,14 +19,14 @@ export const SIGN_IN_PAGE = 'tauri.localhost';
  * desks reach through a proxy, which passes the name on in `X-Forwarded-Host` and
  * `X-Forwarded-Proto`. The browser still visits it at `address`.
  * @param {(page: string) => unknown} visit
- * @param {(user: string) => boolean} [knows] whether a user may use the provider
- * @param {string} [named] such as `https://idp.example`
+ * @param {import('./provider.mjs').Users & { named?: string }} [options] who the provider knows, and
+ *   its name, such as `https://idp.example`
  */
-export async function serveSignIn(visit, knows, named) {
+export async function serveSignIn(visit, { named, ...users } = {}) {
   const idp = createServer();
   const address = `http://127.0.0.1:${String(await listen(idp))}`;
   const issuer = named ?? address;
-  const provider = createProvider(issuer, knows);
+  const provider = createProvider(issuer, users);
   provider.proxy = named !== undefined;
   idp.on('request', (request, response) => void provider.callback()(request, response));
   const browser = createServer((request, response) => {

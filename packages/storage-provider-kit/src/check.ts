@@ -145,6 +145,13 @@ const CHECKS: Record<string, (context: Context) => Promise<void>> = {
     deepEqual(await keys(provider, ab, null, 10), ['k']);
   },
 
+  'gives documents of two namespaces two ETags': async ({ provider, namespace }) => {
+    // A desk whose user sees one of them in place of the other finds the change by its ETag.
+    const first = await written(provider, [namespace('a'), 'k'], document(1));
+    const second = await written(provider, [namespace('b'), 'k'], document(2));
+    notEqual(first, second);
+  },
+
   'lists in the byte order of UTF-8, a page at a time': async ({ provider, namespace }) => {
     const at = namespace('a');
     const etags = new Map<string, string>();

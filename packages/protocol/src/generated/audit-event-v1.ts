@@ -3,7 +3,7 @@ import type {ErrorCode} from './error-v1';
 import type {DocumentKind, DocumentScope} from './state-v1';
 
 /**
- * What happened. `bridge.*` come with the local bridge (M7), `update.*` with updates (M9 and E7), and `workspace.published` with team layouts that admins publish; until then nothing records them.
+ * What happened. `bridge.*` come with the local bridge (M7), and `update.*` with updates (M9 and E7); until then nothing records them.
  *
  * This interface was referenced by `AuditRecord`'s JSON-Schema
  * via the `definition` "AuditType".
@@ -27,6 +27,7 @@ export type AuditType =
   | 'permission.denied'
   | 'app.launched'
   | 'app.closed'
+  | 'window.unprotected'
   | 'bridge.connected'
   | 'bridge.rejected'
   | 'workspace.published'
@@ -330,6 +331,10 @@ export interface AuditWorkspace {
    * Its name.
    */
   name: string;
+  /**
+   * The role whose users a published workspace is for, if it is not for everyone.
+   */
+  role?: string;
 }
 /**
  * The runtime update.
@@ -362,6 +367,10 @@ export interface AuditStorage {
    * What kind of document.
    */
   kind?: DocumentKind;
+  /**
+   * The role whose users the team's document is for, if it is not for everyone.
+   */
+  role?: string;
   /**
    * The document's key.
    */

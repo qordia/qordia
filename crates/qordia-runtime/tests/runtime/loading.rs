@@ -91,9 +91,10 @@ pub(crate) fn load_listed(
     let folders = ModuleFolders {
         own,
         pinned: Some(&pinned),
+        dev,
     };
     let overseen = overseen(policies);
-    let loading = load_modules(&manifest, &version, fetch, folders, dev, overseen, secrets);
+    let loading = load_modules(&manifest, &version, fetch, folders, overseen, secrets);
     let (registry, left_out) = now(loading);
     (manifest, registry, left_out)
 }

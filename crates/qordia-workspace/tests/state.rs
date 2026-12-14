@@ -94,7 +94,11 @@ fn a_sensitive_key_never_reaches_the_state_service() {
     desk.set(&at, json!("secret"), true).unwrap();
     desk.set(&at, json!("still secret"), false).unwrap();
     assert_eq!(desk.get(&at), Some(json!("still secret")));
-    let owners = [Owner::User(user("alice")), Owner::Team, Owner::Machine];
+    let owners = [
+        Owner::User(user("alice")),
+        Owner::TeamOf(user("alice")),
+        Owner::Machine,
+    ];
     let kinds = SyncedKind::ALL.map(Kind::Synced);
     let kinds = kinds.into_iter().chain([Kind::Sensitive, Kind::Session]);
     for (owner, kind) in owners
@@ -178,6 +182,10 @@ fn one_app_leaves_room_for_the_others() {
 }
 
 #[test]
+#[cfg_attr(
+    miri,
+    ignore = "a 64 KiB value, slow under Miri; the test step runs it"
+)]
 fn a_value_has_a_largest_size() {
     let desk = Desk::new();
     let at = key("alice", "chart", StateScope::App);

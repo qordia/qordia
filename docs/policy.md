@@ -83,7 +83,12 @@ machine policy, AllowedManifestUrls: it does not allow the desk at https://desks
 | `AllowedModules` | list of ids | The module ids desks may run, such as `qordia.dock`, or a prefix such as `acme.*`. |
 | `AllowedModuleRegistries` | list of URLs | Where modules may download from: a module's `.tgz`, or a module served from a folder URL. It does not cover modules on this computer. |
 | `RequireModuleIntegrity` | boolean | Every module is a `.tgz` pinned by its integrity in the desk's manifest, or one of the runtime's own. |
-| `StateLocalMode` | `cache` or `memory` | With `memory`, a desk keeps its layouts and state off the disk, whatever its manifest says. They come back only from the state service. What a desk kept on disk before is not removed. |
+| `WebViewSingleSignOn` | boolean | Machine only. Pages sign in to Microsoft Entra ID and Microsoft accounts with the account the user is logged on to Windows with, as in Edge. Each app [keeps its own cookies](data-protection.md#apps-are-apart), so without it a user may have to sign in to each. Any page a desk shows can use it. Windows only. |
+| `StateLocalMode` | `cache` or `memory` | With `memory`, a desk keeps its layouts and state and what its pages store off the disk, whatever its manifest says. Its layouts and state come back only from the state service. What a desk kept on disk before is not removed. |
+| `DataProtectionCapture` | `allow` or `block` | With `block`, screenshots, recordings and shared screens show the windows of apps and modules black. Windows only. See [what leaves a window](data-protection.md#what-leaves-a-window). |
+| `DataProtectionClipboard` | `allow`, `desk`, `app` or `block` | Where users may paste what they copy in apps and modules: anywhere, in the windows of the same desk, in the app or module itself, or nowhere. It does not limit what they paste into a desk. |
+| `DataProtectionPrint` | `allow` or `block` | With `block`, users cannot print what apps and modules show, or save it as a PDF. |
+| `DataProtectionDownload` | `allow` or `block` | With `block`, users cannot save files from what apps and modules show. Block `DataProtectionPrint` too, as a printer can make a PDF. |
 | `AllowedStateServices` | list of URLs | The state services desks may keep layouts and state in. |
 | `CustomCAs` | list of certificates | Machine only. CAs that the runtime's own requests trust beside the computer's, each the base64 of its DER: the body of a PEM file on one line. Pages trust only the computer's store. See [the network](network.md). |
 | `ClientCertificateIssuers` | list of names | Machine only. The CAs whose client certificates the runtime may present, each a part of the issuer's name. Left out, it presents none. Windows only for now. See [the network](network.md). |
@@ -157,8 +162,8 @@ A module that downloads, a pinned `.tgz` or a module served from a folder URL, i
 `AllowedModuleRegistries` where it comes from, before it is fetched, and again where it lands after
 a redirect. A module on this computer is not from a registry: a package in `node_modules`, a folder
 of the desk, or a pinned `.tgz` there. Every module's id is then checked against `AllowedModules`.
-When `RequireModuleIntegrity` refuses a package installed beside the desk, the runtime's own copy
-of it runs, if it has one.
+When a desk started with `--dev` has a package installed beside it that `RequireModuleIntegrity`
+refuses, the runtime's own copy of it runs, if it has one.
 
 `RequireModuleIntegrity` runs only the runtime's own modules and those the desk's manifest pins to
 a `.tgz` by its `integrity`. The hash is checked every time the desk starts, so a changed file never

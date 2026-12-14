@@ -7,7 +7,7 @@ use qordia_core::{Limit, Scope};
 use qordia_types::manifest_v1 as record;
 use url::Url;
 
-use crate::check::{is_lowercase_name, key_path, not_blank, short_name, within};
+use crate::check::{given_name, key_path, not_blank, short_name, within};
 use crate::error::{Issue, Issues};
 use crate::location::check_network;
 use crate::model::{Auth, Roles};
@@ -74,16 +74,13 @@ fn check_roles(record: &record::Roles, issues: &mut Issues) -> Roles {
     Roles {
         claim: claim.to_owned(),
         grants,
+        admins: all_granted(&record.admins, "auth.roles.admins", Some(record), issues),
     }
 }
 
 /// The values at `path` that grant `role`.
 fn grant(role: &str, values: &[String], path: &str, issues: &mut Issues) -> BTreeSet<String> {
-    if !is_lowercase_name(role, b"-") || Limit::IdLength.check(role.len()).is_err() {
-        let problem = format!("`{role}` is not a role's name");
-        let fix = "use lowercase letters, digits and hyphens, such as `risk-manager`";
-        issues.push(Issue::new(path, problem, fix));
-    }
+    given_name(role, path, ("role", "risk-manager"), issues);
     let most = Limit::ValuesPerRole.max();
     let fix = format!("list at most {most} values for one role");
     if !within(path, values.len(), Limit::ValuesPerRole, &fix, issues) {
@@ -98,6 +95,40 @@ fn grant(role: &str, values: &[String], path: &str, issues: &mut Issues) -> BTre
         short_name(value, &format!("{path}[{i}]"), fix, issues);
     }
     values.iter().cloned().collect()
+}
+
+/// The roles `listed` at `path`, all of them among those `granted`, or none for everyone.
+pub(crate) fn roles_listed(
+    listed: Option<&record::RoleNames>,
+    path: &str,
+    granted: Option<&record::Roles>,
+    issues: &mut Issues,
+) -> BTreeSet<String> {
+    let Some(record::RoleNames(listed)) = listed else {
+        return BTreeSet::new();
+    };
+    if listed.is_empty() {
+        let fix = "list a role, or remove it for everyone";
+        issues.push(Issue::new(path, "it lists no role", fix));
+    }
+    all_granted(listed, path, granted, issues)
+}
+
+/// The roles `listed` at `path`, all of them among those `granted`.
+pub(crate) fn all_granted(
+    listed: &[String],
+    path: &str,
+    granted: Option<&record::Roles>,
+    issues: &mut Issues,
+) -> BTreeSet<String> {
+    for (i, role) in listed.iter().enumerate() {
+        if !granted.is_some_and(|roles| roles.grants.contains_key(role)) {
+            let problem = format!("`{role}` is not one of the desk's roles");
+            let fix = "add it to the desk's `auth.roles.grants`, or remove it here";
+            issues.push(Issue::new(format!("{path}[{i}]"), problem, fix));
+        }
+    }
+    listed.iter().cloned().collect()
 }
 
 /// The scopes `listed` at `path`, all of them the desk's.
@@ -252,6 +283,10 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(
+        miri,
+        ignore = "fills every role, slow under Miri; the test step runs it"
+    )]
     fn roles_and_the_values_that_grant_one_are_capped() {
         let grants = |roles: usize, values: usize| {
             let values: Vec<String> = (0..values).map(|i| i.to_string()).collect();

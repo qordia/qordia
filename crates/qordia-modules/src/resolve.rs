@@ -1,6 +1,8 @@
 //! How [`crate::Registry::build`] merges what the desk's modules contribute: which modules it
 //! runs, which key runs each command, and the order of dock items and interceptors.
 
+use std::collections::BTreeSet;
+
 use qordia_core::{AppId, Limit, without_directory};
 use qordia_manifest::{ModuleEntry, ModuleSource, Permission};
 use qordia_types::module_manifest_v1::InterceptionPoint;
@@ -25,10 +27,16 @@ pub(crate) fn accept(
             problems.push(refusal);
             continue;
         }
-        let granted = match &entry.permissions {
+        let mut granted: BTreeSet<Permission> = match &entry.permissions {
             Some(ceiling) => module.permissions.intersection(ceiling).copied().collect(),
             None => module.permissions.clone(),
         };
+        if !entry.roles.is_empty() && granted.remove(&Permission::AuthSignIn) {
+            let problem = "it lists `roles`, and nobody has a role before they sign in, so it does not show `sign-in`";
+            let fix =
+                "remove its `roles` in the desk's manifest, or have another module fill `sign-in`";
+            problems.push(Problem::new(&module.id, problem, fix));
+        }
         desk_settings(&module, &entry, problems);
         modules.push(Loaded {
             module,
@@ -203,23 +211,30 @@ pub(crate) fn interceptors(
     stops.into_iter().map(|(_, stop)| stop).collect()
 }
 
-/// Reports each module granted `permission` after the first, which alone uses it.
+/// Reports each module granted `permission` after another that a user may have with it, as only
+/// their first uses it.
 pub(crate) fn one_holder(modules: &[Loaded], permission: Permission, problems: &mut Vec<Problem>) {
-    let mut holders = modules
-        .iter()
-        .filter(|m| m.granted.contains(&permission))
-        .map(|m| &m.module.id);
-    let Some(first) = holders.next() else {
-        return;
-    };
-    for later in holders {
+    let holders = modules.iter().filter(|m| m.granted.contains(&permission));
+    let holders: Vec<&Loaded> = holders.collect();
+    for (at, later) in holders.iter().enumerate() {
+        let mut before = holders.iter().take(at);
+        let Some(first) = before.find(|first| meet(first, later)) else {
+            continue;
+        };
+        let first = &first.module.id;
         let problem = format!(
             "`{first}` has `{permission}` too, and only the first module granted it uses it"
         );
         problems.push(Problem::new(
-            later,
+            &later.module.id,
             problem,
             format!("grant `{permission}` to one module only"),
         ));
     }
+}
+
+/// Whether one role, or none, is enough to have both modules.
+fn meet(one: &Loaded, other: &Loaded) -> bool {
+    let (one, other) = (&one.entry.roles, &other.entry.roles);
+    one.is_empty() || other.is_empty() || !one.is_disjoint(other)
 }

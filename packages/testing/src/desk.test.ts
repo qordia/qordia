@@ -18,7 +18,7 @@ describe('createDesk', () => {
 
   it('refuses an app the manifest does not list', async () => {
     const desk = await createDesk(manifest);
-    await expect(desk.connect('news')).rejects.toThrow('the manifest has no app `news`');
+    await expect(desk.connect('news')).rejects.toThrow('the desk has no app `news`');
   });
 
   it('refuses a manifest with problems, naming them', async () => {

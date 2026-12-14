@@ -4,6 +4,13 @@
 
 use qordia_core::{AppId, InstanceId, Limit};
 
+/// The keys of what a heartbeat says.
+pub(crate) const DESK: &str = "qordia.desk";
+pub(crate) const INSTALLATION: &str = "qordia.installation";
+pub(crate) const VERSION: &str = "qordia.version";
+pub(crate) const WEBVIEW: &str = "qordia.webview.version";
+pub(crate) const OS: &str = "os.description";
+
 /// A key and its value. What apps, the manifest or the operating system write is cut to
 /// [`Limit::IdLength`] characters.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -46,25 +53,31 @@ impl Attribute {
     /// The desk it is of, by the id its manifest gives it.
     #[must_use]
     pub fn desk(desk: &str) -> Self {
-        Self::written("qordia.desk", desk)
+        Self::written(DESK, desk)
+    }
+
+    /// The installation it is of, by its random id.
+    #[must_use]
+    pub fn installation(id: &str) -> Self {
+        Self::written(INSTALLATION, id)
     }
 
     /// The version of the runtime.
     #[must_use]
     pub fn version(version: &str) -> Self {
-        Self::written("qordia.version", version)
+        Self::written(VERSION, version)
     }
 
     /// The version of the webview the runtime runs pages in, such as WebView2's.
     #[must_use]
     pub fn webview(version: &str) -> Self {
-        Self::written("qordia.webview.version", version)
+        Self::written(WEBVIEW, version)
     }
 
     /// The operating system, as it names itself, such as `Windows 11 Pro 26300`.
     #[must_use]
     pub fn os(description: &str) -> Self {
-        Self::written("os.description", description)
+        Self::written(OS, description)
     }
 
     /// One of the desk's queues, or its windows.

@@ -61,6 +61,7 @@ fn event_listeners_are_added_and_removed() {
 }
 
 #[test]
+#[cfg_attr(miri, ignore = "256 listeners, slow under Miri; the test step runs it")]
 fn an_instance_holds_at_most_the_listener_cap() {
     let mut desk = Desk::new();
     let blotter = desk.connect("b1", "blotter");

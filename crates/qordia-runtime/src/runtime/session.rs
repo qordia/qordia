@@ -3,8 +3,9 @@
 //! shows no session to its pages.
 
 use core::time::Duration;
-use std::sync::MutexGuard;
+use std::collections::BTreeSet;
 use std::sync::atomic::Ordering;
+use std::sync::{Arc, MutexGuard};
 
 use qordia_audit::{Auditor, Event as Audited, Identity};
 use qordia_auth::{Action, AppScopes, AuthError, Broker, Input, Report, SecretString, Secrets};
@@ -16,6 +17,7 @@ use qordia_modules::Slot;
 
 use super::Runtime;
 use super::answers::{Answer, Reply};
+use super::roles::log_roles;
 use super::slots::Own;
 use crate::error::{RuntimeError, to_platform_error};
 use crate::events::Event;
@@ -31,6 +33,8 @@ pub(super) struct Session {
     since: Timestamp,
     /// Whose it is, or was last.
     user: UserKey,
+    /// The same, as audit records name them.
+    identity: Option<Identity>,
 }
 
 impl Session {
@@ -40,6 +44,7 @@ impl Session {
             state: broker.map_or(SessionState::Active, Broker::state),
             since: Timestamp::EPOCH,
             user: UserKey::anyone(),
+            identity: None,
         }
     }
 }
@@ -141,6 +146,10 @@ impl Runtime {
         {
             self.close_apps();
             self.close_modules();
+            if self.set_roles(&BTreeSet::new()) {
+                self.refresh_keys();
+                self.retext();
+            }
         }
     }
 
@@ -160,9 +169,18 @@ impl Runtime {
     ///
     /// [`AuthError::NotSignedIn`] when the desk is locked or signed out.
     pub(super) fn user(&self) -> Result<UserKey, RuntimeError> {
+        self.signed_in().map(|(user, _)| user)
+    }
+
+    /// The signed-in user, and what audit records call them, if users sign in.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::user`].
+    pub(super) fn signed_in(&self) -> Result<(UserKey, Option<Identity>), RuntimeError> {
         let session = lock(&self.session);
         match session.state {
-            SessionState::Active => Ok(session.user.clone()),
+            SessionState::Active => Ok((session.user.clone(), session.identity.clone())),
             _ => Err(AuthError::NotSignedIn.into()),
         }
     }
@@ -182,12 +200,21 @@ impl Runtime {
 
     /// Gives the held broker one input, and lets the desk know if that changes the session.
     fn drive(&self, broker: &mut Broker<Reply>, input: Input<Reply>) {
-        let before = self.session();
+        let (before, had) = (self.session(), self.admitted());
         if let Some(error) = self.act(broker, input) {
             // No browser, so nobody comes back from it.
             self.act(broker, Input::GiveUp(error));
         }
         let state = self.session();
+        // Before the windows of a locked desk show again. A new session opens what it may itself.
+        let goes_on = state == SessionState::Active && before != SessionState::SignedOut;
+        let admitted = self.admitted();
+        if goes_on && !Arc::ptr_eq(&admitted, &had) {
+            self.theme_changed();
+            if !admitted.is_same_desk(&had) {
+                self.readmit();
+            }
+        }
         if state != before {
             let event = Event::Session(SessionEvent {
                 type_: SessionEventType::SessionChanged,
@@ -199,6 +226,7 @@ impl Runtime {
             self.refresh_keys();
             self.retext();
             if state == SessionState::SignedOut {
+                self.forget_copy();
                 let user = lock(&self.session).user.clone();
                 self.save(user, None);
             }
@@ -222,6 +250,10 @@ impl Runtime {
                 Action::Stop => self.ports.browser.stop(),
                 Action::Save(session) => self.keep(broker.entry(), &session),
                 Action::Clear => self.clear(broker.entry()),
+                Action::KeepRoles(error) => tracing::warn!(
+                    %error,
+                    "the user's roles stay as they were, as no good ID token came"
+                ),
                 Action::Reply(reply, answer) => {
                     let answer = answer.map(|token| token.map_or(Answer::Passed, Answer::Token));
                     reply(answer.map_err(|error| to_platform_error(&error)));
@@ -234,18 +266,26 @@ impl Runtime {
     /// Notes the state of the session, before anyone who waited for it goes on.
     fn note(&self, broker: &Broker<Reply>, now: Timestamp) {
         let state = broker.state();
+        // A locked desk keeps its windows, and one whose user has signed out until they close.
+        let regranted = broker.roles().is_some_and(|roles| self.set_roles(roles));
         let mut session = lock(&self.session);
-        if session.state == state {
+        let changed = session.state != state;
+        if state == SessionState::Active && (changed || regranted) {
+            log_roles(broker);
+        }
+        if !changed {
             return;
         }
         (session.state, session.since) = (state, now);
         if let Some(subject) = broker.subject() {
-            session.user = UserKey::of(&broker.auth().issuer, subject);
+            let issuer = &broker.auth().issuer;
+            session.user = UserKey::of(issuer, subject);
+            session.identity = Some(Identity {
+                issuer: issuer.clone(),
+                id: subject.to_owned(),
+            });
         }
-        if state == SessionState::Active {
-            log_roles(broker);
-        }
-        audit_session(&self.ports.audit, broker, state);
+        audit_session(&self.ports.audit, session.identity.as_ref(), state);
     }
 
     /// Keeps the session for the next start. If that fails, the one there goes too, as its token
@@ -299,8 +339,10 @@ impl Runtime {
     pub(super) fn launch_start_workspace(&self) {
         let apps = self.manifest.start_workspace().map(|space| &space.apps);
         for app in apps.into_iter().flatten() {
-            if let Err(error) = self.launch_app(app) {
-                tracing::warn!(%error, "cannot open a start-up app");
+            match self.launch_app(app) {
+                // Everyone starts with the same apps, less those that are not for their roles.
+                Ok(_) | Err(RuntimeError::UnknownApp(_)) => {}
+                Err(error) => tracing::warn!(%error, "cannot open a start-up app"),
             }
         }
     }
@@ -319,7 +361,8 @@ impl Runtime {
         }
     }
 
-    /// Closes the window of `instance`, which has just opened, if its session is over.
+    /// Closes the window of `instance`, which has just opened, if its session is over, or its user
+    /// lost its app meanwhile.
     pub(super) fn close_if_over(&self, instance: &InstanceId) {
         let over = self.registry().closes(instance);
         if over {
@@ -335,15 +378,12 @@ impl Runtime {
     }
 }
 
-/// Has `audit` record that the session of `broker` is now `state`. A session that becomes active
+/// Has `audit` record that the session of `user` is now `state`. A session that becomes active
 /// is a sign-in, as a locked one needs one, and names its user in the records until sign-out.
-fn audit_session(audit: &Auditor, broker: &Broker<Reply>, state: SessionState) {
+fn audit_session(audit: &Auditor, user: Option<&Identity>, state: SessionState) {
     match state {
         SessionState::Active => {
-            audit.set_user(broker.subject().map(|subject| Identity {
-                issuer: broker.auth().issuer.clone(),
-                id: subject.to_owned(),
-            }));
+            audit.set_user(user.cloned());
             audit.record(&Audited::SignedIn);
         }
         SessionState::Locked => audit.record(&Audited::SessionLocked),
@@ -352,18 +392,5 @@ fn audit_session(audit: &Auditor, broker: &Broker<Reply>, state: SessionState) {
             audit.record(&Audited::SignedOut);
             audit.set_user(None);
         }
-    }
-}
-
-/// Logs the roles of `broker`'s user, so IT can check how the desk grants them, or why they have
-/// none when the provider's ID token did not list them.
-fn log_roles(broker: &Broker<Reply>) {
-    let (Some(granting), Some(roles)) = (&broker.auth().roles, broker.roles()) else {
-        return;
-    };
-    if let Some(missing) = broker.missing_roles() {
-        tracing::warn!(claim = granting.claim, "{missing}");
-    } else {
-        tracing::info!(?roles, "the user's roles");
     }
 }

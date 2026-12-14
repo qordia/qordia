@@ -19,10 +19,10 @@ const MODIFIERS: &[(&str, &str)] = if cfg!(windows) {
     &[]
 };
 
-/// The keyring of the OS user.
+/// The keyring of the OS user, or none where Qordia knows no keyring of the system's.
 #[derive(Debug)]
 pub struct OsKeyring {
-    store: Arc<CredentialStore>,
+    store: Option<Arc<CredentialStore>>,
 }
 
 impl OsKeyring {
@@ -36,31 +36,38 @@ impl OsKeyring {
         Ok(Self { store })
     }
 
-    fn entry(&self, entry: &str) -> Result<Entry, StoreError> {
+    fn entry(&self, entry: &str) -> Result<Option<Entry>, StoreError> {
+        let Some(store) = &self.store else {
+            return Ok(None);
+        };
         let modifiers = MODIFIERS.iter().copied().collect();
-        Entry::new_in_store_with_modifiers(&self.store, SERVICE, entry, &modifiers)
+        Entry::new_in_store_with_modifiers(store, SERVICE, entry, &modifiers)
+            .map(Some)
             .map_err(|error| failed(&error))
     }
 }
 
 #[cfg(windows)]
-fn store() -> keyring_core::Result<Arc<CredentialStore>> {
-    Ok(windows_native_keyring_store::Store::new()?)
+fn store() -> keyring_core::Result<Option<Arc<CredentialStore>>> {
+    Ok(Some(windows_native_keyring_store::Store::new()?))
 }
 
 #[cfg(target_os = "macos")]
-fn store() -> keyring_core::Result<Arc<CredentialStore>> {
-    Ok(apple_native_keyring_store::keychain::Store::new()?)
+fn store() -> keyring_core::Result<Option<Arc<CredentialStore>>> {
+    Ok(Some(apple_native_keyring_store::keychain::Store::new()?))
 }
 
 #[cfg(not(any(windows, target_os = "macos")))]
-fn store() -> keyring_core::Result<Arc<CredentialStore>> {
-    Ok(keyring_core::mock::Store::new()?)
+fn store() -> keyring_core::Result<Option<Arc<CredentialStore>>> {
+    Ok(None)
 }
 
 impl SecretStore for OsKeyring {
     fn load(&self, entry: &str) -> Result<Option<SecretString>, StoreError> {
-        match self.entry(entry)?.get_secret() {
+        let Some(entry) = self.entry(entry)? else {
+            return Ok(None);
+        };
+        match entry.get_secret() {
             // One that is not text is not ours. The broker replaces what it cannot read.
             Ok(secret) => Ok(Some(text(secret).into())),
             Err(Error::NoEntry) => Ok(None),
@@ -69,14 +76,18 @@ impl SecretStore for OsKeyring {
     }
 
     fn save(&self, entry: &str, secret: &SecretString) -> Result<(), StoreError> {
-        let saved = self
-            .entry(entry)?
-            .set_secret(secret.expose_secret().as_bytes());
+        let Some(entry) = self.entry(entry)? else {
+            return Err(StoreError("this system has no keyring for it".to_owned()));
+        };
+        let saved = entry.set_secret(secret.expose_secret().as_bytes());
         saved.map_err(|error| failed(&error))
     }
 
     fn clear(&self, entry: &str) -> Result<(), StoreError> {
-        match self.entry(entry)?.delete_credential() {
+        let Some(entry) = self.entry(entry)? else {
+            return Ok(());
+        };
+        match entry.delete_credential() {
             Ok(()) | Err(Error::NoEntry) => Ok(()),
             Err(error) => Err(failed(&error)),
         }
@@ -105,6 +116,16 @@ fn failed(error: &Error) -> StoreError {
 mod tests {
     use super::*;
 
+    #[cfg(not(windows))]
+    #[test]
+    fn without_a_keyring_nothing_is_kept_and_saving_says_so() {
+        let keyring = OsKeyring::new().unwrap();
+        assert!(keyring.save("test", &"secret".to_owned().into()).is_err());
+        assert!(keyring.load("test").unwrap().is_none());
+        keyring.clear("test").unwrap();
+    }
+
+    #[cfg(windows)]
     #[test]
     fn a_secret_stays_until_it_is_cleared() {
         let keyring = OsKeyring::new().unwrap();

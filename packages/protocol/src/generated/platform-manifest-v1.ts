@@ -8,6 +8,20 @@
  */
 export type AppType = 'web';
 /**
+ * Where the user may paste what they copy in a window. `allow`: anywhere. `desk`: in the windows of the desk. `app`: in the app's own windows. `block`: nowhere, as they cannot copy.
+ *
+ * This interface was referenced by `PlatformManifest`'s JSON-Schema
+ * via the `definition` "ClipboardReach".
+ */
+export type ClipboardReach = 'allow' | 'desk' | 'app' | 'block';
+/**
+ * The roles, from `auth.roles.grants`, whose users the desk has this for: a user needs one of them. For anyone else the desk is as if this were not listed. Without it, everyone has it.
+ *
+ * This interface was referenced by `PlatformManifest`'s JSON-Schema
+ * via the `definition` "RoleNames".
+ */
+export type RoleNames = string[];
+/**
  * A platform feature an app or module may use.
  *
  * This interface was referenced by `PlatformManifest`'s JSON-Schema
@@ -18,6 +32,7 @@ export type Permission =
   | 'windows.manage'
   | 'state.shared'
   | 'workspaces.manage'
+  | 'workspaces.publish'
   | 'auth.signOut'
   | 'auth.signIn'
   | 'channels.manage'
@@ -55,6 +70,13 @@ export type LocalMode = 'cache' | 'memory';
  * via the `definition` "ModeChoice".
  */
 export type ModeChoice = 'system' | 'light' | 'dark';
+/**
+ * Whether the user may do it.
+ *
+ * This interface was referenced by `PlatformManifest`'s JSON-Schema
+ * via the `definition` "Allowance".
+ */
+export type Allowance = 'allow' | 'block';
 
 /**
  * A Qordia desk: its branding, theme, apps, workspaces, modules, sign-in and state service. The runtime reads it at start-up, so the same runtime binary runs any desk. Relative paths and URLs in it resolve against the manifest's own location.
@@ -196,6 +218,12 @@ export interface App {
     [k: string]: unknown;
   };
   window?: WindowOptions;
+  /**
+   * Shares cookies, storage and sign-ins with the other apps that name the same session, such as the apps of one vendor. An app without one keeps its own, which no other app can read. At most 64 lowercase letters, digits and hyphens. Apps of one session also share `prefers-color-scheme`, so their `theme.inject` must agree, and they can read what each other keeps, so their `protection` must.
+   */
+  session?: string;
+  protection?: AppProtection;
+  roles?: RoleNames;
   /**
    * Platform features the app may use. It gets nothing that is not listed here.
    */
@@ -380,6 +408,27 @@ export interface WindowOptions {
   resizable?: boolean;
 }
 /**
+ * What its user may take out of the app's windows. Machine policy may allow less, never more. Apps that share a `session` need the same.
+ *
+ * This interface was referenced by `PlatformManifest`'s JSON-Schema
+ * via the `definition` "AppProtection".
+ */
+export interface AppProtection {
+  /**
+   * Screenshots, recordings and shared screens of the app's windows. With `block`, the windows are black in them. Windows only: elsewhere the desk records that the window is not protected.
+   */
+  capture?: Allowance;
+  /**
+   * Printing the app's pages, or saving them as a PDF.
+   */
+  print?: Allowance;
+  /**
+   * Saving files from the app's pages.
+   */
+  download?: Allowance;
+  clipboard?: ClipboardReach;
+}
+/**
  * What the app may ask the sign-in broker for.
  *
  * This interface was referenced by `PlatformManifest`'s JSON-Schema
@@ -399,7 +448,7 @@ export interface AppAuth {
  */
 export interface AppTheme {
   /**
-   * `vars`, the default: the app's own pages get every token of the desk's theme as a CSS custom property, such as `--q-color-surface`, which follows the mode the desk shows. `off`: nothing is injected, so the pages look as they would anywhere else.
+   * `vars`, the default: the app's own pages get every token of the desk's theme as a CSS custom property, such as `--q-color-surface`, which follows the mode the desk shows. `off`: nothing is injected, and `prefers-color-scheme` is the system's, so the pages look as they would anywhere else.
    */
   inject?: 'vars' | 'off';
 }
@@ -451,6 +500,7 @@ export interface Module {
    */
   integrity?: string;
   permissions?: PermissionCeiling;
+  roles?: RoleNames;
   /**
    * Values for the settings the module declares, by name. Users may change them for themselves.
    */
@@ -507,7 +557,7 @@ export interface SessionPolicy {
   maxMinutes?: number;
 }
 /**
- * The roles the desk grants its user, from a claim of the provider's ID token, such as the user's groups. They are worked out at sign-in.
+ * The roles the desk grants its user, from a claim of the provider's ID token, such as the user's groups. They are worked out at sign-in, and again whenever the provider sends a new ID token.
  *
  * This interface was referenced by `PlatformManifest`'s JSON-Schema
  * via the `definition` "Roles".
@@ -518,11 +568,15 @@ export interface Roles {
    */
   claim?: string;
   /**
-   * Each role, by name, and the values of the claim that grant it, such as group ids. A role's name is lowercase letters, digits and hyphens.
+   * Each role, by name, and the values of the claim that grant it, such as group ids. A role's name is at most 64 lowercase letters, digits and hyphens.
    */
   grants: {
     [k: string]: string[];
   };
+  /**
+   * The roles, from `grants`, whose users may change the team's layouts, those for everyone and those for one role, and see in the admin service what the desk's installations run. The services read this from the manifest. Without it, nobody may.
+   */
+  admins?: string[];
 }
 /**
  * How layouts and app state are kept.
@@ -567,6 +621,39 @@ export interface RemoteState {
    * Whether changes made elsewhere arrive at once, if the service can tell. `true` by default.
    */
   live?: boolean;
+  kinds?: RemoteKinds;
+}
+/**
+ * Kinds of document that a state service of their own keeps, in place of this one.
+ *
+ * This interface was referenced by `PlatformManifest`'s JSON-Schema
+ * via the `definition` "RemoteKinds".
+ */
+export interface RemoteKinds {
+  workspace?: KindService;
+  state?: KindService;
+  settings?: KindService;
+  theme?: KindService;
+}
+/**
+ * The state service of one kind of document.
+ *
+ * This interface was referenced by `PlatformManifest`'s JSON-Schema
+ * via the `definition` "KindService".
+ */
+export interface KindService {
+  /**
+   * The service's URL.
+   */
+  url: string;
+  /**
+   * The scopes of an access token for the service, as in `state.remote.scopes`.
+   */
+  scopes: string[];
+  /**
+   * Whether changes made elsewhere arrive at once, if the service can tell. `true` by default.
+   */
+  live?: boolean;
 }
 /**
  * What users start with.
@@ -604,7 +691,7 @@ export interface DeskTheme {
   };
 }
 /**
- * The team's defaults: a file (`team.v1.json`) of values for settings, keys for commands and tokens over the theme, each over the desk's own. Users may still give settings values of their own, unless machine policy locks them.
+ * The team's defaults: a file (`team.v1.json`) of values for settings, keys for commands and tokens over the theme, each over the desk's own, and others over those for some of the desk's roles. Users may still give settings values of their own, unless machine policy locks them.
  *
  * This interface was referenced by `PlatformManifest`'s JSON-Schema
  * via the `definition` "DeskTeam".
@@ -616,6 +703,28 @@ export interface DeskTeam {
   source: string;
   /**
    * Pins the file: its sha512 hash, as `sha512-<base64>`, as npm writes `dist.integrity`. The file is used only if it matches. A file from a place machine policy does not allow by itself, or any file when policy wants manifests signed, needs it.
+   */
+  integrity?: string;
+  /**
+   * Files for users with a role, by its name in `auth.roles.grants`, each over the file for everyone. Where two of a user's roles give the same value, the one whose name comes first in the alphabet wins.
+   */
+  roles?: {
+    [k: string]: TeamFile;
+  };
+}
+/**
+ * A file of the team's defaults (`team.v1.json`).
+ *
+ * This interface was referenced by `PlatformManifest`'s JSON-Schema
+ * via the `definition` "TeamFile".
+ */
+export interface TeamFile {
+  /**
+   * Where the file is, as in `team.source`.
+   */
+  source: string;
+  /**
+   * Pins the file, as in `team.integrity`.
    */
   integrity?: string;
 }

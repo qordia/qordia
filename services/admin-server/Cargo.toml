@@ -1,0 +1,42 @@
+[package]
+name = "qordia-admin-server"
+description = "Admin service (axum): a company's signed desks, their FDC3 app directories, and the fleet that runs them."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+axum = { workspace = true, features = ["json"] }
+qordia-adapter-http = { workspace = true }
+qordia-adapter-postgres = { workspace = true }
+qordia-audit = { workspace = true }
+qordia-core = { workspace = true }
+qordia-manifest = { workspace = true }
+qordia-permissions = { workspace = true }
+qordia-policy = { workspace = true }
+qordia-runtime = { workspace = true }
+qordia-types = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["net", "rt-multi-thread", "time"] }
+tower-http = { workspace = true, features = ["decompression-gzip", "fs"] }
+tracing = { workspace = true }
+url = { workspace = true }
+
+[dev-dependencies]
+flate2 = { workspace = true }
+qordia-adapter-http = { workspace = true, features = ["fakes"] }
+qordia-audit = { workspace = true, features = ["fakes"] }
+qordia-auth = { workspace = true, features = ["fakes"] }
+qordia-core = { workspace = true, features = ["fakes"] }
+qordia-policy = { workspace = true, features = ["fakes"] }
+reqwest = { workspace = true }
+tempfile = { workspace = true }
+tokio = { workspace = true, features = ["io-util", "macros"] }
+
+[lints]
+workspace = true

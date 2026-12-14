@@ -1,75 +1,62 @@
 //! The desk's own client against the service.
 
 use std::collections::BTreeMap;
-use std::sync::mpsc::sync_channel;
+use std::sync::mpsc::{Receiver, sync_channel};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use qordia_adapter_http::{FETCH_TIMEOUT, HttpFetch, HttpStateService, Network};
+use qordia_adapter_http::fakes::{ISSUER, MADE, signed};
+use qordia_adapter_http::{HttpStateService, Network};
 use qordia_auth::AccessToken;
 use qordia_core::fakes::FakeClock;
-use qordia_core::{Clock, Limit, Timestamp};
+use qordia_core::{Clock, Limit};
 use qordia_runtime::StateService;
 use qordia_types::PlatformError;
 use qordia_types::audit_event_v1::{AuditRecord, AuditServiceName, AuditType};
 use qordia_types::state_v1::{DocumentKind, DocumentScope, StateDocument};
 use qordia_workspace::fakes::{MemoryStore, check_store, document, place};
 use qordia_workspace::{Expected, Key, PlatformId, StateStore, StoreError, SyncedKind, to_segment};
-use serde::Deserialize;
-use serde_json::Value;
 use tokio::net::TcpListener;
 use tokio::runtime::Runtime;
 use url::Url;
 
-use crate::access::{Access, Keys};
 use crate::api::router;
 use crate::audit::Records;
+use crate::desks::Desks;
 
-/// Keys of a provider and tokens it signed, in their three parts, made with Node.js. Nobody has the
-/// private key.
-#[derive(Deserialize)]
-struct Signed {
-    keys: Value,
-    tokens: BTreeMap<String, [String; 3]>,
-}
+mod roles;
 
-/// When the tokens were made. They last an hour.
-const MADE: Timestamp = Timestamp::from_millis(1_796_385_600_000);
+/// How long a change may take to reach a stream.
+const SOON: Duration = Duration::from_secs(10);
 
 struct Service {
     tasks: Runtime,
     url: Url,
     clock: Arc<FakeClock>,
-    tokens: BTreeMap<String, [String; 3]>,
+    tokens: BTreeMap<String, String>,
     /// The audit records it wrote.
     records: Arc<Mutex<Vec<AuditRecord>>>,
 }
 
 impl Service {
     fn start() -> Self {
-        let signed = include_str!("../tests/fixtures/access-tokens.json");
-        let Signed { keys, tokens } = serde_json::from_str(signed).unwrap();
+        Self::with(Desks::default())
+    }
+
+    /// The service with the roles of `desks`.
+    fn with(desks: Desks) -> Self {
         let clock = Arc::new(FakeClock::new(MADE));
-        let access = Access {
-            issuer: "https://login.acme.example".to_owned(),
-            audience: "state".to_owned(),
-            fetch: HttpFetch::new(&Network::new(&[], &[]).unwrap(), FETCH_TIMEOUT).unwrap(),
-            clock: Arc::clone(&clock) as Arc<dyn Clock>,
-            keys: Mutex::new(Keys {
-                // No test asks the provider.
-                asked: Timestamp::from_millis(u64::MAX),
-                document: Some(keys.to_string().into_bytes().into()),
-            }),
-        };
+        let (access, tokens) = signed(Arc::clone(&clock) as Arc<dyn Clock>).unwrap();
         let records = Arc::new(Mutex::new(Vec::new()));
         let (out, mut written) = tokio::sync::mpsc::channel(Limit::QueueDepth.max());
-        let issuer = access.issuer.clone();
-        let audit = Records::new(issuer, Arc::clone(&clock) as Arc<dyn Clock>, out);
+        let audit = Records::new(ISSUER.to_owned(), Arc::clone(&clock) as Arc<dyn Clock>, out);
         let service = router(
             "one".to_owned(),
             Arc::new(MemoryStore::new()),
             access,
+            desks,
             audit,
+            Arc::clone(&clock) as Arc<dyn Clock>,
         );
         let tasks = Runtime::new().unwrap();
         let kept = Arc::clone(&records);
@@ -91,7 +78,22 @@ impl Service {
     }
 
     fn token(&self, name: &str) -> AccessToken {
-        AccessToken::new(self.tokens[name].join("."))
+        AccessToken::new(self.tokens[name].clone())
+    }
+
+    /// The header, the claims and the signature of a token.
+    fn parts(&self, name: &str) -> [&str; 3] {
+        let parts: Vec<_> = self.tokens[name].split('.').collect();
+        parts.try_into().unwrap()
+    }
+
+    /// What tells of changes to what `name` sees, once their stream of those is open.
+    fn watched(&self, name: &str) -> (HttpStateService, Receiver<()>) {
+        let client = self.client();
+        let (sender, changes) = sync_channel(1);
+        client.watch(&desk(), &self.token(name), sender);
+        changes.recv_timeout(SOON).unwrap();
+        (client, changes)
     }
 
     fn client(&self) -> HttpStateService {
@@ -118,6 +120,18 @@ impl Service {
             let error: PlatformError = serde_json::from_slice(&error).unwrap();
             format!("{status} {}", error.code)
         })
+    }
+
+    /// The audit records it wrote, once there are `count`.
+    fn records(&self, count: usize) -> Vec<AuditRecord> {
+        for _ in 0..500 {
+            let records = self.records.lock().unwrap().clone();
+            if records.len() >= count {
+                return records;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        panic!("the records did not come");
     }
 
     /// Alice's request for `path` on the desk.
@@ -171,8 +185,8 @@ fn users_have_their_own_documents() {
 #[test]
 fn only_a_good_token_gets_in() {
     let service = Service::start();
-    let [header, claims, signature] = &service.tokens["alice"];
-    let bobs = &service.tokens["bob"][1];
+    let [[header, claims, signature], [_, bobs, _]] =
+        ["alice", "bob"].map(|name| service.parts(name));
     let forged = AccessToken::new(format!("{header}.{bobs}.{signature}"));
     let unsigned = AccessToken::new(format!("{header}.{claims}."));
     let [other, another] = ["other audience", "other issuer"].map(|name| service.token(name));
@@ -226,11 +240,7 @@ fn requests_that_break_the_protocol_are_refused() {
 fn a_desk_hears_of_changes_to_its_users_documents() {
     let service = Service::start();
     let [alice, bob] = ["alice", "bob"].map(|name| service.open(service.token(name)).unwrap());
-    let client = service.client();
-    let (sender, changes) = sync_channel(1);
-    client.watch(&desk(), &service.token("alice"), sender);
-    let soon = Duration::from_secs(10);
-    changes.recv_timeout(soon).unwrap();
+    let (_client, changes) = service.watched("alice");
     let (state, key) = (place(&desk(), SyncedKind::State), Key::parse("a").unwrap());
     bob.write(&state, &key, &document(1), &Expected::Absent)
         .unwrap();
@@ -240,9 +250,9 @@ fn a_desk_hears_of_changes_to_its_users_documents() {
     let etag = alice
         .write(&state, &key, &document(1), &Expected::Absent)
         .unwrap();
-    changes.recv_timeout(soon).unwrap();
+    changes.recv_timeout(SOON).unwrap();
     alice.remove(&state, &key, &etag).unwrap();
-    changes.recv_timeout(soon).unwrap();
+    changes.recv_timeout(SOON).unwrap();
 }
 
 #[test]
@@ -285,14 +295,7 @@ fn recorded(service: &Service) -> Vec<AuditRecord> {
     service.refusal("PUT user/state/YQ==", "if-none-match: *", body.clone());
     let forged = service.request_with("PUT", "user/state/YQ", "TOKENSECRET.a.b");
     service.tasks.block_on(forged.body(body).send()).unwrap();
-    for _ in 0..500 {
-        let records = service.records.lock().unwrap().clone();
-        if records.len() >= 5 {
-            return records;
-        }
-        std::thread::sleep(Duration::from_millis(10));
-    }
-    panic!("the records did not come");
+    service.records(5)
 }
 
 #[test]
@@ -307,7 +310,7 @@ fn writes_and_deletes_are_recorded_by_place_never_by_document_or_token() {
         unreachable!()
     };
     let user = write.user.as_ref().unwrap();
-    assert_eq!(user.issuer.as_deref(), Some("https://login.acme.example"));
+    assert_eq!(user.issuer.as_deref(), Some(ISSUER));
     assert!(user.id.is_some() && user.account.is_none());
     assert_eq!(write.desk.as_ref().unwrap().id, "trading");
     let storage = write.storage.as_ref().unwrap();
@@ -330,7 +333,7 @@ fn writes_and_deletes_are_recorded_by_place_never_by_document_or_token() {
     assert!(unsigned.user.is_none() && unsigned.desk.is_none() && unsigned.storage.is_none());
     assert_eq!(unsigned.code.unwrap().to_string(), "unauthenticated");
     let all = serde_json::to_string(&records).unwrap();
-    let [_, _, signature] = &service.tokens["alice"];
+    let [_, _, signature] = service.parts("alice");
     for secret in ["DOCSECRET", "TOKENSECRET", signature] {
         assert!(!all.contains(secret), "{secret} is in a record");
     }

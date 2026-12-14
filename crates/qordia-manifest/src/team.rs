@@ -3,12 +3,13 @@
 use std::collections::BTreeMap;
 
 use qordia_core::Limit;
-use qordia_types::manifest_v1::DeskTeam as TeamRecord;
+use qordia_types::manifest_v1::{DeskTeam as TeamRecord, Roles};
 use qordia_types::team_v1 as record;
 use serde_json::{Map, Value};
 use url::Url;
 
-use crate::check::within;
+use crate::auth::all_granted;
+use crate::check::{key_path, within};
 use crate::decode::decode;
 use crate::error::{Issue, Issues, ManifestError};
 use crate::hotkey::Hotkey;
@@ -22,7 +23,16 @@ const SCHEMA: &str = "schemas/team.v1.json";
 /// Where the team's defaults are, as the desk's manifest says.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DeskTeam {
-    /// Their file, on this computer or the network.
+    /// Those for everyone.
+    pub file: TeamFile,
+    /// Those for users with a role, by its name.
+    pub roles: BTreeMap<String, TeamFile>,
+}
+
+/// Where a file of the team's defaults is.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TeamFile {
+    /// The file, on this computer or the network.
     pub url: Url,
     /// What the file hashes to, when the manifest pins it.
     pub integrity: Option<Integrity>,
@@ -40,30 +50,48 @@ pub struct TeamDefaults {
     pub theme: Map<String, Value>,
 }
 
-/// Where the manifest's `record` says the team's defaults are, resolved against `base`.
+/// Where the manifest's `record` says the team's defaults are, resolved against `base`, for
+/// everyone and for some of the roles `granted`.
 pub(crate) fn team(
     record: Option<&TeamRecord>,
+    granted: Option<&Roles>,
     base: &Base,
     issues: &mut Issues,
 ) -> Option<DeskTeam> {
     let record = record?;
+    let named = record.roles.keys().cloned().collect::<Vec<_>>();
+    all_granted(&named, "team.roles", granted, issues);
+    let mut roles = BTreeMap::new();
+    for (role, it) in &record.roles {
+        let at = key_path("team.roles", role);
+        let file = team_file(&it.source, it.integrity.as_deref(), &at, base, issues);
+        roles.extend(file.map(|file| (role.clone(), file)));
+    }
+    let integrity = record.integrity.as_deref();
+    let file = team_file(&record.source, integrity, "team", base, issues)?;
+    Some(DeskTeam { file, roles })
+}
+
+/// The file at `source`, pinned by `integrity`, that the manifest names at `at`.
+fn team_file(
+    source: &str,
+    integrity: Option<&str>,
+    at: &str,
+    base: &Base,
+    issues: &mut Issues,
+) -> Option<TeamFile> {
     let fix = "give the file's SHA-512 hash in base64 after `sha512-`";
-    let pin = |raw| parse_integrity(raw, "team.integrity".to_owned(), fix);
-    let integrity = match record.integrity.as_deref().map(pin).transpose() {
-        Ok(integrity) => integrity,
-        Err(issue) => {
-            issues.push(issue);
-            return None;
-        }
-    };
-    let url = issues.keep(base.resolve(&record.source, "team.source"))?;
+    let pin = |raw| parse_integrity(raw, format!("{at}.integrity"), fix);
+    let integrity = issues.keep(integrity.map(pin).transpose())?;
+    let path = format!("{at}.source");
+    let url = issues.keep(base.resolve(source, &path))?;
     if url.path().ends_with('/') {
-        let problem = format!("`{}` is a folder", record.source);
+        let problem = format!("`{source}` is a folder");
         let fix = "give the path or URL of the team's file, such as `./team.json`";
-        issues.push(Issue::new("team.source", problem, fix));
+        issues.push(Issue::new(path, problem, fix));
         return None;
     }
-    Some(DeskTeam { url, integrity })
+    Some(TeamFile { url, integrity })
 }
 
 /// Parses and checks a file of a team's defaults. `bytes` is UTF-8, with or without a
@@ -107,15 +135,21 @@ mod tests {
         assert_eq!(parse_team(b"{}").unwrap(), TeamDefaults::default());
     }
 
+    /// Where the first problem of the team's file `json` is.
+    fn wrong(json: &str) -> String {
+        let error = parse_team(json.as_bytes()).unwrap_err();
+        error.issues().first().unwrap().path.clone()
+    }
+
     #[test]
     fn a_teams_file_says_what_is_wrong_where() {
-        let wrong = |json: &str| {
-            let error = parse_team(json.as_bytes()).unwrap_err();
-            let issue = error.issues().first().unwrap().clone();
-            issue.path
-        };
         assert_eq!(wrong(r#"{"hotkeys": {"a.b": "K"}}"#), "hotkeys[\"a.b\"]");
         assert_eq!(wrong(r#"{"layouts": {}}"#), "layouts");
+    }
+
+    #[test]
+    #[cfg_attr(miri, ignore = "4097 settings, slow under Miri; the test step runs it")]
+    fn a_teams_file_has_a_largest_number_of_settings() {
         let many: Map<String, Value> = (0..=Limit::TeamEntries.max())
             .map(|i| (format!("acme.toasts.s{i}"), Value::Bool(true)))
             .collect();

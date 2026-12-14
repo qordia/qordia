@@ -12,6 +12,11 @@ and shares context and intents between them through FDC3 3.0. The docs start at
 - Node.js 22 and pnpm 11 (`corepack enable` or `npm i -g pnpm`)
 - Rust (the pinned version in `rust-toolchain.toml` installs automatically through rustup)
 - The [Tauri 2 prerequisites](https://tauri.app/start/prerequisites/) for your OS
+- On Windows, [Strawberry Perl](https://strawberryperl.com), which builds the OpenSSL that SQLCipher
+  uses. Git Bash finds its own Perl first, which cannot: there, set
+  `OPENSSL_SRC_PERL=C:/Strawberry/perl/bin/perl.exe`. The build takes a quarter of an hour, and cargo
+  repeats it for each set of packages, so run `node tools/openssl.mjs` once and set the environment it
+  prints.
 - For the quality gates: `cargo install cargo-deny cargo-machete cargo-llvm-cov`
 - For `pnpm build`, which compiles the agent to WebAssembly for `@qordia/testing`:
   `cargo install wasm-pack`

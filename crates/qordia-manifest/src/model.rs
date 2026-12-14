@@ -7,8 +7,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use qordia_core::{AppId, AppKey, Id, IdKind, Scope};
 use qordia_types::manifest_v1::{self, Icon, IntentHandler, LocalMode, Permission, Screenshot};
-use qordia_windows::Size;
-use qordia_workspace::{Key, PlatformId};
+use qordia_windows::{Protection, Size};
+use qordia_workspace::{Key, PlatformId, SyncedKind};
 use url::Url;
 
 use crate::hotkey::Hotkey;
@@ -41,6 +41,8 @@ pub struct Manifest {
     pub(crate) theme: DeskTheme,
     pub(crate) team: Option<DeskTeam>,
     pub(crate) strings: Vec<ModuleSource>,
+    /// The most that users may take out of any window.
+    pub(crate) protection: Protection,
 }
 
 /// The bytes a manifest was parsed from, of which `Debug` shows only how many there are, as
@@ -130,6 +132,18 @@ impl Manifest {
         }
     }
 
+    /// The most that users may take out of the windows of any app or module: everything, unless
+    /// [`Self::protect`] narrows it. An app's own [`App::protection`] may be stricter.
+    #[must_use]
+    pub const fn protection(&self) -> Protection {
+        self.protection
+    }
+
+    /// Lets users take no more than `protection` out of any window, as machine policy may require.
+    pub const fn protect(&mut self, protection: Protection) {
+        self.protection = protection;
+    }
+
     /// The modules the desk lists, in order, or Qordia's own ([`FIRST_PARTY`]) when it has no
     /// `modules` list. No two have the same source.
     ///
@@ -165,6 +179,8 @@ pub struct ModuleEntry {
     pub source: ModuleSource,
     /// The most it may have, when the desk lists any (`permissions`).
     pub permissions: Option<BTreeSet<Permission>>,
+    /// The roles whose users have it, all of them the desk's, or none for everyone.
+    pub roles: BTreeSet<String>,
     /// Values for its settings, by name, not yet checked against those it declares.
     pub settings: serde_json::Map<String, serde_json::Value>,
     /// Keys for its commands, by command id, not yet checked against those it contributes.
@@ -178,6 +194,7 @@ impl ModuleEntry {
         Self {
             source: ModuleSource::Package(name.to_owned()),
             permissions: None,
+            roles: BTreeSet::new(),
             settings: serde_json::Map::new(),
             hotkeys: BTreeMap::new(),
         }
@@ -227,12 +244,23 @@ pub struct Auth {
 }
 
 /// The roles a desk grants its user, from a claim of the provider's ID token.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Roles {
     /// The claim, as the provider names it, such as `groups`.
     pub claim: String,
     /// Each role, by name, and the values of the claim that grant it.
     pub grants: BTreeMap<String, BTreeSet<String>>,
+    /// Those whose users are admins: they publish the team's layouts, and see what the desk's
+    /// installations run.
+    pub admins: BTreeSet<String>,
+}
+
+impl Roles {
+    /// Whether a user with the roles `granted` is an admin.
+    #[must_use]
+    pub fn has_admin(&self, granted: &BTreeSet<String>) -> bool {
+        !self.admins.is_disjoint(granted)
+    }
 }
 
 /// How layouts and app state are kept.
@@ -242,15 +270,17 @@ pub struct State {
     pub autosave: Duration,
     /// Where the desk keeps its own copy of them.
     pub local: LocalMode,
-    /// The service that keeps them too, if there is one.
-    pub remote: Option<RemoteState>,
+    /// The services that keep them too, if any: each kind of document is one's.
+    pub remote: Vec<RemoteState>,
     /// The team's saved workspace that users start with.
     pub workspace: Option<Key>,
 }
 
-/// The state service.
+/// A state service.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RemoteState {
+    /// The kinds of document it keeps, at least one.
+    pub kinds: BTreeSet<SyncedKind>,
     /// Its URL: https, or http on a loopback host.
     pub url: Url,
     /// The scopes of an access token for it, which no app may have.
@@ -285,6 +315,13 @@ pub struct App {
     pub size: Size,
     /// Whether the user can resize its windows.
     pub resizable: bool,
+    /// The session whose cookies and storage it shares with the other apps that name it, or
+    /// `None` to keep its own.
+    pub session: Option<String>,
+    /// What the user may take out of its windows, as far as the manifest goes.
+    pub protection: Protection,
+    /// The roles whose users have it, all of them the desk's, or none for everyone.
+    pub roles: BTreeSet<String>,
     /// The platform features it may use. Nothing else is granted.
     pub permissions: BTreeSet<Permission>,
     /// The scopes it may have access tokens for, all of them the desk's.

@@ -20,4 +20,5 @@ to the crates, to which may depend on which, or to the engineering standards nee
 | [0012](0012-enterprise-network.md) | The enterprise network: one HTTP client, the OS's certificates and proxies |
 | [0013](0013-audit-and-telemetry.md) | Audit records, telemetry and crash reports |
 | [0014](0014-theming-and-customisation.md) | Themes, settings and the desk's look |
+| [0015](0015-isolation-data-protection-roles.md) | Isolation, data protection and roles |
 | [0016](0016-website.md) | The website, qordia.app |

@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use qordia_core::{AppId, Limit};
+use qordia_core::{AppId, Limit, is_given_name, is_lowercase_name};
 use qordia_types::manifest_v1 as record;
 use qordia_workspace::PlatformId;
 
@@ -11,6 +11,7 @@ use crate::error::{Issue, Issues, ManifestError};
 use crate::location::Base;
 use crate::model::{Manifest, Platform, Source, Workspace, WorkspaceId};
 use crate::{apps, auth, modules, state, strings, team, theme};
+use qordia_windows::Protection;
 
 pub(crate) const SPLIT: &str = "split the desk into several manifests";
 
@@ -23,9 +24,10 @@ pub(crate) fn check(
     let mut issues = Issues::default();
     let platform = platform(&manifest.platform, base, &mut issues);
     let scopes = auth::desk_scopes(manifest.auth.as_ref(), &mut issues);
-    let apps = apps::apps(&manifest.apps, &scopes, base, &mut issues);
-    let state = state::check(manifest, &scopes, &mut issues);
     let auth = manifest.auth.as_ref();
+    let granted = auth.and_then(|auth| auth.roles.as_ref());
+    let apps = apps::apps(&manifest.apps, &scopes, granted, base, &mut issues);
+    let state = state::check(manifest, &scopes, &mut issues);
     let auth = auth.and_then(|record| auth::check(record, scopes, &mut issues));
     let known: BTreeSet<&str> = manifest.apps.iter().map(|a| a.app_id.as_str()).collect();
     let workspaces = workspaces(&manifest.workspaces, &known, &mut issues);
@@ -36,9 +38,9 @@ pub(crate) fn check(
         .zip(start)
         .and_then(|(listed, id)| start_workspace(id, listed, &mut issues));
     let workspaces = workspaces.unwrap_or_default();
-    let modules = modules::modules(manifest.modules.as_ref(), base, &mut issues);
+    let modules = modules::modules(manifest.modules.as_ref(), granted, base, &mut issues);
     let theme = theme::theme(manifest.theme.as_ref(), base, &mut issues);
-    let team = team::team(manifest.team.as_ref(), base, &mut issues);
+    let team = team::team(manifest.team.as_ref(), granted, base, &mut issues);
     let strings = strings::strings(&manifest.strings, base, &mut issues);
     let desk_id = desk_id(base, &manifest.platform.id, &mut issues);
     issues.finish(platform.map(|platform| Manifest {
@@ -55,6 +57,7 @@ pub(crate) fn check(
         theme,
         team,
         strings,
+        protection: Protection::default(),
     }))
 }
 
@@ -111,17 +114,6 @@ fn desk_id(base: &Base, platform_id: &str, issues: &mut Issues) -> String {
     desk_id
 }
 
-/// Whether `text` is lowercase letters and digits, with the bytes of `inner` allowed inside
-/// but not at either end.
-#[must_use]
-pub fn is_lowercase_name(text: &str, inner: &[u8]) -> bool {
-    let plain = |b: u8| b.is_ascii_lowercase() || b.is_ascii_digit();
-    let edge = |b: Option<u8>| b.is_some_and(plain);
-    edge(text.bytes().next())
-        && edge(text.bytes().next_back())
-        && text.bytes().all(|b| plain(b) || inner.contains(&b))
-}
-
 /// Whether `text` may name a setting, or be the id of a module or of something it adds: ASCII
 /// letters, digits, `.`, `_` and `-`, starting with a letter or digit, within `limit`.
 #[must_use]
@@ -132,6 +124,23 @@ pub fn is_identifier(text: &str, limit: Limit) -> bool {
         .next()
         .is_some_and(|b| b.is_ascii_alphanumeric());
     first && limit.check(text.len()).is_ok() && text.bytes().all(allowed)
+}
+
+/// Reports the `name` the desk gives a role or a session at `path`, as `kind` and an example of one
+/// say, unless it is lowercase letters, digits and hyphens, within [`Limit::GivenNameLength`].
+pub(crate) fn given_name(
+    name: &str,
+    path: &str,
+    (kind, example): (&str, &str),
+    issues: &mut Issues,
+) {
+    if !is_given_name(name) {
+        let problem = format!("`{name}` is not a {kind}'s name");
+        let max = Limit::GivenNameLength.max();
+        let fix =
+            format!("use at most {max} lowercase letters, digits and hyphens, such as `{example}`");
+        issues.push(Issue::new(path, problem, fix));
+    }
 }
 
 /// Whether `id` is the id of a module, a theme or a string package, such as `acme.brand`:
@@ -147,16 +156,22 @@ fn is_platform_id(id: &str) -> bool {
     is_lowercase_name(id, b"-")
 }
 
-fn platform(record: &record::Platform, base: &Base, issues: &mut Issues) -> Option<Platform> {
-    let id = PlatformId::parse(&record.id).ok();
+/// The desk's `platform.id`, `raw`.
+pub(crate) fn platform_id(raw: &str, issues: &mut Issues) -> Option<PlatformId> {
+    let id = PlatformId::parse(raw).ok();
     let id = id.filter(|id| is_platform_id(id.as_str()));
     if id.is_none() {
         issues.push(Issue::new(
             "platform.id",
-            format!("`{}` is not a valid desk id", record.id),
+            format!("`{raw}` is not a valid desk id"),
             "use lowercase letters, digits and hyphens, starting and ending with a letter or digit, such as `acme-trading`",
         ));
     }
+    id
+}
+
+fn platform(record: &record::Platform, base: &Base, issues: &mut Issues) -> Option<Platform> {
+    let id = platform_id(&record.id, issues);
     let fix = "give the desk a display name, such as `Acme Trading`";
     not_blank(&record.name, "platform.name".to_owned(), fix, issues);
     let icon = record

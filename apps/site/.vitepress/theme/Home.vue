@@ -311,20 +311,21 @@ const NAMES = [OPENING, ...DESKS.flatMap(({ rows }) => rows.map(({ id }) => id))
                 </td>
               </tr>
               <tr>
-                <th scope="row">A browser profile for each app, and roles</th>
-                <td><StateMark done="none">Next</StateMark></td>
+                <th scope="row">Cookies kept apart by app, copy protection, and roles</th>
+                <td><StateMark done="half">Windows only</StateMark></td>
                 <td>
-                  Until then, apps opened from an address share cookies the way browser tabs do
+                  Tested with the real program on Windows. Nobody has tried roles with Entra ID or
+                  Okta yet
                 </td>
               </tr>
               <tr>
                 <th scope="row">Citrix, Azure Virtual Desktop, accessibility</th>
-                <td><StateMark done="none">After that</StateMark></td>
+                <td><StateMark done="none">Next</StateMark></td>
                 <td>Nobody has tested these yet</td>
               </tr>
               <tr>
                 <th scope="row">Node.js services that join the desk</th>
-                <td><StateMark done="none">Then</StateMark></td>
+                <td><StateMark done="none">After that</StateMark></td>
                 <td>Designed, not started</td>
               </tr>
               <tr>

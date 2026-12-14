@@ -51,7 +51,9 @@ impl Runtime {
 
     /// The desk's look now, and the frame of its windows in it.
     fn look_now(&self) -> Result<(ThemeState, Frame), RuntimeError> {
-        let theme = self.theme.as_ref();
+        let admitted = self.admitted_now();
+        let theirs = admitted.as_ref().and_then(|it| it.theme.as_ref());
+        let theme = theirs.or(self.theme.as_ref());
         let built_in = || RuntimeError::Theme("the built-in theme did not load".to_owned());
         let theme = theme.ok_or_else(built_in)?;
         let look = lock(&self.appearance).look.clone();
@@ -208,7 +210,7 @@ impl Runtime {
 
     /// Whether machine policy locks the user's mode.
     fn mode_locked(&self) -> bool {
-        self.modules.is_locked(&setting_id(DESK_ID, THEME_MODE))
+        self.all_modules.is_locked(&setting_id(DESK_ID, THEME_MODE))
     }
 
     /// The signed-in user's mode, unless policy locks it, else the team's, else the desk's.
@@ -222,7 +224,7 @@ impl Runtime {
 
     /// The desk's own setting of its mode.
     fn mode_setting(&self) -> Result<Declared<'_>, RuntimeError> {
-        let own = self.modules.own(THEME_MODE);
+        let own = self.all_modules.own(THEME_MODE);
         own.ok_or_else(|| RuntimeError::UnknownSetting(setting_id(DESK_ID, THEME_MODE)))
     }
 }

@@ -1,8 +1,14 @@
 import { ok } from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import type { DocumentPage } from '@qordia/protocol';
-import { Limit, documentKinds, isCapabilities, isDocumentPage } from '@qordia/protocol/storage';
+import type { Capabilities, DocumentPage } from '@qordia/protocol';
+import {
+  Limit,
+  documentKinds,
+  isCapabilities,
+  isDocumentPage,
+  isStateDocument,
+} from '@qordia/protocol/storage';
 
 import { type Answer, type Request, call, etagOf, expect, path } from './http';
 
@@ -15,6 +21,20 @@ export interface ServiceUnderTest {
   readonly otherToken: string;
   /** Tokens that it must refuse, such as expired ones or those for another service. */
   readonly badTokens?: readonly string[];
+  /** A desk with roles, for a service with `teamRoles`. Neither user above has one there. */
+  readonly team?: TeamUnderTest | undefined;
+}
+
+/** A desk with roles, and the access tokens of two more of its users. */
+export interface TeamUnderTest {
+  /** Its `platform.id`. The checks write documents of the team there, and remove them. */
+  readonly desk: string;
+  /** A role that it grants. */
+  readonly role: string;
+  /** The token of a user with that role, who may not write the team's documents. */
+  readonly member: string;
+  /** The token of a user without it, who may. */
+  readonly admin: string;
 }
 
 /** What a check found. */
@@ -51,6 +71,17 @@ export async function create(
   return etagOf(answer);
 }
 
+/** The revision and value of the document in `answer`, which is all that services keep. */
+export function kept(answer: Answer) {
+  expect(answer, 200);
+  const found: unknown = JSON.parse(answer.text);
+  ok(isStateDocument(found), `${answer.text.slice(0, 200)} is no document`);
+  return { revision: found.revision, value: found.value };
+}
+
+/** Orders keys as a list does. */
+export const byUtf8 = (a: string, b: string) => Buffer.compare(Buffer.from(a), Buffer.from(b));
+
 /** The page in `answer`. */
 export function pageOf(answer: Answer): DocumentPage {
   expect(answer, 200);
@@ -67,15 +98,15 @@ export async function each<T>(items: readonly T[], work: (item: T) => Promise<un
   }
 }
 
-/** Whether the service at `url` says it has streams of changes. */
-async function streams(url: string, token: string): Promise<boolean> {
+/** What the service at `url` says it can do. */
+async function capabilitiesOf(url: string, token: string): Promise<Partial<Capabilities>> {
   const answer = await call(url, 'GET', 'v1/capabilities', { token });
   try {
     const found: unknown = JSON.parse(answer.text);
-    return isCapabilities(found) && found.live;
+    return isCapabilities(found) ? found : {};
   } catch {
     // Its check of capabilities says why.
-    return false;
+    return {};
   }
 }
 
@@ -101,33 +132,37 @@ async function empty(context: Context): Promise<void> {
   }
 }
 
+/** Checks for every service, or for one that says it can do what they need. */
+export interface Group {
+  readonly checks: Readonly<Record<string, Check>>;
+  readonly needs?: 'live' | 'teamRoles';
+}
+
 /**
- * Runs `checks` on `service`, and `streaming` too if it has streams of changes, each on a desk of
- * its own, and removes what they wrote.
+ * Runs the checks of `groups` on `service`, each on a desk of its own, and removes what they wrote.
  */
-export async function run(
-  service: ServiceUnderTest,
-  checks: Readonly<Record<string, Check>>,
-  streaming: Readonly<Record<string, Check>>,
-): Promise<Result[]> {
-  const { token, otherToken, badTokens = [] } = service;
+export async function run(service: ServiceUnderTest, groups: readonly Group[]): Promise<Result[]> {
+  const { token, otherToken, badTokens = [], team } = service;
   const url = service.url.replace(/\/+$/, '');
-  const live = await streams(url, token);
-  const skipped = Object.keys(live ? {} : streaming).map((name) => ({
-    name,
-    outcome: 'skipped' as const,
-  }));
+  const can = await capabilitiesOf(url, token);
+  const all = groups.flatMap(({ checks, needs }) =>
+    Object.entries(checks).map(([name, check]) => {
+      return { name, check, due: needs === undefined || can[needs] === true };
+    }),
+  );
   const results: Result[] = [];
   const run = randomUUID();
-  for (const [index, [name, check]] of Object.entries({
-    ...checks,
-    ...(live ? streaming : {}),
-  }).entries()) {
+  for (const [index, { name, check, due }] of all.entries()) {
+    if (!due) {
+      results.push({ name, outcome: 'skipped' });
+      continue;
+    }
     const context: Context = {
       url,
       token,
       otherToken,
       badTokens,
+      team,
       desk: `conformance-${run}-${String(index)}`,
       call: (method, at, request = {}) => call(url, method, at, { token, ...request }),
     };
@@ -140,5 +175,5 @@ export async function run(
       await empty(context).catch(() => undefined);
     }
   }
-  return [...results, ...skipped];
+  return results;
 }

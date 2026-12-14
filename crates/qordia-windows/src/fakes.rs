@@ -236,6 +236,11 @@ impl WindowHost for FakeWindowHost {
         self.record(Request::Reserve(instance.clone(), strip))
     }
 
+    /// Not so, as of a host off Windows.
+    fn blocks_capture(&self) -> bool {
+        false
+    }
+
     /// Keeps none, as a host off Windows.
     fn keeps_edges(&self) -> bool {
         false
@@ -281,7 +286,7 @@ impl WindowHost for FakeWindowHost {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Content, Kind, Scheme, Style};
+    use crate::{Content, Kind, Protection, Scheme, Storage, Style};
     use qordia_core::fakes::SequentialIdGen;
     use qordia_core::{AppId, AppKey};
 
@@ -299,6 +304,9 @@ mod tests {
             content: Content::Bundle {
                 path: "/index.html".to_owned(),
             },
+            storage: Storage::default(),
+            protection: Protection::default(),
+            copy_notice: None,
             spot: None,
             size: Size::DEFAULT,
             resizable: true,
