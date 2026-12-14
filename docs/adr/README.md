@@ -1,4 +1,24 @@
-# Architecture decision records
+# Decision records
 
-One file per decision: `NNNN-short-title.md` with Context, Decision, Consequences.
-Milestone M0 creates `0001-architecture.md`. Any change to the crate layout, dependency direction or engineering standards needs a new ADR.
+One file for each decision: what the problem was, what we decided, and what follows from it. A change
+to the crates, to which may depend on which, or to the engineering standards needs a new one, named
+`NNNN-short-title.md`.
+
+| Record | Decision |
+|---|---|
+| [0001](0001-architecture.md) | Architecture, crate layout and the Power of 10 |
+| [0002](0002-manifest-and-app-isolation.md) | The manifest crate, desk identity and app isolation |
+| [0003](0003-fdc3-agent-and-wire-protocol.md) | The FDC3 desktop agent, its wire protocol and `window.fdc3` |
+| [0004](0004-platform-sdk.md) | The platform SDK's connection, its errors and the test desk |
+| [0005](0005-sign-in.md) | Sign-in and the crates behind it |
+| [0006](0006-fdc3-3.md) | FDC3 3.0, and only 3.0 |
+| [0007](0007-state-and-layouts.md) | Where state lives, and which edit wins |
+| [0008](0008-pluggable-storage.md) | Pluggable storage |
+| [0009](0009-modules.md) | Modules |
+| [0010](0010-native-calls.md) | Native calls, and the dock's reserved edge |
+| [0011](0011-machine-policy.md) | Machine policy, signed desks and pinned modules |
+| [0012](0012-enterprise-network.md) | The enterprise network: one HTTP client, the OS's certificates and proxies |
+| [0013](0013-audit-and-telemetry.md) | Audit records, telemetry and crash reports |
+| [0014](0014-theming-and-customisation.md) | Themes, settings and the desk's look |
+| [0015](0015-isolation-data-protection-roles.md) | Isolation, data protection and roles |
+| [0016](0016-website.md) | The website, qordia.app |

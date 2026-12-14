@@ -1,0 +1,87 @@
+import { existsSync } from 'node:fs';
+import { dirname, join, relative } from 'node:path';
+import { type HeadConfig, defineConfig } from 'vitepress';
+import { type Plugin, normalizePath } from 'vite';
+
+import { HOST, LEFT_OUT, address, resolveLink, route, slug } from '../src/links';
+import { publish } from './publish';
+
+const DOCS = join(import.meta.dirname, '../../../docs');
+
+/** The pages are in docs/, from where Vue, a package of this folder, cannot be found. */
+const vueForDocs: Plugin = {
+  name: 'vue-for-docs',
+  enforce: 'pre',
+  resolveId(id, importer, options) {
+    if (!/^vue(\/|$)/.test(id) || !importer?.startsWith(normalizePath(DOCS))) return undefined;
+    return this.resolve(id, import.meta.filename, { ...options, skipSelf: true });
+  },
+};
+
+export default defineConfig({
+  title: 'Qordia',
+  description:
+    "A free, open-source program for Windows that runs your company's web apps side by side and links them.",
+  lang: 'en',
+  srcDir: DOCS,
+  // `docs/api` is the SDK reference that `pnpm reference` writes, in HTML.
+  srcExclude: [...LEFT_OUT, 'api/**'],
+  rewrites: route,
+  cleanUrls: true,
+  appearance: false,
+  outDir: 'dist',
+  cacheDir: 'node_modules/.vitepress',
+  sitemap: { hostname: HOST },
+  themeConfig: { search: { provider: 'local' } },
+  markdown: {
+    // The docs are plain Markdown, so `<tenant id>` in one is text, not a tag.
+    html: false,
+    theme: 'github-light-high-contrast',
+    anchor: { slugify: slug },
+    headers: { level: [2] },
+    config(md) {
+      // A wide table scrolls by itself, and not the page.
+      md.renderer.rules['table_open'] = () => '<div class="scroll" tabindex="0"><table>';
+      md.renderer.rules['table_close'] = () => '</table></div>';
+      md.core.ruler.push('links', ({ tokens, env }) => {
+        for (const token of tokens.flatMap(({ children }) => children ?? [])) {
+          const href = token.attrGet('href');
+          if (token.type !== 'link_open' || href === null) continue;
+          // The search index gives a page's own path as `path`, and a build as `realPath`.
+          const { path, realPath = path } = env as { path: string; realPath?: string };
+          const file = normalizePath(relative(DOCS, realPath));
+          const to = /^(?![a-z]+:|\/)[^#]+/i.exec(href)?.[0];
+          if (to !== undefined && !existsSync(join(dirname(realPath), decodeURIComponent(to)))) {
+            throw new Error(`docs/${file} links to ${href}, which is not there`);
+          }
+          token.attrSet('href', resolveLink(href, file));
+        }
+      });
+    },
+  },
+  head: [
+    ['link', { rel: 'icon', href: '/icon.svg', type: 'image/svg+xml' }],
+    ['meta', { name: 'theme-color', content: '#4db2ff' }],
+    ['meta', { property: 'og:type', content: 'website' }],
+    ['meta', { property: 'og:image', content: `${HOST}/card.png` }],
+    ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
+  ],
+  transformHead: ({ page, title, description, assets }): HeadConfig[] => [
+    ['link', { rel: 'canonical', href: HOST + address(page) }],
+    ['meta', { property: 'og:url', content: HOST + address(page) }],
+    ['meta', { property: 'og:title', content: title }],
+    ['meta', { property: 'og:description', content: description }],
+    ...assets
+      .filter((file) => /(roboto-serif-latin-opsz|libre-franklin-latin-wght)-normal/.test(file))
+      .map((href): HeadConfig => {
+        return ['link', { rel: 'preload', href, as: 'font', type: 'font/woff2', crossorigin: '' }];
+      }),
+  ],
+  buildEnd: publish,
+  vite: {
+    publicDir: join(import.meta.dirname, '../public'),
+    // In this repository the SDK builds from source.
+    resolve: { conditions: ['@qordia/source'] },
+    plugins: [vueForDocs],
+  },
+});

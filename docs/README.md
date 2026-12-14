@@ -1,0 +1,34 @@
+# What Qordia is
+
+Qordia is a free, open-source program for Windows. It runs your company's web apps side by side,
+each in its own window, and links them, so that when you pick a customer in one, the others turn to
+it.
+
+A set of apps that belong together is a **desk**. One file, the [manifest](manifest.md), describes
+it: which apps it has, where they are, and which open together. The program that reads the file is
+the **runtime**, and the same runtime runs every desk, so nobody compiles anything to make one.
+
+Apps talk through [FDC3 3.0](fdc3.md), an open standard looked after by FINOS. A window can be on a
+**channel**, which the dock shows as a coloured dot. What an app broadcasts on its channel, every
+other app on that channel hears.
+
+Everything around the apps is a [module](modules.md): the dock, the launcher, notifications,
+settings, and the box that asks which app should open something. You can change them, or write your
+own.
+
+## Where to go next
+
+| You want to | Start with |
+|---|---|
+| See it run | [Build and run a desk](start.md) |
+| Put your web apps on a desk | [The desk manifest](manifest.md) |
+| Have an app tell the others what is picked | [FDC3 3.0 in Qordia](fdc3.md) |
+| Add to the desk itself | [Writing a module](modules.md) and [themes](theming.md) |
+| Decide whether it may run at work | [The page for IT](it.md) |
+| Change Qordia | [How to contribute](CONTRIBUTING.md) |
+
+## What is not here yet
+
+Qordia has not had its first release. There is no installer and nothing on npm, so for now you build
+it from source, with Rust. Once there is a release, making a desk will need only Node.js. It is
+tested on Windows 11. The macOS version builds, and has not been tested.

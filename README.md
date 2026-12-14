@@ -1,10 +1,11 @@
 # Qordia
 
 An open-source desktop interop platform built on Tauri 2. It runs many web apps in native windows
-and shares context and intents between them through FDC3 3.0.
+and shares context and intents between them through FDC3 3.0. The docs start at
+[docs/README.md](docs/README.md).
 
-> Status: milestone M0, the repository scaffold. The shell opens one window; apps, FDC3 and modules
-> arrive in the next milestones (see [docs/BUILD_PLAN.md](docs/BUILD_PLAN.md)).
+> Status: no release yet, so you build it from source: see [Build and run a desk](docs/start.md).
+> [docs/BUILD_PLAN.md](docs/BUILD_PLAN.md) says what is done and what is next.
 
 ## Prerequisites
 
@@ -26,6 +27,7 @@ and shares context and intents between them through FDC3 3.0.
 |---|---|
 | `pnpm i && pnpm build` | Install and build all packages |
 | `pnpm dev` | Run the shell |
+| `pnpm site` | Build the website into `apps/site/dist` |
 | `pnpm conformance` / `pnpm test:sign-in` / `pnpm test:audit` | FDC3 conformance / sign-in / the audit file, in the real runtime (Windows) |
 | `cargo xtask check` | Every quality gate (fmt, hygiene, deps, codegen, clippy, machete, deny, jscpd, test with coverage) |
 | `cargo xtask check deps clippy` | Only the named gates |
@@ -37,6 +39,7 @@ and shares context and intents between them through FDC3 3.0.
 ```
 crates/      Rust: core, generated types, domain crates, runtime, adapters, xtask
 apps/shell   The Tauri 2 shell (composition root only)
+apps/site    The website, qordia.app
 services/    The reference state server
 packages/    TypeScript: protocol, sdk-fdc3, platform, module, react, testing, cli
 modules/     First-party web modules (dock, launcher, ...)
@@ -46,7 +49,8 @@ docs/        Build plan, engineering standards, ADRs
 ```
 
 Read [CLAUDE.md](CLAUDE.md), [docs/ENGINEERING_STANDARDS.md](docs/ENGINEERING_STANDARDS.md) and
-[docs/adr/0001-architecture.md](docs/adr/0001-architecture.md) before contributing.
+[docs/adr/0001-architecture.md](docs/adr/0001-architecture.md) before contributing, and
+[docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) to find something to work on.
 
 ## Licence
 
