@@ -222,8 +222,8 @@ contrast, when the system asks for it, wins over any of them.
 - `overrides`: tokens over the theme's, in every mode, in the W3C design tokens format 2025.10.
 
 Every window's title bar follows the mode the desk shows, and so does the colour scheme every page
-prefers (`prefers-color-scheme`), an app's with `theme.inject` `off` too: the desk's webviews share
-one profile, which keeps one scheme for them all. With `mode` `system`, that is the system's.
+prefers (`prefers-color-scheme`), except on Windows an app's with `theme.inject` `off`, which is the
+system's.
 
 A theme that holds code, does not resolve in every mode, or needs another version of the runtime
 is left out: the desk shows the default theme, the user gets a notification, and the log and the

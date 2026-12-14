@@ -98,9 +98,8 @@ and says why ([manifest](manifest.md#theme)).
 
 An app's own pages get every token as a variable, in the cascade layer `qordia.theme`, so the app's
 own rules for them win, and nothing else: no reset and no colour scheme, so a page that uses none of
-them looks as before. An app with [`theme.inject`](manifest.md#apps) `off` gets none, though its
-pages take the colour scheme of the mode the desk shows ([manifest](manifest.md#theme)). For
-script, `theme` in `@qordia/platform` gives the tokens and the look, and `useTheme()` in React
+them looks as before. An app with [`theme.inject`](manifest.md#apps) `off` gets none. For script,
+`theme` in `@qordia/platform` gives the tokens and the look, and `useTheme()` in React
 ([platform](platform.md#the-desks-look)). For pages outside the desk, `@qordia/theme` gives the
 default theme as CSS, Tailwind v4 utilities over it, and each token's property name. Modules get
 the same, with the look and controls of `@qordia/ui-kit` ([modules](modules.md#its-look)).

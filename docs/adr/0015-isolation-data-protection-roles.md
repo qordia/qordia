@@ -5,7 +5,8 @@
 - Milestone: E6
 - Changes: ADR 0003 (each app has a browser profile of its own), ADR 0007 and ADR 0008 (team
   documents by role, and users who publish them), ADR 0011 (`DataProtection*` and
-  `WebViewSingleSignOn`), ADR 0013 (the heartbeat names its installation)
+  `WebViewSingleSignOn`), ADR 0013 (the heartbeat names its installation), ADR 0014 (on Windows, an
+  app with `theme.inject` `off` keeps the system's colour scheme)
 
 ## Context
 
