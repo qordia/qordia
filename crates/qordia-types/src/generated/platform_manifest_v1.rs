@@ -524,6 +524,18 @@ pub struct InteropIntents {
     pub raises:
         ::std::collections::BTreeMap<::std::string::String, ::std::vec::Vec<::std::string::String>>,
 }
+///The state service of one kind of document.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct KindService {
+    ///Whether changes made elsewhere arrive at once, if the service can tell. `true` by default.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub live: ::std::option::Option<bool>,
+    ///The scopes of an access token for the service, as in `state.remote.scopes`.
+    pub scopes: ::std::vec::Vec<::std::string::String>,
+    ///The service's URL.
+    pub url: ::std::string::String,
+}
 ///Where the desk keeps its own copy of the user's layouts and state. `cache`, the default, keeps it in a file on the user's computer. `memory` writes none of it to disk and forgets it when the desk quits, so it comes back only from the state service.
 #[derive(
     ::serde::Deserialize,
@@ -872,10 +884,25 @@ pub struct PlatformManifest {
     #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
     pub workspaces: ::std::vec::Vec<Workspace>,
 }
+///Kinds of document that a state service of their own keeps, in place of this one.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Default, Eq, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct RemoteKinds {
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub settings: ::std::option::Option<KindService>,
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub state: ::std::option::Option<KindService>,
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub theme: ::std::option::Option<KindService>,
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub workspace: ::std::option::Option<KindService>,
+}
 ///The state service, which keeps layouts and state for the user's other computers.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct RemoteState {
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub kinds: ::std::option::Option<RemoteKinds>,
     ///Whether changes made elsewhere arrive at once, if the service can tell. `true` by default.
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub live: ::std::option::Option<bool>,

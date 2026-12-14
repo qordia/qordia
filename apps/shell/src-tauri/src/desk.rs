@@ -20,7 +20,7 @@ use qordia_core::Limit;
 use qordia_manifest::{LocalMode, Manifest};
 use qordia_modules::Registry;
 use qordia_policy::Policies;
-use qordia_runtime::{Ports, RoleDefaults, Runtime, StateSync, store_key};
+use qordia_runtime::{Ports, RoleDefaults, Runtime, StateService, StateSync, store_key};
 use qordia_strings::Strings;
 use qordia_theme::ThemeStack;
 use tauri::image::Image;
@@ -116,10 +116,11 @@ fn ports(app: &mut App, desk: &Desk) -> Result<Wired, Box<dyn Error>> {
         }
         LocalMode::Memory => SqliteStore::in_memory()?,
     };
-    let remote = desk.manifest.state().remote.as_ref();
-    let service = remote
-        .map(|remote| HttpStateService::new(&desk.network, remote.url.clone(), tasks.clone()));
-    let service = service.transpose()?;
+    let mut services: Vec<(_, Arc<dyn StateService>)> = Vec::new();
+    for remote in &desk.manifest.state().remote {
+        let service = HttpStateService::new(&desk.network, remote.url.clone(), tasks.clone())?;
+        services.push((remote.clone(), Arc::new(service)));
+    }
     let (due, dues) = sync_channel(1);
     let telemetry = desk.policies.telemetry();
     let spans = telemetry.and_then(|it| audit::spans(&it, &desk.network, &desk.secrets));
@@ -137,10 +138,7 @@ fn ports(app: &mut App, desk: &Desk) -> Result<Wired, Box<dyn Error>> {
         presence: Arc::new(OsPresence),
         entropy: random,
         state: Arc::new(state),
-        sync: service.map(|service| StateSync {
-            service: Arc::new(service),
-            due,
-        }),
+        sync: (!services.is_empty()).then(|| StateSync { services, due }),
         audit: Arc::clone(&desk.audit),
         telemetry: spans,
         appearance: Arc::new(SystemLookReader),

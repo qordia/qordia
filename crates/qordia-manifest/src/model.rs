@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use qordia_core::{AppId, AppKey, Id, IdKind, Scope};
 use qordia_types::manifest_v1::{self, Icon, IntentHandler, LocalMode, Permission, Screenshot};
 use qordia_windows::{Protection, Size};
-use qordia_workspace::{Key, PlatformId};
+use qordia_workspace::{Key, PlatformId, SyncedKind};
 use url::Url;
 
 use crate::hotkey::Hotkey;
@@ -261,15 +261,17 @@ pub struct State {
     pub autosave: Duration,
     /// Where the desk keeps its own copy of them.
     pub local: LocalMode,
-    /// The service that keeps them too, if there is one.
-    pub remote: Option<RemoteState>,
+    /// The services that keep them too, if any: each kind of document is one's.
+    pub remote: Vec<RemoteState>,
     /// The team's saved workspace that users start with.
     pub workspace: Option<Key>,
 }
 
-/// The state service.
+/// A state service.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RemoteState {
+    /// The kinds of document it keeps, at least one.
+    pub kinds: BTreeSet<SyncedKind>,
     /// Its URL: https, or http on a loopback host.
     pub url: Url,
     /// The scopes of an access token for it, which no app may have.

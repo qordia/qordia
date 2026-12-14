@@ -877,6 +877,53 @@
         "live": {
           "description": "Whether changes made elsewhere arrive at once, if the service can tell. `true` by default.",
           "type": "boolean"
+        },
+        "kinds": {
+          "$ref": "#/definitions/RemoteKinds"
+        }
+      }
+    },
+    "RemoteKinds": {
+      "title": "RemoteKinds",
+      "description": "Kinds of document that a state service of their own keeps, in place of this one.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "workspace": {
+          "$ref": "#/definitions/KindService"
+        },
+        "state": {
+          "$ref": "#/definitions/KindService"
+        },
+        "settings": {
+          "$ref": "#/definitions/KindService"
+        },
+        "theme": {
+          "$ref": "#/definitions/KindService"
+        }
+      }
+    },
+    "KindService": {
+      "title": "KindService",
+      "description": "The state service of one kind of document.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["url", "scopes"],
+      "properties": {
+        "url": {
+          "description": "The service's URL.",
+          "type": "string"
+        },
+        "scopes": {
+          "description": "The scopes of an access token for the service, as in `state.remote.scopes`.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "live": {
+          "description": "Whether changes made elsewhere arrive at once, if the service can tell. `true` by default.",
+          "type": "boolean"
         }
       }
     },

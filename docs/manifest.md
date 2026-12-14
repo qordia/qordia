@@ -490,7 +490,25 @@ computers:
 | `remote.url` | The state service: https, or http on localhost. |
 | `remote.scopes` | The scopes of an access token for the service. They must be in `auth.scopes`, and no app may have them. |
 | `remote.live` | Whether changes made elsewhere arrive at once. `true` by default. |
+| `remote.kinds` | Kinds of document that go to a service of their own, each with a `url`, `scopes` and `live`: `workspace` (saved layouts), `state` (apps' state), `settings` (the user's settings, keys and default layout) and `theme`. The rest go to `remote.url`. |
 | `defaults.workspace` | The team's saved workspace, for users who have no last session and no default of their own. |
+
+This desk keeps layouts in the company's own service, and everything else in the state service:
+
+```json
+"remote": {
+  "url": "https://state.acme.example",
+  "scopes": ["api://qordia-state/documents"],
+  "kinds": {
+    "workspace": { "url": "https://layouts.acme.example", "scopes": ["api://layouts/documents"] }
+  }
+}
+```
+
+Each service follows the same protocol ([the state service](state-service.md)), and the one for
+`workspace` also takes what admins [publish to the team](storage-server.md#team-layouts-by-role). If
+one cannot be reached, the others go on. Give each service scopes of its own, whose tokens have an
+audience of its own: where two services take the same token, whoever runs one can use it at the other.
 
 With `local.mode` `memory`, a desk loses what it has not sent to the state service when it quits:
 the changes to its windows since the last autosave, edits made while the service could not be

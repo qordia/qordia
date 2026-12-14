@@ -317,20 +317,29 @@ fn policy_narrows_what_users_take_out_of_windows() {
 #[test]
 fn policy_narrows_where_a_desk_keeps_its_state() {
     let mut desk: Value = serde_json::from_slice(&desk_bytes()).unwrap();
+    let layouts = json!({"url": "https://layouts.acme.example", "scopes": ["documents"]});
     desk["state"] = json!({"local": {"mode": "cache"},
-        "remote": {"url": "https://state.acme.example", "scopes": ["documents"]}});
+        "remote": {"url": "https://state.acme.example", "scopes": ["documents"],
+            "kinds": {"workspace": layouts}}});
     desk["auth"] = sign_in_settings();
     let served = || Served::default().page(DESK, desk.to_string().as_bytes());
-    let policies = machine_policy(json!({"StateLocalMode": "memory",
-        "AllowedStateServices": ["https://state.acme.example/"]}));
+    let allowed = |urls: &[&str]| json!({"StateLocalMode": "memory", "AllowedStateServices": urls});
+    let (shared, own) = (
+        "https://state.acme.example/",
+        "https://layouts.acme.example/",
+    );
+    let policies = machine_policy(allowed(&[shared, own]));
     let manifest = open(&link(DESK), &policies, &served()).unwrap();
     assert_eq!(manifest.state().local, LocalMode::Memory);
 
-    let elsewhere =
-        machine_policy(json!({"AllowedStateServices": ["https://state.other.example/"]}));
-    assert_eq!(
-        open(&link(DESK), &elsewhere, &served()).unwrap_err(),
-        "machine policy, AllowedStateServices: it does not allow the state service at \
-         https://state.acme.example/\n  fix: ask IT to allow it"
-    );
+    for (url, other) in [(shared, own), (own, shared)] {
+        let elsewhere = machine_policy(allowed(&[other]));
+        assert_eq!(
+            open(&link(DESK), &elsewhere, &served()).unwrap_err(),
+            format!(
+                "machine policy, AllowedStateServices: it does not allow the state service at \
+                 {url}\n  fix: ask IT to allow it"
+            )
+        );
+    }
 }

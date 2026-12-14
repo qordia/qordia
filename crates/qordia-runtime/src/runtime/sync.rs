@@ -1,7 +1,9 @@
 //! Keeping the user's documents the same on this computer and in the desk's state service.
 
 use core::time::Duration;
-use std::sync::mpsc::{Receiver, sync_channel};
+use std::collections::BTreeSet;
+use std::sync::Arc;
+use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender, sync_channel};
 use std::thread;
 
 use qordia_auth::{AccessToken, state_scopes};
@@ -9,12 +11,12 @@ use qordia_core::backoff;
 use qordia_manifest::RemoteState;
 use qordia_types::state_v1::Capabilities;
 use qordia_workspace::{
-    Place, SettingKey, SettingOf, StateKey, StateStore, StoreError, UserKey, sync,
+    Kind, Place, SettingKey, SettingOf, StateKey, StateStore, StoreError, SyncedKind, UserKey, sync,
 };
 
 use super::Runtime;
 use super::answers::Answer;
-use crate::state::StateSync;
+use crate::state::StateService;
 
 /// How often the desk looks for changes that nobody told it of.
 const EVERY: Duration = Duration::from_mins(1);
@@ -26,85 +28,149 @@ const RETRIES: usize = 4;
 /// How long an access token may take.
 const TOKEN_TIMEOUT: Duration = Duration::from_secs(30);
 
-/// The state service, opened for a user.
+/// A state service, opened for a user.
 pub(super) struct Opened {
     pub(super) store: Box<dyn StateStore>,
     pub(super) about: Capabilities,
     pub(super) user: UserKey,
 }
 
+fn wake(due: &SyncSender<()>) {
+    let _waits_already = due.try_send(());
+}
+
 impl Runtime {
-    /// Syncs with the desk's state service for as long as the desk runs, if it has one, and whenever
-    /// `due` hears. This blocks, so it has a thread of its own.
+    /// Syncs with the desk's state services for as long as the desk runs, if it has any, and whenever
+    /// `due` hears. Each has a thread of its own, so that one which does not answer holds up no other.
+    /// This blocks.
     pub fn keep_synced(&self, due: &Receiver<()>) {
-        if self.ports.sync.is_none() {
+        let Some(sync) = &self.ports.sync else {
             return;
-        }
+        };
+        thread::scope(|scope| {
+            let start = |service| {
+                let (tell, due) = sync_channel(1);
+                let thread = thread::Builder::new().name("qordia-sync".to_owned());
+                let keep = move || self.keep_synced_with(service, &sync.due, &due);
+                let started = thread.spawn_scoped(scope, keep);
+                let failed = |error: &_| tracing::error!(%error, "cannot start to sync");
+                started.inspect_err(failed).ok().map(|_| tell)
+            };
+            let wakes: Vec<_> = sync.services.iter().filter_map(start).collect();
+            for () in due {
+                wakes.iter().for_each(wake);
+            }
+        });
+    }
+
+    /// Syncs with one service whenever `due` hears, until nobody can tell it.
+    fn keep_synced_with(
+        &self,
+        service: &(RemoteState, Arc<dyn StateService>),
+        changed: &SyncSender<()>,
+        due: &Receiver<()>,
+    ) {
         let mut retries = None;
         loop {
-            let done = self.sync();
+            let done = self.sync_with(service, changed);
             if let Err(error) = &done
                 && retries.is_none()
             {
-                tracing::warn!(%error, "cannot sync with the state service");
+                tracing::warn!(%error, url = %service.0.url, "cannot sync with a state service");
             }
             retries = done
                 .err()
                 .map(|_| retries.unwrap_or_else(|| backoff(RETRY, RETRIES)));
             let wait = retries.as_mut().and_then(Iterator::next);
             thread::sleep(PAUSE);
-            let _timeout = due.recv_timeout(wait.unwrap_or(EVERY));
+            let heard = due.recv_timeout(wait.unwrap_or(EVERY));
+            if heard == Err(RecvTimeoutError::Disconnected) {
+                return;
+            }
         }
     }
 
-    /// Syncs the user's documents once.
+    /// Syncs the user's documents once, with one service after another.
     ///
     /// # Errors
     ///
-    /// [`StoreError`] when the state service cannot be reached, or refuses the user or a place.
+    /// [`StoreError`] when a state service cannot be reached, or refuses the user or a place. The
+    /// others have synced all the same.
     pub fn sync(&self) -> Result<(), StoreError> {
-        let (Some(sync), Some(remote)) = (&self.ports.sync, &self.manifest.state().remote) else {
-            return Ok(());
-        };
+        let mut done = Ok(());
+        if let Some(sync) = &self.ports.sync {
+            for service in &sync.services {
+                done = done.and(self.sync_with(service, &sync.due));
+            }
+        }
+        done
+    }
+
+    /// Syncs what one service keeps of the user's documents once. `changed` hears of what changes
+    /// there.
+    fn sync_with(
+        &self,
+        (remote, service): &(RemoteState, Arc<dyn StateService>),
+        changed: &SyncSender<()>,
+    ) -> Result<(), StoreError> {
+        let has_layouts = remote.kinds.contains(&SyncedKind::Workspace);
         let user = match self.user() {
             Ok(user) => user,
             Err(error) => {
-                self.refuse_changes(&error);
-                sync.service.stop();
+                if has_layouts {
+                    self.refuse_changes(&error);
+                }
+                service.stop();
                 return Ok(());
             }
         };
-        let opened = self.open_service(sync, remote);
-        let opened = opened.inspect_err(|error| self.refuse_changes(error));
-        // The team's changes first, so the desk has them too.
-        let done = opened.and_then(|opened| {
-            self.make_changes(&opened)?;
-            self.sync_all(&opened)
+        let opened = self.open_service(remote, &**service, changed);
+        let opened = opened.inspect_err(|error| {
+            if has_layouts {
+                self.refuse_changes(error);
+            }
         });
-        self.synced(&user);
+        let done = opened.and_then(|opened| {
+            // The team's changes first, so the desk has them too.
+            if has_layouts {
+                self.make_changes(&opened)?;
+            }
+            self.sync_all(&opened, &remote.kinds)
+        });
+        if has_layouts {
+            self.synced(&user);
+        }
         done
     }
 
     /// Has the desk sync soon.
     pub(super) fn wake_sync(&self) {
         if let Some(sync) = &self.ports.sync {
-            let _waits_already = sync.due.try_send(());
+            wake(&sync.due);
         }
     }
 
-    fn open_service(&self, sync: &StateSync, remote: &RemoteState) -> Result<Opened, StoreError> {
+    fn open_service(
+        &self,
+        remote: &RemoteState,
+        service: &dyn StateService,
+        due: &SyncSender<()>,
+    ) -> Result<Opened, StoreError> {
         let (token, user) = self.service_token(remote)?;
-        let (store, about) = sync.service.open(token.clone())?;
+        let (store, about) = service.open(token.clone())?;
         if remote.live && about.live {
             let desk = &self.manifest.platform().id;
-            sync.service.watch(desk, &token, sync.due.clone());
+            service.watch(desk, &token, due.clone());
         }
         Ok(Opened { store, about, user })
     }
 
-    fn sync_all(&self, opened: &Opened) -> Result<(), StoreError> {
+    fn sync_all(&self, opened: &Opened, kinds: &BTreeSet<SyncedKind>) -> Result<(), StoreError> {
         let mut done = Ok(());
-        for place in Place::all_synced(&self.manifest.platform().id, &opened.user) {
+        let places = Place::all_synced(&self.manifest.platform().id, &opened.user);
+        let here =
+            |place: &Place| matches!(place.kind, Kind::Synced(kind) if kinds.contains(&kind));
+        for place in places.filter(here) {
             match self.sync_place(&place, &*opened.store, &opened.about.id) {
                 Err(error) if error.is_down() => return Err(error),
                 Err(error) => done = Err(error),
@@ -114,7 +180,7 @@ impl Runtime {
         done
     }
 
-    /// An access token for the state service, and whose it is.
+    /// An access token for the state service `remote`, and whose it is.
     fn service_token(&self, remote: &RemoteState) -> Result<(AccessToken, UserKey), StoreError> {
         let (answer, answered) = sync_channel(1);
         let reply = move |given| {

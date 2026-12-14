@@ -5,7 +5,8 @@ use std::collections::BTreeSet;
 
 use qordia_core::Scope;
 use qordia_types::manifest_v1::{self as record, LocalMode};
-use qordia_workspace::Key;
+use qordia_types::state_v1::DocumentKind;
+use qordia_workspace::{Key, SyncedKind};
 
 use crate::auth::{service, within_desk};
 use crate::error::{Issue, Issues};
@@ -22,7 +23,6 @@ pub(crate) fn check(
 ) -> State {
     let state = manifest.state.clone().unwrap_or_default();
     let local = state.local.unwrap_or_default();
-    let remote = state.remote.as_ref();
     let workspace = state.defaults.and_then(|defaults| defaults.workspace);
     State {
         autosave: local
@@ -30,7 +30,10 @@ pub(crate) fn check(
             .and_then(|seconds| issues.keep(autosave(seconds)))
             .unwrap_or(AUTOSAVE),
         local: local.mode.unwrap_or(LocalMode::Cache),
-        remote: remote.and_then(|remote| check_remote(remote, &manifest.apps, desk, issues)),
+        remote: state
+            .remote
+            .map(|remote| services(remote, &manifest.apps, desk, issues))
+            .unwrap_or_default(),
         workspace: workspace.and_then(|name| issues.keep(team_workspace(&name))),
     }
 }
@@ -52,16 +55,52 @@ fn team_workspace(name: &str) -> Result<Key, Issue> {
     })
 }
 
-fn check_remote(
-    record: &record::RemoteState,
+/// The state services of `record`: one for each kind that names its own, and one for the rest.
+fn services(
+    record: record::RemoteState,
+    apps: &[record::App],
+    desk: &BTreeSet<Scope>,
+    issues: &mut Issues,
+) -> Vec<RemoteState> {
+    let kinds = record.kinds.unwrap_or_default();
+    let own = [
+        (SyncedKind::Workspace, kinds.workspace),
+        (SyncedKind::State, kinds.state),
+        (SyncedKind::Settings, kinds.settings),
+        (SyncedKind::Theme, kinds.theme),
+    ];
+    let mut rest = BTreeSet::from(SyncedKind::ALL);
+    let mut services = Vec::new();
+    for (kind, service) in own {
+        let Some(service) = service else { continue };
+        rest.remove(&kind);
+        let at = format!("state.remote.kinds.{}", DocumentKind::from(kind));
+        let kinds = BTreeSet::from([kind]);
+        services.extend(check_service(&service, &at, kinds, apps, desk, issues));
+    }
+    let shared = record::KindService {
+        url: record.url,
+        scopes: record.scopes,
+        live: record.live,
+    };
+    let shared = check_service(&shared, "state.remote", rest, apps, desk, issues);
+    services.extend(shared.filter(|service| !service.kinds.is_empty()));
+    services
+}
+
+/// The service in `record`, at the path `at` of the manifest, which keeps `kinds`.
+fn check_service(
+    record: &record::KindService,
+    at: &str,
+    kinds: BTreeSet<SyncedKind>,
     apps: &[record::App],
     desk: &BTreeSet<Scope>,
     issues: &mut Issues,
 ) -> Option<RemoteState> {
     let fix = "use the service's https URL, such as `https://state.acme.example`";
-    let url = issues.keep(service(&record.url, "state.remote.url", fix));
-    let path = "state.remote.scopes";
-    let scopes = within_desk(&record.scopes, path, desk, issues);
+    let url = issues.keep(service(&record.url, &format!("{at}.url"), fix));
+    let path = format!("{at}.scopes");
+    let scopes = within_desk(&record.scopes, &path, desk, issues);
     if record.scopes.is_empty() {
         let fix = "list a scope that gives an access token for the service";
         issues.push(Issue::new(path, "it is empty", fix));
@@ -76,6 +115,7 @@ fn check_remote(
         }
     }
     Some(RemoteState {
+        kinds,
         url: url?,
         scopes,
         live: record.live.unwrap_or(true),
@@ -118,7 +158,7 @@ mod tests {
         let state = desk(&json!({})).unwrap().state().clone();
         assert_eq!(state.autosave, Duration::from_secs(30));
         assert_eq!(state.local, LocalMode::Cache);
-        assert_eq!((state.remote, state.workspace), (None, None));
+        assert_eq!((state.remote, state.workspace), (Vec::new(), None));
     }
 
     #[test]
@@ -134,11 +174,72 @@ mod tests {
         let desk = desk(&json!({ "remote": remote, "local": { "autosaveSeconds": 5 } })).unwrap();
         let state = desk.state();
         assert_eq!(state.autosave, SHORTEST_AUTOSAVE);
-        let remote = state.remote.as_ref().unwrap();
+        let [remote] = &*state.remote else {
+            panic!("{state:?}")
+        };
+        assert_eq!(remote.kinds, BTreeSet::from(SyncedKind::ALL));
         assert_eq!(remote.url.as_str(), "https://state.acme.example/v");
         assert!(remote.live);
         let scopes: Vec<&str> = remote.scopes.iter().map(Scope::as_str).collect();
         assert_eq!(scopes, ["state"]);
+    }
+
+    #[test]
+    fn a_kind_of_document_may_have_a_service_of_its_own() {
+        let at =
+            |name: &str| json!({ "url": format!("https://{name}.example"), "scopes": ["state"] });
+        let kept = |kinds: Value| {
+            let mut remote = at("shared");
+            remote["kinds"] = kinds;
+            let desk = desk(&json!({ "remote": remote })).unwrap();
+            let services = desk.state().remote.iter();
+            let kept = services.map(|service| {
+                (
+                    service.url.host_str().unwrap().to_owned(),
+                    service.kinds.clone(),
+                )
+            });
+            kept.collect::<Vec<_>>()
+        };
+        let one = |name: &str, kinds: &[SyncedKind]| {
+            (
+                format!("{name}.example"),
+                kinds.iter().copied().collect::<BTreeSet<_>>(),
+            )
+        };
+        let [workspace, settings, state, theme] = SyncedKind::ALL;
+        assert_eq!(
+            kept(json!({ "workspace": at("layouts") })),
+            [
+                one("layouts", &[workspace]),
+                one("shared", &[settings, state, theme])
+            ]
+        );
+        let all = ["workspace", "state", "settings", "theme"].map(|kind| (kind, at(kind)));
+        let names: Vec<_> = kept(all.into_iter().collect())
+            .into_iter()
+            .map(|(name, _)| name)
+            .collect();
+        assert_eq!(
+            names,
+            [
+                "workspace.example",
+                "state.example",
+                "settings.example",
+                "theme.example"
+            ],
+            "there is nothing left for the shared one"
+        );
+        let bad = json!({ "url": "http://layouts.example", "scopes": ["other", "trades"] });
+        let mut remote = at("shared");
+        remote["kinds"] = json!({ "workspace": bad });
+        let problems = desk(&json!({ "remote": remote })).unwrap_err();
+        let expected = [
+            "state.remote.kinds.workspace.url",
+            "state.remote.kinds.workspace.scopes",
+            "apps[0].auth.scopes",
+        ];
+        assert_eq!(problems, expected);
     }
 
     #[test]

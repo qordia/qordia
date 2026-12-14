@@ -621,6 +621,39 @@ export interface RemoteState {
    * Whether changes made elsewhere arrive at once, if the service can tell. `true` by default.
    */
   live?: boolean;
+  kinds?: RemoteKinds;
+}
+/**
+ * Kinds of document that a state service of their own keeps, in place of this one.
+ *
+ * This interface was referenced by `PlatformManifest`'s JSON-Schema
+ * via the `definition` "RemoteKinds".
+ */
+export interface RemoteKinds {
+  workspace?: KindService;
+  state?: KindService;
+  settings?: KindService;
+  theme?: KindService;
+}
+/**
+ * The state service of one kind of document.
+ *
+ * This interface was referenced by `PlatformManifest`'s JSON-Schema
+ * via the `definition` "KindService".
+ */
+export interface KindService {
+  /**
+   * The service's URL.
+   */
+  url: string;
+  /**
+   * The scopes of an access token for the service, as in `state.remote.scopes`.
+   */
+  scopes: string[];
+  /**
+   * Whether changes made elsewhere arrive at once, if the service can tell. `true` by default.
+   */
+  live?: boolean;
 }
 /**
  * What users start with.

@@ -10,7 +10,8 @@ use qordia_auth::{IdpError, Report};
 use qordia_core::{InstanceId, lock};
 use qordia_manifest::Manifest;
 use qordia_permissions::Command;
-use qordia_runtime::RuntimeError;
+use qordia_runtime::{RuntimeError, StateService};
+use qordia_types::state_v1::DocumentKind;
 use qordia_workspace::fakes::{document, documents};
 use qordia_workspace::{
     Expected, Key, Kind, Owner, Place, PlatformId, StateStore, StoreError, SyncedKind, UserKey,
@@ -20,7 +21,9 @@ use serde_json::{Value, json};
 use crate::choosing::registry_of;
 use crate::layouts::{apps, open, saved};
 use crate::service::Service;
-use crate::support::{Desk, ISSUER, app, desk_with, manifest_with_sign_in, respond, sign_in};
+use crate::support::{
+    Desk, ISSUER, app, desk_with, manifest_signing_in, manifest_with_sign_in, respond, sign_in,
+};
 
 const THEME: &str = "shared/theme";
 
@@ -42,6 +45,10 @@ fn state(service: &Service) -> Vec<(String, Value)> {
         .collect()
 }
 
+fn port(service: &Service) -> Arc<dyn StateService> {
+    Arc::new(service.clone())
+}
+
 /// The desk on a computer that is new to alice, who has just signed in.
 fn computer(service: &Service) -> Desk {
     computer_with(service, &[])
@@ -60,9 +67,8 @@ pub(crate) fn computer_of(
     modules: &[Value],
     user: &'static str,
 ) -> Desk {
-    let service = Arc::new(service.clone());
     let modules = registry_of(&manifest, modules);
-    let desk = desk_with(manifest, modules, Arc::default(), Some(service));
+    let desk = desk_with(manifest, modules, Arc::default(), [port(service)]);
     desk.user.set(user);
     desk.runtime.start();
     sign_in(&desk);
@@ -264,4 +270,71 @@ fn a_sync_under_way_stays_with_its_user() {
     runtime.sign_out();
     sync(&desk).unwrap();
     assert!(lock(&service.0.watching).is_none());
+}
+
+/// The desk on a computer that is new to alice, whose documents of `kind` go to the first service
+/// and the others to the second.
+fn computer_with_own(kind: SyncedKind) -> (Desk, [Service; 2]) {
+    let manifest = manifest_signing_in(|manifest| {
+        manifest["state"]["remote"]["kinds"] = json!({ DocumentKind::from(kind).to_string(): {
+            "url": "https://own.acme.example", "scopes": ["documents"],
+        } });
+    });
+    let both = [Service::default(), Service::default()];
+    let services = both.each_ref().map(port);
+    let modules = registry_of(&manifest, &[]);
+    let desk = desk_with(manifest, modules, Arc::default(), services);
+    desk.runtime.start();
+    sign_in(&desk);
+    (desk, both)
+}
+
+#[test]
+fn a_service_that_does_not_answer_holds_up_no_other() {
+    let (desk, [themes, _]) = computer_with_own(SyncedKind::Theme);
+    let (go_on, gate) = sync_channel(1);
+    *lock(&themes.0.gate) = Some(gate);
+    let (runtime, (wake, due)) = (&desk.runtime, sync_channel(1));
+    thread::scope(|scope| {
+        scope.spawn(move || runtime.keep_synced(&due));
+        while lock(&themes.0.gate).is_some() {
+            respond(&desk);
+        }
+        let mut opened = Vec::new();
+        while apps(&opened).len() < 2 {
+            respond(&desk);
+            opened.extend(desk.serve());
+        }
+        assert_eq!(apps(&opened), ["blotter", "chart"]);
+        go_on.send(()).unwrap();
+        drop(wake);
+    });
+}
+
+#[test]
+fn a_kind_of_document_goes_to_a_service_of_its_own_and_one_that_is_down_holds_up_no_other() {
+    let (desk, [layouts, shared]) = computer_with_own(SyncedKind::Workspace);
+    sync(&desk).unwrap();
+    desk.serve();
+    let (chart, dock) = (open(&desk, "chart"), open(&desk, "dock"));
+    set(&desk, &chart, "dark", false);
+    saved(&desk, &dock, "Morning");
+
+    layouts.set_down(true);
+    let error = sync(&desk).unwrap_err();
+    assert!(error.is_down(), "{error}");
+    assert_eq!(state(&shared), [(THEME.to_owned(), json!("dark"))]);
+
+    layouts.set_down(false);
+    sync(&desk).unwrap();
+    let alice = || Owner::User(UserKey::of(ISSUER, "alice"));
+    let workspaces = |service: &Service| {
+        let place = Place {
+            kind: Kind::Synced(SyncedKind::Workspace),
+            ..synced(alice())
+        };
+        documents(&service.0.documents, &place).unwrap().len()
+    };
+    assert_eq!((workspaces(&layouts), workspaces(&shared)), (1, 0));
+    assert_eq!(state(&layouts), []);
 }

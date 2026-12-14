@@ -40,7 +40,8 @@ pub enum RuntimeError {
     /// The manifest has no `auth` section.
     #[error("users do not sign in to this desk")]
     NoSignIn,
-    /// The manifest has no `state.remote` section, or its service does not know the desk's roles.
+    /// The manifest has no `state.remote` section, or the service for workspaces does not know the
+    /// desk's roles.
     #[error("this desk has no state service that lets the team's admins publish")]
     NoPublishing,
     /// The desk grants no role with this name.

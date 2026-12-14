@@ -6,18 +6,19 @@ use std::sync::mpsc::SyncSender;
 
 use qordia_auth::{AccessToken, Entropy, ExposeSecret, SecretStore, SecretString, store_entry};
 use qordia_core::hex;
+use qordia_manifest::RemoteState;
 use qordia_types::state_v1::Capabilities;
 use qordia_workspace::{PlatformId, StateStore, StoreError};
 
-/// How the desk syncs with its state service.
+/// How the desk syncs with its state services.
 pub struct StateSync {
-    /// The service.
-    pub service: Arc<dyn StateService>,
+    /// Each service, and what the manifest says of it.
+    pub services: Vec<(RemoteState, Arc<dyn StateService>)>,
     /// Hears when a sync is due. [`Runtime::keep_synced`](crate::Runtime::keep_synced) has the other end.
     pub due: SyncSender<()>,
 }
 
-/// The `StateService` port: the state service of the desk.
+/// The `StateService` port: a state service of the desk.
 pub trait StateService: Send + Sync {
     /// The service as a store, for the user of `token`, and what it says of itself. This and the
     /// store's calls block.
