@@ -5,9 +5,10 @@ use qordia_core::InstanceId;
 use serde_json::{Value, json};
 
 use crate::modules::module_window;
+use crate::service::Service;
 use crate::settings::{changed, get, set, toasts};
 use crate::support::Desk;
-use crate::sync::{Service, computer_with, sync};
+use crate::sync::{computer_with, sync};
 
 /// A computer of alice's with `module`, whose window is open, once it has synced.
 pub(crate) fn with(service: &Service, module: Value) -> (Desk, InstanceId) {

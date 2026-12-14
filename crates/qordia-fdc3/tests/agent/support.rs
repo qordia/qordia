@@ -2,6 +2,7 @@
 //! clock.
 
 use core::time::Duration;
+use std::sync::Arc;
 
 use qordia_core::fakes::SequentialIdGen;
 use qordia_core::{AppId, InstanceId, Timestamp};
@@ -89,7 +90,7 @@ impl Desk {
         let location = Url::parse("file:///desk/qordia.json").unwrap();
         let manifest = qordia_manifest::parse(text.as_bytes(), &location).unwrap();
         Self {
-            agent: Agent::new(Directory::new(&manifest, modules)),
+            agent: Agent::new(Arc::new(Directory::new(manifest.apps(), modules))),
             ids: SequentialIdGen::new(),
         }
     }

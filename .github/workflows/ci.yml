@@ -95,6 +95,18 @@ jobs:
       - name: Install JS dependencies
         run: pnpm install --frozen-lockfile
 
+      # The OpenSSL that SQLCipher uses, which takes a quarter of an hour to build. README.md
+      - uses: actions/cache@v5
+        if: runner.os == 'Windows'
+        with:
+          path: target/openssl
+          key: openssl-${{ runner.arch }}-${{ hashFiles('tools/openssl.mjs', 'Cargo.lock') }}
+          restore-keys: openssl-${{ runner.arch }}-
+
+      - name: OpenSSL
+        if: runner.os == 'Windows'
+        run: node tools/openssl.mjs >> $env:GITHUB_ENV
+
       - name: Quality gates
         run: cargo xtask check --except miri
 
@@ -127,6 +139,26 @@ jobs:
       - name: Theme
         if: runner.os == 'Windows'
         run: pnpm test:theme
+
+      # Apps on one origin that must not read each other's storage. docs/data-protection.md
+      - name: Isolation
+        if: runner.os == 'Windows'
+        run: pnpm test:isolation
+
+      # A window that captures show black, and that saves and prints nothing. docs/data-protection.md
+      - name: Protection
+        if: runner.os == 'Windows'
+        run: pnpm test:protection
+
+      # Copies that go no further than the manifest allows. docs/data-protection.md
+      - name: Clipboard
+        if: runner.os == 'Windows'
+        run: pnpm test:clipboard
+
+      # An app and a team layout for one role, which others do not get. docs/manifest.md
+      - name: Roles
+        if: runner.os == 'Windows'
+        run: pnpm test:roles
 
       # For the test proxies, which `pnpm test:network` installs.
       - uses: actions/setup-python@v7
@@ -223,11 +255,14 @@ jobs:
           helm lint --strict packages/storage-server/chart --set image.repository=storage
           --set image.tag=test --set provider=@qordia/storage-postgres
           --set issuer=https://login.example.com --set audience=qordia.state
+          --set desks.configMap=desks --set desks.names={trading}
 
       # Slow, as it compiles everything again.
-      - name: Build the state service's image
+      - name: Build the images of the Rust services
         if: github.event_name != 'pull_request'
-        run: docker build -f services/state-server/Dockerfile .
+        run: >-
+          for service in qordia-state-server qordia-admin-server; do
+          docker build -f services/Dockerfile --build-arg SERVICE=$service . || exit 1; done
 
   # A smoke run of each fuzz target (docs/adr/0002). Linux, because libFuzzer on Windows needs
   # the MSVC ASan runtime on PATH; the parsers are pure, so the OS does not matter.

@@ -279,7 +279,6 @@ pub(crate) fn desk_with_sign_in() -> Desk {
     desk_for(manifest_with_sign_in(), Arc::default())
 }
 
-/// The manifest of [`desk_with_sign_in`], which names a state service too.
 /// The `auth` of a desk where users sign in with the fake provider, and which locks after 15 idle
 /// minutes.
 pub(crate) fn sign_in_settings() -> Value {
@@ -289,13 +288,20 @@ pub(crate) fn sign_in_settings() -> Value {
     })
 }
 
+/// The manifest of [`desk_with_sign_in`], which names a state service too.
 pub(crate) fn manifest_with_sign_in() -> Manifest {
+    manifest_signing_in(|_| {})
+}
+
+/// The same, as `edit` changes it.
+pub(crate) fn manifest_signing_in(edit: impl FnOnce(&mut Value)) -> Manifest {
     fixture_with(|manifest| {
         manifest["auth"] = sign_in_settings();
         manifest["apps"][1]["auth"] = json!({ "scopes": ["openid", "trades"] });
         manifest["state"]["remote"] = json!({
             "url": "https://state.acme.example", "scopes": ["documents"],
         });
+        edit(manifest);
     })
 }
 
@@ -321,8 +327,10 @@ pub(crate) fn desk_with(
     manifest: Manifest,
     modules: Registry,
     store: Arc<MemoryStore>,
-    service: Option<Arc<dyn StateService>>,
+    services: impl IntoIterator<Item = Arc<dyn StateService>>,
 ) -> Desk {
+    let remote = manifest.state().remote.iter().cloned();
+    let services: Vec<_> = remote.zip(services).collect();
     let (host, events, notifier, sent, hotkeys) = (
         Arc::new(FakeWindowHost::new()),
         Arc::new(RecordingEvents::default()),
@@ -331,7 +339,7 @@ pub(crate) fn desk_with(
         Arc::new(RecordingHotkeys::default()),
     );
     let clock = Arc::new(FakeClock::new(Timestamp::from_millis(1_796_211_045_123)));
-    let (audit, audited) = recorded(clock.clone());
+    let ((audit, audited), (due, dues)) = (recorded(clock.clone()), sync_channel(1));
     let traced = Arc::new(RecordedTelemetry::default());
     let (idp, browser, secrets, look, presence, entropy) = (
         Arc::new(FakeIdp::default()),
@@ -341,7 +349,6 @@ pub(crate) fn desk_with(
         Arc::new(FakePresence::default()),
         Arc::new(FakeEntropy::default()),
     );
-    let (due, dues) = sync_channel(1);
     let ports = Ports {
         host: host.clone(),
         ids: Arc::new(SequentialIdGen::new()),
@@ -356,7 +363,7 @@ pub(crate) fn desk_with(
         presence: presence.clone(),
         entropy: entropy.clone(),
         state: store.clone(),
-        sync: service.map(|service| StateSync { service, due }),
+        sync: (!services.is_empty()).then(|| StateSync { services, due }),
         audit,
         telemetry: Some(traced.clone()),
         appearance: look.clone(),

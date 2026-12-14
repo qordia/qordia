@@ -16,6 +16,12 @@ provider: ''
 issuer: ''
 audience: ''
 
+# For team layouts by role: a ConfigMap with the manifest of each desk, under a key that is the desk's
+# name, and those names, such as [trading]. The server reads them as it starts.
+desks:
+  configMap: ''
+  names: []
+
 # Other settings, such as QORDIA_S3_BUCKET or QORDIA_JWKS_URL.
 env: {}
 # A Secret whose keys are the provider's secret settings, such as QORDIA_POSTGRES_URL.

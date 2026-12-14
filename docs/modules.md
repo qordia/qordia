@@ -134,7 +134,7 @@ window, such as in a test, it only returns `definition`. The context has:
   `onMonitorsChange()` and `reserveEdge()`, for its own window.
 - `windows`, `events` and `workspaces`: as in [`@qordia/platform`](platform.md), for app windows.
   Opening one needs `apps.launch`, controlling any app's needs `windows.manage`, and workspaces
-  need `workspaces.manage`.
+  need `workspaces.manage`, or `workspaces.publish` to publish one.
 - `channels`: `join(instanceId, channelId)`, which needs `channels.manage`, as in
   [`@qordia/platform`](platform.md).
 - `auth`: `getSession()`, the session now, or `null` on a desk users do not sign in to;
@@ -498,8 +498,10 @@ module's `src/strings.ts`, the names a string package translates.
 
 The runtime comes with Qordia's own modules, so a desk lists `@qordia/launcher`,
 `@qordia/intent-resolver`, `@qordia/notification-center`, `@qordia/dock`, `@qordia/settings` or
-`@qordia/inspector` with nothing installed. A package of the same name
-in a `node_modules` folder above the desk's manifest comes first. A desk that lists the modules it
+`@qordia/inspector` with nothing installed. They come before a package of the same name in a
+`node_modules` folder above the desk's manifest, as on a shared computer another user may have put
+that one there. On a desk started with `--dev`, the one in `node_modules` comes first. To run another
+version of one, pin its `.tgz` ([Modules](manifest.md#modules)). A desk that lists the modules it
 wants and leaves one out runs without it; none of them needs another. Only the inspector comes
 unlisted, on a desk started with `--dev`.
 

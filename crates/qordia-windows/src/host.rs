@@ -9,6 +9,7 @@ use url::Url;
 use crate::edge::Strip;
 use crate::geometry::{Corner, Position, Size};
 use crate::monitor::Monitor;
+use crate::protection::Protection;
 use crate::text::DeskText;
 
 /// The `WindowHost` port: creates, places and closes native windows. `qordia-adapter-tauri`
@@ -90,6 +91,10 @@ pub trait WindowHost: Send + Sync {
     ///
     /// As [`Self::close`].
     fn reserve(&self, instance: &InstanceId, strip: Option<Strip>) -> Result<(), HostError>;
+
+    /// Whether the system keeps the windows whose [`Protection`] blocks it out of captures. Where it
+    /// cannot, they open all the same, and the desk records it.
+    fn blocks_capture(&self) -> bool;
 
     /// Whether the host keeps strips along the edges of the screen at all.
     fn keeps_edges(&self) -> bool;
@@ -227,6 +232,13 @@ pub struct WindowSpec {
     pub title: String,
     /// What the window shows.
     pub content: Content,
+    /// Where its pages keep their cookies and storage.
+    pub storage: Storage,
+    /// What the user may take out of it.
+    pub protection: Protection,
+    /// What the system's clipboard holds in place of a copy that stays in the desk, if the user may
+    /// paste any such copy in it.
+    pub copy_notice: Option<String>,
     /// Where its top left corner goes, or `None` to leave it to the window system.
     pub spot: Option<Spot>,
     /// Initial size.
@@ -242,6 +254,16 @@ pub struct WindowSpec {
     /// Whether it is built see-through where the system can draw a backdrop, for the frame's to
     /// show behind its page. Only a module's window may be.
     pub translucent: bool,
+}
+
+/// Where the pages of a window keep their cookies and storage.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Storage {
+    /// The session they share with the other apps that name it, or `None` for what only the windows
+    /// of their own app or module share.
+    pub session: Option<String>,
+    /// Whether it stays off the disk, and is forgotten with the last window that shares it.
+    pub private: bool,
 }
 
 /// The desk's theme, as a window's pages get it.

@@ -13,7 +13,7 @@ use qordia_windows::DeskText;
 use tauri::{AppHandle, Manager, Runtime, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 use crate::bundle::html_escaped;
-use crate::environment::{OwnPage, build_window, raise_page};
+use crate::environment::{OwnPage, Profile, build_window, raise_page};
 use crate::scheme_url;
 use crate::theme::{THEME_SCHEME, theme_file_path};
 
@@ -254,7 +254,7 @@ pub(crate) fn show_splash<R: Runtime>(app: &AppHandle<R>, shown: bool) {
             .decorations(false)
             .resizable(false)
             .skip_taskbar(true);
-        match build_window(builder, &app) {
+        match build_window(builder, &Profile::desk(), &app) {
             Ok(window) if !splash_wanted(&app) => close(&window),
             Ok(_) => {}
             Err(error) => tracing::warn!(%error, "cannot show the splash"),

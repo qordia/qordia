@@ -25,8 +25,9 @@ use crate::{FETCH_TIMEOUT, read, tell};
 /// How long all the requests for one answer may take.
 const DEADLINE: Duration = Duration::from_secs(50);
 
-/// How long the user's name may take. The refresh token waits for it.
-const NAME: Duration = Duration::from_secs(3);
+/// How long what the desk can do without may take: the user's name, and the keys for a refresh's ID
+/// token. The refresh token waits for it.
+const EXTRA: Duration = Duration::from_secs(3);
 
 /// The wait before the first retry, and how many there are.
 const RETRY: Duration = Duration::from_millis(500);
@@ -115,11 +116,22 @@ impl HttpIdp {
                     ("refresh_token", token.expose()),
                     ("scope", &scopes),
                 ];
-                let tokens = self.tokens(provider.token, &form).await?;
+                let keys = async {
+                    auth.roles.as_ref()?;
+                    let keys = tokio::time::timeout(EXTRA, self.get(provider.keys)).await;
+                    let late = |_| IdpError::Unreachable("the keys take too long".to_owned());
+                    Some(keys.map_err(late).flatten())
+                };
+                // Both at once, so slow keys cannot outlast a spent refresh token.
+                let keys = async { Ok(keys.await) };
+                let (tokens, keys) = tokio::try_join!(self.tokens(provider.token, &form), keys)?;
+                let claims = tokens.id_token.zip(keys);
+                let claims = claims.map(|(token, keys)| Ok(Box::new(verify(&token, &keys?)?)));
                 Ok(IdpAnswer::Refreshed {
                     access: AccessToken::new(tokens.access_token),
                     lasts: tokens.expires_in.map(Duration::from_secs),
                     refresh: tokens.refresh_token.map(RefreshToken::new),
+                    claims,
                 })
             }
         }
@@ -128,7 +140,7 @@ impl HttpIdp {
     /// Asks for the user's name, which the desk can do without.
     async fn complete(&self, claims: &mut Claims, user_info: Url, access_token: &str) {
         let request = self.client.get(user_info).bearer_auth(access_token);
-        let answer = tokio::time::timeout(NAME, self.exchange(request)).await;
+        let answer = tokio::time::timeout(EXTRA, self.exchange(request)).await;
         if let Ok(Ok((_, user_info))) = answer {
             claims.complete(&user_info);
         } else {

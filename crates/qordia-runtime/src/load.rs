@@ -56,6 +56,9 @@ pub struct ModuleFolders<'a> {
     pub own: Option<&'a Path>,
     /// The desk's own folder for pinned modules, which [`crate::forget_unpinned`] tidies.
     pub pinned: Option<&'a Path>,
+    /// Whether the desk is in development: a package installed beside it comes before the runtime's
+    /// own, and it gets the inspector.
+    pub dev: bool,
 }
 
 /// What a desk answers to as it loads: machine policy, which may refuse what it lists, and the
@@ -189,9 +192,9 @@ fn parsed<T>(
 
 /// Loads the modules `manifest` lists, for a runtime at `version`, and with `dev`, for a desk
 /// started with `--dev`, Qordia's inspector after them: each one's `qordia-module.json`, from
-/// its package, folder, URL or pinned `.tgz`, then the desk's registry of them. A package
-/// installed beside the manifest comes first, then one of the runtime's own, in `folders`: the
-/// first that policy lets it come from. A pinned module is kept and unpacked in the desk's own
+/// its package, folder, URL or pinned `.tgz`, then the desk's registry of them. One of
+/// the runtime's own packages, in `folders`, comes before one installed beside the manifest, but in
+/// development after it: the first that policy lets it come from. A pinned module is kept and unpacked in the desk's own
 /// folder for them, if it has one, and its `.tgz` is fetched with the token `secrets` keep for its
 /// registry, if any. A module that cannot be loaded, that policy does not allow, or that the
 /// registry refuses, is left out, and the reasons are returned. The auditor records each module
@@ -201,12 +204,11 @@ pub async fn load_modules(
     version: &Version,
     fetch: &impl Fetch,
     folders: ModuleFolders<'_>,
-    dev: bool,
     oversight: Oversight<'_>,
     secrets: &dyn SecretStore,
 ) -> (Registry, Vec<String>) {
     let (policies, audit) = (oversight.policies, oversight.audit);
-    let inspector = if dev {
+    let inspector = if folders.dev {
         inspector(manifest, folders.own)
     } else {
         None
@@ -323,8 +325,8 @@ async fn load_module(
             from_folders(folders, &entry.source, fetch, own, policies).await?
         }
         ModuleSource::Package(name) => {
-            let folders = package_folders(manifest.location(), name, own)?;
-            from_folders(folders, &entry.source, fetch, own, policies).await?
+            let found = package_folders(manifest.location(), name, own, folders.dev)?;
+            from_folders(found, &entry.source, fetch, own, policies).await?
         }
     };
     let module = parsed(&loaded, qordia_modules::parse)?;

@@ -2,6 +2,7 @@
 //! the line to every sink.
 
 use core::time::Duration;
+use std::mem;
 use std::sync::{Arc, Mutex};
 
 use qordia_core::{Clock, Limit, lock};
@@ -89,12 +90,24 @@ impl Auditor {
     /// Records `event`, unless it repeats too often: then a record at the end of the minute
     /// counts it.
     pub fn record(&self, event: &Event<'_>) {
-        let now = self.clock.now();
+        self.add(&mut lock(&self.state), event);
+    }
+
+    /// Records `event` as [`Self::record`] does, as one that `user` asked for, who may have signed
+    /// out since.
+    pub fn record_of(&self, user: Option<Identity>, event: &Event<'_>) {
         let mut state = lock(&self.state);
+        let signed_in = mem::replace(&mut state.context.user, user);
+        self.add(&mut state, event);
+        state.context.user = signed_in;
+    }
+
+    fn add(&self, state: &mut State, event: &Event<'_>) {
+        let now = self.clock.now();
         let due = state.repeats.due(now);
         let made = record(&self.origin, &state.context, now, event);
         let admitted = state.repeats.admit(now, event.sameness(), made);
-        self.send(&mut state, due.into_iter().chain(admitted));
+        self.send(state, due.into_iter().chain(admitted));
     }
 
     /// Records what was held back in minutes that are over. Call it now and then, so that the

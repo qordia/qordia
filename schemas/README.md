@@ -37,4 +37,5 @@ manifest, storage, HTTP).
 | `team.v1.json` | `TeamDefaults`: a team's values for settings, keys for commands and tokens over the theme, in a file a desk's manifest names | E5 |
 | `ipc/qordia/desk-setting-changed.v1.json` | `DeskSettingChanged`, `SettingInfo`: a setting of the desk, its value for the user and where it comes from, as `list_settings` gives it | E5 |
 | `ipc/qordia/shortcut-info.v1.json` | `ShortcutInfo`: a command and the key that runs it for the user, as `list_shortcuts` gives it | E5 |
+| `fleet.v1.json` | `FleetReport`: what the installations of a desk run, as the admin service answers | E6 |
 | `ipc/fdc3/` (copied from FINOS) | `qordia_types::fdc3`: the FDC3 Desktop Agent Communication Protocol messages (Rust only; TypeScript uses `@finos/fdc3-schema`) | M2 |

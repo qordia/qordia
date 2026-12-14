@@ -4,6 +4,8 @@
 #![forbid(unsafe_code)]
 // Release builds are GUI apps on Windows: no console window.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+// OpenSSL's library names debug files that its build does not keep.
+#![cfg_attr(windows, allow(linker_messages))]
 
 mod audit;
 mod crashes;
@@ -17,12 +19,12 @@ use std::process::ExitCode;
 use std::sync::Arc;
 
 use qordia_adapter_audit::{run_crash_watcher, watch_for_crashes};
-use qordia_adapter_http::{FETCH_TIMEOUT, HttpFetch, Network};
+use qordia_adapter_http::{FETCH_TIMEOUT, HttpFetch, Network, SystemClock};
 use qordia_adapter_keyring::OsKeyring;
 use qordia_adapter_policy::{Place, StoredPolicy};
 use qordia_adapter_tauri::{
-    SystemClock, confirm_link, keep_running_in_tray, plugin, report_failure, serve_bundles,
-    serve_modules, serve_theme, with_desk,
+    confirm_link, keep_running_in_tray, plugin, report_failure, serve_bundles, serve_modules,
+    serve_theme, with_desk,
 };
 use qordia_audit::Auditor;
 use qordia_auth::desk_of;
@@ -127,6 +129,7 @@ fn open(
     let folders = ModuleFolders {
         own: own.as_deref(),
         pinned: pinned.as_deref(),
+        dev,
     };
     let secrets = secrets?;
     // At once, so a slow server holds the desk up for two fetch timeouts at most: the modules'
@@ -136,9 +139,7 @@ fn open(
     let (icon, (mut modules, mut left_out), theme, strings, team) =
         tauri::async_runtime::block_on(futures_util::future::join5(
             desk_icon(&manifest, &fetch),
-            load_modules(
-                &manifest, &version, &fetch, folders, dev, oversight, keyring,
-            ),
+            load_modules(&manifest, &version, &fetch, folders, oversight, keyring),
             load_theme(&manifest, &version, &fetch, folders, oversight, keyring),
             load_strings(&manifest, &version, &fetch, folders, oversight, keyring),
             load_team(&manifest, &fetch, oversight),
@@ -146,7 +147,7 @@ fn open(
     for reason in &left_out {
         tracing::warn!(%reason, "a module is left out");
     }
-    let (theme, strings) = settle(&mut modules, theme, strings, team, &mut left_out);
+    let (theme, strings, team) = settle(&mut modules, theme, strings, team, &mut left_out);
     if let Some(icon) = windows_icon(icon.as_ref(), theme.as_ref()) {
         context.set_default_window_icon(Some(icon));
     }
@@ -155,16 +156,15 @@ fn open(
         modules,
         left_out,
         theme,
+        team,
         strings,
         icon,
         network,
         secrets,
         dev,
-        unmanaged: !policies.is_managed(),
+        policies,
         audit: Arc::clone(audit),
-        telemetry: policies.telemetry(),
         kept,
-        crash_reports: policies.crash_report_url().cloned(),
     };
     run(context, desk, pinned)
 }
@@ -185,7 +185,7 @@ fn run(
         // First, so starting a desk that already runs hands over before the other plugins start.
         .plugin(single_instance())
         .plugin(tauri_plugin_deep_link::init())
-        .plugin(plugin());
+        .plugin(plugin(desk.policies.single_sign_on()));
     let builder = serve_bundles(builder, desk.manifest.apps()).map_err(|e| e.to_string())?;
     let version = context.package_info().version.to_string();
     let name = &desk.manifest.platform().name;

@@ -33,8 +33,8 @@ impl Registry {
         let unlocked = user.iter().filter(|(command, _)| !self.is_locked(command));
         let unlocked: BTreeMap<String, Hotkey> =
             unlocked.map(|(c, k)| (c.clone(), k.clone())).collect();
-        let layers = [&locked, &unlocked, &self.team_keys];
-        let commands = keys::commands(&self.modules, &layers, &mut |_| {});
+        let layers = [&locked, &unlocked].into_iter().chain(&self.team_keys);
+        let commands = keys::commands(&self.modules, layers, &mut |_| {});
         let shortcut = |command: Contributed<Command>| {
             let locked = self.is_locked(&command.item.id);
             let from = self.key_source(&command, (!locked).then_some(user));
@@ -67,7 +67,7 @@ impl Registry {
         let desk = desk.and_then(|loaded| loaded.entry.hotkeys.get(id));
         if gives(user.and_then(|user| user.get(id))) {
             Source::User
-        } else if gives(self.team_keys.get(id)) {
+        } else if self.team_keys.iter().any(|keys| gives(keys.get(id))) {
             Source::Team
         } else if gives(desk) {
             Source::Desk

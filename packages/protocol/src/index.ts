@@ -10,6 +10,7 @@ export {
   type DeskEvent,
   type Ipc,
   connection,
+  connectionOf,
   createConnection,
   installConnection,
 } from './connection';

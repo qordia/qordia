@@ -25,7 +25,7 @@ pub(crate) fn launcher() -> Value {
             "title": "Show the launcher", "hotkey": "Ctrl+Space", "tray": true}]}})
 }
 
-fn focus(desk: &Desk, instance: &InstanceId, focused: bool) {
+pub(crate) fn focus(desk: &Desk, instance: &InstanceId, focused: bool) {
     let event = HostEvent::Focused {
         instance: instance.clone(),
         focused,

@@ -3,6 +3,7 @@
 #![forbid(unsafe_code)]
 
 fn main() {
-    let commands = qordia_permissions::Command::ALL.map(qordia_permissions::Command::name);
-    tauri_plugin::Builder::new(&commands).build();
+    let commands = qordia_permissions::Command::ALL.iter();
+    let names: Vec<_> = commands.map(|command| command.name()).collect();
+    tauri_plugin::Builder::new(&names).build();
 }

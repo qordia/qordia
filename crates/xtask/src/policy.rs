@@ -326,6 +326,7 @@ mod tests {
             ("TelemetryEndpoint", "Machine"),
             ("AuditSinks", "Machine"),
             ("CrashReportUrl", "Machine"),
+            ("WebViewSingleSignOn", "Machine"),
             ("OfflineGraceMinutes", "Both"),
             ("TelemetryMode", "Both"),
         ] {
@@ -333,9 +334,9 @@ mod tests {
             assert!(definitions.contains(&policy), "{name}");
         }
         let (_, rust) = render(&repo::root().unwrap()).unwrap();
-        let only = r#"["AuditSinks", "ClientCertificateIssuers", "CrashReportUrl", "CustomCAs", "TelemetryEndpoint"]"#;
+        let only = r#"["AuditSinks", "ClientCertificateIssuers", "CrashReportUrl", "CustomCAs", "TelemetryEndpoint", "WebViewSingleSignOn"]"#;
         assert!(
-            rust.contains(&format!("MACHINE_ONLY: [&str; 5] = {only};")),
+            rust.contains(&format!("MACHINE_ONLY: [&str; 6] = {only};")),
             "{rust}"
         );
     }

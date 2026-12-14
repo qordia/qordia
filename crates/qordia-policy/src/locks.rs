@@ -5,7 +5,7 @@ use qordia_modules::{Lock, Locks};
 use serde_json::Value;
 
 use crate::decide::Policies;
-use crate::settings::{Reader, entry};
+use crate::reader::{Reader, entry};
 
 const KEY: &str = "LockedSettings";
 

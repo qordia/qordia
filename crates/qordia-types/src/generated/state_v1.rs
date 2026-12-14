@@ -7,6 +7,12 @@ pub struct Capabilities {
     pub id: ::std::string::String,
     ///Whether it has `/v1/{desk}/events`.
     pub live: bool,
+    ///Whether it has the team's documents for one role each, and lets admins write the team's documents: the `role` of requests. Without it, the team's documents are for everyone, and read-only.
+    #[serde(
+        rename = "teamRoles",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub team_roles: ::std::option::Option<bool>,
 }
 ///Something changed in a place. The desk then reads what did.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]

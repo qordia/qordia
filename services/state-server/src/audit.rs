@@ -10,7 +10,7 @@ use qordia_core::{Classify, Clock, Limit};
 use qordia_types::audit_event_v1::{
     AuditDesk, AuditMachine, AuditRecord, AuditService, AuditServiceName,
 };
-use qordia_workspace::{Key, Place};
+use qordia_workspace::{Key, Owner, Place};
 use tokio::sync::mpsc::{Receiver, Sender, channel};
 
 use crate::refusal::Refusal;
@@ -74,11 +74,14 @@ impl Records {
     pub(crate) async fn record(&self, asked: Asked, change: Change, refused: Option<&Refusal>) {
         let place = asked.document.as_ref().and_then(|(place, key)| {
             let (scope, kind) = place.synced()?;
-            let key = key.as_str();
             Some(Stored {
                 scope,
                 kind: kind.into(),
-                key,
+                role: match &place.owner {
+                    Owner::Role(role) => Some(role),
+                    _ => None,
+                },
+                key: key.as_str(),
             })
         });
         let named = "a request is done only at a synced place it names";

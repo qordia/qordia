@@ -25,6 +25,24 @@
       <string id="CrashReportUrl_Explain">Where Qordia uploads its crash reports: a URL that takes minidumps as Crashpad sends them, in a multipart form, such as a Sentry project's minidump endpoint. A minidump holds the stacks of the process that crashed, which may hold a token, and the paths of its files, which name the user's folder; a webview's also holds memory of the page. Dumps are sent as a desk starts. Not set: crash reports stay on this computer, in the crashes folder, for qordia-shell --diagnostics. Every user of the computer can read the URL, so a key in it must be one meant to be public, as a Sentry DSN's is; a secret token goes in the Credential Manager, under endpoint:&lt;origin&gt;.Qordia. Telemetry Qordia sends does not apply to it. Computer policy only: a user's value is ignored.</string>
       <string id="CustomCAs">More certificate authorities Qordia trusts</string>
       <string id="CustomCAs_Explain">Certificate authorities that Qordia's own requests trust, beside those this computer trusts: each a certificate as the base64 of its DER, the body of a PEM file on one line. Pages in desks trust only the computer's certificate store, so put a CA that inspects TLS there as well. Computer policy only: a user's value is ignored.</string>
+      <string id="DataProtectionCapture">Screenshots and recordings of desk windows</string>
+      <string id="DataProtectionCapture_Explain">Whether screenshots, recordings and shared screens may show the windows of desks' apps and modules. With block, the windows are black in them, whatever the desk's manifest says. Windows only: elsewhere the desk records in the audit log that a window is not protected. On macOS, forbid screenshots with your device management.</string>
+      <string id="DataProtectionCapture_allow">allow</string>
+      <string id="DataProtectionCapture_block">block</string>
+      <string id="DataProtectionClipboard">Where users may paste what they copy in desk windows</string>
+      <string id="DataProtectionClipboard_Explain">Where users may paste what they copy in the windows of apps and modules: anywhere, in the windows of the same desk, in the app or module itself, or nowhere, as they cannot copy. It does not limit what they paste into a desk from other programs. A desk's manifest can limit an app further, never less.</string>
+      <string id="DataProtectionClipboard_allow">allow</string>
+      <string id="DataProtectionClipboard_desk">desk</string>
+      <string id="DataProtectionClipboard_app">app</string>
+      <string id="DataProtectionClipboard_block">block</string>
+      <string id="DataProtectionDownload">Downloads from desk windows</string>
+      <string id="DataProtectionDownload_Explain">Whether users may save files from what desks' apps and modules show. With block, they may not, whatever the desk's manifest says.</string>
+      <string id="DataProtectionDownload_allow">allow</string>
+      <string id="DataProtectionDownload_block">block</string>
+      <string id="DataProtectionPrint">Printing from desk windows</string>
+      <string id="DataProtectionPrint_Explain">Whether users may print what desks' apps and modules show, or save it as a PDF. With block, they may not, whatever the desk's manifest says.</string>
+      <string id="DataProtectionPrint_allow">allow</string>
+      <string id="DataProtectionPrint_block">block</string>
       <string id="DevToolsEnabled">Allow developer mode</string>
       <string id="DevToolsEnabled_Explain">When disabled, starting a desk with --dev gives it no inspector and does not reload modules when they change.</string>
       <string id="LockedSettings">Settings users may not change</string>
@@ -38,7 +56,7 @@
       <string id="RequireSignedManifest">Open only signed desks</string>
       <string id="RequireSignedManifest_Explain">When enabled, a desk opens only with a valid signature from a key in Keys that sign desks, wherever it comes from.</string>
       <string id="StateLocalMode">What state desks may keep on disk</string>
-      <string id="StateLocalMode_Explain">How much of its layouts and state a desk may keep on this computer. With memory, they stay off the disk whatever the desk's manifest says, and come back only from the state service. What a desk kept on disk before is not removed.</string>
+      <string id="StateLocalMode_Explain">How much of its layouts and state a desk may keep on this computer. With memory, they and what its pages store stay off the disk whatever the desk's manifest says, and its layouts and state come back only from the state service. What a desk kept on disk before is not removed.</string>
       <string id="StateLocalMode_cache">cache</string>
       <string id="StateLocalMode_memory">memory</string>
       <string id="TelemetryEndpoint">Telemetry collector</string>
@@ -49,6 +67,8 @@
       <string id="TelemetryMode_heartbeat">heartbeat</string>
       <string id="TelemetryMode_metrics">metrics</string>
       <string id="TelemetryMode_full">full</string>
+      <string id="WebViewSingleSignOn">Sign pages in with the Windows account</string>
+      <string id="WebViewSingleSignOn_Explain">When enabled, pages in desks sign in to Microsoft Entra ID and Microsoft accounts with the account the user is logged on to Windows with, as in Edge. Each app keeps its own cookies, so without it a user may have to sign in to each app. Any page a desk shows can use it. Windows only. Computer policy only: a user's value is ignored.</string>
     </stringTable>
     <presentationTable>
       <presentation id="AllowedManifestUrls"><listBox refId="AllowedManifestUrls">Desks Qordia may open</listBox></presentation>
@@ -60,6 +80,10 @@
       <presentation id="ClientCertificateIssuers"><listBox refId="ClientCertificateIssuers">Client certificates Qordia may present</listBox></presentation>
       <presentation id="CrashReportUrl"><textBox refId="CrashReportUrl"><label>Where crash reports go</label></textBox></presentation>
       <presentation id="CustomCAs"><listBox refId="CustomCAs">More certificate authorities Qordia trusts</listBox></presentation>
+      <presentation id="DataProtectionCapture"><dropdownList refId="DataProtectionCapture" noSort="true">Screenshots and recordings of desk windows</dropdownList></presentation>
+      <presentation id="DataProtectionClipboard"><dropdownList refId="DataProtectionClipboard" noSort="true">Where users may paste what they copy in desk windows</dropdownList></presentation>
+      <presentation id="DataProtectionDownload"><dropdownList refId="DataProtectionDownload" noSort="true">Downloads from desk windows</dropdownList></presentation>
+      <presentation id="DataProtectionPrint"><dropdownList refId="DataProtectionPrint" noSort="true">Printing from desk windows</dropdownList></presentation>
       <presentation id="LockedSettings"><listBox refId="LockedSettings">Settings users may not change</listBox></presentation>
       <presentation id="ManifestSigningKeys"><listBox refId="ManifestSigningKeys">Keys that sign desks</listBox></presentation>
       <presentation id="OfflineGraceMinutes"><decimalTextBox refId="OfflineGraceMinutes">Minutes a desk works offline</decimalTextBox></presentation>

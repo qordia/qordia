@@ -28,7 +28,7 @@ impl Runtime {
     #[must_use]
     pub fn with_dev(mut self, dev: bool) -> Self {
         self.activity = dev.then(Activity::default);
-        self.reloading = dev.then(|| Reloading::new(self.modules.modules()));
+        self.reloading = dev.then(|| Reloading::new(self.all_modules.modules()));
         self
     }
 
@@ -51,7 +51,8 @@ impl Runtime {
         let (channels, instances) = (agent.inspect_channels(), agent.inspect_instances());
         drop(agent);
         let texts = self.texts();
-        let modules = self.modules.modules().iter().map(|loaded| {
+        let admitted = self.admitted();
+        let modules = admitted.modules.modules().iter().map(|loaded| {
             let me = &loaded.module.id;
             let instance = self.module_instances(|other| other.module.id == *me).pop();
             let ModuleInfo {

@@ -1,4 +1,4 @@
-import { type JWTVerifyGetKey, createRemoteJWKSet, errors, jwtVerify } from 'jose';
+import { type JWTPayload, type JWTVerifyGetKey, createRemoteJWKSet, errors, jwtVerify } from 'jose';
 
 import { userKey } from '@qordia/storage-provider-kit';
 
@@ -12,6 +12,8 @@ export interface Who {
   readonly id: string;
   /** When the token stops being good, in milliseconds since 1970. */
   readonly until: number;
+  /** All that the token says, such as the user's groups. */
+  readonly claims: JWTPayload;
 }
 
 /** How far the clocks of the service and the sign-in provider may be apart, in seconds. */
@@ -64,7 +66,7 @@ export function access(issuer: string, audience: string, keys?: string) {
       if (iat > Date.now() / 1000 + SKEW) {
         throw new Refusal(401, 'unauthenticated', 'the token has the wrong issue time');
       }
-      return { user: userKey(issuer, sub), id: sub, until: exp * 1000 };
+      return { user: userKey(issuer, sub), id: sub, until: exp * 1000, claims: payload };
     } catch (error) {
       throw refusal(error, forget);
     }

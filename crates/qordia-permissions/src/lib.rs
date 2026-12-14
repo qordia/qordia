@@ -1,6 +1,6 @@
 //! Turns manifest permissions into decisions: which IPC commands an app or a module may call,
-//! whose windows it may see and control, whose state it may use, and which files of a static
-//! bundle a request may read.
+//! whose windows it may see and control, whose state it may use, what the user may take out of its
+//! windows, and which files of a static bundle a request may read.
 //!
 //! Domain crate: pure Rust with no Tauri, no I/O and no async runtime. The runtime applies these
 //! decisions to every call, and the Tauri adapter translates them into capabilities and file
@@ -16,6 +16,7 @@ use qordia_core::{AppId, AppKey, Classify, ErrorCode};
 use qordia_manifest::{App, AppSource, Permission, for_modules_only};
 use qordia_modules::{Loaded, ModuleId};
 use qordia_types::state_event_v1::StateScope;
+use qordia_windows::Protection;
 
 pub use bundle::{PathRejection, bundle_file};
 pub use command::Command;
@@ -28,6 +29,27 @@ pub enum Principal<'a> {
     App(&'a App),
     /// A module, with the permissions it asks for within the desk's ceiling.
     Module(&'a Loaded),
+}
+
+impl<'a> Principal<'a> {
+    /// Whether the desk has it for a user with `roles`: one it lists, unless it lists none.
+    #[must_use]
+    pub fn is_for(self, roles: &BTreeSet<String>) -> bool {
+        let listed = match self {
+            Self::App(app) => &app.roles,
+            Self::Module(loaded) => &loaded.entry.roles,
+        };
+        listed.is_empty() || !listed.is_disjoint(roles)
+    }
+
+    /// Its id, as FDC3 and the window registries know it.
+    #[must_use]
+    pub const fn app_id(self) -> &'a AppId {
+        match self {
+            Self::App(app) => &app.id,
+            Self::Module(loaded) => loaded.module.id.app_id(),
+        }
+    }
 }
 
 impl<'a> From<&'a App> for Principal<'a> {
@@ -139,6 +161,16 @@ pub fn check_state(who: Principal<'_>, scope: StateScope) -> Result<(), Denied> 
     }
 }
 
+/// What the user may take out of the windows of `who`, on a desk whose windows all let them take no
+/// more than `desk`.
+#[must_use]
+pub fn protection(who: Principal<'_>, desk: Protection) -> Protection {
+    match who {
+        Principal::App(app) => desk.and(app.protection),
+        Principal::Module(_) => desk,
+    }
+}
+
 fn listed(who: Principal<'_>, needs: Permission) -> Result<(), Denied> {
     match who {
         Principal::App(app) if app.permissions.contains(&needs) => Ok(()),
@@ -178,7 +210,7 @@ pub const fn check_sign_in(command: Command) -> Result<(), Denied> {
 /// The commands [`check_sign_in`] allows.
 #[must_use]
 pub fn sign_in_commands() -> BTreeSet<Command> {
-    let commands = Command::ALL.into_iter();
+    let commands = Command::ALL.iter().copied();
     commands
         .filter(|&command| check_sign_in(command).is_ok())
         .collect()
@@ -218,7 +250,7 @@ pub fn decide(who: Principal<'_>) -> Access {
         },
         Principal::Module(loaded) => (loaded.module.id.key(), Origin::Local),
     };
-    let commands = Command::ALL.into_iter();
+    let commands = Command::ALL.iter().copied();
     let commands = commands.filter(|command| match (who, command.grant()) {
         (Principal::Module(_), Grant::Listed(_)) => true,
         _ => check_command(who, *command).is_ok(),
@@ -233,6 +265,7 @@ pub fn decide(who: Principal<'_>) -> Access {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use qordia_types::manifest_v1::Allowance;
     use url::Url;
 
     fn app(url: &str, permissions: &str) -> App {
@@ -319,6 +352,21 @@ mod tests {
         assert_eq!(check_window(chart, &other), Err(denied));
         let dock = app("chart/index.html", r#""windows.manage""#);
         assert_eq!(check_window((&dock).into(), &other), Ok(()));
+    }
+
+    #[test]
+    fn neither_an_app_nor_policy_loosens_the_other() {
+        let mut chart = app("chart/index.html", "");
+        chart.protection.print = Allowance::Block;
+        let policy = Protection {
+            capture: Allowance::Block,
+            ..Protection::default()
+        };
+        let both = Protection {
+            print: Allowance::Block,
+            ..policy
+        };
+        assert_eq!(protection((&chart).into(), policy), both);
     }
 
     #[test]

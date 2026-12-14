@@ -68,7 +68,8 @@ impl Runtime {
     /// open, so the runtime's own screen is to show.
     fn show_slot(&self, slot: Slot) -> bool {
         debug_assert!(shown_alone(slot), "the desk opens no window for {slot}");
-        let Some(loaded) = self.modules.slot(slot) else {
+        let modules = &self.admitted().modules;
+        let Some(loaded) = modules.slot(slot) else {
             return false;
         };
         let window = self.module_windows().slots.get(&slot).cloned();
@@ -136,7 +137,8 @@ impl Runtime {
     /// its window itself in between. Not while the layout opens or windows open or close. While
     /// the desk is locked it notes whether to show the window, for when it is not.
     pub(super) fn check_empty(&self) {
-        let Some(loaded) = self.modules.slot(Slot::EmptyWorkspace) else {
+        let modules = &self.admitted().modules;
+        let Some(loaded) = modules.slot(Slot::EmptyWorkspace) else {
             return;
         };
         if self.owner().is_none() || !self.is_layout_open() {

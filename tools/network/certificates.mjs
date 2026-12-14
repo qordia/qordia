@@ -88,7 +88,10 @@ function make(dir, store) {
     passphrase,
     remove: () => {
       const paths = thumbprints.map((t) => `'${store}\\${t}'`).join(', ');
-      powershell(`Remove-Item -Path ${paths} -DeleteKey -ErrorAction SilentlyContinue`);
+      // Windows put a copy of the CA's there too, as it made it.
+      const copies = thumbprints.map((t) => `'Cert:\\CurrentUser\\CA\\${t}'`).join(', ');
+      powershell(`Remove-Item -Path ${copies} -ErrorAction SilentlyContinue
+Remove-Item -Path ${paths} -DeleteKey -ErrorAction SilentlyContinue`);
     },
   };
 }

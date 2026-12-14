@@ -1,7 +1,12 @@
-//! `StateStore` on Postgres: the state service's documents.
+//! `StateStore` and `Fleet` on Postgres: the state service's documents, and the admin service's
+//! installations.
 //!
 //! Adapter crate: implements ports and holds no business rules.
 #![forbid(unsafe_code)]
+
+mod fleet;
+
+use std::error::Error;
 
 use native_tls::TlsConnector;
 use postgres_native_tls::MakeTlsConnector;
@@ -9,6 +14,8 @@ use qordia_types::state_v1::StateDocument;
 use qordia_workspace::{Etag, Expected, Key, Page, Place, StateStore, StoreError, Stored, encode};
 use r2d2_postgres::PostgresConnectionManager;
 use r2d2_postgres::r2d2::{Pool, PooledConnection};
+
+pub use fleet::PostgresFleet;
 
 type Manager = PostgresConnectionManager<MakeTlsConnector>;
 
@@ -26,12 +33,7 @@ impl PostgresStore {
     ///
     /// [`StoreError::Unavailable`] when the database cannot be reached, or the tables not made.
     pub fn open(url: &str) -> Result<Self, StoreError> {
-        let config = url
-            .parse()
-            .map_err(|error| StoreError::unavailable(&error))?;
-        let tls = TlsConnector::new().map_err(|error| StoreError::unavailable(&error))?;
-        let manager = Manager::new(config, MakeTlsConnector::new(tls));
-        let store = Self(Pool::new(manager).map_err(|error| StoreError::unavailable(&error))?);
+        let store = Self(pool(url).map_err(|error| StoreError::unavailable(&*error))?);
         let made = store.connection()?.batch_execute(TABLES);
         made.map_err(|error| StoreError::unavailable(&error))?;
         Ok(store)
@@ -55,6 +57,12 @@ impl PostgresStore {
             .get()
             .map_err(|error| StoreError::unavailable(&error))
     }
+}
+
+/// Connections to the database at `url`.
+fn pool(url: &str) -> Result<Pool<Manager>, Box<dyn Error>> {
+    let tls = MakeTlsConnector::new(TlsConnector::new()?);
+    Ok(Pool::new(Manager::new(url.parse()?, tls))?)
 }
 
 impl StateStore for PostgresStore {

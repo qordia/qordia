@@ -74,8 +74,9 @@ and camel case as kebab case, so `color.textMuted` is `--q-color-text-muted`.
 
 The tokens a desk shows come from these layers, lowest first: Qordia's default theme, the theme
 package, the manifest's [`theme.overrides`](manifest.md#theme), then the team's tokens
-([team defaults](manifest.md#team-defaults)). A later layer's token replaces an earlier one, and
-aliases resolve after, so overriding `color.brand` reaches every alias of it.
+([team defaults](manifest.md#team-defaults)), those for everyone and then those for the user's
+roles. A later layer's token replaces an earlier one, and aliases resolve after, so overriding
+`color.brand` reaches every alias of it.
 
 ### Modes and the system
 
@@ -97,9 +98,8 @@ and says why ([manifest](manifest.md#theme)).
 
 An app's own pages get every token as a variable, in the cascade layer `qordia.theme`, so the app's
 own rules for them win, and nothing else: no reset and no colour scheme, so a page that uses none of
-them looks as before. An app with [`theme.inject`](manifest.md#apps) `off` gets none, though its
-pages take the colour scheme of the mode the desk shows ([manifest](manifest.md#theme)). For
-script, `theme` in `@qordia/platform` gives the tokens and the look, and `useTheme()` in React
+them looks as before. An app with [`theme.inject`](manifest.md#apps) `off` gets none. For script,
+`theme` in `@qordia/platform` gives the tokens and the look, and `useTheme()` in React
 ([platform](platform.md#the-desks-look)). For pages outside the desk, `@qordia/theme` gives the
 default theme as CSS, Tailwind v4 utilities over it, and each token's property name. Modules get
 the same, with the look and controls of `@qordia/ui-kit` ([modules](modules.md#its-look)).

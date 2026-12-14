@@ -53,7 +53,7 @@ impl Runtime {
         if intent.is_empty() || Limit::IdLength.check(intent.len()).is_err() {
             return None;
         }
-        let app = self.manifest.app(&AppId::parse(&offered.app_id).ok()?)?;
+        let app = self.app(&AppId::parse(&offered.app_id).ok()?).ok()?;
         let declared = app.intents.get(intent);
         let instance = match offered.instance_id.as_deref() {
             // A new instance listens only for the intents its manifest entry declares.

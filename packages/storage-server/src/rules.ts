@@ -3,16 +3,8 @@
 import type { IncomingMessage } from 'node:http';
 
 import type { StateDocument } from '@qordia/protocol';
-import {
-  Limit,
-  fromSegment,
-  isDocumentKind,
-  isDocumentScope,
-  isStateDocument,
-} from '@qordia/protocol/storage';
-import { namespace } from '@qordia/storage-provider-kit';
+import { Limit, fromSegment, isStateDocument } from '@qordia/protocol/storage';
 
-import type { Who } from './access';
 import { Refusal, malformed } from './refusal';
 
 // It keeps a byte order mark, which JSON then refuses, as Rust does.
@@ -43,12 +35,9 @@ export function keyOf(what: string, text = ''): string {
   return key;
 }
 
-/** A place of `who`, and where its documents are. */
-export function placeOf(who: Who, desk: string, scope: unknown, kind: unknown) {
-  if (!isDocumentScope(scope) || !isDocumentKind(kind)) {
-    throw new Refusal(400, 'invalid_input', 'there is no such place');
-  }
-  return { namespace: namespace(desk, scope === 'team' ? null : who.user, kind), scope, kind };
+/** Whether `text` may be the name of a role: `is_given_name` of `qordia-core`. */
+export function isRole(text: string): boolean {
+  return text.length <= Limit.roleLength && /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(text);
 }
 
 /** The ETag of the document that a request changes, from `If-Match`. */

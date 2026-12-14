@@ -38,6 +38,11 @@ impl Kept {
         self.within("crashes").map(Crashes::new)
     }
 
+    /// The file that keeps the id of this installation.
+    pub(crate) fn installation(&self) -> Option<PathBuf> {
+        self.within("installation")
+    }
+
     fn within(&self, name: &str) -> Option<PathBuf> {
         self.folder.as_ref().map(|folder| folder.join(name))
     }

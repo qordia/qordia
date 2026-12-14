@@ -40,6 +40,8 @@ pub enum OwnText {
     DidNotRun,
     /// Where the diagnostics the user asked for are, with `{file}`.
     DiagnosticsAt,
+    /// What the user pastes where a copy that stays in the desk may not go, with `{desk}`.
+    CopyStays,
 }
 
 impl OwnText {
@@ -57,6 +59,10 @@ impl OwnText {
             Self::Notified => ("notified", "{app}: {title}"),
             Self::NewNotification => ("newNotification", "New notification"),
             Self::DidNotRun => ("didNotRun", "It did not run: {error}"),
+            Self::CopyStays => (
+                "copyStays",
+                "What you copied in {desk} cannot be pasted here.",
+            ),
             Self::DiagnosticsAt => (
                 "diagnosticsAt",
                 "Diagnostics are in {file}. They name you and this computer, and hold no token, \
@@ -122,10 +128,12 @@ impl Texts<'_> {
         setting.enum_.iter().map(label).collect()
     }
 
-    /// `text`, with each `{name}` of `values` filled.
+    /// `text`, with each `{name}` of `values` filled. None of it may be blank, so where the desk's
+    /// own is, it is in English.
     pub(super) fn own(&self, text: OwnText, values: &[(&str, &str)]) -> String {
         let (name, english) = text.parts();
         let own = self.strings.string(DESK_ID, name, &self.chain);
+        let own = own.filter(|own| !own.trim().is_empty());
         fill(own.unwrap_or(english), values)
     }
 }
@@ -160,14 +168,18 @@ impl Runtime {
     }
 
     /// Shows the desk's tray, About page and module windows' titles in the user's locale, as
-    /// the desk starts and when the locales of the desk's strings change.
+    /// the desk starts and when that or what the desk has for its user changes.
     pub(super) fn retext(&self) {
         let texts = self.texts();
-        let before = lock(&self.texted_locales).replace(texts.chain.clone());
-        if before.as_ref() == Some(&texts.chain) {
+        let text = self.desk_text(&texts);
+        let now = (texts.chain.clone(), text.clone());
+        let (chain, shown) = lock(&self.texted).replace(now).unzip();
+        if shown.as_ref() != Some(&text) {
+            self.ports.host.set_text(text);
+        }
+        if chain.as_ref() == Some(&texts.chain) {
             return;
         }
-        self.ports.host.set_text(self.desk_text(&texts));
         for instance in self.module_instances(|_| true) {
             let Some(loaded) = self.module_of(&instance) else {
                 continue;

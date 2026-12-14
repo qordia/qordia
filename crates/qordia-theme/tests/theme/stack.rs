@@ -36,7 +36,8 @@ fn the_teams_tokens_go_over_the_desks_once_they_resolve() {
         tree(&json!({ "color": { "accent": { "$type": "color", "$value": value } } }))
     };
     let desk = ThemeStack::new(DEFAULT.clone(), None, Some(accent(0.5))).unwrap();
-    let team = desk.clone().with_team(accent(1.0)).unwrap();
+    let team = desk.clone().with_team(&accent(0.8)).unwrap();
+    let team = team.with_team(&accent(1.0)).unwrap();
     let shown = |stack: &ThemeStack| {
         let resolved = stack.resolve(Mode::Light, &SystemLook::default()).unwrap();
         resolved.tokens()["color.accent"].clone()
@@ -46,7 +47,7 @@ fn the_teams_tokens_go_over_the_desks_once_they_resolve() {
         ("#800000".to_owned(), "#ff0000".to_owned())
     );
     let broken = tree(&json!({ "color": { "accent": { "$value": "{color.nope}" } } }));
-    let error = desk.with_team(broken).unwrap_err();
+    let error = desk.with_team(&broken).unwrap_err();
     has(&lines(error.issues()), "`{color.nope}` names nothing");
 }
 

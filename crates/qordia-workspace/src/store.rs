@@ -42,7 +42,8 @@ pub trait StateStore: Send + Sync {
     /// As [`Self::write`].
     fn remove(&self, place: &Place, key: &Key, expected: &Etag) -> Result<(), StoreError>;
 
-    /// The keys in `place` after `after`, in byte order, at most [`Limit::DocumentsPerPage`].
+    /// The keys in `place` after `after`, in byte order: [`Limit::DocumentsPerPage`] of them, or
+    /// all if there are fewer.
     ///
     /// # Errors
     ///
@@ -136,6 +137,9 @@ pub enum StoreError {
     /// Users may not change the team's documents.
     #[error("the team's documents are read-only")]
     ReadOnly,
+    /// The documents are for a role the user does not have, or the desk does not grant.
+    #[error("the documents are for a role that the user does not have on this desk")]
+    OtherRole,
     /// The user may not do that.
     #[error("the state service refused: {0}")]
     Denied(String),
@@ -169,7 +173,7 @@ impl Classify for StoreError {
         match self {
             Self::Stale | Self::Newer | Self::NotSensitive => ErrorCode::Conflict,
             Self::Limit(error) => error.code(),
-            Self::ReadOnly | Self::Denied(_) => ErrorCode::PermissionDenied,
+            Self::ReadOnly | Self::OtherRole | Self::Denied(_) => ErrorCode::PermissionDenied,
             Self::Unauthenticated(_) => ErrorCode::Unauthenticated,
             Self::Unavailable(_) => ErrorCode::Unavailable,
             Self::Invalid(_) => ErrorCode::Internal,

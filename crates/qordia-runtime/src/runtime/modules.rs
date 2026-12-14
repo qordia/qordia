@@ -14,9 +14,7 @@ use qordia_types::ModuleInfo;
 use qordia_types::choice_requested_v1::ChoiceApp;
 use qordia_types::monitor_v1 as wire;
 use qordia_types::windows_v1::WindowEventType;
-use qordia_windows::{
-    Change, Content, HostEvent, Kind, PageTheme, Size, Style, WindowRegistry, WindowSpec,
-};
+use qordia_windows::{Change, Content, HostEvent, Kind, Size, Style, WindowRegistry, WindowSpec};
 
 use super::Runtime;
 use super::slots::{SlotWindow, slot_of};
@@ -41,7 +39,7 @@ impl Runtime {
     /// the module windows still open close.
     pub(super) fn open_modules(&self) {
         self.close_modules();
-        for loaded in self.modules.session_modules() {
+        for loaded in self.admitted().modules.session_modules() {
             if let Err(error) = self.open_module(loaded, None) {
                 let module = &loaded.module.id;
                 tracing::warn!(%module, %error, "cannot open a module's window");
@@ -66,19 +64,39 @@ impl Runtime {
             }
             instance
         };
-        let window = spec(
-            loaded,
-            instance.clone(),
-            self.texts().module_title(loaded),
-            self.page_theme(),
-            self.translucent(),
-        );
-        let asked = self.ports.host.open(window);
+        let asked = (self.ports.host).open(self.module_spec(loaded, instance.clone()));
         if asked.is_err() {
             // A refused request gets no report from the host, so free its place here.
             self.module_windows().registry.release(&instance)?;
         }
         Ok(asked?)
+    }
+
+    /// The window of `loaded`, as `instance`. The host makes its page, which runs the module's
+    /// script.
+    fn module_spec(&self, loaded: &Loaded, instance: InstanceId) -> WindowSpec {
+        let module = &loaded.module;
+        let window = module.window;
+        WindowSpec {
+            kind: Kind::Module,
+            app: module.id.app_id().clone(),
+            instance,
+            key: module.id.key().clone(),
+            title: self.texts().module_title(loaded),
+            content: Content::Bundle {
+                path: "/".to_owned(),
+            },
+            storage: self.storage(None),
+            protection: self.protection_of(Principal::Module(loaded)),
+            copy_notice: self.copy_notice(Principal::Module(loaded)),
+            spot: None,
+            size: window.map_or(Size::DEFAULT, |window| window.size),
+            resizable: window.is_none_or(|window| window.resizable),
+            focusable: window.is_none_or(|window| window.focusable),
+            style: window.map_or(Style::NORMAL, |window| window.style),
+            theme: self.page_theme(),
+            translucent: self.translucent(),
+        }
     }
 
     /// Shows the module windows their modules want shown, or hides them while nobody may use
@@ -215,10 +233,7 @@ impl Runtime {
 
     /// The app id FDC3 knows the window of `instance` by: its module's id, or its app's.
     pub(super) fn fdc3_app_of(&self, instance: &InstanceId) -> Result<AppId, RuntimeError> {
-        Ok(match self.owner_of(instance)? {
-            Principal::App(app) => app.id.clone(),
-            Principal::Module(loaded) => loaded.module.id.app_id().clone(),
-        })
+        Ok(self.owner_of(instance)?.app_id().clone())
     }
 
     /// The page of `instance` has gone: it loads another page, or its window closed. What it
@@ -280,6 +295,9 @@ impl Runtime {
         if let HostEvent::OpenFailed { reason, .. } = event {
             tracing::warn!(%instance, %reason, "a module's window did not open");
         }
+        if matches!(change, Change::Event(WindowEventType::AppLaunched, _)) {
+            self.check_capture(instance);
+        }
         match change {
             Change::Event(WindowEventType::AppLaunched, _) if over => {
                 self.close_windows(core::slice::from_ref(instance));
@@ -317,7 +335,7 @@ impl Runtime {
     }
 
     fn module_by(&self, app: &AppId) -> Option<&Loaded> {
-        let mut modules = self.modules.modules().iter();
+        let mut modules = self.all_modules.modules().iter();
         modules.find(|loaded| loaded.module.id.app_id() == app)
     }
 
@@ -325,36 +343,6 @@ impl Runtime {
     /// nor across a call to a port.
     pub(super) fn module_windows(&self) -> MutexGuard<'_, ModuleWindows> {
         lock(&self.module_windows)
-    }
-}
-
-/// The window of `loaded`, as `instance`, titled `title`, its pages given `theme`, and translucent
-/// or not. The host makes its page, which runs the module's script.
-fn spec(
-    loaded: &Loaded,
-    instance: InstanceId,
-    title: String,
-    theme: Option<PageTheme>,
-    translucent: bool,
-) -> WindowSpec {
-    let module = &loaded.module;
-    let window = module.window;
-    WindowSpec {
-        kind: Kind::Module,
-        app: module.id.app_id().clone(),
-        instance,
-        key: module.id.key().clone(),
-        title,
-        content: Content::Bundle {
-            path: "/".to_owned(),
-        },
-        spot: None,
-        size: window.map_or(Size::DEFAULT, |window| window.size),
-        resizable: window.is_none_or(|window| window.resizable),
-        focusable: window.is_none_or(|window| window.focusable),
-        style: window.map_or(Style::NORMAL, |window| window.style),
-        theme,
-        translucent,
     }
 }
 

@@ -37,7 +37,12 @@ ones:
   stranger learns nothing of what is there.
 - **The user.** It comes from the token's issuer and `sub`, never from the URL. A path that names
   another desk or key still reaches only this user's documents.
-- **The team.** Team documents are read-only to desks until E6.
+- **The team.** The user's roles come from the access token too, by the grants in the desk's manifest,
+  which the service reads from a folder of its own (`QORDIA_DESKS`). The documents for a role the user
+  does not have get `403`, and lists leave them out. Only a user with a role in `auth.roles.admins`
+  changes the team's documents. On a desk whose manifest the service does not have, nobody does.
+- **What is kept.** When each user last used each desk, to the day, beside their documents, so that
+  those of users who left [can be deleted](../storage-operations.md#users-who-leave).
 - **Limits.** The size, depth and number of documents are the generated limits that desks keep to
   as well. Each user has only so many streams of changes on each replica.
 
@@ -56,8 +61,9 @@ ones:
   the server's memory provider, since its Windows runners cannot run the database. There it has no
   database credential to find, so only the marks are checked.
 - **Users kept apart.** The conformance suite writes as one user, and reads, replaces and deletes as
-  another, for a document, a list and a stream of changes. `pnpm test:storage` runs it against every first-party provider,
-  the Rust service, and the sample service in Python.
+  another, for a document, a list and a stream of changes. On a desk with roles, it also reads and
+  writes a role's documents as users with and without the role. `pnpm test:storage` runs it against
+  every first-party provider, the Rust service, and the sample service in Python.
 
 ## What this does not protect against
 

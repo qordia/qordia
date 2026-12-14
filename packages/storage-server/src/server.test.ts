@@ -8,11 +8,21 @@ import { toSegment } from '@qordia/protocol/storage';
 import { type TestIssuer, checkService, testIssuer } from '@qordia/storage-conformance';
 import { MemoryProvider, type StorageProvider } from '@qordia/storage-provider-kit';
 
-import { type StorageServerOptions, createStorageServer } from './index';
+import { type DeskRoles, type StorageServerOptions, createStorageServer } from './index';
 
 const AUDIENCE = 'qordia.state';
 /** A document with a marker that no record may hold. */
 const DOCUMENT = JSON.stringify({ revision: { at: 1, by: 'a' }, value: { note: 'DOCSECRET' } });
+/** A desk whose users' groups grant a role, and one that lets them write for the team. */
+const TRADING: DeskRoles = {
+  claim: 'groups',
+  grants: new Map([
+    ['desk-team', ['g-desk-team']],
+    ['trader', ['g-traders']],
+  ]),
+  admins: ['desk-team'],
+};
+const DESKS = new Map([['trading', TRADING]]);
 /** A line of the log: no desk, key or token. */
 const LINE = /^(GET|PUT|DELETE) [/\w*]* \d{3} \d+ms$/;
 
@@ -50,13 +60,23 @@ async function serve(
   return { lines, records };
 }
 
-/** The checks of the conformance suite that the service at `url` does not pass. */
+/** The token of `subject`, whose groups are `groups`. */
+const member = (subject: string, ...groups: string[]) =>
+  issuer.token(subject, AUDIENCE, { groups });
+
+/** The checks of the conformance suite that the service of `DESKS` at `url` does not pass. */
 async function unpassed(url: string) {
   const results = await checkService({
     url,
     token: await issuer.token('alice', AUDIENCE),
     otherToken: await issuer.token('bob', AUDIENCE),
     badTokens: await issuer.badTokens('alice', AUDIENCE),
+    team: {
+      desk: 'trading',
+      role: 'trader',
+      member: await member('carol', 'g-other', 'g-traders'),
+      admin: await member('dave', 'g-desk-team'),
+    },
   });
   return results.filter(({ outcome }) => outcome !== 'passed');
 }
@@ -114,11 +134,24 @@ const CONTROLS: [string, () => StorageProvider][] = [
   ['lets one desk win when many change a document at once', () => new Racy()],
 ];
 
+/** What grants a role to everyone, and the check that must fail. */
+const GENEROUS: [string, Partial<DeskRoles>][] = [
+  [
+    "gives everyone the team's documents, and a role's only to who has it",
+    { claim: 'aud', grants: new Map([...TRADING.grants, ['trader', [AUDIENCE]]]) },
+  ],
+  [
+    "lets only an admin write the team's documents",
+    { claim: 'aud', grants: new Map([...TRADING.grants, ['desk-team', [AUDIENCE]]]) },
+  ],
+];
+
 describe('the storage server', () => {
   it('passes the conformance suite, and logs no desk, key or token', async () => {
-    const { lines } = await serve(new MemoryProvider(), async (url) => {
+    const use = async (url: string) => {
       expect(await unpassed(url)).toEqual([]);
-    });
+    };
+    const { lines } = await serve(new MemoryProvider(), use, { desks: DESKS });
     expect(lines.filter((line) => !LINE.test(line))).toEqual([]);
   }, 120_000);
 
@@ -166,6 +199,45 @@ describe('the storage server', () => {
       },
       { keys: `${issuer.issuer}/keys` },
     );
+  });
+});
+
+describe('the storage server on a desk with roles', () => {
+  it.each(GENEROUS)(
+    'makes the suite fail "%s" where everyone has the role, and leaves no document',
+    async (name, roles) => {
+      const provider = new MemoryProvider();
+      const use = async (url: string) => {
+        expect((await unpassed(url)).map((it) => it.name)).toContain(name);
+      };
+      const desks = new Map([['trading', { ...TRADING, ...roles }]]);
+      await serve(provider, use, { desks });
+      const { found } = await provider.scan(null, 256);
+      const seen = found.filter(({ namespace }) => namespace.endsWith('/seen'));
+      expect(found).toEqual(seen);
+      expect(found).not.toEqual([]);
+    },
+    120_000,
+  );
+
+  it('tells everyone on a desk that the documents of the team changed', async () => {
+    const use = async (url: string) => {
+      const desk = `${url}/v1/${toSegment('trading')}`;
+      const authorization = `Bearer ${await issuer.token('alice', AUDIENCE)}`;
+      const events = await fetch(`${desk}/events`, { headers: { authorization } });
+      const put = await fetch(`${desk}/team/workspace/YQ?role=trader`, {
+        method: 'PUT',
+        headers: {
+          authorization: `Bearer ${await member('dave', 'g-desk-team')}`,
+          'if-none-match': '*',
+        },
+        body: DOCUMENT,
+      });
+      expect(put.status).toBe(204);
+      const stream = events.body?.pipeThrough(new TextDecoderStream()).getReader();
+      expect((await stream?.read())?.value).toBe('data: {"scope":"team","kind":"workspace"}\n\n');
+    };
+    await serve(new MemoryProvider(), use, { desks: DESKS });
   });
 });
 

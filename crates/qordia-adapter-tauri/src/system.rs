@@ -1,12 +1,10 @@
-//! OS-backed implementations of small ports: randomness, the clock, and how long the user has been
-//! idle.
+//! OS-backed implementations of small ports: randomness, and how long the user has been idle.
 
 use core::sync::atomic::{AtomicU64, Ordering};
 use core::time::Duration;
-use std::time::UNIX_EPOCH;
 
 use qordia_auth::{Entropy, NoEntropy, Presence};
-use qordia_core::{Clock, IdGen, Timestamp};
+use qordia_core::IdGen;
 
 /// The operating system's random source.
 #[derive(Debug, Default)]
@@ -67,26 +65,9 @@ impl Presence for OsPresence {
     }
 }
 
-/// The system's wall clock, which also stamps the desktop agent's messages. A time before 1970
-/// reads as 1970.
-#[derive(Debug, Default)]
-pub struct SystemClock;
-
-impl Clock for SystemClock {
-    fn now(&self) -> Timestamp {
-        Timestamp::EPOCH.saturating_add(UNIX_EPOCH.elapsed().unwrap_or_default())
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn the_clock_reads_the_present() {
-        // Later than 2024-01-01.
-        assert!(SystemClock.now().as_millis() > 1_704_067_200_000);
-    }
 
     #[cfg(windows)]
     #[test]

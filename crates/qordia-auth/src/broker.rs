@@ -2,6 +2,7 @@
 //! nothing itself, so every rule here can be tested without a provider, a browser or a clock.
 
 mod policy;
+mod refresh;
 mod sign_in;
 
 use core::time::Duration;
@@ -19,9 +20,9 @@ use crate::attempt::Secrets;
 use crate::error::AuthError;
 use crate::ports::{ExchangeId, IdpAnswer, IdpError, IdpRequest, Report, desk_entry};
 use crate::roles::Missing;
-use crate::scopes::{AppScopes, joined, user_for};
+use crate::scopes::{AppScopes, user_for};
 use crate::secret::{AccessToken, RefreshToken};
-use crate::session::{Active, Exchange, Refreshing, Session, SignedOut, Why};
+use crate::session::{Session, SignedOut};
 use crate::stored;
 
 /// Why an answer of the wrong kind is refused.
@@ -73,6 +74,8 @@ pub enum Action<W> {
     Save(SecretString),
     /// Empty the secret store.
     Clear,
+    /// Log why the user's roles stay as they were, whatever the ID token of a refresh says.
+    KeepRoles(IdpError),
     /// Answer whoever waited: with the token they asked for, or with none once they signed in.
     Reply(W, Result<Option<AccessToken>, AuthError>),
 }
@@ -145,8 +148,8 @@ impl<W> Broker<W> {
         self.session.live().map(|live| &live.roles)
     }
 
-    /// Why the user who just signed in has no roles, when the ID token did not have the claim
-    /// that grants them.
+    /// Why the signed-in user has no roles, when the last ID token did not have the claim that
+    /// grants them.
     #[must_use]
     pub fn missing_roles(&self) -> Option<Missing> {
         self.session.live().and_then(|live| live.missing)
@@ -233,31 +236,6 @@ impl<W> Broker<W> {
         }
     }
 
-    /// Asks the provider for a sign of life when it is time, or else for the token someone waits
-    /// for.
-    fn go_on(&mut self, mut active: Active, now: Timestamp) -> Session {
-        let scopes = if now >= active.live.due {
-            // Whatever the answer, so that an app's calls cannot put off the next.
-            active.live.due = now.saturating_add(self.keep_alive());
-            Some(AppScopes(BTreeSet::new()))
-        } else {
-            self.waiting.first().map(|(scopes, _)| scopes.clone())
-        };
-        let Some(scopes) = scopes else {
-            return Session::Active(active);
-        };
-        let token = active.live.refresh.clone();
-        let id = self.send(IdpRequest::Refresh {
-            token,
-            scopes: joined(&scopes.0),
-        });
-        Session::Refreshing(active.refresh(Exchange {
-            id,
-            scopes,
-            since: now,
-        }))
-    }
-
     fn answered(
         &mut self,
         session: Session,
@@ -283,66 +261,6 @@ impl<W> Broker<W> {
                 session
             }
         }
-    }
-
-    fn refreshed(
-        &mut self,
-        it: Refreshing,
-        answer: Result<IdpAnswer, IdpError>,
-        now: Timestamp,
-    ) -> Session {
-        let (mut active, Exchange { scopes, .. }) = it.done();
-        let error = match answer {
-            Ok(IdpAnswer::Refreshed {
-                access,
-                lasts,
-                refresh,
-            }) => {
-                // Kept before anyone gets a token, as the old one may be good no more. Under an
-                // offline grace, kept each time, so that a desk started offline counts from now.
-                let rotated = refresh.is_some();
-                if let Some(refresh) = refresh {
-                    active.live.refresh = refresh;
-                }
-                active.live.heard = now;
-                self.failing_since = None;
-                if rotated || self.auth.offline.is_some() {
-                    self.save(&active.live);
-                }
-                self.settle(|waits| *waits == scopes, &Ok(Some(access.clone())));
-                active.live.tokens.put(scopes, access, lasts, now);
-                return self.go_on(active, now);
-            }
-            Ok(_) => IdpError::Invalid(UNASKED.to_owned()),
-            Err(IdpError::Ended(_)) if scopes.0.is_empty() => {
-                return Session::Locked(self.end(active.lock(Why::Expired)));
-            }
-            // Perhaps one API wants more of the user, so ask about the session itself.
-            Err(error @ IdpError::Ended(_)) => {
-                active.live.due = now;
-                error
-            }
-            Err(error) => error,
-        };
-        // A provider that refuses or ends a token has answered. One out of reach, or an answer it
-        // cannot have sent, as a captive portal's page, has not: then the session itself is asked
-        // about again, however often apps call, and only its answer may end it.
-        let offline = matches!(error, IdpError::Unreachable(_) | IdpError::Invalid(_));
-        if offline {
-            let since = *self.failing_since.get_or_insert(now);
-            active.live.due = active
-                .live
-                .due
-                .min(self.ask_again(&active.live, since, now));
-            if scopes.0.is_empty() && self.cut_off(&active.live, since, now) {
-                return Session::Locked(self.end(active.lock(Why::Expired)));
-            }
-        } else {
-            self.failing_since = None;
-        }
-        let down = matches!(error, IdpError::Unreachable(_));
-        self.settle(|waits| down || *waits == scopes, &Err(error.into()));
-        self.go_on(active, now)
     }
 
     fn sign_out(&mut self, session: Session) -> Session {

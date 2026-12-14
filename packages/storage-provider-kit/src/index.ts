@@ -6,15 +6,15 @@
  * @packageDocumentation
  */
 export { checkProvider } from './check';
-export { MemoryProvider } from './memory';
-export { longestNamespace, namespace, userKey } from './namespace';
+export { MemoryProvider, byUtf8 } from './memory';
+export { type Owner, longestNamespace, namespace, userKey, userOf } from './namespace';
 export { type Placed, scanFrom, scanPage } from './scan';
 
 /** A document as a provider keeps it. */
 export interface Stored {
   /** Its JSON text, as it came. */
   readonly document: string;
-  /** Names this version. Two versions share one only if their text is the same. */
+  /** Names this version. Two, of any documents, share one only if their text is the same. */
   readonly etag: string;
 }
 

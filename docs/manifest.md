@@ -85,15 +85,25 @@ are optional; apps that look for handlers see the `displayName`. An app handles 
 intents. Apps raise intents and send context types by exact name, so names must not be blank
 or have spaces at either end.
 
-Qordia adds four fields:
+Qordia adds seven fields:
 - `window`: `width` and `height` in logical pixels (200 to 16384 wide, 150 to 16384 high;
   1024 by 768 by default), and `resizable` (default `true`).
+- `session`: shares cookies, storage and sign-ins with the other apps that name the same session.
+  Without it, the app keeps its own, which no other app can read, even on the same address. See
+  [apps are apart](data-protection.md#apps-are-apart).
+- `protection`: what its user may not take out of its windows: `capture`, `print` and `download`,
+  each `allow`, the default, or `block`, and `clipboard`, where they may paste what they copy there:
+  `allow`, `desk`, `app` or `block`. See
+  [what leaves a window](data-protection.md#what-leaves-a-window).
+- `roles`: the [roles](#roles) whose users have the app. Without it, everyone does.
 - `permissions`: what the app may do beyond FDC3 and its own windows, from its own windows and
   its own origin only. It gets nothing else:
   - `apps.launch`: open windows of the desk's apps.
   - `windows.manage`: see, control and hear from the windows of every app.
   - `state.shared`: read and change the state that apps share.
   - `workspaces.manage`: save, restore, list and delete the user's workspaces.
+  - `workspaces.publish`: give the team a workspace, or take one back, for a user with a role in
+    `auth.roles.admins`.
   - `auth.signOut`: sign the user out of the desk.
   - `channels.manage`: put the window of any app on a user channel, or take it off.
   - `settings.manage`: see every setting of the desk and the key of each command, and give the
@@ -105,7 +115,8 @@ Qordia adds four fields:
   [theme](#theme) as a CSS custom property, such as `--q-color-surface`, in the cascade layer
   `qordia.theme`, kept current as the mode changes. The page's own rules for those properties win
   if they are in no layer; a page that keeps them in layers names `qordia.theme` first, as in
-  `@layer qordia.theme, app;`. `off` gives them nothing.
+  `@layer qordia.theme, app;`. `off` gives them nothing, and on Windows their `prefers-color-scheme`
+  is the system's rather than the desk's.
 
 ### Modules
 
@@ -144,6 +155,7 @@ menu and a second start do.
   the desk's copy, never starts. The runtime keeps a copy among the desk's local data, and loads
   the file again only when the copy does not match. [Machine policy](policy.md#modules) can run
   only pinned modules (`RequireModuleIntegrity`).
+- `roles`: the [roles](#roles) whose users have the module. Without it, everyone does.
 - `permissions`: the most the module may have. It gets the permissions its own `qordia-module.json`
   asks for that are also listed here, so `[]` gives it none. A module from a folder at a URL other
   than localhost must have this list, because its manifest could change after the desk listed it;
@@ -210,8 +222,8 @@ contrast, when the system asks for it, wins over any of them.
 - `overrides`: tokens over the theme's, in every mode, in the W3C design tokens format 2025.10.
 
 Every window's title bar follows the mode the desk shows, and so does the colour scheme every page
-prefers (`prefers-color-scheme`), an app's with `theme.inject` `off` too: the desk's webviews share
-one profile, which keeps one scheme for them all. With `mode` `system`, that is the system's.
+prefers (`prefers-color-scheme`), except on Windows an app's with `theme.inject` `off`, which is the
+system's.
 
 A theme that holds code, does not resolve in every mode, or needs another version of the runtime
 is left out: the desk shows the default theme, the user gets a notification, and the log and the
@@ -275,6 +287,7 @@ and `qordia.desk.locale`, with their values), the title of their group, `qordia.
 | `unmanaged` | {desk} (unmanaged) (the tray, where machine policy does not manage the computer) |
 | `aboutDesk`, `aboutRuntime`, `aboutTheme` | Desk, Runtime, Theme (the About page) |
 | `notified`, `newNotification` | {app}: {title}, New notification (system notifications) |
+| `copyStays` | What you copied in {desk} cannot be pasted here. (what is pasted where a [copy may not go](data-protection.md#what-leaves-a-window)) |
 | `didNotRun` | It did not run: {error} (a command of the tray) |
 | `diagnosticsAt` | Diagnostics are in {file}. They name you and this computer, and hold no token, context or document. |
 | `signIn`, `cancel` | Sign in, Cancel (the sign-in page) |
@@ -333,6 +346,23 @@ comes from, as for a manifest (`AllowedManifestUrls`), unless the manifest pins 
 be loaded, is not valid or does not match is left out: the user gets a notification, the log
 says why, and so do the [audit records](telemetry.md) (`team.loaded`, `team.rejected`).
 
+Users with one of the desk's [roles](#roles) may have a file more, over the one for everyone:
+
+```json
+"team": {
+  "source": "./team.json",
+  "roles": {
+    "trader": { "source": "./traders.json" },
+    "risk-manager": { "source": "./risk.json" }
+  }
+}
+```
+
+It may give only what differs. Where two of a user's roles give the same value, the role whose name
+comes first in the alphabet wins. The desk loads every file as it starts, and a user who signs in, or
+whose roles change, gets what theirs give. Nobody is kept from reading a file, so put nothing secret
+in one.
+
 The team's keys go before the desk's and the commands' own: a command the team gives no key loses
 one the team gives another. Within the file, a value no setting allows, a key for no command, a key
 another of its commands has, and tokens that do not resolve are left out and the rest applies; the
@@ -382,24 +412,49 @@ roles:
   "claim": "groups",
   "grants": {
     "trader": ["<trading group id>"],
-    "risk-manager": ["<risk group id>", "<audit group id>"]
-  }
+    "risk-manager": ["<risk group id>", "<audit group id>"],
+    "desk-lead": ["<desk lead group id>"]
+  },
+  "admins": ["desk-lead"]
 }
 ```
 
 - `claim`: the claim, exactly as the provider names it. `groups` by default.
 - `grants`: each role and the values of the claim that grant it. A user has a role when the claim
-  holds any of its values, matched exactly. A role's name is lowercase letters, digits and
-  hyphens. A desk grants at most 32 roles, each from at most 64 values.
+  holds any of its values, matched exactly. A role's name is at most 64 lowercase letters, digits
+  and hyphens. A desk grants at most 32 roles, each from at most 64 values.
+- `admins`: the roles whose users may change the [team's layouts](storage-server.md#team-layouts-by-role)
+  on the storage service. Nobody by default.
 
-The desk works out the roles at sign-in and keeps them with the session, so they change only when
-the user signs in again. With `maxMinutes`, that is at least that often; without it, a user moved
-between groups keeps their old roles until the session ends. When the `roles` section changes,
-every user signs in again at the next start. The desk uses roles from milestone E6; until then it
-logs each user's roles at sign-in, so IT can check the grants. Apps do not see them.
+An app or a module may then list the `roles` it is for:
+
+```json
+"apps": [
+  { "appId": "risk-limits", "title": "Risk limits", "roles": ["risk-manager"], "type": "web",
+    "details": { "url": "https://risk.acme.example/" } }
+],
+"modules": [
+  { "source": "@qordia/launcher" },
+  { "source": "@acme/trade-desk", "roles": ["trader", "risk-manager"] }
+]
+```
+
+A user with any of them has it. For anyone else the desk is as if it did not list the app or module:
+no launcher, channel, intent, notification or layout shows it, and opening it fails as for an app the
+desk does not have. A module with `roles` starts with the session,
+so it cannot fill the [`sign-in` slot](modules.md#slots), which shows before anyone has a role.
+
+The desk works out the roles at sign-in, and again whenever the provider sends a new ID token with
+fresh access tokens. It asks for those at least every 25 minutes, so a user moved between groups has
+their new roles soon after the provider knows. The windows of the apps they lost then close, and the
+modules start again. A provider that sends no new ID token leaves the roles as they were at sign-in,
+until `maxMinutes` at the latest. When the `roles` section changes, every user signs in again at the
+next start. The desk logs each user's roles when it works them out, so IT can check the grants. Apps
+do not see them.
 
 The desk's roles decide what the desk shows, not what a service allows: a program running as the
-user can change the session the desk keeps. A service checks the user's token itself.
+user can change the session the desk keeps, and anyone who can fetch the manifest can read it. An
+app's own server checks the user's token itself.
 
 The provider must put the claim in the ID token:
 
@@ -435,15 +490,33 @@ computers:
 | `remote.url` | The state service: https, or http on localhost. |
 | `remote.scopes` | The scopes of an access token for the service. They must be in `auth.scopes`, and no app may have them. |
 | `remote.live` | Whether changes made elsewhere arrive at once. `true` by default. |
+| `remote.kinds` | Kinds of document that go to a service of their own, each with a `url`, `scopes` and `live`: `workspace` (saved layouts), `state` (apps' state), `settings` (the user's settings, keys and default layout) and `theme`. The rest go to `remote.url`. |
 | `defaults.workspace` | The team's saved workspace, for users who have no last session and no default of their own. |
+
+This desk keeps layouts in the company's own service, and everything else in the state service:
+
+```json
+"remote": {
+  "url": "https://state.acme.example",
+  "scopes": ["api://qordia-state/documents"],
+  "kinds": {
+    "workspace": { "url": "https://layouts.acme.example", "scopes": ["api://layouts/documents"] }
+  }
+}
+```
+
+Each service follows the same protocol ([the state service](state-service.md)), and the one for
+`workspace` also takes what admins [publish to the team](storage-server.md#team-layouts-by-role). If
+one cannot be reached, the others go on. Give each service scopes of its own, whose tokens have an
+audience of its own: where two services take the same token, whoever runs one can use it at the other.
 
 With `local.mode` `memory`, a desk loses what it has not sent to the state service when it quits:
 the changes to its windows since the last autosave, edits made while the service could not be
 reached, and sensitive state and users' values of `machine` settings, which never leave the
-computer. Without `remote`, it loses everything. The mode is about the desk's own copy of the user's documents. What apps store in
-their pages, such as cookies and local storage, WebView2 keeps in the desk's folder of the user's
-local app data, as in `cache`. Signing in keeps a refresh token in the system's credential store,
-such as Windows Credential Manager.
+computer. Without `remote`, it loses everything. What apps store in their pages, such as cookies and
+local storage, stays off the disk too, and an app forgets it when its last window closes, its sign-in
+included. Apps that share a `session` forget it with the last window of any of them. Signing in to the
+desk keeps a refresh token in the system's credential store, such as Windows Credential Manager.
 
 ### Where an app loads from
 

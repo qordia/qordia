@@ -19,9 +19,11 @@ impl Limit {
                 64 * 1024 * 1024
             }
             Self::BundleFileBytes | Self::ModuleBytes => 32 * 1024 * 1024,
-            Self::DiagnosticsBytes => 16 * 1024 * 1024,
+            Self::DiagnosticsBytes | Self::MetricsBytes => 16 * 1024 * 1024,
             Self::AuditFileBytes | Self::LogFileBytes => 8 * 1024 * 1024,
-            Self::DocumentBytes | Self::ThemeBytes | Self::StringBytes => 4 * 1024 * 1024,
+            Self::DocumentBytes | Self::ThemeBytes | Self::StringBytes | Self::CopyBytes => {
+                4 * 1024 * 1024
+            }
             Self::StateBytes | Self::NotificationBytes | Self::DockIconBytes => 64 * 1024,
             Self::MessageBytes => 1024 * 1024 + 64 * 1024,
             Self::ProviderBytes => 256 * 1024,
@@ -30,7 +32,7 @@ impl Limit {
             Self::BundlePathBytes | Self::ErrorMessageChars | Self::IconSide => 1024,
             Self::IdLength | Self::DocumentKeyBytes => 256,
             Self::DeskIdLength => 100,
-            Self::SettingNameLength | Self::StringNameLength => 64,
+            Self::SettingNameLength | Self::StringNameLength | Self::GivenNameLength => 64,
             Self::AppKeyLength => 59,
             Self::ModuleIdLength => 56,
             _ => 0,
@@ -98,6 +100,18 @@ impl Limit {
             | Self::SendRetries => 5,
             Self::NotificationButtons => 4,
             _ => 0,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_limit_is_in_one_table() {
+        for limit in Limit::ALL {
+            assert!((limit.size() == 0) != (limit.count() == 0), "{limit}");
         }
     }
 }

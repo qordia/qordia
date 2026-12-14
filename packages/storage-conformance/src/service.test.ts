@@ -24,7 +24,7 @@ afterAll(async () => {
 });
 
 describe('checkService', () => {
-  it('fails every check of what is no storage service, and skips those of streams', async () => {
+  it('fails every check of what is no storage service, and skips those of what it does not say it can do', async () => {
     const results = await checkService({
       url,
       token: await issuer.token('alice', 'qordia.state'),
@@ -32,7 +32,7 @@ describe('checkService', () => {
     });
     const outcomes = new Set(results.map(({ outcome }) => outcome));
     expect(outcomes).toEqual(new Set(['failed', 'skipped']));
-    expect(results.filter(({ outcome }) => outcome === 'skipped')).toHaveLength(2);
+    expect(results.filter(({ outcome }) => outcome === 'skipped')).toHaveLength(6);
     expect(results.find(({ outcome }) => outcome === 'failed')?.error).toContain('502');
   });
 });

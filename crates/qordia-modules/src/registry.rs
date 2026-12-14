@@ -131,8 +131,8 @@ pub struct Registry {
     locks: Locks,
     /// The team's values for settings, each one the setting allows, by id.
     team: BTreeMap<String, Value>,
-    /// The team's keys for commands, by command id.
-    team_keys: BTreeMap<String, Hotkey>,
+    /// The team's keys for commands, by command id, the last added first.
+    team_keys: Vec<BTreeMap<String, Hotkey>>,
     /// The runtime's own settings, by name.
     own: Own,
 }
@@ -149,26 +149,35 @@ impl Registry {
         let mut problems = Vec::new();
         let modules = resolve::accept(listed, apps, runtime, &mut problems);
         keys::unknown_commands(&modules, &mut problems);
-        let clash = &mut |clash: Clash<'_>| problems.push(keys::desk_clash(&clash));
-        let commands = keys::commands(&modules, &[], clash);
-        let dock_items = resolve::dock_items(&modules, &commands, &mut problems);
-        let point = InterceptionPoint::Fdc3Broadcast;
-        let broadcast = resolve::interceptors(&modules, point, &mut problems);
-        for role in ROLES {
-            resolve::one_holder(&modules, role, &mut problems);
-        }
-        let registry = Self {
+        let mut registry = Self {
             modules,
-            commands,
-            dock_items,
-            icons: BTreeMap::new(),
-            broadcast,
-            locks: Locks::default(),
-            team: BTreeMap::new(),
-            team_keys: BTreeMap::new(),
-            own: Own::default(),
+            ..Self::default()
         };
+        registry.merge(&mut problems);
+        for role in ROLES {
+            resolve::one_holder(&registry.modules, role, &mut problems);
+        }
         (registry, problems)
+    }
+
+    /// The registry of the modules that `picks` accepts, as if the desk listed no others: what one
+    /// of them contributes no longer clashes with what the rest do.
+    #[must_use]
+    pub fn only(&self, picks: impl Fn(&Loaded) -> bool) -> Self {
+        let mut some = self.clone();
+        some.modules.retain(picks);
+        // The desk heard of every problem as it started.
+        some.merge(&mut Vec::new());
+        some
+    }
+
+    /// Works out what the modules contribute together.
+    fn merge(&mut self, problems: &mut Vec<Problem>) {
+        let clash = &mut |clash: Clash<'_>| problems.push(keys::desk_clash(&clash));
+        self.commands = keys::commands(&self.modules, &self.team_keys, clash);
+        self.dock_items = resolve::dock_items(&self.modules, &self.commands, problems);
+        let point = InterceptionPoint::Fdc3Broadcast;
+        self.broadcast = resolve::interceptors(&self.modules, point, problems);
     }
 
     /// The modules the desk runs, in its order.
@@ -187,6 +196,11 @@ impl Registry {
     #[must_use]
     pub fn commands(&self) -> &[Contributed<Command>] {
         &self.commands
+    }
+
+    /// The commands that the desk's tray menu lists, in the desk's order.
+    pub fn tray_commands(&self) -> impl Iterator<Item = &Contributed<Command>> {
+        self.commands.iter().filter(|command| command.item.tray)
     }
 
     /// The command with this id.

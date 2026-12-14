@@ -9,11 +9,18 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
+qordia-auth = { workspace = true }
 qordia-core = { workspace = true }
 qordia-types = { workspace = true }
 qordia-workspace = { workspace = true }
-rusqlite = { workspace = true }
 tracing = { workspace = true }
+
+# SQLCipher encrypts with Apple's own CommonCrypto on macOS, and an OpenSSL it brings elsewhere.
+[target.'cfg(target_os = "macos")'.dependencies]
+rusqlite = { workspace = true, features = ["bundled-sqlcipher"] }
+
+[target.'cfg(not(target_os = "macos"))'.dependencies]
+rusqlite = { workspace = true, features = ["bundled-sqlcipher-vendored-openssl"] }
 
 [dev-dependencies]
 qordia-workspace = { workspace = true, features = ["fakes"] }

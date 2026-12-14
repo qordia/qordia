@@ -11,13 +11,12 @@ use crate::settings::check_value;
 
 impl Registry {
     /// Keeps the team's values for settings, and gives commands the team's keys before the desk's
-    /// and their own, in place of any team's before. Returns what it leaves out, at its path in
-    /// the team's file: a value for a setting no module declares, or one the setting does not
-    /// allow; a key for no command, or one another of the team's keys has; and a key the desk or
-    /// a module gives a command that the team gives another.
-    pub fn set_team(&mut self, team: &TeamDefaults) -> Vec<Issue> {
+    /// and their own, each over those of any team's defaults added before. Returns what it leaves
+    /// out, at its path in the team's file: a value for a setting no module declares, or one the
+    /// setting does not allow; a key for no command, or one another of the file's keys has; and a
+    /// key that a command had, which the file gives another.
+    pub fn add_team(&mut self, team: &TeamDefaults) -> Vec<Issue> {
         let mut issues = Vec::new();
-        self.team = BTreeMap::new();
         for (id, value) in &team.settings {
             match self.team_value(id, value) {
                 Ok(()) => drop(self.team.insert(id.clone(), value.clone())),
@@ -30,9 +29,12 @@ impl Registry {
             let at = key_path("hotkeys", command);
             issues.push(Issue::new(at, "no module of the desk has the command", fix));
         }
+        if over.is_empty() {
+            return issues;
+        }
         let clash = &mut |clash: Clash<'_>| issues.extend(team_clash(&clash, over));
-        self.commands = keys::commands(&self.modules, &[over], clash);
-        self.team_keys.clone_from(over);
+        self.team_keys.insert(0, over.clone());
+        self.commands = keys::commands(&self.modules, &self.team_keys, clash);
         issues
     }
 
@@ -53,7 +55,7 @@ impl Registry {
 /// gives a key another of its keys has, or takes the desk's key, or a module's, from a command.
 fn team_clash(clash: &Clash<'_>, over: &BTreeMap<String, Hotkey>) -> Option<Issue> {
     let (holder, held) = clash.holder;
-    if clash.over {
+    if clash.over && over.get(clash.command) == Some(clash.wanted) {
         let problem = format!("`{}` is already the key of `{holder}`", clash.wanted);
         let at = key_path("hotkeys", clash.command);
         return Some(Issue::new(at, problem, "give the command another key"));

@@ -39,11 +39,11 @@ impl Desk {
         }
     }
 
-    /// Writes the team's workspace `name`, as a sync does.
+    /// Writes the team's workspace `name` that alice sees, as a sync does.
     fn publish(&self, name: &str, value: Value) {
         let place = Place {
             desk: self.desk.clone(),
-            owner: Owner::Team,
+            owner: Owner::TeamOf(self.layouts("alice").user),
             kind: Kind::Synced(SyncedKind::Workspace),
         };
         let mut document = document(1);
@@ -95,7 +95,7 @@ fn a_user_has_their_own_workspaces_and_the_teams() {
         list(&alice),
         expected.map(|(name, team, default)| (name.to_owned(), team, default))
     );
-    assert_eq!(list(&bob).len(), 2);
+    assert_eq!(list(&bob), [], "the team may have other workspaces for bob");
     assert_eq!(alice.get(&key("Open")).unwrap(), Some(with("chart")));
     alice.remove(&key("Open")).unwrap();
     assert_eq!(alice.get(&key("Open")).unwrap(), Some(with("team")));

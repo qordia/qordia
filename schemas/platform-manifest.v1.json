@@ -184,6 +184,16 @@
         "window": {
           "$ref": "#/definitions/WindowOptions"
         },
+        "session": {
+          "description": "Shares cookies, storage and sign-ins with the other apps that name the same session, such as the apps of one vendor. An app without one keeps its own, which no other app can read. At most 64 lowercase letters, digits and hyphens. Apps of one session also share `prefers-color-scheme`, so their `theme.inject` must agree, and they can read what each other keeps, so their `protection` must.",
+          "type": "string"
+        },
+        "protection": {
+          "$ref": "#/definitions/AppProtection"
+        },
+        "roles": {
+          "$ref": "#/definitions/RoleNames"
+        },
         "permissions": {
           "description": "Platform features the app may use. It gets nothing that is not listed here.",
           "type": "array",
@@ -199,6 +209,45 @@
         }
       }
     },
+    "AppProtection": {
+      "title": "AppProtection",
+      "description": "What its user may take out of the app's windows. Machine policy may allow less, never more. Apps that share a `session` need the same.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "capture": {
+          "description": "Screenshots, recordings and shared screens of the app's windows. With `block`, the windows are black in them. Windows only: elsewhere the desk records that the window is not protected.",
+          "$ref": "#/definitions/Allowance"
+        },
+        "print": {
+          "description": "Printing the app's pages, or saving them as a PDF.",
+          "$ref": "#/definitions/Allowance"
+        },
+        "download": {
+          "description": "Saving files from the app's pages.",
+          "$ref": "#/definitions/Allowance"
+        },
+        "clipboard": {
+          "$ref": "#/definitions/ClipboardReach"
+        }
+      }
+    },
+    "ClipboardReach": {
+      "title": "ClipboardReach",
+      "description": "Where the user may paste what they copy in a window. `allow`: anywhere. `desk`: in the windows of the desk. `app`: in the app's own windows. `block`: nowhere, as they cannot copy.",
+      "$comment": "From the least strict to the strictest, as the strictest of the manifest and policy wins.",
+      "type": "string",
+      "enum": ["allow", "desk", "app", "block"],
+      "default": "allow"
+    },
+    "Allowance": {
+      "title": "Allowance",
+      "description": "Whether the user may do it.",
+      "$comment": "From the least strict to the strictest, as the strictest of the manifest and policy wins.",
+      "type": "string",
+      "enum": ["allow", "block"],
+      "default": "allow"
+    },
     "AppTheme": {
       "title": "AppTheme",
       "description": "How the desk's theme reaches the app's pages.",
@@ -206,7 +255,7 @@
       "additionalProperties": false,
       "properties": {
         "inject": {
-          "description": "`vars`, the default: the app's own pages get every token of the desk's theme as a CSS custom property, such as `--q-color-surface`, which follows the mode the desk shows. `off`: nothing is injected, so the pages look as they would anywhere else.",
+          "description": "`vars`, the default: the app's own pages get every token of the desk's theme as a CSS custom property, such as `--q-color-surface`, which follows the mode the desk shows. `off`: nothing is injected, and `prefers-color-scheme` is the system's, so the pages look as they would anywhere else.",
           "type": "string",
           "enum": ["vars", "off"]
         }
@@ -456,6 +505,10 @@
           "const": "workspaces.manage"
         },
         {
+          "description": "Give the team a copy of one of the user's own workspaces, for everyone or for one role, and take one back. The user also needs one of the roles in `auth.roles.admins`.",
+          "const": "workspaces.publish"
+        },
+        {
           "description": "Sign the user out of the desk.",
           "const": "auth.signOut"
         },
@@ -571,6 +624,9 @@
         "permissions": {
           "$ref": "#/definitions/PermissionCeiling"
         },
+        "roles": {
+          "$ref": "#/definitions/RoleNames"
+        },
         "settings": {
           "description": "Values for the settings the module declares, by name. Users may change them for themselves.",
           "type": "object",
@@ -604,7 +660,7 @@
     },
     "DeskTeam": {
       "title": "DeskTeam",
-      "description": "The team's defaults: a file (`team.v1.json`) of values for settings, keys for commands and tokens over the theme, each over the desk's own. Users may still give settings values of their own, unless machine policy locks them.",
+      "description": "The team's defaults: a file (`team.v1.json`) of values for settings, keys for commands and tokens over the theme, each over the desk's own, and others over those for some of the desk's roles. Users may still give settings values of their own, unless machine policy locks them.",
       "type": "object",
       "additionalProperties": false,
       "required": ["source"],
@@ -615,6 +671,30 @@
         },
         "integrity": {
           "description": "Pins the file: its sha512 hash, as `sha512-<base64>`, as npm writes `dist.integrity`. The file is used only if it matches. A file from a place machine policy does not allow by itself, or any file when policy wants manifests signed, needs it.",
+          "type": "string"
+        },
+        "roles": {
+          "description": "Files for users with a role, by its name in `auth.roles.grants`, each over the file for everyone. Where two of a user's roles give the same value, the one whose name comes first in the alphabet wins.",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/TeamFile"
+          }
+        }
+      }
+    },
+    "TeamFile": {
+      "title": "TeamFile",
+      "description": "A file of the team's defaults (`team.v1.json`).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source"],
+      "properties": {
+        "source": {
+          "description": "Where the file is, as in `team.source`.",
+          "type": "string"
+        },
+        "integrity": {
+          "description": "Pins the file, as in `team.integrity`.",
           "type": "string"
         }
       }
@@ -684,9 +764,17 @@
         }
       }
     },
+    "RoleNames": {
+      "title": "RoleNames",
+      "description": "The roles, from `auth.roles.grants`, whose users the desk has this for: a user needs one of them. For anyone else the desk is as if this were not listed. Without it, everyone has it.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "Roles": {
       "title": "Roles",
-      "description": "The roles the desk grants its user, from a claim of the provider's ID token, such as the user's groups. They are worked out at sign-in.",
+      "description": "The roles the desk grants its user, from a claim of the provider's ID token, such as the user's groups. They are worked out at sign-in, and again whenever the provider sends a new ID token.",
       "type": "object",
       "additionalProperties": false,
       "required": ["grants"],
@@ -696,13 +784,20 @@
           "type": "string"
         },
         "grants": {
-          "description": "Each role, by name, and the values of the claim that grant it, such as group ids. A role's name is lowercase letters, digits and hyphens.",
+          "description": "Each role, by name, and the values of the claim that grant it, such as group ids. A role's name is at most 64 lowercase letters, digits and hyphens.",
           "type": "object",
           "additionalProperties": {
             "type": "array",
             "items": {
               "type": "string"
             }
+          }
+        },
+        "admins": {
+          "description": "The roles, from `grants`, whose users may change the team's layouts, those for everyone and those for one role, and see in the admin service what the desk's installations run. The services read this from the manifest. Without it, nobody may.",
+          "type": "array",
+          "items": {
+            "type": "string"
           }
         }
       }
@@ -774,6 +869,53 @@
         },
         "scopes": {
           "description": "The scopes of an access token for the service, all of them in `auth.scopes`. No app may have them.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "live": {
+          "description": "Whether changes made elsewhere arrive at once, if the service can tell. `true` by default.",
+          "type": "boolean"
+        },
+        "kinds": {
+          "$ref": "#/definitions/RemoteKinds"
+        }
+      }
+    },
+    "RemoteKinds": {
+      "title": "RemoteKinds",
+      "description": "Kinds of document that a state service of their own keeps, in place of this one.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "workspace": {
+          "$ref": "#/definitions/KindService"
+        },
+        "state": {
+          "$ref": "#/definitions/KindService"
+        },
+        "settings": {
+          "$ref": "#/definitions/KindService"
+        },
+        "theme": {
+          "$ref": "#/definitions/KindService"
+        }
+      }
+    },
+    "KindService": {
+      "title": "KindService",
+      "description": "The state service of one kind of document.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["url", "scopes"],
+      "properties": {
+        "url": {
+          "description": "The service's URL.",
+          "type": "string"
+        },
+        "scopes": {
+          "description": "The scopes of an access token for the service, as in `state.remote.scopes`.",
           "type": "array",
           "items": {
             "type": "string"

@@ -9,7 +9,7 @@ use qordia_types::session_v1::SessionState;
 use serde_json::json;
 use url::Url;
 
-use crate::support::{Desk, authorization, desk, field, redeemed, redirected, refreshed};
+use crate::support::{Desk, authorization, build, field, redeemed, redirected, refreshed};
 
 #[derive(Clone, Copy, Debug)]
 enum Step {
@@ -85,7 +85,7 @@ impl World {
                 Action::Open(page) => self.page = Some(page),
                 Action::Save(_) => self.stored = true,
                 Action::Clear => self.stored = false,
-                Action::Stop => {}
+                Action::Stop | Action::KeepRoles(_) => {}
                 Action::Reply(to, answer) => {
                     assert!(self.answered.insert(to), "{to} is answered twice");
                     let active = desk.broker.state() == SessionState::Active;
@@ -187,9 +187,14 @@ proptest! {
     #[test]
     fn a_session_keeps_its_promises(
         policy in prop_oneof![Just(json!({})), Just(json!({ "idleMinutes": 5, "maxMinutes": 60 }))],
+        roles in any::<bool>(),
         steps in prop::collection::vec(step(), 1..60),
     ) {
-        let mut desk = desk(&policy);
+        let mut auth = json!({ "session": policy });
+        if roles {
+            auth["roles"] = json!({ "grants": { "trader": ["g1"] } });
+        }
+        let mut desk = build(&auth, &["openid", "trades"], None);
         let mut world = World::default();
         for step in steps {
             world.step(&mut desk, step);

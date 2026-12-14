@@ -22,11 +22,24 @@ impl Timestamp {
         self.0
     }
 
+    /// The same as a signed number, as documents and databases have it, or the largest one.
+    #[must_use]
+    pub fn as_signed_millis(self) -> i64 {
+        i64::try_from(self.0).unwrap_or(i64::MAX)
+    }
+
     /// `self + duration`, or the last timestamp there is.
     #[must_use]
     pub fn saturating_add(self, duration: Duration) -> Self {
         let millis = u64::try_from(duration.as_millis()).unwrap_or(u64::MAX);
         Self(self.0.saturating_add(millis))
+    }
+
+    /// `self - duration`, or the epoch if that would be before it.
+    #[must_use]
+    pub fn saturating_sub(self, duration: Duration) -> Self {
+        let millis = u64::try_from(duration.as_millis()).unwrap_or(u64::MAX);
+        Self(self.0.saturating_sub(millis))
     }
 
     /// Time elapsed since `earlier`, or zero if `earlier` is in the future.
@@ -128,11 +141,13 @@ mod tests {
     }
 
     #[test]
-    fn adding_stops_at_the_last_timestamp() {
+    fn times_stop_at_the_first_and_the_last() {
         let last = Timestamp::from_millis(u64::MAX);
         let late = Timestamp::from_millis(u64::MAX - 1);
         assert_eq!(late.saturating_add(Duration::from_millis(2)), last);
         assert_eq!(Timestamp::EPOCH.saturating_add(Duration::MAX), last);
+        assert_eq!(last.saturating_sub(Duration::from_millis(1)), late);
+        assert_eq!(late.saturating_sub(Duration::MAX), Timestamp::EPOCH);
     }
 
     #[test]

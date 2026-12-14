@@ -3,26 +3,24 @@
 
 use qordia_windows::{Content, HostError, Kind, WindowSpec};
 use serde_json::{Value, json};
-use tauri::WebviewUrl;
 use url::Url;
 
 use crate::theme::{THEME_SCHEME, theme_file_url};
-use crate::{bundle_scheme, prefix, scheme_origin, scheme_url};
+use crate::{bundle_scheme, prefix, scheme_origin};
 
 /// The `window.fdc3` preload, bundled from `@qordia/sdk-fdc3` by `cargo xtask codegen`.
 const PRELOAD: &str = include_str!("generated/preload.js");
 
-/// Where the window of `spec` opens.
-pub(crate) fn webview_url(spec: &WindowSpec) -> Result<WebviewUrl, HostError> {
+/// The address of the page of the window of `spec`, as its webview has it.
+pub(crate) fn page_address(spec: &WindowSpec) -> Result<Url, HostError> {
     match &spec.content {
-        Content::Remote(url) => Ok(WebviewUrl::External(url.clone())),
-        Content::Bundle { path } => {
-            let scheme = bundle_scheme(spec.kind, &spec.key);
-            scheme_url(&scheme, path)
-                .map(WebviewUrl::CustomProtocol)
-                .map_err(|error| HostError::Failed(error.to_string()))
-        }
+        Content::Remote(url) => Ok(url.clone()),
+        Content::Bundle { path } => address(&format!("{}{path}", origin(spec))),
     }
+}
+
+pub(crate) fn address(url: &str) -> Result<Url, HostError> {
+    Url::parse(url).map_err(|error| HostError::Failed(error.to_string()))
 }
 
 /// Whether a window of `kind`, whose pages are at `home`, may go to `url`. Tauri gives a page on
@@ -69,9 +67,14 @@ pub(crate) fn preload(spec: &WindowSpec) -> String {
         "instanceId": spec.instance.to_string(),
     });
     let theme = page_theme(spec);
-    format!(
-        "(function () {{\n\"use strict\";\nif (location.origin !== {origin}) return;\nconst QORDIA_IDENTITY = {identity};\nconst QORDIA_THEME = {theme};\n{PRELOAD}\n}})();\n"
-    )
+    scoped(&format!(
+        "if (location.origin !== {origin}) return;\nconst QORDIA_IDENTITY = {identity};\nconst QORDIA_THEME = {theme};\n{PRELOAD}"
+    ))
+}
+
+/// `script` in a function of its own, so that it leaves no globals behind.
+pub(crate) fn scoped(script: &str) -> String {
+    format!("(function () {{\n\"use strict\";\n{script}\n}})();\n")
 }
 
 /// The desk's theme for the pages of `spec`, as the preload takes it: its custom properties, and
@@ -104,7 +107,7 @@ mod tests {
     use super::*;
     use qordia_core::fakes::SequentialIdGen;
     use qordia_core::{AppId, AppKey, InstanceId};
-    use qordia_windows::{PageFont, PageTheme, Size, Style};
+    use qordia_windows::{PageFont, PageTheme, Protection, Size, Storage, Style};
 
     fn spec(content: Content) -> WindowSpec {
         let app = AppId::parse("Blotter").unwrap();
@@ -115,6 +118,9 @@ mod tests {
             instance: InstanceId::generate(&SequentialIdGen::new()),
             title: "Blotter".to_owned(),
             content,
+            storage: Storage::default(),
+            protection: Protection::default(),
+            copy_notice: None,
             spot: None,
             size: Size::DEFAULT,
             resizable: true,
@@ -126,18 +132,15 @@ mod tests {
     }
 
     #[test]
-    fn bundles_load_from_their_own_scheme() {
-        let url = webview_url(&spec(Content::Bundle {
+    fn bundles_load_from_their_own_origin_and_sites_from_their_address() {
+        let bundle = spec(Content::Bundle {
             path: "/index.html?x=1".to_owned(),
-        }))
-        .unwrap();
-        let WebviewUrl::CustomProtocol(url) = url else {
-            panic!("{url:?}")
-        };
-        assert_eq!(url.as_str(), "app-blotter://localhost/index.html?x=1");
-        let remote = Url::parse("https://charts.acme.example/").unwrap();
-        let url = webview_url(&spec(Content::Remote(remote.clone()))).unwrap();
-        assert!(matches!(url, WebviewUrl::External(u) if u == remote));
+        });
+        let page = page_address(&bundle).unwrap();
+        assert_eq!(page.as_str(), served("app-blotter", "/index.html?x=1"));
+        let site = Url::parse("https://charts.acme.example/app?x=1").unwrap();
+        let page = page_address(&spec(Content::Remote(site.clone()))).unwrap();
+        assert_eq!(page, site);
     }
 
     #[test]

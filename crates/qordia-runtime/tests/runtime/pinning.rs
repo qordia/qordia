@@ -79,6 +79,7 @@ impl PackageLoad {
         ModuleFolders {
             own: None,
             pinned: Some(&self.pinned),
+            dev: false,
         }
     }
 

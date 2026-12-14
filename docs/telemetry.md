@@ -24,8 +24,9 @@ and the requests they refused, by place but never by content.
 | `auth.signIn`, `auth.signOut`, `auth.sessionLocked`, `auth.sessionExpired` | The user's session changed. |
 | `permission.denied` | An app or a module made a call it has no permission for. |
 | `app.launched`, `app.closed` | An app's instance started or closed. |
+| `window.unprotected` | A window opened that should stay out of screenshots and recordings, on a system that cannot keep it out. |
 | `bridge.connected`, `bridge.rejected` | A process connected to the local bridge, or was refused (from M7). |
-| `workspace.published` | A team workspace was published (from E6). |
+| `workspace.published` | A user gave the team a workspace, for everyone or for one role. |
 | `update.applied`, `update.rejected` | The runtime updated, or refused an update (from M9). |
 | `storage.written`, `storage.deleted`, `storage.refused` | A storage service wrote or deleted a document, or refused a request. |
 
@@ -76,7 +77,7 @@ they log on standard error. The records have no
 chain, so `qordia audit verify` is for the runtime's files only. The user is the token's issuer and
 subject, once the token is verified. A request refused before that names no user, desk or place, so
 whoever sends one cannot choose what its record says. Otherwise the desk and the place, its scope,
-kind and key, are named when the request spells them as the protocol does. A refusal has its `code`
+kind, role and key, are named when the request spells them as the protocol does. A refusal has its `code`
 and no `reason`. Reads are not recorded, nor is the document or the token.
 
 A write or a delete that the database takes too long over is refused with the code `timeout`: the
@@ -150,11 +151,13 @@ origin, as for [audit records](#sending-records-to-a-siem).
 
 From `heartbeat` up, the runtime posts gauges to `/v1/metrics` under `TelemetryEndpoint`, as OTLP
 protobuf, from the service `qordia-runtime`. Each names its desk (`qordia.desk`), and none names
-the computer, whose name often names its user.
+the computer, whose name often names its user. The heartbeat also has a random id of the
+installation, made the first time it is sent, so that the [admin service](admin-service.md) can count
+what your desks run.
 
 | Metric | Unit | What it reads | Attributes |
 |---|---|---|---|
-| `qordia.heartbeat` | `1` | 1, as the desk starts and every 15 minutes | `qordia.version`, `qordia.webview.version`, `os.description` |
+| `qordia.heartbeat` | `1` | 1, as the desk starts and every 15 minutes | `qordia.version`, `qordia.webview.version`, `os.description`, `qordia.installation` |
 | `qordia.windows` | `{window}` | The windows of an app, opening or open | `qordia.app` |
 | `qordia.queue.depth` | `{item}` | What waits in a queue | `qordia.queue` |
 | `qordia.queue.limit` | `{item}` | The most that queue holds | `qordia.queue` |

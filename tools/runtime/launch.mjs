@@ -1,6 +1,6 @@
 // Builds the runtime as CI does, and runs it for a test with its DevTools open. Windows only: the
 // tests drive the webviews over WebView2's DevTools protocol.
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import {
   existsSync,
@@ -48,13 +48,57 @@ export function deskFolders(id) {
 }
 
 /**
- * Deletes the files of the local desk `id`: its layouts, its state and what its pages stored, so it
- * starts as on a new computer.
+ * Deletes the files of the local desk `id`: its layouts, its state and what its pages stored, the key
+ * of the first two, and its users' sessions, so it starts as on a new computer.
  * @param {string} id
  */
 export function forget(id) {
+  forgetKey(id);
+  forgetSessions(id);
   for (const folder of deskFolders(id)) {
     rmSync(folder, { recursive: true, force: true, maxRetries: 5 });
+  }
+}
+
+/**
+ * Takes the key of the file of the local desk `id` from the user's Credential Manager, if it has one.
+ * @param {string} id
+ */
+export function forgetKey(id) {
+  spawnSync('cmdkey', [`/delete:store:${id}.Qordia`]);
+}
+
+/**
+ * Takes the sessions kept for the local desk `id` from the user's Credential Manager. Each is named
+ * after the desk, its sign-in provider and its client id there.
+ * @param {string} id
+ */
+function forgetSessions(id) {
+  const { stdout } = spawnSync('cmdkey', ['/list'], { encoding: 'utf8' });
+  for (const [, named] of stdout.matchAll(/:target=(.+\.Qordia)\r?$/gm)) {
+    if (named?.startsWith(`${id} `)) {
+      // `cmdkey` takes a name with spaces only with the quotes inside its argument.
+      spawnSync('cmdkey', [`/delete:"${named}"`], { windowsVerbatimArguments: true });
+    }
+  }
+}
+
+/** Whether the user's Credential Manager holds what it is given, which that of a batch logon may not. */
+export function holdsSecrets() {
+  const given = spawnSync('cmdkey', ['/generic:qordia-test', '/user:qordia-test', '/pass:test']);
+  spawnSync('cmdkey', ['/delete:qordia-test']);
+  return given.status === 0;
+}
+
+/**
+ * Says that `checks` did not run and `why`, and in CI also where the run is summed up.
+ * @param {string} checks
+ * @param {string} why
+ */
+export function notRun(checks, why) {
+  console.log(`${checks}: not all checks ran. ${why}`);
+  if (process.env['GITHUB_ACTIONS']) {
+    console.log(`::warning title=${checks} checks not run::${why}`);
   }
 }
 
@@ -222,14 +266,15 @@ export function testApp(appId) {
 }
 
 /**
- * Writes `manifest` to the folder `dir`, with an empty page for each app, and returns its path.
+ * Writes `manifest` to the folder `dir`, with `page` for each app, and returns its path.
  * @param {string} dir
  * @param {{ apps: { appId: string }[] }} manifest
+ * @param {string} [page]
  */
-export function writeDesk(dir, manifest) {
+export function writeDesk(dir, manifest, page = '<!doctype html><title>Test</title>') {
   for (const { appId } of manifest.apps) {
     mkdirSync(`${dir}/${appId}`, { recursive: true });
-    writeFileSync(`${dir}/${appId}/index.html`, '<!doctype html><title>Test</title>');
+    writeFileSync(`${dir}/${appId}/index.html`, page);
   }
   writeFileSync(`${dir}/qordia.json`, JSON.stringify(manifest));
   return `${dir}/qordia.json`;
@@ -245,17 +290,23 @@ function printEnd(log) {
 }
 
 /**
- * Runs the PowerShell `script` in Windows PowerShell, and returns what it prints. It does not pass
- * on `PSModulePath`: under PowerShell 7, as in CI, that names 7's modules, which Windows PowerShell
- * would load in place of its own, and then it has no `Cert:` drive.
+ * The environment of Windows PowerShell, without `PSModulePath`: under PowerShell 7, as in CI, that
+ * names 7's modules, which Windows PowerShell would load in place of its own, and then it has no
+ * `Cert:` drive.
+ */
+export function powershellEnv() {
+  return Object.fromEntries(
+    Object.entries(process.env).filter(([name]) => name.toLowerCase() !== 'psmodulepath'),
+  );
+}
+
+/**
+ * Runs the PowerShell `script` in Windows PowerShell, and returns what it prints.
  * @param {string} script
  */
 export function powershell(script) {
   const args = ['-NoProfile', '-NonInteractive', '-Command', script];
-  const env = Object.fromEntries(
-    Object.entries(process.env).filter(([name]) => name.toLowerCase() !== 'psmodulepath'),
-  );
-  return execFileSync('powershell', args, { encoding: 'utf8', env });
+  return execFileSync('powershell', args, { encoding: 'utf8', env: powershellEnv() });
 }
 
 /**

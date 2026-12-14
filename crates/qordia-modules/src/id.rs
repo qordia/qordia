@@ -2,7 +2,7 @@
 
 use core::fmt;
 
-use qordia_core::{AppId, AppKey, Limit};
+use qordia_core::{AppId, AppKey, Limit, is_lowercase_name};
 
 /// The id under which the runtime keeps its own settings, as a module keeps its: no module may
 /// take it, or an id that clashes with it.
@@ -86,7 +86,7 @@ impl fmt::Display for ModuleId {
 
 /// Lowercase ASCII letters and digits, with `.` and `-` inside: not first or last.
 pub(crate) fn is_dotted(text: &str) -> bool {
-    qordia_manifest::is_lowercase_name(text, b".-")
+    is_lowercase_name(text, b".-")
 }
 
 #[cfg(test)]

@@ -42,7 +42,7 @@ impl Runtime {
                 let id = named()?;
                 let command = self.command(&id)?;
                 if command.module != loaded.module.id {
-                    let owner = command.module.clone();
+                    let owner = command.module;
                     return Err(RuntimeError::NotOwnCommand { command: id, owner });
                 }
                 self.handle_command(me, id, listening);
@@ -62,7 +62,8 @@ impl Runtime {
     /// sign-in page while nobody may use the desk, otherwise the first command of the tray menu,
     /// such as the launcher's.
     pub fn show_home(&self) {
-        self.for_user(self.tray().next().map(|c| c.item.id.as_str()));
+        let modules = &self.admitted().modules;
+        self.for_user(modules.tray_commands().next().map(|c| c.item.id.as_str()));
     }
 
     /// Runs the command `id` for the user, and tells them if it does not run.
@@ -88,13 +89,11 @@ impl Runtime {
 
     /// The commands the desk's tray menu lists, in the desk's order, titled in `texts`.
     pub(super) fn tray_commands(&self, texts: &Texts<'_>) -> Vec<CommandInfo> {
-        self.tray()
+        let modules = &self.admitted().modules;
+        let commands = modules.tray_commands();
+        commands
             .map(|command| self.command_info(command, texts))
             .collect()
-    }
-
-    fn tray(&self) -> impl Iterator<Item = &Contributed<qordia_modules::Command>> {
-        self.modules.commands().iter().filter(|c| c.item.tray)
     }
 
     /// Runs the command `id`: tells the page of its module that handles it. Nothing runs while
@@ -104,7 +103,7 @@ impl Runtime {
         let command = self.command(id)?;
         let Some(page) = self.handling().get(id).cloned() else {
             return Err(RuntimeError::NotHandled {
-                module: command.module.clone(),
+                module: command.module,
                 command: id.to_owned(),
             });
         };
@@ -134,19 +133,20 @@ impl Runtime {
     /// The dock items, in the order a dock shows them, each with the icon the desk read, if any.
     fn dock_items(&self) -> Vec<DockItemInfo> {
         let texts = self.texts();
-        let items = self.modules.dock_items().iter();
+        let modules = &self.admitted().modules;
+        let items = modules.dock_items().iter();
         let info = items.map(|Contributed { module, item }| DockItemInfo {
             id: item.id.clone(),
             title: texts.title(&item.id, &item.title),
-            icon: self.modules.icon(&item.id).map(ToString::to_string),
+            icon: modules.icon(&item.id).map(ToString::to_string),
             command: item.command.clone(),
             module: module.to_string(),
         });
         info.collect()
     }
 
-    fn command(&self, id: &str) -> Result<&Contributed<qordia_modules::Command>, RuntimeError> {
-        let command = self.modules.command(id);
+    fn command(&self, id: &str) -> Result<Contributed<qordia_modules::Command>, RuntimeError> {
+        let command = self.admitted().modules.command(id).cloned();
         command.ok_or_else(|| RuntimeError::NoCommand(id.to_owned()))
     }
 
@@ -171,7 +171,7 @@ impl Runtime {
         texts: &Texts<'_>,
     ) -> CommandInfo {
         let Contributed { module, item } = command;
-        let loaded = self.modules.module(module);
+        let loaded = self.all_modules.module(module);
         CommandInfo {
             id: item.id.clone(),
             title: texts.title(&item.id, &item.title),

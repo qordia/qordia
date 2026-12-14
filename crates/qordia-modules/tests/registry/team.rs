@@ -4,24 +4,10 @@ use std::collections::BTreeMap;
 
 use proptest::prelude::*;
 use qordia_manifest::{Hotkey, TeamDefaults};
-use qordia_modules::{Command, Contributed, Lock, Locks, THEME_MODE};
+use qordia_modules::{Lock, Locks, THEME_MODE};
 use serde_json::json;
 
-use super::{build, commands, desk_keys, id, listed, toasts, value};
-
-/// The key of each of `commands`, in their order.
-fn keys_of(commands: &[Contributed<Command>]) -> Vec<Option<String>> {
-    let key = |c: &Contributed<Command>| c.item.hotkey.as_ref().map(ToString::to_string);
-    commands.iter().map(key).collect()
-}
-
-fn keys_team(keys: &[(&str, &str)]) -> TeamDefaults {
-    let hotkeys = desk_keys(keys);
-    TeamDefaults {
-        hotkeys,
-        ..TeamDefaults::default()
-    }
-}
+use super::{build, commands, desk_keys, id, keys_of, keys_team, listed, toasts, value};
 
 #[test]
 fn the_teams_values_come_between_the_users_and_the_desks() {
@@ -39,7 +25,7 @@ fn the_teams_values_come_between_the_users_and_the_desks() {
         .into(),
         ..TeamDefaults::default()
     };
-    let issues = registry.set_team(&team);
+    let issues = registry.add_team(&team);
     let paths: Vec<&str> = issues.iter().map(|issue| issue.path.as_str()).collect();
     let left_out = [
         "settings[\"acme.toasts.colour\"]",
@@ -101,7 +87,7 @@ fn the_teams_keys_go_before_the_desks_and_the_commands_own() {
         ("acme.one.copy", "Alt+L"),
         ("acme.one.gone", "Alt+G"),
     ]);
-    let issues = registry.set_team(&team);
+    let issues = registry.add_team(&team);
     let found: Vec<(&str, &str)> = issues
         .iter()
         .map(|issue| (issue.path.as_str(), issue.problem.as_str()))
@@ -128,9 +114,23 @@ fn the_teams_keys_go_before_the_desks_and_the_commands_own() {
     let swapped = [own("Alt+F"), own("Alt+L"), own("CmdOrCtrl+K"), None, None];
     assert_eq!(keys_of(registry.commands()), swapped);
 
-    assert_eq!(registry.set_team(&TeamDefaults::default()), []);
-    let again = [own("Ctrl+K"), None, own("Alt+F"), None, own("Alt+L")];
-    assert_eq!(keys_of(registry.commands()), again, "the desk's again");
+    let role = keys_team(&[("acme.one.copy", "Alt+L"), ("acme.one.open", "Alt+O")]);
+    let issues = registry.add_team(&role);
+    let taken: Vec<&str> = issues.iter().map(|issue| issue.problem.as_str()).collect();
+    assert_eq!(
+        taken,
+        [
+            "`Alt+L` was the key of `acme.one.other`, which now has none",
+            "`Alt+L` was the key of `acme.one.last`, which now has none",
+        ],
+        "the team's for everyone, and the module's own"
+    );
+    let over = [own("Alt+O"), None, own("CmdOrCtrl+K"), own("Alt+L"), None];
+    assert_eq!(
+        keys_of(registry.commands()),
+        over,
+        "the last added goes first"
+    );
 }
 
 const KEYS: [&str; 5] = ["Ctrl+K", "CmdOrCtrl+K", "Meta+K", "Alt+F", "Alt+L"];
@@ -147,7 +147,7 @@ proptest! {
         let (mut registry, _) = build(vec![listed("acme.one", &commands(&declared, "acme.one"))]);
         let team: Vec<(String, &str)> = team.iter().map(|(n, k)| (format!("acme.one.c{n}"), KEYS[*k])).collect();
         let team: Vec<(&str, &str)> = team.iter().map(|(c, k)| (c.as_str(), *k)).collect();
-        let issues = registry.set_team(&keys_team(&team));
+        let issues = registry.add_team(&keys_team(&team));
         let keyed: Vec<&Hotkey> = registry.commands().iter().filter_map(|c| c.item.hotkey.as_ref()).collect();
         for (n, key) in keyed.iter().enumerate() {
             prop_assert!(keyed[n + 1..].iter().all(|other| !key.overlaps(other)), "{keyed:?}");
@@ -170,7 +170,7 @@ fn a_users_keys_go_before_the_teams_unless_policy_locks_the_command() {
     ];
     let (mut registry, _) = build(vec![listed("acme.one", &commands(&declared, "acme.one"))]);
     assert_eq!(
-        registry.set_team(&keys_team(&[("acme.one.open", "Alt+O")])),
+        registry.add_team(&keys_team(&[("acme.one.open", "Alt+O")])),
         []
     );
     let user = desk_keys(&[

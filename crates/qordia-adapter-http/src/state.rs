@@ -170,20 +170,25 @@ impl HttpStore {
         place: &Place,
         key: &Key,
     ) -> Result<RequestBuilder, StoreError> {
-        let (desk, scope, kind) = path(place)?;
-        let key = to_segment(key.as_str());
-        let path = [desk.as_str(), &scope, &kind, &key];
-        Ok(self.client.request(method, endpoint(&self.url, &path)))
+        let url = self.place(place, Some(key))?;
+        Ok(self.client.request(method, url))
     }
-}
 
-/// The path of `place` in the protocol: its desk, scope and kind.
-fn path(place: &Place) -> Result<(String, String, String), StoreError> {
-    let (scope, kind) = place
-        .synced()
-        .ok_or_else(|| StoreError::Denied(format!("{place} never leaves this computer")))?;
-    let kind = DocumentKind::from(kind).to_string();
-    Ok((to_segment(place.desk.as_str()), scope.to_string(), kind))
+    /// The URL of `place`, or of the document at `key` in it.
+    fn place(&self, place: &Place, key: Option<&Key>) -> Result<Url, StoreError> {
+        let local = || StoreError::Denied(format!("{place} never leaves this computer"));
+        let (scope, kind) = place.synced().ok_or_else(local)?;
+        let (scope, kind) = (scope.to_string(), DocumentKind::from(kind).to_string());
+        let desk = to_segment(place.desk.as_str());
+        let key = key.map(|key| to_segment(key.as_str()));
+        let mut path = vec![&*desk, &scope, &kind];
+        path.extend(key.as_deref());
+        let mut url = endpoint(&self.url, &path);
+        if let Some(role) = place.role() {
+            url.query_pairs_mut().append_pair("role", role);
+        }
+        Ok(url)
+    }
 }
 
 fn endpoint(service: &Url, path: &[&str]) -> Url {
@@ -263,8 +268,7 @@ impl StateStore for HttpStore {
     }
 
     fn list(&self, place: &Place, after: Option<&Key>) -> Result<Page, StoreError> {
-        let (desk, scope, kind) = path(place)?;
-        let mut url = endpoint(&self.url, &[&desk, &scope, &kind]);
+        let mut url = self.place(place, None)?;
         if let Some(after) = after {
             url.query_pairs_mut()
                 .append_pair("after", &to_segment(after.as_str()));

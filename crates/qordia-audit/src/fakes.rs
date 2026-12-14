@@ -1,5 +1,7 @@
 //! A sink, records and events for tests in any crate.
 
+mod fleet;
+
 use core::time::Duration;
 use std::sync::{Arc, Mutex};
 
@@ -15,6 +17,8 @@ use crate::{
     AuditSink, Auditor, Caller, Context, Event, Failure, Origin, Place, Sealed, Span, Telemetry,
     record,
 };
+
+pub use fleet::{MemoryFleet, check_fleet, heartbeat};
 
 /// A sink that keeps what it is sent.
 #[derive(Debug, Default)]
@@ -221,8 +225,9 @@ pub fn one_of_each(about: &About) -> Vec<Event<'_>> {
 
 fn the_rest<'a>(app: &'a AppId, instance: &'a InstanceId, refused: Failure<'a>) -> Vec<Event<'a>> {
     let place = Place {
-        scope: DocumentScope::User,
+        scope: DocumentScope::Team,
         kind: DocumentKind::Workspace,
+        role: Some("trader"),
         key: "trading",
     };
     vec![
@@ -238,6 +243,7 @@ fn the_rest<'a>(app: &'a AppId, instance: &'a InstanceId, refused: Failure<'a>) 
         },
         Event::AppLaunched(app, instance),
         Event::AppClosed(app, instance),
+        Event::WindowUnprotected(Caller::App(app, instance)),
         Event::BridgeConnected(app),
         Event::BridgeRejected {
             app: None,
@@ -246,7 +252,10 @@ fn the_rest<'a>(app: &'a AppId, instance: &'a InstanceId, refused: Failure<'a>) 
                 reason: "bad token",
             },
         },
-        Event::WorkspacePublished { name: "trading" },
+        Event::WorkspacePublished {
+            name: "trading",
+            role: Some("trader"),
+        },
         Event::UpdateApplied {
             from: "0.4.0",
             to: "0.4.1",

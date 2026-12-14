@@ -9,6 +9,7 @@ mod edge;
 mod geometry;
 mod host;
 mod monitor;
+mod protection;
 mod registry;
 mod text;
 
@@ -21,9 +22,10 @@ pub use edge::{Strip, along};
 pub use geometry::{Corner, Position, Size};
 pub use host::{
     Content, Frame, FrameColors, HostError, HostEvent, Kind, PageFont, PageTheme, Scheme, Spot,
-    Style, WindowHost, WindowSpec, WindowState,
+    Storage, Style, WindowHost, WindowSpec, WindowState,
 };
 pub use monitor::{Area, Monitor, bring_back, fitted, locate, restore};
+pub use protection::Protection;
 pub use registry::{Change, Window, WindowRegistry};
 pub use text::DeskText;
 

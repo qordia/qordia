@@ -18,7 +18,8 @@ info:
     Who the user is comes from the access token, never from the URL.
 
     Text in a path or a query, such as a key, is base64url of its UTF-8 without padding (RFC 4648,
-    section 5), so no router, proxy or firewall changes it. Bodies have it as it is.
+    section 5), so no router, proxy or firewall changes it. The name of a role is letters, digits
+    and hyphens, so it stays as it is, and bodies have all text as it is.
     A segment can be 342 characters long, so a service behind IIS or HTTP.sys raises
     `UrlSegmentMaxLength` from its default of 260.
 
@@ -26,6 +27,8 @@ info:
     - A key is 1 to 256 bytes of UTF-8 with no control characters (Unicode `Cc`), no white space
       (Unicode `White_Space`) at either end, and is not `.` or `..`.
     - A desk is 1 to 256 visible ASCII characters (`!` to `~`).
+    - A role's name is 1 to 64 lowercase ASCII letters, digits and hyphens, with no hyphen at either
+      end.
     - A body is at most 4 MiB, and `value` at most 120 levels of arrays and objects deep.
     - A body is JSON that every desk can read: the document and its `revision` have no name
       twice, `revision.at` is written as an integer of 64 bits (`0`, or `-?[1-9][0-9]*`), every
@@ -33,6 +36,11 @@ info:
     - A place holds at most 1024 documents. A page lists at most 256, in the byte order of the
       UTF-8 of their keys.
     - A user has at most 16 streams of changes open.
+
+    The team's documents are for everyone who uses the desk, or for those with one of its roles. Only
+    a service with `teamRoles` in its capabilities has the second kind, and lets the desk's admins
+    write either. It takes the user's roles from the access token, as the desk's manifest grants
+    them. On another service the team's documents are read-only.
 
     Any request may get `429` or `503`, perhaps with `Retry-After`: the desk tries again later.
   license:
@@ -66,6 +74,7 @@ paths:
       operationId: listDocuments
       summary: The documents in one place
       parameters:
+        - $ref: '#/components/parameters/role'
         - name: after
           in: query
           description: The `next` of the page before, in base64url.
@@ -79,6 +88,7 @@ paths:
                 $ref: state.v1.json#/definitions/DocumentPage
         '400': { $ref: '#/components/responses/Invalid' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/OtherRole' }
 
   /v1/{desk}/{scope}/{kind}/{key}:
     parameters:
@@ -86,6 +96,7 @@ paths:
       - $ref: '#/components/parameters/scope'
       - $ref: '#/components/parameters/kind'
       - $ref: '#/components/parameters/key'
+      - $ref: '#/components/parameters/role'
     get:
       operationId: readDocument
       summary: One document
@@ -100,6 +111,7 @@ paths:
                 $ref: state.v1.json
         '400': { $ref: '#/components/responses/Invalid' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/OtherRole' }
         '404': { $ref: '#/components/responses/NotFound' }
     put:
       operationId: writeDocument
@@ -188,7 +200,7 @@ components:
       name: scope
       in: path
       required: true
-      description: "`user` is the token's user. `team` is everyone who uses the service, and read-only."
+      description: "`user` is the token's user. `team` is everyone who uses the desk: see `role`."
       schema:
         $ref: state.v1.json#/definitions/DocumentScope
     kind:
@@ -203,6 +215,18 @@ components:
       required: true
       description: The document's key in base64url.
       schema: { type: string, pattern: '^[A-Za-z0-9_-]+$' }
+    role:
+      name: role
+      in: query
+      description: |
+        Only for the scope `team`, on a service with `teamRoles`: whose documents. `*` is those for
+        everyone, and a role's name is those for who has it, which nobody else but an admin may read.
+
+        Without it, a read is of all that the user may see: the documents of each of their roles, and
+        those for everyone. Where more than one place has a key, the user's first role in alphabetical
+        order wins, and any role wins over everyone; the list has that document's ETag. A write
+        without it is to those for everyone.
+      schema: { type: string, pattern: '^(\*|[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?)$' }
     ifMatch:
       name: If-Match
       in: header
@@ -212,8 +236,8 @@ components:
   headers:
     ETag:
       description: |
-        Strong, with its quotes, and the same here and in pages, byte for byte. Two versions share
-        one only if their bytes are the same.
+        Strong, with its quotes, and the same here and in pages, byte for byte. Two versions, of any
+        documents, share one only if their bytes are the same.
       schema: { type: string }
 
   responses:
@@ -229,7 +253,12 @@ components:
       description: No access token, or one that is not good here (`unauthenticated`).
       content: *error
     ReadOnly:
-      description: Users may not write to this scope (`permission_denied`).
+      description: |
+        The user may not change the team's documents, or the desk does not have that role
+        (`permission_denied`).
+      content: *error
+    OtherRole:
+      description: The documents are for a role that the user does not have (`permission_denied`).
       content: *error
     NotFound:
       description: There is no such document, or no live updates (`not_found`).

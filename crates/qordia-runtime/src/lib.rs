@@ -53,16 +53,17 @@ pub use pinned::forget_unpinned;
 #[cfg(not(target_arch = "wasm32"))]
 pub use policy::{admit_runtime, read_policy};
 pub use runtime::{
-    AUDIT_WAIT, Answer, Caller, Chosen, OwnText, Ports, Reply, Runtime, TICK, theme_app_icon,
+    AUDIT_WAIT, Answer, Caller, Chosen, OwnText, Ports, Reply, RoleDefaults, Runtime, TICK,
+    theme_app_icon,
 };
 #[cfg(not(target_arch = "wasm32"))]
 pub use startup::{
     ManifestSource, StartupError, dev_flag, diagnostics_file, manifest_source, sign_in_link,
 };
-pub use state::{StateService, StateSync};
+pub use state::{StateService, StateSync, store_key};
 #[cfg(not(target_arch = "wasm32"))]
 pub use strings::load_strings;
 #[cfg(not(target_arch = "wasm32"))]
-pub use team::{load_team, settle};
+pub use team::{Team, load_team, settle};
 #[cfg(not(target_arch = "wasm32"))]
 pub use theme::load_theme;

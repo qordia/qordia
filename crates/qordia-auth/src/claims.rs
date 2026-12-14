@@ -115,18 +115,9 @@ impl Claims {
         attempt: &Attempt,
         now: Timestamp,
     ) -> Result<User, IdpError> {
-        let client = &auth.client_id;
         // The user had to show credentials after this.
         let since = wants_credentials(auth).then_some(attempt.started);
-        let names = self.aud.names();
-        let for_us = names.contains(client) && (names.len() == 1 || self.azp.is_some());
-        let checks = [
-            ("issuer", self.iss == auth.issuer),
-            ("audience", for_us),
-            (
-                "authorized party",
-                self.azp.as_ref().is_none_or(|azp| azp == client),
-            ),
+        let of_this_sign_in = [
             (
                 "nonce",
                 self.nonce.as_deref() == Some(attempt.secrets.nonce.as_str()),
@@ -139,12 +130,32 @@ impl Claims {
                 }),
             ),
         ];
-        self.check(checks, now)?;
+        self.check(self.for_desk(auth).into_iter().chain(of_this_sign_in), now)?;
         Ok(User {
             id: self.sub,
             name: self.name,
             email: self.email,
         })
+    }
+
+    /// Checks that a refresh gave this ID token for the session of `user` at `now`. The adapter has
+    /// checked the signature.
+    pub(crate) fn renews(&self, auth: &Auth, user: &str, now: Timestamp) -> Result<(), TokenError> {
+        let same_user = [("user", self.sub == user)];
+        self.check(self.for_desk(auth).into_iter().chain(same_user), now)
+    }
+
+    /// Whether the provider of `auth` made this ID token, and for the desk.
+    fn for_desk(&self, auth: &Auth) -> [(&'static str, bool); 3] {
+        let client = &auth.client_id;
+        let names = self.aud.names();
+        let for_us = names.contains(client) && (names.len() == 1 || self.azp.is_some());
+        let authorized = self.azp.as_ref().is_none_or(|azp| azp == client);
+        [
+            ("issuer", self.iss == auth.issuer),
+            ("audience", for_us),
+            ("authorized party", authorized),
+        ]
     }
 
     /// Who sends this access token of `issuer` to the service `audience` at `now`. The caller has
@@ -154,7 +165,7 @@ impl Claims {
     ///
     /// [`TokenError`] when the token is not for that service, or not good any more.
     pub fn bearer(
-        self,
+        &self,
         issuer: &str,
         audience: &str,
         now: Timestamp,
@@ -162,15 +173,15 @@ impl Claims {
         let for_us = self.aud.names().iter().any(|name| name == audience);
         self.check([("issuer", self.iss == issuer), ("audience", for_us)], now)?;
         Ok(Bearer {
-            user: self.sub,
+            user: self.sub.clone(),
             lasts: seconds(self.exp).saturating_since(now),
         })
     }
 
     /// Fails with the first of `checks` that is not good, or if the token is not good at `now`.
-    fn check<const N: usize>(
+    fn check(
         &self,
-        checks: [(&'static str, bool); N],
+        checks: impl IntoIterator<Item = (&'static str, bool)>,
         now: Timestamp,
     ) -> Result<(), TokenError> {
         let issued = seconds(self.iat).saturating_since(now) <= SKEW;

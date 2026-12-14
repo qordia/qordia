@@ -279,6 +279,9 @@ pub struct AuditStorage {
     ///What kind of document.
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub kind: ::std::option::Option<super::state_v1::DocumentKind>,
+    ///The role whose users the team's document is for, if it is not for everyone.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub role: ::std::option::Option<::std::string::String>,
     ///Whose documents: the user's own, or their team's.
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub scope: ::std::option::Option<super::state_v1::DocumentScope>,
@@ -291,7 +294,7 @@ pub struct AuditTeam {
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub url: ::std::option::Option<::std::string::String>,
 }
-///What happened. `bridge.*` come with the local bridge (M7), `update.*` with updates (M9 and E7), and `workspace.published` with team layouts that admins publish; until then nothing records them.
+///What happened. `bridge.*` come with the local bridge (M7), and `update.*` with updates (M9 and E7); until then nothing records them.
 #[derive(
     ::serde::Deserialize,
     ::serde::Serialize,
@@ -341,6 +344,8 @@ pub enum AuditType {
     AppLaunched,
     #[serde(rename = "app.closed")]
     AppClosed,
+    #[serde(rename = "window.unprotected")]
+    WindowUnprotected,
     #[serde(rename = "bridge.connected")]
     BridgeConnected,
     #[serde(rename = "bridge.rejected")]
@@ -379,6 +384,7 @@ impl ::std::fmt::Display for AuditType {
             Self::PermissionDenied => f.write_str("permission.denied"),
             Self::AppLaunched => f.write_str("app.launched"),
             Self::AppClosed => f.write_str("app.closed"),
+            Self::WindowUnprotected => f.write_str("window.unprotected"),
             Self::BridgeConnected => f.write_str("bridge.connected"),
             Self::BridgeRejected => f.write_str("bridge.rejected"),
             Self::WorkspacePublished => f.write_str("workspace.published"),
@@ -412,6 +418,7 @@ impl ::std::str::FromStr for AuditType {
             "permission.denied" => Ok(Self::PermissionDenied),
             "app.launched" => Ok(Self::AppLaunched),
             "app.closed" => Ok(Self::AppClosed),
+            "window.unprotected" => Ok(Self::WindowUnprotected),
             "bridge.connected" => Ok(Self::BridgeConnected),
             "bridge.rejected" => Ok(Self::BridgeRejected),
             "workspace.published" => Ok(Self::WorkspacePublished),
@@ -469,6 +476,9 @@ pub struct AuditUser {
 pub struct AuditWorkspace {
     ///Its name.
     pub name: ::std::string::String,
+    ///The role whose users a published workspace is for, if it is not for everyone.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub role: ::std::option::Option<::std::string::String>,
 }
 ///Where a policy is set: for the computer, or for the user.
 #[derive(

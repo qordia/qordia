@@ -208,8 +208,15 @@ impl Runtime {
     fn restore(&self, snapshot: WorkspaceSnapshot) -> bool {
         let reserved = snapshot.windows.into_iter().filter_map(|window| {
             let instance = self.reserve(&window);
-            let failed =
-                |error| tracing::warn!(%error, app = window.app_id, "cannot restore a window");
+            let failed = |error| match error {
+                // The user may have lost its role, or the desk the app.
+                RuntimeError::UnknownApp(app) => {
+                    tracing::info!(%app, "the desk has no app for a window of the layout");
+                }
+                error => {
+                    tracing::warn!(%error, app = window.app_id, "cannot restore a window");
+                }
+            };
             let instance = instance.map_err(failed).ok()?;
             Some((window, instance))
         });

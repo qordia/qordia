@@ -134,14 +134,15 @@ fn fill(record: &mut AuditRecord, event: &Event<'_>) {
             needs,
             ..
         } => refused_call(record, caller, command, needs),
+        Event::WindowUnprotected(whose) => caller(record, whose),
         Event::AppLaunched(app, instance) | Event::AppClosed(app, instance) => {
             record.app = Some(app_of(app, Some(instance)));
         }
         Event::BridgeConnected(app) => record.app = Some(app_of(app, None)),
         Event::BridgeRejected { app, .. } => record.app = app.map(|app| app_of(app, None)),
-        Event::WorkspacePublished { name } => {
-            let name = name.to_owned();
-            record.workspace = Some(AuditWorkspace { name });
+        Event::WorkspacePublished { name, role } => {
+            let (name, role) = (name.to_owned(), role.map(str::to_owned));
+            record.workspace = Some(AuditWorkspace { name, role });
         }
         Event::UpdateApplied { from, to } | Event::UpdateRejected { from, to, .. } => {
             let (from, to) = (Some(from.to_owned()), Some(to.to_owned()));
@@ -155,11 +156,15 @@ fn fill(record: &mut AuditRecord, event: &Event<'_>) {
     }
 }
 
-fn refused_call(record: &mut AuditRecord, caller: Caller<'_>, command: &str, needs: Option<&str>) {
+fn caller(record: &mut AuditRecord, caller: Caller<'_>) {
     match caller {
         Caller::App(app, instance) => record.app = Some(app_of(app, Some(instance))),
         Caller::Module(id) => record.module = Some(module(Some(id), None, None)),
     }
+}
+
+fn refused_call(record: &mut AuditRecord, by: Caller<'_>, command: &str, needs: Option<&str>) {
+    caller(record, by);
     record.permission = Some(AuditPermission {
         command: Some(command.to_owned()),
         needs: needs.map(str::to_owned),
@@ -196,6 +201,7 @@ fn storage(place: Place<'_>) -> AuditStorage {
     AuditStorage {
         scope: Some(place.scope),
         kind: Some(place.kind),
+        role: place.role.map(str::to_owned),
         key: Some(place.key.to_owned()),
     }
 }

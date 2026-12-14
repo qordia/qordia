@@ -57,6 +57,36 @@ pub(crate) fn module_ready<R: Runtime>(window: &WebviewWindow<R>) {
     clear(window.as_ref(), backdrop);
 }
 
+/// Keeps the pages of `window` in the system's scheme, whatever the desk's: those of an app that
+/// takes none of its theme. Tauri gives a webview its window's scheme as it is built, and again
+/// after each [`tauri::WindowEvent::ThemeChanged`].
+#[cfg(windows)]
+pub(crate) fn follow_system<R: Runtime>(window: &WebviewWindow<R>) {
+    let changed = window.clone();
+    window.on_window_event(move |event| {
+        if matches!(event, tauri::WindowEvent::ThemeChanged(_)) {
+            let window = changed.clone();
+            // From another thread, so that it waits for the event loop to finish with this event.
+            tauri::async_runtime::spawn(async move { set_system_scheme(&window) });
+        }
+    });
+    set_system_scheme(window);
+}
+
+#[cfg(windows)]
+fn set_system_scheme<R: Runtime>(window: &WebviewWindow<R>) {
+    let label = window.label().to_owned();
+    let asked = window.with_webview(move |webview| {
+        let set = qordia_sys_windows::follow_system_scheme(&webview.controller());
+        if let Err(error) = set {
+            tracing::warn!(label, %error, "an app's pages keep the desk's colour scheme");
+        }
+    });
+    if let Err(error) = asked {
+        tracing::debug!(label = window.label(), %error, "the window closed");
+    }
+}
+
 /// Whether the window labelled `label` is a module's.
 fn is_module(label: &str) -> bool {
     matches!(crate::page_of(label), Some((Kind::Module, _)))

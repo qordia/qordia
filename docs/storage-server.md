@@ -26,6 +26,7 @@ QORDIA_STORAGE_PROVIDER=<provider package> QORDIA_ISSUER=https://login.example.c
 | `QORDIA_STORAGE_PROVIDER` | The provider package, installed beside the server, the path of a provider module, or `memory` |
 | `QORDIA_ISSUER` | The sign-in provider that the desks use, exactly as in their manifests |
 | `QORDIA_AUDIENCE` | The `aud` of the access tokens for this service. Give it its own, not the desk's client id |
+| `QORDIA_DESKS` | The folder of the desks' manifests, for [team layouts by role](#team-layouts-by-role). Without it, the team's documents are read-only |
 | `QORDIA_JWKS_URL` | Where the issuer's keys are, if not where its discovery document says. Optional |
 | `QORDIA_LISTEN` | Where to listen. `127.0.0.1:8787` unless set |
 | `QORDIA_TLS_CERT`, `QORDIA_TLS_KEY` | Files of a certificate and its key, in PEM, to serve HTTPS. Without them, put a proxy with HTTPS in front |
@@ -45,8 +46,7 @@ and write them. The S3 provider needs a bucket that is there, and leaves an empt
 deletes a document.
 
 Access tokens must be JWTs, signed with RS256, PS256 or ES256. Who the user is comes from the token,
-so nobody reads or changes the documents of another user. The team's documents are read-only to
-desks until E6.
+so nobody reads or changes the documents of another user.
 
 A segment of a path can be 342 characters long, so a proxy on IIS or HTTP.sys needs
 `UrlSegmentMaxLength` raised from its default of 260.
@@ -64,6 +64,36 @@ throws or rejects, the server logs it and goes on.
 
 The server tells a desk of a change only if both are on the same replica. Desks on others see it
 within a minute.
+
+### Team layouts by role
+
+A team's layouts are for everyone who uses the desk, or for those with one of its
+[roles](manifest.md#roles). The server must know the roles itself, as it cannot trust a desk to say
+who may see what. It reads them from the same manifests that the desks open: give it a folder that
+has one for each desk, and its path in `QORDIA_DESKS`:
+
+```
+desks/
+  trading/qordia.json
+  research/qordia.json
+```
+
+It reads them once, as it starts, so restart it after a change to `auth.roles`. It does not start if
+the users of one of the desks sign in elsewhere than at `QORDIA_ISSUER`.
+
+- A user reads the layouts for everyone, and those for each of their roles. The server refuses those
+  for any other role with `403`.
+- Where a role and everyone have a layout of the same name, the user sees the role's. Of two roles of
+  theirs, the one whose name comes first in the alphabet wins.
+- Users with a role in `auth.roles.admins` change the team's layouts, for everyone or for any role of
+  the desk. Nobody else may. They do it from an app or module with the `workspaces.publish` permission,
+  with [`workspaces.publish`](platform.md#workspaces).
+
+The roles come from the access token for this service, which needs the claim that `auth.roles.claim`
+names, as the desk's ID token does. In Entra ID, add the groups claim to the access token of the
+service's own registration, or with `"claim": "roles"`, assign its app roles there too. A user whose
+token does not have the claim has no role here, whatever the desk shows them. A user moved
+between groups has their new roles here with their next access token, so within its lifetime.
 
 ### In Docker or Kubernetes
 
@@ -96,8 +126,23 @@ helm install storage packages/storage-server/chart \
   --set issuer=https://login.example.com --set audience=qordia.state
 ```
 
+For team layouts by role, put each desk's manifest in a ConfigMap under the desk's name, and name both
+in the chart's `desks`:
+
+```sh
+kubectl create configmap qordia-desks --from-file=trading=desks/trading/qordia.json
+helm upgrade storage packages/storage-server/chart --reuse-values \
+  --set desks.configMap=qordia-desks --set 'desks.names={trading}'
+```
+
 The pods run as a user other than root, on a file system they cannot write. When told to stop, a
 server lets the requests under way finish, for up to 10 seconds.
+
+### In production
+
+[Run a storage service in production](storage-operations.md) says how to delete what users leave
+(`qordia-storage-server prune` and `erase`), what to do after you restore a backup, and how to run more
+than one server.
 
 ## Write a provider
 
@@ -133,7 +178,17 @@ QORDIA_TOKEN=<a user's token> QORDIA_OTHER_TOKEN=<another user's token> \
   npx @qordia/storage-conformance --url https://storage.example.com
 ```
 
-It checks documents, conditions, isolation, limits and streams of changes, as two users, and removes
-what it writes. Each `--bad-token` is a token the service must refuse, such as an expired one.
+A service that says `teamRoles` in its capabilities also needs a desk that it knows, one of its roles
+and two more users: one with that role, and one without it who may write the team's documents. The
+first two users have no role there.
+
+```sh
+QORDIA_MEMBER_TOKEN=<their token> QORDIA_ADMIN_TOKEN=<the admin's token> \
+  npx @qordia/storage-conformance --url https://storage.example.com \
+  --team-desk trading --team-role trader
+```
+
+It checks documents, conditions, isolation, limits, streams of changes and roles, and removes what it
+writes. Each `--bad-token` is a token the service must refuse, such as an expired one.
 `pnpm test:storage` runs it against the services of this repository, on databases in Docker, and
 against the sample in Python, which needs Python 3.12 or later.

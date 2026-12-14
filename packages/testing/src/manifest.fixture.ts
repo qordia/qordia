@@ -21,7 +21,13 @@ export const manifest: PlatformManifest = {
       title: 'Chart',
       type: 'web',
       details: { url: 'chart/index.html' },
-      permissions: ['apps.launch', 'windows.manage', 'state.shared', 'workspaces.manage'],
+      permissions: [
+        'apps.launch',
+        'windows.manage',
+        'state.shared',
+        'workspaces.manage',
+        'workspaces.publish',
+      ],
       interop: {
         intents: {
           listensFor: { ViewChart: { displayName: 'View Chart', contexts: ['fdc3.instrument'] } },

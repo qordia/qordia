@@ -50,6 +50,14 @@
 								<array>
 									<string>MIIBgTCCASegAwIBAgIU (the rest of the certificate)</string>
 								</array>
+								<key>DataProtectionCapture</key>
+								<string>block</string>
+								<key>DataProtectionClipboard</key>
+								<string>desk</string>
+								<key>DataProtectionDownload</key>
+								<string>block</string>
+								<key>DataProtectionPrint</key>
+								<string>block</string>
 								<key>DevToolsEnabled</key>
 								<false/>
 								<key>LockedSettings</key>
@@ -73,6 +81,8 @@
 								<string>https://otel.acme.example:4318/</string>
 								<key>TelemetryMode</key>
 								<string>metrics</string>
+								<key>WebViewSingleSignOn</key>
+								<true/>
 							</dict>
 						</dict>
 					</array>

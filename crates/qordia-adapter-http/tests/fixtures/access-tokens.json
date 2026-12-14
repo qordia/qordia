@@ -1,0 +1,45 @@
+{
+  "keys": {
+    "keys": [
+      {
+        "kty": "EC",
+        "x": "BYGWq699lXgVRmJdTcS7lnfBfqjPn3dbw3CtxNvuYgY",
+        "y": "bCVqZ4vguVPjrXXNNKCj1VInmiwebqru_pskqFRrOzg",
+        "crv": "P-256",
+        "kid": "ec"
+      }
+    ]
+  },
+  "tokens": {
+    "alice": [
+      "eyJhbGciOiJFUzI1NiIsImtpZCI6ImVjIiwidHlwIjoiYXQrand0In0",
+      "eyJpc3MiOiJodHRwczovL2xvZ2luLmFjbWUuZXhhbXBsZSIsImF1ZCI6InN0YXRlIiwiaWF0IjoxNzk2Mzg1NjAwLCJleHAiOjE3OTYzODkyMDAsInN1YiI6ImFsaWNlIn0",
+      "Oe168h-shmkZ57bpl-azpehJjxOS8NFrsO_yySXxoOtVbsPDsU7cq0y0pAZ-bscZrrIjTcAtBWwoxjIfXDhbSw"
+    ],
+    "bob": [
+      "eyJhbGciOiJFUzI1NiIsImtpZCI6ImVjIiwidHlwIjoiYXQrand0In0",
+      "eyJpc3MiOiJodHRwczovL2xvZ2luLmFjbWUuZXhhbXBsZSIsImF1ZCI6InN0YXRlIiwiaWF0IjoxNzk2Mzg1NjAwLCJleHAiOjE3OTYzODkyMDAsInN1YiI6ImJvYiJ9",
+      "ZF-R625uQdh0Rv3bYBNPaxTHfqQCBwNDXfonQgGT98jg-0atFGvXWQa_M5Y913DqjekpGOGAKrgxa4fxB1VXEQ"
+    ],
+    "trader": [
+      "eyJhbGciOiJFUzI1NiIsImtpZCI6ImVjIiwidHlwIjoiYXQrand0In0",
+      "eyJpc3MiOiJodHRwczovL2xvZ2luLmFjbWUuZXhhbXBsZSIsImF1ZCI6InN0YXRlIiwiaWF0IjoxNzk2Mzg1NjAwLCJleHAiOjE3OTYzODkyMDAsInN1YiI6ImNhcm9sIiwiZ3JvdXBzIjpbImctdHJhZGVycyIsImctZXZlcnlvbmUiXX0",
+      "PvOD7Z7OrcwJ0PHdfkFtCPRvo1FD6FXIMageoUfavwEgkEgEA_56tIlNlutizO229PhcbCpavJwBnFFXhj42nw"
+    ],
+    "admin": [
+      "eyJhbGciOiJFUzI1NiIsImtpZCI6ImVjIiwidHlwIjoiYXQrand0In0",
+      "eyJpc3MiOiJodHRwczovL2xvZ2luLmFjbWUuZXhhbXBsZSIsImF1ZCI6InN0YXRlIiwiaWF0IjoxNzk2Mzg1NjAwLCJleHAiOjE3OTYzODkyMDAsInN1YiI6ImRhdmUiLCJncm91cHMiOlsiZy1kZXNrLXRlYW0iXX0",
+      "NhH7aLeDeRGu5mMn2JPSy2dc25hvfOSMNYWiy87SxntvIqMdc_TN-L0nHxOfGxgFoIMgcZxpqfu57zeJITSa7A"
+    ],
+    "other audience": [
+      "eyJhbGciOiJFUzI1NiIsImtpZCI6ImVjIiwidHlwIjoiYXQrand0In0",
+      "eyJpc3MiOiJodHRwczovL2xvZ2luLmFjbWUuZXhhbXBsZSIsImF1ZCI6ImRlc2siLCJpYXQiOjE3OTYzODU2MDAsImV4cCI6MTc5NjM4OTIwMCwic3ViIjoiYWxpY2UifQ",
+      "kTEg4qvQCSQiRxY4lG76cBn-qHp6BPPiwFQdy49gZ95VZTZCrWc74dD2vn99h4A6qYbmpCF3tON-yk16ZSVMrg"
+    ],
+    "other issuer": [
+      "eyJhbGciOiJFUzI1NiIsImtpZCI6ImVjIiwidHlwIjoiYXQrand0In0",
+      "eyJpc3MiOiJodHRwczovL2xvZ2luLm90aGVyLmV4YW1wbGUiLCJhdWQiOiJzdGF0ZSIsImlhdCI6MTc5NjM4NTYwMCwiZXhwIjoxNzk2Mzg5MjAwLCJzdWIiOiJhbGljZSJ9",
+      "Df943YnEaJBqh0Lf7XTsVOTkzPXlfybWlG6dSZCxBDNJxvVa6D9FvS8AcHBuhTRWzc43ovewpQXi1ADO5OLCVQ"
+    ]
+  }
+}

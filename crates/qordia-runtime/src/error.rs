@@ -15,8 +15,8 @@ use qordia_workspace::{Key, StoreError};
 /// Why a runtime command failed.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum RuntimeError {
-    /// The manifest has no app with this id.
-    #[error("the manifest has no app `{0}`")]
+    /// The desk has no app with this id, or not for its user.
+    #[error("the desk has no app `{0}`")]
     UnknownApp(AppId),
     /// A malformed id, or a cap from [`Limit`].
     #[error(transparent)]
@@ -40,6 +40,13 @@ pub enum RuntimeError {
     /// The manifest has no `auth` section.
     #[error("users do not sign in to this desk")]
     NoSignIn,
+    /// The manifest has no `state.remote` section, or the service for workspaces does not know the
+    /// desk's roles.
+    #[error("this desk has no state service that lets the team's admins publish")]
+    NoPublishing,
+    /// The desk grants no role with this name.
+    #[error("the desk has no role `{0}`")]
+    UnknownRole(String),
     /// The caller may not do what it asked.
     #[error(transparent)]
     Denied(#[from] Denied),
@@ -141,6 +148,8 @@ impl Classify for RuntimeError {
         match self {
             Self::UnknownApp(_)
             | Self::NoSignIn
+            | Self::NoPublishing
+            | Self::UnknownRole(_)
             | Self::NoWorkspace(_)
             | Self::NoCommand(_)
             | Self::NoSetting { .. }
@@ -215,7 +224,7 @@ mod tests {
         let error = RuntimeError::UnknownApp(AppId::parse("chart").unwrap());
         let public = to_platform_error(&error);
         assert_eq!(public.code, ErrorCode::NotFound);
-        assert_eq!(public.message, "the manifest has no app `chart`");
+        assert_eq!(public.message, "the desk has no app `chart`");
     }
 
     #[test]

@@ -5,7 +5,9 @@ use std::time::Duration;
 use qordia_core::Limit;
 use qordia_manifest::LocalMode;
 use qordia_policy::{Level, ModuleOrigin, Policies, PolicyError, Read};
+use qordia_types::manifest_v1::{Allowance, ClipboardReach};
 use qordia_types::policy_settings::{MACHINE_ONLY, SETTINGS};
+use qordia_windows::Protection;
 use semver::Version;
 use serde_json::{Map, Value, json};
 
@@ -13,18 +15,18 @@ use crate::support::{ca, ca_der, levels, machine, module, url};
 
 #[test]
 fn a_setting_that_cannot_be_read_counts_as_its_strictest() {
-    let unreadable: Map<String, Value> = SETTINGS
-        .iter()
-        .map(|(name, _)| ((*name).to_owned(), json!({ "not": "a value" })))
-        .collect();
-    let policies = machine(Value::Object(unreadable));
-    assert_eq!(policies.issues().len(), SETTINGS.len());
-    assert!(
-        policies
-            .issues()
-            .iter()
-            .all(|i| i.path.starts_with("machine policy: "))
-    );
+    let unreadable = |name: &str| (name.to_owned(), json!({ "not": "a value" }));
+    for (name, _) in SETTINGS {
+        let alone = Map::from_iter([unreadable(name)]);
+        let policies = machine(Value::Object(alone));
+        let [issue] = policies.issues() else {
+            panic!("expected one issue, got {:?}", policies.issues())
+        };
+        assert_eq!(issue.path, format!("machine policy: {name}"));
+    }
+    let policies = machine(Value::Object(
+        SETTINGS.iter().map(|(name, _)| unreadable(name)).collect(),
+    ));
     let desk = url("https://desks.acme.example/qordia.json");
     assert!(policies.may_open(&desk).is_err());
     assert!(policies.check_manifest(&desk, b"{}", None).is_err());
@@ -93,6 +95,7 @@ fn settings_that_grant_come_from_the_computer_only() {
         "TelemetryEndpoint": "https://otel.other.example/",
         "AuditSinks": ["https://audit.other.example/"],
         "CrashReportUrl": "https://crashes.other.example/",
+        "WebViewSingleSignOn": true,
     });
     let both = levels(
         Some(json!({ "CustomCAs": [ca()], "ClientCertificateIssuers": ["Acme CA"] })),
@@ -115,6 +118,7 @@ fn settings_that_grant_come_from_the_computer_only() {
     let alone = levels(None, Some(user));
     assert_eq!(alone.custom_cas(), Vec::<&[u8]>::new());
     assert_eq!(alone.client_certificate_issuers(), Vec::<&str>::new());
+    assert!(!alone.single_sign_on());
 }
 
 #[test]
@@ -198,6 +202,42 @@ fn misspelt_names_hide_no_setting_and_no_problem() {
     let user = json!({"AllowedModules": 7});
     let policies = levels(Some(Value::Object(policy)), Some(user));
     assert_eq!(policies.issues()[1].path, "user policy: AllowedModules");
+}
+
+#[test]
+fn pages_sign_in_with_the_windows_account_only_when_policy_says_so() {
+    assert!(machine(json!({ "WebViewSingleSignOn": true })).single_sign_on());
+    for other in [
+        json!({}),
+        json!({ "WebViewSingleSignOn": false }),
+        json!({ "WebViewSingleSignOn": 1 }),
+    ] {
+        assert!(!machine(other.clone()).single_sign_on(), "{other}");
+    }
+}
+
+#[test]
+fn users_take_out_of_windows_only_what_every_level_allows() {
+    let computer = json!({ "DataProtectionCapture": "block", "DataProtectionPrint": "allow",
+        "DataProtectionClipboard": "desk" });
+    let user = json!({ "DataProtectionCapture": "allow", "DataProtectionDownload": "never",
+        "DataProtectionClipboard": "app" });
+    let policies = levels(Some(computer), Some(user));
+    let expected = Protection {
+        capture: Allowance::Block,
+        print: Allowance::Allow,
+        download: Allowance::Block,
+        clipboard: ClipboardReach::App,
+    };
+    assert_eq!(policies.protection(), expected);
+    let problem = &policies.issues()[0].problem;
+    assert!(
+        problem.ends_with("is not allow or block, so it counts as block"),
+        "{problem}"
+    );
+    assert_eq!(levels(None, None).protection(), Protection::default());
+    let unreadable = machine(json!({ "DataProtectionClipboard": true }));
+    assert_eq!(unreadable.protection().clipboard, ClipboardReach::Block);
 }
 
 #[test]

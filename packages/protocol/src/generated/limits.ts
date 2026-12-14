@@ -6,6 +6,8 @@ export const Limit = {
   keyBytes: 256,
   /** `Limit::IdLength` */
   deskLength: 256,
+  /** `Limit::GivenNameLength` */
+  roleLength: 64,
   /** `Limit::DocumentBytes` */
   bodyBytes: 4194304,
   /** `Limit::DocumentDepth` */

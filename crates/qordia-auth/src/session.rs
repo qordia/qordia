@@ -119,7 +119,7 @@ pub struct Live {
     /// roles. The secret store has little room.
     pub(crate) fingerprint: String,
     pub(crate) roles: BTreeSet<String>,
-    /// Why the ID token granted no roles, at sign-in. A session of an earlier run never says.
+    /// Why the last ID token granted no roles. A session of an earlier run does not say.
     pub(crate) missing: Option<Missing>,
     pub(crate) tokens: Tokens,
     /// When the provider must next hear from the desk.
@@ -128,11 +128,14 @@ pub struct Live {
     pub(crate) heard: Timestamp,
 }
 
-/// A request for an access token good for `scopes`.
+/// A request for an access token good for `scopes`. Without them, it is for all that the desk signs the
+/// user in with, as it is their roles that it asks for, and nobody gets that token.
 #[derive(Debug)]
 pub struct Exchange {
     pub(crate) id: ExchangeId,
-    pub(crate) scopes: AppScopes,
+    pub(crate) scopes: Option<AppScopes>,
+    /// Whether an ID token that comes without the claim for roles means that the user has none.
+    pub(crate) whole: bool,
     pub(crate) since: Timestamp,
 }
 

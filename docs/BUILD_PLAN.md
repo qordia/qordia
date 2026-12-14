@@ -789,14 +789,14 @@ Do milestone M6. Start with the module manifest schema, the qordia-modules API a
 ### Acceptance
 - [x] Switching the theme package in the manifest rebrands the dock, launcher, notifications, resolver, title bars, tray icon and splash, with no rebuild.
 - [x] Switching the OS to dark or high contrast updates every first-party module and every app that uses the variables, live, with no reload. Run by hand on Windows 11 (13 Dec 2026), under a desk with a brand theme: with the app mode switched to light and back, and high contrast on and off, every module page, the app's page and its title bar took the new look within 2 s, with no page loaded again, and the app with `inject` `off` got no variable.
-- [ ] An app with `theme.inject: off` renders exactly as before (screenshot test).
+- [x] An app with `theme.inject: off` renders exactly as before (screenshot test).
 - [x] `qordia theme validate` fails on a missing contract token and on a text pair below WCAG 2.2 AA contrast.
 - [x] A theme package that contains a `.js` file is refused.
 - [x] A setting locked by machine policy shows as locked in the settings UI and cannot be changed through the SDK.
 - [x] The settings UI renders settings for a third-party module with no code in `modules/settings` for it.
 - [x] Theme resolution is property-tested (precedence, no cycles, every contract token present after resolution).
 
-Left open when E5 was done (13 Dec 2026): the third check, which passes with the desk on `system`, its default: under a brand theme, the page of an app with `inject` `off` matches its capture under the default theme pixel for pixel. A desk that shows the other mode gives that page its `prefers-color-scheme`, as the desk's webviews share one profile, which E6 tracks. In the first check, the runtime's tests over a fake host show the tray takes the theme's icon, which a remote session's screen cannot show; `pnpm test:theme` checks the rest on the real runtime. Also left: what E6, E9 and M8 track as "From E5" TODOs. Changed from the tasks: settings have the scopes `user` and `machine`, and the team is a layer of values, from a team file the manifest names, rather than a scope. The `title-bar` slot moved to E9, with custom title bars. A theme's `package.json` may list no dependencies, as a later `npm install` without `--ignore-scripts` would run their scripts. A slot's module opens and closes rather than shows and hides, and one that fails gives way to the runtime's own screen until the next session. The desk's error messages, for developers and the log, stay in English. `qordia theme preview` runs on `@qordia/testing` in the browser, not on the runtime (`docs/theming.md`). `pnpm test:theme` joins the CI steps that run the runtime on Windows, but has not run in CI yet, as CI waits on its runners.
+Left open when E5 was done (13 Dec 2026): the third check passed only with the desk on `system`, its default, as the desk's webviews shared one profile. Done in E6: each app has a profile, and `pnpm test:theme` compares the page of an app with `inject` `off` pixel for pixel on a desk that shows the other mode too. In the first check, the runtime's tests over a fake host show the tray takes the theme's icon, which a remote session's screen cannot show; `pnpm test:theme` checks the rest on the real runtime. Also left: what E6, E9 and M8 track as "From E5" TODOs. Changed from the tasks: settings have the scopes `user` and `machine`, and the team is a layer of values, from a team file the manifest names, rather than a scope. The `title-bar` slot moved to E9, with custom title bars. A theme's `package.json` may list no dependencies, as a later `npm install` without `--ignore-scripts` would run their scripts. A slot's module opens and closes rather than shows and hides, and one that fails gives way to the runtime's own screen until the next session. The desk's error messages, for developers and the log, stay in English. `qordia theme preview` runs on `@qordia/testing` in the browser, not on the runtime (`docs/theming.md`). `pnpm test:theme` joins the CI steps that run the runtime on Windows, but has not run in CI yet, as CI waits on its runners.
 
 ### Prompt
 ```
@@ -823,10 +823,12 @@ Tasks:
 - **From E4 (tracked TODO):** `workspace.published`, recorded through the `Auditor` when a desk publishes a team layout or workspace. The event is in `schemas/audit-event.v1.json` and `qordia-audit` already. The storage services record the write itself (`storage.written`).
 
 Acceptance:
-- [ ] Two apps without a shared `session` cannot read each other's cookies or storage (test it).
-- [ ] The local store file is unreadable without the OS-held key.
-- [ ] With capture blocking on, a screenshot of a protected window is blank.
-- [ ] A user without the role does not see a restricted app in the launcher, and the state server refuses its team layout.
+- [x] Two apps without a shared `session` cannot read each other's cookies or storage (test it).
+- [x] The local store file is unreadable without the OS-held key.
+- [x] With capture blocking on, a screenshot of a protected window is blank.
+- [x] A user without the role does not see a restricted app in the launcher, and the state server refuses its team layout.
+
+Left open when E6 was done (14 Dec 2026): macOS, which M9 tracks. The third check passes on Windows and cannot on macOS, as macOS 15 ignores what a window asks for: such a window opens unprotected there, and the log and the audit file say so. On Windows, what WebView2 draws in windows of its own, such as the list of a `<select>`, is not protected. The checks run on the real runtime with `pnpm test:isolation`, `test:state`, `test:protection` and `test:roles`. With Docker, the storage services and the admin service's fleet pass on their real databases (`pnpm test:storage`, which also runs `prune` and `erase`), and the images of all three services build and answer. Not tried: roles with Entra ID or Okta, as the tests sign in at a provider of their own. Changed from the tasks: the admin service holds no team layouts, settings or theme. The storage services have the layouts already, by role, and the team's settings and theme by role are files the manifest pins (`team.roles`), so a signed desk takes none that is not signed. `StateLocalMode` has no `off`, as `memory` keeps nothing on disk either. Apps are not told the user's roles; their own servers read them from the token. Deleting what users left is two commands of `@qordia/storage-server`, `prune` and `erase`, which work on the Rust service's database too.
 
 Prompt:
 ```
@@ -938,6 +940,8 @@ Tasks:
 - **From E4 (tracked TODO):** macOS, which E4 wrote for but never built or ran: the log, audit and crash folders, the Crashpad monitor and its dumps, `--diagnostics`, and `pnpm test:audit`, `test:telemetry`, `test:crashes` and `test:diagnostics`. WKWebView's crashes are not gathered: WebView2's crash folder is Windows only.
 - **From E3 (tracked TODO):** the updater's requests go through `Network`, so updates follow the computer's proxies, `CustomCAs` and client certificates. Check whether the Tauri updater plugin can make its requests through `Network`'s client; if not, fetch the update through `Network` and hand the plugin the bytes.
 - **From E3 (tracked TODO):** macOS, which E3 wrote for but never built or ran: the proxies in System Settings, `CustomCAs` beside the system's trust, a proxy that wants a password, a registry token kept with `security add-generic-password` (and whether macOS asks the user before the desk reads it), and how WKWebView pages follow proxies and CAs. Signing in to a proxy as the user (Kerberos) and client certificates from the Keychain are Windows only for now.
+- **From E6 (tracked TODO):** macOS, which E6 wrote for but never built or ran: a data store for each app and `session`, private ones with `state.local.mode` `memory`, the encrypted `state.db` with its key in the Keychain, and the controls for printing, downloads and copies (`docs/data-protection.md`), with `pnpm test:isolation`, `test:state`, `test:clipboard` and `test:roles`.
+- **From E6 (tracked TODO):** publish the images of `qordia-admin-server` and `qordia-state-server` (`services/Dockerfile`) beside `@qordia/storage-server`'s.
 - A docs site (Docusaurus or VitePress):
   - quick start (Node.js only)
   - FDC3 recipes

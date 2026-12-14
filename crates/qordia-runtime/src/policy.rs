@@ -101,9 +101,10 @@ pub(crate) async fn signature(
     }
 }
 
-/// Narrows the desk of `manifest` to what policy allows it to keep, and where.
+/// Narrows the desk of `manifest` to what policy allows it to keep, and where, and to what policy
+/// lets users take out of its windows.
 pub(crate) fn admit(manifest: &mut Manifest, policies: &Policies) -> Result<(), PolicyError> {
-    if let Some(remote) = &manifest.state().remote {
+    for remote in &manifest.state().remote {
         policies.check_state_service(&remote.url)?;
     }
     if policies.local_mode(manifest.state().local) == LocalMode::Memory {
@@ -112,6 +113,7 @@ pub(crate) fn admit(manifest: &mut Manifest, policies: &Policies) -> Result<(), 
     if let Some(grace) = policies.offline_grace() {
         manifest.limit_offline(grace);
     }
+    manifest.protect(policies.protection());
     Ok(())
 }
 
