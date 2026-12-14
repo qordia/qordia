@@ -149,11 +149,12 @@ jobs:
             target/debug/qordia-shell.exe
           if-no-files-found: error
 
-  # Slow, and only for crates that do not depend on the OS, so it runs on one.
+  # Slow, and only for crates that do not depend on the OS, so it runs on one. It takes half as long
+  # again on some runners as on others.
   miri:
     needs: typescript
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
 

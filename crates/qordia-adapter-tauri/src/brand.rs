@@ -227,10 +227,14 @@ pub(crate) fn show_splash<R: Runtime>(app: &AppHandle<R>, shown: bool) {
     let Some(brand) = app.try_state::<Brand>() else {
         return;
     };
-    brand.splash_wanted.store(shown, Ordering::Relaxed);
+    // For `pnpm test:theme`, as a desk may open before its splash loads. Never in a release build.
+    let kept = cfg!(debug_assertions) && std::env::var_os("QORDIA_TEST_SPLASH").is_some();
+    brand.splash_wanted.store(shown || kept, Ordering::Relaxed);
     let window = app.get_webview_window(SPLASH);
     if !shown {
-        if let Some(window) = window {
+        if let Some(window) = window
+            && !kept
+        {
             close(&window);
         }
         return;

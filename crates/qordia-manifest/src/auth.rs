@@ -252,6 +252,10 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(
+        miri,
+        ignore = "fills every role, slow under Miri; the test step runs it"
+    )]
     fn roles_and_the_values_that_grant_one_are_capped() {
         let grants = |roles: usize, values: usize| {
             let values: Vec<String> = (0..values).map(|i| i.to_string()).collect();
