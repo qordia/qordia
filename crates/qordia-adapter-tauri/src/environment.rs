@@ -18,6 +18,7 @@ use crate::prefix;
 
 /// Whether pages may sign in with the account the user is logged on to Windows with. Every webview
 /// of the desk shares a browser process, which takes one answer for all.
+#[cfg_attr(not(windows), expect(dead_code, reason = "only WebView2 can"))]
 pub(crate) struct SingleSignOn(pub(crate) bool);
 
 /// Where the pages of a window keep their cookies, their storage and the rest, apart from the
