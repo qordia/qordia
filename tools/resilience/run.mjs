@@ -7,6 +7,7 @@
 import { deepEqual, equal, notEqual, ok } from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 
+import { problems } from '../accessibility/axe.mjs';
 import { auditFiles, auditRecords } from '../runtime/audit.mjs';
 import {
   call,
@@ -19,15 +20,8 @@ import {
   poll,
   until,
 } from '../runtime/devtools.mjs';
-import {
-  build,
-  drive,
-  forget,
-  powershell,
-  testApp,
-  webViewProcesses,
-  writeDesk,
-} from '../runtime/launch.mjs';
+import { build, drive, forget, testApp, webViewProcesses, writeDesk } from '../runtime/launch.mjs';
+import { powershell } from '../runtime/programs.mjs';
 import { answer, click, show, windowIs } from '../runtime/window.mjs';
 
 /** @typedef {import('../runtime/devtools.mjs').Page} Page */
@@ -142,6 +136,7 @@ async function stop(port) {
   const said = "[document.title, document.querySelector('p').textContent.length > 0]";
   deepEqual(await evaluate(stopped, said), ['blotter stopped working', true]);
   equal(await evaluate(stopped, 'typeof __QORDIA__'), 'undefined', 'it cannot call the desk');
+  equal(await problems(stopped, 'The page of an app that stopped'), 0);
   ok(!(await pages(port)).some(({ url }) => url.includes(BLOTTER)), 'the app is not loaded again');
   // After the answer, which the page would not outlast.
   await evaluate(stopped, "void setTimeout(() => document.querySelector('a').click(), 100)");

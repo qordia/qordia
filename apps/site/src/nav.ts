@@ -22,7 +22,11 @@ export const SIDEBAR: Group[] = [
   },
   {
     title: 'Extend the desk',
-    pages: [page('Write a module', '/docs/modules'), page('Make a theme', '/docs/theming')],
+    pages: [
+      page('Write a module', '/docs/modules'),
+      page('Make a theme', '/docs/theming'),
+      page('Accessibility', '/docs/accessibility'),
+    ],
   },
   {
     title: 'Run it at work',
@@ -45,6 +49,7 @@ export const SIDEBAR: Group[] = [
       page('SDK reference', '/reference/'),
       page('Schemas', '/docs/schemas'),
       page('FDC3 conformance', '/docs/conformance'),
+      page('Accessibility conformance', '/docs/accessibility-conformance'),
     ],
   },
   {

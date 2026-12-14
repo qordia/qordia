@@ -1,0 +1,67 @@
+# Accessibility
+
+Qordia's own windows are made to meet [WCAG 2.2](https://www.w3.org/TR/WCAG22/) A and AA: the dock,
+launcher, notifications, intent resolver, settings and inspector, and the sign-in, splash and About
+pages. What was checked, and what was not yet, is in the [conformance report](accessibility-conformance.md),
+which is a draft. The apps on a desk are their developers' to check.
+
+## For people who use a desk
+
+**By keyboard.** Everything the desk does has a way there without a pointer:
+
+| To | Do this |
+|---|---|
+| Open an app, restore a layout, run any command | Press Ctrl+Space in a window of the desk, then type its name |
+| Go to the dock | Run "Show the dock" from the launcher, then press Tab |
+| Put a window on another channel | In the dock, press the round button after the window, then the channel's number |
+| Read notifications, and press their buttons | Run "Show notifications" from the launcher or the tray menu |
+| Move a floating dock | Press the arrow keys on its grip. Its setting `position` puts it on an edge |
+| Reach the tray menu | Press Windows+B, then the arrow keys |
+| Give any command a key of its own | Open Settings from the tray menu, then Shortcuts |
+
+Escape closes the launcher, the notification history and the intent resolver, and hides the dock's
+channels.
+
+**With a screen reader.** Each page says its language and its name. Notifications that the desk shows
+in the corner are announced as they come, but many screen readers stay silent about a window that is not
+in front. So set "Toasts" to `os`: the desk then sends them to the operating system, whose notifications
+screen readers know. Either way they stay in the history.
+
+**With less time pressure.** "Toast duration" sets how long a notification shows, up to an hour, and the
+history [keeps it](modules.md#showing-notifications) after that.
+
+**With other colours or sizes.** The desk follows the system's light or dark mode, its contrast themes
+and its setting for animations, and the display's scale, from window to window. A window with a title bar
+also zooms with Ctrl and the mouse wheel, or Ctrl and +, - or 0, on Windows. Where a desk
+[blocks printing or downloads](data-protection.md), only the wheel zooms: enlarge the display's scale
+instead. In the dock each channel shows its number as well as its colour.
+
+## For app and module developers
+
+- Use the theme's tokens. Those of the default theme meet AA contrast, and `qordia theme validate` checks
+  any other ([theming](theming.md#checking-a-theme)).
+- `@qordia/ui-kit` has buttons and lists that work by keyboard, and `adoptKit` draws a ring around
+  whatever has the focus. Draw your own with `outline`: contrast themes show no shadows or backgrounds.
+- `@qordia/module` gives a module's page its title, and the language and direction of its strings.
+- Check the result with [axe](https://github.com/dequelabs/axe-core) and with the Tab key, then listen to
+  it with a screen reader. Programs do not find every problem.
+
+## How Qordia is checked
+
+`pnpm test:accessibility` opens every page of `qordia theme preview`, which shows Qordia's modules in
+light, dark and a contrast theme, in Microsoft Edge. It fails if axe finds any WCAG A or AA problem, if Tab
+does not reach a control, or if one does not show that it has the keyboard. The tests of the real runtime run
+axe as well: on the modules and the splash (`pnpm test:theme`), the sign-in page (`pnpm test:sign-in`) and the
+page of an app that stopped (`pnpm test:resilience`). All of them run in CI, on Windows.
+
+No program can hear. Before a release, do this with Narrator (Windows+Ctrl+Enter),
+[NVDA](https://www.nvaccess.org/) and, on a Mac, VoiceOver (Cmd+F5), with the screen off if you can:
+
+1. Open the launcher, type part of an app's name, and hear how many results there are. Open the app.
+2. Run "Show the dock". Go through it with Tab: each button says what it does, and each window its channel.
+   Put a window on another channel.
+3. Have an app raise an intent that two apps handle. The question is read before the first choice.
+4. Have an app send a notification, once with each value of "Toasts". Then press its button from the
+   history.
+5. In Settings, change a setting, type a wrong number, and hear why it is refused.
+6. Sign out, then in.

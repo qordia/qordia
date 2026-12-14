@@ -76,14 +76,18 @@ async function readStrings() {
   const shown = given.chain.find((locale) => Object.keys(given.strings[locale] ?? {}).length > 0);
   document.documentElement.lang = shown ?? 'en';
   heading.textContent = text('signIn');
+  document.title = text('signIn');
 }
 
 /**
+ * Shows `choices`, the first with the keyboard if one before had it, and says `text`.
  * @param {HTMLLIElement[]} choices
  * @param {string} text
  */
 function show(choices, text) {
+  const focused = list.contains(document.activeElement);
   list.replaceChildren(...choices);
+  if (focused) list.querySelector('button')?.focus();
   note.textContent = text;
 }
 
@@ -95,6 +99,10 @@ function choice(text, choose) {
   const button = document.createElement('button');
   button.textContent = text;
   button.addEventListener('click', choose);
+  button.addEventListener('keydown', (event) => {
+    // A key held down on the choice before, whose place this one takes with the keyboard.
+    if (event.key === 'Enter' && event.repeat) event.preventDefault();
+  });
   const item = document.createElement('li');
   item.append(button);
   return item;

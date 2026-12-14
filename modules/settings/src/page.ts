@@ -12,7 +12,7 @@ export const STYLE = `
 .q-settings-top .q-heading { padding: 0; }
 .q-settings-logo { max-height: 28px; max-width: 120px; }
 .q-settings-tabs { display: flex; gap: ${sm}; padding: ${sm} ${lg}; border-bottom: 1px solid ${tokenVar('color.border')}; }
-.q-settings-tabs [aria-selected='true'] { box-shadow: inset 0 -2px 0 ${tokenVar('color.accent')}; }
+.q-settings-tabs [aria-selected='true'] { text-decoration: underline 2px ${tokenVar('color.accent')}; text-underline-offset: 6px; }
 .q-settings-tabs button { padding: ${tokenVar('space.xs')} ${sm}; }
 .q-settings-panel { padding: 0 ${lg} ${lg}; }
 .q-settings-panel h2 { margin: ${lg} 0 ${sm}; font-size: 1em; font-weight: ${tokenVar('font.weight.strong')}; }
@@ -185,7 +185,7 @@ export function row(
   element.append(problem);
   const tell = (text: string): void => {
     problem.textContent = text;
-    control.toggleAttribute('aria-invalid', text !== '');
+    control.setAttribute('aria-invalid', String(text !== ''));
   };
   return { element, problem: tell };
 }

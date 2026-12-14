@@ -124,10 +124,27 @@ export async function evaluate(target, expression, timeout = 30_000) {
  * @param {Record<string, unknown>} params
  * @param {number} timeout
  * @param {(message: Reply) => boolean} [answers]
+ */
+export async function command(target, method, params, timeout, answers) {
+  const socket = new WebSocket(target.webSocketDebuggerUrl);
+  try {
+    return await ask(socket, method, params, timeout, answers);
+  } finally {
+    socket.close();
+  }
+}
+
+/**
+ * Does what `command` does over `socket`, to the page's `webSocketDebuggerUrl`, as it opens, and
+ * leaves it open: what some commands do lasts as long.
+ * @param {WebSocket} socket
+ * @param {string} method
+ * @param {Record<string, unknown>} params
+ * @param {number} timeout
+ * @param {(message: Reply) => boolean} [answers]
  * @returns {Promise<Reply>}
  */
-export async function command(target, method, params, timeout, answers = (it) => it.id === 1) {
-  const socket = new WebSocket(target.webSocketDebuggerUrl);
+export async function ask(socket, method, params, timeout, answers = (it) => it.id === 1) {
   /** @type {NodeJS.Timeout | undefined} */
   let timer;
   try {
@@ -141,7 +158,7 @@ export async function command(target, method, params, timeout, answers = (it) =>
         socket.send(JSON.stringify({ id: 1, method, params }));
       };
       socket.onerror = () => {
-        fail(`cannot reach the page at ${target.url}`);
+        fail(`cannot reach the page at ${socket.url}`);
       };
       socket.onclose = () => {
         fail('the page went away');
@@ -158,8 +175,16 @@ export async function command(target, method, params, timeout, answers = (it) =>
   } finally {
     clearTimeout(timer);
     socket.onclose = null;
-    socket.close();
   }
+}
+
+/**
+ * Gives the page the key event `key`, as DevTools' `Input.dispatchKeyEvent` describes one.
+ * @param {Page} target
+ * @param {Record<string, unknown>} key
+ */
+export async function sendKey(target, key) {
+  await command(target, 'Input.dispatchKeyEvent', key, 10_000);
 }
 
 /**

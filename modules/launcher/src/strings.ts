@@ -18,6 +18,8 @@ export const english = {
   teamWorkspace: 'Team workspace',
   command: 'Command',
   results: 'Results',
+  /** How many things match what the user typed. */
+  found: { one: '{count} result', other: '{count} results' },
   opening: 'Opening {title}…',
 };
 

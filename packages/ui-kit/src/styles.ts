@@ -79,6 +79,8 @@ body {
   font: ${tokenVar('font.size.md')}/${tokenVar('font.lineHeight')}
     ${tokenVar('font.family.body')};
 }
+/* An outline, as the system's contrast themes show no shadow. A page's own rules win over it. */
+:where(:focus-visible) { outline: 2px solid ${focus}; outline-offset: 1px; }
 .q-heading {
   margin: 0;
   padding: ${md} ${lg} 0;
@@ -93,12 +95,9 @@ body {
   color: inherit;
   font: inherit;
   cursor: pointer;
+  outline-offset: -2px;
 }
-.q-flat:hover, .q-flat:focus-visible {
-  background: ${tokenVar('color.surfaceHover')};
-  outline: none;
-}
-.q-flat:focus-visible { box-shadow: inset 0 0 0 2px ${focus}; }
+.q-flat:hover, .q-flat:focus-visible { background: ${tokenVar('color.surfaceHover')}; }
 .q-pick-list { list-style: none; margin: 0; padding: 0 ${sm}; }
 .q-pick-list button {
   display: flex;
@@ -118,10 +117,6 @@ body {
   color: inherit;
   font: inherit;
   cursor: pointer;
-}
-.q-button:focus-visible, .q-close:focus-visible {
-  outline: 2px solid ${focus};
-  outline-offset: 1px;
 }
 .q-toast {
   padding: ${sm} ${md};

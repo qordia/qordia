@@ -193,7 +193,7 @@ describe('its rows', () => {
     await vi.waitFor(() => {
       expect(setting('acme.toasts.seconds').problem).toBe('The value is below the minimum of 1');
     });
-    expect(setting('acme.toasts.seconds').control.hasAttribute('aria-invalid')).toBe(true);
+    expect(setting('acme.toasts.seconds').control.getAttribute('aria-invalid')).toBe('true');
     change(setting('acme.toasts.seconds').control, '8');
     await vi.waitFor(() => {
       expect(setting('acme.toasts.seconds').problem).toBe('');

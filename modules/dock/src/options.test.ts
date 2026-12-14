@@ -102,8 +102,8 @@ describe('a floating dock', () => {
 });
 
 describe('a dock that hides or leaves parts out', () => {
-  it('hides beyond its edge while the pointer is away, keeping no edge, and comes back as the pointer touches it', async () => {
-    vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+  it('hides beyond its edge while the pointer is away, keeping no edge, and comes back as the pointer touches it or the keyboard reaches it', async () => {
+    const focused = vi.spyOn(document, 'hasFocus').mockReturnValue(false);
     const { reserved, placed, context } = await watchedEdge({ now: true });
     await context.settings.set('reserve', true);
     await context.settings.set('autoHide', true);
@@ -117,6 +117,16 @@ describe('a dock that hides or leaves parts out', () => {
       expect(placed.at(-1)?.position).toEqual({ x: 0, y: 0 });
     });
     document.documentElement.dispatchEvent(new PointerEvent('pointerleave'));
+    await vi.waitFor(() => {
+      expect(placed.at(-1)?.position).toEqual({ x: -48, y: 0 });
+    }, hides);
+    focused.mockReturnValue(true);
+    globalThis.dispatchEvent(new Event('focus'));
+    await vi.waitFor(() => {
+      expect(placed.at(-1)?.position).toEqual({ x: 0, y: 0 });
+    });
+    focused.mockReturnValue(false);
+    globalThis.dispatchEvent(new Event('blur'));
     await vi.waitFor(() => {
       expect(placed.at(-1)?.position).toEqual({ x: -48, y: 0 });
     }, hides);

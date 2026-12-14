@@ -9,8 +9,8 @@ it: which apps it has, where they are, and which open together. The program that
 the **runtime**, and the same runtime runs every desk, so nobody compiles anything to make one.
 
 Apps talk through [FDC3 3.0](fdc3.md), an open standard looked after by FINOS. A window can be on a
-**channel**, which the dock shows as a coloured dot. What an app broadcasts on its channel, every
-other app on that channel hears.
+**channel**, which the dock shows as a coloured ring with a number. What an app broadcasts on its
+channel, every other app on that channel hears.
 
 Everything around the apps is a [module](modules.md): the dock, the launcher, notifications,
 settings, and the box that asks which app should open something. You can change them, or write your

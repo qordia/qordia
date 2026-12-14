@@ -7,7 +7,7 @@ import { createReadStream, existsSync, mkdirSync, openSync, writeFileSync } from
 import { resolve } from 'node:path';
 
 import { poll } from '../runtime/devtools.mjs';
-import { freePort, powershell, started } from '../runtime/launch.mjs';
+import { freePort, powershell, serves } from '../runtime/programs.mjs';
 
 const NAME = 'jaeger-2.23.0-windows-amd64';
 const ZIP = `https://github.com/jaegertracing/jaeger/releases/download/v2.23.0/${NAME}.zip`;
@@ -37,17 +37,7 @@ export async function jaeger(dir) {
   const out = openSync(log, 'w');
   const child = spawn(exe, ['--config', config], { stdio: ['ignore', out, out] });
   const api = `http://127.0.0.1:${String(query)}/api/v3`;
-  const up = () =>
-    fetch(`${api}/services`).then(
-      (answer) => answer.ok || undefined,
-      () => undefined,
-    );
-  await started(
-    child,
-    'Jaeger',
-    () => poll(up, 30_000, 'Jaeger did not start'),
-    () => log,
-  );
+  await serves(child, 'Jaeger', `${api}/services`, log);
   return {
     endpoint: `http://127.0.0.1:${String(otlp)}/`,
     /**

@@ -86,6 +86,12 @@ app had no permission to make. Every line carries the hash of the one before, so
 That is an example, shortened and spread over lines. A record never holds a token, a document, or
 what the apps said to each other.
 
+## Who can use it
+
+Qordia's own windows are made to meet WCAG 2.2 AA. The
+[accessibility conformance report](accessibility-conformance.md) follows the VPAT, and says what has not
+been checked yet.
+
 ## What it will not stop
 
 Your review would find these anyway.

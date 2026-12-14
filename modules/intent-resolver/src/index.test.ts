@@ -109,6 +109,11 @@ describe('the intent resolver offers', () => {
       'Chart: View Chart · window 1 · in use',
     ]);
     expect(document.activeElement).toBe(buttons[0]);
+    const dialog = document.querySelector('[role="dialog"]');
+    const said = ['aria-labelledby', 'aria-describedby'].map(
+      (by) => document.getElementById(dialog?.getAttribute(by) ?? '')?.textContent,
+    );
+    expect(said).toEqual(['Open with', 'From Blotter']);
     await pick(buttons, 'Chart: View Chart · window 1 · in use');
     expect((await raise).source.appId).toBe('chart');
     expect(handled).toEqual(['open chart']);

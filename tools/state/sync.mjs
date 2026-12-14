@@ -19,10 +19,10 @@ import {
   drive,
   forget,
   holdsSecrets,
-  stopAll,
   testApp,
   writeDesk,
 } from '../runtime/launch.mjs';
+import { stopAll } from '../runtime/programs.mjs';
 import { recordDesk } from '../runtime/record.mjs';
 import { AUDIENCE } from '../sign-in/provider.mjs';
 import { SIGN_IN_PAGE, clickSignIn, serveSignIn } from '../sign-in/serve.mjs';

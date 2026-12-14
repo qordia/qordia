@@ -11,15 +11,8 @@ import { hostname, userInfo } from 'node:os';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 import { evaluate, openApp, poll } from '../runtime/devtools.mjs';
-import {
-  build,
-  drive,
-  forget,
-  listen,
-  testApp,
-  testPolicy,
-  writeDesk,
-} from '../runtime/launch.mjs';
+import { build, drive, forget, testApp, testPolicy, writeDesk } from '../runtime/launch.mjs';
+import { listen } from '../runtime/programs.mjs';
 import { jaeger } from './jaeger.mjs';
 
 const DIR = 'target/telemetry';

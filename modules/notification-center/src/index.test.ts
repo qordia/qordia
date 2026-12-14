@@ -133,6 +133,7 @@ describe('the notification center', () => {
     const [rejected, filled] = await toasts(2);
     expect(rejected?.textContent).toBe('Blotter×Rejected');
     expect(filled?.textContent).toBe('Blotter×Filled100 AAPLChart it');
+    expect(document.querySelector('main')?.getAttribute('aria-live')).toBe('polite');
   });
 
   it("raises a button's intent with the notification's context and metadata", async () => {

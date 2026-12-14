@@ -3,7 +3,7 @@
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 
-import { powershell, powershellEnv, started } from './launch.mjs';
+import { powershell, powershellEnv, started } from './programs.mjs';
 
 /**
  * Borrows the clipboard for a test whose every copy has `mark`, a fixed text with no quote, in it.

@@ -2,7 +2,7 @@
 // the screen comes back blank, whether it is maximised, and clicks in its page and on the buttons of a
 // dialog.
 import { poll } from './devtools.mjs';
-import { powershell } from './launch.mjs';
+import { powershell } from './programs.mjs';
 
 const WINDOW = `
 Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @'

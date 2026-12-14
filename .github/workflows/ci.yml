@@ -144,6 +144,11 @@ jobs:
         if: runner.os == 'Windows'
         run: pnpm test:theme
 
+      # axe and the keyboard on every page of Qordia's own modules. docs/accessibility.md
+      - name: Accessibility
+        if: runner.os == 'Windows'
+        run: pnpm test:accessibility
+
       # Apps on one origin that must not read each other's storage. docs/data-protection.md
       - name: Isolation
         if: runner.os == 'Windows'

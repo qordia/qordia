@@ -20,12 +20,11 @@ import {
   drive,
   forget,
   notRun,
-  powershell,
-  stopAll,
   testApp,
   testPolicy,
   writeDesk,
 } from '../runtime/launch.mjs';
+import { powershell, stopAll } from '../runtime/programs.mjs';
 import { SIGN_IN_PAGE, clickSignIn, serveSignIn } from '../sign-in/serve.mjs';
 import { signIn } from '../sign-in/user.mjs';
 import { serveState } from '../state/service.mjs';

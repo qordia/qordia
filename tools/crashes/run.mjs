@@ -18,11 +18,11 @@ import {
   crashed,
   drive,
   forget,
-  listen,
   testApp,
   testPolicy,
   writeDesk,
 } from '../runtime/launch.mjs';
+import { listen } from '../runtime/programs.mjs';
 
 const DIR = 'target/crashes';
 const ID = 'crashes-test';

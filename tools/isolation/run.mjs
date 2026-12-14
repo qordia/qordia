@@ -11,7 +11,8 @@ import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 import { evaluate, openApp, poll } from '../runtime/devtools.mjs';
-import { build, deskFolders, drive, forget, listen, testApp } from '../runtime/launch.mjs';
+import { build, deskFolders, drive, forget, testApp } from '../runtime/launch.mjs';
+import { listen } from '../runtime/programs.mjs';
 import { scan } from '../state/scan.mjs';
 
 /** @typedef {import('../runtime/devtools.mjs').Page} Page */

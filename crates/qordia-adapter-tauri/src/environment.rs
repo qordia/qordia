@@ -88,7 +88,8 @@ pub(crate) fn raise_page<R: Runtime>(app: &AppHandle<R>, page: OwnPage) {
         let (width, height) = page.size;
         let builder = WebviewWindowBuilder::new(&app, page.label, page.url)
             .title(page.title)
-            .inner_size(width, height);
+            .inner_size(width, height)
+            .zoom_hotkeys_enabled(cfg!(windows));
         if let Err(error) = build_window(builder, &Profile::desk(), &app) {
             tracing::warn!(label = page.label, %error, "cannot open a page of the desk");
         }

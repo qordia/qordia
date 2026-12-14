@@ -17,7 +17,7 @@ import { testIssuer } from '@qordia/storage-conformance';
 import { checkProvider, namespace, userKey } from '@qordia/storage-provider-kit';
 
 import { poll } from '../runtime/devtools.mjs';
-import { freePort, run, venv } from '../runtime/launch.mjs';
+import { freePort, run, venv } from '../runtime/programs.mjs';
 import { DATABASES, createProvider, startDatabase } from './databases.mjs';
 
 const AUDIENCE = 'qordia.state';

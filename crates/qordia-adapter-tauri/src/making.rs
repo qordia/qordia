@@ -34,6 +34,8 @@ fn describe<'a, R: Runtime>(
         .always_on_top(spec.style.always_on_top)
         .skip_taskbar(!spec.style.taskbar)
         .focusable(spec.focusable)
+        // Elsewhere Tauri zooms with a script, which a desk's pages may not run.
+        .zoom_hotkeys_enabled(cfg!(windows) && spec.style.frame)
         .on_navigation(move |url| first.contains(url) || may_visit(kind, &home, url));
     builder = protect::protected(builder, spec);
     if kind == Kind::Module {
@@ -58,8 +60,10 @@ pub(crate) fn build<R: Runtime>(
     page: Url,
     keyboard: bool,
 ) -> Result<WebviewWindow<R>, HostError> {
-    // WebView2 takes away its own controls only from a window's next page on.
-    let blank_first = cfg!(windows) && protect::limits_browser(spec.protection);
+    // WebView2 takes away its own controls only from a window's next page on, and a page that starts
+    // at once may draw in the desk's scheme before it gets the system's.
+    let blank_first =
+        cfg!(windows) && (protect::limits_browser(spec.protection) || spec.theme.is_none());
     let start = if blank_first {
         address("about:blank")?
     } else {

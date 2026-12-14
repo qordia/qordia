@@ -76,6 +76,7 @@ describe("the dock's channel picker", () => {
     const started = await docked();
     const { fdc3: blotter } = await started.connect('blotter');
     const [one, two] = await blotter.getUserChannels();
+    expect((await channelOf('blotter')).dataset['glyph']).toBe('');
     (await channelOf('blotter')).click();
     (await found(`[data-channel="${String(one?.id)}"]`)).click();
 
@@ -84,6 +85,7 @@ describe("the dock's channel picker", () => {
       const label = (await channelOf('blotter')).getAttribute('aria-label');
       expect(label).toBe(`Blotter: ${String(one?.displayMetadata?.name)}. Change channel`);
     });
+    expect((await channelOf('blotter')).dataset['glyph']).toBe('1');
     expect(document.querySelector('[data-channel]')).toBeNull();
     await blotter.joinUserChannel(String(two?.id));
     await vi.waitFor(async () => {
