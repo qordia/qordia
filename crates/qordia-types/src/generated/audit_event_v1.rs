@@ -34,6 +34,12 @@ pub struct AuditMachine {
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Default, Eq, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct AuditManifest {
+    ///When its server last gave it, as `time` writes it, for a desk that opened from the copy kept of it as the server did not answer.
+    #[serde(
+        rename = "keptAt",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub kept_at: ::std::option::Option<::std::string::String>,
     ///The `kid` of the key whose signature it had, when one was checked.
     #[serde(
         rename = "signedBy",

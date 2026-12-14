@@ -223,6 +223,17 @@ fn the_modules_left_out_are_named_in_one_system_notification() {
     assert_eq!(desk.notifier.take(), [both]);
 }
 
+#[test]
+fn the_user_hears_that_the_desk_opened_without_its_server() {
+    let (desk, _) = started(&[]);
+    desk.runtime.opened_offline();
+    let told = (
+        "The desk opened without its server".to_owned(),
+        "The server does not answer, so the desk is as it was when it last did.".to_owned(),
+    );
+    assert_eq!(desk.notifier.take(), [told]);
+}
+
 /// The module window `from` has the system show `notification`.
 fn show_on_system(desk: &Desk, from: &InstanceId, notification: &Value) -> Answered {
     let args = json!({ "created": notification });

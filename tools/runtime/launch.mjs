@@ -95,8 +95,13 @@ export function notRun(checks, why) {
 }
 
 /**
+ * A desk: the file of its manifest, or a URL and the file that is served there.
+ * @typedef {string | { url: string, file: string }} Desk
+ */
+
+/**
  * Starts the runtime on `desk`, with its log in the file `log`. Returns the port of its DevTools.
- * @param {string} desk
+ * @param {Desk} desk
  * @param {string} log
  * @param {Record<string, string>} [env]
  */
@@ -108,7 +113,7 @@ async function launch(desk, log, env) {
     run('reg', ['add', WEBVIEW2_POLICY, '/v', 'qordia-shell.exe', '/d', args, '/f'], '.');
   }
   const out = openSync(log, 'w');
-  const child = spawn(RUNTIME, ['--manifest', desk], {
+  const child = spawn(RUNTIME, ['--manifest', typeof desk === 'string' ? desk : desk.url], {
     env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: args, ...env },
     stdio: ['ignore', out, out],
   });
@@ -153,13 +158,15 @@ export function webViewProcesses(id) {
 /**
  * Waits until WebView2 has quit after the runtime on `desk`: until then, it has the desk's files
  * open, and changes some of them. It quits a while after its DevTools do.
- * @param {string} desk
+ * @param {Desk} desk
  */
 async function webViewQuit(desk) {
   /** @type {unknown} */
-  const manifest = JSON.parse(readFileSync(desk, 'utf8'));
+  const manifest = JSON.parse(readFileSync(typeof desk === 'string' ? desk : desk.file, 'utf8'));
   const { id } = /** @type {{ platform: { id: string } }} */ (manifest).platform;
-  const running = `@(${webViewProcesses(id)}).Count`;
+  // A desk from a URL is named after its origin too.
+  const named = typeof desk === 'string' ? id : `${id}.*`;
+  const running = `@(${webViewProcesses(named)}).Count`;
   const quit = () => Promise.resolve(powershell(running).trim() === '0' || undefined);
   await poll(quit, 20_000, 'WebView2 did not quit');
 }
@@ -168,7 +175,7 @@ async function webViewQuit(desk) {
  * Runs `test` against the runtime on `desk`, with the port of its DevTools and its process id. Then
  * ends the runtime, as a power cut would.
  * @template T
- * @param {string} desk
+ * @param {Desk} desk
  * @param {string} log
  * @param {(port: number, pid: number) => Promise<T>} test
  * @param {Record<string, string>} [env]

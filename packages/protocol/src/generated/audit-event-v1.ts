@@ -284,6 +284,10 @@ export interface AuditManifest {
    * The `kid` of the key whose signature it had, when one was checked.
    */
   signedBy?: string;
+  /**
+   * When its server last gave it, as `time` writes it, for a desk that opened from the copy kept of it as the server did not answer.
+   */
+  keptAt?: string;
 }
 /**
  * What was refused.

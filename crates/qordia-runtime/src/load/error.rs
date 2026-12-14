@@ -35,7 +35,7 @@ pub enum FetchError {
     Redirect(String),
 }
 
-/// What a desk loads from a package of its own.
+/// What a desk may pin by its integrity.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Package {
     /// One of its modules.
@@ -44,6 +44,8 @@ pub enum Package {
     Theme,
     /// One of its string packages.
     Strings,
+    /// One of its team files.
+    Team,
 }
 
 impl fmt::Display for Package {
@@ -52,6 +54,7 @@ impl fmt::Display for Package {
             Self::Module => "module",
             Self::Theme => "theme",
             Self::Strings => "string package",
+            Self::Team => "team file",
         })
     }
 }
@@ -113,12 +116,12 @@ pub enum LoadError {
         /// Why.
         source: PolicyError,
     },
-    /// A package's `.tgz` does not match the integrity that pins it.
+    /// A package's `.tgz`, or a team file, does not match the integrity that pins it.
     #[error("{location} is not the {package} the desk pins: it does not match its integrity")]
     Tampered {
         /// What it is.
         package: Package,
-        /// The `.tgz`.
+        /// Where the manifest names it.
         location: Url,
     },
     /// A package's `.tgz` could not be unpacked.
@@ -138,12 +141,6 @@ pub enum LoadError {
         location: Url,
         /// Every problem found.
         source: ManifestError,
-    },
-    /// The team's defaults do not match the integrity that pins them.
-    #[error("{location} are not the team defaults the desk pins: they do not match its integrity")]
-    TeamTampered {
-        /// Where they came from.
-        location: Url,
     },
     /// The desk's theme was read but is not valid, or not for this runtime.
     #[error("invalid theme {location}\n{source}")]
@@ -171,6 +168,32 @@ pub enum LoadError {
         /// Where the manifest names it.
         location: String,
     },
+}
+
+impl LoadError {
+    /// Whether the server cannot be reached, or cannot answer now.
+    pub(crate) fn is_down(&self) -> bool {
+        matches!(
+            self,
+            Self::Fetch {
+                source: FetchError::Failed(_)
+                    | FetchError::Timeout(_)
+                    | FetchError::Status(500..=599),
+                ..
+            }
+        )
+    }
+
+    /// Whether there is no such file: some servers, such as S3, answer 403 for one that is not there.
+    pub(crate) fn is_missing(&self) -> bool {
+        match self {
+            Self::Read { source, .. } => source.kind() == ErrorKind::NotFound,
+            Self::Fetch { source, .. } => {
+                matches!(source, FetchError::Status(403 | 404 | 410))
+            }
+            _ => false,
+        }
+    }
 }
 
 impl Classify for FetchError {
@@ -202,7 +225,6 @@ impl Classify for LoadError {
             | Self::Tampered { .. }
             | Self::Unpack { .. }
             | Self::Team { .. }
-            | Self::TeamTampered { .. }
             | Self::Theme { .. }
             | Self::Strings { .. }
             | Self::NotLocal { .. } => ErrorCode::InvalidInput,

@@ -58,6 +58,10 @@ const SILENCE: Duration = Duration::from_secs(5);
 /// [`HttpFetch::new`].
 pub const FETCH_TIMEOUT: Duration = Duration::from_secs(15);
 
+/// How long one may take for a desk that opens while the server of its manifest does not answer, as
+/// the rest may be on that server too.
+pub const OFFLINE_TIMEOUT: Duration = Duration::from_secs(5);
+
 /// The slowest link a desk is expected to work over, in bytes a second (2 Mbit/s).
 const SLOWEST_LINK: u64 = 256 * 1024;
 

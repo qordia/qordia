@@ -19,7 +19,7 @@ use std::process::ExitCode;
 use std::sync::Arc;
 
 use qordia_adapter_audit::{run_crash_watcher, watch_for_crashes};
-use qordia_adapter_http::{FETCH_TIMEOUT, HttpFetch, Network, SystemClock};
+use qordia_adapter_http::{FETCH_TIMEOUT, HttpFetch, Network, OFFLINE_TIMEOUT, SystemClock};
 use qordia_adapter_keyring::OsKeyring;
 use qordia_adapter_policy::{Place, StoredPolicy};
 use qordia_adapter_tauri::{
@@ -34,9 +34,9 @@ use qordia_policy::{Policies, PolicyError};
 #[cfg(debug_assertions)]
 use qordia_policy::{PolicySource, Read};
 use qordia_runtime::{
-    AUDIT_WAIT, ManifestSource, ModuleFolders, Oversight, admit_runtime, dev_flag, forget_unpinned,
-    load_bytes, load_manifest, load_modules, load_strings, load_team, load_theme, manifest_source,
-    read_policy, settle, sign_in_link, theme_app_icon,
+    AUDIT_WAIT, KeptManifests, ManifestSource, ModuleFolders, Oversight, admit_runtime, dev_flag,
+    forget_unpinned, load_bytes, load_manifest, load_modules, load_strings, load_team, load_theme,
+    manifest_source, read_policy, settle, sign_in_link, theme_app_icon,
 };
 use qordia_theme::ThemeStack;
 use tauri::image::Image;
@@ -115,13 +115,15 @@ fn open(
     let source = find_manifest(args)?;
     let dev = dev_flag(args, &policies);
     let network = network?;
-    let fetch = HttpFetch::new(&network, FETCH_TIMEOUT).map_err(|e| e.to_string())?;
-    let loaded = tauri::async_runtime::block_on(load_manifest(&source, oversight, &fetch));
-    let manifest = loaded.map_err(|e| e.to_string())?;
+    let mut fetch = HttpFetch::new(&network, FETCH_TIMEOUT).map_err(|e| e.to_string())?;
+    let (manifest, offline) = manifest_of(&source, oversight, &fetch, &kept)?;
     if !confirmed(&source, &manifest) {
         return Ok(());
     }
 
+    if offline {
+        fetch = HttpFetch::new(&network, OFFLINE_TIMEOUT).map_err(|e| e.to_string())?;
+    }
     let mut context = identify(context, manifest.desk_id());
     context.config_mut().product_name = Some(manifest.platform().name.clone());
     let own = folders::own_modules(&context);
@@ -142,7 +144,7 @@ fn open(
             load_modules(&manifest, &version, &fetch, folders, oversight, keyring),
             load_theme(&manifest, &version, &fetch, folders, oversight, keyring),
             load_strings(&manifest, &version, &fetch, folders, oversight, keyring),
-            load_team(&manifest, &fetch, oversight),
+            load_team(&manifest, &fetch, oversight, pinned.as_deref()),
         ));
     for reason in &left_out {
         tracing::warn!(%reason, "a module is left out");
@@ -162,11 +164,30 @@ fn open(
         network,
         secrets,
         dev,
+        offline,
         policies,
         audit: Arc::clone(audit),
         kept,
     };
     run(context, desk, pinned)
+}
+
+/// The manifest `source` names, or the copy `kept` of it while its server does not answer, and
+/// whether it is that copy.
+fn manifest_of(
+    source: &ManifestSource,
+    oversight: Oversight<'_>,
+    fetch: &HttpFetch,
+    kept: &Kept,
+) -> Result<(Manifest, bool), String> {
+    let folder = kept.manifests();
+    let copies = KeptManifests {
+        folder: folder.as_deref(),
+        now: SystemClock.now(),
+    };
+    let loaded = tauri::async_runtime::block_on(load_manifest(source, oversight, fetch, copies));
+    let (manifest, kept_at) = loaded.map_err(|e| e.to_string())?;
+    Ok((manifest, kept_at.is_some()))
 }
 
 /// The network of the computer, with the CAs and client certificates `policies` set.

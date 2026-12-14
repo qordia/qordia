@@ -155,6 +155,15 @@ impl Runtime {
         }
     }
 
+    /// Tells the user, through the operating system, that the desk opened from the copy kept of its
+    /// manifest, as its server does not answer.
+    pub fn opened_offline(&self) {
+        let texts = self.texts();
+        let own = |text| texts.own(text, &[]);
+        let (title, body) = (own(OwnText::Offline), own(OwnText::OfflineWhy));
+        self.ports.notifier.notify(&title, &body);
+    }
+
     /// Tells the user, through the operating system, why the desk does without the modules, or the
     /// theme, of `reasons`, in one notification, and keeps them for a developer to inspect.
     pub fn left_out(&self, reasons: &[String]) {

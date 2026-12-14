@@ -9,7 +9,7 @@ use qordia_audit::fakes::{RecordedAudit, recorded};
 use qordia_core::{ErrorCode, InstanceId};
 use qordia_manifest::{Integrity, Manifest, TeamDefaults, parse_team};
 use qordia_policy::Policies;
-use qordia_runtime::{Oversight, Team, load_team, settle};
+use qordia_runtime::{Oversight, Team, forget_unpinned, load_team, settle};
 use qordia_types::audit_event_v1::AuditType;
 use qordia_windows::WindowSpec;
 use serde_json::{Value, json};
@@ -17,7 +17,7 @@ use serde_json::{Value, json};
 use crate::auditing::clock;
 use crate::choosing::{by_app, listed_of, registry_from, registry_of, start, window};
 use crate::layouts;
-use crate::loading::{desk_in, fixture_manifest, machine_policy, unmanaged};
+use crate::loading::{desk_in, fixture_manifest, machine_policy, overseen, unmanaged};
 use crate::pinning::served_from;
 use crate::roles::moved_to;
 use crate::settings::{get, set, toasts};
@@ -43,7 +43,7 @@ fn load(
         policies,
         audit: &audit,
     };
-    (now(load_team(manifest, fetch, oversight)), sink)
+    (now(load_team(manifest, fetch, oversight, None)), sink)
 }
 
 /// A team with these defaults for everyone.
@@ -105,8 +105,31 @@ fn a_teams_file_that_is_not_valid_or_not_what_the_manifest_pins_is_left_out() {
     assert_eq!(loaded.everyone.settings["qordia.dock.position"], "top");
     let (loaded, _) = load(&pinned, &served_from(ADMIN, b"{}"), &unmanaged());
     let tampered = refusal(loaded);
-    let pins = "are not the team defaults the desk pins: they do not match its integrity";
+    let pins = "is not the team file the desk pins: it does not match its integrity";
     assert!(tampered.ends_with(pins), "{tampered}");
+}
+
+#[test]
+fn a_pinned_teams_file_opens_from_its_copy_until_the_desk_pins_another() {
+    let root = tempfile::tempdir().unwrap();
+    let desk = desk_in(root.path(), "team", &team_at(ADMIN, Some(TEAM)));
+    let cache = root.path().join("pinned");
+    let policies = unmanaged();
+    let load =
+        |fetch: &CannedFetch| now(load_team(&desk, fetch, overseen(&policies), Some(&cache)));
+    let online = load(&served_from(ADMIN, TEAM));
+    assert_eq!(online.everyone.settings["qordia.dock.position"], "top");
+    assert_eq!(load(&no_fetch()), online);
+
+    forget_unpinned(&desk, &cache)();
+    let copy = cache.join(format!("{}.json", Integrity::of(TEAM).key()));
+    fs::write(&copy, b"{}").unwrap();
+    refusal(load(&no_fetch()));
+    assert_eq!(load(&served_from(ADMIN, TEAM)), online);
+    assert_eq!(fs::read(&copy).unwrap(), TEAM);
+
+    forget_unpinned(&fixture_manifest(), &cache)();
+    assert!(!copy.exists());
 }
 
 #[test]

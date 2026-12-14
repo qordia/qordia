@@ -58,6 +58,10 @@ pub enum OwnText {
     Reload,
     /// The answer that leaves the app be.
     Wait,
+    /// What the user is told of a desk that opened though its server did not answer.
+    Offline,
+    /// What that means.
+    OfflineWhy,
 }
 
 impl OwnText {
@@ -101,6 +105,11 @@ impl OwnText {
             ),
             Self::Reload => ("reload", "Load again"),
             Self::Wait => ("wait", "Wait"),
+            Self::Offline => ("offline", "The desk opened without its server"),
+            Self::OfflineWhy => (
+                "offlineWhy",
+                "The server does not answer, so the desk is as it was when it last did.",
+            ),
         }
     }
 

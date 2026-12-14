@@ -1,7 +1,5 @@
 //! The decisions policy makes, one method each.
 
-use std::time::Duration;
-
 use qordia_manifest::{Issue, Issues, LocalMode};
 use qordia_modules::{ModuleId, admits};
 use qordia_types::audit_event_v1::{AuditPolicy, PolicyLevel};
@@ -321,14 +319,6 @@ impl Policies {
     #[must_use]
     pub fn crash_report_url(&self) -> Option<&Url> {
         self.levels.iter().find_map(|s| s.crash_report_url.as_ref())
-    }
-
-    /// How long a desk keeps working when it cannot reach its identity provider: the
-    /// shortest any level sets, or `None` for no limit.
-    #[must_use]
-    pub fn offline_grace(&self) -> Option<Duration> {
-        let minutes = self.levels.iter().filter_map(|s| s.offline_grace).min()?;
-        Some(Duration::from_mins(u64::from(minutes)))
     }
 
     /// Whether the module `id` may run.

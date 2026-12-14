@@ -181,6 +181,7 @@ pub fn one_of_each(about: &About) -> Vec<Event<'_>> {
         Event::ManifestLoaded {
             url,
             signed_by: Some("desk-key"),
+            kept_at: Some(Timestamp::EPOCH),
         },
         Event::ManifestRejected {
             url: Some(url),

@@ -29,6 +29,24 @@ minute at the earliest. A module that hangs loads again without asking.
 Only Windows says that a page hangs. On macOS the runtime hears only of pages whose process ended, and
 on Linux of neither.
 
+## When the desk's server is down
+
+The runtime keeps the last manifest of each [signed desk](policy.md#signed-desks) it opened from a
+URL. When the server of the manifest cannot be reached, does not answer in time or answers with an
+error of its own (500 to 599), the desk opens from that copy, and a system notification tells the user.
+
+- Only a desk whose signature machine policy checks is kept. The copy is checked again each time, by
+  the policy of that day. So a desk that `AllowedManifestUrls` lets open without its signature does not
+  open without its server. To have every desk checked, set `RequireSignedManifest`.
+- When the server answers 403, 404 or 410, the copy is deleted: withdraw a desk by deleting its
+  manifest. After any other answer, the copy is not used. A server that refuses the user's client
+  certificate gives no answer, so revoking the certificate does not withdraw the desk.
+- `OfflineGraceMinutes` limits how long ago the server last gave the manifest. Set it to 0, and no desk
+  opens without its server, and no copy is kept.
+- Modules, themes, string packages and team files that the manifest
+  [pins by `integrity`](manifest.md) open from copies too. Others come from their own servers, and are
+  left out while those do not answer. So are apps: one shows what its page shows offline.
+
 ## What is recorded
 
 Each failure is an [audit record](telemetry.md#audit-records) of type `page.failed`, with the app or
@@ -36,7 +54,7 @@ module and what happened. When the browser process ends, WebView2 may report bot
 page's own process, and each is a record. The crash dump WebView2 writes for a page is
 [kept, and sent only if policy says where](telemetry.md#crash-reports).
 
-You can change what the user reads: the [desk's strings](manifest.md) from `stopped` to `wait`.
+You can change what the user reads: the [desk's strings](manifest.md) from `stopped` to `offlineWhy`.
 
 In this repository, `pnpm test:resilience` crashes, kills and hangs the pages of the real runtime, on
-Windows, and checks that each comes back.
+Windows, checks that each comes back, and opens a signed desk without its server.

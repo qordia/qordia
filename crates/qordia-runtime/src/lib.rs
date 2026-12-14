@@ -20,6 +20,8 @@ mod folders;
 #[cfg(not(target_arch = "wasm32"))]
 mod icons;
 #[cfg(not(target_arch = "wasm32"))]
+mod kept;
+#[cfg(not(target_arch = "wasm32"))]
 mod load;
 #[cfg(not(target_arch = "wasm32"))]
 mod package_files;
@@ -43,6 +45,8 @@ pub use error::{RuntimeError, to_platform_error};
 pub use events::{Event, EventSink, Hotkeys, SystemNotifier};
 #[cfg(not(target_arch = "wasm32"))]
 pub use files::{ReadError, inside, read_file};
+#[cfg(not(target_arch = "wasm32"))]
+pub use kept::KeptManifests;
 #[cfg(not(target_arch = "wasm32"))]
 pub use load::{
     Fetch, FetchError, Fetched, LoadError, ModuleFolders, Oversight, Package, load_bytes,

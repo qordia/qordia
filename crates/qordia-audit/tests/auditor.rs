@@ -82,6 +82,7 @@ fn every_sink_gets_the_same_lines_in_the_order_of_the_chain() {
     run.auditor.record(&Event::ManifestLoaded {
         url: &url,
         signed_by: Some("desk-key"),
+        kept_at: None,
     });
     run.auditor.set_desk(AuditDesk {
         id: "acme-trading".to_owned(),

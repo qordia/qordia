@@ -77,17 +77,25 @@ reaches Windows Error Reporting, which the crash handler keeps from it, and only
 ### A signed desk starts without its server
 
 The runtime keeps the manifest it loaded last from each address, with its signature, where it came
-from after redirects, and when. `KeptManifests` is the port. Only a manifest whose signature machine
-policy accepted is kept, as only that can be checked again.
+from after redirects, and when, in a file for each address, at most 32. Only a manifest whose
+signature machine policy accepted is kept, as only that can be checked again. An older copy never
+stays beside a newer manifest that is not kept. The address is kept without its user, password, query
+and fragment, which may hold a token.
 
 | The server | The kept copy |
 |---|---|
-| cannot be reached, does not answer in time, or answers 5xx | opens the desk, once today's policy accepts its signature and its address |
+| cannot be reached, as when either side refuses the other's certificate, does not answer in time, or answers 5xx | opens the desk, once today's policy accepts its signature and its address |
 | answers 403, 404 or 410 | is deleted, so that a desk IT has withdrawn stays withdrawn |
 | answers anything else, or with a manifest that is refused | is not used |
 
+The files are not behind a port, as the copies of pinned modules are not: the runtime crate may read
+and write files.
+
+A proxy or a guest network that breaks TLS fails as a refused certificate does, so the two are not
+told apart. A desk that opens offline waits 5 seconds, not 15, for what else it loads.
+
 `OfflineGraceMinutes` now also limits how long ago the server last gave the manifest. At 0, no desk
-starts offline. With none set, there is no limit.
+starts offline, and no copy is kept. With none set, there is no limit.
 
 Modules, themes, string packages and team files that the manifest pins by integrity open from the
 copies ADR 0011 has the runtime keep. Others are left out, as when their server is down today. The

@@ -100,10 +100,9 @@ fn user(origin: &Origin, context: &Context) -> Option<AuditUser> {
 fn fill(record: &mut AuditRecord, event: &Event<'_>) {
     match *event {
         Event::PolicyApplied { policy, .. } => record.policy = Some(policy.clone()),
-        Event::ManifestLoaded { url, signed_by } => {
-            record.manifest = Some(manifest(url, signed_by));
+        Event::ManifestLoaded { .. } | Event::ManifestRejected { .. } => {
+            record.manifest = manifest(event);
         }
-        Event::ManifestRejected { url, .. } => record.manifest = url.map(|url| manifest(url, None)),
         Event::ModuleLoaded { id, version, from } => {
             record.module = Some(module(Some(id), Some(version), Some(from)));
         }
@@ -171,11 +170,22 @@ fn refused_call(record: &mut AuditRecord, by: Caller<'_>, command: &str, needs: 
     });
 }
 
-fn manifest(url: &Url, signed_by: Option<&str>) -> AuditManifest {
-    AuditManifest {
+/// The manifest that `event` is about, if it names one.
+fn manifest(event: &Event<'_>) -> Option<AuditManifest> {
+    let (url, signed_by, kept_at) = match *event {
+        Event::ManifestLoaded {
+            url,
+            signed_by,
+            kept_at,
+        } => (url, signed_by, kept_at),
+        Event::ManifestRejected { url, .. } => (url?, None, None),
+        _ => return None,
+    };
+    Some(AuditManifest {
         url: Some(bare(url)),
         signed_by: signed_by.map(str::to_owned),
-    }
+        kept_at: kept_at.map(Timestamp::to_iso8601),
+    })
 }
 
 fn module(id: Option<&str>, version: Option<&str>, from: Option<&ModuleSource>) -> AuditModule {

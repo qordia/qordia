@@ -1,6 +1,6 @@
 //! What happened, typed. Only a reason is free text.
 
-use qordia_core::{AppId, ErrorCode, InstanceId};
+use qordia_core::{AppId, ErrorCode, InstanceId, Timestamp};
 use qordia_manifest::ModuleSource;
 use qordia_types::audit_event_v1::{AuditPolicy, AuditType};
 use qordia_types::state_v1::{DocumentKind, DocumentScope};
@@ -64,6 +64,8 @@ pub enum Event<'a> {
         url: &'a Url,
         /// The `kid` of the key that signed it.
         signed_by: Option<&'a str>,
+        /// When its server last gave it, if this was a copy, as the server does not answer.
+        kept_at: Option<Timestamp>,
     },
     /// The desk's manifest was refused, by policy or because it is not valid.
     ManifestRejected {

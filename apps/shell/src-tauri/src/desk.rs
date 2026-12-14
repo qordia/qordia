@@ -47,6 +47,8 @@ pub(crate) struct Desk {
     pub(crate) secrets: Arc<OsKeyring>,
     /// Started by a developer, with dev tools.
     pub(crate) dev: bool,
+    /// Opened from the copy kept of its manifest, as its server does not answer.
+    pub(crate) offline: bool,
     pub(crate) policies: Policies,
     /// Records what IT may have to account for.
     pub(crate) audit: Arc<Auditor>,
@@ -92,6 +94,9 @@ pub(crate) fn setup(app: &mut App, desk: Desk) -> Result<(), Box<dyn Error>> {
     tray(app, desk.icon, diagnose)?;
     #[cfg(any(windows, target_os = "linux"))]
     register_link_scheme(app);
+    if desk.offline {
+        runtime.opened_offline();
+    }
     runtime.left_out(&desk.left_out);
     runtime.start();
     keep_up(runtime, dues, reported)?;

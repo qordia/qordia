@@ -23,6 +23,7 @@ mod locking;
 mod modules;
 mod monitors;
 mod notifications;
+mod offline;
 mod pinning;
 mod publishing;
 mod recovering;

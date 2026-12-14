@@ -16,7 +16,7 @@ and the requests they refused, by place but never by content.
 | Type | When |
 |---|---|
 | `policy.applied` | The runtime read machine policy: the levels and the names of the settings set, never their values. A failure when policy stopped the runtime. |
-| `manifest.loaded`, `manifest.rejected` | The desk's manifest loaded, with the key that signed it, or was refused. |
+| `manifest.loaded`, `manifest.rejected` | The desk's manifest loaded, with the key that signed it, or was refused. With `keptAt`, its server did not answer, so the desk opened [as it was then](resilience.md#when-the-desks-server-is-down). |
 | `module.loaded`, `module.rejected` | A module loaded, or was left out. |
 | `theme.loaded`, `theme.rejected` | The theme package the desk's manifest names loaded, or the desk's theme was refused and the desk shows Qordia's default. |
 | `strings.loaded`, `strings.rejected` | A string package the desk's manifest lists loaded, or was refused and the desk does without its strings. |

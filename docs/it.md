@@ -45,7 +45,7 @@ the person at the desk. Each one can tighten what the one above it allows. None 
 | `DataProtectionCapture` | With `block`, screenshots, recordings and shared screens show the apps' windows black |
 | `DataProtectionClipboard` | Where people may paste what they copy in an app: anywhere, in the same desk, in that app, or nowhere |
 | `DataProtectionPrint`, `DataProtectionDownload` | Whether people can print from the apps, or save files from them |
-| `OfflineGraceMinutes` | How long a desk keeps working when your sign-in provider is down |
+| `OfflineGraceMinutes` | How long a desk keeps working when your sign-in provider is down, and how old the manifest may be that a signed desk opens from when its own server is |
 | `CustomCAs` | More certificate authorities for what the runtime itself fetches. Web apps trust the computer's only |
 | `LockedSettings` | Settings that people cannot change for themselves |
 
@@ -103,6 +103,9 @@ Your review would find these anyway.
   its own, even beside one from the same address.
 - Somebody with the disk reading what web pages stored there. Only the desk's own file and the pages'
   cookies are encrypted, so use BitLocker, or set `StateLocalMode` to `memory`.
+- Somebody who cuts their computer off from your server opening a desk as it was when that last
+  answered, or from an older manifest you signed. Today's policy still applies to it. To stop this, set
+  `OfflineGraceMinutes` to 0.
 - A camera pointed at the screen. `DataProtectionCapture` also misses what WebView2 draws in windows
   of its own, such as the list of a drop-down box.
 - Somebody deleting the last lines of the audit file on their own computer. That leaves no trace, so

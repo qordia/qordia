@@ -156,6 +156,22 @@ proptest! {
         prop_assert_eq!(unsigned, !policies.wants_signature(&desk));
     }
 
+    /// A copy opens for the time that both levels allow, and where either sets one, only if its age
+    /// is known.
+    #[test]
+    fn a_copy_opens_within_the_shortest_grace(
+        machine in option::of(0..=43_200_u32),
+        user in option::of(0..=43_200_u32),
+        age in option::of(0..=43_200_u32),
+    ) {
+        let level = |minutes: Option<u32>| Some(minutes.map_or(json!({}), |m| json!({ "OfflineGraceMinutes": m })));
+        let shortest = machine.into_iter().chain(user).min();
+        let opens = shortest.is_none_or(|shortest| age.is_some_and(|age| age < shortest));
+        let age = age.map(|m| std::time::Duration::from_mins(u64::from(m)));
+        let checked = levels(level(machine), level(user)).check_copy(age);
+        prop_assert_eq!(checked.is_ok(), opens);
+    }
+
     /// The grace of two levels is the shorter, and a level that sets none leaves the other's.
     #[test]
     fn the_offline_grace_is_the_shortest_any_level_sets(

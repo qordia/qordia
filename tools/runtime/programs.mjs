@@ -1,10 +1,21 @@
-// The other programs the tests of the runtime start and stop: servers, PowerShell and Python.
+// The other programs the tests of the runtime start and stop: the CLI, servers, PowerShell and Python.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join, resolve } from 'node:path';
 
 import { poll } from './devtools.mjs';
+
+/** The CLI, as `pnpm --filter @qordia/cli build` makes it. */
+export const CLI = 'packages/cli/dist/cli.js';
+
+/**
+ * Runs `qordia` with `args`, and returns what it prints. Throws if it fails.
+ * @param {string[]} args
+ */
+export function qordia(...args) {
+  return execFileSync(process.execPath, [CLI, ...args], { encoding: 'utf8' });
+}
 
 /**
  * Waits until something answers at `url`, which `child`, named `name`, serves. If `child` quits

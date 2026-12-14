@@ -8,7 +8,7 @@ import { mkdirSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 import { ask, evaluate, sendKey, until } from '../runtime/devtools.mjs';
-import { freePort, serves } from '../runtime/programs.mjs';
+import { CLI, freePort, serves } from '../runtime/programs.mjs';
 import { problems } from './axe.mjs';
 
 /** @typedef {import('../runtime/devtools.mjs').Page} Page */
@@ -56,13 +56,9 @@ mkdirSync(PROFILE, { recursive: true });
 const shown = await freePort();
 const gallery = `http://127.0.0.1:${String(shown)}/`;
 const theme = ['crates/qordia-theme/default', '--no-open', '--port', String(shown)];
-const preview = spawn(
-  process.execPath,
-  ['packages/cli/dist/cli.js', 'theme', 'preview', ...theme],
-  {
-    stdio: ['ignore', 'ignore', 'inherit'],
-  },
-);
+const preview = spawn(process.execPath, [CLI, 'theme', 'preview', ...theme], {
+  stdio: ['ignore', 'ignore', 'inherit'],
+});
 const port = await freePort();
 const devtools = `http://127.0.0.1:${String(port)}/json`;
 const debugging = `--remote-debugging-port=${String(port)}`;
