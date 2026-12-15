@@ -42,6 +42,30 @@ pub enum OwnText {
     DiagnosticsAt,
     /// What the user pastes where a copy that stays in the desk may not go, with `{desk}`.
     CopyStays,
+    /// What happened to an app that failed too often, or to a module, with `{app}`.
+    Stopped,
+    /// Why an app that failed too often is not there.
+    StoppedWhy,
+    /// The link that loads an app that failed too often again.
+    LoadAgain,
+    /// When a module that failed too often comes back.
+    ModuleStopped,
+    /// What the user is asked about an app that does not answer, with `{app}`.
+    Hung,
+    /// What the answers to it do.
+    HungWhy,
+    /// The answer that loads the app again.
+    Reload,
+    /// The answer that leaves the app be.
+    Wait,
+    /// What the user is told of a desk that opened though its server did not answer.
+    Offline,
+    /// What that means.
+    OfflineWhy,
+    /// What the user is told of a desk that started again by itself.
+    Restarted,
+    /// Why, and what is left of their windows.
+    RestartedWhy,
 }
 
 impl OwnText {
@@ -67,6 +91,33 @@ impl OwnText {
                 "diagnosticsAt",
                 "Diagnostics are in {file}. They name you and this computer, and hold no token, \
                  context or document.",
+            ),
+            Self::Stopped => ("stopped", "{app} stopped working"),
+            Self::StoppedWhy => (
+                "stoppedWhy",
+                "It failed several times, so the desk no longer loads it by itself.",
+            ),
+            Self::LoadAgain => ("loadAgain", "Load it again"),
+            Self::ModuleStopped => (
+                "moduleStopped",
+                "It failed several times. It comes back when you start the desk again.",
+            ),
+            Self::Hung => ("hung", "{app} is not responding"),
+            Self::HungWhy => (
+                "hungWhy",
+                "You can wait for it, or load it again and lose what you have not saved in it.",
+            ),
+            Self::Reload => ("reload", "Load again"),
+            Self::Wait => ("wait", "Wait"),
+            Self::Offline => ("offline", "The desk opened without its server"),
+            Self::OfflineWhy => (
+                "offlineWhy",
+                "The server does not answer, so the desk is as it was when it last did.",
+            ),
+            Self::Restarted => ("restarted", "The desk started again"),
+            Self::RestartedWhy => (
+                "restartedWhy",
+                "It had stopped working. Your windows are as the desk last saved them.",
             ),
         }
     }
@@ -194,17 +245,21 @@ impl Runtime {
         }
     }
 
+    /// The locale of the runtime's own strings in `texts`, which its pages are in.
+    pub(super) fn own_lang(&self, texts: &Texts<'_>) -> String {
+        let given = self.strings.of_module(DESK_ID, &texts.chain);
+        let mut chain = texts.chain.iter().map(ToString::to_string);
+        let lang = chain.find(|locale| given.contains_key(locale));
+        lang.unwrap_or_else(|| Locale::fallback().to_string())
+    }
+
     /// What the desk's tray and About page say in `texts`.
     fn desk_text(&self, texts: &Texts<'_>) -> DeskText {
         let own = |text| texts.own(text, &[]);
-        // The locale of the runtime's own strings, which its pages are in.
-        let given = self.strings.of_module(DESK_ID, &texts.chain);
-        let lang = texts.chain.iter().map(ToString::to_string);
-        let lang = lang.into_iter().find(|locale| given.contains_key(locale));
         let desk = self.manifest.platform().name.as_str();
         let product = self.theme.as_ref().map(|theme| theme.package().product());
         DeskText {
-            lang: lang.unwrap_or_else(|| Locale::fallback().to_string()),
+            lang: self.own_lang(texts),
             tooltip: if self.unmanaged {
                 texts.own(OwnText::Unmanaged, &[("desk", desk)])
             } else {

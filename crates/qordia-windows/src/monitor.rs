@@ -6,7 +6,8 @@ use qordia_types::monitor_v1 as wire;
 use qordia_types::workspace_v1::{Bounds, SavedMonitor};
 
 use crate::geometry::{Corner, Size, logical, physical};
-use crate::host::{Kind, WindowState};
+use crate::host::WindowState;
+use crate::spec::Kind;
 
 /// The height of a title bar, in logical pixels.
 const TITLE: u32 = 30;

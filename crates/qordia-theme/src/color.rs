@@ -122,11 +122,6 @@ pub(crate) struct Color {
     alpha: f64,
 }
 
-/// Each channel of `color` from 0 to 1.
-pub(crate) fn unit(color: Srgb8) -> Triple {
-    [color.red, color.green, color.blue].map(|c| f64::from(c) / 255.0)
-}
-
 impl Color {
     /// Reads a colour token's value.
     pub(crate) fn parse(value: &Value) -> Result<Self, String> {
@@ -246,19 +241,8 @@ fn part(component: Option<f64>, unit: &str) -> String {
 
 /// `#rrggbb`.
 fn hex_of(rgb: Triple) -> String {
-    let Srgb8 { red, green, blue } = to_8bit(rgb);
+    let Srgb8 { red, green, blue } = Srgb8::from_unit(rgb);
     format!("#{red:02x}{green:02x}{blue:02x}")
-}
-
-/// Channels from 0 to 1 as 0 to 255.
-pub(crate) fn to_8bit(rgb: Triple) -> Srgb8 {
-    #[expect(
-        clippy::cast_possible_truncation,
-        clippy::cast_sign_loss,
-        reason = "clamped to 0..=255 first, so the cast loses nothing"
-    )]
-    let [red, green, blue] = rgb.map(|c| (c.clamp(0.0, 1.0) * 255.0).round() as u8);
-    Srgb8 { red, green, blue }
 }
 
 /// CIE XYZ, D65, of a colour given in `space`, other than sRGB, HSL and HWB.

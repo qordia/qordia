@@ -104,7 +104,7 @@ impl Runtime {
         let shown = |instance: &InstanceId| {
             self.module_shows(instance) || self.registry().app_of(instance).is_some()
         };
-        if self.user().is_err() || !holder.as_ref().is_some_and(shown) {
+        if self.viewer().is_err() || !holder.as_ref().is_some_and(shown) {
             *holder = None;
         }
         let on = holder.is_some();

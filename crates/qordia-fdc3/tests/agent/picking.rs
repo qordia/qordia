@@ -93,6 +93,10 @@ fn the_runtime_learns_whose_user_channel_changed() {
     );
     let connected = changed(&mut desk, reload(&chart, "chart"));
     assert_eq!(connected, NOBODY, "it starts where the user put it");
+    let lost = Input::PageLost { instance: &chart };
+    assert_eq!(changed(&mut desk, lost), NOBODY);
+    let connected = changed(&mut desk, reload(&chart, "chart"));
+    assert_eq!(connected, NOBODY, "its next page starts there too");
     let closed = Input::Disconnected { instance: &chart };
     assert_eq!(changed(&mut desk, closed), NOBODY);
 }

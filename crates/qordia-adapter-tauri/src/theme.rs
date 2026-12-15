@@ -11,8 +11,9 @@ use tauri::http::{HeaderValue, Method, StatusCode, header};
 use tauri::{Builder, Runtime};
 use url::Url;
 
-use crate::brand::{Brand, OwnPages, own_pages};
+use crate::brand::Brand;
 use crate::bundle::{HTML, Served, content_type, found, register, status};
+use crate::own_pages::{OwnPages, own_pages};
 use crate::scheme_origin;
 
 /// The scheme of the theme's assets and the desk's own pages.
@@ -126,7 +127,7 @@ fn found_under(body: Vec<u8>, content_type: &'static str, policy: &'static str) 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::brand::about_text;
+    use crate::own_pages::about_text;
     use qordia_theme::{MemoryTheme, ThemeFile};
 
     fn served() -> (Assets, ThemeFiles) {

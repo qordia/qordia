@@ -147,7 +147,7 @@ describe('defineModule', () => {
     });
   });
 
-  it("gives the page the language and direction of the module's strings before it activates", async () => {
+  it("gives the page the module's title, language and direction before it activates", async () => {
     const strings = { chain: ['ar-EG', 'ar', 'en'], strings: { ar: { pin: 'تثبيت' } } };
     vi.stubGlobal('fdc3', fdc3);
     vi.stubGlobal(
@@ -158,12 +158,12 @@ describe('defineModule', () => {
     const seen = new Promise<string[]>((resolve) => {
       defineModule({
         activate: () => {
-          resolve([root.lang, root.dir]);
+          resolve([document.title, root.lang, root.dir]);
         },
       });
     });
 
-    await expect(seen).resolves.toEqual(['ar', 'rtl']);
+    await expect(seen).resolves.toEqual([audit.title, 'ar', 'rtl']);
   });
 
   it("marks the page's root while the desk shows a backdrop behind module windows", async () => {

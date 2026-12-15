@@ -87,6 +87,7 @@ async function start(definition: ModuleDefinition, fdc3: DesktopAgent): Promise<
     const strings = await stringsOf(connection, definition.strings ?? {});
     document.documentElement.lang = strings.locale;
     document.documentElement.dir = strings.dir;
+    document.title = module.title;
     await run(definition, module, connection, fdc3, strings);
   }
 }

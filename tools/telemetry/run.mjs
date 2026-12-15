@@ -1,7 +1,8 @@
 // `pnpm test:telemetry`: starts the real runtime with machine policy that sends telemetry, and
 // checks that a broadcast from the blotter to the chart is one trace across both apps in Jaeger;
-// that each `TelemetryMode` sends what it says, and with telemetry off by policy nothing reaches
-// the collector; and that nothing sent holds a context, the user's name or the computer's.
+// that each `TelemetryMode` sends what it says, with each app's memory and processor time among the
+// metrics, and with telemetry off by policy nothing reaches the collector; and that nothing sent
+// holds a context, the user's name or the computer's.
 // Windows only for now. See docs/telemetry.md.
 import { deepEqual, equal, ok } from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -11,15 +12,8 @@ import { hostname, userInfo } from 'node:os';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 import { evaluate, openApp, poll } from '../runtime/devtools.mjs';
-import {
-  build,
-  drive,
-  forget,
-  listen,
-  testApp,
-  testPolicy,
-  writeDesk,
-} from '../runtime/launch.mjs';
+import { build, drive, forget, testApp, testPolicy, writeDesk } from '../runtime/launch.mjs';
+import { listen } from '../runtime/programs.mjs';
 import { jaeger } from './jaeger.mjs';
 
 const DIR = 'target/telemetry';
@@ -90,8 +84,15 @@ async function modes() {
   const installation = () =>
     /qordia\.installation[^]{1,8}?([0-9a-f]{32})/.exec(collector.bodies().toString('latin1'))?.[1];
   try {
-    await withMode(collector, 'full', () => poll(sent('/v1/traces'), 10_000, 'no span'));
+    const holds = (/** @type {string} */ name) => () =>
+      Promise.resolve(collector.bodies().includes(name) || undefined);
+    await withMode(collector, 'full', async () => {
+      await poll(sent('/v1/traces'), 10_000, 'no span');
+      // From the second round, a minute in.
+      await poll(holds('qordia.app.cpu'), 90_000, "no reading of an app's processor time");
+    });
     ok(collector.paths().includes('/v1/metrics'), 'full sends the heartbeat');
+    ok(collector.bodies().includes('qordia.app.memory'), "full sends each app's memory");
     const before = installation();
     ok(before, 'the heartbeat names the installation');
     // Each waits longer than a span takes to arrive with telemetry full.

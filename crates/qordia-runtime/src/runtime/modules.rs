@@ -74,7 +74,7 @@ impl Runtime {
 
     /// The window of `loaded`, as `instance`. The host makes its page, which runs the module's
     /// script.
-    fn module_spec(&self, loaded: &Loaded, instance: InstanceId) -> WindowSpec {
+    pub(super) fn module_spec(&self, loaded: &Loaded, instance: InstanceId) -> WindowSpec {
         let module = &loaded.module;
         let window = module.window;
         WindowSpec {
@@ -162,7 +162,7 @@ impl Runtime {
         if !shown {
             self.recheck_keyboard();
         }
-        if self.user().is_err() {
+        if self.viewer().is_err() {
             return Ok(());
         }
         self.show_module(me, shown)?;
@@ -199,11 +199,10 @@ impl Runtime {
         }
     }
 
-    /// Loads each window of `module` again, hidden, as a new page starts.
+    /// Loads each window of `module` again.
     fn reload_module(&self, module: &ModuleId) {
         for instance in self.module_instances(|loaded| &loaded.module.id == module) {
-            let reloaded = self.show_window(&instance, false, false);
-            match reloaded.and_then(|()| Ok(self.ports.host.reload(&instance)?)) {
+            match self.load_module_again(&instance) {
                 Ok(()) => {
                     tracing::info!(%module, %instance, "reloading a module's window, as it changed");
                     self.record(Some(&instance), "module.reloaded", module.as_str());
@@ -211,6 +210,24 @@ impl Runtime {
                 Err(error) => tracing::warn!(%instance, %error, "cannot reload a module's window"),
             }
         }
+    }
+
+    /// Loads the page of the module window `instance` again. It starts hidden, as any page of a
+    /// module does, unless the desk shows its window for a slot.
+    pub(super) fn load_module_again(&self, instance: &InstanceId) -> Result<(), RuntimeError> {
+        self.hide_module(instance)?;
+        self.ports.host.reload(instance)?;
+        self.check_empty_again(instance);
+        Ok(())
+    }
+
+    /// Hides the module window `instance`, as its page starts again, unless the desk shows it for a
+    /// slot.
+    pub(super) fn hide_module(&self, instance: &InstanceId) -> Result<(), RuntimeError> {
+        if slot_of(&self.module_windows().slots, instance).is_some() {
+            return Ok(());
+        }
+        self.show_window(instance, false, false)
     }
 
     /// The module whose window `instance` is, if it is a module's.
@@ -229,11 +246,6 @@ impl Runtime {
             .filter(|(instance, _)| !registry.closes(instance));
         let picked = open.filter(|(_, app)| self.module_by(app).is_some_and(&picks));
         picked.map(|(instance, _)| instance.clone()).collect()
-    }
-
-    /// The app id FDC3 knows the window of `instance` by: its module's id, or its app's.
-    pub(super) fn fdc3_app_of(&self, instance: &InstanceId) -> Result<AppId, RuntimeError> {
-        Ok(self.owner_of(instance)?.app_id().clone())
     }
 
     /// The page of `instance` has gone: it loads another page, or its window closed. What it

@@ -12,7 +12,7 @@ afterEach(cleanUp);
 
 describe("the dock's place", () => {
   it('lies along the edge its position setting names', async () => {
-    const { placed, context } = await watchedEdge({ now: true });
+    const { placed, shows, context } = await watchedEdge({ now: true });
     const [primary] = await context.window.monitors();
     const { x, y, width, height } = primary?.work ?? { x: 0, y: 0, width: 0, height: 0 };
     const side = () => document.querySelector('main')?.classList.contains('q-dock-side');
@@ -31,6 +31,34 @@ describe("the dock's place", () => {
     placed.length = 0;
     await context.commands.execute('qordia.dock.show');
     await last({ position: { x, y }, size: { width, height: 52 } });
+    // Only its command gives it the keyboard.
+    await vi.waitFor(() => {
+      expect(shows.at(-1)).toEqual({ focus: true });
+    });
+    expect(shows.slice(0, -1)).not.toContainEqual({ focus: true });
+  });
+
+  it('does not take the keyboard later, after it failed to show as its command asked', async () => {
+    let fails = false;
+    const onReserve = () => {
+      if (fails) {
+        fails = false;
+        throw new Error('no strip');
+      }
+    };
+    const { shows, context } = await watchedEdge({ now: true }, { onReserve });
+    await vi.waitFor(() => {
+      expect(shows).toHaveLength(1);
+    });
+    fails = true;
+    await context.commands.execute('qordia.dock.show');
+    await vi.waitFor(() => {
+      expect(fails).toBe(false);
+    });
+    await context.settings.set('position', 'bottom');
+    await vi.waitFor(() => {
+      expect(shows).toEqual([{ focus: false }, { focus: false }]);
+    });
   });
 });
 

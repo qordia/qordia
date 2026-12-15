@@ -131,6 +131,8 @@
         "app.launched",
         "app.closed",
         "window.unprotected",
+        "page.failed",
+        "runtime.restarted",
         "bridge.connected",
         "bridge.rejected",
         "workspace.published",
@@ -280,6 +282,10 @@
         },
         "signedBy": {
           "description": "The `kid` of the key whose signature it had, when one was checked.",
+          "type": "string"
+        },
+        "keptAt": {
+          "description": "When its server last gave it, as `time` writes it, for a desk that opened from the copy kept of it as the server did not answer.",
           "type": "string"
         }
       }

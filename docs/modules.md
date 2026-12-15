@@ -507,8 +507,8 @@ unlisted, on a desk started with `--dev`.
 
 `@qordia/dock` is a bar along an edge of the primary monitor, or floating, over other windows. It
 has a tile for each of the desk's apps, which opens a window of it, then each open app window,
-which it brings to the front, with a swatch of its user channel. Pressing the swatch shows the
-channels to put the window on, and Escape hides them. Then come the desk's dock items, and last, on
+which it brings to the front, with its user channel: a ring in the channel's colour with its number
+in it. Pressing the ring shows the channels to put the window on, and Escape hides them. Then come the desk's dock items, and last, on
 a desk users sign in to, a power tile if the dock is granted `auth.signOut`. Pressing it shows a
 Sign out button, which signs the user out; Escape, pressing the tile again, or going to another
 window hides it. A user's `position` and `reserve` stay on the computer they set them on. Its
@@ -519,8 +519,8 @@ settings, each of which applies as it changes:
 | `position` | `left`, `right`, `top`, `bottom`, or `floating`: a bar 600 pixels long at most, near the top of the primary monitor, that the user moves on that monitor by its grip, with the pointer or the arrow keys; it goes back there when the desk starts again | `left` |
 | `size` | `small`, `medium` or `large` buttons: a dock 44, 52 or 60 pixels deep | `medium` |
 | `reserve` | `true` keeps its edge on Windows, with `screen.reserve` granted, so windows maximise beside it; not while it floats or hides | `false` |
-| `autoHide` | `true` slides it off its edge while the pointer is elsewhere and another window is active, leaving 4 pixels for the pointer to find; not on an edge beside the taskbar or another monitor, where it stays | `false` |
-| `showApps`, `showWindows`, `showChannels`, `showTools` | `false` leaves out the app tiles, the open windows, each window's channel swatch, or the modules' dock items | `true` |
+| `autoHide` | `true` slides it off its edge while the pointer is elsewhere and another window is active, leaving 4 pixels for the pointer to find, and back when it gets the keyboard; not on an edge beside the taskbar or another monitor, where it stays | `false` |
+| `showApps`, `showWindows`, `showChannels`, `showTools` | `false` leaves out the app tiles, the open windows, each window's channel, or the modules' dock items | `true` |
 
 ```json
 { "source": "@qordia/dock", "settings": { "position": "top", "reserve": true } }
@@ -531,17 +531,18 @@ within about a second: a monitor comes or goes, the resolution, the taskbar or a
 changes, or a bar moves to another edge. On Windows it also does so at once as the screen or its
 work area changes size. The desk moves a dock that keeps its edge. It shows an app's first icon, or
 the first letter of its title when it has none or it does not load. It has no taskbar button: its
-command `qordia.dock.show` puts it back after the user closes or minimises it.
+command `qordia.dock.show` puts it back after the user closes or minimises it, and gives it the
+keyboard.
 
 It shows only what the desk grants it: without `apps.launch` it has no app tiles and shows each
 window by its first letter, without `windows.manage` no open windows, and without
-`channels.manage` each window's swatch only shows its channel. Any module with the same
+`channels.manage` each window's ring only shows its channel. Any module with the same
 permissions (`apps.launch`, `windows.manage`, `channels.manage`, `auth.signOut` and
 `screen.reserve`) can be the desk's dock in its place.
 
 `@qordia/launcher` is a search box near the top of the primary monitor. As the user types, it lists
 the desk's apps, the user's saved workspaces and the other modules' commands whose names hold what
-they typed. Enter opens or runs the first, the arrow keys move between them, and Escape, or going
+they typed, and says how many there are. Enter opens or runs the first, the arrow keys move between them, and Escape, or going
 to another window, hides it. Its command `qordia.launcher.show`, first in the tray menu and on
 Ctrl+Space, shows it.
 It asks for `apps.launch` and `workspaces.manage`, and lists apps and workspaces only where the desk

@@ -32,6 +32,12 @@ impl Kept {
         self.within("audit")
     }
 
+    /// The folder of the copies of signed manifests, which desks open from while their servers are
+    /// down.
+    pub(crate) fn manifests(&self) -> Option<PathBuf> {
+        self.within("manifests")
+    }
+
     /// The runtime's crash dumps, in a folder of their own, as the runtime crashes before it
     /// knows its desk too.
     pub(crate) fn crashes(&self) -> Option<Crashes> {

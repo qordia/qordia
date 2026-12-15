@@ -12,7 +12,7 @@ use semver::Version;
 use url::Url;
 
 use crate::files::{file_url, real_file_url};
-use crate::load::{Fetch, FetchError, LoadError, load_bytes};
+use crate::load::{Fetch, LoadError, load_bytes};
 
 /// Machine policy from `source`. What cannot be read is logged, and so is a computer that no
 /// policy manages. [`admit_runtime`] then decides whether the runtime may start.
@@ -83,7 +83,7 @@ pub(crate) fn local_url(path: &Path, policies: &Policies) -> Result<Url, LoadErr
 }
 
 /// The signature beside the manifest at `manifest`, such as `qordia.json.jws`, or `None` when
-/// there is none: some servers, such as S3, answer 403 for a file that is not there.
+/// there is none.
 pub(crate) async fn signature(
     manifest: &Url,
     fetch: &impl Fetch,
@@ -92,11 +92,7 @@ pub(crate) async fn signature(
     url.set_path(&format!("{}.jws", manifest.path()));
     match load_bytes(&url, Limit::SignatureBytes.max(), fetch).await {
         Ok(loaded) => Ok(Some(loaded.body)),
-        Err(LoadError::Read { source, .. }) if source.kind() == ErrorKind::NotFound => Ok(None),
-        Err(LoadError::Fetch {
-            source: FetchError::Status(403 | 404 | 410),
-            ..
-        }) => Ok(None),
+        Err(error) if error.is_missing() => Ok(None),
         Err(error) => Err(error),
     }
 }

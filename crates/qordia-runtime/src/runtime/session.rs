@@ -79,15 +79,11 @@ impl Runtime {
     /// otherwise the desk's home shows.
     #[cfg(not(target_arch = "wasm32"))]
     pub fn on_second_start(&self, args: &[String]) {
-        match sign_in_link(args) {
-            Some(link) => self.on_auth_report(Report::Redirected(link)),
-            None => self.show_home(),
+        if let Some(link) = sign_in_link(args) {
+            return self.on_auth_report(Report::Redirected(link));
         }
-    }
-
-    /// Signs the user out, if anyone is signed in.
-    pub fn sign_out(&self) {
-        self.tell(Input::SignOut);
+        self.stay();
+        self.show_home();
     }
 
     /// Ends the sign-in under way, if there is one.
@@ -191,7 +187,7 @@ impl Runtime {
         (session.state != SessionState::SignedOut).then(|| session.user.clone())
     }
 
-    fn tell(&self, input: Input<Reply>) {
+    pub(super) fn tell(&self, input: Input<Reply>) {
         if let Ok(mut broker) = self.broker() {
             self.drive(&mut broker, input);
         }
@@ -288,9 +284,12 @@ impl Runtime {
         audit_session(&self.ports.audit, session.identity.as_ref(), state);
     }
 
-    /// Keeps the session for the next start. If that fails, the one there goes too, as its token
-    /// may have been replaced.
+    /// Keeps the session for the next start, unless the user is about to be signed out. If that fails,
+    /// the one there goes too, as its token may have been replaced.
     fn keep(&self, entry: &str, session: &SecretString) {
+        if self.is_signing_out() {
+            return;
+        }
         match self.ports.secrets.save(entry, session) {
             Ok(()) => self.uncleared.store(false, Ordering::Relaxed),
             Err(error) => {
@@ -302,7 +301,7 @@ impl Runtime {
 
     /// Empties the secret store. Every tick tries again until that works, as the session there
     /// would go on at the next start.
-    fn clear(&self, entry: &str) {
+    pub(super) fn clear(&self, entry: &str) {
         let cleared = self.ports.secrets.clear(entry);
         let again = self.uncleared.swap(cleared.is_err(), Ordering::Relaxed);
         if let Err(error) = cleared
@@ -314,14 +313,15 @@ impl Runtime {
 
     /// Shows what the session lets the user see: the desk, or the sign-in page. A `new` session
     /// opens the modules and a layout of its own, and nothing of the one before stays.
-    fn arrange(&self, new: bool) {
+    pub(super) fn arrange(&self, new: bool) {
         let host = &self.ports.host;
         let Ok(user) = self.user() else {
-            host.show_apps(false);
-            self.show_modules(false);
-            self.recheck_keyboard();
-            self.end_splash();
-            return self.show_screen(Slot::SignIn, Own::Show);
+            self.hide_desk();
+            // Not on a desk that quits.
+            if !self.is_leaving() {
+                self.show_screen(Slot::SignIn, Own::Show);
+            }
+            return;
         };
         if new {
             self.forget_activity();
@@ -335,16 +335,12 @@ impl Runtime {
         }
     }
 
-    /// Opens the start workspace.
-    pub(super) fn launch_start_workspace(&self) {
-        let apps = self.manifest.start_workspace().map(|space| &space.apps);
-        for app in apps.into_iter().flatten() {
-            match self.launch_app(app) {
-                // Everyone starts with the same apps, less those that are not for their roles.
-                Ok(_) | Err(RuntimeError::UnknownApp(_)) => {}
-                Err(error) => tracing::warn!(%error, "cannot open a start-up app"),
-            }
-        }
+    /// Hides the windows of the desk.
+    pub(super) fn hide_desk(&self) {
+        self.ports.host.show_apps(false);
+        self.show_modules(false);
+        self.recheck_keyboard();
+        self.end_splash();
     }
 
     pub(super) fn close_apps(&self) {

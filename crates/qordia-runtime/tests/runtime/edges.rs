@@ -82,6 +82,14 @@ fn a_module_window_keeps_its_strip_only_while_it_shows() {
     desk.idle();
     assert_eq!(asked(&desk), [hidden.clone(), given_back.clone()]);
     desk.come_back();
+    assert_eq!(asked(&desk), [shown.clone(), kept.clone()]);
+
+    // So does quitting, at once, and no page brings its window back, unless the desk stays.
+    desk.runtime.quit();
+    assert_eq!(asked(&desk), [hidden.clone(), given_back.clone()]);
+    show(&desk, &dock, true);
+    assert_eq!(asked(&desk), []);
+    desk.runtime.on_second_start(&[]);
     assert_eq!(asked(&desk), [shown.clone(), kept]);
 
     // Once given back, it keeps nothing as it hides and shows.

@@ -14,8 +14,8 @@ use qordia_types::state_v1::{DocumentKind, DocumentScope};
 use url::Url;
 
 use crate::{
-    AuditSink, Auditor, Caller, Context, Event, Failure, Origin, Place, Sealed, Span, Telemetry,
-    record,
+    AuditSink, Auditor, Caller, Context, Event, Failure, Origin, Place, RuntimeFailure, Sealed,
+    Span, Telemetry, record,
 };
 
 pub use fleet::{MemoryFleet, check_fleet, heartbeat};
@@ -181,6 +181,7 @@ pub fn one_of_each(about: &About) -> Vec<Event<'_>> {
         Event::ManifestLoaded {
             url,
             signed_by: Some("desk-key"),
+            kept_at: Some(Timestamp::EPOCH),
         },
         Event::ManifestRejected {
             url: Some(url),
@@ -244,6 +245,11 @@ fn the_rest<'a>(app: &'a AppId, instance: &'a InstanceId, refused: Failure<'a>) 
         Event::AppLaunched(app, instance),
         Event::AppClosed(app, instance),
         Event::WindowUnprotected(Caller::App(app, instance)),
+        Event::PageFailed {
+            whose: Caller::App(app, instance),
+            reason: "the process that ran it ended",
+        },
+        Event::RuntimeRestarted(RuntimeFailure::Hung),
         Event::BridgeConnected(app),
         Event::BridgeRejected {
             app: None,

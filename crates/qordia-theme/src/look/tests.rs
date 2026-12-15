@@ -14,6 +14,32 @@ fn high_contrast_wins_else_the_choice_else_the_system() {
     assert_eq!(mode(ModeChoice::System, &look(false, false)), Mode::Light);
     assert_eq!(mode(ModeChoice::Light, &look(true, false)), Mode::Light);
     assert_eq!(mode(ModeChoice::Dark, &look(false, false)), Mode::Dark);
+    let more = SystemLook {
+        more_contrast: true,
+        transparency: true,
+        ..SystemLook::default()
+    };
+    assert_eq!(mode(ModeChoice::Dark, &more), Mode::HighContrast);
+    assert_eq!(backdrop(Backdrop::Mica, &more), Backdrop::None);
+}
+
+#[test]
+fn more_contrast_is_light_or_dark_as_the_user_chose() {
+    let light = |more_contrast, high_contrast| SystemLook {
+        high_contrast,
+        more_contrast,
+        ..SystemLook::default()
+    };
+    assert!(light(true, false).chosen(ModeChoice::Dark).dark);
+    assert!(!light(true, false).chosen(ModeChoice::System).dark);
+    assert!(!light(false, false).chosen(ModeChoice::Dark).dark);
+    assert!(!light(true, true).chosen(ModeChoice::Dark).dark);
+    let dark = SystemLook {
+        dark: true,
+        more_contrast: true,
+        ..SystemLook::default()
+    };
+    assert!(!dark.chosen(ModeChoice::Light).dark);
 }
 
 #[test]

@@ -88,7 +88,8 @@ pub(crate) fn raise_page<R: Runtime>(app: &AppHandle<R>, page: OwnPage) {
         let (width, height) = page.size;
         let builder = WebviewWindowBuilder::new(&app, page.label, page.url)
             .title(page.title)
-            .inner_size(width, height);
+            .inner_size(width, height)
+            .zoom_hotkeys_enabled(cfg!(windows));
         if let Err(error) = build_window(builder, &Profile::desk(), &app) {
             tracing::warn!(label = page.label, %error, "cannot open a page of the desk");
         }
@@ -137,7 +138,9 @@ pub(crate) fn build_window<R: Runtime, M: Manager<R>>(
     // Released on the main thread, where it was made: had Tauri refused the window, it dropped its
     // reference here, which was not the last. If the desk is closing, it stays alive.
     app.run_on_main_thread(move || drop(environment)).ok();
-    built.map_err(|e| e.to_string())
+    let window = built.map_err(|e| e.to_string())?;
+    crate::failures::watch(&window);
+    Ok(window)
 }
 
 /// Builds the window `builder` describes, with its pages in `profile`.

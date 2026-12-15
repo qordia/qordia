@@ -4,23 +4,22 @@ use std::sync::{Arc, Mutex};
 
 use qordia_core::{InstanceId, lock};
 use qordia_windows::{
-    Area, Corner, DeskText, Frame, HostError, Kind, Monitor, Position, Size, Spot, Strip,
-    WindowHost, WindowSpec,
+    Area, Corner, DeskText, Frame, HostError, Kind, Monitor, Position, Question, Size, Spot,
+    StoppedText, Strip, WindowHost, WindowSpec,
 };
 use tauri::{
     AppHandle, LogicalPosition, LogicalSize, Manager, PhysicalPosition, PhysicalSize, Runtime,
-    WebviewUrl, WebviewWindow, WebviewWindowBuilder,
+    WebviewWindow,
 };
-use url::Url;
 
 use crate::brand;
 use crate::edges;
-use crate::environment::{Profile, build_window};
 use crate::frame;
-use crate::protect;
+use crate::making::build;
+use crate::remaking::rebuild;
 use crate::reports::{News, Reports};
 use crate::sign_in::{SIGN_IN, raise};
-use crate::webview::{address, may_visit, origin, page_address, preload};
+use crate::webview::page_address;
 use crate::{page_of, window_label, window_of};
 
 /// Whether the windows of apps are hidden, held while they are shown or hidden.
@@ -52,8 +51,8 @@ impl<R: Runtime> TauriWindowHost<R> {
         Self { app }
     }
 
-    /// Asks the window of `instance` for something.
-    fn ask(
+    /// Has the window of `instance` do something.
+    fn tell(
         &self,
         instance: &InstanceId,
         request: impl FnOnce(&WebviewWindow<R>) -> tauri::Result<()>,
@@ -71,7 +70,7 @@ impl<R: Runtime> WindowHost for TauriWindowHost<R> {
         // Building a webview inside an event handler deadlocks on Windows, and the build
         // blocks until the event loop has made the window: build on a blocking worker.
         tauri::async_runtime::spawn_blocking(move || {
-            let built = build(&app, &spec, page);
+            let built = build(&app, &spec, page, true);
             let label = window_label(spec.kind, &spec.key, &spec.instance);
             let reports = app.state::<Arc<Reports>>();
             let Err(reason) = built else {
@@ -88,22 +87,25 @@ impl<R: Runtime> WindowHost for TauriWindowHost<R> {
     }
 
     fn close(&self, instance: &InstanceId) -> Result<(), HostError> {
+        if self.app.state::<Arc<Reports>>().close_rebuilt(instance) {
+            return Ok(());
+        }
         // A module's window hides when asked to close, so it is destroyed instead.
-        self.ask(instance, |window| match page_of(window.label()) {
+        self.tell(instance, |window| match page_of(window.label()) {
             Some((Kind::Module, _)) => window.destroy(),
             _ => window.close(),
         })
     }
 
     fn move_to(&self, instance: &InstanceId, spot: Spot) -> Result<(), HostError> {
-        self.ask(instance, |window| window.set_position(position(spot)))
+        self.tell(instance, |window| put(window, spot))
     }
 
     fn reserve(&self, instance: &InstanceId, strip: Option<Strip>) -> Result<(), HostError> {
         if !self.keeps_edges() {
             return Ok(());
         }
-        self.ask(instance, |window| {
+        self.tell(instance, |window| {
             edges::want(&self.app, instance, strip);
             let (window, instance) = (window.clone(), instance.clone());
             // On the main thread, which owns the window, as the shell expects.
@@ -128,11 +130,11 @@ impl<R: Runtime> WindowHost for TauriWindowHost<R> {
 
     fn resize(&self, instance: &InstanceId, size: Size) -> Result<(), HostError> {
         let size = LogicalSize::new(size.width(), size.height());
-        self.ask(instance, |window| window.set_size(size))
+        self.tell(instance, |window| window.set_size(size))
     }
 
     fn focus(&self, instance: &InstanceId) -> Result<(), HostError> {
-        self.ask(instance, |window| {
+        self.tell(instance, |window| {
             // tao gives the keyboard only to a window it counts shown, and not to one shown
             // quietly. A hidden window stays hidden.
             if window.is_visible()? {
@@ -144,7 +146,7 @@ impl<R: Runtime> WindowHost for TauriWindowHost<R> {
     }
 
     fn show(&self, instance: &InstanceId, shown: bool) -> Result<(), HostError> {
-        self.ask(instance, |window| {
+        self.tell(instance, |window| {
             if shown {
                 show_quietly(window)
             } else {
@@ -154,11 +156,28 @@ impl<R: Runtime> WindowHost for TauriWindowHost<R> {
     }
 
     fn reload(&self, instance: &InstanceId) -> Result<(), HostError> {
-        self.ask(instance, WebviewWindow::reload)
+        self.tell(instance, WebviewWindow::reload)
+    }
+
+    fn rebuild(&self, spec: WindowSpec, stopped: Option<StoppedText>) -> Result<(), HostError> {
+        rebuild(&self.app, spec, stopped.as_ref())
+    }
+
+    fn ask(&self, instance: &InstanceId, question: Question) -> Result<(), HostError> {
+        self.tell(instance, |window| {
+            let (window, instance) = (window.clone(), instance.clone());
+            // The dialog waits for the user, so it has a thread of its own.
+            tauri::async_runtime::spawn_blocking(move || {
+                let yes = crate::desk::answers(&window, question);
+                let reports = window.state::<Arc<Reports>>();
+                reports.add(instance, News::Answered(yes));
+            });
+            Ok(())
+        })
     }
 
     fn retitle(&self, instance: &InstanceId, title: &str) -> Result<(), HostError> {
-        self.ask(instance, |window| window.set_title(title))
+        self.tell(instance, |window| window.set_title(title))
     }
 
     fn show_apps(&self, shown: bool) {
@@ -282,6 +301,20 @@ pub(crate) fn system_handle(ours: *mut core::ffi::c_void) -> tauri::Result<Optio
         .map_err(|error| std::io::Error::other(error).into())
 }
 
+/// Moves `window` to `spot` at the size it has. Windows scales a window that reaches a monitor of
+/// another scale, frame and all, which would take a pixel or two from its page each time.
+pub(crate) fn put<R: Runtime>(window: &WebviewWindow<R>, spot: Spot) -> tauri::Result<()> {
+    let scale = window.scale_factor()?;
+    let size = window.inner_size()?.to_logical::<f64>(scale);
+    window.set_position(position(spot))?;
+    let rescaled = (window.scale_factor()? - scale).abs() >= f64::EPSILON;
+    // One that is not at its own size, as minimised, keeps the size the system gives it.
+    if !rescaled || window.is_minimized()? || window.is_maximized()? || window.is_fullscreen()? {
+        return Ok(());
+    }
+    window.set_size(size)
+}
+
 fn position(spot: Spot) -> tauri::Position {
     match spot {
         Spot::Position(Position { x, y }) => LogicalPosition::new(x, y).into(),
@@ -320,76 +353,4 @@ pub(crate) fn monitor(monitor: &tauri::Monitor) -> Monitor {
 /// The pixels per inch of something scaled by `factor`.
 pub(crate) fn dpi(factor: f64) -> u32 {
     LogicalSize::new(96, 96).to_physical(factor).width
-}
-
-/// The window of `spec`, which opens on the page `start`.
-fn describe<'a, R: Runtime>(
-    app: &'a AppHandle<R>,
-    spec: &WindowSpec,
-    start: Url,
-) -> WebviewWindowBuilder<'a, R, AppHandle<R>> {
-    let label = window_label(spec.kind, &spec.key, &spec.instance);
-    let (kind, home, first) = (spec.kind, origin(spec), start.clone());
-    let axes = |size: Size| (f64::from(size.width()), f64::from(size.height()));
-    let ((width, height), (min_width, min_height)) = (axes(spec.size), axes(Size::min(spec.kind)));
-    let mut builder = WebviewWindowBuilder::new(app, label, WebviewUrl::External(start))
-        .initialization_script(preload(spec))
-        .title(&spec.title)
-        .inner_size(width, height)
-        .min_inner_size(min_width, min_height)
-        .resizable(spec.resizable)
-        .decorations(spec.style.frame)
-        .transparent(spec.translucent && crate::appearance::draws_backdrops())
-        .always_on_top(spec.style.always_on_top)
-        .skip_taskbar(!spec.style.taskbar)
-        .focusable(spec.focusable)
-        .on_navigation(move |url| *url == first || may_visit(kind, &home, url));
-    builder = protect::protected(builder, spec);
-    if kind == Kind::Module {
-        // With a shadow, Windows puts an invisible frame around a frameless window, and its
-        // content would not be where its module puts it. Its webview would take the keyboard as
-        // it is made, though hidden: the window gets it when its module asks.
-        builder = builder.visible(false).shadow(false).focused(false);
-    }
-    match spec.spot {
-        Some(Spot::Position(Position { x, y })) => builder = builder.position(x.into(), y.into()),
-        // The builder takes no physical pixels, so it moves there before anyone sees it.
-        Some(Spot::Corner(_)) => builder = builder.visible(false),
-        None => {}
-    }
-    builder
-}
-
-/// Builds the window of `spec`, and opens `page` in it. One that fails may leave the window there.
-fn build<R: Runtime>(app: &AppHandle<R>, spec: &WindowSpec, page: Url) -> Result<(), HostError> {
-    // WebView2 takes away its own controls only from a window's next page on.
-    let blank_first = cfg!(windows) && protect::limits_browser(spec.protection);
-    let start = if blank_first {
-        address("about:blank")?
-    } else {
-        page.clone()
-    };
-    let builder = describe(app, spec, start);
-    let window = build_window(builder, &Profile::of(spec), app).map_err(HostError::Failed)?;
-    let failed = |error: tauri::Error| HostError::Failed(error.to_string());
-    #[cfg(windows)]
-    {
-        protect::finish(&window, spec.protection).map_err(HostError::Failed)?;
-        if spec.theme.is_none() {
-            frame::follow_system(&window);
-        }
-    }
-    if blank_first {
-        window.navigate(page).map_err(failed)?;
-    }
-    if let Some(spot @ Spot::Corner(_)) = spec.spot {
-        window.set_position(position(spot)).map_err(failed)?;
-    }
-    match spec.kind {
-        Kind::App => opened(&window).map_err(failed),
-        Kind::Module => {
-            crate::frame::module_ready(&window);
-            Ok(())
-        }
-    }
 }

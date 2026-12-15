@@ -16,7 +16,7 @@ and the requests they refused, by place but never by content.
 | Type | When |
 |---|---|
 | `policy.applied` | The runtime read machine policy: the levels and the names of the settings set, never their values. A failure when policy stopped the runtime. |
-| `manifest.loaded`, `manifest.rejected` | The desk's manifest loaded, with the key that signed it, or was refused. |
+| `manifest.loaded`, `manifest.rejected` | The desk's manifest loaded, with the key that signed it, or was refused. With `keptAt`, its server did not answer, so the desk opened [as it was then](resilience.md#when-the-desks-server-is-down). |
 | `module.loaded`, `module.rejected` | A module loaded, or was left out. |
 | `theme.loaded`, `theme.rejected` | The theme package the desk's manifest names loaded, or the desk's theme was refused and the desk shows Qordia's default. |
 | `strings.loaded`, `strings.rejected` | A string package the desk's manifest lists loaded, or was refused and the desk does without its strings. |
@@ -25,6 +25,8 @@ and the requests they refused, by place but never by content.
 | `permission.denied` | An app or a module made a call it has no permission for. |
 | `app.launched`, `app.closed` | An app's instance started or closed. |
 | `window.unprotected` | A window opened that should stay out of screenshots and recordings, on a system that cannot keep it out. |
+| `page.failed` | The page of an app or a module crashed or hung, with how. See [when things fail](resilience.md). |
+| `runtime.restarted` | The runtime [started again by itself](resilience.md#when-the-runtime-fails), after it crashed or hung, with which. |
 | `bridge.connected`, `bridge.rejected` | A process connected to the local bridge, or was refused (from M7). |
 | `workspace.published` | A user gave the team a workspace, for everyone or for one role. |
 | `update.applied`, `update.rejected` | The runtime updated, or refused an update (from M9). |
@@ -164,6 +166,8 @@ what your desks run.
 | `qordia.process.memory` | `By` | The memory a group of processes uses | `qordia.processes` |
 | `qordia.process.cpu` | `%` | The processor time it used over the last minute, in percent of one core | `qordia.processes` |
 | `qordia.process.count` | `{process}` | The processes in the group | `qordia.processes` |
+| `qordia.app.memory` | `By` | The memory that the processes of an app's, or a module's, pages use | `qordia.app` |
+| `qordia.app.cpu` | `%` | The processor time those used over the last minute, in percent of one core | `qordia.app` |
 
 All but the heartbeat come with `metrics` and `full`, as the desk starts and every minute, all of a
 minute in one request; processor time from the second minute on, as it is measured from one reading
@@ -172,8 +176,12 @@ to the next. The queues are `windows` (the desk's app windows, beside the most i
 (intent results owed), `notifications` (those that wait for the notification center) and `saves`
 (workspaces being saved). The groups of processes are `runtime`, the runtime's own, and `webview`,
 the WebView2 processes it started, told apart by their name and parents; the runtime never reads a
-process's command line. Memory and processor time for each webview's own page come with E9. Readings
-not yet sent as the desk ends are lost.
+process's command line. Readings not yet sent as the desk ends are lost.
+
+An app's own memory and processor time are those of the processes that run its pages, and the frames
+of other sites in them, which WebView2 runs apart; an app without a window has none. Pages of one site
+in one [session](manifest.md#apps) may share a process, which then counts in full for each of their
+apps, so the apps together may come to more than `webview`. This is on Windows only.
 
 A collector that takes traces only, as Jaeger does, refuses metrics: the runtime drops them, and
 says so in its log the 1st, 2nd, 4th, 8th time, and so on.

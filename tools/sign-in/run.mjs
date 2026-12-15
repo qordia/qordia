@@ -3,8 +3,9 @@
 import { deepEqual, equal, ok } from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
+import { problems } from '../accessibility/axe.mjs';
 import { auditRecords } from '../runtime/audit.mjs';
-import { call, closed, evaluate, invoke, page, until } from '../runtime/devtools.mjs';
+import { call, closed, evaluate, invoke, page, sendKey, until } from '../runtime/devtools.mjs';
 import { build, drive, forget, testApp, writeDesk } from '../runtime/launch.mjs';
 import { record } from '../runtime/record.mjs';
 import { SIGN_IN_PAGE, clickSignIn, serveSignIn } from './serve.mjs';
@@ -82,7 +83,10 @@ function desk() {
  * @param {number} pid
  */
 async function test(port, pid) {
-  await clickSignIn(await open(port, SIGN_IN_PAGE));
+  const asking = await open(port, SIGN_IN_PAGE);
+  await until(asking, "document.querySelector('button') !== null", 10_000);
+  equal(await problems(asking, 'The sign-in page'), 0);
+  await holdEnter(asking);
   const trades = await open(port, 'app-trades');
   const news = await open(port, 'app-news');
 
@@ -126,6 +130,21 @@ async function open(port, part) {
   records.push(await record(target));
   await until(target, "document.readyState === 'complete'", 10_000);
   return target;
+}
+
+/**
+ * Signs in from the keyboard, with Enter held down until after Cancel takes the place of the button,
+ * and the keyboard: that must not cancel the sign-in.
+ * @param {Page} target
+ */
+async function holdEnter(target) {
+  const enter = { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 };
+  const down = { type: 'keyDown', text: '\r', ...enter };
+  await evaluate(target, "document.querySelector('button').focus()");
+  await sendKey(target, down);
+  await until(target, "document.activeElement.textContent === 'Cancel'", 10_000);
+  await sendKey(target, { ...down, autoRepeat: true });
+  await sendKey(target, { type: 'keyUp', ...enter });
 }
 
 /**

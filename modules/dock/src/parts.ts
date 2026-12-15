@@ -43,7 +43,7 @@ main.q-dock-side ${later} {
 .q-dock-grip {
   flex: none;
   align-self: stretch;
-  width: 12px;
+  width: 20px;
   padding: 0;
   border: 0;
   background: radial-gradient(currentColor 1px, transparent 1.5px) center / 6px 6px;
@@ -70,23 +70,33 @@ main.q-dock-side .q-dock-session { flex-direction: column-reverse; }
 .q-dock-confirm {
   font-size: 10px;
   line-height: 1.1;
-  box-shadow: inset 0 0 0 1px ${border};
+  border: 1px solid ${border};
 }
+/* Big enough to press. The ring in it has the channel's colour, and its number for those who
+   cannot tell colours apart. */
 .q-dock-swatch {
+  display: grid;
   flex: none;
-  width: 14px;
-  height: 14px;
+  place-items: center;
+  width: 24px;
+  height: 24px;
   padding: 0;
-  border: 2px solid ${border};
-  box-sizing: border-box;
   border-radius: 50%;
-  background: var(--dock-swatch, transparent);
 }
-button.q-dock-swatch { cursor: pointer; }
-.q-dock-swatch[aria-pressed='true'] { outline: 2px solid currentColor; outline-offset: 1px; }
-.q-dock-swatch:focus-visible {
-  outline: 2px solid ${tokenVar('color.focus')};
-  outline-offset: 1px;
+.q-dock-swatch::before {
+  content: attr(data-glyph);
+  box-sizing: border-box;
+  width: 18px;
+  height: 18px;
+  border: 3px solid var(--dock-swatch, ${border});
+  border-radius: 50%;
+  font: ${tokenVar('font.weight.strong')} 10px/12px ${tokenVar('font.family.body')};
+  text-align: center;
+  forced-color-adjust: preserve-parent-color;
+}
+.q-dock-swatch[aria-pressed='true']:not(:focus-visible) {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
 }
 `;
 
@@ -229,15 +239,17 @@ function choices(
 }
 
 /**
- * A round button named `label`, in the colour of `channel`, or hollow for none, or without
- * `onClick` a round picture.
+ * A round button named `label`, with the colour and the glyph of `channel`, or neither for none, or
+ * without `onClick` a round picture.
  */
 function swatch(channel: Channel | undefined, label: string, onClick?: () => void): HTMLElement {
-  const made = onClick === undefined ? picture(label) : labelled('q-dock-swatch', label, onClick);
-  const color = channel?.displayMetadata?.color;
+  const made =
+    onClick === undefined ? picture(label) : labelled('q-flat q-dock-swatch', label, onClick);
+  const { color, glyph = '' } = channel?.displayMetadata ?? {};
   if (color !== undefined) {
     made.style.setProperty('--dock-swatch', color);
   }
+  made.dataset['glyph'] = glyph;
   return made;
 }
 

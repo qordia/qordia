@@ -7,7 +7,7 @@ import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { borrowClipboard, clipboardText, setClipboard } from '../runtime/clipboard.mjs';
-import { command, evaluate, info, invoke, openApp, poll, until } from '../runtime/devtools.mjs';
+import { evaluate, info, invoke, openApp, poll, sendKey, until } from '../runtime/devtools.mjs';
 import { build, drive, forget, notRun, testApp, writeDesk } from '../runtime/launch.mjs';
 
 /** @typedef {import('../runtime/devtools.mjs').Page} Page */
@@ -156,6 +156,6 @@ async function press(target, edit) {
   const code = key.toUpperCase();
   const keys = { modifiers: 2, key, code: `Key${code}`, windowsVirtualKeyCode: code.charCodeAt(0) };
   const down = { type: 'rawKeyDown', commands: [edit], ...keys };
-  await command(target, 'Input.dispatchKeyEvent', down, 10_000);
-  await command(target, 'Input.dispatchKeyEvent', { type: 'keyUp', ...keys }, 10_000);
+  await sendKey(target, down);
+  await sendKey(target, { type: 'keyUp', ...keys });
 }

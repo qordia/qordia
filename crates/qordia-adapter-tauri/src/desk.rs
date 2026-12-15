@@ -1,16 +1,22 @@
 //! The desktop around a desk: its tray, its icon, the prompt for desks opened from links,
 //! start-up failure reports, and staying in the tray when the last window closes.
 
+#[cfg(windows)]
+use core::time::Duration;
 use std::sync::Arc;
+#[cfg(windows)]
+use std::sync::mpsc::SyncSender;
+#[cfg(windows)]
+use std::thread;
 
 use tauri::image::Image;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Manager, RunEvent, Runtime};
+use tauri::{AppHandle, Manager, RunEvent, Runtime, WebviewWindow};
 
 use qordia_core::Limit;
 use qordia_runtime::Runtime as Desk;
-use qordia_windows::DeskText;
+use qordia_windows::{DeskText, Question};
 
 use crate::brand;
 use crate::desk;
@@ -206,6 +212,25 @@ pub fn confirm_link(origin: &str, name: &str) -> bool {
     answer == rfd::MessageDialogResult::Ok
 }
 
+/// Asks the user `question` in a dialog over `window`, and waits for the answer. The answer that
+/// changes nothing comes first, so it is what Enter gives, and what closing the dialog gives too.
+pub(crate) fn answers<R: Runtime>(window: &WebviewWindow<R>, question: Question) -> bool {
+    let Question {
+        title,
+        text,
+        yes,
+        no,
+    } = question;
+    let answer = rfd::MessageDialog::new()
+        .set_parent(window)
+        .set_level(rfd::MessageLevel::Warning)
+        .set_title(title)
+        .set_description(text)
+        .set_buttons(rfd::MessageButtons::OkCancelCustom(no, yes.clone()))
+        .show();
+    answer == rfd::MessageDialogResult::Custom(yes)
+}
+
 /// Tells the user what happened, in a dialog: `Ok` as news, `Err` as a failure.
 pub fn tell(told: &Result<String, String>) {
     match told {
@@ -241,6 +266,49 @@ pub fn keep_running_in_tray<R: Runtime>(_app: &AppHandle<R>, event: RunEvent) {
     {
         api.prevent_exit();
     }
+}
+
+/// Whether `event` ends the desk: an explicit exit, unlike the last window closing.
+#[must_use]
+pub fn desk_ends(event: &RunEvent) -> bool {
+    matches!(
+        event,
+        RunEvent::ExitRequested { code: Some(_), .. } | RunEvent::Exit
+    )
+}
+
+/// Runs `beat` on a thread of its own, again and again, `every` after the last, but only once the
+/// event loop of `app` has answered. Until `beat` returns `false`, or the event loop ends.
+#[cfg(windows)]
+pub fn while_responsive<R: Runtime>(
+    app: &AppHandle<R>,
+    every: Duration,
+    mut beat: impl FnMut() -> bool + Send + 'static,
+) {
+    let app = app.clone();
+    let beating = move || {
+        loop {
+            if !runs(&app) || !beat() {
+                return;
+            }
+            thread::sleep(every);
+        }
+    };
+    let thread = thread::Builder::new().name("qordia-beat".to_owned());
+    if let Err(error) = thread.spawn(beating) {
+        tracing::warn!(%error, "nothing tells that the event loop runs");
+    }
+}
+
+/// Whether the event loop of `app` runs: it waits until the loop answers.
+#[cfg(windows)]
+fn runs<R: Runtime>(app: &AppHandle<R>) -> bool {
+    let ask = |answer: SyncSender<()>| {
+        app.run_on_main_thread(move || {
+            answer.try_send(()).ok();
+        })
+    };
+    crate::environment::answered(ask).is_ok()
 }
 
 #[cfg(test)]

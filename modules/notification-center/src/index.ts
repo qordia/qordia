@@ -31,8 +31,12 @@ const LEAST = 32;
 const sm = tokenVar('space.sm');
 const md = tokenVar('space.md');
 
-/** The history's header keeps a background, as the history scrolls under it. */
+/**
+ * The history's header keeps a background, as the history scrolls under it. What gets the keyboard
+ * scrolls clear of it.
+ */
 const STYLE = `
+:root { scroll-padding-top: 4rem; }
 main { display: flex; flex-direction: column; gap: ${sm}; }
 .q-history > header { position: sticky; top: 0; display: flex; align-items: center; gap: ${sm};
   padding: 0 0 ${sm}; padding-inline-end: ${md}; background: ${tokenVar('color.surface')}; }
@@ -125,6 +129,8 @@ class Center {
       ctx.strings,
     );
     this.#history.panel.hidden = true;
+    // Screen readers read each toast as it comes, when the user is done with what they hear.
+    this.#toasts.setAttribute('aria-live', 'polite');
     document.body.replaceChildren(this.#toasts, this.#history.panel);
     // Like a flyout, the panel closes once the user goes to another window.
     globalThis.addEventListener('blur', () => {

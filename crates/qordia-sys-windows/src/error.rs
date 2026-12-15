@@ -2,6 +2,8 @@
 
 use core::fmt;
 
+use windows_sys::Win32::Foundation::E_ABORT;
+
 /// A system call that failed, and the code it gave: a Win32 error or an `HRESULT`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SysError {
@@ -39,3 +41,22 @@ impl fmt::Display for SysError {
 }
 
 impl std::error::Error for SysError {}
+
+/// What to report when `call` fails.
+pub(crate) fn failed<E: Into<webview2_com::Error>>(
+    call: &'static str,
+) -> impl FnOnce(E) -> SysError {
+    move |error| SysError {
+        call,
+        code: code(&error.into()),
+    }
+}
+
+/// The `HRESULT` of `error`, or `E_ABORT` when the thread was told to quit before WebView2
+/// answered.
+fn code(error: &webview2_com::Error) -> u32 {
+    match error {
+        webview2_com::Error::WindowsError(error) => error.code().0.cast_unsigned(),
+        _ => E_ABORT.cast_unsigned(),
+    }
+}

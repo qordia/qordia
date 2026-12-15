@@ -14,8 +14,8 @@ use qordia_modules::Registry;
 use qordia_policy::fakes::FakeSource;
 use qordia_policy::{Policies, Read};
 use qordia_runtime::{
-    Fetch, Fetched, ManifestSource, ModuleFolders, Oversight, admit_runtime, load_manifest,
-    load_modules, manifest_bytes, read_policy,
+    Fetch, Fetched, KeptManifests, LoadError, ManifestSource, ModuleFolders, Oversight,
+    admit_runtime, load_manifest, load_modules, manifest_bytes, read_policy,
 };
 use semver::Version;
 use serde_json::{Value, json};
@@ -43,6 +43,12 @@ pub(crate) fn overseen(policies: &Policies) -> Oversight<'_> {
     }
 }
 
+/// No folder for copies of manifests.
+pub(crate) const NO_COPIES: KeptManifests<'_> = KeptManifests {
+    folder: None,
+    now: Timestamp::EPOCH,
+};
+
 /// No policy, as on a developer's computer.
 pub(crate) fn unmanaged() -> Policies {
     let read = read_policy(&FakeSource(Ok(Read::default())));
@@ -58,14 +64,23 @@ pub(crate) fn machine_policy(machine: Value) -> Policies {
     admit_runtime(read_policy(&FakeSource(Ok(read))), &VERSION, unaudited()).unwrap()
 }
 
+/// The manifest at `source`, with no policy.
+pub(crate) fn load(
+    source: &ManifestSource,
+    fetch: &CannedFetch,
+) -> Result<Manifest, Box<LoadError>> {
+    let loaded = now(load_manifest(
+        source,
+        overseen(&unmanaged()),
+        fetch,
+        NO_COPIES,
+    ));
+    loaded.map(|(manifest, _)| manifest).map_err(Box::new)
+}
+
 /// The test desk, `tests/fixtures/qordia.json`, with no policy.
 pub(crate) fn fixture_manifest() -> Manifest {
-    now(load_manifest(
-        &fixture("qordia.json"),
-        overseen(&unmanaged()),
-        &no_fetch(),
-    ))
-    .unwrap()
+    load(&fixture("qordia.json"), &no_fetch()).unwrap()
 }
 
 /// A desk with no apps that lists `modules`.

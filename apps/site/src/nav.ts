@@ -22,7 +22,11 @@ export const SIDEBAR: Group[] = [
   },
   {
     title: 'Extend the desk',
-    pages: [page('Write a module', '/docs/modules'), page('Make a theme', '/docs/theming')],
+    pages: [
+      page('Write a module', '/docs/modules'),
+      page('Make a theme', '/docs/theming'),
+      page('Accessibility', '/docs/accessibility'),
+    ],
   },
   {
     title: 'Run it at work',
@@ -36,6 +40,8 @@ export const SIDEBAR: Group[] = [
       page('Storage in production', '/docs/storage-operations'),
       page('The admin service', '/docs/admin-service'),
       page('Audit and telemetry', '/docs/telemetry'),
+      page('When things fail', '/docs/resilience'),
+      page('Virtual desktops', '/docs/vdi'),
     ],
   },
   {
@@ -44,6 +50,7 @@ export const SIDEBAR: Group[] = [
       page('SDK reference', '/reference/'),
       page('Schemas', '/docs/schemas'),
       page('FDC3 conformance', '/docs/conformance'),
+      page('Accessibility conformance', '/docs/accessibility-conformance'),
     ],
   },
   {

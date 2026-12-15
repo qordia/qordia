@@ -46,6 +46,12 @@ pub enum Input<'a> {
         /// The instance.
         instance: &'a InstanceId,
     },
+    /// The page of an instance failed in a window that stays. As [`Self::Disconnected`], but the
+    /// page that takes its place starts on the user channel this one was on.
+    PageLost {
+        /// The instance.
+        instance: &'a InstanceId,
+    },
     /// The runtime could not close a window the agent asked it to.
     CloseFailed(&'a Close),
     /// The user put an instance on a user channel, or on none, such as with a channel picker.
@@ -176,6 +182,14 @@ impl Agent {
                 self.disconnect(&mut turn, instance);
                 self.abandon(&mut turn, instance);
                 self.starts_on.remove(instance);
+            }
+            Input::PageLost { instance } => {
+                let channel = self.user_channel(instance).map(str::to_owned);
+                self.disconnect(&mut turn, instance);
+                self.abandon(&mut turn, instance);
+                if let Some(channel) = channel {
+                    self.starts_on.insert(instance.clone(), channel);
+                }
             }
             Input::CloseFailed(close) => self.close_failed(&mut turn, close),
             Input::SetUserChannel { instance, channel } => {

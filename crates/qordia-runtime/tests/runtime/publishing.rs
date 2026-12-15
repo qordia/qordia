@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 use crate::layouts::{self, saved};
 use crate::service::Service;
 use crate::support::{Answered, Desk, desk_for, fixture_with, manifest_signing_in};
-use crate::sync::{computer_of, sync};
+use crate::sync::{computer_of, sign_out, sync};
 
 fn set(names: &[&str]) -> BTreeSet<String> {
     names.iter().map(|&name| name.to_owned()).collect()
@@ -182,7 +182,7 @@ fn what_cannot_be_published_says_why() {
     assert_eq!(read_only.error().0, ErrorCode::NotFound);
 
     let left = publish(&desk, &dock, &morning);
-    desk.runtime.sign_out();
+    sign_out(&desk);
     sync(&desk).unwrap();
     assert_eq!(left.error().0, ErrorCode::Unauthenticated);
 }

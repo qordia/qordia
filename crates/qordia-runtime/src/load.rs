@@ -10,20 +10,20 @@ use qordia_auth::{SecretStore, SecretString};
 use qordia_core::{AppId, Classify, ErrorCode, Limit};
 use qordia_manifest::{INSPECTOR, Manifest, ManifestError, ModuleEntry, ModuleSource, Permission};
 use qordia_modules::{Listed, Module, Registry};
-use qordia_policy::{Policies, PolicyError};
-use qordia_types::audit_event_v1::AuditDesk;
+use qordia_policy::Policies;
 use semver::Version;
 use url::Url;
 
 use crate::files::{ReadError, invalid, read_file};
 use crate::folders::{from_folders, manifest_in, package_folders, refused};
 use crate::pinned::unpack_pinned;
-use crate::policy::{admit, local_url, signature};
-use crate::startup::ManifestSource;
 
 mod error;
+mod manifest;
 
 pub use error::{FetchError, LoadError, Package};
+pub(crate) use manifest::read_checked;
+pub use manifest::{load_manifest, manifest_bytes};
 
 /// A fetched response.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -69,115 +69,6 @@ pub struct Oversight<'a> {
     pub policies: &'a Policies,
     /// The run's auditor.
     pub audit: &'a Auditor,
-}
-
-/// Loads and checks the manifest from `source`, as policy allows, and has the auditor record
-/// whether it loaded, naming the desk from then on. Nothing is fetched from a place where the
-/// desk could not open; its signature is fetched when policy wants one; and the desk is judged by
-/// the URL it loaded from, after any redirect. A local manifest is matched on its real path, with
-/// links followed, and its relative paths resolve against that. Encoding and content are checked
-/// by `qordia_manifest::parse`, and the desk is narrowed to what policy allows it to keep.
-///
-/// # Errors
-///
-/// [`LoadError`] when the manifest cannot be read or fetched, is too large, or is invalid, or
-/// policy does not let it open.
-pub async fn load_manifest(
-    source: &ManifestSource,
-    oversight: Oversight<'_>,
-    fetch: &impl Fetch,
-) -> Result<Manifest, LoadError> {
-    let (policies, audit) = (oversight.policies, oversight.audit);
-    let location = location(source, policies).inspect_err(|error| rejected(audit, None, error))?;
-    let (manifest, signed_by) = open_manifest(&location, policies, fetch)
-        .await
-        .inspect_err(|error| rejected(audit, Some(&location), error))?;
-    audit.set_desk(AuditDesk {
-        id: manifest.desk_id().to_owned(),
-        name: Some(manifest.platform().name.clone()),
-    });
-    audit.record(&Event::ManifestLoaded {
-        url: manifest.location(),
-        signed_by: signed_by.as_deref(),
-    });
-    Ok(manifest)
-}
-
-/// The bytes of the manifest `source` names, read as a desk reads them, from where `policies` let
-/// a desk open, for diagnostics: nothing is recorded, and no signature is checked.
-///
-/// # Errors
-///
-/// [`LoadError`] when the manifest cannot be read or fetched, is too large, or policy does not
-/// let it open.
-pub async fn manifest_bytes(
-    source: &ManifestSource,
-    policies: &Policies,
-    fetch: &impl Fetch,
-) -> Result<Vec<u8>, LoadError> {
-    let location = location(source, policies)?;
-    let read = read_manifest(&location, policies, fetch).await?;
-    Ok(read.body)
-}
-
-/// Where the manifest `source` names is: a local one on its real path, as policy sees it.
-fn location(source: &ManifestSource, policies: &Policies) -> Result<Url, LoadError> {
-    match source {
-        ManifestSource::File(path) => local_url(path, policies),
-        ManifestSource::Url { url, .. } => Ok(url.clone()),
-    }
-}
-
-/// The bytes of the manifest at `location`, and where they came from after any redirect, from
-/// where `policies` let a desk open.
-async fn read_manifest(
-    location: &Url,
-    policies: &Policies,
-    fetch: &impl Fetch,
-) -> Result<Fetched, LoadError> {
-    read_checked(location, |url| policies.may_open(url), fetch).await
-}
-
-/// The bytes of the file at `location`, at most a manifest's, and where they came from after any
-/// redirect, once policy's `check` lets them come from there and from `location`.
-pub(crate) async fn read_checked(
-    location: &Url,
-    check: impl Fn(&Url) -> Result<(), PolicyError>,
-    fetch: &impl Fetch,
-) -> Result<Fetched, LoadError> {
-    check(location)?;
-    let loaded = load_bytes(location, Limit::ManifestBytes.max(), fetch).await?;
-    check(&loaded.url)?;
-    Ok(loaded)
-}
-
-/// The manifest at `location`, as `policies` allow it, and the `kid` of the key that signed it, if
-/// policy checked a signature.
-async fn open_manifest(
-    location: &Url,
-    policies: &Policies,
-    fetch: &impl Fetch,
-) -> Result<(Manifest, Option<String>), LoadError> {
-    let loaded = read_manifest(location, policies, fetch).await?;
-    let signature = if policies.wants_signature(&loaded.url) {
-        signature(&loaded.url, fetch).await?
-    } else {
-        None
-    };
-    let signed_by = policies.check_manifest(&loaded.url, &loaded.body, signature.as_deref())?;
-    let mut manifest = parsed(&loaded, qordia_manifest::parse)?;
-    admit(&mut manifest, policies)?;
-    Ok((manifest, signed_by))
-}
-
-/// Has `audit` record that the manifest at `url` did not load, as `error` says.
-fn rejected(audit: &Auditor, url: Option<&Url>, error: &LoadError) {
-    let reason = error.to_string();
-    let why = Failure {
-        code: error.code(),
-        reason: &reason,
-    };
-    audit.record(&Event::ManifestRejected { url, why });
 }
 
 fn parsed<T>(

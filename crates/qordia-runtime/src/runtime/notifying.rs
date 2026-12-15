@@ -7,6 +7,7 @@ use core::time::Duration;
 use std::collections::VecDeque;
 use std::sync::MutexGuard;
 
+use qordia_audit::{Event as Audited, RuntimeFailure};
 use qordia_core::{InstanceId, Limit, Timestamp, json_length, lock};
 use qordia_permissions::Principal;
 use qordia_types::NotificationRequest;
@@ -155,6 +156,25 @@ impl Runtime {
         }
     }
 
+    /// Tells the user, through the operating system, that the desk opened from the copy kept of its
+    /// manifest, as its server does not answer.
+    pub fn opened_offline(&self) {
+        self.say(OwnText::Offline, OwnText::OfflineWhy);
+    }
+
+    /// Records that the desk started again by itself, after the runtime failed as `after` says, and
+    /// tells the user, through the operating system.
+    pub fn restarted(&self, after: RuntimeFailure) {
+        self.ports.audit.record(&Audited::RuntimeRestarted(after));
+        self.say(OwnText::Restarted, OwnText::RestartedWhy);
+    }
+
+    fn say(&self, title: OwnText, body: OwnText) {
+        let texts = self.texts();
+        let (title, body) = (texts.own(title, &[]), texts.own(body, &[]));
+        self.ports.notifier.notify(&title, &body);
+    }
+
     /// Tells the user, through the operating system, why the desk does without the modules, or the
     /// theme, of `reasons`, in one notification, and keeps them for a developer to inspect.
     pub fn left_out(&self, reasons: &[String]) {
@@ -223,7 +243,7 @@ impl Runtime {
             return false;
         }
         let (sender, texts) = (&notification.app.title, self.texts());
-        let (title, body) = if self.user().is_ok() {
+        let (title, body) = if self.viewer().is_ok() {
             let title = &notification.title;
             let values = [("app", sender.as_str()), ("title", title.as_str())];
             let body = notification.body.clone().unwrap_or_default();

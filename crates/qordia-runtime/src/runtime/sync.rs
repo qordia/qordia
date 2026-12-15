@@ -50,16 +50,16 @@ impl Runtime {
         };
         let ended = &AtomicBool::new(false);
         thread::scope(|scope| {
-            let start = |service| {
+            let start = |(index, service)| {
                 let (tell, due) = sync_channel(1);
                 let changed = tell.clone();
                 let thread = thread::Builder::new().name("qordia-sync".to_owned());
-                let keep = move || self.keep_synced_with(service, &changed, &due, ended);
+                let keep = move || self.keep_synced_with(index, service, &changed, &due, ended);
                 let started = thread.spawn_scoped(scope, keep);
                 let failed = |error: &_| tracing::error!(%error, "cannot start to sync");
                 started.inspect_err(failed).ok().map(|_| tell)
             };
-            let wakes: Vec<_> = sync.services.iter().filter_map(start).collect();
+            let wakes: Vec<_> = sync.services.iter().enumerate().filter_map(start).collect();
             for () in due {
                 wakes.iter().for_each(wake);
             }
@@ -68,10 +68,11 @@ impl Runtime {
         });
     }
 
-    /// Syncs with one service whenever `due` hears, of a change there through `changed` too, until
-    /// the desk has `ended`.
+    /// Syncs with one service, the one at `index`, whenever `due` hears, of a change there through
+    /// `changed` too, until the desk has `ended`.
     fn keep_synced_with(
         &self,
+        index: usize,
         service: &(RemoteState, Arc<dyn StateService>),
         changed: &SyncSender<()>,
         due: &Receiver<()>,
@@ -79,7 +80,7 @@ impl Runtime {
     ) {
         let mut retries = None;
         loop {
-            let done = self.sync_with(service, changed);
+            let done = self.sync_with(index, service, changed);
             if let Err(error) = &done
                 && retries.is_none()
             {
@@ -89,7 +90,7 @@ impl Runtime {
                 .err()
                 .map(|_| retries.unwrap_or_else(|| backoff(RETRY, RETRIES)));
             let wait = retries.as_mut().and_then(Iterator::next);
-            thread::sleep(PAUSE);
+            self.pause(index, PAUSE);
             let _none_in_time = due.recv_timeout(wait.unwrap_or(EVERY));
             if ended.load(Ordering::Acquire) {
                 return;
@@ -106,20 +107,38 @@ impl Runtime {
     pub fn sync(&self) -> Result<(), StoreError> {
         let mut done = Ok(());
         if let Some(sync) = &self.ports.sync {
-            for service in &sync.services {
-                done = done.and(self.sync_with(service, &sync.due));
+            for (index, service) in sync.services.iter().enumerate() {
+                done = done.and(self.sync_with(index, service, &sync.due));
             }
         }
         done
     }
 
-    /// Syncs what one service keeps of the user's documents once. `changed` hears of what changes
-    /// there.
+    /// Syncs what one service, the one at `index`, keeps of the user's documents once. `changed`
+    /// hears of what changes there.
     fn sync_with(
+        &self,
+        index: usize,
+        service: &(RemoteState, Arc<dyn StateService>),
+        changed: &SyncSender<()>,
+    ) -> Result<(), StoreError> {
+        let last = self.owes_last_sync(index);
+        let done = self.sync_documents(service, changed);
+        // What changed meanwhile syncs too, in the next.
+        if let Some(since) = last
+            && !matches!(done, Ok(true))
+        {
+            self.did_last_sync(index, since);
+        }
+        done.map(drop)
+    }
+
+    /// Syncs the documents. Returns whether more changed meanwhile.
+    fn sync_documents(
         &self,
         (remote, service): &(RemoteState, Arc<dyn StateService>),
         changed: &SyncSender<()>,
-    ) -> Result<(), StoreError> {
+    ) -> Result<bool, StoreError> {
         let has_layouts = remote.kinds.contains(&SyncedKind::Workspace);
         let user = match self.user() {
             Ok(user) => user,
@@ -128,7 +147,7 @@ impl Runtime {
                     self.refuse_changes(&error);
                 }
                 service.stop();
-                return Ok(());
+                return Ok(false);
             }
         };
         let opened = self.open_service(remote, &**service, changed);
@@ -172,13 +191,13 @@ impl Runtime {
         Ok(Opened { store, about, user })
     }
 
-    fn sync_all(&self, opened: &Opened, kinds: &BTreeSet<SyncedKind>) -> Result<(), StoreError> {
-        let mut done = Ok(());
+    fn sync_all(&self, opened: &Opened, kinds: &BTreeSet<SyncedKind>) -> Result<bool, StoreError> {
+        let mut done = Ok(false);
         for place in Place::all_synced(&self.manifest.platform().id, &opened.user, kinds) {
             match self.sync_place(&place, &*opened.store, &opened.about.id) {
                 Err(error) if error.is_down() => return Err(error),
                 Err(error) => done = Err(error),
-                Ok(()) => {}
+                Ok(again) => done = done.map(|more| more || again),
             }
         }
         done
@@ -204,7 +223,7 @@ impl Runtime {
         place: &Place,
         there: &dyn StateStore,
         service: &str,
-    ) -> Result<(), StoreError> {
+    ) -> Result<bool, StoreError> {
         let report = sync(place, &*self.documents.store, there, service);
         let mut keys = false;
         for key in report.changed {
@@ -227,6 +246,6 @@ impl Runtime {
         if report.again {
             self.wake_sync();
         }
-        report.stopped.map_or(Ok(()), Err)
+        report.stopped.map_or(Ok(report.again), Err)
     }
 }

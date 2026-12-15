@@ -8,11 +8,13 @@ use qordia_adapter_http::{
     Exporting, Network, Readings, SystemClock, audit_sinks, metrics_exporter, telemetry_exporter,
 };
 use qordia_adapter_keyring::OsKeyring;
+use qordia_adapter_tauri::app_processes;
 use qordia_audit::{AuditSink, Auditor, Heartbeat, ROUND, Telemetry};
 use qordia_auth::SecretStore;
 use qordia_core::{IdGen, Timestamp};
 use qordia_policy::{Policies, TelemetryPolicy};
 use qordia_runtime::Runtime;
+use tauri::AppHandle;
 
 use crate::folders::Kept;
 
@@ -52,9 +54,10 @@ pub(crate) fn spans(
 
 /// Sends the heartbeat of the desk that `runtime` runs on this installation, whose id is `kept`, or
 /// made by `ids`, to the collector of `policy`, over `network`, with the token `secrets` keep for it.
-/// If `policy` wants metrics, it sends the desk's readings and its processes' too. It sends until the
-/// returned [`Exporting`] is dropped.
+/// If `policy` wants metrics, it sends the desk's readings and its processes' too, and those of each
+/// app that `app` shows. It sends until the returned [`Exporting`] is dropped.
 pub(crate) fn metrics(
+    app: &AppHandle,
     runtime: &Arc<Runtime>,
     policy: &TelemetryPolicy,
     kept: &Kept,
@@ -67,15 +70,16 @@ pub(crate) fn metrics(
         .installation()
         .and_then(|file| installation(&file, ids).inspect_err(nameless).ok());
     let mut processes = Processes::new();
-    let reading = Arc::clone(runtime);
+    let (reading, app) = (Arc::clone(runtime), app.clone());
     let readings = Readings {
         desk: runtime.manifest().desk_id().to_owned(),
         installation: id,
         heartbeat: heartbeat(&kept.version),
         sample: Box::new(move |at| {
             let mut metrics = reading.gauges(at);
-            let used = processes.as_mut().map(|processes| processes.sample(at));
-            metrics.extend(used.into_iter().flatten());
+            if let Some(processes) = processes.as_mut() {
+                metrics.extend(processes.sample(at, &app_processes(&app)));
+            }
             metrics
         }),
         clock: Arc::new(SystemClock),

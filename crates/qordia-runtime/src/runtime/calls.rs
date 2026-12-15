@@ -77,6 +77,8 @@ enum Next {
     Token(AppScopes),
     /// Answer once the user has signed in.
     SignIn,
+    /// Answer once the user is signed out.
+    SignOut,
     /// Answer once the desk is saved as this workspace.
     Save(Key),
     /// Answer once the state service has made this change.
@@ -98,6 +100,7 @@ impl Runtime {
                 self.get_token(scopes, reply);
             }
             Ok(Next::SignIn) => self.sign_in(reply),
+            Ok(Next::SignOut) => self.sign_out_for(reply),
             Ok(Next::Save(name)) => self.save_workspace(name, reply),
             Ok(Next::Publish(change)) => self.change_team(change, reply),
             Ok(Next::Choose(me, options, context)) => self.choose(&me, &options, context, reply),
@@ -171,10 +174,7 @@ impl Runtime {
                 self.cancel_sign_in();
                 Ok(Next::Answer(Answer::Passed))
             }
-            Command::SignOut => {
-                self.sign_out();
-                Ok(Next::Answer(Answer::Passed))
-            }
+            Command::SignOut => Ok(Next::SignOut),
             command => Err(Denied::NotForSignIn(command).into()),
         }
     }
@@ -365,7 +365,7 @@ impl Runtime {
         who: Principal<'_>,
         id: Option<String>,
     ) -> Result<InstanceId, RuntimeError> {
-        self.user()?;
+        self.viewer()?;
         if let (Principal::Module(_), None) = (who, &id) {
             return Ok(me.clone());
         }

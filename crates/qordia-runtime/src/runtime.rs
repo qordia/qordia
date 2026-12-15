@@ -15,12 +15,14 @@ mod hotkeys;
 mod inspecting;
 mod intercepting;
 mod layouts;
+mod leaving;
 mod locales;
 mod modules;
 mod monitors;
 mod notifying;
 mod protecting;
 mod publishing;
+mod recovering;
 mod refusals;
 mod roles;
 mod saving;
@@ -37,7 +39,7 @@ mod windows;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::AtomicBool;
-use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock};
 
 use core::time::Duration;
 use qordia_audit::{Auditor, Telemetry};
@@ -70,10 +72,12 @@ use choosing::Choosing;
 use edges::Edges;
 use intercepting::Intercepting;
 use layouts::Layout;
+use leaving::Leaving;
 use modules::ModuleWindows;
 use monitors::Monitors;
 use notifying::Notifying;
 use publishing::TeamChange;
+use recovering::Recovering;
 use roles::Admitted;
 use session::Session;
 use windows::{Owned, Start, Waiting};
@@ -161,8 +165,13 @@ pub struct Runtime {
     owned: Mutex<BTreeMap<InstanceId, Owned>>,
     /// The desk's layout. The registry may be taken while it is held, but no port is called.
     layout: Mutex<Layout>,
+    leaving: Mutex<Leaving>,
+    /// Tells that the last sync was asked for, or that a service has done it.
+    last_sync: Condvar,
     /// The changes to the team's workspaces that wait for the next sync, and who hears of each.
     team_changes: Mutex<Vec<(TeamChange, Reply)>>,
+    /// The pages that failed. Held only to read or write it.
+    recovering: Mutex<Recovering>,
     /// Held only to read or write it.
     monitors: Mutex<Monitors>,
     /// Held while apps hear what a state key or the desk's look has become.
@@ -250,7 +259,10 @@ impl Runtime {
             broker: broker.map(Mutex::new),
             owned: Mutex::new(BTreeMap::new()),
             layout: Mutex::new(Layout::default()),
+            leaving: Mutex::default(),
+            last_sync: Condvar::new(),
             team_changes: Mutex::default(),
+            recovering: Mutex::default(),
             monitors: Mutex::new(Monitors::default()),
             telling: Mutex::new(()),
             theme: default_theme().ok().map(ThemeStack::plain),
@@ -320,23 +332,9 @@ impl Runtime {
         self.choices_tick();
         self.notifications_tick();
         self.expire_waiting();
+        self.recover_tick();
         self.reload_modules();
         self.ports.audit.tick();
-    }
-
-    /// The run is ending: the audit records and spans it holds are written and sent, for at most
-    /// [`AUDIT_WAIT`] in all.
-    pub fn exiting(&self) {
-        let (telemetry, clock) = (self.ports.telemetry.as_deref(), &self.ports.clock);
-        if let Some(telemetry) = telemetry {
-            telemetry.end();
-        }
-        let started = clock.now();
-        self.ports.audit.flush(AUDIT_WAIT);
-        if let Some(telemetry) = telemetry {
-            let waited = clock.now().saturating_since(started);
-            telemetry.flush(AUDIT_WAIT.saturating_sub(waited));
-        }
     }
 
     /// The manifest's app `id`, for the user or not.

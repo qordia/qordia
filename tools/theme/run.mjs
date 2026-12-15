@@ -1,14 +1,16 @@
 // `pnpm test:theme`: runs one desk on the real runtime, first in Qordia's default theme, then with
 // a brand theme named in its manifest, with nothing rebuilt between. It checks that every module
 // page, app page and title bar takes the theme's colours, and the splash its product name and
-// image. It checks that the user's mode reaches every page live, with none reloaded, and that an
-// app with `theme.inject` `off` renders exactly as before, its page captured and compared pixel for
-// pixel, even on a desk in the other mode, and that a theme that holds code is left out. Each run starts with the desk forgotten, so
-// no user's choice carries over. Windows only. See docs/theming.md.
+// image, and that axe finds no problem in the desk's own pages. It checks that the user's mode
+// reaches every page live, with none reloaded, and that an app with `theme.inject` `off` renders
+// exactly as before, its page captured and compared pixel for pixel, even on a desk in the other
+// mode, and that a theme that holds code is left out. Each run starts with the desk forgotten, so no
+// user's choice carries over. Windows only. See docs/theming.md.
 import { deepEqual, equal, ok } from 'node:assert/strict';
 import { copyFileSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { problems } from '../accessibility/axe.mjs';
 import { call, closed, command, evaluate, openApp, page, until } from '../runtime/devtools.mjs';
 import { build, drive, forget, testApp } from '../runtime/launch.mjs';
 import { windowShows } from '../runtime/window.mjs';
@@ -86,12 +88,16 @@ async function look(name, theme, expected, live = false) {
     const themed = await openApp(port, 'app-themed.localhost');
     const plain = await openApp(port, 'app-plain.localhost');
     await closed(port, '/splash', 10_000);
-    const modules = MODULES.map((id) => page(port, `module-qordia-${id}.localhost`, 60_000));
-    const desk = { pid, targets: [themed, ...(await Promise.all(modules))] };
+    const opening = MODULES.map((id) => page(port, `module-qordia-${id}.localhost`, 60_000));
+    const modules = await Promise.all(opening);
+    const desk = { pid, targets: [themed, ...modules] };
     const state = /** @type {{ mode: string }} */ (await call(themed, 'get_theme'));
     ok(state.mode === 'light' || state.mode === 'dark', `the desk shows ${state.mode}`);
     const mode = /** @type {Mode} */ (state.mode);
     await shows(desk, expected(mode));
+    for (const target of modules) {
+      equal(await problems(target, target.url), 0);
+    }
     const shown = { mode, ...(await plainPage(plain)) };
     if (live) {
       await checkLive({ ...desk, mode, themed, plain });
@@ -194,6 +200,7 @@ async function splash() {
     const target = await page(port, '/splash', 60_000);
     await until(target, 'document.images[0]?.naturalWidth > 0', 10_000);
     deepEqual(await evaluate(target, SPLASH), ['Acme Desk', 'Acme Desk', '/logo.png']);
+    equal(await problems(target, 'The splash'), 0);
   };
   const env = { QORDIA_TEST_SPLASH: 'keep' };
   await drive(join(DIR, 'qordia.json'), join(DIR, 'splash.log'), read, env);

@@ -1,16 +1,13 @@
 //! The `WindowHost` port and what flows across it.
 
-use std::collections::BTreeMap;
-
-use qordia_core::{AppId, AppKey, InstanceId, Srgb8};
+use qordia_core::{InstanceId, Srgb8};
 use qordia_types::theme_v1::Backdrop;
-use url::Url;
 
 use crate::edge::Strip;
 use crate::geometry::{Corner, Position, Size};
 use crate::monitor::Monitor;
-use crate::protection::Protection;
-use crate::text::DeskText;
+use crate::spec::WindowSpec;
+use crate::text::{DeskText, Question, StoppedText};
 
 /// The `WindowHost` port: creates, places and closes native windows. `qordia-adapter-tauri`
 /// implements it, and `fakes::FakeWindowHost` records requests for tests.
@@ -74,6 +71,25 @@ pub trait WindowHost: Send + Sync {
     ///
     /// As [`Self::close`].
     fn reload(&self, instance: &InstanceId) -> Result<(), HostError>;
+
+    /// Requests that the window of `spec.instance`, which is open, be made again as `spec`, as its
+    /// webview is of no more use. It opens on the page of `spec`, or with `stopped` on one that
+    /// says so and links to it. The host reports nothing of the window that goes, and
+    /// [`HostEvent::Rebuilt`] once the new one is there, or [`HostEvent::Closed`] if it cannot
+    /// make it.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::close`].
+    fn rebuild(&self, spec: WindowSpec, stopped: Option<StoppedText>) -> Result<(), HostError>;
+
+    /// Requests that the user be asked `question` about the window of `instance`. The host reports
+    /// [`HostEvent::Answered`] once they have answered, or have closed the window.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::close`].
+    fn ask(&self, instance: &InstanceId, question: Question) -> Result<(), HostError>;
 
     /// Requests that the window of `instance` be titled `title`.
     ///
@@ -186,6 +202,33 @@ pub enum HostEvent {
     Closed(InstanceId),
     /// The user closed a module's window, which the host kept open.
     CloseRequested(InstanceId),
+    /// The window's page failed. The window is still there.
+    PageFailed {
+        /// Its instance.
+        instance: InstanceId,
+        /// How.
+        how: PageFailure,
+    },
+    /// The window was made again, as the runtime asked.
+    Rebuilt(InstanceId),
+    /// The user answered the question about the window.
+    Answered {
+        /// Its instance.
+        instance: InstanceId,
+        /// Whether they said yes.
+        yes: bool,
+    },
+}
+
+/// How a page failed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PageFailure {
+    /// The process that ran it ended.
+    Ended,
+    /// It does not answer the user.
+    Hung,
+    /// The browser process ended, which every webview of the desk needs.
+    BrowserEnded,
 }
 
 impl HostEvent {
@@ -199,7 +242,10 @@ impl HostEvent {
             | Self::Resized { instance, .. }
             | Self::Focused { instance, .. }
             | Self::Closed(instance)
-            | Self::CloseRequested(instance) => instance,
+            | Self::CloseRequested(instance)
+            | Self::PageFailed { instance, .. }
+            | Self::Rebuilt(instance)
+            | Self::Answered { instance, .. } => instance,
         }
     }
 }
@@ -215,77 +261,6 @@ pub struct WindowState {
     pub maximised: bool,
     /// Whether it has the keyboard.
     pub focused: bool,
-}
-
-/// Everything the host needs to open one window of an app or a module.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct WindowSpec {
-    /// Whose window it is.
-    pub kind: Kind,
-    /// The app, as the manifest names it, or the module, by the id FDC3 knows it by.
-    pub app: AppId,
-    /// The new instance. The host derives the window's label from it, `kind` and `key`.
-    pub instance: InstanceId,
-    /// The key of the app or module, which ties the window to its capability and origin.
-    pub key: AppKey,
-    /// Window title.
-    pub title: String,
-    /// What the window shows.
-    pub content: Content,
-    /// Where its pages keep their cookies and storage.
-    pub storage: Storage,
-    /// What the user may take out of it.
-    pub protection: Protection,
-    /// What the system's clipboard holds in place of a copy that stays in the desk, if the user may
-    /// paste any such copy in it.
-    pub copy_notice: Option<String>,
-    /// Where its top left corner goes, or `None` to leave it to the window system.
-    pub spot: Option<Spot>,
-    /// Initial size.
-    pub size: Size,
-    /// Whether the user can resize the window.
-    pub resizable: bool,
-    /// Whether it takes the keyboard when the user clicks it.
-    pub focusable: bool,
-    /// How it looks.
-    pub style: Style,
-    /// The desk's theme for its pages, or `None` when they get none.
-    pub theme: Option<PageTheme>,
-    /// Whether it is built see-through where the system can draw a backdrop, for the frame's to
-    /// show behind its page. Only a module's window may be.
-    pub translucent: bool,
-}
-
-/// Where the pages of a window keep their cookies and storage.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Storage {
-    /// The session they share with the other apps that name it, or `None` for what only the windows
-    /// of their own app or module share.
-    pub session: Option<String>,
-    /// Whether it stays off the disk, and is forgotten with the last window that shares it.
-    pub private: bool,
-}
-
-/// The desk's theme, as a window's pages get it.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct PageTheme {
-    /// Each token's CSS value by its custom property, such as `--q-color-text`.
-    pub variables: BTreeMap<String, String>,
-    /// The theme's fonts, which pages load from the host.
-    pub fonts: Vec<PageFont>,
-}
-
-/// One of the theme's fonts, as a page loads it.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct PageFont {
-    /// The family pages know it by.
-    pub family: String,
-    /// Its file in the theme, such as `assets/acme-sans.woff2`, which the host serves.
-    pub file: String,
-    /// The weights it holds, such as `400` or `400 700`.
-    pub weight: String,
-    /// Whether it is italic.
-    pub italic: bool,
 }
 
 /// How the title bars and borders of the desk's windows look, which follow the look it shows.
@@ -321,48 +296,6 @@ pub struct FrameColors {
     pub text: Srgb8,
     /// The border.
     pub border: Srgb8,
-}
-
-/// Whose a window is.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Kind {
-    /// An app's. It shows as it opens, unless the desk's apps are hidden.
-    App,
-    /// A module's. It starts hidden, and shows when its module asks. When the user closes it,
-    /// the host keeps it open and reports [`HostEvent::CloseRequested`].
-    Module,
-}
-
-/// How a window looks, beyond its size.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Style {
-    /// Whether it has the system's title bar and border.
-    pub frame: bool,
-    /// Whether it stays above other windows.
-    pub always_on_top: bool,
-    /// Whether it shows in the taskbar.
-    pub taskbar: bool,
-}
-
-impl Style {
-    /// An ordinary window: framed, in the taskbar, not kept on top.
-    pub const NORMAL: Self = Self {
-        frame: true,
-        always_on_top: false,
-        taskbar: true,
-    };
-}
-
-/// What an app window shows.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Content {
-    /// A page on the network: a remote site, or a dev server on localhost.
-    Remote(Url),
-    /// A page of the app's static bundle, which the host serves under the app's own origin.
-    Bundle {
-        /// The entry's path in the bundle, with any query and fragment, such as `/index.html`.
-        path: String,
-    },
 }
 
 /// Why the host could not do what it was asked.

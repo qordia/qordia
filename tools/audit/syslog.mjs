@@ -4,7 +4,7 @@
 import { createServer } from 'node:net';
 
 import { poll } from '../runtime/devtools.mjs';
-import { listen } from '../runtime/launch.mjs';
+import { listen } from '../runtime/programs.mjs';
 
 /**
  * A syslog server.

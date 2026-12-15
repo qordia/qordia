@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 
 import { poll } from '../runtime/devtools.mjs';
-import { freePort, started, venv } from '../runtime/launch.mjs';
+import { freePort, started, venv } from '../runtime/programs.mjs';
 
 /** How long a proxy has to start, in ms. */
 const STARTING = 60_000;

@@ -162,6 +162,9 @@ await theme.setMode('dark');
 ```
 
 `mode` is what the desk shows: `light`, `dark`, or `high-contrast` whenever the system asks for it.
+On macOS that is "Increase contrast", in the theme's own colours; the CSS media feature
+`forced-colors` tells a page whether the system's colours replace them, as in Windows' contrast
+themes.
 `choice` is the mode the user picked, `system` to follow the system, else the team's, else the
 desk's. `setMode` picks the user's, which follows them to their other computers, and rejects with
 `permission_denied` when machine policy locks it, as `locked` says. `get` gives the look now,

@@ -144,6 +144,11 @@ jobs:
         if: runner.os == 'Windows'
         run: pnpm test:theme
 
+      # axe and the keyboard on every page of Qordia's own modules. docs/accessibility.md
+      - name: Accessibility
+        if: runner.os == 'Windows'
+        run: pnpm test:accessibility
+
       # Apps on one origin that must not read each other's storage. docs/data-protection.md
       - name: Isolation
         if: runner.os == 'Windows'
@@ -158,6 +163,11 @@ jobs:
       - name: Clipboard
         if: runner.os == 'Windows'
         run: pnpm test:clipboard
+
+      # Pages that crash, hang or lose their processes come back. docs/resilience.md
+      - name: Resilience
+        if: runner.os == 'Windows'
+        run: pnpm test:resilience
 
       # An app and a team layout for one role, which others do not get. docs/manifest.md
       - name: Roles

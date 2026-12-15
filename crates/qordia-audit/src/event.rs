@@ -1,10 +1,15 @@
 //! What happened, typed. Only a reason is free text.
 
-use qordia_core::{AppId, ErrorCode, InstanceId};
+use qordia_core::{AppId, ErrorCode, InstanceId, Timestamp};
 use qordia_manifest::ModuleSource;
 use qordia_types::audit_event_v1::{AuditPolicy, AuditType};
 use qordia_types::state_v1::{DocumentKind, DocumentScope};
 use url::Url;
+
+use crate::RuntimeFailure;
+
+/// Why a window that should stay out of captures does not.
+const UNPROTECTED: &str = "this system cannot keep the window out of screenshots and recordings";
 
 /// An app's instance or a module: what a refused call came from, or whose a window is.
 #[derive(Clone, Copy, Debug)]
@@ -64,6 +69,8 @@ pub enum Event<'a> {
         url: &'a Url,
         /// The `kid` of the key that signed it.
         signed_by: Option<&'a str>,
+        /// When its server last gave it, if this was a copy, as the server does not answer.
+        kept_at: Option<Timestamp>,
     },
     /// The desk's manifest was refused, by policy or because it is not valid.
     ManifestRejected {
@@ -165,6 +172,15 @@ pub enum Event<'a> {
     AppClosed(&'a AppId, &'a InstanceId),
     /// A window opened that should stay out of captures, on a system that cannot keep it out.
     WindowUnprotected(Caller<'a>),
+    /// The page in a window failed.
+    PageFailed {
+        /// Whose window.
+        whose: Caller<'a>,
+        /// How.
+        reason: &'a str,
+    },
+    /// The runtime started again by itself, after it failed.
+    RuntimeRestarted(RuntimeFailure),
     /// A bridge client connected as an app.
     BridgeConnected(&'a AppId),
     /// A bridge client was refused.
@@ -235,6 +251,8 @@ impl Event<'_> {
             Self::AppLaunched(..) => AuditType::AppLaunched,
             Self::AppClosed(..) => AuditType::AppClosed,
             Self::WindowUnprotected(_) => AuditType::WindowUnprotected,
+            Self::PageFailed { .. } => AuditType::PageFailed,
+            Self::RuntimeRestarted(_) => AuditType::RuntimeRestarted,
             Self::BridgeConnected(_) => AuditType::BridgeConnected,
             Self::BridgeRejected { .. } => AuditType::BridgeRejected,
             Self::WorkspacePublished { .. } => AuditType::WorkspacePublished,
@@ -285,10 +303,9 @@ impl Event<'_> {
             Self::PermissionDenied { reason, .. } => {
                 Some((ErrorCode::PermissionDenied, Some(reason)))
             }
-            Self::WindowUnprotected(_) => Some((
-                ErrorCode::Unavailable,
-                Some("this system cannot keep the window out of screenshots and recordings"),
-            )),
+            Self::WindowUnprotected(_) => Some((ErrorCode::Unavailable, Some(UNPROTECTED))),
+            Self::PageFailed { reason, .. } => Some((ErrorCode::Unavailable, Some(reason))),
+            Self::RuntimeRestarted(after) => Some((ErrorCode::Unavailable, Some(after.reason()))),
             Self::StorageRefused { code, .. } => Some((code, None)),
             Self::PolicyApplied { refused: None, .. }
             | Self::ManifestLoaded { .. }
@@ -317,7 +334,7 @@ impl Event<'_> {
             Self::PermissionDenied {
                 caller, command, ..
             } => (caller.id(), command),
-            Self::WindowUnprotected(whose) => (whose.id(), ""),
+            Self::WindowUnprotected(whose) | Self::PageFailed { whose, .. } => (whose.id(), ""),
             Self::AppLaunched(app, _) | Self::AppClosed(app, _) | Self::BridgeConnected(app) => {
                 (app.as_str(), "")
             }
@@ -349,6 +366,7 @@ impl Event<'_> {
             | Self::SignedOut
             | Self::SessionLocked
             | Self::SessionExpired
+            | Self::RuntimeRestarted(_)
             | Self::BridgeRejected { .. }
             | Self::UpdateApplied { .. }
             | Self::UpdateRejected { .. }

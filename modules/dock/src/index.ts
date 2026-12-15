@@ -253,8 +253,8 @@ interface Placing {
   look: Look | undefined;
   /** Whether a setting changed since the dock read them. */
   stale: boolean;
-  /** Whether the next turn shows the dock and asks for its strip again. */
-  showDue: boolean;
+  /** Whether the next turn shows the dock and asks for its strip again, and gives it the keyboard. */
+  due: 'show' | 'focus' | undefined;
   /** Whether the desk keeps strips at all, which only Windows does. */
   keepsStrips: boolean;
   /** Where the floating dock is. */
@@ -266,8 +266,8 @@ interface Placing {
 /** One turn of placing the dock: see `placement`. */
 async function turn(ctx: ModuleContext, bar: Bar, state: Placing, hiding: Hider): Promise<void> {
   const { module, window } = ctx;
-  const shows = state.showDue;
-  state.showDue = false;
+  const { due } = state;
+  state.due = undefined;
   if (state.stale || state.look === undefined) {
     state.stale = false;
     // A setting that cannot be read is read again next turn.
@@ -279,11 +279,11 @@ async function turn(ctx: ModuleContext, bar: Bar, state: Placing, hiding: Hider)
   }
   const now = state.look;
   const strip = stripOf(now);
-  if (shows) {
+  if (due !== undefined) {
     // A dock that shows comes out, and hides again once the pointer is away.
     hiding.reveal();
   }
-  if (shows && module.permissions.includes('screen.reserve')) {
+  if (due !== undefined && module.permissions.includes('screen.reserve')) {
     // The desk puts a dock that keeps its edge there, and keeps it again as the dock shows.
     state.keepsStrips = await window.reserveEdge(strip);
   }
@@ -295,8 +295,8 @@ async function turn(ctx: ModuleContext, bar: Bar, state: Placing, hiding: Hider)
       return found?.placed;
     });
   }
-  if (shows) {
-    await window.show();
+  if (due !== undefined) {
+    await window.show({ focus: due === 'focus' });
   }
 }
 
@@ -304,14 +304,15 @@ async function turn(ctx: ModuleContext, bar: Bar, state: Placing, hiding: Hider)
  * Places the dock as its settings say, one turn at a time, so a change of screen cannot place it
  * as it takes its place. It reads the settings at its first turn and at the first after `relook`
  * or `relayOut`. Answers what to call to place it again: `settle` where it is; `arrange`, and
- * `relook` once a setting that places it changed, to show it too and ask for its strip again; and
- * `moveTo` to move a floating dock, which is at `floatingAt()`.
+ * `relook` once a setting that places it changed, to show it too and ask for its strip again;
+ * `enter` to give it the keyboard as well; and `moveTo` to move a floating dock, which is at
+ * `floatingAt()`.
  */
 function placement(ctx: ModuleContext, bar: Bar) {
   const state: Placing = {
     look: undefined,
     stale: true,
-    showDue: false,
+    due: undefined,
     keepsStrips: false,
     at: undefined,
     canHide: false,
@@ -324,7 +325,11 @@ function placement(ctx: ModuleContext, bar: Bar) {
   );
   const settle = serially(() => turn(ctx, bar, state, hiding), failed('take its place'));
   const arrange = (): void => {
-    state.showDue = true;
+    state.due ??= 'show';
+    settle();
+  };
+  const enter = (): void => {
+    state.due = 'focus';
     settle();
   };
   const relayOut = (): void => {
@@ -340,7 +345,7 @@ function placement(ctx: ModuleContext, bar: Bar) {
     settle();
   };
   const floatingAt = () => (state.look?.position === 'floating' ? state.at : undefined);
-  return { settle, arrange, relook, relayOut, moveTo, floatingAt };
+  return { settle, arrange, enter, relook, relayOut, moveTo, floatingAt };
 }
 
 export default defineModule({
@@ -350,7 +355,7 @@ export default defineModule({
     const { module, settings, window, commands, strings } = ctx;
     const bar = await barOf(ctx);
     document.body.replaceChildren(bar.main);
-    const { settle, arrange, relook, relayOut, moveTo, floatingAt } = placement(ctx, bar);
+    const { settle, arrange, enter, relook, relayOut, moveTo, floatingAt } = placement(ctx, bar);
     bar.main.prepend(grip(strings, floatingAt, moveTo));
     // Listening before the dock first reads its settings, so it misses no change.
     const placing: readonly string[] = PLACING;
@@ -365,7 +370,8 @@ export default defineModule({
     onScaleChange(settle);
     onScreenChange(settle);
     await window.onMonitorsChange(settle);
-    // The way back after the user closes or minimises the dock, which has no taskbar button.
-    await commands.handle(`${module.id}.show`, arrange);
+    // The way back after the user closes or minimises the dock, which has no taskbar button, and
+    // the way to it by keyboard.
+    await commands.handle(`${module.id}.show`, enter);
   },
 });

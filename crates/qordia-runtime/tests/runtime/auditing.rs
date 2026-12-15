@@ -20,7 +20,7 @@ use url::Url;
 
 use crate::choosing::desk_with_modules;
 use crate::layouts::opened;
-use crate::loading::{VERSION, listing, unmanaged, write_module};
+use crate::loading::{NO_COPIES, VERSION, listing, unmanaged, write_module};
 use crate::modules::audit;
 use crate::support::{desk, fixture, fixture_with, no_fetch, now, sign_in_page, signed_in};
 
@@ -64,9 +64,11 @@ fn a_desk_is_named_in_the_records_once_its_manifest_loads() {
         audit: &audit,
     };
     let bad = fixture("bad/qordia.json");
-    now(load_manifest(&bad, oversight, &no_fetch())).unwrap_err();
+    now(load_manifest(&bad, oversight, &no_fetch(), NO_COPIES)).unwrap_err();
     let good = fixture("qordia.json");
-    let manifest = now(load_manifest(&good, oversight, &no_fetch())).unwrap();
+    let manifest = now(load_manifest(&good, oversight, &no_fetch(), NO_COPIES))
+        .unwrap()
+        .0;
     let made = [AuditType::ManifestRejected, AuditType::ManifestLoaded];
     assert_eq!(sink.types(), made);
     let [rejected, loaded] = &sink.records()[..] else {

@@ -16,6 +16,7 @@ mod error;
 pub mod fakes;
 mod jws;
 mod locks;
+mod offline;
 mod prefix;
 mod reader;
 mod settings;

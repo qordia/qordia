@@ -66,8 +66,12 @@ impl Runtime {
         self.for_user(modules.tray_commands().next().map(|c| c.item.id.as_str()));
     }
 
-    /// Runs the command `id` for the user, and tells them if it does not run.
+    /// Runs the command `id` for the user, and tells them if it does not run. Once they quit or sign out,
+    /// none does, and they are not told.
     fn for_user(&self, id: Option<&str>) {
+        if self.is_leaving() {
+            return;
+        }
         if self.user().is_err() {
             return self.show_screen(Slot::SignIn, Own::Raise);
         }
@@ -99,7 +103,7 @@ impl Runtime {
     /// Runs the command `id`: tells the page of its module that handles it. Nothing runs while
     /// nobody may use the desk.
     fn run_command(&self, id: &str) -> Result<(), RuntimeError> {
-        self.user()?;
+        self.viewer()?;
         let command = self.command(id)?;
         let Some(page) = self.handling().get(id).cloned() else {
             return Err(RuntimeError::NotHandled {

@@ -99,6 +99,7 @@ impl Limit {
             | Self::ProxyRequests
             | Self::SendRetries => 5,
             Self::NotificationButtons => 4,
+            Self::Retries => 3,
             _ => 0,
         }
     }

@@ -11,7 +11,7 @@ export interface Hider {
 /**
  * Hides the dock while `enabled` says it hides itself: once the pointer has been away from its
  * page for `HIDE_AFTER` and another window is active, as the taskbar does; it shows again when the
- * pointer comes back. Calls `changed` each time it turns.
+ * pointer or the keyboard comes back. Calls `changed` each time it turns.
  */
 export function hider(enabled: () => boolean, changed: () => void): Hider {
   let hidden = false;
@@ -42,6 +42,9 @@ export function hider(enabled: () => boolean, changed: () => void): Hider {
     later();
   });
   globalThis.addEventListener('blur', later);
+  globalThis.addEventListener('focus', () => {
+    turn(false);
+  });
   return {
     get hidden() {
       return hidden;

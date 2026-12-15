@@ -1,15 +1,13 @@
 // The audit files of one run of the runtime, in the audit folder every desk shares, checked by
 // `qordia audit verify` as IT would check them. Windows only for now. See docs/telemetry.md.
-import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { KEPT } from './launch.mjs';
+import { qordia } from './programs.mjs';
 
 /** The runtime's audit folder. */
 const AUDIT = join(KEPT, 'audit');
-/** `qordia audit verify`, as `pnpm --filter @qordia/cli build` makes it. */
-const CLI = 'packages/cli/dist/cli.js';
 /** When this test began, as audit files name the start of their run. Process ids are reused. */
 const SINCE = new Date().toISOString().replace(/[-:.]/g, '');
 
@@ -33,7 +31,7 @@ export function auditFiles(pid) {
  * @param {string[]} paths
  */
 export function verifyAudit(paths) {
-  execFileSync(process.execPath, [CLI, 'audit', 'verify', ...paths], { stdio: 'pipe' });
+  qordia('audit', 'verify', ...paths);
 }
 
 /**

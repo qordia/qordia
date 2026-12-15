@@ -20,6 +20,7 @@ mod lock;
 mod name;
 mod queue;
 mod redact;
+mod retries;
 
 #[cfg(any(test, feature = "fakes"))]
 pub mod fakes;
@@ -39,3 +40,4 @@ pub use lock::lock;
 pub use name::{is_given_name, is_lowercase_name};
 pub use queue::{BoundedQueue, Overflow};
 pub use redact::{Clean, REDACTED, names_secret, redact};
+pub use retries::Retries;

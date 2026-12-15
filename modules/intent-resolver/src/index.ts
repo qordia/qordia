@@ -38,9 +38,11 @@ function render(
 ): void {
   const heading = document.createElement('h1');
   heading.className = 'q-heading';
+  heading.id = 'q-resolver-heading';
   heading.textContent = strings.text('openWith');
   const from = document.createElement('p');
   from.className = 'q-muted';
+  from.id = 'q-resolver-from';
   from.textContent = strings.text('from', { app: request.requester.title });
   const items = request.choices.map((choice) => ({
     title: choice.app.title,
@@ -53,7 +55,13 @@ function render(
   actions.className = 'q-actions';
   actions.append(cancel);
   const list = pickList(items, strings.text('apps'), answer);
-  document.body.replaceChildren(heading, from, list, actions);
+  // A dialog, so that screen readers read the question before the first choice.
+  const dialog = document.createElement('div');
+  dialog.setAttribute('role', 'dialog');
+  dialog.setAttribute('aria-labelledby', heading.id);
+  dialog.setAttribute('aria-describedby', from.id);
+  dialog.append(heading, from, list, actions);
+  document.body.replaceChildren(dialog);
 }
 
 /** Puts `window` in the middle of the primary monitor, clear of the taskbar. */
@@ -61,9 +69,10 @@ async function centre(window: ThisWindow): Promise<void> {
   const [primary] = await window.monitors();
   if (primary !== undefined) {
     const { x, y, width, height } = primary.work;
+    // The outer size, as the user may have zoomed the page, which changes the inner one.
     const position = {
-      x: x + (width - globalThis.innerWidth) / 2,
-      y: y + (height - globalThis.innerHeight) / 2,
+      x: x + (width - globalThis.outerWidth) / 2,
+      y: y + (height - globalThis.outerHeight) / 2,
     };
     await window.setBounds({ position });
   }

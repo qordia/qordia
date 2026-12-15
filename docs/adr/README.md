@@ -22,3 +22,5 @@ to the crates, to which may depend on which, or to the engineering standards nee
 | [0014](0014-theming-and-customisation.md) | Themes, settings and the desk's look |
 | [0015](0015-isolation-data-protection-roles.md) | Isolation, data protection and roles |
 | [0016](0016-website.md) | The website, qordia.app |
+| [0017](0017-recovery-and-offline-start.md) | What happens when a page, the runtime or the desk's server fails |
+| [0018](0018-several-webviews-in-a-window.md) | Several webviews in one window |

@@ -2,18 +2,19 @@
 //! policy lets it come, checked, then laid over the desk's settings, keys and theme.
 
 use std::collections::BTreeSet;
+use std::path::Path;
 
 use qordia_audit::{Event, Failure};
-use qordia_core::Classify;
+use qordia_core::{Classify, Limit};
 use qordia_manifest::{Manifest, TeamDefaults, TeamFile, parse_team};
 use qordia_modules::Registry;
 use qordia_permissions::Principal;
-use qordia_policy::Policies;
 use qordia_strings::{Catalogs, Locale, Strings, StringsPackage};
 use qordia_theme::ThemeStack;
 use url::Url;
 
-use crate::load::{Fetch, LoadError, Oversight, read_checked};
+use crate::load::{Fetch, Fetched, LoadError, Oversight, Package, read_checked};
+use crate::pinned::{load_pinned, team_name};
 use crate::runtime::{RoleDefaults, with_tokens};
 use crate::strings::desk_strings;
 
@@ -29,16 +30,23 @@ pub struct Team {
 }
 
 /// The team's defaults the desk's `manifest` names, once policy lets them come from where they
-/// are, after any redirect, and they match the integrity that pins them, if any. The auditor
-/// records whether each file loaded, and from where.
-pub async fn load_team(manifest: &Manifest, fetch: &impl Fetch, oversight: Oversight<'_>) -> Team {
+/// are, after any redirect, and they match the integrity that pins them, if any. A copy of those is
+/// kept in `cache`, if the desk has one, and used while it matches. The auditor records whether each
+/// file loaded, and from where.
+pub async fn load_team(
+    manifest: &Manifest,
+    fetch: &impl Fetch,
+    oversight: Oversight<'_>,
+    cache: Option<&Path>,
+) -> Team {
     let mut loaded = Team::default();
     let Some(team) = manifest.team() else {
         return loaded;
     };
     let roles = team.roles.iter().map(|(role, file)| (Some(role), file));
     let loads = [(None, &team.file)].into_iter().chain(roles);
-    let loads = loads.map(async |(role, file)| (role, load_file(file, fetch, oversight).await));
+    let loads =
+        loads.map(async |(role, file)| (role, load_file(file, fetch, oversight, cache).await));
     for (role, defaults) in futures_util::future::join_all(loads).await {
         match (role, defaults) {
             (None, Ok(defaults)) => loaded.everyone = defaults,
@@ -54,8 +62,20 @@ async fn load_file(
     file: &TeamFile,
     fetch: &impl Fetch,
     oversight: Oversight<'_>,
+    cache: Option<&Path>,
 ) -> Result<TeamDefaults, String> {
-    match read_file(file, fetch, oversight.policies).await {
+    let policies = oversight.policies;
+    let loaded = if let Some(integrity) = &file.integrity {
+        let pinned = (&file.url, integrity, Package::Team);
+        let copy = cache.map(|cache| cache.join(team_name(integrity)));
+        let copy = (copy.as_deref(), Limit::ManifestBytes.max());
+        let check = |url: &Url| Ok(policies.check_team(url, true)?);
+        load_pinned(pinned, copy, fetch, || None, check).await
+    } else {
+        let check = |url: &Url| policies.check_team(url, false);
+        read_checked(&file.url, check, fetch).await
+    };
+    match loaded.and_then(|loaded| parsed(&file.url, loaded)) {
         Ok((defaults, url)) => {
             oversight.audit.record(&Event::TeamLoaded { url: &url });
             Ok(defaults)
@@ -73,25 +93,12 @@ async fn load_file(
     }
 }
 
-/// The defaults in `file`, and where they came from after any redirect.
-async fn read_file(
-    file: &TeamFile,
-    fetch: &impl Fetch,
-    policies: &Policies,
-) -> Result<(TeamDefaults, Url), LoadError> {
-    let pinned = file.integrity.is_some();
-    let check = |url: &Url| policies.check_team(url, pinned);
-    let loaded = read_checked(&file.url, check, fetch).await?;
-    let location = file.url.clone();
-    if file
-        .integrity
-        .as_ref()
-        .is_some_and(|i| !i.matches(&loaded.body))
-    {
-        return Err(LoadError::TeamTampered { location });
-    }
-    let defaults =
-        parse_team(&loaded.body).map_err(|source| LoadError::Team { location, source })?;
+/// The defaults in the file at `url`, which `loaded`, and where they came from after any redirect.
+fn parsed(url: &Url, loaded: Fetched) -> Result<(TeamDefaults, Url), LoadError> {
+    let defaults = parse_team(&loaded.body).map_err(|source| LoadError::Team {
+        location: url.clone(),
+        source,
+    })?;
     Ok((defaults, loaded.url))
 }
 

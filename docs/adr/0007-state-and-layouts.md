@@ -109,7 +109,8 @@ the M4 broker, so the desk needs `auth`, and the scopes must be among `auth.scop
 - A document deleted here before the mark of its first sync was written comes back once, such as after
   the answer to that sync got lost. Preventing it would take marks for what may have been sent, and a
   mistake there would delete documents.
-- An edit made just before the user signs out or quits may wait here until they sign in again.
+- An edit made just before the user signs out or quits has at most 3 seconds to sync
+  ([ADR 0017](0017-recovery-and-offline-start.md)). After that, it waits here until they sign in again.
 - The older of two edits made apart is gone. Version history is phase 2.
 - An older runtime cannot restore a workspace saved by a newer one, or save over it. In a conflict, the
   one with the later `schemaVersion` wins. It does replace the last session, or it would never have

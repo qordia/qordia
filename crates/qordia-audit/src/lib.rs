@@ -25,7 +25,7 @@ pub mod fakes;
 pub use attribute::Attribute;
 pub use auditor::{AuditSink, Auditor};
 pub use chain::{FIRST, Sealed};
-pub use crash::{Crashed, Minidump};
+pub use crash::{Crashed, Minidump, RuntimeFailure};
 pub use event::{Caller, Event, Failure, Place};
 pub use fleet::{Fleet, FleetError, Installation, is_installation};
 pub use metrics::{Heartbeat, Measure, Metric, ROUND, Rounds, Sample, Value};

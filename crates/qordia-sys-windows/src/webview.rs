@@ -17,14 +17,14 @@ use webview2_com::Microsoft::Web::WebView2::Win32::{
 };
 use webview2_com::{CoreWebView2EnvironmentOptions, CreateCoreWebView2EnvironmentCompletedHandler};
 use windows_core::{HRESULT, HSTRING, Interface, PCWSTR};
-use windows_sys::Win32::Foundation::{E_ABORT, E_POINTER};
+use windows_sys::Win32::Foundation::E_POINTER;
 use windows_sys::Win32::Globalization::{
     GetUserDefaultUILanguage, LCIDToLocaleName, LOCALE_ALLOW_NEUTRAL_NAMES,
 };
 use windows_sys::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
 use windows_sys::Win32::System::SystemServices::LOCALE_NAME_MAX_LENGTH;
 
-use crate::error::SysError;
+use crate::error::{SysError, failed};
 
 /// The arguments wry gives WebView2 when it makes the environment itself: no mini menu over
 /// selected text, and no SmartScreen.
@@ -161,23 +161,6 @@ pub fn hide_browser_controls(
             })
     };
     set.map_err(failed("ICoreWebView2Settings7::SetHiddenPdfToolbarItems"))
-}
-
-/// What to report when `call` fails.
-fn failed<E: Into<webview2_com::Error>>(call: &'static str) -> impl FnOnce(E) -> SysError {
-    move |error| SysError {
-        call,
-        code: code(&error.into()),
-    }
-}
-
-/// The `HRESULT` of `error`, or `E_ABORT` when the thread was told to quit before WebView2
-/// answered.
-fn code(error: &webview2_com::Error) -> u32 {
-    match error {
-        webview2_com::Error::WindowsError(error) => error.code().0.cast_unsigned(),
-        _ => E_ABORT.cast_unsigned(),
-    }
 }
 
 /// Makes this thread a single-threaded COM apartment, as WebView2 needs, unless it is one already;

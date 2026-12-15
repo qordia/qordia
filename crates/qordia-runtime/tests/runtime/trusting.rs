@@ -17,28 +17,28 @@ use qordia_windows::Protection;
 use serde_json::{Value, json};
 use url::Url;
 
-use crate::loading::{VERSION, machine_policy, overseen, unaudited};
+use crate::loading::{NO_COPIES, VERSION, machine_policy, overseen, unaudited};
 use crate::support::{fixture_path, now, sign_in_settings};
 
-const DESK: &str = "https://desks.example/trading/qordia.json";
+pub(crate) const DESK: &str = "https://desks.example/trading/qordia.json";
 
-const SIGNATURE: &str = "https://desks.example/trading/qordia.json.jws";
+pub(crate) const SIGNATURE: &str = "https://desks.example/trading/qordia.json.jws";
 
 /// Answers each URL it has an answer for, 404 for any other, and records every URL asked for.
 #[derive(Default)]
-struct Served {
+pub(crate) struct Served {
     answers: Vec<(Url, Result<Fetched, FetchError>)>,
     asked: Mutex<Vec<String>>,
 }
 
 impl Served {
     /// Serves `body` at `url`.
-    fn page(self, url: &str, body: &[u8]) -> Self {
+    pub(crate) fn page(self, url: &str, body: &[u8]) -> Self {
         self.redirect(url, url, body)
     }
 
     /// Serves `body` at `url` as if from `to`, where it redirects.
-    fn redirect(self, url: &str, to: &str, body: &[u8]) -> Self {
+    pub(crate) fn redirect(self, url: &str, to: &str, body: &[u8]) -> Self {
         let to = Url::parse(to).unwrap();
         self.answer(
             url,
@@ -49,7 +49,7 @@ impl Served {
         )
     }
 
-    fn answer(mut self, url: &str, answer: Result<Fetched, FetchError>) -> Self {
+    pub(crate) fn answer(mut self, url: &str, answer: Result<Fetched, FetchError>) -> Self {
         self.answers.push((Url::parse(url).unwrap(), answer));
         self
     }
@@ -73,7 +73,7 @@ impl Fetch for Served {
     }
 }
 
-fn link(url: &str) -> ManifestSource {
+pub(crate) fn link(url: &str) -> ManifestSource {
     let url = Url::parse(url).unwrap();
     ManifestSource::Url {
         url,
@@ -82,10 +82,13 @@ fn link(url: &str) -> ManifestSource {
 }
 
 fn open(source: &ManifestSource, policies: &Policies, served: &Served) -> Result<Manifest, String> {
-    now(load_manifest(source, overseen(policies), served)).map_err(|error| error.to_string())
+    let loaded = now(load_manifest(source, overseen(policies), served, NO_COPIES));
+    loaded
+        .map(|(desk, _)| desk)
+        .map_err(|error| error.to_string())
 }
 
-fn desk_bytes() -> Vec<u8> {
+pub(crate) fn desk_bytes() -> Vec<u8> {
     std::fs::read(fixture_path("qordia.json")).unwrap()
 }
 

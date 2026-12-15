@@ -87,7 +87,8 @@ pub enum Limit {
     /// Most messages from one app instance that wait behind its broadcast while the desk's
     /// interceptors look at it.
     MessagesBehindBroadcast,
-    /// Most workspaces being saved at once, and most that wait to be published.
+    /// Most workspaces being saved at once, most that wait to be published, and most pages that wait
+    /// for the user to be signed out.
     PendingSaves,
     /// Most scopes one app, or the desk, lists.
     Scopes,
@@ -243,11 +244,13 @@ pub enum Limit {
     /// Longest name a desk gives a role or a session, in bytes: short enough for a role's place in
     /// a state service to be no longer than a user's.
     GivenNameLength,
+    /// Most tries in ten minutes to start again what failed, such as a page.
+    Retries,
 }
 
 impl Limit {
     /// Every limit, so tests can hit each one.
-    pub const ALL: [Self; 108] = [
+    pub const ALL: [Self; 109] = [
         Self::ContextPayloadBytes,
         Self::ListenersPerChannel,
         Self::WindowsPerApp,
@@ -356,6 +359,7 @@ impl Limit {
         Self::StringBytes,
         Self::StringNameLength,
         Self::GivenNameLength,
+        Self::Retries,
     ];
 
     /// The largest allowed value.

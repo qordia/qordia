@@ -290,6 +290,11 @@ and `qordia.desk.locale`, with their values), the title of their group, `qordia.
 | `copyStays` | What you copied in {desk} cannot be pasted here. (what is pasted where a [copy may not go](data-protection.md#what-leaves-a-window)) |
 | `didNotRun` | It did not run: {error} (a command of the tray) |
 | `diagnosticsAt` | Diagnostics are in {file}. They name you and this computer, and hold no token, context or document. |
+| `stopped`, `stoppedWhy`, `loadAgain` | {app} stopped working, It failed several times, so the desk no longer loads it by itself., Load it again (the page in place of [an app that failed](resilience.md)) |
+| `moduleStopped` | It failed several times. It comes back when you start the desk again. (a system notification titled `stopped`) |
+| `hung`, `hungWhy`, `reload`, `wait` | {app} is not responding, You can wait for it, or load it again and lose what you have not saved in it., Load again, Wait (the question about an app that hangs) |
+| `offline`, `offlineWhy` | The desk opened without its server, The server does not answer, so the desk is as it was when it last did. (a system notification) |
+| `restarted`, `restartedWhy` | The desk started again, It had stopped working. Your windows are as the desk last saved them. (a system notification) |
 | `signIn`, `cancel` | Sign in, Cancel (the sign-in page) |
 | `continueInBrowser`, `signedIn` | Continue in your browser., You are signed in to the desk. |
 | `whySignedOut`, `whyLocked`, `whyExpired` | Sign in to open your apps., The desk is locked, as nobody has used it for a while., Your session has ended. |
@@ -510,8 +515,13 @@ Each service follows the same protocol ([the state service](state-service.md)), 
 one cannot be reached, the others go on. Give each service scopes of its own, whose tokens have an
 audience of its own: where two services take the same token, whoever runs one can use it at the other.
 
-With `local.mode` `memory`, a desk loses what it has not sent to the state service when it quits:
-the changes to its windows since the last autosave, edits made while the service could not be
+Before the desk quits or signs the user out, it hides its windows and syncs once more, for at most
+3 seconds, so the user's next computer has what they did last. When they log off from Windows, which
+gives programs 5 seconds to end, it syncs for at most 2. Edits that have not synced by then wait on the
+computer.
+
+With `local.mode` `memory`, a desk loses what the state service does not have when it quits: how its
+windows were, unless the user saved them as a workspace, edits made while the service could not be
 reached, and sensitive state and users' values of `machine` settings, which never leave the
 computer. Without `remote`, it loses everything. What apps store in their pages, such as cookies and
 local storage, stays off the disk too, and an app forgets it when its last window closes, its sign-in

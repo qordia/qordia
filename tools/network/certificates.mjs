@@ -8,7 +8,7 @@ import { X509Certificate, randomBytes } from 'node:crypto';
 import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { powershell } from '../runtime/launch.mjs';
+import { powershell } from '../runtime/programs.mjs';
 
 /**
  * The certificates, with the server's key in a PKCS#12 file for Node, and what removes them.

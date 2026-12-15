@@ -47,6 +47,8 @@ pub(crate) struct Desk {
     pub(crate) secrets: Arc<OsKeyring>,
     /// Started by a developer, with dev tools.
     pub(crate) dev: bool,
+    /// Opened from the copy kept of its manifest, as its server does not answer.
+    pub(crate) offline: bool,
     pub(crate) policies: Policies,
     /// Records what IT may have to account for.
     pub(crate) audit: Arc<Auditor>,
@@ -71,8 +73,17 @@ pub(crate) fn setup(app: &mut App, desk: Desk) -> Result<(), Box<dyn Error>> {
     app.manage(Arc::clone(&runtime));
     let (keyring, random) = (&desk.secrets, OsRandom::default());
     let telemetry = desk.policies.telemetry();
-    let metrics = telemetry
-        .and_then(|it| audit::metrics(&runtime, &it, &desk.kept, &random, &desk.network, keyring));
+    let metrics = telemetry.and_then(|it| {
+        audit::metrics(
+            app.handle(),
+            &runtime,
+            &it,
+            &desk.kept,
+            &random,
+            &desk.network,
+            keyring,
+        )
+    });
     app.manage(metrics);
     let reports = webview_crash_reports(app.handle());
     if let Some(crashes) = desk.kept.crashes() {
@@ -92,9 +103,21 @@ pub(crate) fn setup(app: &mut App, desk: Desk) -> Result<(), Box<dyn Error>> {
     tray(app, desk.icon, diagnose)?;
     #[cfg(any(windows, target_os = "linux"))]
     register_link_scheme(app);
+    if desk.offline {
+        runtime.opened_offline();
+    }
     runtime.left_out(&desk.left_out);
+    #[cfg(windows)]
+    if let Some(after) = qordia_adapter_audit::restarted() {
+        runtime.restarted(after);
+    }
     runtime.start();
     keep_up(runtime, dues, reported)?;
+    // A developer starts the desk again themselves.
+    #[cfg(windows)]
+    if !desk.dev {
+        crate::watchdog::start(app.handle());
+    }
     Ok(())
 }
 

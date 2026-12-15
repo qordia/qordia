@@ -1,0 +1,96 @@
+//! Making the windows of apps and modules.
+
+use qordia_windows::{HostError, Kind, Position, Size, Spot, WindowSpec};
+use tauri::{AppHandle, Runtime, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use url::Url;
+
+use crate::environment::{Profile, build_window};
+#[cfg(windows)]
+use crate::frame;
+use crate::host::{opened, put};
+use crate::protect;
+use crate::webview::{address, may_visit, origin, preload};
+use crate::window_label;
+
+/// The window of `spec`, which opens on `start` and may go to `page`.
+fn describe<'a, R: Runtime>(
+    app: &'a AppHandle<R>,
+    spec: &WindowSpec,
+    start: Url,
+    page: Url,
+) -> WebviewWindowBuilder<'a, R, AppHandle<R>> {
+    let label = window_label(spec.kind, &spec.key, &spec.instance);
+    let (kind, home, first) = (spec.kind, origin(spec), [start.clone(), page]);
+    let axes = |size: Size| (f64::from(size.width()), f64::from(size.height()));
+    let ((width, height), (min_width, min_height)) = (axes(spec.size), axes(Size::min(spec.kind)));
+    let mut builder = WebviewWindowBuilder::new(app, label, WebviewUrl::External(start))
+        .initialization_script(preload(spec))
+        .title(&spec.title)
+        .inner_size(width, height)
+        .min_inner_size(min_width, min_height)
+        .resizable(spec.resizable)
+        .decorations(spec.style.frame)
+        .transparent(spec.translucent && crate::appearance::draws_backdrops())
+        .always_on_top(spec.style.always_on_top)
+        .skip_taskbar(!spec.style.taskbar)
+        .focusable(spec.focusable)
+        // Elsewhere Tauri zooms with a script, which a desk's pages may not run.
+        .zoom_hotkeys_enabled(cfg!(windows) && spec.style.frame)
+        .on_navigation(move |url| first.contains(url) || may_visit(kind, &home, url));
+    builder = protect::protected(builder, spec);
+    if kind == Kind::Module {
+        // With a shadow, Windows puts an invisible frame around a frameless window, and its
+        // content would not be where its module puts it.
+        builder = builder.visible(false).shadow(false);
+    }
+    match spec.spot {
+        Some(Spot::Position(Position { x, y })) => builder = builder.position(x.into(), y.into()),
+        // The builder takes no physical pixels, so it moves there before anyone sees it.
+        Some(Spot::Corner(_)) => builder = builder.visible(false),
+        None => {}
+    }
+    builder
+}
+
+/// Builds the window of `spec`, and opens `page` in it: with the keyboard if `keyboard` says so,
+/// unless it is a module's. One that fails may leave the window there.
+pub(crate) fn build<R: Runtime>(
+    app: &AppHandle<R>,
+    spec: &WindowSpec,
+    page: Url,
+    keyboard: bool,
+) -> Result<WebviewWindow<R>, HostError> {
+    // WebView2 takes away its own controls only from a window's next page on, and a page that starts
+    // at once may draw in the desk's scheme before it gets the system's.
+    let blank_first =
+        cfg!(windows) && (protect::limits_browser(spec.protection) || spec.theme.is_none());
+    let start = if blank_first {
+        address("about:blank")?
+    } else {
+        page.clone()
+    };
+    let builder = describe(app, spec, start, page.clone());
+    // The webview of a module would take the keyboard as it is made, though hidden: the window gets
+    // it when its module asks.
+    let builder = builder.focused(keyboard && spec.kind == Kind::App);
+    let window = build_window(builder, &Profile::of(spec), app).map_err(HostError::Failed)?;
+    let failed = |error: tauri::Error| HostError::Failed(error.to_string());
+    #[cfg(windows)]
+    {
+        protect::finish(&window, spec.protection).map_err(HostError::Failed)?;
+        if spec.theme.is_none() {
+            frame::follow_system(&window);
+        }
+    }
+    if blank_first {
+        window.navigate(page).map_err(failed)?;
+    }
+    if let Some(spot @ Spot::Corner(_)) = spec.spot {
+        put(&window, spot).map_err(failed)?;
+    }
+    match spec.kind {
+        Kind::App => opened(&window).map_err(failed)?,
+        Kind::Module => crate::frame::module_ready(&window),
+    }
+    Ok(window)
+}

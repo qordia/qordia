@@ -1,26 +1,20 @@
 // Builds the runtime as CI does, and runs it for a test with its DevTools open. Windows only: the
 // tests drive the webviews over WebView2's DevTools protocol.
-import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import {
-  existsSync,
-  mkdirSync,
-  openSync,
-  readFileSync,
-  readdirSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
-import { createServer } from 'node:net';
+import { mkdirSync, openSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { join, resolve } from 'node:path';
 
 import { poll } from './devtools.mjs';
+import { freePort, powershell, run } from './programs.mjs';
 
 /** The Tauri identifier of the runtime, which each desk's own one starts with. */
 export const IDENTIFIER = 'app.qordia.desktop';
 /** Where the runtime keeps its logs, audit files and crash dumps, beside the desks' own folders. */
 export const KEPT = join(process.env['LOCALAPPDATA'] ?? '', IDENTIFIER);
+/** How long a desk with `autosaveSeconds` 5 takes to save itself, in ms: five seconds, and one for its pages. */
+export const AUTOSAVE = 7_000;
 /** The runtime that `build` makes. */
 export const RUNTIME = `${process.env['CARGO_TARGET_DIR'] ?? 'target'}/debug/qordia-shell.exe`;
 const WEBVIEW2_POLICY =
@@ -103,12 +97,17 @@ export function notRun(checks, why) {
 }
 
 /**
+ * A desk: the file of its manifest, or a URL and the file that is served there.
+ * @typedef {string | { url: string, file: string }} Desk
+ */
+
+/**
  * Starts the runtime on `desk`, with its log in the file `log`. Returns the port of its DevTools.
- * @param {string} desk
+ * @param {Desk} desk
  * @param {string} log
  * @param {Record<string, string>} [env]
  */
-async function launch(desk, log, env) {
+export async function launch(desk, log, env) {
   const port = await freePort();
   const args = `--remote-debugging-port=${String(port)}`;
   if (process.env['GITHUB_ACTIONS']) {
@@ -116,7 +115,7 @@ async function launch(desk, log, env) {
     run('reg', ['add', WEBVIEW2_POLICY, '/v', 'qordia-shell.exe', '/d', args, '/f'], '.');
   }
   const out = openSync(log, 'w');
-  const child = spawn(RUNTIME, ['--manifest', desk], {
+  const child = spawn(RUNTIME, ['--manifest', typeof desk === 'string' ? desk : desk.url], {
     env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: args, ...env },
     stdio: ['ignore', out, out],
   });
@@ -149,17 +148,63 @@ async function launch(desk, log, env) {
 }
 
 /**
+ * Ends the process that watches the runtime `pid`, which it starts as the desk opens, so that the
+ * runtime does not start again after it crashes. Returns how many it ended.
+ * @param {number} pid
+ */
+export function unwatch(pid) {
+  // The one that writes the crash dump is started with no argument.
+  return stopRuntimes(` AND ParentProcessId=${String(pid)}`, '*--manifest*').length;
+}
+
+/**
+ * Ends every process of the runtime on `desk`, such as one that was started again, and returns their
+ * ids.
+ * @param {string} desk
+ */
+export function stopDesk(desk) {
+  return stopRuntimes('', `*--manifest*${desk}*`);
+}
+
+/**
+ * Ends the runtime's processes that `filter`, more of a WMI filter, and `like`, a pattern of their
+ * command line, find, and returns their ids.
+ * @param {string} filter
+ * @param {string} like
+ */
+function stopRuntimes(filter, like) {
+  const found = `Get-CimInstance Win32_Process -Filter "Name='qordia-shell.exe'${filter}" | Where-Object { $_.CommandLine -like '${like}' }`;
+  const ids = powershell(
+    `${found} | ForEach-Object { Stop-Process -Force $_.ProcessId; $_.ProcessId }`,
+  );
+  return ids.split(/\s+/).filter((id) => id !== '');
+}
+
+/** What tells WebView2's browser process among those that `webViewProcesses` lists. */
+export const BROWSER = "$_.CommandLine -notlike '*--type=*'";
+
+/**
+ * The PowerShell that lists WebView2's processes of the desk `id`. Each has the folder of the desk's
+ * profile in its command line.
+ * @param {string} id
+ */
+export function webViewProcesses(id) {
+  const profile = `\\${IDENTIFIER}.${id}\\EBWebView`;
+  return `Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Where-Object { $_.CommandLine -like '*${profile}*' }`;
+}
+
+/**
  * Waits until WebView2 has quit after the runtime on `desk`: until then, it has the desk's files
  * open, and changes some of them. It quits a while after its DevTools do.
- * @param {string} desk
+ * @param {Desk} desk
  */
 async function webViewQuit(desk) {
   /** @type {unknown} */
-  const manifest = JSON.parse(readFileSync(desk, 'utf8'));
+  const manifest = JSON.parse(readFileSync(typeof desk === 'string' ? desk : desk.file, 'utf8'));
   const { id } = /** @type {{ platform: { id: string } }} */ (manifest).platform;
-  // Each of its processes has the folder of the desk's profile in its command line.
-  const profile = `\\${IDENTIFIER}.${id}\\EBWebView`;
-  const running = `@(Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Where-Object { $_.CommandLine -like '*${profile}*' }).Count`;
+  // A desk from a URL is named after its origin too.
+  const named = typeof desk === 'string' ? id : `${id}.*`;
+  const running = `@(${webViewProcesses(named)}).Count`;
   const quit = () => Promise.resolve(powershell(running).trim() === '0' || undefined);
   await poll(quit, 20_000, 'WebView2 did not quit');
 }
@@ -168,7 +213,7 @@ async function webViewQuit(desk) {
  * Runs `test` against the runtime on `desk`, with the port of its DevTools and its process id. Then
  * ends the runtime, as a power cut would.
  * @template T
- * @param {string} desk
+ * @param {Desk} desk
  * @param {string} log
  * @param {(port: number, pid: number) => Promise<T>} test
  * @param {Record<string, string>} [env]
@@ -194,24 +239,27 @@ export async function drive(desk, log, test, env) {
 
 /**
  * Runs `before` against the runtime on `desk`, as `drive` does, then waits up to a minute for the
- * runtime to end by itself, as a crash ends it. Returns its exit code.
+ * runtime to end by itself, as after a crash or when the user logs off. Returns its exit code, and
+ * how many ms it took after `before`.
  * @param {string} desk
  * @param {string} log
- * @param {(port: number) => Promise<unknown>} before
+ * @param {(port: number, pid: number) => Promise<unknown>} before
  * @param {Record<string, string>} [env]
- * @returns {Promise<number | null>}
+ * @returns {Promise<{ code: number | null, took: number }>}
  */
-export async function crashed(desk, log, before, env) {
+export async function ended(desk, log, before, env) {
   const runtime = await launch(desk, log, env);
   try {
-    await Promise.race([before(runtime.port), runtime.exited]);
+    await Promise.race([before(runtime.port, runtime.pid), runtime.exited]);
+    const since = Date.now();
     // Not a reason to wait, once the runtime has ended.
     const late = sleep(60_000, undefined, { ref: false }).then(() => {
       throw new Error('the runtime did not end');
     });
     const code = await Promise.race([runtime.ended, late]);
+    const took = Date.now() - since;
     await webViewQuit(desk);
-    return code;
+    return { code, took };
   } catch (error) {
     printEnd(log);
     await runtime.stop();
@@ -233,36 +281,44 @@ export function testPolicy(dir, name, policy) {
 }
 
 /**
- * Waits for `ready` while `child`, named `name`, runs: if it exits first, fails at once, saying
- * `why`, rather than when `ready` gives up. Stops it when it fails.
- * @param {import('node:child_process').ChildProcess} child
- * @param {string} name
- * @param {() => Promise<unknown>} ready
- * @param {() => string} why
- */
-export async function started(child, name, ready, why) {
-  /** @type {Promise<never>} */
-  const exited = new Promise((_, fail) => {
-    child.once('error', fail);
-    child.once('exit', (code) => {
-      fail(new Error(`${name} quit (${String(code)}):\n${why()}`));
-    });
-  });
-  exited.catch(() => undefined);
-  try {
-    await Promise.race([ready(), exited]);
-  } catch (error) {
-    child.kill();
-    throw error;
-  }
-}
-
-/**
  * The manifest entry of an app whose page `writeDesk` writes.
  * @param {string} appId
  */
 export function testApp(appId) {
   return { appId, title: appId, type: 'web', details: { url: `${appId}/index.html` } };
+}
+
+/**
+ * The manifest of the desk `id`, named `name`, that opens the apps `appIds` as it starts, each with
+ * the page `writeDesk` writes.
+ * @param {string} id
+ * @param {string} name
+ * @param {string[]} appIds
+ */
+export function startingDesk(id, name, appIds) {
+  return {
+    platform: { id, name, startWorkspace: 'one' },
+    apps: appIds.map(testApp),
+    workspaces: [{ id: 'one', title: 'One', apps: appIds.map((appId) => ({ appId })) }],
+  };
+}
+
+/**
+ * The manifest of the desk `id`, named `name`, of one app, which may sign its user out, whose user
+ * signs in at `issuer`, and whose state service is at `url`.
+ * @param {string} id
+ * @param {string} name
+ * @param {string} issuer
+ * @param {string} url
+ */
+export function signedInDesk(id, name, issuer, url) {
+  return {
+    platform: { id, name, startWorkspace: 'all' },
+    auth: { issuer, clientId: 'desk', scopes: ['profile', 'state'] },
+    apps: [{ ...testApp('chart'), permissions: ['auth.signOut'] }],
+    workspaces: [{ id: 'all', title: 'All', apps: [{ appId: 'chart' }] }],
+    state: { remote: { url, scopes: ['state'] } },
+  };
 }
 
 /**
@@ -287,100 +343,4 @@ export function writeDesk(dir, manifest, page = '<!doctype html><title>Test</tit
 function printEnd(log) {
   const lines = readFileSync(log, 'utf8').trimEnd().split('\n').slice(-40);
   console.error(`The end of the runtime's log, ${log}:\n${lines.join('\n')}`);
-}
-
-/**
- * The environment of Windows PowerShell, without `PSModulePath`: under PowerShell 7, as in CI, that
- * names 7's modules, which Windows PowerShell would load in place of its own, and then it has no
- * `Cert:` drive.
- */
-export function powershellEnv() {
-  return Object.fromEntries(
-    Object.entries(process.env).filter(([name]) => name.toLowerCase() !== 'psmodulepath'),
-  );
-}
-
-/**
- * Runs the PowerShell `script` in Windows PowerShell, and returns what it prints.
- * @param {string} script
- */
-export function powershell(script) {
-  const args = ['-NoProfile', '-NonInteractive', '-Command', script];
-  return execFileSync('powershell', args, { encoding: 'utf8', env: powershellEnv() });
-}
-
-/**
- * Runs each of `stops` in turn as a test ends, even after one fails, and logs those that fail.
- * @param {(() => unknown)[]} stops
- */
-export async function stopAll(stops) {
-  for (const stop of stops) {
-    try {
-      await stop();
-    } catch (error) {
-      console.error('cannot stop what the test started:', error);
-    }
-  }
-}
-
-/**
- * @param {string} command
- * @param {string[]} args
- * @param {string} cwd
- */
-export function run(command, args, cwd) {
-  // npm and pnpm are batch files on Windows, which only a shell runs. The arguments are fixed.
-  const shell = command !== 'git' && process.platform === 'win32';
-  execFileSync(command, args, { cwd, stdio: 'inherit', shell });
-}
-
-/**
- * Starts `server` on a free port of 127.0.0.1, and returns the port.
- * @param {import('node:net').Server} server
- * @returns {Promise<number>}
- */
-export function listen(server) {
-  return new Promise((ready, fail) => {
-    server.once('error', fail);
-    server.listen(0, '127.0.0.1', () => {
-      const address = server.address();
-      if (typeof address === 'object' && address) {
-        ready(address.port);
-      } else {
-        fail(new Error('the server has no port'));
-      }
-    });
-  });
-}
-
-/**
- * The Python of the virtual environment in `dir`, which it makes if need be, with the packages
- * that the file `requirements` names, installed again when that file changes.
- * @param {string} dir
- * @param {string} requirements
- */
-export function venv(dir, requirements) {
-  const windows = process.platform === 'win32';
-  const python = resolve(dir, windows ? 'Scripts/python.exe' : 'bin/python');
-  const wanted = readFileSync(requirements, 'utf8');
-  const installed = join(dir, 'requirements.txt');
-  if (!existsSync(python)) {
-    // Clears what CI's cache keeps of `target`, which is part of an environment without its Python.
-    const create = ['-m', 'venv', '--clear', dir];
-    execFileSync(windows ? 'python' : 'python3', create, { stdio: 'inherit' });
-  } else if (existsSync(installed) && readFileSync(installed, 'utf8') === wanted) {
-    return python;
-  }
-  const pip = ['-m', 'pip', 'install', '--quiet', '--disable-pip-version-check'];
-  execFileSync(python, [...pip, '-r', requirements], { stdio: 'inherit' });
-  writeFileSync(installed, wanted);
-  return python;
-}
-
-/** A port that was free a moment ago. */
-export async function freePort() {
-  const server = createServer();
-  const port = await listen(server);
-  server.close();
-  return port;
 }

@@ -27,6 +27,8 @@ pub(crate) struct Inner {
     down: AtomicBool,
     /// Whether it goes down at the next write.
     failing: AtomicBool,
+    /// Whether another computer changes a document just before the next write of it.
+    raced: AtomicBool,
     /// How many writes it was asked for.
     writes: AtomicUsize,
     /// Whether it knows nobody's roles.
@@ -107,6 +109,9 @@ impl StateStore for Store {
             self.0.down.store(true, Ordering::SeqCst);
             return Err(StoreError::Unavailable("down".to_owned()));
         }
+        if self.0.raced.swap(false, Ordering::SeqCst) {
+            return Err(StoreError::Stale);
+        }
         if let Some(changed) = &*lock(&self.0.watching) {
             let _waits_already = changed.try_send(());
         }
@@ -147,6 +152,11 @@ impl Service {
     /// Has it go down at the next write.
     pub(crate) fn fail_at_write(&self) {
         self.0.failing.store(true, Ordering::SeqCst);
+    }
+
+    /// Has another computer change a document just before the next write of it.
+    pub(crate) fn race(&self) {
+        self.0.raced.store(true, Ordering::SeqCst);
     }
 
     /// How many writes it was asked for.

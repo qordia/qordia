@@ -22,7 +22,7 @@ The manual tests are those a person must answer:
   as a user might.
 - `ChannelChangedEvent` listens for eight seconds while the user changes the app's user
   channel. The harness changes it a few times a second in the window of the desk's dock module, by
-  pressing the swatches of the app's window, as a user would.
+  pressing the channels of the app's window, as a user would.
 
 The conformance app runs one pack per load, so the harness reloads it before each manual test and
 waits until it has joined the desktop agent. Each manual test adds its test only once

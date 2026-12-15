@@ -124,7 +124,7 @@ impl Resolved {
             _ => None,
         };
         let surface = color("color.surface").map_or([1.0; 3], color::Color::srgb);
-        color(path).map(|top| color::to_8bit(color::over(top, surface)))
+        color(path).map(|top| Srgb8::from_unit(color::over(top, surface)))
     }
 }
 
@@ -133,7 +133,7 @@ impl Resolved {
 /// merged tree. When the top theme follows the system's accent colour, the accent is a layer just
 /// above that theme, so every alias of it follows, unless the manifest's overrides or the team's
 /// tokens give `color.accent` themselves. Then, as `look` asks: every time 0 (less motion) and,
-/// in high contrast, every contract colour its system colour.
+/// where the system forces its colours, every contract colour its system colour.
 ///
 /// # Errors
 ///
@@ -147,7 +147,7 @@ pub fn resolve(layers: &Layers<'_>, mode: Mode, look: &SystemLook) -> Result<Res
         return issues.finish(None).map_err(ThemeError::from);
     }
     let mut tokens = values(tree, "theme", &mut issues);
-    let accent = follows(layers, mode).then(|| system_accent(&tokens, &look.accent));
+    let accent = follows(layers, mode, look).then(|| system_accent(&tokens, &look.accent));
     if let Some(accent) = accent.flatten() {
         issues = Issues::default();
         let tree = merged(layers, mode, look.dark, Some(&accent));
@@ -155,7 +155,7 @@ pub fn resolve(layers: &Layers<'_>, mode: Mode, look: &SystemLook) -> Result<Res
     }
     contract(&tokens, "theme", &mut issues);
     clashes(&tokens, "theme", &mut issues);
-    if mode == Mode::HighContrast {
+    if forced(mode, look) {
         force_colors(&mut tokens);
     }
     let resolved = Resolved { mode, tokens };
@@ -178,20 +178,26 @@ fn merged(layers: &Layers<'_>, mode: Mode, dark: bool, accent: Option<&TokenTree
     tree
 }
 
-/// Whether the accent follows the system's: the top theme asks it to, the mode is not high
-/// contrast, and no override gives `color.accent`.
-fn follows(layers: &Layers<'_>, mode: Mode) -> bool {
+/// Whether the system's colours replace the theme's: in high contrast, unless the system asks only
+/// for more contrast.
+fn forced(mode: Mode, look: &SystemLook) -> bool {
+    mode == Mode::HighContrast && !look.more_contrast
+}
+
+/// Whether the accent follows the system's: the top theme asks it to, the system does not force
+/// its colours, and no override gives `color.accent`.
+fn follows(layers: &Layers<'_>, mode: Mode, look: &SystemLook) -> bool {
     let overrides = [layers.desk, layers.team].into_iter().flatten();
     let overridden = overrides
         .into_iter()
         .any(|tree| tree.tokens.contains_key(ACCENT));
     let theme = layers.package.unwrap_or(layers.default);
-    theme.system_accent() && mode != Mode::HighContrast && !overridden
+    theme.system_accent() && !forced(mode, look) && !overridden
 }
 
 impl Modes {
     /// The tokens for `mode`: a theme without a high-contrast context gives its light or dark
-    /// tokens, as the system is, since the system colours replace its colours anyway.
+    /// tokens, as the system is.
     pub(crate) fn tree(&self, mode: Mode, dark: bool) -> &TokenTree {
         let shown = if dark { &self.dark } else { &self.light };
         match mode {
@@ -281,15 +287,15 @@ fn system_accent(tokens: &Tokens, shades: &[Srgb8]) -> Option<TokenTree> {
     let surface = surface.srgb();
     let accent = *shades
         .iter()
-        .find(|shade| color::contrast(color::unit(**shade), surface) >= AA_TEXT)?;
-    let on = |text: Srgb8| color::contrast(color::unit(accent), color::unit(text));
+        .find(|shade| color::contrast(shade.unit(), surface) >= AA_TEXT)?;
+    let on = |text: Srgb8| color::contrast(accent.unit(), text.unit());
     let text = if on(Srgb8::WHITE) >= on(Srgb8::BLACK) {
         Srgb8::WHITE
     } else {
         Srgb8::BLACK
     };
     let token = |rgb: Srgb8| {
-        let value = json!({ "colorSpace": "srgb", "components": color::unit(rgb) });
+        let value = json!({ "colorSpace": "srgb", "components": rgb.unit() });
         json!({ "$type": "color", "$value": value })
     };
     let layer = json!({ "color": { "accent": token(accent), "textOnAccent": token(text) } });

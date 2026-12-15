@@ -90,8 +90,8 @@ real computer yet.
 
 Block `print` together with `download`, as a printer can make a file too, such as a PDF.
 
-With `print` or `download` blocked, Windows takes away all the browser's own keys, so Ctrl+F and F5 go
-too. A page's own menus and keys still work.
+With `print` or `download` blocked, Windows takes away all the browser's own keys, so Ctrl+F, F5 and the
+keys that zoom go too. Ctrl with the mouse wheel still zooms, and a page's own menus and keys still work.
 
 This stops a user, not a camera pointed at the screen, nor an app that means harm: it can send what it
 shows to its own server. Apps that share a `session` can read what each other's pages store, so they

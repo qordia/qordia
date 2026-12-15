@@ -6,6 +6,7 @@ use qordia_permissions::{Command, Denied, Principal, listed_permission};
 
 use super::Runtime;
 use super::calls::Caller;
+use super::protecting::audited_as;
 use crate::error::RuntimeError;
 
 impl Runtime {
@@ -50,19 +51,14 @@ impl Runtime {
             | RuntimeError::Auth(AuthError::Undeclared { .. }) => None,
             _ => return,
         };
-        let who = match caller {
-            Caller::App(instance) => match self.app_of(instance) {
-                Ok(app) => qordia_audit::Caller::App(&app.id, instance),
-                Err(_) => return,
-            },
-            Caller::Module(instance) => match self.module_of(instance) {
-                Some(loaded) => qordia_audit::Caller::Module(loaded.module.id.as_str()),
-                None => return,
-            },
-            Caller::SignIn => return,
+        let (Caller::App(instance) | Caller::Module(instance)) = caller else {
+            return;
+        };
+        let Ok(who) = self.owner_of(instance) else {
+            return;
         };
         self.ports.audit.record(&Event::PermissionDenied {
-            caller: who,
+            caller: audited_as(who, instance),
             command: command.name(),
             needs: needs.as_deref(),
             reason: &error.to_string(),

@@ -16,18 +16,23 @@ mod capability;
 mod desk;
 mod edges;
 mod environment;
+mod failures;
 mod frame;
 mod host;
 mod hotkeys;
 mod locale;
+mod making;
 mod notifier;
+mod own_pages;
 mod pages;
 mod plugin;
 mod protect;
+mod remaking;
 mod reports;
 mod sign_in;
 mod system;
 mod theme;
+mod usage;
 mod webview;
 
 use std::path::PathBuf;
@@ -40,8 +45,13 @@ use tauri::{AppHandle, Manager, Runtime, WebviewWindow};
 pub use appearance::SystemLookReader;
 pub use bundle::{serve_bundles, serve_modules};
 pub use capability::grant;
-pub use desk::{confirm_link, icon, keep_running_in_tray, report_failure, tell, tray, with_desk};
+#[cfg(windows)]
+pub use desk::while_responsive;
+pub use desk::{
+    confirm_link, desk_ends, icon, keep_running_in_tray, report_failure, tell, tray, with_desk,
+};
 pub use environment::webview_crash_reports;
+pub use failures::watch_pages;
 pub use host::TauriWindowHost;
 pub use hotkeys::hotkeys;
 pub use locale::system_locale;
@@ -51,6 +61,7 @@ pub use plugin::plugin;
 pub use sign_in::SIGN_IN;
 pub use system::{OsPresence, OsRandom};
 pub use theme::serve_theme;
+pub use usage::app_processes;
 
 /// What the labels, schemes and capabilities of windows of `kind` start with. An app and a module
 /// with the same key never share one.

@@ -10,15 +10,8 @@ import { loadDesks } from '@qordia/storage-server';
 
 import { auditRecords } from '../runtime/audit.mjs';
 import { call, evaluate, invoke, openApp, page, poll } from '../runtime/devtools.mjs';
-import {
-  build,
-  drive,
-  forget,
-  holdsSecrets,
-  stopAll,
-  testApp,
-  writeDesk,
-} from '../runtime/launch.mjs';
+import { build, drive, forget, holdsSecrets, testApp, writeDesk } from '../runtime/launch.mjs';
+import { stopAll } from '../runtime/programs.mjs';
 import { SIGN_IN_PAGE, clickSignIn, serveSignIn } from '../sign-in/serve.mjs';
 import { signIn } from '../sign-in/user.mjs';
 import { serveState } from '../state/service.mjs';

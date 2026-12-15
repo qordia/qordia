@@ -45,8 +45,6 @@ main { box-sizing: border-box; display: flex; flex-direction: column; padding-to
   border: 1px solid ${border}; }
 .q-launcher-search { margin: 0 ${tokenVar('space.lg')} ${sm}; padding: ${sm} 10px; border: 1px solid ${border};
   border-radius: ${tokenVar('radius.md')}; background: none; color: inherit; font: inherit; }
-.q-launcher-search:focus-visible { outline: 2px solid ${tokenVar('color.focus')};
-  outline-offset: 1px; }
 .q-launcher-results { flex: 1; overflow: auto; }
 `;
 
@@ -127,7 +125,7 @@ async function everything(ctx: Context): Promise<Finds> {
   return { found, placeholder: placeholder(searches) };
 }
 
-/** The launcher's page: the search box, what matches it, and a line about the last pick. */
+/** The launcher's page: the search box, what matches it, and a line about that or the last pick. */
 class Launcher {
   readonly #ctx: Context;
   readonly #search = document.createElement('input');
@@ -185,7 +183,6 @@ class Launcher {
     this.#found = found;
     this.#search.placeholder = this.#ctx.strings.text(says);
     this.#search.value = '';
-    this.#note.textContent = '';
     this.#filter();
     await window.show({ focus: true });
     this.#search.focus();
@@ -195,17 +192,19 @@ class Launcher {
     this.#ctx.window.hide().catch(failed('hide'));
   }
 
-  /** Lists what matches the search box. */
+  /** Lists what matches the search box, and says how much that is. */
   #filter(): void {
     const query = this.#search.value.trim().toLowerCase();
     const matches = this.#found.filter((found) => found.title.toLowerCase().includes(query));
-    const list = pickList(matches, this.#ctx.strings.text('results'), (index) => {
+    const { strings } = this.#ctx;
+    const list = pickList(matches, strings.text('results'), (index) => {
       const found = matches[index];
       if (found !== undefined) {
         this.#pick(found);
       }
     });
     this.#results.replaceChildren(list);
+    this.#note.textContent = strings.text('found', { count: matches.length });
   }
 
   /** Opens or runs `found`, then hides; or shows why it could not. */

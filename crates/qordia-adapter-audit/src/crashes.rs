@@ -240,7 +240,8 @@ fn is_dump(file: &Path) -> bool {
 }
 
 /// Crashes the runtime once there is a file where `QORDIA_TEST_CRASH` says, for
-/// `pnpm test:crashes`, looking every 100 ms for 10 minutes. In a debug build only.
+/// `pnpm test:crashes`, looking every 100 ms for 10 minutes. It removes the file first, as the runtime
+/// starts again. In a debug build only.
 #[cfg(all(windows, debug_assertions))]
 fn crash_when_asked() {
     let Some(file) = std::env::var_os("QORDIA_TEST_CRASH").map(PathBuf::from) else {
@@ -249,7 +250,7 @@ fn crash_when_asked() {
     let crashing = thread::Builder::new().name("qordia-test-crash".to_owned());
     let crashing = crashing.spawn(move || {
         for _ in 0..6_000 {
-            if file.exists() {
+            if std::fs::remove_file(&file).is_ok() {
                 qordia_sys_windows::crash();
             }
             thread::sleep(Duration::from_millis(100));

@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::geometry::{Corner, Size};
-use crate::host::HostError;
+use crate::host::{HostError, PageFailure};
 use proptest::prelude::*;
 use qordia_core::CoreError;
 use qordia_core::fakes::SequentialIdGen;
@@ -231,7 +231,8 @@ enum Op {
     Opened(u8),
     Failed(u8),
     Closed(u8),
-    CloseRequested(u8),
+    /// A report that leaves the windows as they are.
+    Kept(u8),
     Moved(u8),
 }
 
@@ -241,8 +242,25 @@ fn op() -> impl Strategy<Value = Op> {
         any::<u8>().prop_map(Op::Opened),
         any::<u8>().prop_map(Op::Failed),
         any::<u8>().prop_map(Op::Closed),
-        any::<u8>().prop_map(Op::CloseRequested),
+        any::<u8>().prop_map(Op::Kept),
         any::<u8>().prop_map(Op::Moved),
+    ]
+}
+
+/// What the host reports of `instance` that the registry leaves to the runtime.
+fn kept(instance: InstanceId) -> [HostEvent; 4] {
+    let how = PageFailure::Ended;
+    [
+        HostEvent::CloseRequested(instance.clone()),
+        HostEvent::PageFailed {
+            instance: instance.clone(),
+            how,
+        },
+        HostEvent::Rebuilt(instance.clone()),
+        HostEvent::Answered {
+            instance,
+            yes: true,
+        },
     ]
 }
 
@@ -266,11 +284,11 @@ proptest! {
                 Op::Opened(n) => pick(&issued, n).map(|i| opened(&i)),
                 Op::Failed(n) => pick(&issued, n).map(|i| failed(&i)),
                 Op::Closed(n) => pick(&issued, n).map(HostEvent::Closed),
-                Op::CloseRequested(n) => {
-                    let kept = pick(&issued, n).map(HostEvent::CloseRequested);
+                Op::Kept(n) => {
                     let before = registry.len();
-                    let change = kept.map(|event| registry.apply(&event));
-                    prop_assert!(change.is_none_or(|change| change == Ok(Change::Ignored)));
+                    for event in pick(&issued, n).into_iter().flat_map(kept) {
+                        prop_assert_eq!(registry.apply(&event), Ok(Change::Ignored));
+                    }
                     prop_assert_eq!(registry.len(), before);
                     continue;
                 }

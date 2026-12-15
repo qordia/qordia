@@ -31,6 +31,10 @@ pub enum Measure {
     Processor,
     /// The processes in a group.
     Processes,
+    /// The memory the processes of an app's, or a module's, pages use, in bytes.
+    AppMemory,
+    /// The processor time those used since the last round, in percent of one core.
+    AppProcessor,
 }
 
 impl Measure {
@@ -45,6 +49,8 @@ impl Measure {
             Self::Memory => "qordia.process.memory",
             Self::Processor => "qordia.process.cpu",
             Self::Processes => "qordia.process.count",
+            Self::AppMemory => "qordia.app.memory",
+            Self::AppProcessor => "qordia.app.cpu",
         }
     }
 
@@ -55,8 +61,8 @@ impl Measure {
             Self::Heartbeat => "1",
             Self::Windows => "{window}",
             Self::Queued | Self::Limit => "{item}",
-            Self::Memory => "By",
-            Self::Processor => "%",
+            Self::Memory | Self::AppMemory => "By",
+            Self::Processor | Self::AppProcessor => "%",
             Self::Processes => "{process}",
         }
     }

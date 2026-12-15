@@ -13,7 +13,8 @@ use serde_json::{Value, json};
 
 use crate::support::{Answered, Desk, app, desk, desk_for, sign_in, sign_out, signed_in};
 
-const SAVED: Duration = Duration::from_millis(500);
+/// How long the pages have to answer when the desk is saved.
+pub(crate) const SAVED: Duration = Duration::from_millis(500);
 pub(crate) const CHANNEL: &str = "fdc3.channel.1";
 
 /// The windows `requests` open, in order.
@@ -79,7 +80,7 @@ pub(crate) fn current(desk: &Desk, from: &InstanceId) -> Value {
 }
 
 /// A desk that has just opened, with a dock, which may manage workspaces.
-fn with_dock() -> (Desk, InstanceId) {
+pub(crate) fn with_dock() -> (Desk, InstanceId) {
     let desk = desk();
     desk.runtime.start();
     desk.serve();

@@ -41,7 +41,7 @@ struct Printed {
 
 /// Tailwind v4's theme namespace for the contract's custom properties that start with each
 /// prefix, which a utility's name leaves out, such as `bg-q-surface`. None for those Tailwind gets
-/// no variable for: it has no namespace for times, and pages have no title bar before E9.
+/// no variable for: it has no namespace for times, and pages draw no title bar (ADR 0018).
 const TAILWIND: [(&str, Option<&str>); 11] = [
     ("--q-color-", Some("color")),
     ("--q-space-", Some("spacing")),

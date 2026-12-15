@@ -10,19 +10,20 @@ import { hostname, userInfo } from 'node:os';
 import { join, resolve } from 'node:path';
 import { buffer } from 'node:stream/consumers';
 
-import { command, openApp, poll } from '../runtime/devtools.mjs';
+import { crash as crashPage, openApp, poll } from '../runtime/devtools.mjs';
 import {
   IDENTIFIER,
   KEPT,
   build,
-  crashed,
   drive,
+  ended,
   forget,
-  listen,
-  testApp,
+  startingDesk,
   testPolicy,
+  unwatch,
   writeDesk,
 } from '../runtime/launch.mjs';
+import { listen } from '../runtime/programs.mjs';
 
 const DIR = 'target/crashes';
 const ID = 'crashes-test';
@@ -44,12 +45,7 @@ const TEST_CRASH = 0xe0510001;
 build();
 forget(ID);
 mkdirSync(DIR, { recursive: true });
-const manifest = {
-  platform: { id: ID, name: 'Crashes test', startWorkspace: 'one' },
-  apps: [testApp('blotter')],
-  workspaces: [{ id: 'one', title: 'One', apps: [{ appId: 'blotter' }] }],
-};
-const desk = writeDesk(DIR, manifest);
+const desk = writeDesk(DIR, startingDesk(ID, 'Crashes test', ['blotter']));
 const collector = await collecting();
 try {
   const [runtime, webview] = await crash();
@@ -69,16 +65,16 @@ console.log('Crashes: all checks passed.');
 async function crash() {
   rmSync(CRASH_NOW, { force: true });
   const before = new Set(files(CRASHES));
-  const code = await crashed(
+  const { code } = await ended(
     desk,
     `${DIR}/runtime-crash.log`,
-    async (port) => {
+    async (port, pid) => {
       const blotter = await openApp(port, 'app-blotter');
-      const gone = (/** @type {{ method?: string }} */ it) =>
-        it.method === 'Inspector.targetCrashed';
-      await command(blotter, 'Page.crash', {}, 10_000, gone);
+      await crashPage(blotter);
       const kept = () => Promise.resolve(dumps(REPORTS).length > 0 || undefined);
       await poll(kept, 30_000, 'WebView2 kept no dump of the page');
+      // Otherwise it starts again, and takes WebView2's dumps.
+      equal(unwatch(pid), 1, 'nothing watched the runtime');
       writeFileSync(CRASH_NOW, '');
     },
     { QORDIA_TEST_CRASH: CRASH_NOW },
