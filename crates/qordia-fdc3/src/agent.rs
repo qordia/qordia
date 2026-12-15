@@ -92,7 +92,7 @@ pub enum Rejection {
     /// being launched.
     #[error("instance {0} belongs to an app other than `{1}`")]
     OtherApp(InstanceId, AppId),
-    /// A cap was reached, such as [`Limit::MessageBytes`] or [`Limit::Windows`].
+    /// A cap was reached, such as [`Limit::MessageBytes`] or [`Limit::Instances`].
     #[error(transparent)]
     Limit(#[from] CoreError),
     /// The message is not an FDC3 request.
@@ -213,7 +213,7 @@ impl Agent {
             Some(owner) if owner != app.as_str() => return Err(Rejection::OtherApp(instance, app)),
             // A reload, or an instance the agent launched, which holds its place already.
             Some(_) => {}
-            None => Limit::Windows.check(self.instances_held() + 1)?,
+            None => Limit::Instances.check(self.instances_held() + 1)?,
         }
         let metadata = self
             .directory

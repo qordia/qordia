@@ -9,11 +9,17 @@ use qordia_core::{AppId, Limit, Timestamp, lock};
 use super::Runtime;
 
 impl Runtime {
-    /// The desk's readings `at`, with the windows of every app in the manifest, none or more.
+    /// The desk's readings `at`, with the windows of every app in the manifest that has windows,
+    /// none or more.
     /// Each lock is held for one reading, and never two at once.
     #[must_use]
     pub fn gauges(&self, at: Timestamp) -> Vec<Metric> {
-        let apps = self.manifest.apps().iter().map(|app| (&app.id, 0));
+        let apps = self
+            .manifest
+            .apps()
+            .iter()
+            .filter(|app| app.source.has_windows());
+        let apps = apps.map(|app| (&app.id, 0));
         let mut windows: BTreeMap<&AppId, usize> = apps.collect();
         let registry = self.registry();
         for (_, app) in registry.instances() {

@@ -241,10 +241,10 @@ fn opens_waiting_at_once_are_capped() {
 }
 
 #[test]
-fn a_launch_holds_its_place_under_the_window_cap_and_its_app() {
+fn a_launch_holds_its_place_under_the_instance_cap_and_its_app() {
     let mut desk = Desk::new();
     let blotter = desk.connect("b1", "blotter");
-    for n in 1..Limit::Windows.max() - 1 {
+    for n in 1..Limit::Instances.max() - 1 {
         desk.connect(&format!("i{n}"), "blotter");
     }
     let launch = desk.open(&blotter, &chart(None)).1.unwrap();

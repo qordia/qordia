@@ -24,13 +24,14 @@ mod state;
 mod strings;
 mod team;
 mod theme;
+mod window;
 
 use qordia_types::manifest_v1 as record;
 use qordia_workspace::PlatformId;
 use serde::Deserialize;
 use url::Url;
 
-pub use apps::{for_modules_only, window_size};
+pub use apps::for_modules_only;
 pub use check::{is_identifier, is_module_id, key_path, not_blank, short_name, within};
 pub use decode::{decode, utf8_text};
 pub use desk_id::is_desk_id;
@@ -48,6 +49,7 @@ pub use place::{hides_separator, inside, is_plain_name};
 pub use qordia_types::manifest_v1::{LocalMode, ModeChoice, Permission};
 pub use team::{DeskTeam, TeamDefaults, TeamFile, parse_team};
 pub use theme::DeskTheme;
+pub use window::window_size;
 
 /// The name of a desk's manifest in its folder.
 pub const MANIFEST_FILE: &str = "qordia.json";

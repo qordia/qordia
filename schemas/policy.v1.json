@@ -58,6 +58,12 @@
       "type": "boolean",
       "examples": [true]
     },
+    "BridgeEnabled": {
+      "description": "When disabled, desks open no local bridge, so programs outside a desk, such as Node.js services, cannot join it, and desks start none of their extensions.",
+      "x-display-name": "Let programs join desks",
+      "type": "boolean",
+      "examples": [false]
+    },
     "WebViewSingleSignOn": {
       "description": "When enabled, pages in desks sign in to Microsoft Entra ID and Microsoft accounts with the account the user is logged on to Windows with, as in Edge. Each app keeps its own cookies, so without it a user may have to sign in to each app. Any page a desk shows can use it. Windows only. Computer policy only: a user's value is ignored.",
       "x-display-name": "Sign pages in with the Windows account",

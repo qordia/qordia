@@ -366,6 +366,17 @@ pub enum AppSource {
         /// The entry page's path in the folder, with any query and fragment.
         entry: String,
     },
+    /// Nowhere the desk knows of: an app of `type` `other`, which runs outside the desk and joins
+    /// it over the local bridge. It has no window.
+    Bridge,
+}
+
+impl AppSource {
+    /// Whether the desk opens the app in windows of its own.
+    #[must_use]
+    pub const fn has_windows(&self) -> bool {
+        !matches!(self, Self::Bridge)
+    }
 }
 
 /// A named set of apps to open together.

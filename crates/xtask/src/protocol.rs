@@ -163,7 +163,7 @@ fn maxima(source: &str) -> Result<BTreeMap<String, usize>> {
 }
 
 /// The functions of `Limit` that hold its caps.
-const TABLES: [&str; 2] = ["size", "count"];
+const TABLES: [&str; 3] = ["size", "count", "small_count"];
 
 fn is_limit(ty: &Type) -> bool {
     matches!(ty, Type::Path(path) if path.path.is_ident("Limit"))
@@ -240,12 +240,13 @@ mod tests {
     fn a_limit_in_both_tables_is_refused() {
         let source = "impl Limit {
             const fn size(self) -> usize { match self { Self::A => 1, _ => 0 } }
-            const fn count(self) -> usize { match self { Self::A | Self::B => 2, _ => 0 } }
+            const fn count(self) -> usize { match self { Self::A | Self::B => 2, _ => self.small_count() } }
+            const fn small_count(self) -> usize { match self { Self::C => 3, _ => 0 } }
         }";
         let refused = maxima(source).unwrap_err().to_string();
         assert!(refused.contains("`Limit::A` is in two tables"), "{refused}");
         let source = source.replace("Self::A | ", "");
-        assert_eq!(maxima(&source).unwrap().len(), 2);
+        assert_eq!(maxima(&source).unwrap().len(), 3);
     }
 
     #[test]

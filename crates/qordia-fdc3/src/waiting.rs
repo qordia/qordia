@@ -64,7 +64,7 @@ impl Agent {
         let pending = Limit::PendingDeliveries
             .check(self.waiting.len() + 1)
             .is_ok();
-        let room = || Limit::Windows.check(self.instances_held() + 1).is_ok();
+        let room = || Limit::Instances.check(self.instances_held() + 1).is_ok();
         pending && (!launching || room())
     }
 
@@ -133,7 +133,7 @@ impl Agent {
         launch.map(|waiting| waiting.app.as_str())
     }
 
-    /// The instances [`Limit::Windows`] counts: those connected, and those launched that have
+    /// The instances [`Limit::Instances`] counts: those connected, and those launched that have
     /// not connected yet.
     pub(crate) fn instances_held(&self) -> usize {
         let waiting = self.waiting.iter();

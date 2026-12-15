@@ -40,7 +40,7 @@ pub(crate) fn applications(desk: &Manifest, roles: &BTreeSet<String>) -> Result<
 fn entry(app: &App) -> Result<Value> {
     let mut record = app.record.clone();
     if let AppSource::Remote(url) = &app.source {
-        record.details.url = url.to_string();
+        record.details.url = Some(url.to_string());
     }
     record.icons.clone_from(&app.listing.icons);
     record.screenshots.clone_from(&app.listing.screenshots);

@@ -1,5 +1,7 @@
 //! Launching and closing apps, the start workspace, access, and loading the manifest.
 
+use std::sync::Arc;
+
 use qordia_core::Limit;
 use qordia_permissions::{Command, Origin};
 use qordia_runtime::{FetchError, Fetched, LoadError, ManifestSource, RuntimeError, load_bytes};
@@ -13,7 +15,7 @@ use crate::layouts::opened;
 use crate::loading::load;
 use crate::modules::audit;
 use crate::support::{
-    CannedFetch, STATE, app, desk, fixture, fixture_path, fixture_with, no_fetch, now,
+    CannedFetch, STATE, app, desk, desk_for, fixture, fixture_path, fixture_with, no_fetch, now,
 };
 
 #[test]
@@ -46,6 +48,28 @@ fn a_launched_app_opens_then_closes_with_events() {
     let closed = HostEvent::Closed(instance);
     desk.runtime.on_host_event(&closed).unwrap();
     assert_eq!(desk.event_types(), ["app.closed"]);
+}
+
+#[test]
+fn an_app_that_runs_outside_the_desk_is_neither_launched_nor_listed() {
+    let manifest = fixture_with(|manifest| {
+        let prices =
+            json!({ "appId": "prices", "title": "Prices", "type": "other", "details": {} });
+        manifest["apps"].as_array_mut().unwrap().push(prices);
+    });
+    let desk = desk_for(manifest, Arc::default());
+    let refused = desk.runtime.launch_app(&app("prices")).unwrap_err();
+    assert!(matches!(refused, RuntimeError::NoWindows(_)), "{refused}");
+    assert_eq!(desk.host.requests(), []);
+    let chart = desk.open("chart");
+    let apps = desk.call(&chart, Command::ListApps, &json!({})).ok();
+    let ids: Vec<&str> = apps
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|app| app["appId"].as_str().unwrap())
+        .collect();
+    assert_eq!(ids, ["blotter", "chart", "ladder", "dock"]);
 }
 
 #[test]

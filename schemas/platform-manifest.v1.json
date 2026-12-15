@@ -97,7 +97,7 @@
           "$ref": "#/definitions/AppType"
         },
         "details": {
-          "$ref": "#/definitions/WebAppDetails"
+          "$ref": "#/definitions/AppDetails"
         },
         "name": {
           "description": "Removed in FDC3 3.0 in favour of `appId` and `title`. Accepted and ignored.",
@@ -263,19 +263,26 @@
     },
     "AppType": {
       "title": "AppType",
-      "description": "The FDC3 app type. Qordia runs web apps.",
-      "type": "string",
-      "enum": ["web"]
+      "description": "The FDC3 app type.",
+      "oneOf": [
+        {
+          "description": "A web app, which the desk opens in windows of its own.",
+          "const": "web"
+        },
+        {
+          "description": "A program that runs outside the desk, such as a Node.js service, and joins it over the local bridge with `@qordia/node`. The desk never starts it, so its `details` is `{}`, and it has no `window`, `session`, `protection` or `theme`.",
+          "const": "other"
+        }
+      ]
     },
-    "WebAppDetails": {
-      "title": "WebAppDetails",
-      "description": "Where a web app loads from.",
+    "AppDetails": {
+      "title": "AppDetails",
+      "description": "Where the app comes from: a web app gives the `url` it loads from, and an app of `type` `other` gives nothing, as `{}`.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["url"],
       "properties": {
         "url": {
-          "description": "An absolute https URL (or http on localhost), or a path relative to this manifest. When the manifest is a local file, a relative path names the entry page of a static bundle folder, which the runtime serves itself with no web server.",
+          "description": "For a web app, and only for one: an absolute https URL (or http on localhost), or a path relative to this manifest. When the manifest is a local file, a relative path names the entry page of a static bundle folder, which the runtime serves itself with no web server.",
           "type": "string",
           "format": "uri-reference"
         }

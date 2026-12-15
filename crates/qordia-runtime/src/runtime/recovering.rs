@@ -284,7 +284,7 @@ impl Runtime {
             size: Some(window.state.size),
             state: None,
         };
-        let spec = self.app_spec(app, instance, &start);
+        let spec = self.app_spec(app, instance, &start)?;
         let stopped = (again == Again::Stop).then(|| {
             let texts = self.texts();
             StoppedText {

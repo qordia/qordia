@@ -89,7 +89,7 @@ fn a_module_has_fdc3_and_no_app_only_commands() {
 #[test]
 fn a_module_may_call_its_commands_and_those_a_permission_could_grant_on_its_own_local_page() {
     let dock = loaded(&["apps.launch"], Some(&[Permission::AppsLaunch]));
-    let access = decide(Principal::Module(&dock));
+    let access = decide(Principal::Module(&dock)).unwrap();
     assert_eq!(access.key.as_str(), "acme-dock");
     assert_eq!(access.origin, Origin::Local);
     for (command, allowed) in [

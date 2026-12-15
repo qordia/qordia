@@ -22,8 +22,8 @@ export interface Placement {
  */
 export interface Windows {
   /**
-   * The desk's apps, in its manifest's order, as FDC3 describes them: id, title, icons and the
-   * rest. Needs the `apps.launch` permission.
+   * The desk's apps that open in windows, in its manifest's order, as FDC3 describes them: id,
+   * title, icons and the rest. Needs the `apps.launch` permission.
    */
   apps(): Promise<AppMetadata[]>;
   /** Opens a window of `appId`. Needs the `apps.launch` permission. */

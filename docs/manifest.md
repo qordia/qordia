@@ -61,10 +61,24 @@ runs does not change it.
 ### Apps
 
 An app is an [FDC3 App Directory v2](https://fdc3.finos.org/docs/3.0/app-directory/spec)
-record. `appId`, `title`, `type` (`"web"`) and `details.url` are required. Every other AppD
-field is accepted with its AppD name, so an existing AppD record works unchanged. That includes
-`name` and `customConfig`, which FDC3 3.0 removed. The only exception is a plain-http URL to a
-remote host, which Qordia refuses.
+record. `appId`, `title`, `type` and `details` are required. Every other AppD field is accepted
+with its AppD name, so an existing AppD record works unchanged. That includes `name` and
+`customConfig`, which FDC3 3.0 removed. The only exception is a plain-http URL to a remote host,
+which Qordia refuses.
+
+`type` is one of:
+- `"web"`: the app opens in the desk's windows from `details.url`
+  ([below](#where-an-app-loads-from)).
+- `"other"`: a program that runs outside the desk, such as a Node.js service, and joins it over
+  the local bridge. Its `details` is `{}`. The desk never starts it, and it has no window, so it
+  takes none of `window`, `session`, `protection` and `theme`, and no layout opens it. While it
+  runs, other apps find it and raise its intents as they do a web app's, and it gets only the
+  `permissions` its entry lists.
+
+```json
+{ "appId": "prices", "title": "Prices", "type": "other", "details": {},
+  "interop": { "intents": { "listensFor": { "GetPrice": { "contexts": ["fdc3.instrument"] } } } } }
+```
 
 Other FDC3 apps see `title`, `version`, `tooltip`, `description`, `icons` and `screenshots`
 as the app's FDC3 metadata. Other apps load the images, so each `src` must be an https URL

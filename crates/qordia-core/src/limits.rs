@@ -1,12 +1,11 @@
 //! Hard caps on sizes and counts (Power of 10, rule 3). Every limit lives here, once.
 
-use crate::error::CoreError;
-
 mod caps;
 mod name;
 
 /// A hard cap. Code that accepts external input checks the matching limit and returns
-/// [`CoreError::LimitExceeded`] instead of growing without bound.
+/// [`CoreError::LimitExceeded`](crate::error::CoreError::LimitExceeded) instead of growing without
+/// bound.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Limit {
     /// Largest serialized FDC3 context payload, in bytes (1 MiB).
@@ -246,11 +245,16 @@ pub enum Limit {
     GivenNameLength,
     /// Most tries in ten minutes to start again what failed, such as a page.
     Retries,
+    /// Most programs on the desk's local bridge at once, those still joining included.
+    BridgeClients,
+    /// Most instances the desktop agent holds at once, connected or launched: room for every app
+    /// window, module page and bridge client.
+    Instances,
 }
 
 impl Limit {
     /// Every limit, so tests can hit each one.
-    pub const ALL: [Self; 109] = [
+    pub const ALL: [Self; 111] = [
         Self::ContextPayloadBytes,
         Self::ListenersPerChannel,
         Self::WindowsPerApp,
@@ -360,37 +364,7 @@ impl Limit {
         Self::StringNameLength,
         Self::GivenNameLength,
         Self::Retries,
+        Self::BridgeClients,
+        Self::Instances,
     ];
-
-    /// The largest allowed value.
-    #[must_use]
-    pub const fn max(self) -> usize {
-        match self.size() {
-            0 => self.count(),
-            size => size,
-        }
-    }
-
-    /// `text` cut to the cap, in characters.
-    #[must_use]
-    pub fn cut(self, text: &str) -> String {
-        text.chars().take(self.max()).collect()
-    }
-
-    /// Checks `actual` against the cap. Reaching the cap exactly is allowed.
-    ///
-    /// # Errors
-    ///
-    /// [`CoreError::LimitExceeded`] when `actual` is above [`Limit::max`].
-    pub const fn check(self, actual: usize) -> Result<(), CoreError> {
-        let max = self.max();
-        if actual > max {
-            return Err(CoreError::LimitExceeded {
-                limit: self,
-                max,
-                actual,
-            });
-        }
-        Ok(())
-    }
 }

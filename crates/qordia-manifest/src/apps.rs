@@ -4,14 +4,14 @@
 use std::collections::BTreeSet;
 
 use qordia_core::{AppId, AppKey, Limit, Scope};
-use qordia_types::manifest_v1::{self as record, AppProtection, AppThemeInject, Permission};
-use qordia_windows::{Kind, Protection, Size};
+use qordia_types::manifest_v1::{self as record, AppThemeInject, Permission};
 
-use crate::check::{SPLIT, given_name, not_blank, within};
+use crate::check::{SPLIT, not_blank, within};
 use crate::error::{Issue, Issues};
 use crate::intents::check_intents;
 use crate::location::{self, Base};
 use crate::model::App;
+use crate::window::{clash_in_session, protection, windows};
 use crate::{auth, listing};
 
 const ID_FIX: &str =
@@ -75,13 +75,8 @@ fn app(
         "give the app a display title",
         issues,
     );
-    let source = issues.keep(base.resolve(&record.details.url, &at("details.url")));
-    let window = record.window.clone().unwrap_or_default();
-    let size = window_size(Kind::App, window.width, window.height, &at("window"));
-    let size = issues.keep(size);
-    if let Some(session) = &record.session {
-        given_name(session, &at("session"), ("session", "acme-portal"), issues);
-    }
+    let source = location::source_of(record, base, &at, issues);
+    let size = windows(record, source.as_ref(), &at, issues);
     let listing = listing::check(record, &at, base, issues);
     let handled = record.interop.as_ref().and_then(|i| i.intents.as_ref());
     let path = at("interop.intents.listensFor");
@@ -102,9 +97,9 @@ fn app(
         id: id?,
         key: key?,
         title: record.title.clone(),
-        source: location::app_source(source?),
+        source: source?,
         size: size?,
-        resizable: window.resizable.unwrap_or(true),
+        resizable: record.window.as_ref().and_then(|w| w.resizable) != Some(false),
         session: record.session.clone(),
         protection: protection(record.protection.as_ref()),
         roles,
@@ -114,29 +109,6 @@ fn app(
         intents,
         themed: record.theme.as_ref().and_then(|theme| theme.inject) != Some(AppThemeInject::Off),
         record: record.clone(),
-    })
-}
-
-/// The initial size of a window of `kind`, from the `width` and `height` of the object at `path`,
-/// each [`Size::DEFAULT`]'s when not given.
-///
-/// # Errors
-///
-/// An [`Issue`] at `path` when the size is out of range.
-pub fn window_size(
-    kind: Kind,
-    width: Option<i64>,
-    height: Option<i64>,
-    path: &str,
-) -> Result<Size, Issue> {
-    let width = width.unwrap_or(i64::from(Size::DEFAULT.width()));
-    let height = height.unwrap_or(i64::from(Size::DEFAULT.height()));
-    Size::of(kind, width, height).map_err(|error| {
-        Issue::new(
-            path,
-            error.to_string(),
-            "change the width or height to fit that range",
-        )
     })
 }
 
@@ -153,39 +125,6 @@ fn clash(apps: &[App], app: &App, i: usize) -> Option<Issue> {
         app.id, other.id
     );
     Some(Issue::new(path, problem, "rename one of the two apps"))
-}
-
-/// What the manifest lets the user take out of an app's windows.
-fn protection(record: Option<&AppProtection>) -> Protection {
-    let record = record.cloned().unwrap_or_default();
-    Protection {
-        capture: record.capture.unwrap_or_default(),
-        print: record.print.unwrap_or_default(),
-        download: record.download.unwrap_or_default(),
-        clipboard: record.clipboard.unwrap_or_default(),
-    }
-}
-
-/// An issue when `app` shares a session with an app already accepted that differs in what the
-/// session has only one of. Their pages share `prefers-color-scheme`, so both or neither take the
-/// desk's theme. Each can read what the other keeps, so neither may let the user take out more.
-fn clash_in_session(apps: &[App], app: &App, i: usize) -> Option<Issue> {
-    let session = app.session.as_ref()?;
-    let shares = |other: &&App| other.session.as_ref() == Some(session);
-    let other = apps.iter().find(shares)?;
-    let differs = if other.themed != app.themed {
-        "theme.inject"
-    } else if other.protection != app.protection {
-        "protection"
-    } else {
-        return None;
-    };
-    let problem = format!(
-        "`{}` and `{}` share the session `{session}`, but not the same `{differs}`",
-        app.id, other.id
-    );
-    let fix = format!("give both the same `{differs}`, or one of them another session");
-    Some(Issue::new(format!("apps[{i}].session"), problem, &fix))
 }
 
 /// Whether only modules may have `permission`. A manifest that grants it to an app is rejected.
@@ -214,7 +153,8 @@ pub const fn for_modules_only(permission: Permission) -> bool {
 mod tests {
     use super::*;
     use crate::model::AppSource;
-    use qordia_types::manifest_v1::Allowance;
+    use qordia_types::manifest_v1::{Allowance, AppProtection};
+    use qordia_windows::Size;
     use url::Url;
 
     fn record(app_id: &str, url: &str) -> record::App {

@@ -25,7 +25,8 @@ pub(crate) struct Listing {
     /// The intents it handles, by name.
     pub(crate) intents: BTreeMap<String, IntentHandler>,
     /// Whether the agent may start an instance, as `open` and raising an intent do. Only the
-    /// runtime starts a module, so only a running one handles intents.
+    /// runtime starts a module, and nothing in the desk starts an app of `type` `other`, so only a
+    /// running one handles intents.
     pub(crate) launchable: bool,
 }
 
@@ -40,7 +41,8 @@ impl Directory {
             id: app.id.clone(),
             metadata: app_metadata(app),
             intents: app.intents.clone(),
-            launchable: true,
+            // An app of `type` `other` runs outside the desk, which never starts it.
+            launchable: app.source.has_windows(),
         });
         let modules = modules.into_iter().map(|module| Listing {
             id: module.id.app_id().clone(),

@@ -9,8 +9,8 @@ use qordia_types::fdc3::{AppIntent, AppMetadata};
 
 use super::Runtime;
 
-/// The most options read, and so the most choices shown: every app and every window once.
-const CHOICES: usize = Limit::Apps.max() + Limit::Windows.max();
+/// The most options read, and so the most choices shown: every app and every instance once.
+const CHOICES: usize = Limit::Apps.max() + Limit::Instances.max();
 
 /// An app, or one of its running instances, that can handle an intent.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -56,8 +56,9 @@ impl Runtime {
         let app = self.app(&AppId::parse(&offered.app_id).ok()?).ok()?;
         let declared = app.intents.get(intent);
         let instance = match offered.instance_id.as_deref() {
-            // A new instance listens only for the intents its manifest entry declares.
-            None if declared.is_none() => return None,
+            // A new instance listens only for the intents its manifest entry declares, and the
+            // desk starts none of an app that runs outside it.
+            None if declared.is_none() || !app.source.has_windows() => return None,
             None => None,
             Some(id) => {
                 let id = InstanceId::parse(id).ok()?;

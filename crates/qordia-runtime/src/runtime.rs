@@ -297,7 +297,7 @@ impl Runtime {
     #[must_use]
     pub fn access(&self) -> Vec<Access> {
         let apps = self.manifest.apps().iter();
-        apps.map(|app| qordia_permissions::decide(app.into()))
+        apps.filter_map(|app| qordia_permissions::decide(app.into()))
             .collect()
     }
 
@@ -305,7 +305,7 @@ impl Runtime {
     #[must_use]
     pub fn module_access(&self) -> Vec<Access> {
         let modules = self.all_modules.modules().iter();
-        let modules = modules.map(|loaded| qordia_permissions::decide(Principal::Module(loaded)));
+        let modules = modules.filter_map(|l| qordia_permissions::decide(Principal::Module(l)));
         modules.collect()
     }
 

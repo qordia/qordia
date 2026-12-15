@@ -113,7 +113,7 @@ impl Runtime {
             since,
         };
         let replaced = choosing.pending.insert(me.clone(), pending);
-        debug_assert!(choosing.pending.len() <= Limit::Windows.max() + Limit::Modules.max());
+        debug_assert!(choosing.pending.len() <= Limit::Instances.max());
         drop(choosing);
         if let Some(replaced) = replaced {
             self.cancel(replaced, listener.as_ref());

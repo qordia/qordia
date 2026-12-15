@@ -83,6 +83,7 @@ machine policy, AllowedManifestUrls: it does not allow the desk at https://desks
 | `AllowedModules` | list of ids | The module ids desks may run, such as `qordia.dock`, or a prefix such as `acme.*`. |
 | `AllowedModuleRegistries` | list of URLs | Where modules may download from: a module's `.tgz`, or a module served from a folder URL. It does not cover modules on this computer. |
 | `RequireModuleIntegrity` | boolean | Every module is a `.tgz` pinned by its integrity in the desk's manifest, or one of the runtime's own. |
+| `BridgeEnabled` | boolean | When 0, desks open no local bridge, so programs outside a desk, such as Node.js services, cannot join it, and desks start none of their extensions. |
 | `WebViewSingleSignOn` | boolean | Machine only. Pages sign in to Microsoft Entra ID and Microsoft accounts with the account the user is logged on to Windows with, as in Edge. Each app [keeps its own cookies](data-protection.md#apps-are-apart), so without it a user may have to sign in to each. Any page a desk shows can use it. Windows only. |
 | `StateLocalMode` | `cache` or `memory` | With `memory`, a desk keeps its layouts and state and what its pages store off the disk, whatever its manifest says. Its layouts and state come back only from the state service. What a desk kept on disk before is not removed. |
 | `DataProtectionCapture` | `allow` or `block` | With `block`, screenshots, recordings and shared screens show the windows of apps and modules black. Windows only. See [what leaves a window](data-protection.md#what-leaves-a-window). |

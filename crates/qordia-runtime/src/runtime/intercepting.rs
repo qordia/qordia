@@ -17,8 +17,7 @@ use crate::events::Event;
 
 /// The most held broadcasts released at once: each release may hold the next broadcast that
 /// waited behind it. What is left waits for the next tick.
-const RELEASES: usize =
-    (Limit::Windows.max() + Limit::Modules.max()) * (Limit::MessagesBehindBroadcast.max() + 1);
+const RELEASES: usize = Limit::Instances.max() * (Limit::MessagesBehindBroadcast.max() + 1);
 
 /// The interceptors that listen and the broadcasts held for them. Taken last: it may be taken
 /// while the agent is held, and nothing is taken while it is.

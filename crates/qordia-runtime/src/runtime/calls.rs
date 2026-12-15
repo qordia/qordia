@@ -127,7 +127,9 @@ impl Runtime {
         let args: Args = read(all)?;
         match command {
             Command::ListApps => {
-                let apps = self.apps().map(qordia_fdc3::app_metadata);
+                // Those it can launch: not one that runs outside the desk.
+                let apps = self.apps().filter(|app| app.source.has_windows());
+                let apps = apps.map(qordia_fdc3::app_metadata);
                 Ok(Next::Answer(Answer::Apps(apps.collect())))
             }
             Command::LaunchApp => {
