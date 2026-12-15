@@ -47,18 +47,18 @@ Rust (`crates/`):
   - `qordia-audit`: audit records (`schemas/audit-event.v1.json`): the events and what a record says of each, the hash chain that seals them, holding back repeats, and what records, telemetry and diagnostics may show, with `AuditSink` and `Telemetry` ports; and the installations that heartbeats tell of (`schemas/fleet.v1.json`), with a `Fleet` port
 - `qordia-runtime`: the application layer. It holds use cases (launch app, save workspace, sign in) and the internal event bus. It depends only on domain crates and their ports.
 - Adapters. Each implements ports and holds no business rules:
-  - `qordia-adapter-tauri`: `WindowHost` and `Transport` over Tauri IPC, and `SystemAppearance` from WinRT; it draws the desk's frame, title bars and tray, and serves the theme's assets and the runtime's own pages (splash, About)
+  - `qordia-adapter-tauri`: `WindowHost` and `Transport` over Tauri IPC, and `SystemAppearance` from WinRT and from AppKit on macOS; it draws the desk's frame, title bars and tray, and serves the theme's assets and the runtime's own pages (splash, About)
   - `qordia-adapter-sqlite`: `StateStore`, in a file that SQLCipher encrypts
   - `qordia-adapter-http`: remote `StateStore` and `IdpClient`, and `Network`, which makes every HTTP client of the runtime so each follows the computer's certificates and proxies (ADR 0012); `AuditSink` to syslog, OTLP, Splunk and HTTP, `Telemetry` and metrics over OTLP, and the crash upload; and what Qordia's own services share: how they run, who sends a request, by their access token, and how it is refused
   - `qordia-adapter-postgres`: `StateStore` for the state service, and `Fleet` for the admin service
   - `qordia-adapter-keyring`: `SecretStore`
   - `qordia-adapter-policy`: `PolicySource` from the Windows registry, macOS managed preferences and `/etc/qordia/policy.json`
-  - `qordia-adapter-audit`: `AuditSink` to the rotating audit files, the runtime's log files, who and where a desk's records come from, what its processes use, its crash dumps, the id of the installation, and the diagnostics zip
+  - `qordia-adapter-audit`: `AuditSink` to the rotating audit files, the runtime's log files, who and where a desk's records come from, what its processes use, its crash dumps, the id of the installation, the diagnostics zip, and the watcher process that starts the runtime again after it crashes or hangs
   - `qordia-adapter-bridge`: `Transport` over a local authenticated WebSocket (FDC3 Desktop Agent Communication Protocol), used by `@qordia/node` and out-of-process extensions
   - `qordia-adapter-wasm`: the runtime compiled to WebAssembly for `@qordia/testing`, with in-memory adapters
   - `qordia-adapter-theme-wasm`: `qordia-theme` and `qordia-strings` compiled to WebAssembly for `@qordia/theme/engine`, so the CLI checks and resolves a theme as the runtime does
 - `qordia-sys-*`: system calls that no safe crate wraps, and nothing else, behind a safe API. These are the only crates where `unsafe` code may appear: each call allows it per function and documents each block with `// SAFETY:` (ADR 0010).
-  - `qordia-sys-windows`: app bars over `SHAppBarMessage`, so the dock can keep an edge of the screen; the proxies WinHTTP names for a URL; signing in to a proxy as the logged-on user through SSPI; and the WebView2 environment, with its crash dumps, single sign-on and profiles
+  - `qordia-sys-windows`: app bars over `SHAppBarMessage`, so the dock can keep an edge of the screen; the proxies WinHTTP names for a URL; signing in to a proxy as the logged-on user through SSPI; the WebView2 environment, with its crash dumps, single sign-on and profiles; and which processes run a webview's pages, and when one ends or hangs
 - `qordia-plugin-*`: thin Tauri plugins for features built into the official runtime (snapping, hotkeys, tray). Third parties do not need these; see "extension tiers" below.
 - `xtask`: repo automation (`cargo xtask check`, codegen, dependency-direction check, release artifacts).
 
