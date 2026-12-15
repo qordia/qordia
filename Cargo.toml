@@ -55,7 +55,11 @@ jsonwebtoken = { version = "12", default-features = false, features = ["rust_cry
 keyring-core = "1.1"
 native-tls = "0.2"
 notify-rust = "4.19"
+# How macOS asks apps to look, for qordia-adapter-tauri, at the versions Tauri uses.
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSAccessibility", "NSColor", "NSColorSpace", "NSWorkspace", "objc2-core-foundation"] }
 objc2-core-graphics = { version = "0.3", default-features = false, features = ["CGEventSource", "CGEventTypes"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSUserDefaults"] }
 # Verifies the signatures of desks (ES256) in qordia-policy. Not jsonwebtoken: it brings getrandom
 # and every algorithm it has, and a domain crate needs neither.
 p256 = { version = "0.14", default-features = false, features = ["ecdsa"] }

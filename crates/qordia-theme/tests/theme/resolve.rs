@@ -138,6 +138,54 @@ fn high_contrast_gives_every_contract_colour_its_system_colour() {
 
 #[test]
 #[cfg_attr(miri, ignore = "loads themes, slow under Miri; the test step runs it")]
+fn more_contrast_keeps_the_themes_own_colours() {
+    let more = SystemLook {
+        dark: true,
+        more_contrast: true,
+        ..SystemLook::default()
+    };
+    let dark = resolved(None, None, None, Mode::Dark, &more);
+    let plain = resolved(None, None, None, Mode::HighContrast, &more);
+    assert_eq!(plain.mode(), Mode::HighContrast);
+    assert_eq!(
+        token(&plain, "color.surface"),
+        token(&dark, "color.surface")
+    );
+    let own = Files::default_theme()
+        .set(
+            "tokens/hc.tokens.json",
+            r#"{ "color": { "$type": "color", "surface": { "$value": { "colorSpace": "srgb", "components": [0, 0, 0] } } } }"#,
+        )
+        .edit("default.resolver.json", |r| {
+            r["modifiers"]["mode"]["contexts"]["high-contrast"] = json!([
+                { "$ref": "tokens/dark.tokens.json" },
+                { "$ref": "tokens/hc.tokens.json" }
+            ]);
+        })
+        .load()
+        .unwrap();
+    let own = resolved(Some(&own), None, None, Mode::HighContrast, &more);
+    assert_eq!(own.srgb("color.surface"), Some(Srgb8::BLACK));
+    // The system's accent too, as no colour of the system's replaces it.
+    let follows = Files::default_theme()
+        .edit("qordia-theme.json", |m| m["accent"] = json!("system"))
+        .load()
+        .unwrap();
+    let accented = SystemLook {
+        more_contrast: true,
+        accent: vec![Srgb8 {
+            red: 0x00,
+            green: 0x50,
+            blue: 0xa0,
+        }],
+        ..SystemLook::default()
+    };
+    let accented = resolved(Some(&follows), None, None, Mode::HighContrast, &accented);
+    assert_eq!(token(&accented, "color.accent"), "#0050a0");
+}
+
+#[test]
+#[cfg_attr(miri, ignore = "loads themes, slow under Miri; the test step runs it")]
 fn a_theme_that_follows_the_system_takes_its_first_readable_accent() {
     let follows = Files::default_theme()
         .edit("qordia-theme.json", |m| m["accent"] = json!("system"))

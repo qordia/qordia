@@ -163,6 +163,7 @@ mod placed {
     use tauri::{Runtime, WebviewWindow};
 
     /// Where the window system has a window that is not at its own place.
+    #[derive(Clone, Copy)]
     pub(super) enum Placed {
         Minimised,
         Maximised,

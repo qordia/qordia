@@ -83,8 +83,11 @@ roles. A later layer's token replaces an earlier one, and aliases resolve after,
 The mode a desk shows, who picks it, and what of the system it follows, live, are in
 [the platform API](platform.md#the-desks-look). In high contrast every colour of the contract is
 the system's contrast colour (`Canvas`, `CanvasText`, `Highlight` and so on), title bars are the
-system's, and the tray shows the windows' icon. macOS's accent, contrast and motion settings come
-later.
+system's, and the tray shows the windows' icon. On macOS, "Increase contrast" shows high contrast in
+the theme's own colours, as macOS forces none on pages: its `high-contrast` context, else its light
+or dark tokens as the system is. A page that has the theme only as a stylesheet keeps its colours.
+`qordia theme check` checks the contrast of a theme's `high-contrast` context, and the preview shows
+high contrast as Windows does.
 
 ### What a desk refuses
 

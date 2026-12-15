@@ -124,6 +124,7 @@ impl Runtime {
             tracing::info!(
                 dark = look.dark,
                 high_contrast = look.high_contrast,
+                more_contrast = look.more_contrast,
                 reduced_motion = look.reduced_motion,
                 transparency = look.transparency,
                 dark_taskbar = look.dark_taskbar,

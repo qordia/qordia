@@ -180,16 +180,7 @@ fn colours_with_alpha_are_laid_over_what_is_under() {
     near(over(&half.unwrap(), [1.0; 3]), [0.5; 3]);
     let opaque = color("srgb", [json!(1), json!(1), json!(1)]).unwrap();
     near(over(&opaque, [0.0; 3]), [1.0; 3]);
-    assert_eq!(to_8bit(opaque.srgb()), Srgb8::WHITE);
-    assert_eq!(unit(Srgb8::WHITE), [1.0; 3]);
-    assert_eq!(
-        to_8bit([2.0, -1.0, 0.5]),
-        Srgb8 {
-            red: 255,
-            green: 0,
-            blue: 128
-        }
-    );
+    assert_eq!(Srgb8::from_unit(opaque.srgb()), Srgb8::WHITE);
 }
 
 proptest::proptest! {

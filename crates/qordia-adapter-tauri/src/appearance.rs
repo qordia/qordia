@@ -1,6 +1,6 @@
 //! How the operating system asks apps to look, read whenever the desk asks: on Windows, from its
-//! UI settings and accessibility settings. Elsewhere the desk sees a light system for now; macOS
-//! follows in E9.
+//! UI settings and accessibility settings, and on macOS from its defaults, its accent and its
+//! display settings. Elsewhere the desk sees a light system.
 
 use qordia_theme::{SystemAppearance, SystemLook};
 
@@ -15,7 +15,9 @@ impl SystemAppearance for SystemLookReader {
             tracing::debug!(%error, "cannot read the system's look");
             SystemLook::default()
         });
-        #[cfg(not(windows))]
+        #[cfg(target_os = "macos")]
+        return macos_look();
+        #[cfg(not(any(windows, target_os = "macos")))]
         SystemLook::default()
     }
 }
@@ -52,11 +54,46 @@ fn windows_look() -> windows::core::Result<SystemLook> {
     Ok(SystemLook {
         dark: or_default("dark mode", rgb(UIColorType::Foreground).map(light)),
         high_contrast: or_default("high contrast", contrast),
+        more_contrast: false,
         accent: or_default("accent", SHADES.into_iter().map(rgb).collect()),
         reduced_motion: or_default("animations", ui.AnimationsEnabled().map(|on| !on)),
         transparency: draws_backdrops()
             && or_default("transparency effects", ui.AdvancedEffectsEnabled()),
         dark_taskbar: dark_taskbar(),
+    })
+}
+
+/// What macOS asks for: its dark mode, rather than the one the desk gives its windows; "Increase
+/// contrast", in the theme's own colours; its accent, which has no shades; and "Reduce motion".
+/// The menu bar, which holds the tray, takes the mode, and no window shows a backdrop.
+#[cfg(target_os = "macos")]
+fn macos_look() -> SystemLook {
+    use objc2::rc::autoreleasepool;
+    use objc2_app_kit::{NSColor, NSColorSpace, NSWorkspace};
+    use objc2_foundation::{NSUserDefaults, ns_string};
+    use qordia_theme::Srgb8;
+
+    // The desk may ask from a thread with no pool to free what AppKit makes.
+    autoreleasepool(|_| {
+        // There is none while the system is light.
+        let style =
+            NSUserDefaults::standardUserDefaults().stringForKey(ns_string!("AppleInterfaceStyle"));
+        let dark = style.is_some_and(|style| style.to_string() == "Dark");
+        let accent =
+            NSColor::controlAccentColor().colorUsingColorSpace(&NSColorSpace::sRGBColorSpace());
+        let rgb = |c: &NSColor| {
+            Srgb8::from_unit([c.redComponent(), c.greenComponent(), c.blueComponent()])
+        };
+        let workspace = NSWorkspace::sharedWorkspace();
+        SystemLook {
+            dark,
+            high_contrast: false,
+            more_contrast: workspace.accessibilityDisplayShouldIncreaseContrast(),
+            accent: accent.as_deref().map(rgb).into_iter().collect(),
+            reduced_motion: workspace.accessibilityDisplayShouldReduceMotion(),
+            transparency: draws_backdrops(),
+            dark_taskbar: dark,
+        }
     })
 }
 
