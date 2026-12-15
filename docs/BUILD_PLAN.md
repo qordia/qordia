@@ -1027,7 +1027,7 @@ Start these only after a pilot:
 - **More language SDKs:** .NET, Python and Java clients for the M7 bridge, generated from the same `schemas/ipc/`.
 - **AI:** a built-in MCP server that exposes intents and app methods as permissioned tools. It is an adapter over the runtime, using the same permission checks.
 - **Browser agent:** the same SDK running against an FDC3 2.2 browser-resident agent (evaluate FINOS Sail `@finos/sail-desktop-agent`, or ship `qordia-fdc3` as WASM).
-- **Window management:** snapping, docking groups and tabbed windows. The maths goes in `qordia-windows`; Tauri multi-webview is still `unstable`, so spike it first.
+- **Window management:** snapping, docking groups and tabbed windows, and from E9 custom title bars with the `title-bar` slot. The maths goes in `qordia-windows`. E9's spike found Tauri 2.13's multi-webview not ready (ADR 0018), so start once Tauri has it without `unstable`.
 - **Enterprise auth:** Windows integrated auth (Kerberos), client certificates and mTLS, and multiple profiles.
 - **Admin:** a remote app directory and config server.
 - **Excel:** an Excel adapter.

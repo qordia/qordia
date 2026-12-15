@@ -41,6 +41,7 @@ export const SIDEBAR: Group[] = [
       page('The admin service', '/docs/admin-service'),
       page('Audit and telemetry', '/docs/telemetry'),
       page('When things fail', '/docs/resilience'),
+      page('Virtual desktops', '/docs/vdi'),
     ],
   },
   {

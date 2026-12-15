@@ -86,6 +86,9 @@ app had no permission to make. Every line carries the hash of the one before, so
 That is an example, shortened and spread over lines. A record never holds a token, a document, or
 what the apps said to each other.
 
+Every file the runtime keeps is listed in [Virtual desktops](vdi.md), with which of them a profile
+that is kept should keep.
+
 ## Who can use it
 
 Qordia's own windows are made to meet WCAG 2.2 AA. The
