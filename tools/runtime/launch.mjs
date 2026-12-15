@@ -13,6 +13,8 @@ import { freePort, powershell, run } from './programs.mjs';
 export const IDENTIFIER = 'app.qordia.desktop';
 /** Where the runtime keeps its logs, audit files and crash dumps, beside the desks' own folders. */
 export const KEPT = join(process.env['LOCALAPPDATA'] ?? '', IDENTIFIER);
+/** How long a desk with `autosaveSeconds` 5 takes to save itself, in ms: five seconds, and one for its pages. */
+export const AUTOSAVE = 7_000;
 /** The runtime that `build` makes. */
 export const RUNTIME = `${process.env['CARGO_TARGET_DIR'] ?? 'target'}/debug/qordia-shell.exe`;
 const WEBVIEW2_POLICY =
@@ -284,6 +286,21 @@ export function testPolicy(dir, name, policy) {
  */
 export function testApp(appId) {
   return { appId, title: appId, type: 'web', details: { url: `${appId}/index.html` } };
+}
+
+/**
+ * The manifest of the desk `id`, named `name`, that opens the apps `appIds` as it starts, each with
+ * the page `writeDesk` writes.
+ * @param {string} id
+ * @param {string} name
+ * @param {string[]} appIds
+ */
+export function startingDesk(id, name, appIds) {
+  return {
+    platform: { id, name, startWorkspace: 'one' },
+    apps: appIds.map(testApp),
+    workspaces: [{ id: 'one', title: 'One', apps: appIds.map((appId) => ({ appId })) }],
+  };
 }
 
 /**

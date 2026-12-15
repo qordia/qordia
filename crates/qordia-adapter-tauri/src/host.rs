@@ -98,7 +98,7 @@ impl<R: Runtime> WindowHost for TauriWindowHost<R> {
     }
 
     fn move_to(&self, instance: &InstanceId, spot: Spot) -> Result<(), HostError> {
-        self.tell(instance, |window| window.set_position(position(spot)))
+        self.tell(instance, |window| put(window, spot))
     }
 
     fn reserve(&self, instance: &InstanceId, strip: Option<Strip>) -> Result<(), HostError> {
@@ -301,7 +301,21 @@ pub(crate) fn system_handle(ours: *mut core::ffi::c_void) -> tauri::Result<Optio
         .map_err(|error| std::io::Error::other(error).into())
 }
 
-pub(crate) fn position(spot: Spot) -> tauri::Position {
+/// Moves `window` to `spot` at the size it has. Windows scales a window that reaches a monitor of
+/// another scale, frame and all, which would take a pixel or two from its page each time.
+pub(crate) fn put<R: Runtime>(window: &WebviewWindow<R>, spot: Spot) -> tauri::Result<()> {
+    let scale = window.scale_factor()?;
+    let size = window.inner_size()?.to_logical::<f64>(scale);
+    window.set_position(position(spot))?;
+    let rescaled = (window.scale_factor()? - scale).abs() >= f64::EPSILON;
+    // One that is not at its own size, as minimised, keeps the size the system gives it.
+    if !rescaled || window.is_minimized()? || window.is_maximized()? || window.is_fullscreen()? {
+        return Ok(());
+    }
+    window.set_size(size)
+}
+
+fn position(spot: Spot) -> tauri::Position {
     match spot {
         Spot::Position(Position { x, y }) => LogicalPosition::new(x, y).into(),
         Spot::Corner(Corner { x, y, .. }) => PhysicalPosition::new(x, y).into(),

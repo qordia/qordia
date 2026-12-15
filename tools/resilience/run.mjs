@@ -25,7 +25,7 @@ import {
   build,
   drive,
   forget,
-  testApp,
+  startingDesk,
   webViewProcesses,
   writeDesk,
 } from '../runtime/launch.mjs';
@@ -49,12 +49,7 @@ const RENDERERS = "$_.CommandLine -like '*--type=renderer*'";
 build();
 forget(ID);
 mkdirSync(DIR, { recursive: true });
-const manifest = {
-  platform: { id: ID, name: 'Resilience test', startWorkspace: 'one' },
-  apps: APPS.map(testApp),
-  workspaces: [{ id: 'one', title: 'One', apps: APPS.map((appId) => ({ appId })) }],
-};
-const desk = writeDesk(DIR, manifest);
+const desk = writeDesk(DIR, startingDesk(ID, 'Resilience test', APPS));
 try {
   await drive(desk, `${DIR}/runtime.log`, async (port, pid) => {
     const before = await setUp(port);

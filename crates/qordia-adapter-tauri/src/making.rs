@@ -7,7 +7,7 @@ use url::Url;
 use crate::environment::{Profile, build_window};
 #[cfg(windows)]
 use crate::frame;
-use crate::host::{opened, position};
+use crate::host::{opened, put};
 use crate::protect;
 use crate::webview::{address, may_visit, origin, preload};
 use crate::window_label;
@@ -86,7 +86,7 @@ pub(crate) fn build<R: Runtime>(
         window.navigate(page).map_err(failed)?;
     }
     if let Some(spot @ Spot::Corner(_)) = spec.spot {
-        window.set_position(position(spot)).map_err(failed)?;
+        put(&window, spot).map_err(failed)?;
     }
     match spec.kind {
         Kind::App => opened(&window).map_err(failed)?,

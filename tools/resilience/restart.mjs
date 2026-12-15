@@ -9,17 +9,18 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { auditRecords } from '../runtime/audit.mjs';
 import { call, info, openApp, page } from '../runtime/devtools.mjs';
 import {
+  AUTOSAVE,
   BROWSER,
   build,
   forget,
   holdsSecrets,
   launch,
   stopDesk,
-  testApp,
+  startingDesk,
   webViewProcesses,
   writeDesk,
 } from '../runtime/launch.mjs';
-import { powershell } from '../runtime/programs.mjs';
+import { powershell, suspend } from '../runtime/programs.mjs';
 import { logOff } from '../runtime/window.mjs';
 
 const ID = 'restart-test';
@@ -29,17 +30,13 @@ const CHART = 'app-chart';
 const POSITION = { x: 333, y: 222 };
 /** The file whose making crashes a debug runtime. */
 const CRASH_NOW = resolve(DIR, 'crash-now');
-/** How long the desk takes to save its windows, in ms: five seconds, and one for its pages. */
-const AUTOSAVE = 7_000;
 
 build();
 forget(ID);
 mkdirSync(DIR, { recursive: true });
 rmSync(CRASH_NOW, { force: true });
 const manifest = {
-  platform: { id: ID, name: 'Restart test', startWorkspace: 'one' },
-  apps: [testApp('chart')],
-  workspaces: [{ id: 'one', title: 'One', apps: [{ appId: 'chart' }] }],
+  ...startingDesk(ID, 'Restart test', ['chart']),
   state: { local: { autosaveSeconds: 5 } },
 };
 const desk = writeDesk(DIR, manifest);
@@ -51,7 +48,7 @@ try {
   await sleep(AUTOSAVE);
   writeFileSync(CRASH_NOW, '');
   const second = await startsAgain(chart.id, runtime.pid, 'the runtime crashed');
-  suspend(second.pid);
+  suspend(String(second.pid));
   const why = 'the runtime did not respond for a minute';
   const third = await startsAgain(second.page, second.pid, why);
   await logOff(third.pid, () => Promise.resolve());
@@ -93,16 +90,4 @@ function runtimeProcess() {
   const pid = Number(found);
   equal(String(pid), found, 'the desk has more than one browser process');
   return pid;
-}
-
-/**
- * Suspends every thread of the process `pid`, so it no longer responds.
- * @param {number} pid
- */
-function suspend(pid) {
-  const native =
-    '[DllImport("ntdll.dll")] public static extern int NtSuspendProcess(IntPtr process);';
-  powershell(`
-    Add-Type -Namespace Qordia -Name Native -MemberDefinition '${native}'
-    [Qordia.Native]::NtSuspendProcess((Get-Process -Id ${String(pid)}).Handle)`);
 }

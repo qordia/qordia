@@ -86,6 +86,27 @@ export function powershell(script) {
 }
 
 /**
+ * Suspends every thread of the processes `ids`, a PowerShell list of their ids, so they no longer
+ * respond: for `ms` ms if given, else for good.
+ * @param {string} ids
+ * @param {number} [ms]
+ */
+export function suspend(ids, ms) {
+  const resume =
+    ms === undefined
+      ? ''
+      : `try { Start-Sleep -Milliseconds ${String(ms)} }
+         finally { foreach ($it in $all) { [void][Qordia.Native]::NtResumeProcess($it.Handle) } }`;
+  powershell(`
+    Add-Type -Namespace Qordia -Name Native -MemberDefinition '
+      [DllImport("ntdll.dll")] public static extern int NtSuspendProcess(IntPtr process);
+      [DllImport("ntdll.dll")] public static extern int NtResumeProcess(IntPtr process);'
+    $all = Get-Process -Id (@(${ids}) | Select-Object -Unique)
+    foreach ($it in $all) { [void][Qordia.Native]::NtSuspendProcess($it.Handle) }
+    ${resume}`);
+}
+
+/**
  * Starts the PowerShell `script` in Windows PowerShell, and waits until it says something. It then has
  * to wait for a line. Returns what it said, and what gives it the line and waits until it ends.
  * @param {string} script

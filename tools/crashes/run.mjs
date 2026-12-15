@@ -18,7 +18,7 @@ import {
   drive,
   ended,
   forget,
-  testApp,
+  startingDesk,
   testPolicy,
   unwatch,
   writeDesk,
@@ -45,12 +45,7 @@ const TEST_CRASH = 0xe0510001;
 build();
 forget(ID);
 mkdirSync(DIR, { recursive: true });
-const manifest = {
-  platform: { id: ID, name: 'Crashes test', startWorkspace: 'one' },
-  apps: [testApp('blotter')],
-  workspaces: [{ id: 'one', title: 'One', apps: [{ appId: 'blotter' }] }],
-};
-const desk = writeDesk(DIR, manifest);
+const desk = writeDesk(DIR, startingDesk(ID, 'Crashes test', ['blotter']));
 const collector = await collecting();
 try {
   const [runtime, webview] = await crash();

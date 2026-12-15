@@ -9,6 +9,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 
 import { call, closed, evaluate, info, invoke, openApp } from '../runtime/devtools.mjs';
 import {
+  AUTOSAVE,
   build,
   deskFolders,
   drive,
@@ -25,8 +26,6 @@ const LOG = `${DIR}/runtime.log`;
 const ID = 'state-test';
 const CHANNEL = 'fdc3.channel.1';
 const INSTRUMENT = { type: 'fdc3.instrument', id: { ticker: 'IBM' } };
-/** How long the desk takes to save itself: five seconds, and one for its pages. */
-const AUTOSAVE = 7_000;
 
 if (holdsSecrets()) {
   build();

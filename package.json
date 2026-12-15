@@ -21,7 +21,7 @@
     "test:audit": "pnpm --filter @qordia/cli... build && node tools/audit/run.mjs",
     "test:telemetry": "pnpm --filter @qordia/cli... build && node tools/telemetry/run.mjs",
     "test:crashes": "node tools/crashes/run.mjs",
-    "test:resilience": "pnpm --filter @qordia/cli... build && node tools/resilience/run.mjs && node tools/resilience/offline.mjs && node tools/resilience/restart.mjs",
+    "test:resilience": "pnpm --filter @qordia/cli... build && node tools/resilience/run.mjs && node tools/resilience/offline.mjs && node tools/resilience/restart.mjs && node tools/resilience/screens.mjs",
     "test:isolation": "node tools/isolation/run.mjs",
     "test:roles": "pnpm --filter @qordia/cli... --filter @qordia/storage-server... build && node tools/roles/run.mjs",
     "test:clipboard": "node tools/clipboard/run.mjs",
