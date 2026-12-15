@@ -151,7 +151,11 @@ fn fill(record: &mut AuditRecord, event: &Event<'_>) {
             record.storage = Some(storage(place));
         }
         Event::StorageRefused { place, .. } => record.storage = place.map(storage),
-        Event::SignedIn | Event::SignedOut | Event::SessionLocked | Event::SessionExpired => {}
+        Event::SignedIn
+        | Event::SignedOut
+        | Event::SessionLocked
+        | Event::SessionExpired
+        | Event::RuntimeRestarted(_) => {}
     }
 }
 

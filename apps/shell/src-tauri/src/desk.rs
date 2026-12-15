@@ -98,8 +98,17 @@ pub(crate) fn setup(app: &mut App, desk: Desk) -> Result<(), Box<dyn Error>> {
         runtime.opened_offline();
     }
     runtime.left_out(&desk.left_out);
+    #[cfg(windows)]
+    if let Some(after) = qordia_adapter_audit::restarted() {
+        runtime.restarted(after);
+    }
     runtime.start();
     keep_up(runtime, dues, reported)?;
+    // A developer starts the desk again themselves.
+    #[cfg(windows)]
+    if !desk.dev {
+        crate::watchdog::start(app.handle());
+    }
     Ok(())
 }
 

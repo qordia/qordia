@@ -13,11 +13,15 @@ mod desk;
 mod diagnostics;
 mod folders;
 mod logs;
+#[cfg(windows)]
+mod watchdog;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::Arc;
 
+#[cfg(windows)]
+use qordia_adapter_audit::run_watcher;
 use qordia_adapter_audit::{run_crash_watcher, watch_for_crashes};
 use qordia_adapter_http::{FETCH_TIMEOUT, HttpFetch, Network, OFFLINE_TIMEOUT, SystemClock};
 use qordia_adapter_keyring::OsKeyring;
@@ -48,6 +52,10 @@ use crate::folders::Kept;
 
 fn main() -> ExitCode {
     run_crash_watcher();
+    #[cfg(windows)]
+    if let Some(watched) = run_watcher(&SystemClock) {
+        return exit(watched);
+    }
     let context = context();
     let kept = Kept::new(&context);
     // The run's log and audit files are named by when it started.
@@ -57,10 +65,14 @@ fn main() -> ExitCode {
     if let Some(done) = diagnostics::when_asked(&kept, &args) {
         return done;
     }
-    let done = match sign_in_link(&args) {
+    exit(match sign_in_link(&args) {
         Some(link) => hand_over(context, &link),
         None => start(context, kept, started, &args),
-    };
+    })
+}
+
+/// The exit code for `done`. The user is told of a failure first.
+fn exit(done: Result<(), String>) -> ExitCode {
     match done {
         Ok(()) => ExitCode::SUCCESS,
         Err(message) => {
@@ -230,7 +242,11 @@ fn run(
         })
         .build(context)
         .map_err(|e| format!("cannot start: {e}"))?;
-    app.run(keep_running_in_tray);
+    app.run(|app, event| {
+        #[cfg(windows)]
+        watchdog::hear(app, &event);
+        keep_running_in_tray(app, event);
+    });
     Ok(())
 }
 

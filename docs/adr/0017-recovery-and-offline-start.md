@@ -60,15 +60,20 @@ says either.
 
 ### The runtime starts again after a crash, or when it is stuck
 
-ADR 0013 has a second process, the same binary, that waits to write the runtime's crash dump. It now
-also starts the runtime again, with the arguments it had:
+On Windows, a process of its own watches the runtime: the same binary, run again. It starts the
+runtime again, with the arguments it had:
 
 - after a crash, and
-- when the event loop has not answered for 60 seconds, for which it ends the runtime first. It counts
-  in steps and adds no more than one step at a time, so time asleep does not count.
+- when the event loop has not answered for 60 seconds, for which it ends the runtime first. It looks
+  12 times, 5 seconds apart, so time asleep does not count.
 
-The times of the last starts are in a file in the desk's folder, as each runtime starts a watcher of
-its own, and the same budget applies. The desk opens its last saved session, and tells the user.
+Over a pipe, the runtime says that its event loop runs, and at last that the desk ends, so that a crash
+on the way out does not bring it back. The same budget as for pages applies. The times of the last
+starts pass from one to the next in the environment, as each runtime starts a watcher of its own. The
+desk opens its last saved session, tells the user, and records `runtime.restarted`.
+
+It is not the process that writes the crash dump (ADR 0013), which the crate we use for that ends with
+the runtime. A desk started with `--dev` has no watcher: the CLI waits for the one it started.
 
 Windows can start a program again by itself (`RegisterApplicationRestart`), but only for a crash that
 reaches Windows Error Reporting, which the crash handler keeps from it, and only once it has run for

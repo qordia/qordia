@@ -29,6 +29,7 @@ export type AuditType =
   | 'app.closed'
   | 'window.unprotected'
   | 'page.failed'
+  | 'runtime.restarted'
   | 'bridge.connected'
   | 'bridge.rejected'
   | 'workspace.published'

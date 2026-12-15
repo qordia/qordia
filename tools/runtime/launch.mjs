@@ -105,7 +105,7 @@ export function notRun(checks, why) {
  * @param {string} log
  * @param {Record<string, string>} [env]
  */
-async function launch(desk, log, env) {
+export async function launch(desk, log, env) {
   const port = await freePort();
   const args = `--remote-debugging-port=${String(port)}`;
   if (process.env['GITHUB_ACTIONS']) {
@@ -144,6 +144,42 @@ async function launch(desk, log, env) {
     },
   };
 }
+
+/**
+ * Ends the process that watches the runtime `pid`, which it starts as the desk opens, so that the
+ * runtime does not start again after it crashes. Returns how many it ended.
+ * @param {number} pid
+ */
+export function unwatch(pid) {
+  // The one that writes the crash dump is started with no argument.
+  return stopRuntimes(` AND ParentProcessId=${String(pid)}`, '*--manifest*').length;
+}
+
+/**
+ * Ends every process of the runtime on `desk`, such as one that was started again, and returns their
+ * ids.
+ * @param {string} desk
+ */
+export function stopDesk(desk) {
+  return stopRuntimes('', `*--manifest*${desk}*`);
+}
+
+/**
+ * Ends the runtime's processes that `filter`, more of a WMI filter, and `like`, a pattern of their
+ * command line, find, and returns their ids.
+ * @param {string} filter
+ * @param {string} like
+ */
+function stopRuntimes(filter, like) {
+  const found = `Get-CimInstance Win32_Process -Filter "Name='qordia-shell.exe'${filter}" | Where-Object { $_.CommandLine -like '${like}' }`;
+  const ids = powershell(
+    `${found} | ForEach-Object { Stop-Process -Force $_.ProcessId; $_.ProcessId }`,
+  );
+  return ids.split(/\s+/).filter((id) => id !== '');
+}
+
+/** What tells WebView2's browser process among those that `webViewProcesses` lists. */
+export const BROWSER = "$_.CommandLine -notlike '*--type=*'";
 
 /**
  * The PowerShell that lists WebView2's processes of the desk `id`. Each has the folder of the desk's

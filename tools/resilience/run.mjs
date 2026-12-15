@@ -20,7 +20,15 @@ import {
   poll,
   until,
 } from '../runtime/devtools.mjs';
-import { build, drive, forget, testApp, webViewProcesses, writeDesk } from '../runtime/launch.mjs';
+import {
+  BROWSER,
+  build,
+  drive,
+  forget,
+  testApp,
+  webViewProcesses,
+  writeDesk,
+} from '../runtime/launch.mjs';
 import { powershell } from '../runtime/programs.mjs';
 import { answer, click, show, windowIs } from '../runtime/window.mjs';
 
@@ -36,7 +44,6 @@ const NEWS = 'app-news.localhost';
 /** A module of Qordia's own, which a desk that lists none runs. */
 const DOCK = 'module-qordia-dock.localhost';
 /** The process that runs WebView2's others has no type, and one that runs pages this one. */
-const BROWSER = "$_.CommandLine -notlike '*--type=*'";
 const RENDERERS = "$_.CommandLine -like '*--type=renderer*'";
 
 build();

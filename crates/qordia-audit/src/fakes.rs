@@ -14,8 +14,8 @@ use qordia_types::state_v1::{DocumentKind, DocumentScope};
 use url::Url;
 
 use crate::{
-    AuditSink, Auditor, Caller, Context, Event, Failure, Origin, Place, Sealed, Span, Telemetry,
-    record,
+    AuditSink, Auditor, Caller, Context, Event, Failure, Origin, Place, RuntimeFailure, Sealed,
+    Span, Telemetry, record,
 };
 
 pub use fleet::{MemoryFleet, check_fleet, heartbeat};
@@ -249,6 +249,7 @@ fn the_rest<'a>(app: &'a AppId, instance: &'a InstanceId, refused: Failure<'a>) 
             whose: Caller::App(app, instance),
             reason: "the process that ran it ended",
         },
+        Event::RuntimeRestarted(RuntimeFailure::Hung),
         Event::BridgeConnected(app),
         Event::BridgeRejected {
             app: None,

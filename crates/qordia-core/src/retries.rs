@@ -25,6 +25,19 @@ impl Retries {
         self.0.push(now);
         Some(wait)
     }
+
+    /// When each was, for a process that goes on counting them.
+    #[must_use]
+    pub fn tried(&self) -> &[Timestamp] {
+        &self.0
+    }
+}
+
+impl FromIterator<Timestamp> for Retries {
+    /// The tries another process counted.
+    fn from_iter<T: IntoIterator<Item = Timestamp>>(tried: T) -> Self {
+        Self(tried.into_iter().take(Limit::Retries.max()).collect())
+    }
 }
 
 #[cfg(test)]

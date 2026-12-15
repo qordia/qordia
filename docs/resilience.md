@@ -29,6 +29,16 @@ minute at the earliest. A module that hangs loads again without asking.
 Only Windows says that a page hangs. On macOS the runtime hears only of pages whose process ended, and
 on Linux of neither.
 
+## When the runtime fails
+
+On Windows, the runtime starts again by itself when it crashes, or when it has not responded for a
+minute, for which it is ended first. The desk opens with its windows as it last
+[saved](manifest.md#layouts-and-state) them, and a system notification tells the user.
+
+Like a page, it has three tries within 10 minutes. After that, a message says so, and the desk stays
+closed until the user starts it. It does not start again when someone ends it, as from Task Manager, or
+when a developer started it with `--dev`. A crash while the desk still opens is not tried again.
+
 ## When the desk's server is down
 
 The runtime keeps the last manifest of each [signed desk](policy.md#signed-desks) it opened from a
@@ -49,12 +59,14 @@ error of its own (500 to 599), the desk opens from that copy, and a system notif
 
 ## What is recorded
 
-Each failure is an [audit record](telemetry.md#audit-records) of type `page.failed`, with the app or
-module and what happened. When the browser process ends, WebView2 may report both that and the end of a
-page's own process, and each is a record. The crash dump WebView2 writes for a page is
+Each failure is an [audit record](telemetry.md#audit-records): `page.failed` for a page, with the
+app or module and what happened, and `runtime.restarted` for the runtime. When the browser process
+ends, WebView2 may report both that and the end of a page's own process, and each is a record. The crash dump WebView2 writes for a page is
 [kept, and sent only if policy says where](telemetry.md#crash-reports).
 
-You can change what the user reads: the [desk's strings](manifest.md) from `stopped` to `offlineWhy`.
+You can change what the user reads: the [desk's strings](manifest.md) from `stopped` to
+`restartedWhy`.
 
 In this repository, `pnpm test:resilience` crashes, kills and hangs the pages of the real runtime, on
-Windows, checks that each comes back, and opens a signed desk without its server.
+Windows, checks that each comes back, opens a signed desk without its server, and crashes and hangs
+the runtime.

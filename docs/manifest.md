@@ -294,6 +294,7 @@ and `qordia.desk.locale`, with their values), the title of their group, `qordia.
 | `moduleStopped` | It failed several times. It comes back when you start the desk again. (a system notification titled `stopped`) |
 | `hung`, `hungWhy`, `reload`, `wait` | {app} is not responding, You can wait for it, or load it again and lose what you have not saved in it., Load again, Wait (the question about an app that hangs) |
 | `offline`, `offlineWhy` | The desk opened without its server, The server does not answer, so the desk is as it was when it last did. (a system notification) |
+| `restarted`, `restartedWhy` | The desk started again, It had stopped working. Your windows are as the desk last saved them. (a system notification) |
 | `signIn`, `cancel` | Sign in, Cancel (the sign-in page) |
 | `continueInBrowser`, `signedIn` | Continue in your browser., You are signed in to the desk. |
 | `whySignedOut`, `whyLocked`, `whyExpired` | Sign in to open your apps., The desk is locked, as nobody has used it for a while., Your session has ended. |

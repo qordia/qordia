@@ -1,7 +1,13 @@
 //! The desktop around a desk: its tray, its icon, the prompt for desks opened from links,
 //! start-up failure reports, and staying in the tray when the last window closes.
 
+#[cfg(windows)]
+use core::time::Duration;
 use std::sync::Arc;
+#[cfg(windows)]
+use std::sync::mpsc::SyncSender;
+#[cfg(windows)]
+use std::thread;
 
 use tauri::image::Image;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
@@ -260,6 +266,49 @@ pub fn keep_running_in_tray<R: Runtime>(_app: &AppHandle<R>, event: RunEvent) {
     {
         api.prevent_exit();
     }
+}
+
+/// Whether `event` ends the desk: an explicit exit, unlike the last window closing.
+#[must_use]
+pub fn desk_ends(event: &RunEvent) -> bool {
+    matches!(
+        event,
+        RunEvent::ExitRequested { code: Some(_), .. } | RunEvent::Exit
+    )
+}
+
+/// Runs `beat` on a thread of its own, again and again, `every` after the last, but only once the
+/// event loop of `app` has answered. Until `beat` returns `false`, or the event loop ends.
+#[cfg(windows)]
+pub fn while_responsive<R: Runtime>(
+    app: &AppHandle<R>,
+    every: Duration,
+    mut beat: impl FnMut() -> bool + Send + 'static,
+) {
+    let app = app.clone();
+    let beating = move || {
+        loop {
+            if !runs(&app) || !beat() {
+                return;
+            }
+            thread::sleep(every);
+        }
+    };
+    let thread = thread::Builder::new().name("qordia-beat".to_owned());
+    if let Err(error) = thread.spawn(beating) {
+        tracing::warn!(%error, "nothing tells that the event loop runs");
+    }
+}
+
+/// Whether the event loop of `app` runs: it waits until the loop answers.
+#[cfg(windows)]
+fn runs<R: Runtime>(app: &AppHandle<R>) -> bool {
+    let ask = |answer: SyncSender<()>| {
+        app.run_on_main_thread(move || {
+            answer.try_send(()).ok();
+        })
+    };
+    crate::environment::answered(ask).is_ok()
 }
 
 #[cfg(test)]

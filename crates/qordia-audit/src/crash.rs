@@ -26,6 +26,37 @@ impl Crashed {
     }
 }
 
+/// Why the runtime was started again.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RuntimeFailure {
+    /// It crashed.
+    Crashed,
+    /// Its event loop did not answer, so it was ended.
+    Hung,
+}
+
+impl RuntimeFailure {
+    /// Every one.
+    pub const ALL: [Self; 2] = [Self::Crashed, Self::Hung];
+
+    /// Its name, for the process that is started again.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Crashed => "crashed",
+            Self::Hung => "hung",
+        }
+    }
+
+    /// What a record says of it.
+    pub(crate) const fn reason(self) -> &'static str {
+        match self {
+            Self::Crashed => "the runtime crashed",
+            Self::Hung => "the runtime did not respond for a minute",
+        }
+    }
+}
+
 /// A minidump kept on this computer.
 #[derive(Debug)]
 pub struct Minidump {

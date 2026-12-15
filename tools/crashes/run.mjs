@@ -20,6 +20,7 @@ import {
   forget,
   testApp,
   testPolicy,
+  unwatch,
   writeDesk,
 } from '../runtime/launch.mjs';
 import { listen } from '../runtime/programs.mjs';
@@ -72,11 +73,13 @@ async function crash() {
   const { code } = await ended(
     desk,
     `${DIR}/runtime-crash.log`,
-    async (port) => {
+    async (port, pid) => {
       const blotter = await openApp(port, 'app-blotter');
       await crashPage(blotter);
       const kept = () => Promise.resolve(dumps(REPORTS).length > 0 || undefined);
       await poll(kept, 30_000, 'WebView2 kept no dump of the page');
+      // Otherwise it starts again, and takes WebView2's dumps.
+      equal(unwatch(pid), 1, 'nothing watched the runtime');
       writeFileSync(CRASH_NOW, '');
     },
     { QORDIA_TEST_CRASH: CRASH_NOW },

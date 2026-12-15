@@ -6,6 +6,11 @@ use qordia_types::audit_event_v1::{AuditPolicy, AuditType};
 use qordia_types::state_v1::{DocumentKind, DocumentScope};
 use url::Url;
 
+use crate::RuntimeFailure;
+
+/// Why a window that should stay out of captures does not.
+const UNPROTECTED: &str = "this system cannot keep the window out of screenshots and recordings";
+
 /// An app's instance or a module: what a refused call came from, or whose a window is.
 #[derive(Clone, Copy, Debug)]
 pub enum Caller<'a> {
@@ -174,6 +179,8 @@ pub enum Event<'a> {
         /// How.
         reason: &'a str,
     },
+    /// The runtime started again by itself, after it failed.
+    RuntimeRestarted(RuntimeFailure),
     /// A bridge client connected as an app.
     BridgeConnected(&'a AppId),
     /// A bridge client was refused.
@@ -245,6 +252,7 @@ impl Event<'_> {
             Self::AppClosed(..) => AuditType::AppClosed,
             Self::WindowUnprotected(_) => AuditType::WindowUnprotected,
             Self::PageFailed { .. } => AuditType::PageFailed,
+            Self::RuntimeRestarted(_) => AuditType::RuntimeRestarted,
             Self::BridgeConnected(_) => AuditType::BridgeConnected,
             Self::BridgeRejected { .. } => AuditType::BridgeRejected,
             Self::WorkspacePublished { .. } => AuditType::WorkspacePublished,
@@ -295,11 +303,9 @@ impl Event<'_> {
             Self::PermissionDenied { reason, .. } => {
                 Some((ErrorCode::PermissionDenied, Some(reason)))
             }
-            Self::WindowUnprotected(_) => Some((
-                ErrorCode::Unavailable,
-                Some("this system cannot keep the window out of screenshots and recordings"),
-            )),
+            Self::WindowUnprotected(_) => Some((ErrorCode::Unavailable, Some(UNPROTECTED))),
             Self::PageFailed { reason, .. } => Some((ErrorCode::Unavailable, Some(reason))),
+            Self::RuntimeRestarted(after) => Some((ErrorCode::Unavailable, Some(after.reason()))),
             Self::StorageRefused { code, .. } => Some((code, None)),
             Self::PolicyApplied { refused: None, .. }
             | Self::ManifestLoaded { .. }
@@ -360,6 +366,7 @@ impl Event<'_> {
             | Self::SignedOut
             | Self::SessionLocked
             | Self::SessionExpired
+            | Self::RuntimeRestarted(_)
             | Self::BridgeRejected { .. }
             | Self::UpdateApplied { .. }
             | Self::UpdateRejected { .. }

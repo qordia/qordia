@@ -62,6 +62,10 @@ pub enum OwnText {
     Offline,
     /// What that means.
     OfflineWhy,
+    /// What the user is told of a desk that started again by itself.
+    Restarted,
+    /// Why, and what is left of their windows.
+    RestartedWhy,
 }
 
 impl OwnText {
@@ -109,6 +113,11 @@ impl OwnText {
             Self::OfflineWhy => (
                 "offlineWhy",
                 "The server does not answer, so the desk is as it was when it last did.",
+            ),
+            Self::Restarted => ("restarted", "The desk started again"),
+            Self::RestartedWhy => (
+                "restartedWhy",
+                "It had stopped working. Your windows are as the desk last saved them.",
             ),
         }
     }
