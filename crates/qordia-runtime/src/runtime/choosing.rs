@@ -39,7 +39,10 @@ impl From<&Choice> for Chosen {
             app_id: AppIdentifier {
                 app_id: choice.app.app_id.clone(),
                 desktop_agent: None,
-                instance_id: choice.window.as_ref().map(|w| w.instance_id.clone()),
+                instance_id: choice.window.as_ref().map_or_else(
+                    || choice.program.as_ref().map(|p| p.instance_id.clone()),
+                    |w| Some(w.instance_id.clone()),
+                ),
             },
         }
     }

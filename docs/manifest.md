@@ -70,7 +70,7 @@ which Qordia refuses.
 - `"web"`: the app opens in the desk's windows from `details.url`
   ([below](#where-an-app-loads-from)).
 - `"other"`: a program that runs outside the desk, such as a Node.js service, and joins it over
-  the local bridge. Its `details` is `{}`. The desk never starts it, and it has no window, so it
+  the [local bridge](bridge.md). Its `details` is `{}`. The desk never starts it, and it has no window, so it
   takes none of `window`, `session`, `protection` and `theme`, and no layout opens it. While it
   runs, other apps find it and raise its intents as they do a web app's, and it gets only the
   `permissions` its entry lists.

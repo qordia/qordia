@@ -44,6 +44,12 @@ impl Kept {
         self.within("crashes").map(Crashes::new)
     }
 
+    /// The folder of the files that tell programs on this computer where each desk's local bridge
+    /// listens (docs/bridge.md).
+    pub(crate) fn bridge(&self) -> Option<PathBuf> {
+        self.within("bridge")
+    }
+
     /// The file that keeps the id of this installation.
     pub(crate) fn installation(&self) -> Option<PathBuf> {
         self.within("installation")

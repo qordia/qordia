@@ -8,6 +8,7 @@
 #![cfg_attr(windows, allow(linker_messages))]
 
 mod audit;
+mod bridge;
 mod crashes;
 mod desk;
 mod diagnostics;
@@ -245,6 +246,7 @@ fn run(
     app.run(|app, event| {
         #[cfg(windows)]
         watchdog::hear(app, &event);
+        bridge::hear(app, &event);
         keep_running_in_tray(app, event);
     });
     Ok(())

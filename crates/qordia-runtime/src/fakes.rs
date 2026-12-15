@@ -87,11 +87,13 @@ impl Transport for RecordingBridge {
     }
 }
 
-impl Bridge for RecordingBridge {
+impl EventSink for RecordingBridge {
     fn publish(&self, event: &Event, audience: &[InstanceId]) {
         self.events.publish(event, audience);
     }
+}
 
+impl Bridge for RecordingBridge {
     fn disconnect(&self, instance: &InstanceId, error: &PlatformError) {
         lock(&self.ended).push((instance.clone(), error.clone()));
     }

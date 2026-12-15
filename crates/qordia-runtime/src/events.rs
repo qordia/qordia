@@ -74,11 +74,9 @@ impl Event {
 }
 
 /// The `Bridge` port: the desk's local bridge, which carries the desktop agent's messages and the
-/// desk's events to the programs connected to it.
-pub trait Bridge: Transport {
-    /// Publishes one event to the programs of `audience` that watch events. It must not block or
-    /// call back into the runtime.
-    fn publish(&self, event: &Event, audience: &[InstanceId]);
+/// desk's events to the programs connected to it. The runtime publishes to it only the events of
+/// programs that watch them.
+pub trait Bridge: Transport + EventSink {
     /// Ends the connection of `instance`, telling the program `error`. It must not block or call
     /// back: once the connection has ended, the bridge reports it as any other end.
     fn disconnect(&self, instance: &InstanceId, error: &PlatformError);

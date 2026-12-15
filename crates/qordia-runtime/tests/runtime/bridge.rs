@@ -10,7 +10,7 @@ use qordia_permissions::Command;
 use qordia_runtime::Caller;
 use qordia_types::ErrorCode;
 use qordia_types::audit_event_v1::AuditType;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::support::{
     Desk, app, desk_for, fixture_with, manifest_signing_in, push_prices, sign_out, signed_in_on,
@@ -27,8 +27,7 @@ fn desk() -> Desk {
 
 /// The prices program, joined.
 fn joined(desk: &Desk) -> InstanceId {
-    let metadata = desk.runtime.bridge_join(&app("prices"), |_| {}).unwrap();
-    InstanceId::parse(metadata.instance_id.as_deref().unwrap()).unwrap()
+    desk.runtime.bridge_join(&app("prices"), |_| {}).unwrap().0
 }
 
 fn last_audit(desk: &Desk) -> (AuditType, Option<ErrorCode>, Option<String>) {
@@ -39,10 +38,10 @@ fn last_audit(desk: &Desk) -> (AuditType, Option<ErrorCode>, Option<String>) {
 #[test]
 fn a_program_joins_the_agent_and_hears_from_it_through_the_bridge() {
     let desk = desk();
-    let metadata = desk.runtime.bridge_join(&app("prices"), |_| {}).unwrap();
+    let (program, metadata) = desk.runtime.bridge_join(&app("prices"), |_| {}).unwrap();
     assert_eq!(metadata.app_id, "prices");
     assert_eq!(metadata.title.as_deref(), Some("Prices"));
-    let program = InstanceId::parse(metadata.instance_id.as_deref().unwrap()).unwrap();
+    assert_eq!(metadata.instance_id.as_deref(), Some(program.as_str()));
     let ok = (AuditType::BridgeConnected, None, Some("prices".to_owned()));
     assert_eq!(last_audit(&desk), ok);
     desk.post(&program, "getInfoRequest", &json!({}));
@@ -162,12 +161,27 @@ fn a_program_calls_only_what_one_without_a_window_may() {
 }
 
 #[test]
-fn a_program_hears_of_the_state_it_may_use() {
+fn a_program_hears_of_the_state_it_may_use_once_it_watches() {
     let desk = desk();
     let program = joined(&desk);
     let dock = desk.open("dock");
     desk.events.take();
     let keep = json!({ "key": "last", "value": 1, "scope": "user" });
+    desk.call(&dock, Command::SetState, &keep).ok();
+    assert!(desk.bridge.events.take().is_empty(), "not yet watching");
+    let watch = desk.call_as(
+        &Caller::Bridge(program.clone()),
+        Command::WatchEvents,
+        &json!({}),
+    );
+    assert_eq!(watch.ok(), Value::Null);
+    let window = desk.call(&dock, Command::WatchEvents, &json!({}));
+    assert_eq!(
+        window.error().0,
+        ErrorCode::InvalidInput,
+        "a page watches through its own channel"
+    );
+    let keep = json!({ "key": "last", "value": 2, "scope": "user" });
     desk.call(&dock, Command::SetState, &keep).ok();
     let heard = desk.bridge.events.take();
     assert_eq!(heard.len(), 1, "{heard:?}");
@@ -214,7 +228,7 @@ fn a_program_joins_only_while_someone_is_signed_in_and_is_gone_as_they_sign_out(
 }
 
 #[test]
-fn a_running_program_is_offered_as_one_and_not_as_a_new_window() {
+fn a_running_program_is_offered_and_picked_as_one_and_not_as_a_new_window() {
     let manifest = fixture_with(push_prices);
     let desk = choosing::desk_with_modules(manifest, &[choosing::resolver("acme.resolver")]);
     let (desk, opened) = choosing::start(desk);
@@ -227,7 +241,7 @@ fn a_running_program_is_offered_as_one_and_not_as_a_new_window() {
         .map(|p| json!({ "appId": "prices", "instanceId": p.as_str() }));
     let offered: Vec<_> = offered.chain([json!({ "appId": "prices" })]).collect();
     let options = json!([{ "intent": { "name": "GetPrice" }, "apps": offered }]);
-    desk.call(
+    let raised = desk.call(
         &blotter,
         Command::Fdc3ChooseIntent,
         &json!({ "appIntents": options }),
@@ -244,6 +258,13 @@ fn a_running_program_is_offered_as_one_and_not_as_a_new_window() {
         assert_eq!(choice["program"], expected);
         assert_eq!(choice.get("window"), None);
     }
+    let id = asked["id"].as_u64().unwrap();
+    choosing::answer(&desk, &resolver, id, Some(1));
+    let second = json!({ "appId": "prices", "instanceId": programs[1].as_str() });
+    assert_eq!(
+        raised.ok(),
+        json!({ "intent": "GetPrice", "appId": second })
+    );
 }
 
 #[test]

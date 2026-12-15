@@ -168,6 +168,7 @@ impl Runtime {
             }
             Command::KeptCopy => Ok(Next::Answer(Answer::Copy(self.kept_copy(me, who)?))),
             Command::SaveWorkspace => Ok(Next::Save(need(args.name, "name")?)),
+            Command::WatchEvents => self.bridge_watch(me).map(Next::Answer),
             Command::PublishWorkspace | Command::UnpublishWorkspace => {
                 let change = self.team_change(command, args.name, args.role)?;
                 Ok(Next::Publish(change))

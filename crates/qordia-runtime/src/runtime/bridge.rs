@@ -19,8 +19,8 @@ use qordia_types::fdc3::AppMetadata;
 use qordia_windows::WindowError;
 use qordia_workspace::UserKey;
 
-use super::Runtime;
 use super::choices::IntentChoice;
+use super::{Answer, Runtime};
 use crate::error::{RuntimeError, to_platform_error};
 use crate::events::{Bridge, Event};
 
@@ -31,6 +31,8 @@ pub(super) struct Client {
     /// Whether that user has signed out or lost the app, so the program is gone from the desk
     /// while its connection ends.
     gone: bool,
+    /// Whether it hears the desk's events (`watch_events`).
+    watching: bool,
 }
 
 /// The programs on the bridge, by instance. Taken after the agent, never before, and held only to
@@ -41,8 +43,8 @@ impl Runtime {
     /// `bridge_join`: a program on the bridge joins the desktop agent as an instance of `app`,
     /// which must be an app of `type` `other` that the desk has for its user. `attach` runs with
     /// the new instance once the agent has taken it, before anything is sent to it: there the
-    /// bridge routes the instance's messages to the program. Returns its metadata, as `getInfo`
-    /// would tell it. Each join, and each refusal, has an audit record.
+    /// bridge routes the instance's messages to the program. Returns the instance, and its metadata
+    /// as `getInfo` would tell it. Each join, and each refusal, has an audit record.
     ///
     /// # Errors
     ///
@@ -54,7 +56,7 @@ impl Runtime {
         &self,
         app: &AppId,
         attach: impl FnOnce(&InstanceId),
-    ) -> Result<AppMetadata, RuntimeError> {
+    ) -> Result<(InstanceId, AppMetadata), RuntimeError> {
         let joined = self.join_client(app, attach);
         match &joined {
             Ok(_) => self.ports.audit.record(&Audited::BridgeConnected(app)),
@@ -67,7 +69,7 @@ impl Runtime {
         &self,
         app: &AppId,
         attach: impl FnOnce(&InstanceId),
-    ) -> Result<AppMetadata, RuntimeError> {
+    ) -> Result<(InstanceId, AppMetadata), RuntimeError> {
         self.user()?;
         let app = self.app(app)?;
         if app.source.has_windows() {
@@ -81,8 +83,16 @@ impl Runtime {
             let mut clients = self.clients();
             let user = self.user()?;
             Limit::BridgeClients.check(clients.len() + 1)?;
-            let (app, gone) = (app.id.clone(), false);
-            clients.insert(instance.clone(), Client { app, user, gone });
+            let (app, gone, watching) = (app.id.clone(), false, false);
+            clients.insert(
+                instance.clone(),
+                Client {
+                    app,
+                    user,
+                    gone,
+                    watching,
+                },
+            );
         }
         let connected = Input::Connected {
             instance: instance.clone(),
@@ -95,7 +105,7 @@ impl Runtime {
             self.bridge_left(&instance);
             return Err(error);
         }
-        Ok(metadata)
+        Ok((instance, metadata))
     }
 
     /// Whether the program `instance` of `app` is on the desk still, for a user who has its app.
@@ -190,13 +200,34 @@ impl Runtime {
             drop(clients);
             return self.ports.events.publish(event, audience);
         }
-        let (programs, pages): (Vec<InstanceId>, Vec<InstanceId>) = audience
-            .iter()
-            .cloned()
-            .partition(|i| clients.contains_key(i));
+        let (mut pages, mut programs) = (Vec::new(), Vec::new());
+        for instance in audience {
+            match clients.get(instance) {
+                None => pages.push(instance.clone()),
+                Some(client) if client.watching && !client.gone => programs.push(instance.clone()),
+                Some(_) => {}
+            }
+        }
         drop(clients);
         self.ports.events.publish(event, &pages);
-        bridge.publish(event, &programs);
+        if !programs.is_empty() {
+            bridge.publish(event, &programs);
+        }
+    }
+
+    /// `watch_events` from the program `me`: from now on, the desk's events that it may hear of
+    /// reach it through the bridge. A page watches through its own channel, never through here.
+    ///
+    /// # Errors
+    ///
+    /// [`RuntimeError::BadCall`] for anything but a program on the bridge.
+    pub(super) fn bridge_watch(&self, me: &InstanceId) -> Result<Answer, RuntimeError> {
+        let mut clients = self.clients();
+        let client = clients.get_mut(me).filter(|client| !client.gone);
+        let client = client
+            .ok_or_else(|| RuntimeError::BadCall("`watch_events` is not a call".to_owned()))?;
+        client.watching = true;
+        Ok(Answer::Passed)
     }
 
     /// Delivers what the agent sends: to the programs on the bridge through it, and to every other

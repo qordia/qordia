@@ -3,6 +3,7 @@
 
 use std::error::Error;
 use std::io;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, sync_channel};
 use std::thread;
@@ -26,6 +27,7 @@ use qordia_theme::ThemeStack;
 use tauri::image::Image;
 use tauri::{App, Manager};
 
+use crate::bridge::{Bridge, open_bridge};
 use crate::folders::Kept;
 use crate::{audit, crashes, diagnostics};
 
@@ -58,7 +60,7 @@ pub(crate) struct Desk {
 
 /// Starts `desk`'s runtime in `app`, with the threads that keep it up.
 pub(crate) fn setup(app: &mut App, desk: Desk) -> Result<(), Box<dyn Error>> {
-    let (ports, dues, reported) = ports(app, &desk)?;
+    let (ports, dues, reported, bridge) = ports(app, &desk)?;
     let runtime = Runtime::new(desk.manifest, desk.modules, ports)
         .with_dev(desk.dev)
         .with_own_icon(desk.icon.is_some())
@@ -96,11 +98,7 @@ pub(crate) fn setup(app: &mut App, desk: Desk) -> Result<(), Box<dyn Error>> {
             keyring,
         );
     }
-    let kept = desk.kept;
-    let diagnose = move |runtime: &Runtime| {
-        diagnostics::to_downloads(&kept, reports.as_deref(), runtime);
-    };
-    tray(app, desk.icon, diagnose)?;
+    tray_saving_diagnostics(app, desk.icon, desk.kept, reports)?;
     #[cfg(any(windows, target_os = "linux"))]
     register_link_scheme(app);
     if desk.offline {
@@ -112,6 +110,7 @@ pub(crate) fn setup(app: &mut App, desk: Desk) -> Result<(), Box<dyn Error>> {
         runtime.restarted(after);
     }
     runtime.start();
+    open_bridge(app, &runtime, bridge, &random);
     keep_up(runtime, dues, reported)?;
     // A developer starts the desk again themselves.
     #[cfg(windows)]
@@ -121,8 +120,23 @@ pub(crate) fn setup(app: &mut App, desk: Desk) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-/// A runtime's ports, with where it hears that a sync is due and what sign-in reported.
-type Wired = (Ports, Receiver<()>, Receiver<Report>);
+/// Adds the desk's tray, whose menu saves the diagnostics of the desk that keeps `kept` and has
+/// its webviews' crash `reports` there.
+fn tray_saving_diagnostics(
+    app: &App,
+    icon: Option<Image<'static>>,
+    kept: Kept,
+    reports: Option<PathBuf>,
+) -> tauri::Result<()> {
+    let diagnose = move |runtime: &Runtime| {
+        diagnostics::to_downloads(&kept, reports.as_deref(), runtime);
+    };
+    tray(app, icon, diagnose)
+}
+
+/// A runtime's ports, with where it hears that a sync is due and what sign-in reported, and the
+/// bridge it opens once it runs.
+type Wired = (Ports, Receiver<()>, Receiver<Report>, Option<Bridge>);
 
 /// The ports of `desk`'s runtime in `app`.
 fn ports(app: &mut App, desk: &Desk) -> Result<Wired, Box<dyn Error>> {
@@ -147,6 +161,7 @@ fn ports(app: &mut App, desk: &Desk) -> Result<Wired, Box<dyn Error>> {
     let (due, dues) = sync_channel(1);
     let telemetry = desk.policies.telemetry();
     let spans = telemetry.and_then(|it| audit::spans(&it, &desk.network, &desk.secrets));
+    let bridge = Bridge::of(&desk.manifest, &desk.policies, &desk.kept);
     let ports = Ports {
         host: Arc::new(TauriWindowHost::new(app.handle().clone())),
         ids: random.clone(),
@@ -154,7 +169,7 @@ fn ports(app: &mut App, desk: &Desk) -> Result<Wired, Box<dyn Error>> {
         notifier: Arc::new(notifier(app)),
         hotkeys: hotkeys(app.handle()),
         transport: pages,
-        bridge: None,
+        bridge: bridge.as_ref().map(Bridge::port),
         clock: Arc::new(SystemClock),
         idp: Arc::new(HttpIdp::new(&desk.network, tasks.clone(), reports.clone())?),
         browser: Arc::new(SystemBrowser::new(tasks, reports)),
@@ -167,7 +182,7 @@ fn ports(app: &mut App, desk: &Desk) -> Result<Wired, Box<dyn Error>> {
         telemetry: spans,
         appearance: Arc::new(SystemLookReader),
     };
-    Ok((ports, dues, reported))
+    Ok((ports, dues, reported, bridge))
 }
 
 /// The notifier of `app`, whose toasts show the icon of its windows: the desk's, its theme's or
