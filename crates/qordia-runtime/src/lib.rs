@@ -42,7 +42,7 @@ mod team;
 mod theme;
 
 pub use error::{RuntimeError, to_platform_error};
-pub use events::{Event, EventSink, Hotkeys, SystemNotifier};
+pub use events::{Bridge, Event, EventSink, Hotkeys, SystemNotifier};
 #[cfg(not(target_arch = "wasm32"))]
 pub use files::{ReadError, inside, read_file};
 #[cfg(not(target_arch = "wasm32"))]

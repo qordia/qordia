@@ -2,6 +2,7 @@
 //! desktop agent.
 
 mod answers;
+mod bridge;
 mod calls;
 mod choices;
 mod choosing;
@@ -65,7 +66,7 @@ pub use theming::theme_app_icon;
 
 use crate::activity::Activity;
 use crate::error::RuntimeError;
-use crate::events::{EventSink, Hotkeys, SystemNotifier};
+use crate::events::{Bridge, EventSink, Hotkeys, SystemNotifier};
 use crate::reloading::Reloading;
 use crate::state::StateSync;
 use choosing::Choosing;
@@ -107,6 +108,8 @@ pub struct Ports {
     pub hotkeys: Arc<dyn Hotkeys>,
     /// Carries the desktop agent's messages to app instances.
     pub transport: Arc<dyn Transport>,
+    /// The desk's local bridge, unless machine policy closes it.
+    pub bridge: Option<Arc<dyn Bridge>>,
     /// The time.
     pub clock: Arc<dyn Clock>,
     /// Talks to the sign-in provider.
@@ -163,6 +166,8 @@ pub struct Runtime {
     session: Mutex<Session>,
     /// What belongs to each app window. Held only to read or write it.
     owned: Mutex<BTreeMap<InstanceId, Owned>>,
+    /// The programs on the desk's local bridge.
+    clients: Mutex<bridge::Clients>,
     /// The desk's layout. The registry may be taken while it is held, but no port is called.
     layout: Mutex<Layout>,
     leaving: Mutex<Leaving>,
@@ -258,6 +263,7 @@ impl Runtime {
             session: Mutex::new(Session::new(broker.as_ref())),
             broker: broker.map(Mutex::new),
             owned: Mutex::new(BTreeMap::new()),
+            clients: Mutex::default(),
             layout: Mutex::new(Layout::default()),
             leaving: Mutex::default(),
             last_sync: Condvar::new(),

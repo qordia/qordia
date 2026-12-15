@@ -3,10 +3,13 @@
 use std::sync::Mutex;
 
 use qordia_core::{InstanceId, lock};
+use qordia_fdc3::fakes::RecordingTransport;
+use qordia_fdc3::{AgentMessage, Transport};
 use qordia_manifest::Hotkey;
+use qordia_types::PlatformError;
 use serde_json::Value;
 
-use crate::events::{Event, EventSink, Hotkeys, SystemNotifier};
+use crate::events::{Bridge, Event, EventSink, Hotkeys, SystemNotifier};
 
 /// Records every event, as pages get it, with the instances that may hear of it.
 #[derive(Debug, Default)]
@@ -57,5 +60,39 @@ impl RecordingHotkeys {
 impl Hotkeys for RecordingHotkeys {
     fn set(&self, keys: &[Hotkey]) {
         lock(&self.0).push(keys.iter().map(ToString::to_string).collect());
+    }
+}
+
+/// Records what the bridge is asked to do: the agent's messages to programs, the events published
+/// to them, and the connections it is asked to end, with why.
+#[derive(Debug, Default)]
+pub struct RecordingBridge {
+    /// The agent's messages.
+    pub sent: RecordingTransport,
+    /// The events, as programs get them.
+    pub events: RecordingEvents,
+    ended: Mutex<Vec<(InstanceId, PlatformError)>>,
+}
+
+impl RecordingBridge {
+    /// The connections asked to end since the last look.
+    pub fn take_ended(&self) -> Vec<(InstanceId, PlatformError)> {
+        core::mem::take(&mut *lock(&self.ended))
+    }
+}
+
+impl Transport for RecordingBridge {
+    fn send(&self, instance: &InstanceId, message: &AgentMessage) {
+        self.sent.send(instance, message);
+    }
+}
+
+impl Bridge for RecordingBridge {
+    fn publish(&self, event: &Event, audience: &[InstanceId]) {
+        self.events.publish(event, audience);
+    }
+
+    fn disconnect(&self, instance: &InstanceId, error: &PlatformError) {
+        lock(&self.ended).push((instance.clone(), error.clone()));
     }
 }

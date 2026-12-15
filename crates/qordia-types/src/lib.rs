@@ -7,6 +7,7 @@
 pub mod generated;
 
 pub use generated::audit_event_v1;
+pub use generated::bridge_v1::{BridgeDesk, BridgeFile};
 pub use generated::catalog_v1;
 pub use generated::error_v1::{ErrorCode, PlatformError};
 pub use generated::fdc3;
@@ -25,6 +26,7 @@ pub use generated::ipc_qordia_monitor_v1 as monitor_v1;
 pub use generated::ipc_qordia_monitors_changed_v1 as monitors_changed_v1;
 pub use generated::ipc_qordia_notification_created_v1 as notification_created_v1;
 pub use generated::ipc_qordia_notification_request_v1::NotificationRequest;
+pub use generated::ipc_qordia_qordia_call_v1 as qordia_call_v1;
 pub use generated::ipc_qordia_reserved_edge_v1 as reserved_edge_v1;
 pub use generated::ipc_qordia_session_v1 as session_v1;
 pub use generated::ipc_qordia_setting_changed_v1 as setting_changed_v1;
@@ -36,6 +38,7 @@ pub use generated::ipc_qordia_user_v1::User;
 pub use generated::ipc_qordia_windows_v1 as windows_v1;
 pub use generated::ipc_qordia_workspace_event_v1 as workspace_event_v1;
 pub use generated::ipc_qordia_workspace_info_v1::WorkspaceInfo;
+pub use generated::ipc_qordia_wscp_v1 as wscp_v1;
 pub use generated::module_manifest_v1;
 pub use generated::platform_manifest_v1 as manifest_v1;
 pub use generated::policy_settings;

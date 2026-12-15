@@ -2,6 +2,7 @@
 #![cfg(test)]
 
 mod auditing;
+mod bridge;
 mod calls;
 mod channels;
 mod choices;

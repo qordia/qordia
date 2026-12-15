@@ -230,17 +230,22 @@ impl Runtime {
         choices: &[IntentChoice],
         context: Map<String, Value>,
     ) -> Result<ChoiceRequested, RuntimeError> {
-        let requester = known_as(self.owner_of(me)?, &self.texts());
-        let windows = self.choice_windows(choices);
-        let choices = choices.iter().zip(windows).map(|(choice, window)| Choice {
-            intent: choice.intent.clone(),
-            display_name: choice.label.clone(),
-            app: ChoiceApp {
-                app_id: choice.app.to_string(),
-                title: choice.title.clone(),
-            },
-            window,
-        });
+        let requester = known_as(self.whose(me)?, &self.texts());
+        let places = self.choice_windows(choices).into_iter();
+        let places = places.zip(self.choice_programs(choices));
+        let choices = choices
+            .iter()
+            .zip(places)
+            .map(|(choice, (window, program))| Choice {
+                intent: choice.intent.clone(),
+                display_name: choice.label.clone(),
+                app: ChoiceApp {
+                    app_id: choice.app.to_string(),
+                    title: choice.title.clone(),
+                },
+                window,
+                program,
+            });
         Ok(ChoiceRequested {
             choices: choices.collect(),
             context,

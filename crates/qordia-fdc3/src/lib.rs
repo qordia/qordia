@@ -30,6 +30,7 @@ mod turn;
 mod user;
 mod waiting;
 mod workspace;
+pub mod wscp;
 
 pub use agent::{Agent, Input, Rejection};
 pub use codec::{AgentMessage, request_type, summary};

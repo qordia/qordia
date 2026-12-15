@@ -56,10 +56,7 @@ impl Agent {
             if new_instance == Some(true) {
                 return Err(ResolveError::TargetAppUnavailable);
             }
-            let of_module =
-                |(_, c): &(&InstanceId, &Connection)| c.metadata.app_id == listing.id.as_str();
-            let running = self.connections.iter().find(of_module);
-            let (instance, connection) = running.ok_or(ResolveError::TargetAppUnavailable)?;
+            let (instance, connection) = self.unlaunched(intents, context_type, listing)?;
             let instance = instance.clone();
             return self.resolve_instance(intents, context_type, listing, instance, connection);
         }
@@ -75,6 +72,23 @@ impl Agent {
         let mut options = self.narrow(options, new_instance)?;
         options.truncate(1);
         Ok(choose(options))
+    }
+
+    /// The running instance of `listing`'s app, which the desk never launches, that an intent
+    /// raised at the app goes to: the first that listens for one of `intents`, or else the first.
+    fn unlaunched(
+        &self,
+        intents: &[&str],
+        context_type: &str,
+        listing: &Listing,
+    ) -> Result<(&InstanceId, &Connection), ResolveError> {
+        let wanted = |intent| Wanted::for_context(intent, context_type, None);
+        let listens = |c: &Connection| intents.iter().any(|i| self.takes(c, wanted(i)));
+        let running = self.connections.iter();
+        let mut running = running.filter(|(_, c)| c.metadata.app_id == listing.id.as_str());
+        let listening = running.clone().find(|(_, c)| listens(c));
+        let first = listening.or_else(|| running.next());
+        first.ok_or(ResolveError::TargetAppUnavailable)
     }
 
     /// Where an intent raised at one instance of `listing`'s app goes: there, as the first intent

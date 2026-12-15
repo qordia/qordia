@@ -133,3 +133,19 @@ fn the_sign_in_page_gets_the_session_calls_and_its_strings_only() {
         "the sign-in page cannot call `list_apps`"
     );
 }
+
+#[test]
+fn a_program_on_the_bridge_calls_no_window_command() {
+    assert_eq!(check_bridge(Command::SetState), Ok(()));
+    assert_eq!(check_bridge(Command::Fdc3ChooseIntent), Ok(()));
+    let refused = check_bridge(Command::MoveWindow).unwrap_err();
+    assert_eq!(
+        refused.to_string(),
+        "`move_window` cannot be called over the local bridge"
+    );
+    assert_eq!(refused.code(), ErrorCode::PermissionDenied);
+    assert_eq!(
+        check_bridge(Command::Fdc3Connect),
+        Err(Denied::NotOverBridge(Command::Fdc3Connect))
+    );
+}

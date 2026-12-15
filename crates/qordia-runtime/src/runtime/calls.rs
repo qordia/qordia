@@ -28,6 +28,18 @@ pub enum Caller {
     Module(InstanceId),
     /// The runtime's own sign-in page, which only signs the user in or out.
     SignIn,
+    /// A program on the desk's local bridge, as an instance of its app of `type` `other`.
+    Bridge(InstanceId),
+}
+
+impl Caller {
+    /// The instance that calls: none for the sign-in page.
+    pub(super) const fn instance(&self) -> Option<&InstanceId> {
+        match self {
+            Self::App(me) | Self::Module(me) | Self::Bridge(me) => Some(me),
+            Self::SignIn => None,
+        }
+    }
 }
 
 /// The arguments of every call, except what apps keep. Each command needs some of them.
@@ -119,6 +131,7 @@ impl Runtime {
                 let loaded = loaded.ok_or_else(|| WindowError::UnknownInstance(me.clone()))?;
                 (me, Principal::Module(loaded))
             }
+            Caller::Bridge(me) => (me, self.bridge_caller(me, command)?),
             Caller::SignIn => return self.run_session(command),
         };
         check_command(who, command)?;

@@ -93,8 +93,8 @@ impl Runtime {
         Ok(Answer::Passed)
     }
 
-    /// The state that `args` names. It belongs to the user whose window `me` is, even once that user
-    /// has signed out, so apps can save their work before they close.
+    /// The state that `args` names. It belongs to the user whose window or program `me` is, even
+    /// once that user has signed out, so apps can save their work before they close.
     fn state_key(
         &self,
         me: &InstanceId,
@@ -105,12 +105,13 @@ impl Runtime {
         let scope = scope.unwrap_or(StateScope::App);
         check_state(app.into(), scope)?;
         let user = lock(&self.owned).get(me).map(|owned| owned.user.clone());
+        let user = user.or_else(|| self.client_user(me));
         let user = user.ok_or_else(|| WindowError::UnknownInstance(me.clone()))?;
         let desk = self.manifest.platform().id.clone();
         Ok(StateKey::new(desk, user, &app.key, scope, &key)?)
     }
 
-    /// Tells the windows that may use `at` what it has become.
+    /// Tells the windows and programs that may use `at` what it has become.
     pub(super) fn state_changed(&self, at: &StateKey) {
         let (scope, name, own) = at.name();
         let may = |app: &App| match own {
@@ -118,8 +119,16 @@ impl Runtime {
             None => check_state(app.into(), scope).is_ok(),
         };
         let audience = match at.owner() {
-            Owner::User(user) | Owner::TeamOf(user) => self.windows_of(user, may),
-            Owner::Team | Owner::Role(_) | Owner::Machine => self.instances_of(may),
+            Owner::User(user) | Owner::TeamOf(user) => {
+                let mut theirs = self.windows_of(user, may);
+                theirs.extend(self.clients_of(Some(user), may));
+                theirs
+            }
+            Owner::Team | Owner::Role(_) | Owner::Machine => {
+                let mut all = self.instances_of(may);
+                all.extend(self.clients_of(None, may));
+                all
+            }
         };
         // Each event reads the value in its turn, so the last one has the value that stays.
         let _turn = lock(&self.telling);

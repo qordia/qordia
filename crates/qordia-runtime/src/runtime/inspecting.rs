@@ -127,12 +127,12 @@ impl Runtime {
         self.record(Some(&instance), &what, &detail);
     }
 
-    /// Publishes `event` to the pages of `audience`, and notes it.
+    /// Publishes `event` to `audience`, and notes it.
     pub(super) fn announce(&self, event: &Event, audience: &[InstanceId]) {
         if self.activity.is_some() {
             self.record(None, &event.kind(), &named(audience));
         }
-        self.ports.events.publish(event, audience);
+        self.publish_event(event, audience);
     }
 
     /// Notes that `what` happened, from or to `instance`, about `detail`, on a desk started

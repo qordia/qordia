@@ -7,6 +7,7 @@
 export {
   type Choice,
   type ChoiceApp,
+  type ChoiceProgram,
   type ChoiceWindow,
   type ActivityEntry,
   type CommandInfo,

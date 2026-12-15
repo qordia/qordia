@@ -5,7 +5,7 @@ import { type DeskOptions, createDesk } from '@qordia/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import manifest from '../qordia-module.json';
-import resolver from './index';
+import resolver, { place } from './index';
 
 const listensFor = { ViewChart: { displayName: 'View Chart', contexts: ['fdc3.instrument'] } };
 const charting = (appId: string, title: string) => ({
@@ -98,6 +98,14 @@ afterEach(() => {
 });
 
 describe('the intent resolver offers', () => {
+  it('a running program by its number, and not as a new window', async () => {
+    const { context } = await resolving();
+    const app = { appId: 'prices', title: 'Prices' };
+    const program = { instanceId: 'p2', ordinal: 2 };
+    const choice = { intent: 'GetPrice', displayName: 'Get Price', app, program };
+    expect(place(choice, context.strings)).toBe('Get Price · running program 2');
+  });
+
   it('the open window and a new one of each app, and the pick handles the intent', async () => {
     const { blotter, handled } = await resolving();
     const raise = raised(blotter);

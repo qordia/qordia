@@ -16,6 +16,7 @@ use crate::loading::load;
 use crate::modules::audit;
 use crate::support::{
     CannedFetch, STATE, app, desk, desk_for, fixture, fixture_path, fixture_with, no_fetch, now,
+    push_prices,
 };
 
 #[test]
@@ -52,12 +53,7 @@ fn a_launched_app_opens_then_closes_with_events() {
 
 #[test]
 fn an_app_that_runs_outside_the_desk_is_neither_launched_nor_listed() {
-    let manifest = fixture_with(|manifest| {
-        let prices =
-            json!({ "appId": "prices", "title": "Prices", "type": "other", "details": {} });
-        manifest["apps"].as_array_mut().unwrap().push(prices);
-    });
-    let desk = desk_for(manifest, Arc::default());
+    let desk = desk_for(fixture_with(push_prices), Arc::default());
     let refused = desk.runtime.launch_app(&app("prices")).unwrap_err();
     assert!(matches!(refused, RuntimeError::NoWindows(_)), "{refused}");
     assert_eq!(desk.host.requests(), []);

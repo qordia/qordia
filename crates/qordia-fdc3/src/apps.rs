@@ -127,7 +127,15 @@ impl Agent {
 
 /// `getInfo`: who the agent is, what it supports, and who is asking (`caller`).
 pub(crate) fn info(caller: &AppMetadata) -> GetInfoResponsePayload {
-    let implementation_metadata = ImplementationMetadata {
+    GetInfoSuccessResponsePayload {
+        implementation_metadata: implementation(caller),
+    }
+    .into()
+}
+
+/// Who the agent is and what it supports, as `caller` is told.
+pub(crate) fn implementation(caller: &AppMetadata) -> ImplementationMetadata {
+    ImplementationMetadata {
         app_metadata: caller.clone(),
         fdc3_version: "3.0".to_owned(),
         optional_features: ImplementationMetadataOptionalFeatures {
@@ -136,9 +144,5 @@ pub(crate) fn info(caller: &AppMetadata) -> GetInfoResponsePayload {
         },
         provider: "Qordia".to_owned(),
         provider_version: Some(env!("CARGO_PKG_VERSION").to_owned()),
-    };
-    GetInfoSuccessResponsePayload {
-        implementation_metadata,
     }
-    .into()
 }

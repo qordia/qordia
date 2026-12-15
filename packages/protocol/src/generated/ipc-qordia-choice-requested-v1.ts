@@ -35,7 +35,7 @@ export interface ChoiceApp {
   title: string;
 }
 /**
- * One app, or one of its open windows, that can handle the intent.
+ * One app, or one of its open windows or running programs, that can handle the intent.
  *
  * This interface was referenced by `ChoiceRequested`'s JSON-Schema
  * via the `definition` "Choice".
@@ -51,9 +51,10 @@ export interface Choice {
   displayName: string;
   app: ChoiceApp;
   window?: ChoiceWindow;
+  program?: ChoiceProgram;
 }
 /**
- * The open window to handle the intent, told apart from its app's others. A choice without one is for a new window of the app.
+ * The open window to handle the intent, told apart from its app's others. A choice with neither a window nor a program is for a new window of the app.
  *
  * This interface was referenced by `ChoiceRequested`'s JSON-Schema
  * via the `definition` "ChoiceWindow".
@@ -72,4 +73,17 @@ export interface ChoiceWindow {
    * Whether it has the keyboard.
    */
   focused: boolean;
+}
+/**
+ * The running program outside the desk, joined over its local bridge, to handle the intent, told apart from its app's others. A choice has a program or a window, not both.
+ *
+ * This interface was referenced by `ChoiceRequested`'s JSON-Schema
+ * via the `definition` "ChoiceProgram".
+ */
+export interface ChoiceProgram {
+  instanceId: string;
+  /**
+   * Its place among its app's running programs, from 1.
+   */
+  ordinal: number;
 }

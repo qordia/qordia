@@ -38,4 +38,7 @@ manifest, storage, HTTP).
 | `ipc/qordia/desk-setting-changed.v1.json` | `DeskSettingChanged`, `SettingInfo`: a setting of the desk, its value for the user and where it comes from, as `list_settings` gives it | E5 |
 | `ipc/qordia/shortcut-info.v1.json` | `ShortcutInfo`: a command and the key that runs it for the user, as `list_shortcuts` gives it | E5 |
 | `fleet.v1.json` | `FleetReport`: what the installations of a desk run, as the admin service answers | E6 |
+| `ipc/qordia/wscp.v1.json` | `WscpMessage`: the handshake on a desk's local bridge before any FDC3 message, copied from the draft FDC3 WebSocket Connection Protocol 1.0 | M7 |
+| `ipc/qordia/qordia-call.v1.json` | `QordiaMessage`: Qordia's own calls and events on a desk's local bridge, beside the FDC3 messages | M7 |
+| `bridge.v1.json` | `BridgeFile`: where a running desk's local bridge listens, and the secret of each of its apps of `type` `other`, in a file only the user may read | M7 |
 | `ipc/fdc3/` (copied from FINOS) | `qordia_types::fdc3`: the FDC3 Desktop Agent Communication Protocol messages (Rust only; TypeScript uses `@finos/fdc3-schema`) | M2 |

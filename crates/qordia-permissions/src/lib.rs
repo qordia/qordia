@@ -96,6 +96,9 @@ pub enum Denied {
     /// The runtime's sign-in page only signs the user in or out.
     #[error("the sign-in page cannot call `{}`", .0.name())]
     NotForSignIn(Command),
+    /// A program on the local bridge has no window, so it calls only what [`check_bridge`] allows.
+    #[error("`{}` cannot be called over the local bridge", .0.name())]
+    NotOverBridge(Command),
 }
 
 impl Classify for Denied {
@@ -204,6 +207,26 @@ pub const fn check_sign_in(command: Command) -> Result<(), Denied> {
         | Command::CancelSignIn
         | Command::SignOut => Ok(()),
         _ => Err(Denied::NotForSignIn(command)),
+    }
+}
+
+/// Whether a program on the local bridge may call `command`, before its permissions are checked:
+/// state, events, access tokens and the user, and intent choices. It has no window,
+/// so nothing about windows, the screen or the desk's look.
+///
+/// # Errors
+///
+/// [`Denied::NotOverBridge`] when it may not.
+pub const fn check_bridge(command: Command) -> Result<(), Denied> {
+    match command {
+        Command::GetState
+        | Command::SetState
+        | Command::DeleteState
+        | Command::WatchEvents
+        | Command::GetToken
+        | Command::GetUser
+        | Command::Fdc3ChooseIntent => Ok(()),
+        _ => Err(Denied::NotOverBridge(command)),
     }
 }
 

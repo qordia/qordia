@@ -117,8 +117,8 @@ impl Runtime {
         true
     }
 
-    /// The signed-in user has other apps or modules than before: the windows of the apps they lost
-    /// close, and every module starts again, as its page may show what the desk had.
+    /// The signed-in user has other apps or modules than before: the windows and programs of the
+    /// apps they lost close, and every module starts again, as its page may show what the desk had.
     pub(super) fn readmit(&self) {
         let admitted = self.admitted();
         let lost = self.instances_of(|app| !admitted.has(app));
@@ -126,6 +126,7 @@ impl Runtime {
             self.registry().close(instance);
         }
         self.close_windows(&lost);
+        self.drop_clients(false);
         self.open_modules();
         self.refresh_keys();
         self.retext();

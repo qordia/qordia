@@ -106,6 +106,7 @@ impl Desk {
             ids: Arc::new(SequentialIdGen::new()),
             events: events.clone(),
             transport: sent.clone(),
+            bridge: None,
             clock: clock.clone(),
             idp: provider.idp.clone(),
             browser: provider.browser.clone(),

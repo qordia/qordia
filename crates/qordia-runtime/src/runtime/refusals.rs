@@ -51,10 +51,10 @@ impl Runtime {
             | RuntimeError::Auth(AuthError::Undeclared { .. }) => None,
             _ => return,
         };
-        let (Caller::App(instance) | Caller::Module(instance)) = caller else {
+        let Some(instance) = caller.instance() else {
             return;
         };
-        let Ok(who) = self.owner_of(instance) else {
+        let Ok(who) = self.whose(instance) else {
             return;
         };
         self.ports.audit.record(&Event::PermissionDenied {

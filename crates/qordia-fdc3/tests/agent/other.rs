@@ -48,3 +48,14 @@ fn an_app_of_type_other_handles_intents_only_while_it_runs() {
     let expected = [("p1", "intentEvent"), ("b1", "raiseIntentResponse")];
     assert_eq!(kinds(&raised), expected);
 }
+
+#[test]
+fn an_intent_raised_at_an_app_of_type_other_goes_to_a_program_that_listens() {
+    let (mut desk, blotter) = desk();
+    desk.connect("p1", "prices");
+    let listening = desk.connect("p2", "prices");
+    listen_for(&mut desk, &listening, "GetPrice");
+    let raised = raise_at(&mut desk, &blotter, &json!({ "appId": "prices" }));
+    let expected = [("p2", "intentEvent"), ("b1", "raiseIntentResponse")];
+    assert_eq!(kinds(&raised), expected);
+}

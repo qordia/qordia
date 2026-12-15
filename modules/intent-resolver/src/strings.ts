@@ -10,6 +10,7 @@ export const english = {
   apps: 'Apps',
   cancel: 'Cancel',
   newWindow: '{intent} · new window',
+  program: '{intent} · running program {number}',
   window: '{intent} · window {number}',
   windowInUse: '{intent} · window {number} · in use',
   windowOnChannel: '{intent} · window {number} · {channel}',

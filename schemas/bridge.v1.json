@@ -1,0 +1,49 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://qordia.app/schemas/bridge.v1.json",
+  "title": "BridgeFile",
+  "description": "How programs on this computer find a running desk's local bridge: the file `<desk id>.json` in the `bridge` folder of the runtime's folder in the user's local data, such as `%LOCALAPPDATA%\\app.qordia.desktop\\bridge`. Only the user can read it. The runtime writes it once its bridge listens, with new secrets each run, and deletes it when it quits.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["desk", "pid", "url", "apps"],
+  "properties": {
+    "desk": {
+      "$ref": "#/definitions/BridgeDesk"
+    },
+    "pid": {
+      "description": "The id of the runtime's process. A file whose process has gone is left from a runtime that did not quit cleanly.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "url": {
+      "description": "Where the bridge listens: `ws://127.0.0.1:<port>`.",
+      "type": "string"
+    },
+    "apps": {
+      "description": "The secret of each app of `type` `other` in the desk's manifest, by its `appId`.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    }
+  },
+  "definitions": {
+    "BridgeDesk": {
+      "title": "BridgeDesk",
+      "description": "The desk, as its manifest names it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name"],
+      "properties": {
+        "id": {
+          "description": "Its `platform.id`.",
+          "type": "string"
+        },
+        "name": {
+          "description": "Its `platform.name`.",
+          "type": "string"
+        }
+      }
+    }
+  }
+}

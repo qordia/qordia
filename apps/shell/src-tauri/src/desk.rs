@@ -154,6 +154,7 @@ fn ports(app: &mut App, desk: &Desk) -> Result<Wired, Box<dyn Error>> {
         notifier: Arc::new(notifier(app)),
         hotkeys: hotkeys(app.handle()),
         transport: pages,
+        bridge: None,
         clock: Arc::new(SystemClock),
         idp: Arc::new(HttpIdp::new(&desk.network, tasks.clone(), reports.clone())?),
         browser: Arc::new(SystemBrowser::new(tasks, reports)),

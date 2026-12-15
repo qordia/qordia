@@ -216,12 +216,15 @@ impl Runtime {
                 type_: SessionEventType::SessionChanged,
                 state,
             });
-            self.announce(&event, &self.audience(|_| true));
+            let mut audience = self.audience(|_| true);
+            audience.extend(self.clients_of(None, |_| true));
+            self.announce(&event, &audience);
             // Each user has a mode, keys and a locale of their own.
             self.theme_changed();
             self.refresh_keys();
             self.retext();
             if state == SessionState::SignedOut {
+                self.drop_clients(true);
                 self.forget_copy();
                 let user = lock(&self.session).user.clone();
                 self.save(user, None);

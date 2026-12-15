@@ -23,6 +23,9 @@ pub enum RuntimeError {
         "app `{0}` has no windows: it runs outside the desk and joins it over the local bridge"
     )]
     NoWindows(AppId),
+    /// The app opens in windows, so no program joins the desk as it.
+    #[error("app `{0}` opens in windows, so no program joins the desk's local bridge as it")]
+    InWindows(AppId),
     /// A malformed id, or a cap from [`Limit`].
     #[error(transparent)]
     Core(#[from] CoreError),
@@ -175,7 +178,7 @@ impl Classify for RuntimeError {
             | Self::NotOwnCommand { .. }
             | Self::NotDev
             | Self::Locked(_) => ErrorCode::PermissionDenied,
-            Self::BadCall(_) | Self::NoWindows(_) => ErrorCode::InvalidInput,
+            Self::BadCall(_) | Self::NoWindows(_) | Self::InWindows(_) => ErrorCode::InvalidInput,
             Self::OpenTimeout => ErrorCode::Timeout,
             Self::Theme(_) => ErrorCode::Internal,
         }
