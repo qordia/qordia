@@ -85,9 +85,9 @@ The mode a desk shows, who picks it, and what of the system it follows, live, ar
 the system's contrast colour (`Canvas`, `CanvasText`, `Highlight` and so on), title bars are the
 system's, and the tray shows the windows' icon. On macOS, "Increase contrast" shows high contrast in
 the theme's own colours, as macOS forces none on pages: its `high-contrast` context, else its light
-or dark tokens as the system is. A page that has the theme only as a stylesheet keeps its colours.
-`qordia theme check` checks the contrast of a theme's `high-contrast` context, and the preview shows
-high contrast as Windows does.
+or dark tokens, as the user's mode picks them. A page that has the theme only as a stylesheet keeps
+its colours. `qordia theme check` checks the contrast of a theme's `high-contrast` context, and the
+preview shows high contrast as Windows does.
 
 ### What a desk refuses
 

@@ -56,8 +56,8 @@ impl Runtime {
         let theme = theirs.or(self.theme.as_ref());
         let built_in = || RuntimeError::Theme("the built-in theme did not load".to_owned());
         let theme = theme.ok_or_else(built_in)?;
-        let look = lock(&self.appearance).look.clone();
         let choice = self.mode_choice();
+        let look = lock(&self.appearance).look.chosen(choice);
         let mode = qordia_theme::mode(choice, &look);
         let resolved = theme.resolve(mode, &look);
         let resolved = resolved.map_err(|error| RuntimeError::Theme(error.to_string()))?;

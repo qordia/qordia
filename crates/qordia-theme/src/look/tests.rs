@@ -24,6 +24,25 @@ fn high_contrast_wins_else_the_choice_else_the_system() {
 }
 
 #[test]
+fn more_contrast_is_light_or_dark_as_the_user_chose() {
+    let light = |more_contrast, high_contrast| SystemLook {
+        high_contrast,
+        more_contrast,
+        ..SystemLook::default()
+    };
+    assert!(light(true, false).chosen(ModeChoice::Dark).dark);
+    assert!(!light(true, false).chosen(ModeChoice::System).dark);
+    assert!(!light(false, false).chosen(ModeChoice::Dark).dark);
+    assert!(!light(true, true).chosen(ModeChoice::Dark).dark);
+    let dark = SystemLook {
+        dark: true,
+        more_contrast: true,
+        ..SystemLook::default()
+    };
+    assert!(!dark.chosen(ModeChoice::Light).dark);
+}
+
+#[test]
 fn the_themes_backdrop_shows_while_the_system_shows_one_outside_high_contrast() {
     let look = |transparency, high_contrast| SystemLook {
         high_contrast,

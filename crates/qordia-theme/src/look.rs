@@ -62,6 +62,24 @@ pub struct SystemLook {
     pub dark_taskbar: bool,
 }
 
+impl SystemLook {
+    /// The look for `choice`: under more contrast, which keeps the theme's own colours, light or
+    /// dark as `choice` says, as without it. The system's dark mode stays for anything else.
+    #[must_use]
+    pub fn chosen(&self, choice: ModeChoice) -> Self {
+        let dark = match choice {
+            _ if !self.more_contrast || self.high_contrast => self.dark,
+            ModeChoice::System => self.dark,
+            ModeChoice::Light => false,
+            ModeChoice::Dark => true,
+        };
+        Self {
+            dark,
+            ..self.clone()
+        }
+    }
+}
+
 /// The mode shown: high contrast whenever the system asks for it, or for more contrast, else
 /// `choice`, with [`ModeChoice::System`] following the system.
 #[must_use]

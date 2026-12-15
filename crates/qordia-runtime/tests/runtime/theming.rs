@@ -73,6 +73,21 @@ fn a_desk_shows_the_default_theme_in_the_mode_the_system_asks_for() {
 }
 
 #[test]
+fn more_contrast_shows_the_theme_light_or_dark_as_the_user_chose() {
+    let (desk, opened) = started(&[]);
+    let blotter = window(&opened, "blotter");
+    pick(&desk, &blotter, "dark").ok();
+    desk.look.set(SystemLook {
+        more_contrast: true,
+        ..SystemLook::default()
+    });
+    desk.runtime.tick();
+    let state = theme(&desk, &blotter);
+    assert_eq!(state["mode"], "high-contrast");
+    assert_eq!(state["tokens"]["color.surface"], "#1b1d21");
+}
+
+#[test]
 fn a_desk_that_starts_dark_shows_dark_from_its_first_page() {
     let desk = desk_with_modules(manifest_with(&json!({})), &[]);
     desk.look.set(SystemLook {
