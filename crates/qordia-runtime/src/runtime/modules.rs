@@ -248,11 +248,6 @@ impl Runtime {
         picked.map(|(instance, _)| instance.clone()).collect()
     }
 
-    /// The app id FDC3 knows the window of `instance` by: its module's id, or its app's.
-    pub(super) fn fdc3_app_of(&self, instance: &InstanceId) -> Result<AppId, RuntimeError> {
-        Ok(self.owner_of(instance)?.app_id().clone())
-    }
-
     /// The page of `instance` has gone: it loads another page, or its window closed. What it
     /// waits for, answers or handles as a module stops; see [`Runtime::choices_left`],
     /// [`Runtime::listen_notifications`], [`Runtime::commands_left`] and

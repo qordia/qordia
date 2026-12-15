@@ -9,6 +9,8 @@ mod error;
 #[cfg(windows)]
 mod negotiate;
 #[cfg(windows)]
+mod pages;
+#[cfg(windows)]
 mod processes;
 #[cfg(windows)]
 mod proxy;
@@ -25,6 +27,8 @@ pub use crash::crash;
 pub use error::SysError;
 #[cfg(windows)]
 pub use negotiate::{Negotiate, Package};
+#[cfg(windows)]
+pub use pages::{PageProcess, main_frame, page_processes};
 #[cfg(windows)]
 pub use processes::{ProcessFailure, on_process_failed};
 #[cfg(windows)]

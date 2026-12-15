@@ -1,13 +1,13 @@
-//! The memory and processor time of the runtime's processes, for metrics: its own, and its
-//! webviews'. Only those figures are refreshed. A webview's process is known by its name and its
-//! parents, never by its command line, path or environment.
+//! The memory and processor time of the runtime's processes, for metrics: its own, its webviews',
+//! and among those each app's. Only those figures are refreshed. A webview's process is known by its
+//! name and its parents, never by its command line, path or environment.
 
 use core::time::Duration;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::time::Instant;
 
 use qordia_audit::{Attribute, Measure, Metric, Value};
-use qordia_core::Timestamp;
+use qordia_core::{AppId, Timestamp};
 use sysinfo::{Pid, Process, ProcessRefreshKind, ProcessesToUpdate, System};
 
 /// The names webview processes start with: WebView2's on Windows, and `WebKitGTK`'s on Linux. On
@@ -28,12 +28,12 @@ pub struct Processes {
     read_at: Option<Instant>,
 }
 
-#[derive(Default)]
-struct Totals {
+/// What one of the runtime's processes used, or some of them together.
+#[derive(Clone, Copy, Default)]
+struct Usage {
     memory: u64,
-    /// Processor time used since the last reading, in milliseconds.
+    /// Processor time since the last reading, in milliseconds.
     processor: u64,
-    count: usize,
 }
 
 impl Processes {
@@ -52,46 +52,62 @@ impl Processes {
         })
     }
 
-    /// The memory and number of each group of processes, `at`, and the processor time they
-    /// used since the last sample, except in the first. A process started since then counts all
-    /// the time it used.
-    pub fn sample(&mut self, at: Timestamp) -> Vec<Metric> {
+    /// The memory and number of each group of processes, `at`, the memory of each of `apps`, which
+    /// names the ids of its processes, and the processor time they used since the last sample, except
+    /// in the first. A process started since then counts all the time it used.
+    pub fn sample(&mut self, at: Timestamp, apps: &BTreeMap<AppId, BTreeSet<u32>>) -> Vec<Metric> {
         let since = self.read_at.map(|read_at| read_at.elapsed());
-        let [runtime, webview] = self.refresh();
-        let groups = [("runtime", runtime), ("webview", webview)];
-        let metrics = groups.map(|(group, totals)| totals.metrics(group, since, at));
-        metrics.into_iter().flatten().collect()
+        let used = self.refresh();
+        let (runtime, webviews): (Vec<_>, Vec<_>) =
+            used.iter().partition(|(pid, _)| **pid == self.me);
+        let mut metrics = Vec::new();
+        for (group, processes) in [("runtime", runtime), ("webview", webviews)] {
+            let of = Attribute::processes(group);
+            metrics.push(Metric::count(
+                Measure::Processes,
+                processes.len(),
+                at,
+                of.clone(),
+            ));
+            let total = Usage::sum(processes.into_iter().map(|(_, usage)| usage));
+            metrics.extend(total.metrics([Measure::Memory, Measure::Processor], &of, since, at));
+        }
+        for (app, processes) in apps {
+            let total = Usage::sum(
+                processes
+                    .iter()
+                    .filter_map(|pid| used.get(&Pid::from_u32(*pid))),
+            );
+            let measures = [Measure::AppMemory, Measure::AppProcessor];
+            metrics.extend(total.metrics(measures, &Attribute::app(app), since, at));
+        }
+        metrics
     }
 
-    /// The totals of the runtime's process and its webviews' since the last reading.
-    fn refresh(&mut self) -> [Totals; 2] {
+    /// What the runtime's process and each of its webviews' used since the last reading.
+    fn refresh(&mut self) -> BTreeMap<Pid, Usage> {
         let kind = ProcessRefreshKind::nothing()
             .with_memory()
             .with_cpu()
             .without_tasks();
         self.system
             .refresh_processes_specifics(ProcessesToUpdate::All, true, kind);
-        let (mut runtime, mut webview) = (Totals::default(), Totals::default());
-        let mut used = BTreeMap::new();
+        let (mut used, mut since) = (BTreeMap::new(), BTreeMap::new());
         for (pid, process) in self.system.processes() {
-            let totals = if *pid == self.me {
-                &mut runtime
-            } else if self.is_webview(process) {
-                &mut webview
-            } else {
+            if *pid != self.me && !self.is_webview(process) {
                 continue;
-            };
+            }
             let total = process.accumulated_cpu_time();
             let before = self.used.get(pid).copied().unwrap_or(0);
-            totals.memory = totals.memory.saturating_add(process.memory());
-            totals.processor = totals
-                .processor
-                .saturating_add(total.saturating_sub(before));
-            totals.count += 1;
+            let usage = Usage {
+                memory: process.memory(),
+                processor: total.saturating_sub(before),
+            };
+            since.insert(*pid, usage);
             used.insert(*pid, total);
         }
         (self.used, self.read_at) = (used, Some(Instant::now()));
-        [runtime, webview]
+        since
     }
 
     /// Whether `process` is one of the runtime's webviews.
@@ -112,26 +128,31 @@ impl Processes {
     }
 }
 
-impl Totals {
-    /// Its metrics, of `group`, `at`, with the processor time it used `since` the last reading
-    /// in percent of one core.
-    fn metrics(self, group: &'static str, since: Option<Duration>, at: Timestamp) -> Vec<Metric> {
-        let of = Attribute::processes(group);
-        let mut metrics = vec![
-            Metric::new(Measure::Memory, Value::Whole(self.memory), at, of.clone()),
-            Metric::count(Measure::Processes, self.count, at, of.clone()),
-        ];
-        if let Some(since) = since {
+impl Usage {
+    fn sum<'a>(processes: impl Iterator<Item = &'a Self>) -> Self {
+        processes.fold(Self::default(), |total, process| Self {
+            memory: total.memory.saturating_add(process.memory),
+            processor: total.processor.saturating_add(process.processor),
+        })
+    }
+
+    /// Its memory as the first of `measures`, `of` what used it, `at`, and its processor time as the
+    /// other: in percent of one core, of the time `since` the last reading, if there was one.
+    fn metrics(
+        self,
+        [memory, processor]: [Measure; 2],
+        of: &Attribute,
+        since: Option<Duration>,
+        at: Timestamp,
+    ) -> impl Iterator<Item = Metric> {
+        let memory = Metric::new(memory, Value::Whole(self.memory), at, of.clone());
+        let percent = since.map(|since| {
             let used = Duration::from_millis(self.processor).as_secs_f64();
-            let percent = 100.0 * used / since.as_secs_f64().max(0.001);
-            metrics.push(Metric::new(
-                Measure::Processor,
-                Value::Real(percent),
-                at,
-                of,
-            ));
-        }
-        metrics
+            100.0 * used / since.as_secs_f64().max(0.001)
+        });
+        let processor =
+            percent.map(|percent| Metric::new(processor, Value::Real(percent), at, of.clone()));
+        [memory].into_iter().chain(processor)
     }
 }
 
@@ -139,10 +160,10 @@ impl Totals {
 mod tests {
     use super::*;
 
-    /// The readings of `group` among `metrics`.
-    fn of(metrics: &[Metric], group: &'static str) -> Vec<(Measure, Value)> {
-        let group = [Attribute::processes(group)];
-        let found = metrics.iter().filter(|metric| metric.attributes == group);
+    /// The readings of `whose` among `metrics`.
+    fn of(metrics: &[Metric], whose: Attribute) -> Vec<(Measure, Value)> {
+        let whose = [whose];
+        let found = metrics.iter().filter(|metric| metric.attributes == whose);
         found.map(|metric| (metric.measure, metric.value)).collect()
     }
 
@@ -150,17 +171,24 @@ mod tests {
     fn the_runtime_is_one_process_whose_work_is_counted_from_the_second_sample() {
         let mut processes = Processes::new().unwrap();
         let at = Timestamp::from_millis(1_000);
-        let first = processes.sample(at);
-        let runtime = of(&first, "runtime");
-        assert!(matches!(runtime[0], (Measure::Memory, Value::Whole(bytes)) if bytes > 0));
-        assert_eq!(runtime[1], (Measure::Processes, Value::Whole(1)));
+        let blotter = AppId::parse("blotter").unwrap();
+        // Process 0 is none of the runtime's.
+        let apps = BTreeMap::from([(blotter.clone(), BTreeSet::from([std::process::id(), 0]))]);
+        let first = processes.sample(at, &apps);
+        let runtime = of(&first, Attribute::processes("runtime"));
+        assert_eq!(runtime[0], (Measure::Processes, Value::Whole(1)));
+        let (Measure::Memory, Value::Whole(bytes @ 1..)) = runtime[1] else {
+            panic!("{first:?}")
+        };
+        let app = of(&first, Attribute::app(&blotter));
+        assert_eq!(app, [(Measure::AppMemory, Value::Whole(bytes))]);
         assert_eq!(
             runtime.len(),
             2,
             "no processor time without a reading before"
         );
         assert_eq!(
-            of(&first, "webview")[1],
+            of(&first, Attribute::processes("webview"))[0],
             (Measure::Processes, Value::Whole(0))
         );
 
@@ -168,10 +196,14 @@ mod tests {
         while busy.elapsed() < Duration::from_millis(300) {
             core::hint::black_box(busy.elapsed());
         }
-        let second = processes.sample(at);
-        let (Measure::Processor, Value::Real(percent)) = of(&second, "runtime")[2] else {
+        let second = processes.sample(at, &apps);
+        let (Measure::Processor, Value::Real(percent)) =
+            of(&second, Attribute::processes("runtime"))[2]
+        else {
             panic!("{second:?}")
         };
+        let app = of(&second, Attribute::app(&blotter))[1];
+        assert_eq!(app, (Measure::AppProcessor, Value::Real(percent)));
         assert!(
             percent > 20.0,
             "300 ms of work is {percent}% of the time since"

@@ -166,6 +166,8 @@ what your desks run.
 | `qordia.process.memory` | `By` | The memory a group of processes uses | `qordia.processes` |
 | `qordia.process.cpu` | `%` | The processor time it used over the last minute, in percent of one core | `qordia.processes` |
 | `qordia.process.count` | `{process}` | The processes in the group | `qordia.processes` |
+| `qordia.app.memory` | `By` | The memory that the processes of an app's, or a module's, pages use | `qordia.app` |
+| `qordia.app.cpu` | `%` | The processor time those used over the last minute, in percent of one core | `qordia.app` |
 
 All but the heartbeat come with `metrics` and `full`, as the desk starts and every minute, all of a
 minute in one request; processor time from the second minute on, as it is measured from one reading
@@ -174,8 +176,12 @@ to the next. The queues are `windows` (the desk's app windows, beside the most i
 (intent results owed), `notifications` (those that wait for the notification center) and `saves`
 (workspaces being saved). The groups of processes are `runtime`, the runtime's own, and `webview`,
 the WebView2 processes it started, told apart by their name and parents; the runtime never reads a
-process's command line. Memory and processor time for each webview's own page come with E9. Readings
-not yet sent as the desk ends are lost.
+process's command line. Readings not yet sent as the desk ends are lost.
+
+An app's own memory and processor time are those of the processes that run its pages, and the frames
+of other sites in them, which WebView2 runs apart; an app without a window has none. Pages of one site
+in one [session](manifest.md#apps) may share a process, which then counts in full for each of their
+apps, so the apps together may come to more than `webview`. This is on Windows only.
 
 A collector that takes traces only, as Jaeger does, refuses metrics: the runtime drops them, and
 says so in its log the 1st, 2nd, 4th, 8th time, and so on.

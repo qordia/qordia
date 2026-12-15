@@ -32,6 +32,7 @@ mod reports;
 mod sign_in;
 mod system;
 mod theme;
+mod usage;
 mod webview;
 
 use std::path::PathBuf;
@@ -60,6 +61,7 @@ pub use plugin::plugin;
 pub use sign_in::SIGN_IN;
 pub use system::{OsPresence, OsRandom};
 pub use theme::serve_theme;
+pub use usage::app_processes;
 
 /// What the labels, schemes and capabilities of windows of `kind` start with. An app and a module
 /// with the same key never share one.

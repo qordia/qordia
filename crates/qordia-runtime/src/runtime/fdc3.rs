@@ -4,7 +4,7 @@
 
 use std::sync::{Arc, MutexGuard};
 
-use qordia_core::{InstanceId, lock};
+use qordia_core::{AppId, InstanceId, lock};
 use qordia_fdc3::{Agent, Input, Launch, Outbox, Rejection, Ticket};
 
 use super::Runtime;
@@ -40,6 +40,15 @@ impl Runtime {
         self.fdc3_act(&outbox);
         self.trace_launch(instance);
         Ok(())
+    }
+
+    /// The app id FDC3 knows the window of `instance` by: its module's id, or its app's.
+    ///
+    /// # Errors
+    ///
+    /// [`RuntimeError::Window`] when there is no such window.
+    pub fn fdc3_app_of(&self, instance: &InstanceId) -> Result<AppId, RuntimeError> {
+        Ok(self.owner_of(instance)?.app_id().clone())
     }
 
     /// `fdc3_post`: one FDC3 message, as JSON, from the page in the window of `instance`.
