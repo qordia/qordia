@@ -133,6 +133,7 @@ async function stop(port) {
   const [blotter] = await mark(port, [BLOTTER]);
   await crash(/** @type {Page} */ (blotter));
   const stopped = await page(port, '/stopped/', 30_000);
+  await until(stopped, "document.readyState === 'complete'", 10_000);
   const said = "[document.title, document.querySelector('p').textContent.length > 0]";
   deepEqual(await evaluate(stopped, said), ['blotter stopped working', true]);
   equal(await evaluate(stopped, 'typeof __QORDIA__'), 'undefined', 'it cannot call the desk');

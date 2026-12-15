@@ -106,9 +106,6 @@ impl Runtime {
     }
 
     fn page_failed(&self, instance: &InstanceId, how: PageFailure) {
-        if lock(&self.layout).quitting {
-            return;
-        }
         // Its window may have closed since.
         let Ok(who) = self.owner_of(instance) else {
             return;
@@ -126,7 +123,10 @@ impl Runtime {
         self.record(Some(instance), "page.failed", reason);
         let again = match (how, who) {
             (PageFailure::Hung, Principal::App(app)) => {
-                return self.ask_about(instance, &app.title);
+                if self.viewer().is_ok() {
+                    self.ask_about(instance, &app.title);
+                }
+                return;
             }
             (PageFailure::Ended, _) => Again::Load,
             // A page that hangs does not let another load in its place.
@@ -249,7 +249,7 @@ impl Runtime {
         let for_slot = slot_of(&windows.slots, instance).is_some();
         drop(windows);
         let opened = of_module || self.registry().window(instance).is_ok();
-        opened && (for_slot || self.user().is_ok())
+        opened && !self.is_leaving() && (for_slot || self.user().is_ok())
     }
 
     fn bring_back(&self, instance: &InstanceId, again: Again) -> Result<(), RuntimeError> {
@@ -312,7 +312,7 @@ impl Runtime {
     /// The runtime's sign-in page failed, so the host closed it. It opens again, as often as any
     /// page may, while nobody is signed in.
     pub fn sign_in_page_failed(&self) {
-        if lock(&self.layout).quitting || self.user().is_ok() {
+        if self.is_leaving() || self.user().is_ok() {
             return;
         }
         let now = self.ports.clock.now();

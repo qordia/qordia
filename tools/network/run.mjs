@@ -20,7 +20,7 @@ import {
   drive,
   forget,
   notRun,
-  testApp,
+  signedInDesk,
   testPolicy,
   writeDesk,
 } from '../runtime/launch.mjs';
@@ -225,17 +225,10 @@ function reason(refused) {
 }
 
 /**
- * The manifest of the desk, with one app, whose user signs in at `issuer`, with its state service at
- * `url`.
+ * The manifest of the desk, whose user signs in at `issuer`, with its state service at `url`.
  * @param {string} url
  * @param {string} issuer
  */
 function manifest(url, issuer) {
-  return {
-    platform: { id: ID, name: 'Network test', startWorkspace: 'all' },
-    auth: { issuer, clientId: 'desk', scopes: ['profile', 'state'] },
-    apps: [{ ...testApp('chart'), permissions: ['auth.signOut'] }],
-    workspaces: [{ id: 'all', title: 'All', apps: [{ appId: 'chart' }] }],
-    state: { remote: { url, scopes: ['state'] } },
-  };
+  return signedInDesk(ID, 'Network test', issuer, url);
 }

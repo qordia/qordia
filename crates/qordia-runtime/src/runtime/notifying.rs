@@ -232,7 +232,7 @@ impl Runtime {
             return false;
         }
         let (sender, texts) = (&notification.app.title, self.texts());
-        let (title, body) = if self.user().is_ok() {
+        let (title, body) = if self.viewer().is_ok() {
             let title = &notification.title;
             let values = [("app", sender.as_str()), ("title", title.as_str())];
             let body = notification.body.clone().unwrap_or_default();

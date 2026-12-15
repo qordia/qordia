@@ -324,6 +324,18 @@ fn a_sign_in_page_of_a_module_shows_again_once_it_is_made_again() {
 }
 
 #[test]
+fn a_page_that_failed_while_the_desk_quit_comes_back_if_the_desk_stays() {
+    let desk = desk();
+    let blotter = open(&desk, "blotter");
+    desk.runtime.quit();
+    fail(&desk, &blotter, PageFailure::Ended);
+    desk.runtime.on_second_start(&[]);
+    desk.host.take();
+    desk.wait(Duration::from_secs(1));
+    assert_eq!(desk.host.take(), [Request::Reload(blotter)]);
+}
+
+#[test]
 fn a_desk_that_ends_leaves_its_failed_pages() {
     let desk = desk();
     let blotter = open(&desk, "blotter");
@@ -331,5 +343,5 @@ fn a_desk_that_ends_leaves_its_failed_pages() {
     fail(&desk, &blotter, PageFailure::BrowserEnded);
     // It gives up saving, as no layout ever opened.
     desk.wait(Duration::from_secs(5));
-    assert_eq!(desk.host.take(), [Request::Quit]);
+    assert_eq!(desk.host.take(), [Request::ShowApps(false), Request::Quit]);
 }

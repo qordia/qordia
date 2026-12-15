@@ -52,7 +52,6 @@ pub(super) struct Layout {
     pub(super) saves: Vec<Save>,
     /// Whether the session could not be saved the last time.
     pub(super) failed: bool,
-    pub(super) quitting: bool,
 }
 
 impl Runtime {
@@ -79,7 +78,7 @@ impl Runtime {
 
     /// `restore_workspace`: closes every window, and then opens the workspace `name`.
     pub(super) fn restore_workspace(&self, name: &Key) -> Result<(), RuntimeError> {
-        let user = self.user()?;
+        let user = self.viewer()?;
         let snapshot = self.workspace(user.clone(), name)?;
         self.open_layout(user, Some(snapshot));
         Ok(())
@@ -202,6 +201,18 @@ impl Runtime {
         }
         self.agent().restore(Vec::new(), &[]);
         self.launch_start_workspace();
+    }
+
+    /// Opens the start workspace.
+    fn launch_start_workspace(&self) {
+        let apps = self.manifest.start_workspace().map(|space| &space.apps);
+        for app in apps.into_iter().flatten() {
+            match self.launch_app(app) {
+                // Everyone starts with the same apps, less those that are not for their roles.
+                Ok(_) | Err(RuntimeError::UnknownApp(_)) => {}
+                Err(error) => tracing::warn!(%error, "cannot open a start-up app"),
+            }
+        }
     }
 
     /// Opens the windows in `snapshot`, with what their channels held. Returns whether any opens.

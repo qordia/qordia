@@ -107,11 +107,16 @@ What it allows is still checked against today's policy, and at 0 nothing opens.
 
 ### One more sync
 
-Before the desk quits, and before it signs the user out, it saves the session and then syncs once,
-for at most 3 seconds. The thread that syncs does it, so two syncs never run at once. Signing out
-waits for that, as the provider's token goes with it, and the sync needs one. When Windows ends the
-logon session, programs have 5 seconds in all, so the runtime saves what it holds without asking pages,
-and syncs for at most 2.
+Before the desk quits, and before it signs the user out, it hides its windows and syncs once, for at
+most 3 seconds. The thread that syncs does it, so two syncs never run at once. A desk started again
+while it quits stays.
+
+Signing out waits for the sync, as the provider's token goes with it, and the sync needs one. The
+session that the desk keeps for the next start is deleted at once, so that the user does not come back
+signed in if the computer stops meanwhile. `signOut()` resolves once the user is signed out.
+
+When Windows ends the logon session, programs have 5 seconds in all, so the runtime saves its windows
+with the state their pages gave last, rather than ask them, and syncs for at most 2.
 
 ## Consequences
 

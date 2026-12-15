@@ -514,8 +514,13 @@ Each service follows the same protocol ([the state service](state-service.md)), 
 one cannot be reached, the others go on. Give each service scopes of its own, whose tokens have an
 audience of its own: where two services take the same token, whoever runs one can use it at the other.
 
-With `local.mode` `memory`, a desk loses what it has not sent to the state service when it quits:
-the changes to its windows since the last autosave, edits made while the service could not be
+Before the desk quits or signs the user out, it hides its windows and syncs once more, for at most
+3 seconds, so the user's next computer has what they did last. When they log off from Windows, which
+gives programs 5 seconds to end, it syncs for at most 2. Edits that have not synced by then wait on the
+computer.
+
+With `local.mode` `memory`, a desk loses what the state service does not have when it quits: how its
+windows were, unless the user saved them as a workspace, edits made while the service could not be
 reached, and sensitive state and users' values of `machine` settings, which never leave the
 computer. Without `remote`, it loses everything. What apps store in their pages, such as cookies and
 local storage, stays off the disk too, and an app forgets it when its last window closes, its sign-in

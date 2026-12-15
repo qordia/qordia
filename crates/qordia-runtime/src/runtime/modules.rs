@@ -162,7 +162,7 @@ impl Runtime {
         if !shown {
             self.recheck_keyboard();
         }
-        if self.user().is_err() {
+        if self.viewer().is_err() {
             return Ok(());
         }
         self.show_module(me, shown)?;

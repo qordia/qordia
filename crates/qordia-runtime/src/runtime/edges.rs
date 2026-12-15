@@ -97,6 +97,6 @@ impl Runtime {
     /// Whether the module window `me` shows now: its module wants it shown and someone may use
     /// the desk.
     fn module_showing(&self, me: &InstanceId) -> bool {
-        self.module_shows(me) && self.user().is_ok()
+        self.module_shows(me) && self.viewer().is_ok()
     }
 }

@@ -1,9 +1,6 @@
 // The system's clipboard, for a test. What the user has on it stays in the memory of one process, and
 // goes back when the test ends.
-import { spawn } from 'node:child_process';
-import { once } from 'node:events';
-
-import { powershell, powershellEnv, started } from './programs.mjs';
+import { heldPowershell, powershell } from './programs.mjs';
 
 /**
  * Borrows the clipboard for a test whose every copy has `mark`, a fixed text with no quote, in it.
@@ -24,26 +21,12 @@ export async function borrowClipboard(mark) {
     [void][Console]::In.ReadLine()
     if ($clipboard::GetText() -notlike '*${mark}*') { exit }
     if ($was) { $clipboard::SetText($was) } else { $clipboard::Clear() }`;
-  const holder = spawn('powershell', ['-NoProfile', '-Sta', '-Command', script], {
-    stdio: ['pipe', 'pipe', 'inherit'],
-    env: powershellEnv(),
-  });
-  let holds = '';
-  const says = async () => {
-    const said = /** @type {unknown[]} */ (await once(holder.stdout, 'data'));
-    holds = String(said[0]).trim();
-  };
-  await started(holder, 'the process that holds the clipboard', says, () => 'see above');
-  const give = async () => {
-    const gone = once(holder, 'exit');
-    holder.stdin.end('\n');
-    await gone;
-  };
-  if (holds !== 'text') {
-    await give();
+  const { said, go } = await heldPowershell(script);
+  if (said !== 'text') {
+    await go();
     return undefined;
   }
-  return give;
+  return go;
 }
 
 /** The text on the clipboard. */

@@ -94,8 +94,10 @@ when one is used twice, so this is also what keeps users signed in.
   Only the same user can unlock it; someone else signs out first. Locking deletes and revokes the
   refresh token, so restarting the runtime does not get round it.
 - **Signed out** deletes and revokes the refresh token, tells every app, and closes every app window
-  a second later. The next sign-in closes any that are left and opens the start workspace. If the
-  keyring does not delete the token, the desk tries again until it quits.
+  a second later. A desk with a state service hides them, and deletes the token it keeps for the next
+  start, at once. It then [syncs once more](../manifest.md#layouts-and-state) with the user's access
+  token, and only then signs them out. The next sign-in closes any that are left and opens the start
+  workspace. If the keyring does not delete the token, the desk tries again until it quits.
 - **An answer that comes too late**, after a lock or a sign-out, changes nothing, and a refresh
   token in it is revoked.
 - **Only a refusal of the session locks the desk.** When the provider refuses a token for some API,

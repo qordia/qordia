@@ -15,8 +15,8 @@ import {
   IDENTIFIER,
   KEPT,
   build,
-  crashed,
   drive,
+  ended,
   forget,
   testApp,
   testPolicy,
@@ -69,7 +69,7 @@ console.log('Crashes: all checks passed.');
 async function crash() {
   rmSync(CRASH_NOW, { force: true });
   const before = new Set(files(CRASHES));
-  const code = await crashed(
+  const { code } = await ended(
     desk,
     `${DIR}/runtime-crash.log`,
     async (port) => {

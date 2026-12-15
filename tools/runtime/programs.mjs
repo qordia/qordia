@@ -1,5 +1,6 @@
 // The other programs the tests of the runtime start and stop: the CLI, servers, PowerShell and Python.
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join, resolve } from 'node:path';
@@ -69,7 +70,7 @@ export async function started(child, name, ready, why) {
  * names 7's modules, which Windows PowerShell would load in place of its own, and then it has no
  * `Cert:` drive.
  */
-export function powershellEnv() {
+function powershellEnv() {
   return Object.fromEntries(
     Object.entries(process.env).filter(([name]) => name.toLowerCase() !== 'psmodulepath'),
   );
@@ -82,6 +83,30 @@ export function powershellEnv() {
 export function powershell(script) {
   const args = ['-NoProfile', '-NonInteractive', '-Command', script];
   return execFileSync('powershell', args, { encoding: 'utf8', env: powershellEnv() });
+}
+
+/**
+ * Starts the PowerShell `script` in Windows PowerShell, and waits until it says something. It then has
+ * to wait for a line. Returns what it said, and what gives it the line and waits until it ends.
+ * @param {string} script
+ */
+export async function heldPowershell(script) {
+  const child = spawn('powershell', ['-NoProfile', '-Command', script], {
+    stdio: ['pipe', 'pipe', 'inherit'],
+    env: powershellEnv(),
+  });
+  let said = '';
+  const says = async () => {
+    const data = /** @type {unknown[]} */ (await once(child.stdout, 'data'));
+    said = String(data[0]).trim();
+  };
+  await started(child, 'PowerShell', says, () => 'see above');
+  const go = async () => {
+    const gone = once(child, 'exit');
+    child.stdin.end('\n');
+    await gone;
+  };
+  return { said, go };
 }
 
 /**

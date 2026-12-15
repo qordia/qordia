@@ -27,15 +27,6 @@ pub(super) struct Save {
 }
 
 impl Runtime {
-    /// Saves the session, then ends the desk.
-    pub fn quit(&self) {
-        if let Some(user) = self.owner() {
-            self.save(user, None);
-        }
-        // From here on, the desk ends once no save is under way.
-        lock(&self.layout).quitting = true;
-    }
-
     /// `save_workspace`.
     pub(super) fn save_workspace(&self, name: Key, reply: Reply) {
         match self.user() {
@@ -95,19 +86,16 @@ impl Runtime {
     pub(super) fn layout_tick(&self) {
         self.autosave();
         self.finish_saves();
-        let layout = lock(&self.layout);
-        let quit = layout.quitting && layout.saves.is_empty();
-        drop(layout);
-        if quit {
-            self.ports.host.quit();
-        }
+        self.leave();
     }
 
     fn autosave(&self) {
-        let Some(user) = self.owner() else { return };
+        let Some(user) = self.owner().filter(|_| !self.is_leaving()) else {
+            return;
+        };
         let now = self.ports.clock.now();
         let mut layout = lock(&self.layout);
-        let idle = layout.saves.is_empty() && !layout.quitting;
+        let idle = layout.saves.is_empty();
         if let Phase::Open(last) = &mut layout.phase
             && now.saturating_since(*last) >= self.manifest.state().autosave
             && idle
@@ -137,6 +125,18 @@ impl Runtime {
             };
             self.end(save, saved);
         }
+    }
+
+    /// Saves the session of `user` with the state its pages gave last, rather than ask them.
+    pub(super) fn save_now(&self, user: UserKey) {
+        let since = self.ports.clock.now();
+        let save = Save {
+            user,
+            since,
+            workspace: None,
+        };
+        let saved = self.write(&save, since);
+        self.end(save, saved);
     }
 
     /// Tells whoever asked for `save` how it went.

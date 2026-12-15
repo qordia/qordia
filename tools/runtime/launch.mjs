@@ -201,24 +201,27 @@ export async function drive(desk, log, test, env) {
 
 /**
  * Runs `before` against the runtime on `desk`, as `drive` does, then waits up to a minute for the
- * runtime to end by itself, as a crash ends it. Returns its exit code.
+ * runtime to end by itself, as after a crash or when the user logs off. Returns its exit code, and
+ * how many ms it took after `before`.
  * @param {string} desk
  * @param {string} log
- * @param {(port: number) => Promise<unknown>} before
+ * @param {(port: number, pid: number) => Promise<unknown>} before
  * @param {Record<string, string>} [env]
- * @returns {Promise<number | null>}
+ * @returns {Promise<{ code: number | null, took: number }>}
  */
-export async function crashed(desk, log, before, env) {
+export async function ended(desk, log, before, env) {
   const runtime = await launch(desk, log, env);
   try {
-    await Promise.race([before(runtime.port), runtime.exited]);
+    await Promise.race([before(runtime.port, runtime.pid), runtime.exited]);
+    const since = Date.now();
     // Not a reason to wait, once the runtime has ended.
     const late = sleep(60_000, undefined, { ref: false }).then(() => {
       throw new Error('the runtime did not end');
     });
     const code = await Promise.race([runtime.ended, late]);
+    const took = Date.now() - since;
     await webViewQuit(desk);
-    return code;
+    return { code, took };
   } catch (error) {
     printEnd(log);
     await runtime.stop();
@@ -245,6 +248,24 @@ export function testPolicy(dir, name, policy) {
  */
 export function testApp(appId) {
   return { appId, title: appId, type: 'web', details: { url: `${appId}/index.html` } };
+}
+
+/**
+ * The manifest of the desk `id`, named `name`, of one app, which may sign its user out, whose user
+ * signs in at `issuer`, and whose state service is at `url`.
+ * @param {string} id
+ * @param {string} name
+ * @param {string} issuer
+ * @param {string} url
+ */
+export function signedInDesk(id, name, issuer, url) {
+  return {
+    platform: { id, name, startWorkspace: 'all' },
+    auth: { issuer, clientId: 'desk', scopes: ['profile', 'state'] },
+    apps: [{ ...testApp('chart'), permissions: ['auth.signOut'] }],
+    workspaces: [{ id: 'all', title: 'All', apps: [{ appId: 'chart' }] }],
+    state: { remote: { url, scopes: ['state'] } },
+  };
 }
 
 /**

@@ -1,8 +1,8 @@
 // A window's own pixels, which Windows draws for it even over Remote Desktop, where a capture of
-// the screen comes back blank, whether it is maximised, and clicks in its page and on the buttons of a
-// dialog.
+// the screen comes back blank, whether it is maximised, clicks in its page and on the buttons of a
+// dialog, and what Windows tells it when the user logs off.
 import { poll } from './devtools.mjs';
-import { powershell } from './programs.mjs';
+import { heldPowershell, powershell } from './programs.mjs';
 
 const WINDOW = `
 Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @'
@@ -88,6 +88,17 @@ public static class QordiaWindow {
     });
     // BM_CLICK.
     return button != IntPtr.Zero && PostMessage(button, 0x00F5, IntPtr.Zero, IntPtr.Zero);
+  }
+
+  // Tells each window of the process that the user's session ends.
+  public static void LogOff(uint pid) {
+    EnumWindows((window, data) => {
+      uint owner;
+      GetWindowThreadProcessId(window, out owner);
+      // WM_ENDSESSION, with ENDSESSION_LOGOFF.
+      if (owner == pid) PostMessage(window, 0x0016, new IntPtr(1), new IntPtr(unchecked((int)0x80000000)));
+      return true;
+    }, IntPtr.Zero);
   }
 
   // The colour of the middle of the window, \`down\` pixels down, as #rrggbb, or "" with no window.
@@ -188,4 +199,17 @@ export function click(pid, title) {
 export async function answer(pid, title, button) {
   const press = () => ask('Press', pid, title, `'${button}'`);
   await until(press, 'True', 60_000, `no dialog \`${title}\` asked`);
+}
+
+/**
+ * Tells the process `pid` that the user logs off, as Windows does. PowerShell takes seconds to start, so
+ * `last` runs once it has, just before.
+ * @param {number} pid
+ * @param {() => Promise<unknown>} last
+ */
+export async function logOff(pid, last) {
+  const script = `${WINDOW}'ready'; [void][Console]::ReadLine(); [QordiaWindow]::LogOff(${String(pid)})`;
+  const { go } = await heldPowershell(script);
+  await last();
+  void go();
 }

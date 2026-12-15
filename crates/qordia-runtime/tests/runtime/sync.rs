@@ -19,13 +19,13 @@ use qordia_workspace::{
 use serde_json::{Value, json};
 
 use crate::choosing::registry_of;
-use crate::layouts::{apps, open, saved};
+use crate::layouts::{SAVED, apps, open, saved};
 use crate::service::Service;
 use crate::support::{
     Desk, ISSUER, app, desk_with, manifest_signing_in, manifest_with_sign_in, respond, sign_in,
 };
 
-const THEME: &str = "shared/theme";
+pub(crate) const THEME: &str = "shared/theme";
 
 /// The state of `owner` that syncs.
 fn synced(owner: Owner) -> Place {
@@ -37,7 +37,7 @@ fn synced(owner: Owner) -> Place {
 }
 
 /// The values of the state that the service has of alice, by key.
-fn state(service: &Service) -> Vec<(String, Value)> {
+pub(crate) fn state(service: &Service) -> Vec<(String, Value)> {
     let place = synced(Owner::User(UserKey::of(ISSUER, "alice")));
     let found = documents(&service.0.documents, &place).unwrap().into_iter();
     found
@@ -75,6 +75,13 @@ pub(crate) fn computer_of(
     desk
 }
 
+/// Signs the user of `desk` out, whose last sync is not done in time.
+pub(crate) fn sign_out(desk: &Desk) {
+    desk.runtime.sign_out();
+    desk.wait(SAVED);
+    desk.wait(Duration::from_secs(3));
+}
+
 /// Syncs `desk` once. Returns whether another sync is due.
 pub(crate) fn sync(desk: &Desk) -> Result<bool, StoreError> {
     sync_while(desk, || respond(desk))
@@ -95,7 +102,7 @@ fn sync_while(desk: &Desk, answer: impl Fn()) -> Result<bool, StoreError> {
 }
 
 /// A computer whose desk has opened, with a chart.
-fn opened(service: &Service) -> (Desk, InstanceId) {
+pub(crate) fn opened(service: &Service) -> (Desk, InstanceId) {
     let desk = computer(service);
     sync(&desk).unwrap();
     desk.serve();
@@ -104,7 +111,7 @@ fn opened(service: &Service) -> (Desk, InstanceId) {
     (desk, chart)
 }
 
-fn set(desk: &Desk, chart: &InstanceId, value: &str, sensitive: bool) {
+pub(crate) fn set(desk: &Desk, chart: &InstanceId, value: &str, sensitive: bool) {
     let args = json!({
         "scope": "user", "key": "theme", "value": value, "sensitive": sensitive,
     });
@@ -250,8 +257,7 @@ fn a_sync_under_way_stays_with_its_user() {
         while lock(&service.0.gate).is_some() {
             respond(&desk);
         }
-        runtime.sign_out();
-        desk.wait(Duration::from_secs(1));
+        sign_out(&desk);
         desk.wait(Duration::from_secs(1));
         desk.serve();
         desk.user.set("bob");
@@ -267,7 +273,7 @@ fn a_sync_under_way_stays_with_its_user() {
     );
     sync(&desk).unwrap();
     assert_eq!(apps(&desk.serve()), ["blotter", "chart"]);
-    runtime.sign_out();
+    sign_out(&desk);
     sync(&desk).unwrap();
     assert!(lock(&service.0.watching).is_none());
 }
