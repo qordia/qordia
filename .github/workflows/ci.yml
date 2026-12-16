@@ -164,6 +164,11 @@ jobs:
         if: runner.os == 'Windows'
         run: pnpm test:clipboard
 
+      # A program installed with npm alone joins a desk over its local bridge. docs/node.md
+      - name: Bridge
+        if: runner.os == 'Windows'
+        run: pnpm test:bridge
+
       # Pages that crash, hang or lose their processes come back. docs/resilience.md
       - name: Resilience
         if: runner.os == 'Windows'

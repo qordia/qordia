@@ -27,14 +27,15 @@ impl Bridge {
     /// the bridge, or the runtime has no folder for its file among what it `kept`.
     pub(crate) fn of(manifest: &Manifest, policies: &Policies, kept: &Kept) -> Option<Self> {
         let folder = kept.bridge()?;
+        // A desk that crashed with its bridge open left its file behind, naming a port that may
+        // now be another program's.
+        forget_bridge_file(&folder, manifest.desk_id());
         let apps = manifest
             .apps()
             .iter()
             .filter(|app| !app.source.has_windows());
         let apps: Vec<AppId> = apps.map(|app| app.id.clone()).collect();
         if !policies.bridge() || apps.is_empty() {
-            // A desk that crashed with its bridge open left its file behind.
-            forget_bridge_file(&folder, manifest.desk_id());
             return None;
         }
         let desk = BridgeDesk {

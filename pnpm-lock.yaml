@@ -14,6 +14,9 @@ importers:
       '@eslint/js':
         specifier: ^10.0.1
         version: 10.0.1(eslint@10.16.0)
+      '@qordia/node':
+        specifier: workspace:*
+        version: link:packages/node
       '@qordia/protocol':
         specifier: workspace:*
         version: link:packages/protocol
@@ -322,6 +325,28 @@ importers:
       '@qordia/protocol':
         specifier: workspace:*
         version: link:../protocol
+
+  packages/node:
+    dependencies:
+      '@finos/fdc3-standard':
+        specifier: 3.0.0
+        version: 3.0.0
+      '@qordia/platform':
+        specifier: workspace:*
+        version: link:../platform
+      '@qordia/protocol':
+        specifier: workspace:*
+        version: link:../protocol
+      '@qordia/sdk-fdc3':
+        specifier: workspace:*
+        version: link:../sdk-fdc3
+    devDependencies:
+      '@types/ws':
+        specifier: 8.18.2
+        version: 8.18.2
+      ws:
+        specifier: 8.23.1
+        version: 8.23.1
 
   packages/platform:
     dependencies:

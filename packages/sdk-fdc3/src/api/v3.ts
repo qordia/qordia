@@ -11,7 +11,7 @@ import { type ChannelSelector, type IntentResolver, LogLevel } from '@finos/fdc3
 import type { ChooseIntent } from '../core/install';
 
 /** How long a request may wait for its answer. */
-const EXCHANGE_TIMEOUT_MS = 10_000;
+export const EXCHANGE_TIMEOUT_MS = 10_000;
 /** How long `open` and `raiseIntent` may wait, since they may start an app. */
 const APP_LAUNCH_TIMEOUT_MS = 45_000;
 

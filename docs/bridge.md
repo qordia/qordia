@@ -9,7 +9,8 @@ handles intents as a window does, and it reads and writes the desk's state. It g
 The bridge is a WebSocket on the loopback interface, so only programs on the same computer reach
 it. It speaks FDC3 3.0's [Desktop Agent Communication Protocol](https://fdc3.finos.org/docs/3.0/api/specs/desktopAgentCommunicationProtocol)
 (DACP), the messages that FDC3 web apps exchange with a desktop agent. This page describes the
-wire, for programs written in any language.
+wire, for programs written in any language. A Node.js program uses [`@qordia/node`](node.md),
+which does all of this.
 
 ## Finding the desk
 
@@ -133,8 +134,9 @@ Any other command is refused with `permission_denied`.
 ## Leaving
 
 A program leaves by sending a `WSCPGoodbye` or by closing the connection. Either way the desk
-forgets its listeners and private channels at once. When the desk ends a connection, it closes it
-with a code that says why, and the reason in the close frame:
+forgets its listeners and private channels at once. When the desk ends a connection, it first sends
+the messages it queued for the program, such as the event of a sign-out, then closes it with a code
+that says why, and the reason in the close frame:
 
 | Close code | Error code | When |
 |---|---|---|

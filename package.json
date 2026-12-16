@@ -25,6 +25,7 @@
     "test:isolation": "node tools/isolation/run.mjs",
     "test:roles": "pnpm --filter @qordia/cli... --filter @qordia/storage-server... build && node tools/roles/run.mjs",
     "test:clipboard": "node tools/clipboard/run.mjs",
+    "test:bridge": "node tools/bridge/run.mjs",
     "test:protection": "node tools/protection/run.mjs",
     "test:accessibility": "pnpm --filter @qordia/cli... build && node tools/accessibility/run.mjs",
     "test:theme": "node tools/theme/run.mjs",
@@ -37,6 +38,7 @@
     "changeset": "changeset"
   },
   "devDependencies": {
+    "@qordia/node": "workspace:*",
     "@qordia/protocol": "workspace:*",
     "@qordia/storage-conformance": "workspace:*",
     "@qordia/storage-mongodb": "workspace:*",

@@ -108,6 +108,22 @@ export class QordiaMessaging extends AbstractMessaging {
     this.#listeners.delete(id);
   }
 
+  /**
+   * Subscribes every listener again, with the agent of a new connection, which has none of them.
+   * A listener that the agent refuses, such as one on a private channel that ended, hears no more.
+   */
+  async resubscribe(): Promise<void> {
+    const listeners = [...this.#listeners.values()];
+    this.#listeners.clear();
+    await Promise.all(
+      listeners.map((listener) =>
+        listener.register().catch((error: unknown) => {
+          console.warn('Qordia: a listener ended with the connection it was made on', error);
+        }),
+      ),
+    );
+  }
+
   /** Delivers one message from the desktop agent, in a task of its own (see ADR 0003). */
   receive(message: AgentMessage): void {
     const metadata = contextMetadata(message);

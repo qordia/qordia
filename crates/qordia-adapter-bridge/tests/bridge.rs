@@ -241,7 +241,7 @@ async fn a_program_with_its_apps_secret_joins_and_talks_to_the_desk_both_ways() 
 }
 
 #[tokio::test]
-async fn the_desks_events_and_its_end_reach_a_program_through_its_connection() {
+async fn the_desks_events_reach_a_program_before_the_end_of_its_connection() {
     let bridge = bridge();
     let (mut client, _) = greeted(&bridge, bridge.secret("prices")).await;
     let p1 = InstanceId::parse("p1").unwrap();
@@ -250,13 +250,13 @@ async fn the_desks_events_and_its_end_reach_a_program_through_its_connection() {
     let session = json!({ "type": "session.changed", "state": "signedOut" });
     let event = Event::Session(serde_json::from_value(session.clone()).unwrap());
     bridge.clients.publish(&event, core::slice::from_ref(&p1));
+    let why = error(ErrorCode::Unauthenticated, "signed out");
+    bridge.clients.disconnect(&p1, &why);
     let heard = next(&mut client).await;
     assert_eq!(
         (&heard["type"], &heard["payload"]),
         (&json!("qordiaEvent"), &session)
     );
-    let why = error(ErrorCode::Unauthenticated, "signed out");
-    bridge.clients.disconnect(&p1, &why);
     assert_eq!(closed(&mut client).await, Some(4401));
 }
 

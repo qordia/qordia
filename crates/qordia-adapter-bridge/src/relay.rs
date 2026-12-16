@@ -4,11 +4,12 @@
 use core::time::Duration;
 
 use futures_util::{SinkExt as _, StreamExt as _};
-use qordia_core::{ErrorCode, InstanceId};
+use qordia_core::{ErrorCode, InstanceId, Limit};
 use qordia_types::qordia_call_v1::QordiaCallRequestType;
 use qordia_types::wscp_v1::WscpGoodbyeType;
 use serde::Deserialize;
 use serde::de::IgnoredAny;
+use tokio::sync::mpsc;
 use tokio_tungstenite::tungstenite::protocol::CloseFrame;
 use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
 use tokio_tungstenite::tungstenite::{Message, Utf8Bytes};
@@ -66,6 +67,7 @@ pub(crate) async fn relay(
             biased;
             changed = closing.changed() => {
                 let close = changed.ok().and_then(|()| closing.borrow().clone());
+                flush(socket, &mut out).await;
                 return goodbye(socket, &close.unwrap_or_else(desk_closed)).await;
             }
             queued = out.recv() => {
@@ -124,6 +126,17 @@ fn call(instance: InstanceId, text: Utf8Bytes) -> Work {
 /// Why a connection ends when the desk does.
 fn desk_closed() -> Close {
     Close::new(ErrorCode::Unavailable, "the desk has closed")
+}
+
+/// Sends what the desk queued for the program before it ended the connection, such as the event
+/// that says why.
+async fn flush(socket: &mut Socket, out: &mut mpsc::Receiver<Utf8Bytes>) {
+    for _ in 0..Limit::QueueDepth.max() {
+        let Ok(frame) = out.try_recv() else { return };
+        if !send(socket, frame).await {
+            return;
+        }
+    }
 }
 
 /// Sends `frame`; false if the program has gone or stopped reading.
