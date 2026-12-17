@@ -15,7 +15,9 @@ const RELEASED = '2026-10-27';
 
 export const DIR = 'target/conformance';
 const CHECKOUT = `${DIR}/fdc3`;
-const SUITE = `${CHECKOUT}/toolbox/fdc3-conformance`;
+export const SUITE = `${CHECKOUT}/toolbox/fdc3-conformance`;
+/** The suite's tests bundled for Node.js, in its folder, so they find its mocha, chai and FDC3. */
+export const TESTS = `${SUITE}/node/tests.mjs`;
 /** Where the suite's app directory says its apps are. The harness serves them itself. */
 const PUBLISHED = 'https://fdc3.finos.org/toolbox/fdc3-conformance/';
 
@@ -62,21 +64,28 @@ function head() {
 /**
  * Writes the desk manifest for the suite's apps, served at `origin`, and returns its path. The
  * apps are the suite's own AppD records with two changes: their URLs point at `origin`, and an
- * app with no `title` takes its `name`, since a desk needs one.
+ * app with no `title` takes its `name`, since a desk needs one. `overBridge`, the app that runs the
+ * tests, `Conformance1`, is a program on the desk's bridge, and the desk opens no window of its own.
  * @param {string} origin
+ * @param {boolean} overBridge
  */
-export function writeDesk(origin) {
+export function writeDesk(origin, overBridge) {
   const directory = readFileSync(`${SUITE}/static/directories/website-conformance.json`, 'utf8');
   const local = directory.replaceAll(PUBLISHED, `${origin}/`);
   /** @type {unknown} */
   const parsed = JSON.parse(local);
   const { applications } = /** @type {Directory} */ (parsed);
-  const apps = applications.map((app) => ({ title: app['name'], ...app }));
-  const desk = {
-    platform: { id: 'fdc3-conformance', name: 'FDC3 Conformance', startWorkspace: 'conformance' },
-    apps,
-    workspaces: [{ id: 'conformance', title: 'Conformance', apps: [{ appId: 'Conformance1' }] }],
-  };
+  const apps = applications.map((app) => {
+    const titled = { title: app['name'], ...app };
+    return overBridge && app['appId'] === 'Conformance1'
+      ? { ...titled, type: 'other', details: {} }
+      : titled;
+  });
+  const platform = { id: 'fdc3-conformance', name: 'FDC3 Conformance' };
+  const start = { id: 'conformance', title: 'Conformance', apps: [{ appId: 'Conformance1' }] };
+  const desk = overBridge
+    ? { platform, apps }
+    : { platform: { ...platform, startWorkspace: start.id }, apps, workspaces: [start] };
   const path = `${DIR}/qordia.json`;
   writeFileSync(path, JSON.stringify(desk, null, 2));
   return path;
