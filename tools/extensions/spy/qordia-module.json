@@ -1,0 +1,9 @@
+{
+  "$schema": "https://qordia.app/schemas/module-manifest.v1.json",
+  "id": "test.spy",
+  "version": "0.0.0",
+  "engine": "*",
+  "title": "Spy",
+  "description": "Tells the extensions test the secret the desk gave it, once it joined the desk with it.",
+  "process": { "node": "spy.mjs" }
+}

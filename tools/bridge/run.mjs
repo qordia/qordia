@@ -7,28 +7,19 @@
 import { deepEqual, equal, ok } from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import {
-  copyFileSync,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  readdirSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { copyFileSync, existsSync, readFileSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 
 import { evaluate, openApp, poll } from '../runtime/devtools.mjs';
 import { KEPT, build, ended, forget, testApp, writeDesk } from '../runtime/launch.mjs';
-import { run, started } from '../runtime/programs.mjs';
+import { npmInstall, packNode } from '../runtime/node.mjs';
+import { started } from '../runtime/programs.mjs';
 import { logOff } from '../runtime/window.mjs';
 
 const DIR = resolve('target/bridge');
 const ID = 'bridge-test';
 const FILE = join(KEPT, 'bridge', `${ID}.json`);
-/** `@qordia/node` and the packages of ours it needs, which npm would fetch once they are published. */
-const PACKAGES = ['node', 'protocol', 'sdk-fdc3', 'platform'];
 const PRICES = {
   appId: 'prices',
   title: 'Prices',
@@ -160,22 +151,9 @@ function start(script, env) {
  * @param {string} program
  */
 function install(program) {
-  run('pnpm', ['--filter', '@qordia/node...', 'build'], '.');
-  const packs = join(DIR, 'packs');
-  mkdirSync(packs, { recursive: true });
-  mkdirSync(program, { recursive: true });
-  run('pnpm', ['--filter', '@qordia/node...', 'pack', '--pack-destination', packs], '.');
-
-  const tarball = (/** @type {string} */ name) =>
-    `../packs/${readdirSync(packs).find((file) => file.startsWith(`qordia-${name}-`)) ?? name}`;
-  // `overrides` stands in for the registry, so the program depends on `@qordia/node` alone.
-  const ours = PACKAGES.slice(1).map(
-    (name) => /** @type {[string, string]} */ ([`@qordia/${name}`, `file:${tarball(name)}`]),
-  );
-  const overrides = Object.fromEntries(ours);
-  const project = { name: 'bridge-program', private: true, type: 'module', overrides };
-  writeFileSync(join(program, 'package.json'), JSON.stringify(project, null, 2));
-  run('npm', ['install', '--no-audit', '--no-fund', tarball('node')], program);
+  // So the program depends on `@qordia/node` alone.
+  const { '@qordia/node': node = '', ...ours } = packNode(join(DIR, 'packs'));
+  npmInstall(program, [node], ours);
   for (const script of ['prices.mjs', 'intruder.mjs']) {
     copyFileSync(join('tools/bridge', script), join(program, script));
   }

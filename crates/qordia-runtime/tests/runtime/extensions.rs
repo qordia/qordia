@@ -4,7 +4,7 @@ use std::path::Path;
 
 use qordia_auth::fakes::MemorySecrets;
 use qordia_modules::Registry;
-use qordia_modules::{PLATFORMS, platform};
+use qordia_modules::{Platform, platform};
 use qordia_policy::Policies;
 use serde_json::{Value, json};
 
@@ -33,9 +33,13 @@ fn write_file(root: &Path, at: &str) {
 }
 
 /// The platform of this computer, and another.
-fn platforms() -> (&'static str, &'static str) {
+fn platforms() -> (Platform, Platform) {
     let here = platform(std::env::consts::OS, std::env::consts::ARCH).unwrap();
-    let other = PLATFORMS.into_iter().find(|other| *other != here).unwrap();
+    let other = if here == Platform::LinuxX64 {
+        Platform::Win32X64
+    } else {
+        Platform::LinuxX64
+    };
     (here, other)
 }
 
@@ -94,8 +98,8 @@ fn an_extension_runs_its_binary_for_this_platform_from_the_package_npm_installed
     let root = tempfile::tempdir().unwrap();
     let (here, other) = platforms();
     let bin = json!({"bin": {
-        here: format!("@acme/pricer-{here}/bin/pricer"),
-        other: format!("@acme/pricer-{other}/bin/pricer"),
+        here.to_string(): format!("@acme/pricer-{here}/bin/pricer"),
+        other.to_string(): format!("@acme/pricer-{other}/bin/pricer"),
     }});
     // As npm installs it, and as pnpm does, beside the packages it depends on.
     let npm = "desk/node_modules/@acme";
@@ -117,14 +121,14 @@ fn an_extension_runs_its_binary_for_this_platform_from_the_package_npm_installed
 fn an_extension_without_its_program_on_this_computer_is_left_out() {
     let root = tempfile::tempdir().unwrap();
     let (here, other) = platforms();
-    let elsewhere = json!({"bin": { other: "./bin/pricer" }});
+    let elsewhere = json!({"bin": { other.to_string(): "./bin/pricer" }});
     write_runs(
         root.path(),
         "desk/extensions/elsewhere",
         "acme.elsewhere",
         &elsewhere,
     );
-    let missing = json!({"bin": { here: format!("@acme/missing-{here}/bin/pricer") }});
+    let missing = json!({"bin": { here.to_string(): format!("@acme/missing-{here}/bin/pricer") }});
     write_runs(
         root.path(),
         "desk/extensions/missing",

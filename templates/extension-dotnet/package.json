@@ -1,0 +1,8 @@
+{
+  "name": "@acme/pricer-dotnet",
+  "version": "0.1.0",
+  "description": "A Qordia extension in .NET: a program the desk starts, which prices the instruments raised with GetPrice.",
+  "files": [
+    "qordia-module.json"
+  ]
+}

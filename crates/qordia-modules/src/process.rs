@@ -4,44 +4,28 @@ use std::collections::BTreeMap;
 
 use qordia_manifest::{Base, Issue, Issues, key_path, package_file};
 use qordia_types::module_manifest_v1 as record;
+pub use qordia_types::module_manifest_v1::ProgramPlatform as Platform;
 use url::Url;
 
-/// Node.js's names of the platforms that a binary may be for: `process.platform` and
-/// `process.arch`, joined by `-`.
-pub const PLATFORMS: [&str; 6] = [
-    "darwin-arm64",
-    "darwin-x64",
-    "linux-arm64",
-    "linux-x64",
-    "win32-arm64",
-    "win32-x64",
-];
-
-/// The name in [`PLATFORMS`] of the platform with Rust's names `os` and `arch`
-/// (`std::env::consts`), if it is one.
+/// The platform with Rust's names `os` and `arch` (`std::env::consts`), if a binary may be for it.
 #[must_use]
-pub fn platform(os: &str, arch: &str) -> Option<&'static str> {
-    let os = match os {
-        "windows" => "win32",
-        "macos" => "darwin",
-        "linux" => "linux",
-        _ => return None,
-    };
-    let arch = match arch {
-        "x86_64" => "x64",
-        "aarch64" => "arm64",
-        _ => return None,
-    };
-    PLATFORMS
-        .into_iter()
-        .find(|name| name.split_once('-') == Some((os, arch)))
+pub fn platform(os: &str, arch: &str) -> Option<Platform> {
+    match (os, arch) {
+        ("macos", "aarch64") => Some(Platform::DarwinArm64),
+        ("macos", "x86_64") => Some(Platform::DarwinX64),
+        ("linux", "aarch64") => Some(Platform::LinuxArm64),
+        ("linux", "x86_64") => Some(Platform::LinuxX64),
+        ("windows", "aarch64") => Some(Platform::Win32Arm64),
+        ("windows", "x86_64") => Some(Platform::Win32X64),
+        _ => None,
+    }
 }
 
 /// The program that runs an extension.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Process {
-    /// A binary for each platform, by its name in [`PLATFORMS`].
-    Bin(BTreeMap<String, Program>),
+    /// A binary for each platform.
+    Bin(BTreeMap<Platform, Program>),
     /// A script in the module's folder, which Node.js runs.
     Node(Url),
 }
@@ -84,24 +68,15 @@ pub(crate) fn check(
 }
 
 fn bin(
-    records: &BTreeMap<String, String>,
+    records: &BTreeMap<Platform, String>,
     base: &Base,
     issues: &mut Issues,
-) -> Option<BTreeMap<String, Program>> {
-    let fix = format!("use the names {}", PLATFORMS.join(", "));
-    if records.len() > PLATFORMS.len() {
-        let problem = format!("it names {} platforms", records.len());
-        issues.push(Issue::new("process.bin", problem, fix));
-        return None;
-    }
+) -> Option<BTreeMap<Platform, Program>> {
     let mut programs = BTreeMap::new();
-    for (name, raw) in records {
-        let at = key_path("process.bin", name);
-        if !PLATFORMS.contains(&name.as_str()) {
-            let problem = format!("`{name}` is not a platform that Qordia runs on");
-            issues.push(Issue::new(at, problem, &fix));
-        } else if let Some(program) = issues.keep(program(raw, &at, base)) {
-            programs.insert(name.clone(), program);
+    for (&name, raw) in records {
+        let at = key_path("process.bin", &name.to_string());
+        if let Some(program) = issues.keep(program(raw, &at, base)) {
+            programs.insert(name, program);
         }
     }
     (programs.len() == records.len()).then_some(programs)
@@ -128,9 +103,10 @@ mod tests {
 
     #[test]
     fn platforms_are_named_as_node_names_them() {
-        assert_eq!(platform("windows", "x86_64"), Some("win32-x64"));
-        assert_eq!(platform("macos", "aarch64"), Some("darwin-arm64"));
-        assert_eq!(platform("linux", "x86_64"), Some("linux-x64"));
+        let named = |os, arch| platform(os, arch).map(|it| it.to_string());
+        assert_eq!(named("windows", "x86_64").as_deref(), Some("win32-x64"));
+        assert_eq!(named("macos", "aarch64").as_deref(), Some("darwin-arm64"));
+        assert_eq!(named("linux", "x86_64").as_deref(), Some("linux-x64"));
         assert_eq!(platform("freebsd", "x86_64"), None);
         assert_eq!(platform("windows", "x86"), None);
     }

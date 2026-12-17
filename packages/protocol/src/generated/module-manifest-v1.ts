@@ -29,6 +29,14 @@ export type InterceptionPoint = 'fdc3.broadcast';
  * via the `definition` "Slot".
  */
 export type Slot = 'sign-in' | 'splash' | 'empty-workspace';
+/**
+ * A platform an extension's program may be built for, by Node.js's name for it: `process.platform` and `process.arch` joined by `-`.
+ *
+ * This interface was referenced by `ModuleManifest`'s JSON-Schema
+ * via the `definition` "ProgramPlatform".
+ */
+export type ProgramPlatform =
+  'darwin-arm64' | 'darwin-x64' | 'linux-arm64' | 'linux-x64' | 'win32-arm64' | 'win32-x64';
 
 /**
  * A Qordia module (`qordia-module.json`, at the root of its package or folder): what it is, what runs it, what it may do, and what it adds to the desk. A web module has a prebuilt script, `main`; an extension has a program the runtime starts, `process`. Relative paths in it resolve against its own location.

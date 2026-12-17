@@ -3,7 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
-use qordia_modules::{Module, Process, Program as Listed, platform};
+use qordia_modules::{Module, Platform, Process, Program as Listed, platform};
 use url::Url;
 
 use crate::folders::nearest_package;
@@ -22,7 +22,7 @@ pub(crate) fn program_of(module: &Module, desk: &Url) -> Result<Program, String>
         Process::Bin(programs) => {
             let here = platform(std::env::consts::OS, std::env::consts::ARCH)
                 .ok_or("Qordia runs extensions on Windows, macOS and Linux, on x64 and arm64")?;
-            let listed = programs.get(here);
+            let listed = programs.get(&here);
             let listed = listed.ok_or_else(|| format!("it has no program for {here}"))?;
             binary(module, desk, here, listed).map(Program::Binary)
         }
@@ -32,7 +32,7 @@ pub(crate) fn program_of(module: &Module, desk: &Url) -> Result<Program, String>
 /// The binary `listed` for the platform `here`: in the folder of `module`, or in a package that
 /// Node.js would find from there, but only in the folder of the desk's manifest `desk`, as another
 /// user of the computer may write to the folders above it.
-fn binary(module: &Module, desk: &Url, here: &str, listed: &Listed) -> Result<PathBuf, String> {
+fn binary(module: &Module, desk: &Url, here: Platform, listed: &Listed) -> Result<PathBuf, String> {
     let (package, path) = match listed {
         Listed::Own(url) => return file(url),
         Listed::Packaged { package, path } => (package, path),

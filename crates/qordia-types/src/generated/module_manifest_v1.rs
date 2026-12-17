@@ -176,7 +176,7 @@ pub struct ModuleProcess {
         default,
         skip_serializing_if = "::std::collections::BTreeMap::is_empty"
     )]
-    pub bin: ::std::collections::BTreeMap<::std::string::String, ::std::string::String>,
+    pub bin: ::std::collections::BTreeMap<ProgramPlatform, ::std::string::String>,
     ///A script that Node.js runs, relative to this file, such as `dist/main.js`, for an extension written for Node.js.
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub node: ::std::option::Option<::std::string::String>,
@@ -222,6 +222,73 @@ pub struct NotificationAction {
     pub intent: ::std::string::String,
     ///The button's text.
     pub title: ::std::string::String,
+}
+///A platform an extension's program may be built for, by Node.js's name for it: `process.platform` and `process.arch` joined by `-`.
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd,
+)]
+pub enum ProgramPlatform {
+    #[serde(rename = "darwin-arm64")]
+    DarwinArm64,
+    #[serde(rename = "darwin-x64")]
+    DarwinX64,
+    #[serde(rename = "linux-arm64")]
+    LinuxArm64,
+    #[serde(rename = "linux-x64")]
+    LinuxX64,
+    #[serde(rename = "win32-arm64")]
+    Win32Arm64,
+    #[serde(rename = "win32-x64")]
+    Win32X64,
+}
+impl ::std::fmt::Display for ProgramPlatform {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::DarwinArm64 => f.write_str("darwin-arm64"),
+            Self::DarwinX64 => f.write_str("darwin-x64"),
+            Self::LinuxArm64 => f.write_str("linux-arm64"),
+            Self::LinuxX64 => f.write_str("linux-x64"),
+            Self::Win32Arm64 => f.write_str("win32-arm64"),
+            Self::Win32X64 => f.write_str("win32-x64"),
+        }
+    }
+}
+impl ::std::str::FromStr for ProgramPlatform {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "darwin-arm64" => Ok(Self::DarwinArm64),
+            "darwin-x64" => Ok(Self::DarwinX64),
+            "linux-arm64" => Ok(Self::LinuxArm64),
+            "linux-x64" => Ok(Self::LinuxX64),
+            "win32-arm64" => Ok(Self::Win32Arm64),
+            "win32-x64" => Ok(Self::Win32X64),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str> for ProgramPlatform {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for ProgramPlatform {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
 }
 ///One setting of the module.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]

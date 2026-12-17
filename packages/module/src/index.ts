@@ -21,6 +21,7 @@ export {
   type ModeChoice,
   type ModuleInfo,
   type ModuleManifest,
+  type ProgramPlatform,
   type Monitor,
   type Position,
   QordiaError,

@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use qordia_modules::{Process, Program, parse};
+use qordia_modules::{Platform, Process, Program, parse};
 use serde_json::{Value, json};
 use url::Url;
 
@@ -37,11 +37,8 @@ fn an_extension_has_a_binary_for_each_platform_in_its_folder_or_a_package() {
         path: "bin/pricer.exe".to_owned(),
     };
     let expected = BTreeMap::from([
-        (
-            "linux-x64".to_owned(),
-            Program::Own(Url::parse(own).unwrap()),
-        ),
-        ("win32-x64".to_owned(), packaged),
+        (Platform::LinuxX64, Program::Own(Url::parse(own).unwrap())),
+        (Platform::Win32X64, packaged),
     ]);
     assert_eq!(module.process(), Some(&Process::Bin(expected)));
     assert_eq!(module.script(), None);
@@ -97,8 +94,13 @@ fn an_extension_shows_no_window_contributes_nothing_and_has_no_permission_a_page
 
 #[test]
 fn each_program_is_for_a_known_platform_and_stays_in_its_folder_or_package() {
+    let found = issues(&extension(&json!({ "bin": { "win32-ia32": "./a.exe" } })));
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert!(
+        found[0].starts_with("process.bin") && found[0].contains("`win32-ia32`, expected one of"),
+        "{found:?}"
+    );
     for (name, raw) in [
-        ("win32-ia32", "./a.exe"),
         ("win32-x64", "../a.exe"),
         ("win32-x64", "@acme/pricer-win32-x64"),
         ("win32-x64", "@acme/pricer-win32-x64/../escape.exe"),

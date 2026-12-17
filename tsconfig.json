@@ -6,5 +6,5 @@
     "lib": ["ES2024"],
     "types": ["node"]
   },
-  "include": ["*.ts", "*.js", "tools/**/*"]
+  "include": ["*.ts", "*.js", "tools/**/*", "templates/**/*.js"]
 }

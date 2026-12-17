@@ -54,6 +54,30 @@ and `QORDIA_BRIDGE_SECRET`, a secret of the program's own that the bridge file d
 joins the desk once, as the extension, and is good until the program joins or ends. A program in
 another language reads the two variables, then joins as below.
 
+The program should end when its connection to the desk ends, since the desk starts it again if it
+should run. That way it also ends when the desk is killed with no chance to stop it.
+
+Qordia's repository has three extensions to start from in `templates`, each of which prices the
+instruments raised with the intent `GetPrice`. `extension-node` is a script for Node.js on
+[`@qordia/node`](node.md#a-program-that-the-desk-starts). `extension-rust` and `extension-dotnet`
+speak the messages below themselves.
+
+An extension whose program is a script is published to npm as it is. One whose program is a binary
+is published as a package for each platform, which npm installs only on that platform, and its
+own, which lists them as optional dependencies, so that its users install it with npm alone and
+never compile. `qordia extension pack` writes them, and names each binary in the extension's
+`process.bin`:
+
+```sh
+qordia extension pack --out npm --bin win32-x64=target/release/pricer.exe --bin linux-x64=target/release/pricer
+```
+
+Publish the platforms' packages, then the extension's. The Rust and .NET templates do it in the
+GitHub workflow `.github/workflows/release.yml`, which builds the program for Windows, macOS and
+Linux on x64 and Arm, then publishes the packages for a tag such as `v0.1.0`, with the npm token in
+the repository's secret `NPM_TOKEN`. The .NET one builds a single file that needs no .NET on the
+computer.
+
 ## Joining
 
 Connect to `url`. Send no `Origin` header, as the bridge refuses the upgrade of any request with

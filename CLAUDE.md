@@ -54,7 +54,7 @@ Rust (`crates/`):
   - `qordia-adapter-keyring`: `SecretStore`
   - `qordia-adapter-policy`: `PolicySource` from the Windows registry, macOS managed preferences and `/etc/qordia/policy.json`
   - `qordia-adapter-audit`: `AuditSink` to the rotating audit files, the runtime's log files, who and where a desk's records come from, what its processes use, its crash dumps, the id of the installation, the diagnostics zip, and the watcher process that starts the runtime again after it crashes or hangs
-  - `qordia-adapter-bridge`: `Transport` over a local authenticated WebSocket (FDC3 Desktop Agent Communication Protocol), used by `@qordia/node` and out-of-process extensions
+  - `qordia-adapter-bridge`: `Transport` over a local authenticated WebSocket (FDC3 Desktop Agent Communication Protocol), used by `@qordia/node` and out-of-process extensions, and `Processes`, which starts and ends the programs of those extensions
   - `qordia-adapter-wasm`: the runtime compiled to WebAssembly for `@qordia/testing`, with in-memory adapters
   - `qordia-adapter-theme-wasm`: `qordia-theme` and `qordia-strings` compiled to WebAssembly for `@qordia/theme/engine`, so the CLI checks and resolves a theme as the runtime does
 - `qordia-sys-*`: system calls that no safe crate wraps, and nothing else, behind a safe API. These are the only crates where `unsafe` code may appear: each call allows it per function and documents each block with `// SAFETY:` (ADR 0010).
@@ -80,7 +80,7 @@ TypeScript (`packages/`):
 - `i18n`: `@qordia/i18n`, string catalogs by locale with fallback, placeholders, plurals and text direction, which Qordia's own modules use.
 - `testing`: an in-memory transport, so the SDK runs in Vitest without the shell. Prefer running the real `qordia-fdc3` compiled to WASM behind it, so there is no second agent implementation.
 - `node`: `@qordia/node`, a standalone Node.js SDK for headless and backend services. It joins the desktop's FDC3 bus over the local bridge (broadcast, listen, raise and handle intents), and calls the state service and auth broker. It has the same API shape as the browser SDK and is built on `@qordia/protocol`.
-- `cli`: the `qordia` CLI and `create-qordia`. It downloads, verifies and caches the prebuilt runtime, and never requires Rust. Its theme commands check, start, preview and add themes.
+- `cli`: the `qordia` CLI and `create-qordia`. It downloads, verifies and caches the prebuilt runtime, and never requires Rust. Its theme commands check, start, preview and add themes, and `qordia extension pack` writes the npm packages of an extension's binaries.
 - `runtime-<os>-<arch>`: platform packages (`@qordia/runtime-win32-x64`, `-win32-arm64`, `-darwin-universal`, `-linux-x64`) that carry the signed runtime binary as optional dependencies of the CLI, the same pattern esbuild uses. A direct download from release assets is the fallback.
 - `storage-server`: `@qordia/storage-server`, the Node storage service (Storage Protocol v1, ADR 0008), also built as a Docker image with a Helm chart. It checks tokens and limits and keeps users apart by the token; a provider package holds the documents. Its commands delete the documents of users who left. The desk never holds database credentials.
 - `storage-provider-kit`: the `StorageProvider` interface, `MemoryProvider`, the provider contract tests (`checkProvider`) and scan helpers.
@@ -97,6 +97,7 @@ Other:
 - `policy/`: the Group Policy templates (ADMX and ADML), the macOS profile and the sample `policy.json`, generated from `schemas/policy.v1.json` by `cargo xtask codegen`.
 - `schemas/`: JSON Schemas for the manifest, module manifest, workspace snapshot, theme and its token contract, strings, team file and IPC messages. These are the single source of truth. FDC3 message schemas are vendored from `@finos/fdc3-schema` 3.0 into `schemas/ipc/fdc3/` and never hand-written; Qordia's own messages live in `schemas/ipc/qordia/`.
 - `examples/*`: sample apps (blotter, chart, news) used by the tests and templates, and `storage-python`, a storage service in Python that passes `@qordia/storage-conformance`.
+- `templates/`: extensions to start from, in Node.js, Rust and .NET; the Rust and .NET ones each have a workflow that publishes their binaries as npm packages for each platform. `pnpm test:extensions` installs all three with npm and runs them on the desk.
 
 ## Tech choices
 - Rust stable, edition 2021 or newer, Tauri 2.x (pinned in Cargo.lock), serde, thiserror, tracing. tokio is used in adapters and the runtime only, never in domain crates.

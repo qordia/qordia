@@ -35,7 +35,7 @@ pub use interception::{Interception, Question, TimedOut};
 pub use keys::key_holder;
 pub use locks::{Lock, Locks, setting_id};
 pub use module::{MANIFEST_FILE, Module, Runs, Window, parse};
-pub use process::{PLATFORMS, Process, Program, platform};
+pub use process::{Platform, Process, Program, platform};
 pub use qordia_types::module_manifest_v1::{
     InterceptionPoint, Interceptor, NotificationAction, Setting, Slot,
 };

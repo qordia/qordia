@@ -62,6 +62,9 @@
         "bin": {
           "description": "The program for each platform, by Node.js's name for it, `process.platform` and `process.arch` joined by `-`, such as `win32-x64` or `darwin-arm64`. Each is a path relative to this file starting with `./`, or a file in another npm package, such as `@acme/pricer-win32-x64/bin/pricer.exe`: the package that holds the platform's binary, which the module lists as an optional dependency, so npm installs only the one the computer needs.",
           "type": "object",
+          "propertyNames": {
+            "$ref": "#/definitions/ProgramPlatform"
+          },
           "additionalProperties": {
             "type": "string"
           }
@@ -71,6 +74,12 @@
           "type": "string"
         }
       }
+    },
+    "ProgramPlatform": {
+      "title": "ProgramPlatform",
+      "description": "A platform an extension's program may be built for, by Node.js's name for it: `process.platform` and `process.arch` joined by `-`.",
+      "type": "string",
+      "enum": ["darwin-arm64", "darwin-x64", "linux-arm64", "linux-x64", "win32-arm64", "win32-x64"]
     },
     "ModuleWindow": {
       "title": "ModuleWindow",
