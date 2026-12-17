@@ -197,7 +197,10 @@ pub fn app_metadata(app: &App) -> AppMetadata {
     }
 }
 
-fn module_metadata(module: &Module) -> AppMetadata {
+/// How FDC3 describes the module `module`, without an instance: its title, description and
+/// version.
+#[must_use]
+pub fn module_metadata(module: &Module) -> AppMetadata {
     AppMetadata {
         description: module.description.clone(),
         version: Some(module.version.to_string()),

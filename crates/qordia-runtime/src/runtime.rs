@@ -10,6 +10,7 @@ mod commanding;
 mod copying;
 mod desk_settings;
 mod edges;
+mod extensions;
 mod fdc3;
 mod gauges;
 mod hotkeys;
@@ -67,6 +68,7 @@ pub use theming::theme_app_icon;
 use crate::activity::Activity;
 use crate::error::RuntimeError;
 use crate::events::{Bridge, EventSink, Hotkeys, SystemNotifier};
+use crate::processes::Processes;
 use crate::reloading::Reloading;
 use crate::state::StateSync;
 use choosing::Choosing;
@@ -110,6 +112,8 @@ pub struct Ports {
     pub transport: Arc<dyn Transport>,
     /// The desk's local bridge, unless machine policy closes it.
     pub bridge: Option<Arc<dyn Bridge>>,
+    /// Starts the programs of the desk's extensions, with its bridge.
+    pub processes: Option<Arc<dyn Processes>>,
     /// The time.
     pub clock: Arc<dyn Clock>,
     /// Talks to the sign-in provider.
@@ -168,6 +172,7 @@ pub struct Runtime {
     owned: Mutex<BTreeMap<InstanceId, Owned>>,
     /// The programs on the desk's local bridge.
     clients: Mutex<bridge::Clients>,
+    extensions: Mutex<extensions::Extensions>,
     /// The desk's layout. The registry may be taken while it is held, but no port is called.
     layout: Mutex<Layout>,
     leaving: Mutex<Leaving>,
@@ -264,6 +269,7 @@ impl Runtime {
             broker: broker.map(Mutex::new),
             owned: Mutex::new(BTreeMap::new()),
             clients: Mutex::default(),
+            extensions: Mutex::default(),
             layout: Mutex::new(Layout::default()),
             leaving: Mutex::default(),
             last_sync: Condvar::new(),
@@ -339,6 +345,7 @@ impl Runtime {
         self.notifications_tick();
         self.expire_waiting();
         self.recover_tick();
+        self.extensions_tick();
         self.reload_modules();
         self.ports.audit.tick();
     }

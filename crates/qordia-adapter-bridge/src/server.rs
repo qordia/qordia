@@ -9,7 +9,6 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread::{self, JoinHandle};
 
 use core::time::Duration;
-use qordia_auth::Entropy;
 use qordia_core::{AppId, Limit};
 use qordia_types::{BridgeDesk, BridgeFile};
 use tokio::net::TcpListener;
@@ -19,6 +18,7 @@ use crate::clients::Clients;
 use crate::connection;
 use crate::desk::Desk;
 use crate::file::{bridge_file, remove_bridge_file, write_bridge_file};
+use crate::launcher::Launcher;
 use crate::secrets::Secrets;
 use crate::work::{self, Work, Worker};
 
@@ -33,11 +33,14 @@ pub struct Programs {
     pub apps: Vec<AppId>,
     /// The folder of bridge files, where this desk's is `<desk id>.json`.
     pub folder: PathBuf,
+    /// What starts the programs of its extensions, as the runtime's `Processes` port.
+    pub launcher: Arc<Launcher>,
 }
 
 /// What every connection shares.
 pub(crate) struct Shared {
     pub(crate) secrets: Secrets,
+    pub(crate) launcher: Arc<Launcher>,
     pub(crate) clients: Arc<Clients>,
     pub(crate) queue: mpsc::Sender<Work>,
     /// The port the bridge listens at, which a request's `Host` must name.
@@ -50,6 +53,7 @@ pub(crate) struct Shared {
 pub struct Server {
     url: String,
     file: PathBuf,
+    launcher: Arc<Launcher>,
     stop: Option<oneshot::Sender<()>>,
     threads: Vec<JoinHandle<()>>,
 }
@@ -62,10 +66,11 @@ impl Server {
     }
 }
 
-/// Closing the bridge removes its file, then drops its connections once the desk has done the
-/// work they gave it.
+/// Closing the bridge ends the programs of extensions and removes its file, then drops its
+/// connections once the desk has done the work they gave it.
 impl Drop for Server {
     fn drop(&mut self) {
+        self.launcher.closed();
         remove_bridge_file(&self.file);
         if let Some(stop) = self.stop.take()
             && stop.send(()).is_err()
@@ -90,18 +95,15 @@ impl Drop for Greeting {
 }
 
 /// Opens the bridge of `desk` for `programs` on the loopback interface, with a fresh secret from
-/// `entropy` for each app, and writes the bridge file. `clients` is the runtime's `Bridge` port.
+/// their launcher's entropy for each app, and writes the bridge file. `clients` is the runtime's
+/// `Bridge` port.
 ///
 /// # Errors
 ///
 /// When there is no randomness, the bridge cannot listen, its threads cannot start, or the file
 /// cannot be written.
-pub fn open(
-    desk: Arc<dyn Desk>,
-    clients: Arc<Clients>,
-    programs: Programs,
-    entropy: &dyn Entropy,
-) -> io::Result<Server> {
+pub fn open(desk: Arc<dyn Desk>, clients: Arc<Clients>, programs: Programs) -> io::Result<Server> {
+    let entropy = &*programs.launcher.entropy;
     let (secrets, given) = Secrets::new(&programs.apps, entropy).map_err(io::Error::other)?;
     let listener = StdListener::bind((Ipv4Addr::LOCALHOST, 0))?;
     listener.set_nonblocking(true)?;
@@ -112,8 +114,10 @@ pub fn open(
     };
     let (queue, working) = work::start(worker)?;
     let greeting = AtomicUsize::new(0);
+    let launcher = programs.launcher;
     let shared = Arc::new(Shared {
         secrets,
+        launcher: Arc::clone(&launcher),
         clients,
         queue,
         port,
@@ -125,6 +129,7 @@ pub fn open(
     let server = Server {
         url: format!("ws://127.0.0.1:{port}"),
         file: bridge_file(&programs.folder, &programs.desk.id),
+        launcher,
         stop: Some(stop),
         threads: vec![network, working],
     };
@@ -139,6 +144,7 @@ pub fn open(
             url,
         },
     )?;
+    server.launcher.opened(&server.url);
     Ok(server)
 }
 

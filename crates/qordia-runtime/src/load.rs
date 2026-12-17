@@ -15,8 +15,9 @@ use semver::Version;
 use url::Url;
 
 use crate::files::{ReadError, invalid, read_file};
-use crate::folders::{from_folders, manifest_in, package_folders, refused};
+use crate::folders::{extension_folder, from_folders, manifest_in, package_folders, refused};
 use crate::pinned::unpack_pinned;
+use crate::programs::program_of;
 
 mod error;
 mod manifest;
@@ -129,6 +130,7 @@ pub async fn load_modules(
             }
         }
     }
+    let listed = runnable(listed, manifest.location(), audit, &mut left_out);
     let apps: Vec<AppId> = manifest.apps().iter().map(|app| app.id.clone()).collect();
     let (mut registry, problems) = Registry::build(listed, &apps, version);
     registry.set_icons(crate::icons::read_icons(&registry, fetch).await);
@@ -150,6 +152,31 @@ pub async fn load_modules(
         });
     }
     (registry, left_out)
+}
+
+/// Of `listed` by the desk whose manifest is at `desk`, all but the extensions with no program on
+/// this computer, whose reasons are added to `left_out` and recorded by `audit`. Those in the wrong
+/// list are left out after, with why.
+fn runnable(
+    listed: Vec<Listed>,
+    desk: &Url,
+    audit: &Auditor,
+    left_out: &mut Vec<String>,
+) -> Vec<Listed> {
+    let mut runnable = Vec::with_capacity(listed.len());
+    for each in listed {
+        if each.entry.extension
+            && each.module.process().is_some()
+            && let Err(reason) = program_of(&each.module, desk)
+        {
+            let (id, from) = (Some(each.module.id.as_str()), &each.entry.source);
+            let code = ErrorCode::NotFound;
+            left_out.push(rejected_module(audit, id, from, code, reason));
+            continue;
+        }
+        runnable.push(each);
+    }
+    runnable
 }
 
 /// Has `audit` record that the module `id`, if its manifest was read, listed at `from`, was left
@@ -219,6 +246,10 @@ async fn load_module(
         ModuleSource::Folder(folder) | ModuleSource::Remote(folder) => {
             let folders = (folder.clone(), None);
             from_folders(folders, &entry.source, fetch, own, policies).await?
+        }
+        ModuleSource::Package(name) if entry.extension => {
+            let found = (extension_folder(manifest.location(), name)?, None);
+            from_folders(found, &entry.source, fetch, own, policies).await?
         }
         ModuleSource::Package(name) => {
             let found = package_folders(manifest.location(), name, own, folders.dev)?;

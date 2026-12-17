@@ -42,6 +42,7 @@ mod slots;
 mod splashing;
 mod state;
 mod strings;
+mod supervising;
 mod support;
 mod sync;
 mod teams;

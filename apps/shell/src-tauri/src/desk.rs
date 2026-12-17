@@ -110,7 +110,7 @@ pub(crate) fn setup(app: &mut App, desk: Desk) -> Result<(), Box<dyn Error>> {
         runtime.restarted(after);
     }
     runtime.start();
-    open_bridge(app, &runtime, bridge, &random);
+    open_bridge(app, &runtime, bridge);
     keep_up(runtime, dues, reported)?;
     // A developer starts the desk again themselves.
     #[cfg(windows)]
@@ -161,7 +161,7 @@ fn ports(app: &mut App, desk: &Desk) -> Result<Wired, Box<dyn Error>> {
     let (due, dues) = sync_channel(1);
     let telemetry = desk.policies.telemetry();
     let spans = telemetry.and_then(|it| audit::spans(&it, &desk.network, &desk.secrets));
-    let bridge = Bridge::of(&desk.manifest, &desk.policies, &desk.kept);
+    let bridge = Bridge::of(&desk.manifest, &desk.policies, &desk.kept, random.clone());
     let ports = Ports {
         host: Arc::new(TauriWindowHost::new(app.handle().clone())),
         ids: random.clone(),
@@ -170,6 +170,7 @@ fn ports(app: &mut App, desk: &Desk) -> Result<Wired, Box<dyn Error>> {
         hotkeys: hotkeys(app.handle()),
         transport: pages,
         bridge: bridge.as_ref().map(Bridge::port),
+        processes: bridge.as_ref().map(Bridge::processes),
         clock: Arc::new(SystemClock),
         idp: Arc::new(HttpIdp::new(&desk.network, tasks.clone(), reports.clone())?),
         browser: Arc::new(SystemBrowser::new(tasks, reports)),

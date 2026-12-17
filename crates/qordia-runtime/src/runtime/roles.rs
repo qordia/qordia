@@ -8,7 +8,7 @@ use qordia_auth::Broker;
 use qordia_core::lock;
 use qordia_fdc3::Directory;
 use qordia_manifest::{App, Manifest, TeamDefaults};
-use qordia_modules::Registry;
+use qordia_modules::{Loaded, Registry};
 use qordia_permissions::Principal;
 use qordia_theme::{ThemeError, ThemeStack, TokenTree, default_theme};
 use serde_json::{Map, Value};
@@ -71,6 +71,10 @@ impl Admitted {
 
     pub(super) fn has(&self, app: &App) -> bool {
         Principal::App(app).is_for(&self.roles)
+    }
+
+    pub(super) fn has_module(&self, loaded: &Loaded) -> bool {
+        Principal::Module(loaded).is_for(&self.roles)
     }
 
     /// Whether it has the same apps and modules as `other`.

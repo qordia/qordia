@@ -300,7 +300,7 @@ pub struct AuditTeam {
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub url: ::std::option::Option<::std::string::String>,
 }
-///What happened. `bridge.*` come with the local bridge (M7), and `update.*` with updates (M9 and E7); until then nothing records them.
+///What happened. `update.*` come with updates (M9 and E7); until then nothing records them.
 #[derive(
     ::serde::Deserialize,
     ::serde::Serialize,
@@ -360,6 +360,10 @@ pub enum AuditType {
     BridgeConnected,
     #[serde(rename = "bridge.rejected")]
     BridgeRejected,
+    #[serde(rename = "extension.failed")]
+    ExtensionFailed,
+    #[serde(rename = "extension.stopped")]
+    ExtensionStopped,
     #[serde(rename = "workspace.published")]
     WorkspacePublished,
     #[serde(rename = "update.applied")]
@@ -399,6 +403,8 @@ impl ::std::fmt::Display for AuditType {
             Self::RuntimeRestarted => f.write_str("runtime.restarted"),
             Self::BridgeConnected => f.write_str("bridge.connected"),
             Self::BridgeRejected => f.write_str("bridge.rejected"),
+            Self::ExtensionFailed => f.write_str("extension.failed"),
+            Self::ExtensionStopped => f.write_str("extension.stopped"),
             Self::WorkspacePublished => f.write_str("workspace.published"),
             Self::UpdateApplied => f.write_str("update.applied"),
             Self::UpdateRejected => f.write_str("update.rejected"),
@@ -435,6 +441,8 @@ impl ::std::str::FromStr for AuditType {
             "runtime.restarted" => Ok(Self::RuntimeRestarted),
             "bridge.connected" => Ok(Self::BridgeConnected),
             "bridge.rejected" => Ok(Self::BridgeRejected),
+            "extension.failed" => Ok(Self::ExtensionFailed),
+            "extension.stopped" => Ok(Self::ExtensionStopped),
             "workspace.published" => Ok(Self::WorkspacePublished),
             "update.applied" => Ok(Self::UpdateApplied),
             "update.rejected" => Ok(Self::UpdateRejected),

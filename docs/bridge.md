@@ -46,6 +46,14 @@ A desk that crashes leaves its file behind until it starts again, and another pr
 listen at its port. So before connecting, check that the process `pid` still runs, and give a desk
 whose process has ended its secrets no more.
 
+### Programs the desk starts
+
+The desk starts the program of each of its [extensions](manifest.md#extensions) itself, in the
+program's folder, with two variables in its environment: `QORDIA_BRIDGE_URL`, the bridge's `url`,
+and `QORDIA_BRIDGE_SECRET`, a secret of the program's own that the bridge file does not hold. It
+joins the desk once, as the extension, and is good until the program joins or ends. A program in
+another language reads the two variables, then joins as below.
+
 ## Joining
 
 Connect to `url`. Send no `Origin` header, as the bridge refuses the upgrade of any request with

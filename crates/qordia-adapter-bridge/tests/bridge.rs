@@ -5,7 +5,7 @@
 use std::sync::{Arc, Mutex};
 
 use futures_util::{SinkExt as _, StreamExt as _};
-use qordia_adapter_bridge::{Attach, Clients, Desk, Programs, Server, open};
+use qordia_adapter_bridge::{Attach, Clients, Desk, Launcher, Programs, Server, open};
 use qordia_auth::fakes::FakeEntropy;
 use qordia_core::fakes::FakeClock;
 use qordia_core::{AppId, ErrorCode, InstanceId, Limit, Timestamp};
@@ -115,14 +115,9 @@ fn bridge() -> Bridge {
             .map(|app| AppId::parse(app).unwrap())
             .to_vec(),
         folder: folder.path().to_path_buf(),
+        launcher: Arc::new(Launcher::new(Arc::new(FakeEntropy::default()))),
     };
-    let server = open(
-        desk.clone(),
-        clients.clone(),
-        programs,
-        &FakeEntropy::default(),
-    )
-    .unwrap();
+    let server = open(desk.clone(), clients.clone(), programs).unwrap();
     let text = std::fs::read(folder.path().join("acme.json")).unwrap();
     let file = serde_json::from_slice(&text).unwrap();
     Bridge {

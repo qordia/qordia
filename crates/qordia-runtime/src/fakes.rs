@@ -2,7 +2,7 @@
 
 use std::sync::Mutex;
 
-use qordia_core::{InstanceId, lock};
+use qordia_core::{AppId, InstanceId, lock};
 use qordia_fdc3::fakes::RecordingTransport;
 use qordia_fdc3::{AgentMessage, Transport};
 use qordia_manifest::Hotkey;
@@ -10,6 +10,7 @@ use qordia_types::PlatformError;
 use serde_json::Value;
 
 use crate::events::{Bridge, Event, EventSink, Hotkeys, SystemNotifier};
+use crate::processes::{Ended, Processes, Program};
 
 /// Records every event, as pages get it, with the instances that may hear of it.
 #[derive(Debug, Default)]
@@ -96,5 +97,75 @@ impl EventSink for RecordingBridge {
 impl Bridge for RecordingBridge {
     fn disconnect(&self, instance: &InstanceId, error: &PlatformError) {
         lock(&self.ended).push((instance.clone(), error.clone()));
+    }
+}
+
+/// Processes that run nothing: each start is recorded and given the next pid, from 1001, and each
+/// process ends when the test says or once it is stopped.
+#[derive(Debug, Default)]
+pub struct FakeProcesses(Mutex<Launched>);
+
+#[derive(Debug, Default)]
+struct Launched {
+    /// Each start, by extension id, and its pid.
+    started: Vec<(String, u32)>,
+    stopped: Vec<u32>,
+    ended: Vec<Ended>,
+    /// Why starts fail, while they do.
+    refused: Option<String>,
+    /// Whether the desk's bridge is open.
+    ready: bool,
+}
+
+impl FakeProcesses {
+    /// The desk's bridge opens, so programs may start.
+    pub fn open(&self) {
+        lock(&self.0).ready = true;
+    }
+
+    /// The starts so far: by extension id, and their pids.
+    pub fn started(&self) -> Vec<(String, u32)> {
+        lock(&self.0).started.clone()
+    }
+
+    /// The processes stopped so far.
+    pub fn stopped(&self) -> Vec<u32> {
+        lock(&self.0).stopped.clone()
+    }
+
+    /// The process `pid` ends, with `code` if given.
+    pub fn end(&self, pid: u32, code: Option<i32>) {
+        lock(&self.0).ended.push(Ended { pid, code });
+    }
+
+    /// Starts fail as `why` says from now on, or succeed again with `None`.
+    pub fn refuse(&self, why: Option<&str>) {
+        lock(&self.0).refused = why.map(str::to_owned);
+    }
+}
+
+impl Processes for FakeProcesses {
+    fn start(&self, extension: &AppId, _: &Program) -> Result<u32, String> {
+        let mut processes = lock(&self.0);
+        if let Some(why) = &processes.refused {
+            return Err(why.clone());
+        }
+        let pid = 1001 + u32::try_from(processes.started.len()).unwrap_or(u32::MAX - 1001);
+        processes.started.push((extension.to_string(), pid));
+        Ok(pid)
+    }
+
+    fn ready(&self) -> bool {
+        lock(&self.0).ready
+    }
+
+    fn stop(&self, pid: u32) {
+        let mut processes = lock(&self.0);
+        processes.stopped.push(pid);
+        processes.ended.push(Ended { pid, code: None });
+    }
+
+    fn ended(&self) -> Vec<Ended> {
+        core::mem::take(&mut lock(&self.0).ended)
     }
 }

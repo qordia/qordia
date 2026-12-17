@@ -231,7 +231,7 @@ fn the_rest<'a>(app: &'a AppId, instance: &'a InstanceId, refused: Failure<'a>) 
         role: Some("trader"),
         key: "trading",
     };
-    vec![
+    let mut rest = vec![
         Event::SignedIn,
         Event::SignedOut,
         Event::SessionLocked,
@@ -250,14 +250,6 @@ fn the_rest<'a>(app: &'a AppId, instance: &'a InstanceId, refused: Failure<'a>) 
             reason: "the process that ran it ended",
         },
         Event::RuntimeRestarted(RuntimeFailure::Hung),
-        Event::BridgeConnected(app),
-        Event::BridgeRejected {
-            app: None,
-            why: Failure {
-                code: ErrorCode::Unauthenticated,
-                reason: "bad token",
-            },
-        },
         Event::WorkspacePublished {
             name: "trading",
             role: Some("trader"),
@@ -277,5 +269,25 @@ fn the_rest<'a>(app: &'a AppId, instance: &'a InstanceId, refused: Failure<'a>) 
             place: Some(place),
             code: ErrorCode::PermissionDenied,
         },
+    ];
+    rest.extend(over_the_bridge(app, instance));
+    rest
+}
+
+fn over_the_bridge<'a>(app: &'a AppId, instance: &'a InstanceId) -> [Event<'a>; 4] {
+    [
+        Event::BridgeConnected(Caller::App(app, instance)),
+        Event::BridgeRejected {
+            app: None,
+            why: Failure {
+                code: ErrorCode::Unauthenticated,
+                reason: "bad token",
+            },
+        },
+        Event::ExtensionFailed {
+            id: "acme.pricer",
+            reason: "it ended with exit code 1",
+        },
+        Event::ExtensionStopped("acme.pricer"),
     ]
 }

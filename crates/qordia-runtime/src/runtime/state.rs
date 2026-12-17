@@ -2,7 +2,7 @@
 
 use qordia_core::{InstanceId, lock};
 use qordia_manifest::App;
-use qordia_permissions::{Command, check_state};
+use qordia_permissions::{Command, Principal, check_state};
 use qordia_types::state_event_v1::{StateEvent, StateEventType, StateScope};
 use qordia_windows::WindowError;
 use qordia_workspace::{Key, Owner, StateKey};
@@ -118,15 +118,17 @@ impl Runtime {
             Some(own) => app.key.as_str() == own,
             None => check_state(app.into(), scope).is_ok(),
         };
+        // State is for apps only.
+        let app_may = |who: Principal<'_>| matches!(who, Principal::App(app) if may(app));
         let audience = match at.owner() {
             Owner::User(user) | Owner::TeamOf(user) => {
                 let mut theirs = self.windows_of(user, may);
-                theirs.extend(self.clients_of(Some(user), may));
+                theirs.extend(self.clients_of(Some(user), app_may));
                 theirs
             }
             Owner::Team | Owner::Role(_) | Owner::Machine => {
                 let mut all = self.instances_of(may);
-                all.extend(self.clients_of(None, may));
+                all.extend(self.clients_of(None, app_may));
                 all
             }
         };

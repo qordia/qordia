@@ -17,6 +17,26 @@ pub const PLATFORMS: [&str; 6] = [
     "win32-x64",
 ];
 
+/// The name in [`PLATFORMS`] of the platform with Rust's names `os` and `arch`
+/// (`std::env::consts`), if it is one.
+#[must_use]
+pub fn platform(os: &str, arch: &str) -> Option<&'static str> {
+    let os = match os {
+        "windows" => "win32",
+        "macos" => "darwin",
+        "linux" => "linux",
+        _ => return None,
+    };
+    let arch = match arch {
+        "x86_64" => "x64",
+        "aarch64" => "arm64",
+        _ => return None,
+    };
+    PLATFORMS
+        .into_iter()
+        .find(|name| name.split_once('-') == Some((os, arch)))
+}
+
 /// The program that runs an extension.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Process {
@@ -100,4 +120,18 @@ fn program(raw: &str, at: &str, base: &Base) -> Result<Program, Issue> {
     };
     let (package, path) = (package.to_owned(), path.to_owned());
     Ok(Program::Packaged { package, path })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn platforms_are_named_as_node_names_them() {
+        assert_eq!(platform("windows", "x86_64"), Some("win32-x64"));
+        assert_eq!(platform("macos", "aarch64"), Some("darwin-arm64"));
+        assert_eq!(platform("linux", "x86_64"), Some("linux-x64"));
+        assert_eq!(platform("freebsd", "x86_64"), None);
+        assert_eq!(platform("windows", "x86"), None);
+    }
 }

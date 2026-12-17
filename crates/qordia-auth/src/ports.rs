@@ -226,6 +226,17 @@ pub trait Entropy: Send + Sync {
     fn bytes(&self) -> Result<[u8; 32], NoEntropy>;
 }
 
+/// A secret from `entropy`: 32 random bytes, in base64url without padding.
+///
+/// # Errors
+///
+/// [`NoEntropy`] when the system has no randomness to give.
+pub fn random_secret(entropy: &dyn Entropy) -> Result<String, NoEntropy> {
+    use base64::Engine as _;
+    let bytes = entropy.bytes()?;
+    Ok(base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(bytes))
+}
+
 /// The system gives no randomness.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 #[error("the system has no randomness to give")]

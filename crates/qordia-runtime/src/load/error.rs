@@ -95,6 +95,14 @@ pub enum LoadError {
         /// The package.
         name: String,
     },
+    /// An extension's npm package is not installed beside the desk's manifest.
+    #[error(
+        "`{name}` is not in the node_modules folder beside the desk's manifest, the one place the desk runs extensions from"
+    )]
+    NoExtension {
+        /// The package.
+        name: String,
+    },
     /// The manifest was read but is not valid.
     #[error("invalid manifest {location}\n{source}")]
     Invalid {
@@ -217,7 +225,7 @@ impl Classify for LoadError {
             Self::Read { source, .. } if source.kind() == ErrorKind::NotFound => {
                 ErrorCode::NotFound
             }
-            Self::NoPackage { .. } => ErrorCode::NotFound,
+            Self::NoPackage { .. } | Self::NoExtension { .. } => ErrorCode::NotFound,
             Self::Read { .. } => ErrorCode::Unavailable,
             Self::Fetch { source, .. } => source.code(),
             Self::TooLarge { .. } => ErrorCode::LimitExceeded,

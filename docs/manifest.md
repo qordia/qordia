@@ -214,16 +214,27 @@ Six permissions are for modules only, and a manifest that gives one to an app is
 ### Extensions
 
 An extension is a module whose `qordia-module.json` has a `process` in place of `main`: a program,
-in any language, that the runtime starts after sign-in, stops as the user signs out, and starts
-again if it fails. It joins the desk over its [local bridge](bridge.md) as itself, with what its
-entry here grants it, as a window would.
+in any language, that the runtime starts once someone who has it is signed in, runs while the desk
+is locked, and stops as they sign out or lose it. It joins the desk over its [local bridge](bridge.md) as itself, once, and has
+FDC3 and the desk's events: it listens for intents and joins channels as it runs. State, tokens and
+the user's name are for apps: a program that needs them is an app of `type` `other`.
 
 ```json
 "extensions": [
-  { "source": "@acme/pricer", "permissions": ["state.shared"] },
+  { "source": "@acme/pricer" },
   { "source": "./extensions/news", "roles": ["traders"] }
 ]
 ```
+
+The runtime starts an extension again when its program ends, when it does not join the desk within
+15 seconds, or when it runs on 5 seconds after its connection to the desk ended: after 1, 2 and 4
+seconds, at most 3 times in 10 minutes. Then it leaves it stopped until the desk starts again. The
+audit records `extension.failed` with how, each time, and `extension.stopped`.
+
+A binary for another platform, or one in a package that is not installed, is no use here: the
+runtime leaves out the extension, and says why. Machine policy that turns off the bridge
+(`BridgeEnabled`) starts no extension, and none runs under `RequireModuleIntegrity`, since an
+extension cannot be pinned.
 
 Each entry is the same as a module's, but its `source` is an npm package installed beside this
 manifest, or the path of a folder relative to it, never a URL or a `.tgz`: so a desk from a URL has

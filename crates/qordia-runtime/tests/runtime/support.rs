@@ -20,7 +20,7 @@ use qordia_manifest::Manifest;
 use qordia_modules::Registry;
 use qordia_permissions::Command;
 use qordia_runtime::fakes::{
-    RecordingBridge, RecordingEvents, RecordingHotkeys, RecordingNotifier,
+    FakeProcesses, RecordingBridge, RecordingEvents, RecordingHotkeys, RecordingNotifier,
 };
 use qordia_runtime::{
     Caller, Fetch, FetchError, Fetched, ManifestSource, Ports, Runtime, StateService, StateSync,
@@ -120,6 +120,7 @@ pub(crate) struct Desk {
     pub(crate) hotkeys: Arc<RecordingHotkeys>,
     pub(crate) sent: Arc<RecordingTransport>,
     pub(crate) bridge: Arc<RecordingBridge>,
+    pub(crate) processes: Arc<FakeProcesses>,
     pub(crate) clock: Arc<FakeClock>,
     pub(crate) idp: Arc<FakeIdp>,
     pub(crate) browser: Arc<FakeBrowser>,
@@ -298,6 +299,7 @@ struct Fakes {
     presence: Arc<FakePresence>,
     entropy: Arc<FakeEntropy>,
     traced: Arc<RecordedTelemetry>,
+    processes: Arc<FakeProcesses>,
 }
 
 pub(crate) fn desk_with(
@@ -325,6 +327,7 @@ pub(crate) fn desk_with(
         hotkeys: hotkeys.clone(),
         transport: sent.clone(),
         bridge: Some(bridge.clone()),
+        processes: Some(fakes.processes.clone()),
         clock: clock.clone(),
         idp: fakes.idp.clone(),
         browser: fakes.browser.clone(),
@@ -345,6 +348,7 @@ pub(crate) fn desk_with(
         hotkeys,
         sent,
         bridge,
+        processes: fakes.processes,
         clock,
         idp: fakes.idp,
         browser: fakes.browser,

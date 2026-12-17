@@ -4413,7 +4413,6 @@ dependencies = [
 name = "qordia-adapter-bridge"
 version = "0.0.0"
 dependencies = [
- "base64 0.23.1",
  "futures-util",
  "qordia-auth",
  "qordia-core",

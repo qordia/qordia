@@ -39,7 +39,8 @@ pub(crate) async fn serve(stream: TcpStream, greeting: Greeting) {
         return;
     };
     let attempt = Some(hello.attempt.as_str());
-    let Some(app) = shared.secrets.holder(&hello.secret).cloned() else {
+    let app = shared.secrets.holder(&hello.secret).cloned();
+    let Some(app) = app.or_else(|| shared.launcher.holder(&hello.secret)) else {
         let close = Close::new(
             ErrorCode::Unauthenticated,
             "the secret is not one this desk gave",
@@ -49,6 +50,8 @@ pub(crate) async fn serve(stream: TcpStream, greeting: Greeting) {
     let (connection, receivers) = Connection::new();
     match join(shared, app, connection).await {
         Some(Ok((instance, metadata))) => {
+            // The desk lets an extension's program join once: a refused one may try again.
+            shared.launcher.joined(&hello.secret);
             welcome(socket, shared, &hello, &instance, &metadata, receivers).await;
         }
         // The desk has recorded why.

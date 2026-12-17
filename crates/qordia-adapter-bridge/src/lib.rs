@@ -3,7 +3,8 @@
 //! desktop agent and call it as a page does (docs/bridge.md).
 //!
 //! A program says which app it is with a secret that the desk makes fresh each run: one for each
-//! app of `type` `other`, in the bridge file that only the user may read. The handshake follows
+//! app of `type` `other`, in the bridge file that only the user may read, and one for each program
+//! of an extension that the desk starts, which joins with it once. The handshake follows
 //! the draft FDC3 WebSocket Connection Protocol, through `qordia-fdc3`, as the FDC3 messages after
 //! it do. Qordia's own calls go to the runtime with the same checks as a page's.
 #![forbid(unsafe_code)]
@@ -13,6 +14,7 @@ mod close;
 mod connection;
 mod desk;
 mod file;
+mod launcher;
 mod relay;
 mod secrets;
 mod server;
@@ -21,4 +23,5 @@ mod work;
 pub use clients::Clients;
 pub use desk::{Attach, Desk};
 pub use file::forget_bridge_file;
+pub use launcher::Launcher;
 pub use server::{Programs, Server, open};

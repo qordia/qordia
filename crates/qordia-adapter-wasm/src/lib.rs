@@ -107,6 +107,7 @@ impl Desk {
             events: events.clone(),
             transport: sent.clone(),
             bridge: None,
+            processes: None,
             clock: clock.clone(),
             idp: provider.idp.clone(),
             browser: provider.browser.clone(),

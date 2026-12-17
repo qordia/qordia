@@ -9,7 +9,6 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
-base64 = { workspace = true }
 futures-util = { workspace = true, features = ["sink"] }
 qordia-auth = { workspace = true }
 qordia-core = { workspace = true }

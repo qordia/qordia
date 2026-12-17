@@ -3,16 +3,17 @@
 
 use std::collections::BTreeMap;
 
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use qordia_auth::{Entropy, NoEntropy};
+use qordia_auth::{Entropy, NoEntropy, random_secret};
 use qordia_core::{AppId, Limit};
 use sha2::{Digest as _, Sha256};
+
+/// A secret's SHA-256.
+pub(crate) type Hash = [u8; 32];
 
 /// The apps' secrets, by hash.
 #[derive(Debug, Default)]
 pub(crate) struct Secrets {
-    by_hash: BTreeMap<[u8; 32], AppId>,
+    by_hash: BTreeMap<Hash, AppId>,
 }
 
 impl Secrets {
@@ -25,7 +26,7 @@ impl Secrets {
         let mut secrets = Self::default();
         let mut given = BTreeMap::new();
         for app in apps.iter().take(Limit::Apps.max()) {
-            let secret = URL_SAFE_NO_PAD.encode(entropy.bytes()?);
+            let secret = random_secret(entropy)?;
             secrets.by_hash.insert(hash(&secret), app.clone());
             given.insert(app.to_string(), secret);
         }
@@ -38,7 +39,7 @@ impl Secrets {
     }
 }
 
-fn hash(secret: &str) -> [u8; 32] {
+pub(crate) fn hash(secret: &str) -> Hash {
     Sha256::digest(secret.as_bytes()).into()
 }
 

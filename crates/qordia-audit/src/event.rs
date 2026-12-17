@@ -10,6 +10,8 @@ use crate::RuntimeFailure;
 
 /// Why a window that should stay out of captures does not.
 const UNPROTECTED: &str = "this system cannot keep the window out of screenshots and recordings";
+/// Why an extension stays stopped.
+const STOPPED: &str = "it failed too often, so the desk does not start it again";
 
 /// An app's instance or a module: what a refused call came from, or whose a window is.
 #[derive(Clone, Copy, Debug)]
@@ -181,8 +183,8 @@ pub enum Event<'a> {
     },
     /// The runtime started again by itself, after it failed.
     RuntimeRestarted(RuntimeFailure),
-    /// A bridge client connected as an app.
-    BridgeConnected(&'a AppId),
+    /// A program joined the desk over its bridge: an instance of an app, or an extension.
+    BridgeConnected(Caller<'a>),
     /// A bridge client was refused.
     BridgeRejected {
         /// The app it claimed to be, if any.
@@ -190,6 +192,15 @@ pub enum Event<'a> {
         /// Why.
         why: Failure<'a>,
     },
+    /// The program of an extension failed. The runtime starts it again, unless it failed too often.
+    ExtensionFailed {
+        /// The extension's id.
+        id: &'a str,
+        /// How.
+        reason: &'a str,
+    },
+    /// The extension with this id failed too often, and the runtime does not start it again.
+    ExtensionStopped(&'a str),
     /// A team workspace was published.
     WorkspacePublished {
         /// Its name.
@@ -255,6 +266,8 @@ impl Event<'_> {
             Self::RuntimeRestarted(_) => AuditType::RuntimeRestarted,
             Self::BridgeConnected(_) => AuditType::BridgeConnected,
             Self::BridgeRejected { .. } => AuditType::BridgeRejected,
+            Self::ExtensionFailed { .. } => AuditType::ExtensionFailed,
+            Self::ExtensionStopped(_) => AuditType::ExtensionStopped,
             Self::WorkspacePublished { .. } => AuditType::WorkspacePublished,
             Self::UpdateApplied { .. } => AuditType::UpdateApplied,
             Self::UpdateRejected { .. } => AuditType::UpdateRejected,
@@ -269,42 +282,23 @@ impl Event<'_> {
     pub const fn failure(&self) -> Option<(ErrorCode, Option<&str>)> {
         match *self {
             Self::PolicyApplied {
-                refused: Some(Failure { code, reason }),
-                ..
+                refused: Some(why), ..
             }
-            | Self::ManifestRejected {
-                why: Failure { code, reason },
-                ..
-            }
-            | Self::ModuleRejected {
-                why: Failure { code, reason },
-                ..
-            }
-            | Self::ThemeRejected {
-                why: Failure { code, reason },
-                ..
-            }
-            | Self::StringsRejected {
-                why: Failure { code, reason },
-                ..
-            }
-            | Self::TeamRejected {
-                why: Failure { code, reason },
-                ..
-            }
-            | Self::BridgeRejected {
-                why: Failure { code, reason },
-                ..
-            }
-            | Self::UpdateRejected {
-                why: Failure { code, reason },
-                ..
-            } => Some((code, Some(reason))),
+            | Self::ManifestRejected { why, .. }
+            | Self::ModuleRejected { why, .. }
+            | Self::ThemeRejected { why, .. }
+            | Self::StringsRejected { why, .. }
+            | Self::TeamRejected { why, .. }
+            | Self::BridgeRejected { why, .. }
+            | Self::UpdateRejected { why, .. } => Some((why.code, Some(why.reason))),
             Self::PermissionDenied { reason, .. } => {
                 Some((ErrorCode::PermissionDenied, Some(reason)))
             }
             Self::WindowUnprotected(_) => Some((ErrorCode::Unavailable, Some(UNPROTECTED))),
-            Self::PageFailed { reason, .. } => Some((ErrorCode::Unavailable, Some(reason))),
+            Self::ExtensionStopped(_) => Some((ErrorCode::Unavailable, Some(STOPPED))),
+            Self::PageFailed { reason, .. } | Self::ExtensionFailed { reason, .. } => {
+                Some((ErrorCode::Unavailable, Some(reason)))
+            }
             Self::RuntimeRestarted(after) => Some((ErrorCode::Unavailable, Some(after.reason()))),
             Self::StorageRefused { code, .. } => Some((code, None)),
             Self::PolicyApplied { refused: None, .. }
@@ -334,11 +328,13 @@ impl Event<'_> {
             Self::PermissionDenied {
                 caller, command, ..
             } => (caller.id(), command),
-            Self::WindowUnprotected(whose) | Self::PageFailed { whose, .. } => (whose.id(), ""),
-            Self::AppLaunched(app, _) | Self::AppClosed(app, _) | Self::BridgeConnected(app) => {
-                (app.as_str(), "")
-            }
+            Self::WindowUnprotected(whose)
+            | Self::PageFailed { whose, .. }
+            | Self::BridgeConnected(whose) => (whose.id(), ""),
+            Self::AppLaunched(app, _) | Self::AppClosed(app, _) => (app.as_str(), ""),
             Self::ModuleLoaded { id, .. }
+            | Self::ExtensionFailed { id, .. }
+            | Self::ExtensionStopped(id)
             | Self::ModuleRejected { id: Some(id), .. }
             | Self::ThemeLoaded { id, .. }
             | Self::ThemeRejected { id: Some(id), .. }

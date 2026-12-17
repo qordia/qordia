@@ -112,6 +112,7 @@ fn desk_locking(locks: Locks) -> App<MockRuntime> {
         hotkeys: Arc::new(RecordingHotkeys::default()),
         transport: pages,
         bridge: None,
+        processes: None,
         clock: Arc::new(SystemClock),
         idp: Arc::new(FakeIdp::default()),
         browser: Arc::new(FakeBrowser::default()),

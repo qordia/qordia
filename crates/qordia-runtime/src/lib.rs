@@ -29,6 +29,9 @@ mod package_files;
 mod pinned;
 #[cfg(not(target_arch = "wasm32"))]
 mod policy;
+mod processes;
+#[cfg(not(target_arch = "wasm32"))]
+mod programs;
 mod reloading;
 mod runtime;
 #[cfg(not(target_arch = "wasm32"))]
@@ -56,6 +59,7 @@ pub use load::{
 pub use pinned::forget_unpinned;
 #[cfg(not(target_arch = "wasm32"))]
 pub use policy::{admit_runtime, read_policy};
+pub use processes::{Ended, Processes, Program};
 pub use runtime::{
     AUDIT_WAIT, Answer, Caller, Chosen, OwnText, Ports, Reply, RoleDefaults, Runtime, TICK,
     theme_app_icon,
