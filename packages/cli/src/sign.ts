@@ -10,7 +10,7 @@ import {
   sign,
   type KeyObject,
 } from 'node:crypto';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename } from 'node:path';
 
 /** The header parameter that names where a signed desk may load from. */
@@ -38,6 +38,12 @@ export function writeKey(path: string): string {
 /** The file beside the desk's manifest at `manifest` that holds its signature. */
 export function signatureOf(manifest: string): string {
   return `${manifest}.jws`;
+}
+
+/** What to tell whoever changed the desk's manifest at `manifest`, if it is signed. */
+export function signAgain(manifest: string): string[] {
+  if (!existsSync(signatureOf(manifest))) return [];
+  return ['Sign the manifest again with `qordia manifest sign`: its signature no longer matches.'];
 }
 
 /**
@@ -90,7 +96,8 @@ export function checkPlace(place: string, name: string): string {
   return url.href;
 }
 
-function loadable({ protocol, hostname }: URL): boolean {
+/** Whether a desk or a download may come from `url`: HTTPS, a file, or HTTP on this computer. */
+export function loadable({ protocol, hostname }: URL): boolean {
   const local = protocol === 'http:' && LOOPBACK.includes(hostname);
   return protocol === 'https:' || protocol === 'file:' || local;
 }

@@ -41,8 +41,8 @@ use qordia_policy::{PolicySource, Read};
 use qordia_runtime::{
     AUDIT_WAIT, KeptManifests, ManifestSource, ModuleFolders, Oversight, admit_runtime,
     check_headless, check_headless_modules, dev_flag, forget_unpinned, headless_flag, load_bytes,
-    load_manifest, load_modules, load_strings, load_team, load_theme, manifest_source, read_policy,
-    settle, sign_in_link, theme_app_icon,
+    load_manifest, load_modules, load_strings, load_team, load_theme, manifest_source,
+    other_runtime, read_policy, settle, sign_in_link, theme_app_icon,
 };
 use qordia_theme::ThemeStack;
 use tauri::image::Image;
@@ -132,7 +132,7 @@ fn open(
     let (dev, headless) = (dev_flag(args, &policies), headless_flag(args));
     let network = network?;
     let mut fetch = HttpFetch::new(&network, FETCH_TIMEOUT).map_err(|e| e.to_string())?;
-    let (manifest, offline) = manifest_of(&source, oversight, &fetch, &kept)?;
+    let (manifest, offline) = manifest_of(&source, oversight, &fetch, &kept, &version)?;
     if !may_start(&source, &manifest, &policies, headless)? {
         return Ok(());
     }
@@ -189,12 +189,13 @@ fn open(
 }
 
 /// The manifest `source` names, or the copy `kept` of it while its server does not answer, and
-/// whether it is that copy.
+/// whether it is that copy. It warns when the desk is made for a runtime other than `running`.
 fn manifest_of(
     source: &ManifestSource,
     oversight: Oversight<'_>,
     fetch: &HttpFetch,
     kept: &Kept,
+    running: &semver::Version,
 ) -> Result<(Manifest, bool), String> {
     let folder = kept.manifests();
     let copies = KeptManifests {
@@ -203,6 +204,9 @@ fn manifest_of(
     };
     let loaded = tauri::async_runtime::block_on(load_manifest(source, oversight, fetch, copies));
     let (manifest, kept_at) = loaded.map_err(|e| e.to_string())?;
+    if let Some(warning) = other_runtime(&manifest, running) {
+        tracing::warn!("{warning}");
+    }
     Ok((manifest, kept_at.is_some()))
 }
 

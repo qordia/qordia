@@ -1,0 +1,34 @@
+{
+  "$schema": "https://qordia.app/schemas/platform-manifest.v1.json",
+  "platform": {
+    "id": "{{name}}",
+    "name": "{{title}}",
+    "startWorkspace": "start"
+  },
+  "runtime": { "version": "{{runtime}}" },
+  "apps": [
+    {
+      "appId": "watchlist",
+      "title": "Watchlist",
+      "type": "web",
+      "description": "Instruments to pick. Picking one shows it in the other apps.",
+      "details": { "url": "apps/watchlist/dist/index.html" },
+      "window": { "width": 420, "height": 320 }
+    },
+    {
+      "appId": "details",
+      "title": "Details",
+      "type": "web",
+      "description": "The instrument picked in another app.",
+      "details": { "url": "apps/details/dist/index.html" },
+      "window": { "width": 420, "height": 320 }
+    }
+  ],
+  "workspaces": [
+    {
+      "id": "start",
+      "title": "Start",
+      "apps": [{ "appId": "watchlist" }, { "appId": "details" }]
+    }
+  ]
+}

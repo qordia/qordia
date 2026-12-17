@@ -7,8 +7,9 @@ mod headless;
 
 use std::path::{Path, PathBuf};
 
-use qordia_manifest::{MANIFEST_FILE, NetworkRefusal, check_network};
+use qordia_manifest::{MANIFEST_FILE, Manifest, NetworkRefusal, check_network};
 use qordia_policy::Policies;
+use semver::Version;
 use url::Url;
 
 pub use self::headless::{check_headless, check_headless_modules, headless_flag};
@@ -116,6 +117,18 @@ pub fn manifest_source(
     Err(StartupError::NoManifest {
         dir: exe_dir.to_path_buf(),
     })
+}
+
+/// What to warn of when `manifest` names a runtime's version other than `running`, this one's.
+#[must_use]
+pub fn other_runtime(manifest: &Manifest, running: &Version) -> Option<String> {
+    let wanted = manifest
+        .runtime_version()
+        .filter(|wanted| *wanted != running)?;
+    Some(format!(
+        "the desk is made for the runtime {wanted}, and this is {running}: it runs, but may not \
+         run as it should. Open it with the runtime {wanted}, or name {running} in its runtime.version"
+    ))
 }
 
 /// Whether `args` start the desk for a developer: with `--dev` as an argument of its own, which
@@ -226,6 +239,22 @@ mod tests {
             url: Url::parse(raw).unwrap(),
             from_link,
         }
+    }
+
+    #[test]
+    fn a_desk_made_for_another_runtime_is_warned_of() {
+        let desk = |runtime: &str| {
+            let text =
+                format!(r#"{{"platform": {{"id": "a", "name": "A"}}, "apps": []{runtime}}}"#);
+            let base = Url::parse("file:///C:/desk/qordia.json").unwrap();
+            qordia_manifest::parse(text.as_bytes(), &base).unwrap()
+        };
+        let version = |raw: &str| Version::parse(raw).unwrap();
+        let made_for = desk(r#", "runtime": {"version": "1.2.3"}"#);
+        assert_eq!(other_runtime(&made_for, &version("1.2.3")), None);
+        assert_eq!(other_runtime(&desk(""), &version("1.2.3")), None);
+        let warning = other_runtime(&made_for, &version("1.3.0")).unwrap();
+        assert!(warning.starts_with("the desk is made for the runtime 1.2.3, and this is 1.3.0"));
     }
 
     #[test]

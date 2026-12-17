@@ -31,6 +31,8 @@ export default defineConfig(
       '**/dist/**',
       '**/generated/**',
       'packages/*/wasm/**',
+      // The CLI's build copies templates/ here.
+      'packages/cli/templates/**',
       'target/**',
       'coverage/**',
       'docs/api/**',
@@ -89,6 +91,18 @@ export default defineConfig(
     // The example apps in plain JavaScript, as a page loads them.
     files: ['examples/**/*.js'],
     extends: [tseslint.configs.disableTypeChecked],
+  },
+  {
+    // create-qordia: two lines that run the CLI, whose own checks cover them.
+    files: ['packages/create-qordia/index.js'],
+    extends: [tseslint.configs.disableTypeChecked],
+    languageOptions: { globals: { ...globals.node } },
+  },
+  {
+    // The apps of a new desk: their packages are installed only in the desk, which builds them.
+    files: ['templates/app-*/**/*.{js,jsx}'],
+    extends: [tseslint.configs.disableTypeChecked],
+    languageOptions: { globals: { ...globals.browser } },
   },
   {
     // Scripts, and the packages of storage services, which run on Node.js.

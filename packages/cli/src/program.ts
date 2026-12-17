@@ -5,8 +5,11 @@ import { Command, CommanderError } from 'commander';
 
 import { addCommands } from './commands/add';
 import { auditCommands } from './commands/audit';
+import { createCommands } from './commands/create';
+import { devCommands } from './commands/dev';
 import { extensionCommands } from './commands/extension';
 import { manifestCommands } from './commands/manifest';
+import { runCommands } from './commands/run';
 import { themeCommands } from './commands/theme';
 
 /**
@@ -18,6 +21,9 @@ export async function main(args: readonly string[]): Promise<void> {
     .description('Make, run, check and package Qordia desks, with Node.js alone.')
     .showHelpAfterError('(Add --help to the command for how to use it.)')
     .exitOverride();
+  createCommands(root);
+  devCommands(root);
+  runCommands(root);
   manifestCommands(root);
   auditCommands(root);
   themeCommands(root);

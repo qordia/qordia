@@ -427,12 +427,11 @@ impl ::std::default::Default for ClipboardReach {
     }
 }
 ///The Qordia runtime the desk is made for.
-#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Default, Eq, PartialEq)]
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct DeskRuntime {
     ///The runtime's version, exactly, such as `0.4.2`. `qordia dev`, `qordia run` and `qordia package` use that runtime. A runtime of another version that opens the desk logs a warning, and runs it.
-    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
-    pub version: ::std::option::Option<::std::string::String>,
+    pub version: ::std::string::String,
 }
 ///The team's defaults: a file (`team.v1.json`) of values for settings, keys for commands and tokens over the theme, each over the desk's own, and others over those for some of the desk's roles. Users may still give settings values of their own, unless machine policy locks them.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]

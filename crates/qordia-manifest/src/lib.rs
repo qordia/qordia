@@ -34,7 +34,10 @@ use serde::Deserialize;
 use url::Url;
 
 pub use apps::for_modules_only;
-pub use check::{is_identifier, is_module_id, key_path, not_blank, short_name, within};
+pub use check::{
+    is_exact_version, is_identifier, is_module_id, is_platform_id, key_path, not_blank, short_name,
+    within,
+};
 pub use decode::{decode, utf8_text};
 pub use desk_id::is_desk_id;
 pub use entry::{ModuleEntry, ModuleSource};

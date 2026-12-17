@@ -146,7 +146,7 @@ async function writePlatform(
 }
 
 /** The folder of the package `name`: its name without `@` or `/`. */
-function folderOf(name: string): string {
+export function folderOf(name: string): string {
   return name.replace(/^@/, '').replace('/', '-');
 }
 

@@ -1,0 +1,80 @@
+import { readdirSync, renameSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
+
+import { applyEdits, modify } from 'jsonc-parser';
+
+/**
+ * Every file below `folder`, by its path from it with `/` between folders, in order. Fails on
+ * anything that is neither a file nor a folder, such as a link, and past `most` files or folders.
+ */
+export function filesBelow(folder: string, most: number): string[] {
+  const files: string[] = [];
+  const folders = [''];
+  for (let next = folders.pop(); next !== undefined; next = folders.pop()) {
+    for (const entry of readdirSync(join(folder, next), { withFileTypes: true })) {
+      const path = next === '' ? entry.name : `${next}/${entry.name}`;
+      if (entry.isDirectory()) {
+        folders.push(path);
+      } else if (entry.isFile()) {
+        files.push(path);
+      } else {
+        throw new Error(`${join(folder, path)} is neither a file nor a folder`);
+      }
+      if (files.length > most || folders.length > most) {
+        throw new Error(`${folder} holds more than ${String(most)} files`);
+      }
+    }
+  }
+  return files.sort();
+}
+
+/**
+ * `text`, a JSON file, with `value` at `path`, the rest kept as it is written. With `insert`, the
+ * last of `path` is an index of an array, `-1` for its end, to insert `value` at.
+ */
+export function editedJson(
+  text: string,
+  path: readonly (string | number)[],
+  value: unknown,
+  insert = false,
+): string {
+  const formattingOptions = { insertSpaces: true, tabSize: 2, eol: '\n' };
+  const options = { formattingOptions, isArrayInsertion: insert };
+  return applyEdits(text, modify(text, [...path], value, options));
+}
+
+/** How often, and how far apart, a move is tried again: ten seconds in all. */
+const MOVE_TRIES = 50;
+const MOVE_WAIT_MS = 200;
+/** What Windows answers while a virus scanner still reads a program just written. */
+const BUSY = new Set(['EPERM', 'EACCES', 'EBUSY']);
+
+/**
+ * Moves the folder `from` to `to`, in place of anything there. On Windows a scanner reads a program
+ * just written for a while, and until it is done neither the program's folder nor a folder above
+ * it can move, so a move is tried again for a while.
+ */
+export async function moveFolder(from: string, to: string): Promise<void> {
+  removeFolder(to);
+  for (let tried = 1; tried <= MOVE_TRIES; tried += 1) {
+    try {
+      renameSync(from, to);
+      return;
+    } catch (error) {
+      const busy = BUSY.has((error as NodeJS.ErrnoException).code ?? '');
+      if (!busy || tried === MOVE_TRIES) throw error;
+      await sleep(MOVE_WAIT_MS);
+    }
+  }
+}
+
+/** Removes `folder`, if it is there, trying again for a while as {@link moveFolder} does. */
+export function removeFolder(folder: string): void {
+  rmSync(folder, {
+    recursive: true,
+    force: true,
+    maxRetries: MOVE_TRIES,
+    retryDelay: MOVE_WAIT_MS,
+  });
+}

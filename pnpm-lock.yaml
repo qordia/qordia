@@ -279,6 +279,9 @@ importers:
       commander:
         specifier: 15.1.0
         version: 15.1.0
+      jsonc-parser:
+        specifier: 3.3.1
+        version: 3.3.1
     devDependencies:
       '@qordia/dock':
         specifier: workspace:*
@@ -320,6 +323,12 @@ importers:
       '@qordia/runtime-win32-x64':
         specifier: workspace:*
         version: link:../runtime-win32-x64
+
+  packages/create-qordia:
+    dependencies:
+      '@qordia/cli':
+        specifier: workspace:*
+        version: link:../cli
 
   packages/i18n:
     dependencies:

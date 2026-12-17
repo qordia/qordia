@@ -51,29 +51,39 @@ const { version } = /** @type {{ version: string }} */ (cliManifest);
 const key = generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey;
 
 run('pnpm', [...filters, 'pack', '--pack-destination', packages], '.');
+// pnpm passes over a filter that names no package of the workspace.
+for (const root of ROOTS) {
+  const prefix = `${root.replace(/^@/, '').replace('/', '-')}-`;
+  if (!readdirSync(packages).some((file) => file.startsWith(prefix))) {
+    throw new Error(`${root} is not a package of this workspace`);
+  }
+}
 trustOnly(join(packages, `qordia-cli-${version}.tgz`), cli.publicJwk(key));
 const platform = cli.runtimePlatform(process.platform, process.arch);
-packRuntime(platform, version);
+await packRuntime(platform, version);
 console.log(`Packed ${String(readdirSync(packages).length)} packages, and the runtime ${version}`);
 console.log(`for ${platform}, into ${folder}`);
 
 /**
  * Packs the runtime this computer built as the npm package of `platform`, with the statement of its
- * files signed by `key`, into `packages`, and copies what a release publishes into the mirror.
+ * files signed by `key`, into `packages`, and copies what a release publishes into the mirror. The
+ * package is checked first as the CLI checks it once npm installs it.
  * @param {import('../../packages/cli/src/index').RuntimePlatform} platform
  * @param {string} version
  */
-function packRuntime(platform, version) {
+async function packRuntime(platform, version) {
   const staging = join(folder, 'staging');
   const files = join(staging, 'runtime');
   mkdirSync(files, { recursive: true });
   cpSync(join('packages', `runtime-${platform}`, 'package.json'), join(staging, 'package.json'));
   const program = copyRuntime(files);
-  const statement = cli.runtimeStatement(version, { [platform]: { program, folder: files } });
+  const built = { [platform]: { program, folder: files } };
+  const statement = cli.runtimeStatement(version, built, (await cli.runtimeLimits()).files);
   const bytes = Buffer.from(`${JSON.stringify(statement, null, 2)}\n`);
   const jws = cli.signRuntime(key, version, bytes);
-  writeFileSync(join(staging, 'qordia-runtime.json'), bytes);
-  writeFileSync(join(staging, 'qordia-runtime.json.jws'), jws);
+  writeFileSync(join(staging, cli.STATEMENT), bytes);
+  writeFileSync(join(staging, cli.SIGNATURE), jws);
+  await checkRuntime(staging, platform, version);
   const [packed] = npmPack([staging], packages);
   if (packed === undefined) throw new Error('npm packed nothing');
   const mirror = join(folder, 'mirror', `v${version}`);
@@ -83,6 +93,21 @@ function packRuntime(platform, version) {
   writeFileSync(join(mirror, name), bytes);
   writeFileSync(join(mirror, `${name}.jws`), jws);
   rmSync(staging, { recursive: true, force: true });
+}
+
+/**
+ * Fails unless the CLI, trusting only `key`, takes the runtime package in `staging` as `version`'s.
+ * @param {string} staging
+ * @param {import('../../packages/cli/src/index').RuntimePlatform} platform
+ * @param {string} version
+ */
+async function checkRuntime(staging, platform, version) {
+  const cache = join(folder, 'checked');
+  const keys = JSON.stringify({ keys: [cli.publicJwk(key)] });
+  const mirror = 'https://mirror.invalid/';
+  const say = () => undefined;
+  await cli.resolveRuntime({ version, platform, cache, keys, mirror, installed: staging, say });
+  rmSync(cache, { recursive: true, force: true });
 }
 
 /**

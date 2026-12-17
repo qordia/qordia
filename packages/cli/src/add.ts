@@ -21,8 +21,9 @@ import {
   validateTarball,
 } from '@qordia/theme/engine';
 
+import { editedJson } from './files';
 import { type Npm, npm } from './npm';
-import { signatureOf } from './sign';
+import { signAgain } from './sign';
 import { issueLines } from './theme';
 
 /**
@@ -248,8 +249,8 @@ async function confirm(listing: Listing, folder: string, prefix: string, desk: D
 }
 
 /**
- * Writes the desk's manifest `desk` to `path` with `theme.source` naming the package `name`, and
- * gives what that changes besides.
+ * Writes the desk's manifest `desk` to `path` with `theme.source` naming the package `name`, the
+ * rest as it is written, and gives what that changes besides.
  */
 function nameTheme(path: string, desk: Desk, name: string): string[] {
   const notes = [];
@@ -262,13 +263,9 @@ function nameTheme(path: string, desk: Desk, name: string): string[] {
         "RequireModuleIntegrity shows the desk with Qordia's default theme.",
     );
   }
-  if (existsSync(signatureOf(path))) {
-    notes.push(
-      'Sign the manifest again with `qordia manifest sign`: its signature no longer matches.',
-    );
-  }
-  writeFileSync(path, `${JSON.stringify({ ...desk, theme }, null, 2)}\n`);
-  return notes;
+  const text = new TextDecoder().decode(readFileSync(path));
+  writeFileSync(path, editedJson(text, ['theme'], theme));
+  return [...notes, ...signAgain(path)];
 }
 
 /** The version a `package.json` holding `bytes` gives, as far as it is JSON. */

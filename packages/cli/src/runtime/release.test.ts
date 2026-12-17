@@ -8,7 +8,9 @@ import { afterAll, describe, expect, it } from 'vitest';
 
 import { publicJwk } from '../sign';
 import { runtimePlatform } from './platform';
-import { MOST_FILES, RELEASE_HEADER, runtimeStatement, signRuntime } from './release';
+import { RELEASE_HEADER, runtimeStatement, signRuntime } from './release';
+
+const MOST = 8;
 
 const folder = mkdtempSync(join(tmpdir(), 'qordia-release-'));
 afterAll(() => {
@@ -42,9 +44,11 @@ describe('a release of the runtime', () => {
   it('lists every file of a platform, in order, with its size and hash', () => {
     const files = { 'qordia-shell.exe': 'MZ program', 'modules/@qordia/dock/index.js': 'dock' };
     const root = runtime('windows', files);
-    const statement = runtimeStatement('1.2.3', {
-      'win32-x64': { program: 'qordia-shell.exe', folder: root },
-    });
+    const statement = runtimeStatement(
+      '1.2.3',
+      { 'win32-x64': { program: 'qordia-shell.exe', folder: root } },
+      MOST,
+    );
     expect(statement).toEqual({
       version: '1.2.3',
       platforms: {
@@ -70,25 +74,28 @@ describe("a release's statement", () => {
     const root = runtime('mac', { 'Qordia.app/Contents/MacOS/helper': '#!', 'a.txt': 'a' });
     chmodSync(join(root, 'Qordia.app/Contents/MacOS/helper'), 0o755);
     const built = { 'darwin-universal': { program: 'a.txt', folder: root } };
-    const [listed] = runtimeStatement('1.0.0', built).platforms['darwin-universal']?.files ?? [];
+    const [listed] =
+      runtimeStatement('1.0.0', built, MOST).platforms['darwin-universal']?.files ?? [];
     expect(listed).toMatchObject({ path: 'Qordia.app/Contents/MacOS/helper', executable: true });
   });
 
   it('refuses a folder without its program, with a link, or with too many files', () => {
     const empty = runtime('empty', { 'readme.txt': '' });
     const built = (root: string) => ({ 'linux-x64': { program: 'qordia-shell', folder: root } });
-    expect(() => runtimeStatement('1.0.0', built(empty))).toThrow('holds no qordia-shell');
+    expect(() => runtimeStatement('1.0.0', built(empty), MOST)).toThrow('holds no qordia-shell');
     const many = runtime('many', {});
     mkdirSync(many, { recursive: true });
-    for (let i = 0; i <= MOST_FILES; i += 1) writeFileSync(join(many, `${String(i)}.js`), '');
-    expect(() => runtimeStatement('1.0.0', built(many))).toThrow('more than 4096 files');
+    for (let i = 0; i <= MOST; i += 1) writeFileSync(join(many, `${String(i)}.js`), '');
+    expect(() => runtimeStatement('1.0.0', built(many), MOST)).toThrow('more than 8 files');
     const linked = runtime('linked', { qordia: '' });
     try {
       symlinkSync(join(linked, 'qordia'), join(linked, 'qordia-shell'), 'file');
     } catch {
       return; // Windows lets only some users make links.
     }
-    expect(() => runtimeStatement('1.0.0', built(linked))).toThrow('neither a file nor a folder');
+    expect(() => runtimeStatement('1.0.0', built(linked), MOST)).toThrow(
+      'neither a file nor a folder',
+    );
   });
 });
 

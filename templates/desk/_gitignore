@@ -1,0 +1,4 @@
+node_modules/
+dist/
+# What `qordia dev` writes, for its dev servers.
+qordia.dev.json

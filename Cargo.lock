@@ -4430,6 +4430,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "qordia-adapter-cli-wasm"
+version = "0.0.0"
+dependencies = [
+ "qordia-core",
+ "qordia-manifest",
+ "qordia-modules",
+ "qordia-policy",
+ "serde_json",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "qordia-adapter-http"
 version = "0.0.0"
 dependencies = [
@@ -4696,6 +4708,7 @@ dependencies = [
  "qordia-types",
  "qordia-windows",
  "qordia-workspace",
+ "semver",
  "serde",
  "serde_json",
  "serde_path_to_error",

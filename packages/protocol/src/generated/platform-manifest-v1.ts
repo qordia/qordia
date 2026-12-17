@@ -743,7 +743,7 @@ export interface DeskRuntime {
   /**
    * The runtime's version, exactly, such as `0.4.2`. `qordia dev`, `qordia run` and `qordia package` use that runtime. A runtime of another version that opens the desk logs a warning, and runs it.
    */
-  version?: string;
+  version: string;
 }
 /**
  * A string package: a `qordia-strings.json` and its strings, and only data, never code.

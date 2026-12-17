@@ -61,6 +61,7 @@ runs does not change it.
 | `theme` | no | The desk's look ([below](#theme)). Without it, the desk has Qordia's default theme. |
 | `strings` | no | String packages that translate the desk's modules or change their words ([below](#strings)). |
 | `team` | no | The team's defaults for settings, keys and the theme's tokens ([below](#team-defaults)). |
+| `runtime.version` | no | The version of the Qordia runtime the desk is made for, exactly, such as `0.4.2`. [The CLI](cli.md#the-runtime) runs that runtime. Another runtime that opens the desk logs a warning, and runs it. |
 
 ### Apps
 

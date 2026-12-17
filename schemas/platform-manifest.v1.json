@@ -721,6 +721,7 @@
       "description": "The Qordia runtime the desk is made for.",
       "type": "object",
       "additionalProperties": false,
+      "required": ["version"],
       "properties": {
         "version": {
           "description": "The runtime's version, exactly, such as `0.4.2`. `qordia dev`, `qordia run` and `qordia package` use that runtime. A runtime of another version that opens the desk logs a warning, and runs it.",

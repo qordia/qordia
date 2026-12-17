@@ -9,8 +9,10 @@ import { basename, join } from 'node:path';
 
 import { listen, stopServer, untar } from '../runtime/programs.mjs';
 
-/** Where npm finds every package this registry does not hold. */
+/** Where npm finds every other package. */
 const UPSTREAM = 'https://registry.npmjs.org';
+/** Names a release publishes, which npm must never take from the public registry in a test. */
+const OURS = /^(@qordia\/|create-qordia$)/;
 
 /**
  * A package this registry holds: its `package.json`, its tarball, and what npm checks it by.
@@ -40,7 +42,9 @@ export async function serveRegistry(packs) {
     const path = decodeURIComponent(new URL(request.url ?? '/', 'http://x').pathname.slice(1));
     const [name, tarball] = path.split('/-/');
     const found = name === undefined ? undefined : held.get(name);
-    if (found === undefined) {
+    if (found === undefined && OURS.test(name ?? '')) {
+      response.writeHead(404).end();
+    } else if (found === undefined) {
       response.writeHead(302, { location: `${UPSTREAM}${request.url ?? '/'}` }).end();
     } else if (tarball === undefined) {
       response.writeHead(200, { 'content-type': 'application/json' });

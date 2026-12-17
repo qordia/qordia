@@ -9,7 +9,11 @@ const page = (title: string, href: string): { title: string; href: string } => (
 export const SIDEBAR: Group[] = [
   {
     title: 'Start here',
-    pages: [page('What Qordia is', '/docs/'), page('Build and run a desk', '/docs/start')],
+    pages: [
+      page('What Qordia is', '/docs/'),
+      page('Build and run a desk', '/docs/start'),
+      page('The qordia CLI', '/docs/cli'),
+    ],
   },
   {
     title: 'Build apps',

@@ -322,3 +322,12 @@ describe('qordia add theme, when npm installs other than it was asked', () => {
     expect([...stale, nowhere].map(read)).toEqual([{}, named, named]);
   });
 });
+
+describe('qordia add theme, in a manifest written by hand', () => {
+  it('keeps the rest of it as it is written', async () => {
+    const manifest = desk('{\n  "apps": [ ],\n  "theme": { "mode": "dark" }\n}\n');
+    await addTheme(NAME, manifest, fakeNpm().run);
+    expect(readFileSync(manifest, 'utf8')).toMatch(/^\{\n {2}"apps": \[ \],\n {2}"theme": \{/);
+    expect(read(manifest)).toEqual({ apps: [], theme: { mode: 'dark', source: NAME } });
+  });
+});

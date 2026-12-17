@@ -4,7 +4,8 @@
 // cache, the runtime's and a registry of its own:
 // 1. Rust is not on the PATH: the folders that hold cargo are taken off it, and cargo must not run.
 // 2. `npx create-qordia@latest` makes a desk, and `qordia dev` opens its two apps, linked: on Windows
-//    a click in one shows in the other. Timed, from the first command.
+//    a click in one shows in the other. Timed, from the first command. Desks in Vue and Svelte
+//    build too.
 // 3. `qordia add extension --node` adds an extension that the desk starts, with nothing compiled.
 // 4. `qordia package` writes the desk for a web server, and the runtime opens it from there.
 // 5. `qordia package --installer` writes an installer, which installs a desk that opens.
@@ -12,7 +13,7 @@
 // 7. A runtime changed after it was signed is refused, and the CLI says why.
 // The registry and the mirror are servers in this process, so every program it runs is awaited, and
 // never run synchronously.
-import { deepEqual, match, ok } from 'node:assert/strict';
+import { match, ok } from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import {
@@ -39,8 +40,9 @@ if (from === undefined) {
 }
 const PACKED = resolve(from);
 const WINDOWS = process.platform === 'win32';
-/** The two apps a new desk has. */
+/** The two apps a new desk has, by their ids and titles. */
 const APPS = ['watchlist', 'details'];
+const TITLES = ['Watchlist', 'Details'];
 const FIVE_MINUTES = 5 * 60_000;
 
 const work = mkdtempSync(join(process.env['RUNNER_TEMP'] ?? tmpdir(), 'qordia-create-'));
@@ -52,6 +54,7 @@ const stops = [registry.stop, mirror.stop];
 try {
   noRust();
   const desk = await createAndRun();
+  await othersBuild();
   await addExtension(desk);
   await shared(desk);
   await installer(desk);
@@ -92,7 +95,8 @@ function program(name) {
 
 function noRust() {
   const cargo = spawnSync('cargo', ['--version'], { env, stdio: 'ignore' });
-  ok(cargo.error?.code === 'ENOENT', 'cargo is still on the PATH');
+  const error = /** @type {NodeJS.ErrnoException | undefined} */ (cargo.error);
+  ok(error?.code === 'ENOENT', 'cargo is still on the PATH');
   console.log('1. cargo is not on the PATH.');
 }
 
@@ -117,10 +121,24 @@ async function createAndRun() {
  * @param {number} port
  */
 async function linked(port) {
-  const [first, second] = await Promise.all(APPS.map((app) => page(port, app, 60_000)));
+  // On dev servers, the pages' URLs do not name the apps, so their titles find them.
+  const [first, second] = await Promise.all(TITLES.map((title) => page(port, title, 60_000)));
   ok(first !== undefined && second !== undefined);
+  // An app enables its buttons once it has joined the channel and listens on it.
+  const linkedUp = `document.querySelector('button[data-ticker="MSFT"]')?.disabled === false`;
+  await Promise.all([first, second].map((app) => until(app, linkedUp, 60_000)));
   await evaluate(first, `document.querySelector('button[data-ticker="MSFT"]').click()`);
   await until(second, `document.querySelector('output')?.textContent.includes('MSFT')`, 30_000);
+}
+
+/** Makes a desk in each framework the test does not run, and builds its apps. */
+async function othersBuild() {
+  for (const framework of ['vue', 'svelte']) {
+    const name = `${framework}-desk`;
+    await exec('npx', ['create-qordia@latest', name, '--template', framework], work);
+    await exec('npm', ['run', 'build'], join(work, name));
+  }
+  console.log('   Desks in Vue and Svelte built.');
 }
 
 /** @param {string} desk */
@@ -237,9 +255,16 @@ async function refused(desk, what, change) {
     QORDIA_CACHE_DIR: join(copy, 'cache'),
     QORDIA_RUNTIME_MIRROR: served.url,
   });
+  // A runtime wrongly trusted runs until stopped, and stopping it on Windows ends it with 1 too.
+  const trusted = { ran: false };
+  const timeout = setTimeout(() => {
+    trusted.ran = true;
+    void failed.stop();
+  }, 120_000);
   const code = await failed.ended;
+  clearTimeout(timeout);
   await served.stop();
-  deepEqual(code, 1, `a runtime with ${what} changed was not refused`);
+  ok(!trusted.ran && code === 1, `a runtime with ${what} changed was not refused`);
   match(failed.output.text, /failed verification/);
 }
 
@@ -325,9 +350,13 @@ async function launched(output) {
  * @param {Output} output
  * @param {RegExp} pattern
  */
-function waitFor(output, pattern) {
+async function waitFor(output, pattern) {
   const seen = () => Promise.resolve(pattern.test(output.text) || undefined);
-  return poll(seen, 120_000, `never saw ${String(pattern)}:\n${output.text}`);
+  try {
+    await poll(seen, 120_000, String(pattern));
+  } catch {
+    throw new Error(`never saw ${String(pattern)} within 120 s, in:\n${output.text}`);
+  }
 }
 
 /**

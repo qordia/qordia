@@ -1,0 +1,20 @@
+{
+  "name": "{{name}}",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "modules/*",
+    "extensions/*"
+  ],
+  "scripts": {
+    "dev": "qordia dev",
+    "build": "npm run build --workspaces --if-present",
+    "prestart": "npm run build",
+    "start": "qordia run"
+  },
+  "devDependencies": {
+    "@qordia/cli": "{{cli}}"
+  }
+}

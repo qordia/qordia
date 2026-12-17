@@ -18,11 +18,25 @@ use tar::EntryType;
 /// that is not plain names inside that folder, or one path twice, holds more files or bytes than a
 /// module may, or holds anything after the end of its archive, which other readers may unpack.
 pub fn tgz_files(bytes: &[u8]) -> Result<Vec<(String, Vec<u8>)>, String> {
-    let most = Limit::ModuleBytes.max();
+    tgz_files_within(bytes, Limit::ModuleFiles, Limit::ModuleBytes)
+}
+
+/// The files of the `.tgz` `bytes`, as [`tgz_files`] reads a module's, within `count` files and
+/// folders and `size` bytes unpacked: for a package that is no module, such as the runtime's.
+///
+/// # Errors
+///
+/// Why the `.tgz` is refused, as [`tgz_files`] says.
+pub fn tgz_files_within(
+    bytes: &[u8],
+    count: Limit,
+    size: Limit,
+) -> Result<Vec<(String, Vec<u8>)>, String> {
+    let most = size.max();
     // A byte past the most, to tell a .tgz that unpacks to more from one that reaches it.
     let cap = u64::try_from(most).map_or(u64::MAX, |most| most.saturating_add(1));
     let mut archive = tar::Archive::new(GzDecoder::new(bytes).take(cap));
-    let files = entries(&mut archive);
+    let files = entries(&mut archive, count, most);
     let mut rest = archive.into_inner();
     let mut after = Vec::new();
     let read = rest.read_to_end(&mut after);
@@ -51,10 +65,14 @@ fn once_each(files: &[(String, Vec<u8>)]) -> Result<(), String> {
     }
 }
 
-/// The files of `archive`.
-fn entries(archive: &mut tar::Archive<impl Read>) -> Result<Vec<(String, Vec<u8>)>, String> {
+/// The files of `archive`, of `limit` files and folders and `most_bytes` bytes at most.
+fn entries(
+    archive: &mut tar::Archive<impl Read>,
+    limit: Limit,
+    most_bytes: usize,
+) -> Result<Vec<(String, Vec<u8>)>, String> {
     let entries = archive.entries().map_err(|error| error.to_string())?;
-    let most = Limit::ModuleFiles.max();
+    let most = limit.max();
     let mut files = Vec::new();
     for (count, entry) in entries.take(most.saturating_add(1)).enumerate() {
         if count == most {
@@ -77,7 +95,11 @@ fn entries(archive: &mut tar::Archive<impl Read>) -> Result<Vec<(String, Vec<u8>
         match kind {
             EntryType::Directory => {}
             EntryType::Regular | EntryType::Continuous => {
-                let mut bytes = Vec::new();
+                // Sized up front, as a runtime's files are large. A header that says more than
+                // the entry holds fails just below, so this takes no more than once what the
+                // archive may unpack to.
+                let size = usize::try_from(entry.size()).unwrap_or(usize::MAX);
+                let mut bytes = Vec::with_capacity(size.min(most_bytes));
                 entry
                     .read_to_end(&mut bytes)
                     .map_err(|error| error.to_string())?;

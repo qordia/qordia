@@ -1,5 +1,6 @@
 /** Running npm, which knows what a package holds. */
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
+import { once } from 'node:events';
 
 /**
  * Runs npm with `args` in the folder `cwd`, with `env` added to its environment, and gives what it
@@ -15,21 +16,38 @@ const PLAIN = /^[\w@./:=+~-]+$/;
  * with any other character than {@link PLAIN}'s, running nothing, and has the shell look for npm
  * only on the path, never in the folder it runs in, such as a theme's being checked.
  */
-export const npm: Npm = (args, cwd, env) => {
+export const npm: Npm = (args, cwd, env) =>
+  execFileSync('npm', plain(args), {
+    ...how(cwd, env),
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+
+/** Runs npm with `args` in `cwd`, showing what it prints, as a terminal would. Fails if it does. */
+export async function npmShown(args: readonly string[], cwd: string): Promise<void> {
+  const child = spawn('npm', plain(args), { ...how(cwd), stdio: 'inherit' });
+  const [code] = (await once(child, 'exit')) as [number | null];
+  if (code !== 0) throw new Error(`npm ${args.join(' ')} failed in ${cwd}`);
+}
+
+/** `args`, if none has a character a shell reads more into. */
+function plain(args: readonly string[]): string[] {
   const unsafe = args.find((arg) => !PLAIN.test(arg));
   if (unsafe !== undefined) {
     throw new Error(
       `npm is not run with ${JSON.stringify(unsafe)}, which a shell may read more into`,
     );
   }
-  return execFileSync('npm', args, {
+  return [...args];
+}
+
+function how(cwd: string, env?: Record<string, string>) {
+  return {
     cwd,
     env: { ...process.env, ...env, NoDefaultCurrentDirectoryInExePath: '1' },
-    encoding: 'utf8',
     shell: process.platform === 'win32',
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-};
+  };
+}
 
 /** The files npm packs of the package in `folder`, by their paths with `/` between folders. */
 export function packedFiles(folder: string, run: Npm): string[] {

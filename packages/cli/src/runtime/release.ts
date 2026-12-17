@@ -4,21 +4,23 @@
  * `qordia-runtime.json` and `qordia-runtime.json.jws`, beside the runtime's folder `runtime/`.
  */
 import { createHash, type KeyObject } from 'node:crypto';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { PlatformRuntime, RuntimeFile, RuntimeRelease } from '@qordia/protocol';
 
+import { filesBelow } from '../files';
 import { signDetached } from '../sign';
 import type { RuntimePlatform } from './platform';
 
 /** The protected header parameter that names the version a statement is of. */
 export const RELEASE_HEADER = 'qordia.runtime';
 
-/** The most files a runtime may have, which a check of one never reads past. */
-export const MOST_FILES = 4096;
-
 /** The name of the statement of the runtime `version`. Its signature's adds `.jws`. */
+/** The statement of a runtime's npm package, and its signature, beside its folder `runtime/`. */
+export const STATEMENT = 'qordia-runtime.json';
+export const SIGNATURE = `${STATEMENT}.jws`;
+
 export function statementName(version: string): string {
   return `qordia-runtime-${version}.json`;
 }
@@ -30,14 +32,18 @@ export interface BuiltRuntime {
   readonly folder: string;
 }
 
-/** The statement of the runtime `version`, built for each platform in `built`. */
+/**
+ * The statement of the runtime `version`, built for each platform in `built`, each of at most
+ * `most` files.
+ */
 export function runtimeStatement(
   version: string,
   built: Partial<Record<RuntimePlatform, BuiltRuntime>>,
+  most: number,
 ): RuntimeRelease {
   const platforms: RuntimeRelease['platforms'] = {};
   for (const [platform, { program, folder }] of Object.entries(built)) {
-    const runtime: PlatformRuntime = { program, files: filesOf(folder, program) };
+    const runtime: PlatformRuntime = { program, files: listFiles(folder, program, most) };
     if (!runtime.files.some((file) => file.path === program)) {
       throw new Error(`${folder} holds no ${program}`);
     }
@@ -52,28 +58,11 @@ export function signRuntime(key: KeyObject, version: string, bytes: Uint8Array):
 }
 
 /**
- * Every file below `folder`, by its path from it, in order. `program` is executable, and so is any
- * file the system says is.
+ * Every file below `folder`, by its path from it, in order, if it holds at most `most` files and as
+ * many folders. `program` is executable, and so is any file the system says is.
  */
-function filesOf(folder: string, program: string): RuntimeFile[] {
-  const files: RuntimeFile[] = [];
-  const folders = [''];
-  for (let next = folders.pop(); next !== undefined; next = folders.pop()) {
-    for (const entry of readdirSync(join(folder, next), { withFileTypes: true })) {
-      const path = next === '' ? entry.name : `${next}/${entry.name}`;
-      if (entry.isDirectory()) {
-        folders.push(path);
-      } else if (entry.isFile()) {
-        files.push(fileOf(folder, path, program));
-      } else {
-        throw new Error(`${join(folder, path)} is neither a file nor a folder`);
-      }
-      if (files.length + folders.length > MOST_FILES) {
-        throw new Error(`${folder} holds more than ${String(MOST_FILES)} files`);
-      }
-    }
-  }
-  return files.sort((a, b) => (a.path < b.path ? -1 : 1));
+export function listFiles(folder: string, program: string, most: number): RuntimeFile[] {
+  return filesBelow(folder, most).map((path) => fileOf(folder, path, program));
 }
 
 function fileOf(folder: string, path: string, program: string): RuntimeFile {

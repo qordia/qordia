@@ -90,6 +90,9 @@ impl Runtime {
             self.bridge_left(&instance);
             return Err(error);
         }
+        if member == Member::Extension {
+            tracing::info!(module = %app, "an extension joined the desk");
+        }
         Ok((instance, metadata, who))
     }
 

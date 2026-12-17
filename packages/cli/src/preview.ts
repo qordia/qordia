@@ -3,8 +3,8 @@
  * theme, in each mode a desk shows.
  */
 import { existsSync, readFileSync } from 'node:fs';
-import { type IncomingMessage, type Server, type ServerResponse, createServer } from 'node:http';
-import type { AddressInfo } from 'node:net';
+import { type IncomingMessage, type ServerResponse, createServer } from 'node:http';
+import type { AddressInfo, Server as NetServer } from 'node:net';
 import { basename, resolve } from 'node:path';
 
 import { resolveFolder } from '@qordia/theme/engine';
@@ -138,7 +138,7 @@ function respond(
 }
 
 /** Has `server` listen on 127.0.0.1 at `port`, and gives the port it listens at. */
-function listen(server: Server, port: number): Promise<number> {
+export function listen(server: NetServer, port: number): Promise<number> {
   return new Promise((done, failed) => {
     server.once('error', failed);
     server.listen(port, '127.0.0.1', () => {

@@ -41,7 +41,8 @@ export async function poll(check, timeout, missing, every = 250) {
 }
 
 /**
- * The first page whose URL contains `part` and whose id is not in `skip`, once one is open.
+ * The first page whose URL contains `part`, or whose title is `part`, and whose id is not in
+ * `skip`, once one is open.
  * @param {number} port
  * @param {string} part
  * @param {number} timeout
@@ -49,7 +50,9 @@ export async function poll(check, timeout, missing, every = 250) {
  */
 export function page(port, part, timeout, skip = new Set()) {
   const find = async () =>
-    (await pages(port)).find((p) => p.type === 'page' && p.url.includes(part) && !skip.has(p.id));
+    (await pages(port)).find(
+      (p) => p.type === 'page' && (p.url.includes(part) || p.title === part) && !skip.has(p.id),
+    );
   return poll(find, timeout, `no window opened a page at ${part}`);
 }
 
