@@ -1,5 +1,6 @@
 //! Where the runtime finds its manifest: `--manifest <path|url>`, then a
-//! `qordia://launch?manifest=<url>` link, then `qordia.json` next to the binary. Whether it
+//! `qordia://launch?manifest=<url>` link, then `qordia.json` next to the binary or in the folders
+//! the shell names, such as that of a desk an installer put among its resources. Whether it
 //! starts for a developer, with `--dev`, or headless, with `--headless`. And whether it only
 //! writes diagnostics, with `--diagnostics <file>`.
 
@@ -93,7 +94,8 @@ pub enum StartupError {
 }
 
 /// Picks the manifest source from the command line `args` (without the program name).
-/// Relative paths resolve against `cwd`; `exe_dir` is searched last.
+/// Relative paths resolve against `cwd`; the folders `beside` the binary, the first its own, are
+/// searched last, in order.
 ///
 /// # Errors
 ///
@@ -101,7 +103,7 @@ pub enum StartupError {
 pub fn manifest_source(
     args: &[String],
     cwd: &Path,
-    exe_dir: &Path,
+    beside: &[PathBuf],
 ) -> Result<ManifestSource, StartupError> {
     if let Some(value) = flag_value(args, FLAG, "a path or a URL")? {
         return from_value(value, cwd);
@@ -110,12 +112,14 @@ pub fn manifest_source(
     if let Some(link) = args.iter().find(|a| a.starts_with(&link_prefix)) {
         return from_link(link);
     }
-    let beside = exe_dir.join(MANIFEST_FILE);
-    if beside.is_file() {
-        return Ok(ManifestSource::File(beside));
+    for folder in beside {
+        let file = folder.join(MANIFEST_FILE);
+        if file.is_file() {
+            return Ok(ManifestSource::File(file));
+        }
     }
     Err(StartupError::NoManifest {
-        dir: exe_dir.to_path_buf(),
+        dir: beside.first().cloned().unwrap_or_default(),
     })
 }
 
@@ -231,7 +235,7 @@ mod tests {
     fn source(args: &[&str]) -> Result<ManifestSource, StartupError> {
         let args: Vec<String> = args.iter().map(|a| (*a).to_owned()).collect();
         let dir = std::env::temp_dir().join("qordia-startup-tests-no-manifest-here");
-        manifest_source(&args, Path::new("/work"), &dir)
+        manifest_source(&args, Path::new("/work"), &[dir])
     }
 
     fn url(raw: &str, from_link: bool) -> ManifestSource {
@@ -357,7 +361,7 @@ mod tests {
     }
 
     #[test]
-    fn without_flag_or_link_the_binary_folder_is_searched() {
+    fn without_flag_or_link_the_folders_beside_the_binary_are_searched() {
         let error = source(&["--other"]).unwrap_err();
         assert!(
             error
@@ -365,7 +369,8 @@ mod tests {
                 .starts_with("no manifest: pass --manifest")
         );
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
-        let found = manifest_source(&[], Path::new("/work"), &dir);
+        let none = std::env::temp_dir().join("qordia-startup-tests-no-manifest-here");
+        let found = manifest_source(&[], Path::new("/work"), &[none, dir.clone()]);
         assert_eq!(found, Ok(ManifestSource::File(dir.join(MANIFEST_FILE))));
     }
 

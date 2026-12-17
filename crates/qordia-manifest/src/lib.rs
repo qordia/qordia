@@ -50,7 +50,7 @@ pub use model::{
     App, AppSource, Auth, Listing, Manifest, Platform, RemoteState, Roles, State, Workspace,
     WorkspaceId, WorkspaceKind,
 };
-pub use modules::{FIRST_PARTY, INSPECTOR};
+pub use modules::{FIRST_PARTY, INSPECTOR, ships_with_runtime};
 pub use package::package_file;
 pub use place::{hides_separator, inside, is_plain_name, is_plain_path};
 pub use qordia_types::manifest_v1::{LocalMode, ModeChoice, Permission};

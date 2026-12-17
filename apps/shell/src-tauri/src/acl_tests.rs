@@ -382,7 +382,7 @@ fn the_link_scheme_matches_the_deep_link_config() {
     let schemes = &context.config().plugins.0["deep-link"]["desktop"]["schemes"];
     assert_eq!(schemes, &json!(["qordia"]));
     let link = "qordia://launch?manifest=https://desks.acme.example/q.json".to_owned();
-    let source = manifest_source(&[link], Path::new("."), Path::new("."));
+    let source = manifest_source(&[link], Path::new("."), &[]);
     assert!(matches!(
         source,
         Ok(ManifestSource::Url {

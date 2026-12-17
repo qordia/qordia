@@ -1,40 +1,14 @@
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  readdirSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
-import { afterAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { LANGUAGES, addExtension, type Language } from './add-extension';
+import { newFolders, plainDesk, readJson as read } from './desk.fixture';
 import { signatureOf } from './sign';
 
-const root = mkdtempSync(join(tmpdir(), 'qordia-add-extension-'));
-afterAll(() => {
-  rmSync(root, { recursive: true, force: true });
-});
-
-let made = 0;
-/** A desk's manifest, `qordia.json` with `more` after its platform, in a new folder. */
-function desk(more = ''): string {
-  made += 1;
-  const folder = join(root, String(made));
-  const manifest = join(folder, 'qordia.json');
-  mkdirSync(folder);
-  writeFileSync(
-    manifest,
-    `{\n  "platform": { "id": "my-desk", "name": "My Desk" },\n  "apps": []${more}\n}\n`,
-  );
-  return manifest;
-}
-
-const read = (path: string): unknown => JSON.parse(readFileSync(path, 'utf8'));
+const folder = newFolders('add-extension');
+const desk = (more = '') => plainDesk(folder(), more);
 
 describe('qordia add extension', () => {
   it('writes the Node.js template renamed for the desk, and lists it in the manifest', async () => {
@@ -86,9 +60,7 @@ describe('qordia add extension refuses', () => {
   it('a bad name, a taken folder, and a manifest that is not a desk', async () => {
     const manifest = desk();
     for (const name of ['Pricer', '-a', 'a_b', '../a', 'a'.repeat(33)]) {
-      await expect(addExtension(name, 'node', manifest), name).rejects.toThrow(
-        /not an extension's name/,
-      );
+      await expect(addExtension(name, 'node', manifest), name).rejects.toThrow(/is not a name/);
     }
     await addExtension('pricer', 'node', manifest);
     await expect(addExtension('pricer', 'node', manifest)).rejects.toThrow(/there already/);

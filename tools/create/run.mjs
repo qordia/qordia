@@ -6,7 +6,9 @@
 // 2. `npx create-qordia@latest` makes a desk, and `qordia dev` opens its two apps, linked: on Windows
 //    a click in one shows in the other. Timed, from the first command. Desks in Vue and Svelte
 //    build too.
-// 3. `qordia add extension --node` adds an extension that the desk starts, with nothing compiled.
+// 3. `qordia add extension --node` adds an extension that the desk starts, with nothing compiled,
+//    beside an app and a module `qordia add` makes. `qordia validate` and `qordia doctor` pass, and
+//    `qordia diagnostics` writes its zip.
 // 4. `qordia package` writes the desk for a web server, and the runtime opens it from there.
 // 5. `qordia package --installer` writes an installer, which installs a desk that opens.
 // 6. With npm told to leave optional packages out, the CLI downloads the runtime from the mirror.
@@ -23,6 +25,7 @@ import {
   mkdtempSync,
   readFileSync,
   readdirSync,
+  statSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -54,8 +57,8 @@ const stops = [registry.stop, mirror.stop];
 try {
   noRust();
   const desk = await createAndRun();
-  await othersBuild();
-  await addExtension(desk);
+  // A desk on a web server has no extensions, so another desk gets one.
+  await addExtension(await othersBuild());
   await shared(desk);
   await installer(desk);
   await tampered(await downloaded());
@@ -131,30 +134,61 @@ async function linked(port) {
   await until(second, `document.querySelector('output')?.textContent.includes('MSFT')`, 30_000);
 }
 
-/** Makes a desk in each framework the test does not run, and builds its apps. */
+/** Makes a desk in each framework the test does not run, and builds its apps. Returns the last. */
 async function othersBuild() {
+  let desk = '';
   for (const framework of ['vue', 'svelte']) {
     const name = `${framework}-desk`;
+    desk = join(work, name);
     await exec('npx', ['create-qordia@latest', name, '--template', framework], work);
-    await exec('npm', ['run', 'build'], join(work, name));
+    await exec('npm', ['run', 'build'], desk);
   }
   console.log('   Desks in Vue and Svelte built.');
+  return desk;
 }
 
-/** @param {string} desk */
+/**
+ * Adds an extension, an app and a module to `desk`, checks it and the computer, and runs it with
+ * them: on Windows, the module's page shows it activated.
+ * @param {string} desk
+ */
 async function addExtension(desk) {
-  await exec('npx', ['qordia', 'add', 'extension', 'pricer', '--node'], desk);
-  await whileRunning(qordia(['dev'], desk), (output) =>
-    waitFor(output, /extension joined[^\n]*pricer/),
-  );
-  console.log('3. The Node.js extension `qordia add extension` made ran on the desk.');
+  // The last installs the desk's packages for all three.
+  const later = '--no-install';
+  await exec('npx', ['qordia', 'add', 'extension', 'pricer', '--node', later], desk);
+  await exec('npx', ['qordia', 'add', 'app', 'blotter', '--template', 'vanilla', later], desk);
+  await exec('npx', ['qordia', 'add', 'module', 'channel-log'], desk);
+  await exec('npx', ['qordia', 'validate'], desk);
+  await exec('npx', ['qordia', 'doctor'], desk);
+  const { port, env: debugging } = await debuggable();
+  await whileRunning(qordia(['dev'], desk, debugging), async (output) => {
+    await waitFor(output, /extension joined[^\n]*pricer/);
+    if (WINDOWS) await activated(port, 'channel-log');
+  });
+  console.log('3. The Node.js extension, app and module `qordia add` made ran on the desk.');
+  const zip = join(work, 'diagnostics.zip');
+  await exec('npx', ['qordia', 'diagnostics', zip], desk);
+  ok(statSync(zip).size > 0, 'qordia diagnostics wrote no zip');
+  console.log('   `qordia doctor` passed, and `qordia diagnostics` wrote its zip.');
+}
+
+/**
+ * Waits until the page of the module `name` shows what the template's writes once its `activate`
+ * ran, over DevTools on `port`. A module's page is at `module-<its id, with - for .>.localhost`.
+ * @param {number} port
+ * @param {string} name
+ */
+async function activated(port, name) {
+  const module = await page(port, `-${name}.localhost`, 60_000);
+  const shows = `/Waiting for an instrument|Shared:/.test(document.body.textContent)`;
+  await until(module, shows, 60_000);
 }
 
 /** @param {string} desk */
 async function shared(desk) {
   const site = await serveFolder(join(desk, 'dist', 'web'));
   stops.push(site.stop);
-  await exec('npx', ['qordia', 'package', '--url', site.url], desk);
+  await exec('npm', ['run', 'package', '--', '--url', site.url], desk);
   const shortcut = readdirSync(join(desk, 'dist')).find((file) => extname(file) === '.url');
   match(readFileSync(join(desk, 'dist', shortcut ?? ''), 'utf8'), /qordia:\/\/launch\?manifest=/);
   await whileRunning(qordia(['run', '--manifest', `${site.url}qordia.json`], desk), launched);
@@ -163,7 +197,7 @@ async function shared(desk) {
 
 /** @param {string} desk */
 async function installer(desk) {
-  await exec('npx', ['qordia', 'package', '--installer'], desk);
+  await exec('npm', ['run', 'package', '--', '--installer'], desk);
   const dist = join(desk, 'dist');
   const setup = readdirSync(dist).find((file) => /\.(exe|dmg)$/.test(file));
   ok(setup !== undefined, 'qordia package --installer wrote no installer');

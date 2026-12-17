@@ -21,6 +21,10 @@ QORDIA_STORAGE_PROVIDER=<provider package> QORDIA_ISSUER=https://login.example.c
 
 `QORDIA_STORAGE_PROVIDER=memory` keeps documents in memory until the server stops, to try it out.
 
+In a desk's folder, with the server and the provider installed in it,
+`npx qordia storage serve --provider <provider package>` does the same, with `--listen` for
+`QORDIA_LISTEN`.
+
 | Setting | What it is |
 |---|---|
 | `QORDIA_STORAGE_PROVIDER` | The provider package, installed beside the server, the path of a provider module, or `memory` |
@@ -189,6 +193,8 @@ QORDIA_MEMBER_TOKEN=<their token> QORDIA_ADMIN_TOKEN=<the admin's token> \
 ```
 
 It checks documents, conditions, isolation, limits, streams of changes and roles, and removes what it
-writes. Each `--bad-token` is a token the service must refuse, such as an expired one.
+writes. Each `--bad-token` is a token the service must refuse, such as an expired one. In a desk's
+folder with the package installed, `npx qordia storage test <url>` runs it too, with the same
+tokens and options.
 `pnpm test:storage` runs it against the services of this repository, on databases in Docker, and
 against the sample in Python, which needs Python 3.12 or later.

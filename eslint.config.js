@@ -99,8 +99,9 @@ export default defineConfig(
     languageOptions: { globals: { ...globals.node } },
   },
   {
-    // The apps of a new desk: their packages are installed only in the desk, which builds them.
-    files: ['templates/app-*/**/*.{js,jsx}'],
+    // The apps and modules of a desk: their packages are installed only in the desk, which builds
+    // them.
+    files: ['templates/app-*/**/*.{js,jsx}', 'templates/module/**/*.js'],
     extends: [tseslint.configs.disableTypeChecked],
     languageOptions: { globals: { ...globals.browser } },
   },

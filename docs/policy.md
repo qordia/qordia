@@ -37,6 +37,10 @@ your values, and give the profile your own identifiers and UUIDs. Deploy it with
 **Linux.** Write `/etc/qordia/policy.json`, as in `policy/policy.json`. Only root should be able to
 change it.
 
+Before you deploy settings, write them in a `policy.json` and run `npx qordia validate --policy
+policy.json`. It reads them as the runtime reads machine policy, says where each problem is, such
+as a setting Qordia does not have, and says what each setting does.
+
 ## How the levels combine
 
 The levels, highest first: machine policy, user policy, the desk's manifest, the user's own

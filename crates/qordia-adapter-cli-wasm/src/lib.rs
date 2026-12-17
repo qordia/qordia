@@ -1,11 +1,15 @@
 //! What `@qordia/cli` checks as the runtime's own code does, compiled to WebAssembly: a release of
-//! the runtime, by `qordia-policy`, its package's `.tgz`, by `qordia-modules`, and the names and
-//! versions a desk's manifest gives, by `qordia-manifest`. Only strings and bytes cross the
+//! the runtime, by `qordia-policy`, its package's `.tgz`, by `qordia-modules`, and a desk's
+//! manifest, its names and versions, by `qordia-manifest`. Only strings and bytes cross the
 //! boundary, so all of it runs in native tests.
 #![forbid(unsafe_code)]
 
+mod desk;
+mod policy;
+
 use qordia_core::Limit;
 use qordia_modules::tgz_files_within;
+use url::Url;
 use wasm_bindgen::prelude::wasm_bindgen;
 
 /// The most a release of the runtime may be, which the CLI downloads no more than.
@@ -38,11 +42,59 @@ pub fn is_module_id(raw: &str) -> bool {
     qordia_manifest::is_module_id(raw)
 }
 
+/// Qordia's own modules, which a desk whose manifest lists no `modules` gets.
+#[wasm_bindgen(js_name = ownModules)]
+#[must_use]
+pub fn own_modules() -> Vec<String> {
+    qordia_manifest::FIRST_PARTY.map(str::to_owned).into()
+}
+
 /// Whether `raw` is one version, exactly, as a desk's `runtime.version` names it.
 #[wasm_bindgen(js_name = isExactVersion)]
 #[must_use]
 pub fn is_exact_version(raw: &str) -> bool {
     qordia_manifest::is_exact_version(raw)
+}
+
+/// JSON: the desk's manifest `bytes`, read as the runtime reads it from `location`:
+/// `{ "issues", "id", "name", "local", "packages" }`, its problems, each by its JSON path, or else
+/// its id and name, the files and folders of this computer it names, and the npm packages it needs
+/// that the runtime does not hold.
+///
+/// # Errors
+///
+/// When `location` is not a URL.
+#[wasm_bindgen(js_name = checkDesk)]
+pub fn check_desk(bytes: &[u8], location: &str) -> Result<String, String> {
+    let desk = desk::desk(bytes, &url(location)?);
+    serde_json::to_string(&desk).map_err(|error| error.to_string())
+}
+
+fn url(location: &str) -> Result<Url, String> {
+    Url::parse(location).map_err(|error| format!("`{location}` is not a URL: {error}"))
+}
+
+/// JSON: the problems of the module manifest `bytes`, read as the runtime reads it from `location`,
+/// each `{ "path", "problem", "fix" }`.
+///
+/// # Errors
+///
+/// When `location` is not a URL.
+#[wasm_bindgen(js_name = checkModule)]
+pub fn check_module(bytes: &[u8], location: &str) -> Result<String, String> {
+    let issues = desk::module_issues(bytes, &url(location)?);
+    serde_json::to_string(&issues).map_err(|error| error.to_string())
+}
+
+/// JSON: the machine policy `bytes`, read as the computer's: `{ "issues", "settings" }`, its
+/// problems, each at its setting, and each setting it sets, `{ "name", "description" }`.
+///
+/// # Errors
+///
+/// Never, as what it writes is always JSON.
+#[wasm_bindgen(js_name = checkPolicy)]
+pub fn check_policy(bytes: &[u8]) -> Result<String, String> {
+    serde_json::to_string(&policy::policy(bytes)).map_err(|error| error.to_string())
 }
 
 /// The limits of a release of the runtime.
@@ -117,8 +169,15 @@ pub fn read_runtime_tarball(bytes: &[u8]) -> Result<Tarball, String> {
 mod tests {
     use qordia_modules::fakes::tgz;
     use qordia_policy::fakes::Signer;
+    use serde_json::Value;
 
     use super::*;
+
+    /// The string at `key` of each object of the JSON array `list`.
+    pub(crate) fn strings<'a>(list: &'a Value, key: &str) -> Vec<&'a str> {
+        let items = list.as_array().unwrap().iter();
+        items.map(|item| item[key].as_str().unwrap()).collect()
+    }
 
     #[test]
     fn a_runtimes_tgz_is_read_with_its_paths_in_the_package() {
@@ -171,5 +230,6 @@ mod tests {
         assert!(is_platform_id("my-desk") && !is_platform_id("my-desk-") && !is_platform_id("My"));
         assert!(is_module_id("my-desk.pricer") && !is_module_id(&"a".repeat(57)));
         assert!(is_exact_version("0.4.2") && !is_exact_version("^0.4.2"));
+        assert!(own_modules().contains(&"@qordia/launcher".to_owned()));
     }
 }

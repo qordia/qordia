@@ -4437,7 +4437,10 @@ dependencies = [
  "qordia-manifest",
  "qordia-modules",
  "qordia-policy",
+ "qordia-types",
+ "serde",
  "serde_json",
+ "url",
  "wasm-bindgen",
 ]
 

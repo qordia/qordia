@@ -1,19 +1,56 @@
-import { readdirSync, renameSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { mkdirSync, readdirSync, renameSync, rmSync, statSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 import { applyEdits, modify } from 'jsonc-parser';
 
+/** `folder` and the folders above it, though not the root of a drive, as the runtime walks. */
+export function above(folder: string): string[] {
+  const folders = [];
+  for (let at = folder; dirname(at) !== at; at = dirname(at)) {
+    folders.push(at);
+  }
+  return folders;
+}
+
 /**
- * Every file below `folder`, by its path from it with `/` between folders, in order. Fails on
- * anything that is neither a file nor a folder, such as a link, and past `most` files or folders.
+ * The folder of the npm package `name` in the nearest `node_modules` at or above `folder`, as
+ * Node.js and the runtime find it, if any.
  */
-export function filesBelow(folder: string, most: number): string[] {
+export function installedFolder(folder: string, name: string): string | undefined {
+  return above(folder)
+    .map((at) => join(at, 'node_modules', name))
+    .find(isFolder);
+}
+
+function isFolder(path: string): boolean {
+  return statSync(path, { throwIfNoEntry: false })?.isDirectory() === true;
+}
+
+/** The system's own tar: on Windows the one in System32, which reads a zip and `C:` as a drive. */
+export function systemTar(): string {
+  return process.platform === 'win32'
+    ? join(process.env['SystemRoot'] ?? 'C:\\Windows', 'System32', 'tar.exe')
+    : 'tar';
+}
+
+/**
+ * Every file below `folder`, by its path from it with `/` between folders, in order, leaving out
+ * each file and folder whose name `skip` gives. Fails on anything else that is neither a file nor a
+ * folder, such as a link, and past `most` files or folders.
+ */
+export function filesBelow(
+  folder: string,
+  most: number,
+  skip: (name: string) => boolean = () => false,
+): string[] {
   const files: string[] = [];
   const folders = [''];
   for (let next = folders.pop(); next !== undefined; next = folders.pop()) {
     for (const entry of readdirSync(join(folder, next), { withFileTypes: true })) {
       const path = next === '' ? entry.name : `${next}/${entry.name}`;
+      if (skip(entry.name)) continue;
       if (entry.isDirectory()) {
         folders.push(path);
       } else if (entry.isFile()) {
@@ -66,6 +103,24 @@ export async function moveFolder(from: string, to: string): Promise<void> {
       if (!busy || tried === MOVE_TRIES) throw error;
       await sleep(MOVE_WAIT_MS);
     }
+  }
+}
+
+/**
+ * Has `fill` write a new folder beside `folder`, then moves it in place of `folder`, so `folder` is
+ * as it was or whole, never half written. The new folder goes if `fill` fails.
+ */
+export async function intoFolder(
+  folder: string,
+  fill: (staging: string) => void | Promise<void>,
+): Promise<void> {
+  const staging = `${folder}.${randomUUID()}`;
+  try {
+    mkdirSync(staging, { recursive: true });
+    await fill(staging);
+    await moveFolder(staging, folder);
+  } finally {
+    removeFolder(staging);
   }
 }
 

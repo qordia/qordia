@@ -23,11 +23,20 @@ in its folder runs the CLI of its version.
 | `qordia create [folder] [--template react\|vue\|svelte\|vanilla] [--no-install]` | Makes a desk with two linked apps, as `npx create-qordia` does. The folder's name is the desk's `platform.id`. |
 | `qordia dev [--manifest <file>] [--runtime <program>]` | Opens the desk with each app on a Vite dev server, which reloads it as you change it, and the runtime's inspector. |
 | `qordia run [--manifest <file or url>] [--headless]` | Opens the desk as its users see it, from what is built. `npm start` builds the apps first. |
+| `qordia package [--url <url>] [--key <file>] [--out <folder>]` | Writes the desk for a web server, and the link and shortcuts that open it there ([below](#sharing-a-desk)). `npm run package` builds the apps first. |
+| `qordia package --installer [--sign <command>]` | Writes an installer of the desk with its runtime, in the desk's name ([below](#an-installer)). |
+| `qordia validate [--manifest <file>] [--policy <file>]` | Checks the manifest, and the manifests of the modules in the desk's folders, as the runtime does ([below](#checking-a-desk)). |
+| `qordia doctor [--manifest <file>]` | Checks what desks need on this computer, and says the fix of what fails ([below](#checking-a-computer)). |
+| `qordia diagnostics [file] [--manifest <file or url>]` | Writes the zip of [diagnostics](telemetry.md) a desk's support asks for, with no desk opened. |
+| `qordia add app <name> [--template react\|vue\|svelte\|vanilla] [--no-install]` | Adds a web app, linked to the others over FDC3, from the template of its framework. |
+| `qordia add module <name> [--no-install]` | Adds a web [module](modules.md), code the desk runs in a window of its own. |
 | `qordia add extension <name> [--node\|--rust\|--dotnet] [--no-install]` | Adds an [extension](manifest.md#extensions), a program the desk starts, from a template. |
 | `qordia add theme <package>` | Checks a theme from npm, installs it and names it in the manifest. See [themes](theming.md). |
 | `qordia theme validate\|new\|preview` | Checks, starts and shows a theme. See [themes](theming.md). |
 | `qordia manifest keygen\|sign` | Makes the key and the signature of a [signed desk](policy.md). |
 | `qordia audit verify` | Checks that nobody changed the runtime's audit files. See [audit](telemetry.md). |
+| `qordia storage serve --provider <package> [--listen <host:port>]` | Runs the [storage service](storage-server.md) the desk installs, with a provider package's database. |
+| `qordia storage test <url> [options]` | Runs the [Storage Protocol tests](storage-server.md#option-b-your-own-service) against any storage service. |
 | `qordia extension pack` | Writes the npm packages of an extension's binaries. See [the bridge](bridge.md). |
 
 Each command takes `--help`. Each reads the desk's `qordia.json` in the folder it runs in, unless
@@ -41,7 +50,17 @@ such as `apps/watchlist/dist/index.html`, and starts that folder's Vite on a fre
 `qordia.dev.json` beside the manifest, the same file with those apps' URLs on their dev servers,
 and opens the desk from it. Each URL keeps its own line, so what the runtime says of a line of
 `qordia.dev.json` is of the same line of `qordia.json`. Apps on other URLs load from where they
-are. Ctrl+C, or closing the desk, stops it all.
+are. Each module in a folder of the desk whose package has Vite is built as the desk starts, then
+built again as it changes, and the desk, started with `--dev`, reloads it. Ctrl+C, or closing the
+desk, stops it all.
+
+`qordia add app blotter` writes `apps/blotter` from the template of its framework, React unless
+`--template` names another, and lists it in the manifest's `apps` with the page its build writes,
+`apps/blotter/dist/index.html`. `qordia add module channel-log` writes `modules/channel-log`, a web
+module that Vite builds into `dist/index.js`, with the id `<desk id>.channel-log`, and lists it in
+the manifest's `modules`. A manifest with no `modules` has Qordia's own, so the command lists those
+first, and the desk keeps its dock and launcher. Each then installs the desk's packages, and the
+desk's `npm run build` builds them with the rest.
 
 `qordia add extension pricer --node` writes `extensions/pricer` from the template in Node.js: a
 program that answers the intent `GetPrice` with `@qordia/node`, with nothing to compile. Its
@@ -50,6 +69,101 @@ module's id is the desk's id and its name, such as `my-desk.pricer`, and the man
 `cargo build --release` or `dotnet publish -c Release -o publish`, and its template has a workflow
 that publishes its binaries to npm, so its users need no compiler: see
 [the bridge](bridge.md#programs-the-desk-starts).
+
+## Checking a desk
+
+`qordia validate` reads the manifest as the runtime does, and the `qordia-module.json` of each
+module and extension in a folder of the desk, and tells each problem where it is, with its fix and
+the docs of the field:
+
+```text
+qordia.json:12:24: apps[1].details.url: `http://prices.acme.example/` is not https or http on localhost
+  fix: use https, or http://localhost for a local dev server
+  see https://qordia.app/docs/manifest#apps
+```
+
+It exits with 1 when there is a problem, so a desk's CI can run it. `qordia package` checks the same,
+and refuses a desk with a problem.
+
+`qordia validate --policy policy.json` reads a file of [machine policy](policy.md) as the runtime
+reads the computer's, tells each problem in it, such as a setting Qordia does not have, and says
+what each setting it sets does, in the words of `schemas/policy.v1.json`.
+
+## Checking a computer
+
+`qordia doctor` says what desks need on this computer, and whether it is there:
+
+- Node.js, and whether it downloads through the proxy `HTTPS_PROXY` names, trusting the
+  computer's certificate authorities: Node.js 22.21 or later, or 24.5 or later.
+- The proxy downloads go through, with any user and password in it left out, and how many
+  certificate authorities they trust.
+- WebView2, on Windows, which shows the desk's windows.
+- The runtime the desk names, which it takes from npm or downloads if the cache lacks it, checked
+  as [below](#the-runtime).
+- The desk's manifest, if there is one, as `qordia validate` checks it.
+
+It says the fix of each that fails, and exits with 1 if one does.
+
+`qordia diagnostics` runs the runtime the desk names with `--diagnostics`, which writes the zip of
+[diagnostics](telemetry.md#diagnostics) that those who support a desk ask for, and opens no desk, so
+it works when the desk does not start. It prints the runtime's answer: where the zip is, or why it
+could not write it.
+
+## Sharing a desk
+
+Users who have the Qordia runtime open a desk from a web server. `qordia package` writes it into
+`dist/web`: the manifest as it is, byte for byte, and each file and folder of the desk it names,
+such as the apps' built folders, its icon and its modules' folders, without what npm installed in
+them or their dotfiles, such as `.env`. Publish the folder as it is. Its `.qordia-package` marks
+it as one the command wrote: the command empties a folder to write it again only when it has that
+file, or nothing, so `--out` never empties a folder of yours.
+
+```sh
+npm run package -- --url https://desks.acme.example/trading/
+```
+
+With `--url`, it prints the link that opens the desk from there,
+`qordia://launch?manifest=https%3A%2F%2Fdesks.acme.example%2Ftrading%2Fqordia.json`, and writes
+beside the folder the shortcuts that open it: `<id>.url` for Windows and `<id>.webloc` for macOS.
+With `--key`, a key from `qordia manifest keygen`, it signs the desk for that URL too, for
+computers whose [policy](policy.md) opens only signed desks.
+
+It checks the desk as the runtime would read it from the web server first, and refuses one that
+would not open there, saying where and how to fix it:
+
+- extensions, as a desk from a URL has none;
+- a module from a folder of the desk without its `permissions`, as from a URL its manifest could
+  change after the desk listed it;
+- an npm package other than Qordia's own modules, as nothing installs it beside the desk. Pin its
+  `.tgz` with its `integrity` instead, or copy it into a folder of the desk;
+- a page that is not built yet: `npm run package` builds the apps first.
+
+## An installer
+
+`qordia package --installer` writes an installer of the desk with the runtime it names, for the
+system it runs on, with nothing compiled:
+
+- On Windows, `dist/<id>-setup.exe` installs the desk for the user alone, with no administrator,
+  into `%LOCALAPPDATA%\Programs\<id>`, adds it to the Start menu and to the apps Windows can
+  remove, and opens nothing else. The runtime's program shows the desk's name and its
+  `platform.icon`. The CLI makes it with NSIS: `makensis` on the PATH or where NSIS installs it,
+  or else NSIS 3.13, which it downloads once and checks by its SHA-256.
+- On macOS, `dist/<id>.dmg` holds the runtime's app, named and drawn as the desk, with the desk in
+  its resources. The CLI makes it with `plutil`, `sips`, `codesign` and `hdiutil`, which macOS has.
+
+The desk is installed in the folder `desk` of the runtime's resources: the program's folder on
+Windows, and the app's `Contents/Resources` on macOS. The runtime opens a desk there when nothing
+names another. In a folder of its own, its modules stay apart from the runtime's own, so
+[machine policy](policy.md#modules) treats them as any desk's. An installer holds no extensions
+yet, and refuses npm packages, as for a web server. The CLI writes what it packs in
+`dist/installer`, and the installer beside it.
+
+The installer is not signed, so SmartScreen and Gatekeeper warn its users. `--sign` takes the
+command that signs a file, with `{file}` where its path goes, and runs it on the runtime's program
+and on the installer, such as `--sign "signtool sign /a /fd sha256 /tr http://timestamp.acme.example
+{file}"` on Windows, or `--sign "codesign --force --deep --sign 'Developer ID Application: Acme'
+{file}"` on macOS. Its name and icon change the runtime's program, so Qordia's signature of it no
+longer holds, and yours takes its place.
 
 ## The runtime
 

@@ -7,10 +7,15 @@ import { addCommands } from './commands/add';
 import { auditCommands } from './commands/audit';
 import { createCommands } from './commands/create';
 import { devCommands } from './commands/dev';
+import { diagnosticsCommands } from './commands/diagnostics';
+import { doctorCommands } from './commands/doctor';
 import { extensionCommands } from './commands/extension';
 import { manifestCommands } from './commands/manifest';
+import { packageCommands } from './commands/package';
 import { runCommands } from './commands/run';
+import { storageCommands } from './commands/storage';
 import { themeCommands } from './commands/theme';
+import { validateCommands } from './commands/validate';
 
 /**
  * Runs `qordia` with `args`. Exits with 2 if they are no command, as commander says, and with 1 if
@@ -24,9 +29,14 @@ export async function main(args: readonly string[]): Promise<void> {
   createCommands(root);
   devCommands(root);
   runCommands(root);
+  packageCommands(root);
+  validateCommands(root);
+  doctorCommands(root);
+  diagnosticsCommands(root);
   manifestCommands(root);
   auditCommands(root);
   themeCommands(root);
+  storageCommands(root);
   addCommands(root);
   extensionCommands(root);
   let running = root;

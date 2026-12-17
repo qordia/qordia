@@ -8,7 +8,6 @@ import {
   readdirSync,
   realpathSync,
   rmSync,
-  statSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -21,7 +20,7 @@ import {
   validateTarball,
 } from '@qordia/theme/engine';
 
-import { editedJson } from './files';
+import { above, editedJson, installedFolder } from './files';
 import { type Npm, npm } from './npm';
 import { signAgain } from './sign';
 import { issueLines } from './theme';
@@ -275,27 +274,4 @@ function versionOf(bytes: Uint8Array): unknown {
   } catch {
     return undefined;
   }
-}
-
-/**
- * The folder of the package `name` the desk loads, if any: in the nearest `node_modules` above the
- * manifest's `folder`, as the runtime looks for it.
- */
-function installedFolder(folder: string, name: string): string | undefined {
-  return above(folder)
-    .map((at) => join(at, 'node_modules', name))
-    .find(isFolder);
-}
-
-/** `folder` and the folders above it, though not the root of a drive, as the runtime walks. */
-function above(folder: string): string[] {
-  const folders = [];
-  for (let at = folder; dirname(at) !== at; at = dirname(at)) {
-    folders.push(at);
-  }
-  return folders;
-}
-
-function isFolder(path: string): boolean {
-  return statSync(path, { throwIfNoEntry: false })?.isDirectory() === true;
 }

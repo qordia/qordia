@@ -17,7 +17,7 @@ mod logs;
 #[cfg(windows)]
 mod watchdog;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Arc;
 
@@ -64,7 +64,8 @@ fn main() -> ExitCode {
     let started = SystemClock.now();
     logs::start(&kept, started);
     let args: Vec<String> = std::env::args().skip(1).collect();
-    if let Some(done) = diagnostics::when_asked(&kept, &args) {
+    let installed = folders::installed_desk(&context);
+    if let Some(done) = diagnostics::when_asked(&kept, &args, installed.as_deref()) {
         return done;
     }
     let done = match sign_in_link(&args) {
@@ -128,7 +129,7 @@ fn open(
         policies: &policies,
         audit,
     };
-    let source = find_manifest(args)?;
+    let source = find_manifest(args, folders::installed_desk(&context).as_deref())?;
     let (dev, headless) = (dev_flag(args, &policies), headless_flag(args));
     let network = network?;
     let mut fetch = HttpFetch::new(&network, FETCH_TIMEOUT).map_err(|e| e.to_string())?;
@@ -283,8 +284,9 @@ fn stored_policy() -> StoredPolicy {
     system
 }
 
-/// Where the desk's manifest is, from `args`, the current folder and the binary's.
-fn find_manifest(args: &[String]) -> Result<ManifestSource, String> {
+/// Where the desk's manifest is, from `args`, the current folder, the binary's, and `installed`,
+/// the folder of the desk an installer put among the runtime's resources.
+fn find_manifest(args: &[String], installed: Option<&Path>) -> Result<ManifestSource, String> {
     let cwd =
         std::env::current_dir().map_err(|e| format!("cannot read the current folder: {e}"))?;
     let exe = std::env::current_exe().ok();
@@ -292,7 +294,10 @@ fn find_manifest(args: &[String]) -> Result<ManifestSource, String> {
         .as_deref()
         .and_then(|exe| exe.parent())
         .map_or_else(|| cwd.clone(), PathBuf::from);
-    manifest_source(args, &cwd, &exe_dir).map_err(|e| e.to_string())
+    let beside: Vec<PathBuf> = std::iter::once(exe_dir)
+        .chain(installed.map(Path::to_path_buf))
+        .collect();
+    manifest_source(args, &cwd, &beside).map_err(|e| e.to_string())
 }
 
 /// Whether the desk of `manifest` may start: one from a link only once the user confirms it, as

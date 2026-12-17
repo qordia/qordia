@@ -17,13 +17,18 @@ use crate::folders::Kept;
 use crate::{audit, find_manifest, network, stored_policy};
 
 /// Writes diagnostics of what the runtime `kept`, if `args` ask for them with `--diagnostics
-/// <file>`, instead of opening a desk. It says where they are, or what went wrong, on stderr, and
-/// in a dialog only when there is no stderr, so that a script that reads stderr is not held up.
-pub(crate) fn when_asked(kept: &Kept, args: &[String]) -> Option<ExitCode> {
+/// <file>`, instead of opening a desk, with the manifest the desk would open, which may be in the
+/// folder `installed`. It says where they are, or what went wrong, on stderr, and in a dialog only
+/// when there is no stderr, so that a script that reads stderr is not held up.
+pub(crate) fn when_asked(
+    kept: &Kept,
+    args: &[String],
+    installed: Option<&Path>,
+) -> Option<ExitCode> {
     let told = match diagnostics_file(args) {
         Ok(to) => {
             let to = to?;
-            let manifest = flag_manifest(args);
+            let manifest = flag_manifest(args, installed);
             let manifest = manifest.as_deref().map_err(String::clone);
             let written = write(kept, manifest, None, &to);
             told(written, &to, |values| {
@@ -99,13 +104,13 @@ fn write(
     write_diagnostics(to, diagnostics)
 }
 
-/// The bytes of the manifest `args` name, read as a desk reads them from where policy lets one
-/// open, or why there are none.
-fn flag_manifest(args: &[String]) -> Result<Vec<u8>, String> {
+/// The bytes of the manifest `args` name, or else the one in `installed`, read as a desk reads them
+/// from where policy lets one open, or why there are none.
+fn flag_manifest(args: &[String], installed: Option<&Path>) -> Result<Vec<u8>, String> {
     let policies = read_policy(&stored_policy());
     let policies =
         policies.map_err(|error| format!("not read, as policy is not valid: {error}"))?;
-    let source = find_manifest(args)?;
+    let source = find_manifest(args, installed)?;
     let network = network(&policies)?;
     let fetch = HttpFetch::new(&network, FETCH_TIMEOUT).map_err(|e| e.to_string())?;
     let read = tauri::async_runtime::block_on(manifest_bytes(&source, &policies, &fetch));

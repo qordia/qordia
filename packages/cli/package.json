@@ -45,7 +45,8 @@
   "dependencies": {
     "@qordia/theme": "workspace:*",
     "commander": "15.1.0",
-    "jsonc-parser": "3.3.1"
+    "jsonc-parser": "3.3.1",
+    "resedit": "3.1.1"
   },
   "devDependencies": {
     "@qordia/dock": "workspace:*",

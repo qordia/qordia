@@ -2,13 +2,16 @@
  * `qordia dev`: a Vite dev server for each project an app of the desk is built from, and the desk's
  * manifest as `qordia.dev.json` beside it, its apps on those servers. That file differs from the
  * manifest only in those apps' URLs, each on its own line, so what the runtime says of a line of it
- * is of the same line of the manifest.
+ * is of the same line of the manifest. Each module in a folder of the desk that Vite builds is
+ * built again as it changes, which the runtime, started with `--dev`, reloads.
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
 import { dirname, join, relative, resolve, sep } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import { checkDesk, moduleFolders } from './engine';
 import { editedJson } from './files';
 import { listen } from './preview';
 import { start, type Started } from './process';
@@ -60,6 +63,86 @@ export async function serveApps(manifest: string): Promise<{ started: Started[];
   return { started: servers.map((server) => server.started), file };
 }
 
+/**
+ * Has the Vite of each module of the manifest at `manifest` whose package in its folder has Vite
+ * build it, then build it again as it changes. Gives those builds once each has first built, so
+ * the desk never starts before a module's files are there.
+ */
+export async function watchModules(manifest: string): Promise<Started[]> {
+  const desk = dirname(manifest);
+  const checked = await checkDesk(readFileSync(manifest), pathToFileURL(manifest).href);
+  const folders = moduleFolders(checked)
+    .map(({ url }) => fileURLToPath(url))
+    .filter((folder) => builtByVite(folder));
+  // Together, as each takes a second or so.
+  const watched = await Promise.allSettled(folders.map((folder) => watchModule(desk, folder)));
+  const started = watched.flatMap((each) => (each.status === 'fulfilled' ? [each.value] : []));
+  const failed = watched.find((each): each is PromiseRejectedResult => each.status === 'rejected');
+  if (failed !== undefined) {
+    await Promise.all(started.map((each) => each.stop()));
+    throw failed.reason as Error;
+  }
+  return started;
+}
+
+/** What `qordia dev` uses of Vite's API: a build that watches. */
+interface Vite {
+  build(config: { root: string; logLevel: 'warn'; build: { watch: object } }): Promise<unknown>;
+}
+
+/** A build that watches, which tells when each build ends or fails. */
+interface Watcher {
+  on(name: 'event', listener: (event: { code: string }) => void): unknown;
+  close(): Promise<void>;
+}
+
+/** Has the Vite of the module in `folder` build it, and again as it changes, once it has built. */
+async function watchModule(desk: string, folder: string): Promise<Started> {
+  const api = pathToFileURL(resolveVite(desk, folder, 'vite')).href;
+  const vite = (await import(api)) as Vite;
+  const config = { root: folder, logLevel: 'warn', build: { watch: {} } } as const;
+  const watcher = (await vite.build(config)) as Watcher;
+  try {
+    await new Promise<void>((built, failed) => {
+      watcher.on('event', ({ code }) => {
+        if (code === 'END') built();
+        if (code === 'ERROR') {
+          failed(
+            new Error(
+              `the module in ${relative(desk, folder)} did not build. What Vite said is above`,
+            ),
+          );
+        }
+      });
+    });
+  } catch (error) {
+    await watcher.close();
+    throw error;
+  }
+  let closed: () => void = () => undefined;
+  const ended = new Promise<number>((done) => {
+    closed = () => {
+      done(0);
+    };
+  });
+  const stop = async () => {
+    await watcher.close();
+    closed();
+  };
+  return { ended, stop };
+}
+
+/** Whether the package in `folder` builds with Vite. */
+function builtByVite(folder: string): boolean {
+  const file = join(folder, 'package.json');
+  if (!existsSync(file)) return false;
+  const { dependencies = {}, devDependencies = {} } = JSON.parse(readFileSync(file, 'utf8')) as {
+    dependencies?: Record<string, string>;
+    devDependencies?: Record<string, string>;
+  };
+  return 'vite' in dependencies || 'vite' in devDependencies;
+}
+
 /** The dev server of a project of the desk. */
 interface Served {
   readonly project: string;
@@ -107,9 +190,13 @@ function serve(desk: string, project: string, port: number): Served {
 
 /** Vite's program, as Node.js finds its package from `project`. */
 function viteOf(desk: string, project: string): string {
+  return join(dirname(resolveVite(desk, project, 'vite/package.json')), 'bin', 'vite.js');
+}
+
+/** `request`, Vite or a file of its package, as Node.js finds it from `project`. */
+function resolveVite(desk: string, project: string, request: string): string {
   try {
-    const vite = createRequire(join(project, 'package.json')).resolve('vite/package.json');
-    return join(dirname(vite), 'bin', 'vite.js');
+    return createRequire(join(project, 'package.json')).resolve(request);
   } catch {
     throw new Error(
       `${relative(desk, project)} has no Vite. Run npm install in the desk, and add Vite to the ` +

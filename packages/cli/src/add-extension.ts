@@ -2,10 +2,10 @@
  * `qordia add extension`: a new extension of a desk, a program the desk starts, from one of the
  * templates in `templates/extension-*`, renamed for the desk.
  */
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 
-import { engine } from './engine';
+import { type Added, listed, moduleId, newFolder, readDesk } from './adding';
 import { folderOf } from './extension';
 import { editedJson } from './files';
 import { signAgain } from './sign';
@@ -19,16 +19,9 @@ export const LANGUAGES = {
 } as const;
 export type Language = keyof typeof LANGUAGES;
 
-/** An extension's name: what its folder, and the end of its module's id, are. */
-const NAME = /^[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])?$/;
-
-export interface AddedExtension {
-  /** Its folder. */
-  readonly folder: string;
+export interface AddedExtension extends Added {
   /** Its module's id. */
   readonly id: string;
-  /** What to do next. */
-  readonly notes: string[];
 }
 
 /**
@@ -41,29 +34,13 @@ export async function addExtension(
   language: Language,
   manifest: string,
 ): Promise<AddedExtension> {
-  if (!NAME.test(name)) {
-    throw new Error(
-      `${JSON.stringify(name)} is not an extension's name: up to 32 lowercase letters, digits ` +
-        'and hyphens, starting and ending with a letter or a digit, such as pricer',
-    );
-  }
-  const text = readFileSync(manifest, 'utf8');
-  const parsed = JSON.parse(text) as Desk;
-  const desk = deskId(parsed, manifest);
-  const id = `${desk}.${name}`;
-  if (!(await engine()).isModuleId(id)) {
-    throw new Error(
-      `${id}, the desk's id and the name, is not a module's id: use a shorter name, and check ` +
-        "the desk's platform.id",
-    );
-  }
-  const source = `./extensions/${name}`;
-  const folder = join(dirname(manifest), 'extensions', name);
-  if (existsSync(folder)) throw new Error(`${folder} is there already: name another extension`);
+  const folder = newFolder(manifest, 'extensions', name, 'pricer');
+  const { text, desk, id: deskId } = readDesk(manifest);
+  const id = await moduleId(deskId, name);
   // Before anything is written, so a manifest it cannot change leaves no folder behind.
-  const changed = listed(text, parsed, { source });
+  const changed = listed(text, desk, 'extensions', { source: `./extensions/${name}` });
   const template = templateFolder(`extension-${language}`);
-  writeTemplate([template], folder, renamed(template, id, `${desk}-${name}`));
+  writeTemplate([template], folder, renamed(template, id, `${deskId}-${name}`));
   const module = join(folder, 'qordia-module.json');
   writeFileSync(module, editedJson(readFileSync(module, 'utf8'), ['title'], titleOf(name)));
   writeFileSync(manifest, changed);
@@ -71,20 +48,6 @@ export async function addExtension(
   const notes =
     build === undefined ? [] : [`Build it before the desk starts it: in ${folder}, ${build}`];
   return { folder, id, notes: [...notes, ...signAgain(manifest)] };
-}
-
-/** A desk's manifest, as far as the command reads it. */
-interface Desk {
-  platform?: { id?: unknown };
-  extensions?: unknown;
-}
-
-/** The id of the desk whose manifest at `path` is `desk`. */
-function deskId(desk: Desk, path: string): string {
-  const id = desk.platform?.id;
-  if (typeof id !== 'string')
-    throw new Error(`${path} is not a desk's manifest: it has no platform.id`);
-  return id;
 }
 
 /**
@@ -102,14 +65,4 @@ function renamed(template: string, id: string, name: string): (text: string) => 
     [flat, name],
   ];
   return (text) => names.reduce((changed, [was, now]) => changed.replaceAll(was, now), text);
-}
-
-/** The manifest's `text`, which is `desk`, with `entry` last in its `extensions`. */
-function listed(text: string, desk: Desk, entry: { source: string }): string {
-  if (desk.extensions !== undefined && !Array.isArray(desk.extensions)) {
-    throw new Error("the desk's manifest has extensions that are not a list");
-  }
-  return desk.extensions === undefined
-    ? editedJson(text, ['extensions'], [entry])
-    : editedJson(text, ['extensions', -1], entry, true);
 }

@@ -16,7 +16,10 @@ qordia-core = { workspace = true }
 qordia-manifest = { workspace = true }
 qordia-modules = { workspace = true, features = ["tgz"] }
 qordia-policy = { workspace = true }
+qordia-types = { workspace = true }
+serde = { workspace = true }
 serde_json = { workspace = true }
+url = { workspace = true }
 wasm-bindgen = { workspace = true }
 
 [dev-dependencies]

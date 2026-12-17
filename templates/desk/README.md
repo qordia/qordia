@@ -4,6 +4,8 @@ A Qordia desk: two web apps, linked over FDC3. Pick an instrument in one, and th
 
 - `npm run dev` opens the desk, with each app on a dev server that reloads it as you change it.
 - `npm start` builds the apps, and opens the desk as its users see it.
+- `npm run package -- --url https://desks.example/my-desk/` builds the apps and writes the desk
+  into `dist/web`, to publish at that URL, with the link and the shortcuts that open it there.
 
 `qordia.json` is the desk's manifest. Each app is a folder of `apps/`.
 `npx qordia add extension <name> --node` adds a program the desk starts, and `npx qordia --help`

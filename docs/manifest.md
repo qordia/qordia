@@ -12,7 +12,10 @@ The runtime looks in this order:
    `--manifest https://desks.acme.example/trading/qordia.json`;
 2. a `qordia://launch?manifest=<URL>` link. Any web page can open such a link, so the
    runtime first asks the user, showing where the manifest comes from;
-3. `qordia.json` next to the runtime binary.
+3. `qordia.json` next to the runtime binary;
+4. `qordia.json` in the folder `desk` of the runtime's resources, where
+   [an installer](cli.md#an-installer) puts it: the binary's folder on Windows, and the app's
+   `Contents/Resources` on macOS.
 
 A URL must be https, or http on `localhost`, `127.0.0.1` or `[::1]` for local development.
 

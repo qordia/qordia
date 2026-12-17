@@ -19,4 +19,14 @@ computer's proxy. It checks the release's signature, its version and every file'
 keeps or runs it. A desk names its runtime in the manifest's new `runtime.version`. See
 docs/cli.md.
 
+`qordia add app` and `qordia add module` add a web app or a web module from the templates.
+`qordia validate` checks a manifest, and the manifests of the modules in the desk's folders, as the
+runtime does, and with `--policy` a file of machine policy; each problem names its file, line,
+fix and docs. `qordia package` writes a desk for a web server, with the link and shortcuts that
+open it, and `--installer` an installer of the desk with its runtime, in the desk's name and icon.
+`qordia doctor` checks what desks need on a computer, and says which proxy and certificate
+authorities downloads use. `qordia diagnostics` writes a desk's diagnostics with its runtime.
+`qordia storage serve` runs the storage service a desk installs, and `qordia storage test` runs the
+Storage Protocol tests against any service.
+
 `qordia add theme` now changes only the manifest's `theme`, and keeps the rest as it is written.

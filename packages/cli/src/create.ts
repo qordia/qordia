@@ -35,9 +35,11 @@ export async function createDesk(folder: string, framework: Framework): Promise<
   const version = ownVersion();
   const desk = { name, title: titleOf(name), cli: `^${version}`, runtime: version };
   writeTemplate([templateFolder('desk')], folder, filled(desk));
+  for (const [id, title] of APPS) writeApp(join(folder, 'apps', id), id, title, framework);
+}
+
+/** Writes the app `id`, titled `title`, in `framework`, into `folder`, from the templates. */
+export function writeApp(folder: string, id: string, title: string, framework: Framework): void {
   const app = [templateFolder('app-common'), templateFolder(`app-${framework}`)];
-  for (const [id, title] of APPS) {
-    const values = { name: id, title, entry: FRAMEWORKS[framework] };
-    writeTemplate(app, join(folder, 'apps', id), filled(values));
-  }
+  writeTemplate(app, folder, filled({ name: id, title, entry: FRAMEWORKS[framework] }));
 }

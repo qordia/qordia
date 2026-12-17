@@ -4,7 +4,6 @@
  * kept: its statement's signature by a key the CLI trusts, for that version and platform, then each
  * file against the statement, and nothing more. Only then is it moved into the cache, whole.
  */
-import { randomUUID } from 'node:crypto';
 import {
   chmodSync,
   cpSync,
@@ -19,15 +18,15 @@ import { dirname, join } from 'node:path';
 import type { PlatformRuntime } from '@qordia/protocol';
 
 import { engine, runtimeLimits } from '../engine';
-import { moveFolder, removeFolder } from '../files';
+import { intoFolder } from '../files';
+import { DOCS } from '../issues';
 import { download } from './fetch';
 import type { RuntimePlatform } from './platform';
 import { SIGNATURE, STATEMENT, listFiles, statementName } from './release';
 
 /** Where a release's files are, unless `QORDIA_RUNTIME_MIRROR` names a mirror. */
 export const RELEASES = 'https://github.com/qordia/qordia/releases/download/';
-/** The names of a runtime's statement and signature, in its npm package and in the cache. */
-const DOCS = 'https://qordia.app/docs/cli#the-runtime';
+const RUNTIME_DOCS = `${DOCS}cli#the-runtime`;
 
 /** What finding a runtime needs. */
 export interface Wanted {
@@ -41,6 +40,8 @@ export interface Wanted {
   readonly mirror: string;
   /** The folder of the platform's npm package, if npm installed it. */
   readonly installed: string | undefined;
+  /** Whether each file of a runtime in the cache is hashed, not only measured. */
+  readonly hashes?: boolean;
   /** Tells the user what is happening. */
   readonly say: (line: string) => void;
 }
@@ -48,7 +49,7 @@ export interface Wanted {
 /** A runtime, checked. */
 export interface Runtime {
   readonly version: string;
-  /** Its folder, which holds `runtime/`, and its statement and signature. */
+  /** The folder of its files, as its release lists them. */
   readonly folder: string;
   /** The program to start. */
   readonly program: string;
@@ -74,37 +75,43 @@ export async function resolveRuntime(wanted: Wanted): Promise<Runtime> {
   if (listed !== undefined) return runtimeIn(kept, listed, wanted.version);
   const source = fromPackage(wanted) ?? (await fromRelease(wanted));
   const checked = await verified(source.statement, source.signature, wanted);
-  const staging = `${kept}.${randomUUID()}`;
-  try {
-    mkdirSync(join(staging, 'runtime'), { recursive: true });
+  await intoFolder(kept, async (staging) => {
+    mkdirSync(join(staging, 'runtime'));
     await source.copy(join(staging, 'runtime'));
     checkFiles(join(staging, 'runtime'), checked, wanted);
     writeFileSync(join(staging, STATEMENT), source.statement);
     writeFileSync(join(staging, SIGNATURE), source.signature);
-    await moveFolder(staging, kept);
-  } finally {
-    removeFolder(staging);
-  }
+  });
   return runtimeIn(kept, checked, wanted.version);
 }
 
 /**
  * The listing of the runtime in the cache at `kept`, if its signature holds and it has each of its
- * files at its size. Anything else, such as a key this CLI no longer trusts, has the runtime
- * fetched and checked again. `qordia doctor` checks the files' hashes too.
+ * files at its size, and, if `wanted` says so, with its hash. Anything else, such as a key this
+ * CLI no longer trusts, has the runtime fetched and checked again, in its place.
  */
 async function keptListing(kept: string, wanted: Wanted): Promise<PlatformRuntime | undefined> {
+  let listed: PlatformRuntime;
   try {
     const statement = readFileSync(join(kept, STATEMENT));
-    const listed = await verified(statement, readFileSync(join(kept, SIGNATURE)), wanted);
-    const whole = listed.files.every((file) => {
-      const path = join(kept, 'runtime', file.path);
-      return existsSync(path) && statSync(path).size === file.bytes;
-    });
-    return whole ? listed : undefined;
+    listed = await verified(statement, readFileSync(join(kept, SIGNATURE)), wanted);
   } catch {
     return undefined;
   }
+  const whole = listed.files.every((file) => {
+    const path = join(kept, 'runtime', file.path);
+    return existsSync(path) && statSync(path).size === file.bytes;
+  });
+  if (!whole) return undefined;
+  if (wanted.hashes === true) {
+    try {
+      checkFiles(join(kept, 'runtime'), listed, wanted);
+    } catch {
+      wanted.say(`The runtime ${wanted.version} in the cache is not as its release signed it.`);
+      return undefined;
+    }
+  }
+  return listed;
 }
 
 /** The runtime in the platform's npm package, if npm installed it at the version wanted. */
@@ -168,7 +175,7 @@ async function verified(
     throw new Error(
       'this qordia CLI trusts no key that signs runtimes, as it was built from source and not ' +
         'installed from npm. Install @qordia/cli from npm, or start a runtime you built: ' +
-        `qordia dev --runtime <program>. See ${DOCS}`,
+        `qordia dev --runtime <program>. See ${RUNTIME_DOCS}`,
     );
   }
   const wasm = await engine();
@@ -209,10 +216,11 @@ function refused({ version, platform }: Wanted, why: string): Error {
     `the Qordia runtime ${version} for ${platform} failed verification: ${why}. It was changed ` +
       'after its release signed it, or it is not from a Qordia release, so nothing of it was kept ' +
       'or run. Install @qordia/cli again, or check the mirror QORDIA_RUNTIME_MIRROR names. ' +
-      `See ${DOCS}`,
+      `See ${RUNTIME_DOCS}`,
   );
 }
 
-function runtimeIn(folder: string, listed: PlatformRuntime, version: string): Runtime {
-  return { version, folder, program: join(folder, 'runtime', listed.program) };
+function runtimeIn(kept: string, listed: PlatformRuntime, version: string): Runtime {
+  const folder = join(kept, 'runtime');
+  return { version, folder, program: join(folder, listed.program) };
 }

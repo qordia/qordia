@@ -14,6 +14,8 @@ export interface Started {
 interface StartOptions {
   readonly cwd?: string;
   readonly stdio?: StdioOptions;
+  /** Its environment, this one's unless given. */
+  readonly env?: NodeJS.ProcessEnv;
 }
 
 /** Starts `program` with `args`; elsewhere than on Windows in a process group of its own. */
@@ -24,6 +26,7 @@ export function start(
 ): Started {
   const child = spawn(program, args, {
     cwd: options.cwd,
+    env: options.env,
     stdio: options.stdio ?? 'inherit',
     detached: process.platform !== 'win32',
   });

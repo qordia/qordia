@@ -7,6 +7,7 @@ import { pathToFileURL } from 'node:url';
 
 import { afterAll, describe, expect, it } from 'vitest';
 
+import { systemTar } from '../files';
 import { publicJwk } from '../sign';
 import { SIGNATURE, STATEMENT, runtimeStatement, signRuntime, statementName } from './release';
 import { resolveRuntime, type Wanted } from './resolve';
@@ -105,6 +106,21 @@ describe('the runtime from its npm package', () => {
     const ranged = wanted(runtimePackage(), { version: '^1.2.3' });
     await expect(resolveRuntime(ranged)).rejects.toThrow(/not one version, exactly/);
   });
+
+  it('in the cache is hashed when asked, and fetched again if a file changed at its size', async () => {
+    const asked = wanted(runtimePackage());
+    const runtime = await resolveRuntime(asked);
+    // As long as 'MZ program'.
+    writeFileSync(runtime.program, 'MZ evil!!!');
+    expect(readFileSync((await resolveRuntime(asked)).program, 'utf8')).toBe('MZ evil!!!');
+    const said: string[] = [];
+    const say = (line: string) => {
+      said.push(line);
+    };
+    const hashed = await resolveRuntime({ ...asked, hashes: true, say });
+    expect(readFileSync(hashed.program, 'utf8')).toBe('MZ program');
+    expect(said).toEqual([expect.stringMatching(/in the cache is not as its release signed it/)]);
+  });
 });
 
 describe('the runtime from a release', () => {
@@ -115,10 +131,10 @@ describe('the runtime from a release', () => {
     const release = join(at, `v${version}`);
     mkdirSync(join(release, 'staging', 'package'), { recursive: true });
     const staging = join(release, 'staging');
-    execFileSync(tar(), ['-cf', join(staging, 'x.tar'), '-C', packed, '.']);
-    execFileSync(tar(), ['-xf', join(staging, 'x.tar'), '-C', join(staging, 'package')]);
+    execFileSync(systemTar(), ['-cf', join(staging, 'x.tar'), '-C', packed, '.']);
+    execFileSync(systemTar(), ['-xf', join(staging, 'x.tar'), '-C', join(staging, 'package')]);
     const tarball = join(release, `qordia-runtime-win32-x64-${version}.tgz`);
-    execFileSync(tar(), ['-czf', tarball, '-C', staging, 'package']);
+    execFileSync(systemTar(), ['-czf', tarball, '-C', staging, 'package']);
     const name = statementName(version);
     writeFileSync(join(release, name), readFileSync(join(packed, STATEMENT)));
     writeFileSync(join(release, `${name}.jws`), readFileSync(join(packed, SIGNATURE)));
@@ -133,10 +149,3 @@ describe('the runtime from a release', () => {
     expect(older.version).toBe(VERSION);
   });
 });
-
-/** The system's own tar: on Windows the one in System32, as Git's reads `C:` as a host. */
-function tar(): string {
-  return process.platform === 'win32'
-    ? join(process.env['SystemRoot'] ?? 'C:\\Windows', 'System32', 'tar.exe')
-    : 'tar';
-}

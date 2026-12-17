@@ -63,11 +63,24 @@ impl Kept {
 /// The folder of the modules that come with the runtime, among its bundled resources, if it can
 /// be found.
 pub(crate) fn own_modules<R: tauri::Runtime>(context: &tauri::Context<R>) -> Option<PathBuf> {
+    resources(context).map(|resources| resources.join("modules"))
+}
+
+/// The folder among the runtime's resources where `qordia package --installer` puts the desk, if
+/// it can be found. It is apart from the runtime's own modules, so the desk's modules never count
+/// as the runtime's.
+pub(crate) fn installed_desk<R: tauri::Runtime>(context: &tauri::Context<R>) -> Option<PathBuf> {
+    resources(context).map(|resources| resources.join("desk"))
+}
+
+/// The folder of the runtime's bundled resources, as Tauri finds it: its program's on Windows, and
+/// its app's `Contents/Resources` on macOS.
+fn resources<R: tauri::Runtime>(context: &tauri::Context<R>) -> Option<PathBuf> {
     let env = tauri::Env::default();
     match tauri::utils::platform::resource_dir(context.package_info(), &env) {
-        Ok(resources) => Some(resources.join("modules")),
+        Ok(resources) => Some(resources),
         Err(error) => {
-            tracing::warn!(%error, "cannot find the runtime's own modules");
+            tracing::warn!(%error, "cannot find the runtime's resources");
             None
         }
     }
