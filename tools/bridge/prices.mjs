@@ -10,14 +10,15 @@ desk.onConnectionChange((state) => {
   console.log(`connection ${state}`);
 });
 await desk.fdc3.addIntentListener('GetPrice', (instrument) =>
-  Promise.resolve({ type: 'qordia.price', id: instrument.id, value: 412 }),
+  Promise.resolve({ type: 'qordia.price', id: instrument.id ?? {}, value: 412 }),
 );
 await desk.fdc3.joinUserChannel('fdc3.channel.1');
 try {
   await desk.state.set('limit', 1, { scope: 'user' });
   console.log('state allowed');
 } catch (error) {
-  console.log(`state refused: ${String(error.name)} ${String(error.code)}`);
+  const { name, code } = /** @type {{ name?: unknown, code?: unknown }} */ (error);
+  console.log(`state refused: ${String(name)} ${String(code)}`);
 }
 console.log('ready');
 for await (const ticker of createInterface({ input: process.stdin })) {

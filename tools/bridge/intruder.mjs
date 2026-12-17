@@ -6,5 +6,6 @@ try {
   await connect({ timeout: 5_000 });
   console.log('joined');
 } catch (error) {
-  console.log(`refused: ${String(error.name)} ${String(error.code)}`);
+  const { name, code } = /** @type {{ name?: unknown, code?: unknown }} */ (error);
+  console.log(`refused: ${String(name)} ${String(code)}`);
 }

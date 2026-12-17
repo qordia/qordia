@@ -6,8 +6,15 @@ type AppRequestMessage = BrowserTypes.AppRequestMessage;
 /** A message from the desktop agent to the app. */
 export type AgentMessage = BrowserTypes.AgentResponseMessage | BrowserTypes.AgentEventMessage;
 
-/** A message port as Node.js has it, where an idle port must not keep the process alive. */
-type Port = MessagePort & { ref?: () => void; unref?: () => void };
+/**
+ * What the task queue uses of a message port, in a browser and in Node.js, where an idle port must
+ * not keep the process alive. Node.js's types leave out its `onmessage`.
+ */
+interface Port {
+  onmessage: (() => void) | null;
+  ref?: () => void;
+  unref?: () => void;
+}
 
 /**
  * Runs each task in a task of its own, in order. Hidden windows throttle timers but not
@@ -16,7 +23,7 @@ type Port = MessagePort & { ref?: () => void; unref?: () => void };
 function taskQueue(): (task: () => void) => void {
   const tasks: (() => void)[] = [];
   const { port1, port2 } = new MessageChannel();
-  const receiver: Port = port1;
+  const receiver = port1 as unknown as Port;
   receiver.onmessage = () => {
     try {
       tasks.shift()?.();

@@ -77,7 +77,7 @@ export function join(found: Found, open: Open): Promise<Joined> {
         refusal = (message as unknown as WscpConnectFailed).payload.message;
       }
     };
-    socket.onclose = (event: CloseEvent) => {
+    socket.onclose = (event) => {
       clearTimeout(waited);
       reject(closeError(event.code, refusal ?? event.reason));
     };
@@ -126,7 +126,7 @@ function joined(socket: WebSocket, identity: AppIdentifier): Joined {
     }
   };
   socket.onerror = null;
-  socket.onclose = (event: CloseEvent) => {
+  socket.onclose = (event) => {
     connection.onClose(closeError(event.code, event.reason));
   };
   return connection;
