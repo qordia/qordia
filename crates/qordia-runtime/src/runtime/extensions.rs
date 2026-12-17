@@ -174,9 +174,12 @@ impl Extensions {
         }
     }
 
-    /// Whether the program of `id` that the desk started may join it now as `instance`, which it
-    /// may once.
-    fn join(&mut self, id: &AppId, instance: &InstanceId) -> bool {
+    /// Whether the program of `id` that the desk started for `user` may join it now as `instance`,
+    /// which it may once.
+    fn join(&mut self, id: &AppId, instance: &InstanceId, user: &UserKey) -> bool {
+        if self.user.as_ref() != Some(user) {
+            return false;
+        }
         let Some(supervised) = self.by_id.get_mut(id) else {
             return false;
         };
@@ -287,10 +290,15 @@ impl Runtime {
         Wanted { kept, starts, user }
     }
 
-    /// Whether the program of the extension `id` may join the desk as `instance`: the desk started
-    /// it, and it has not joined yet.
-    pub(super) fn extension_joins(&self, id: &AppId, instance: &InstanceId) -> bool {
-        lock(&self.extensions).join(id, instance)
+    /// Whether the program of the extension `id` may join the desk as `instance` for `user`: the
+    /// desk started it for them, and it has not joined yet.
+    pub(super) fn extension_joins(
+        &self,
+        id: &AppId,
+        instance: &InstanceId,
+        user: &UserKey,
+    ) -> bool {
+        lock(&self.extensions).join(id, instance, user)
     }
 
     /// The program of the extension `id` on the desk as `instance` left it.

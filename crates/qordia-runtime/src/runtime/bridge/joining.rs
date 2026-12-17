@@ -64,7 +64,7 @@ impl Runtime {
             let user = self.user()?;
             Limit::BridgeClients.check(clients.len() + 1)?;
             // Last, as an extension's program joins once.
-            if member == Member::Extension && !self.extension_joins(app, &instance) {
+            if member == Member::Extension && !self.extension_joins(app, &instance, &user) {
                 return Err(RuntimeError::UnknownApp(app.clone()));
             }
             let (app, gone, watching) = (app.clone(), false, false);

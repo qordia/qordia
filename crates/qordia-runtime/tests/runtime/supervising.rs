@@ -206,6 +206,8 @@ fn the_program_of_a_user_who_signed_out_ends_before_the_next_users_starts() {
     desk.serve();
     desk.user.set("bob");
     sign_in(&desk);
+    let late = desk.runtime.bridge_join(&pricer(), |_| {}).unwrap_err();
+    assert_eq!(late.code(), ErrorCode::NotFound, "it is alice's");
     desk.wait(TICK);
     assert_eq!(desk.processes.stopped(), [1001]);
     desk.wait(TICK);
