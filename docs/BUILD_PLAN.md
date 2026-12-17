@@ -875,10 +875,27 @@ Tasks:
 - **From E4 (tracked TODO):** the bridge records `bridge.connected` and `bridge.rejected` through the desk's `Auditor`. Both are in `schemas/audit-event.v1.json` and `qordia-audit` already, with the app or extension they name; a rejection gives its `code` and never the token it was offered.
 
 Acceptance:
-- [ ] A Node script with only `npm i @qordia/node` broadcasts a context that a desktop app receives, and handles an intent raised from a desktop app.
-- [ ] A client without a valid token, or asking for a permission not in its manifest entry, is rejected with a typed error (test it).
-- [ ] An extension installed with `npm i` (prebuilt binary, no toolchain) is started, supervised and restarted by the runtime.
-- [ ] The FDC3 conformance suite passes over the bridge transport as well as over Tauri IPC.
+- [x] A Node script with only `npm i @qordia/node` broadcasts a context that a desktop app receives, and handles an intent raised from a desktop app.
+- [x] A client without a valid token, or asking for a permission not in its manifest entry, is rejected with a typed error (test it).
+- [x] An extension installed with `npm i` (prebuilt binary, no toolchain) is started, supervised and restarted by the runtime.
+- [x] The FDC3 conformance suite passes over the bridge transport as well as over Tauri IPC.
+
+Left open when M7 was done (17 Dec 2026):
+- The release workflows of the Rust and .NET templates have not run, as they publish to npm with an `NPM_TOKEN` secret. `pnpm test:extensions` packs their binaries with `qordia extension pack`, as those workflows do, installs them with plain npm and runs them on the desk.
+- This computer has the .NET 9 SDK, not 10, so the .NET template ran here built for .NET 9, and the test says so.
+- Nothing of M7 has run on macOS (M9).
+- The suite's `ChannelChangedEvent` test does not run over the bridge: a user changes an app's channel in the dock, which lists only windows.
+
+How the checks run, all on the real runtime and in CI:
+- The first two run as `pnpm test:bridge`, with `@qordia/node` installed by plain npm from packed tarballs, and as the Rust tests of `qordia-adapter-bridge` and `qordia-runtime`.
+- The third runs as `pnpm test:extensions`, with the Node.js, Rust and .NET templates.
+- The fourth runs as `pnpm conformance`: 137 tests pass over Tauri IPC and 136 over the bridge.
+
+Changed from the tasks (ADR 0019):
+- Programs prove their app with a secret for each run of the desk, in a file only the user may read, not a one-time token. The runtime gives each extension it starts a secret of its own. The handshake follows the draft of FDC3's WebSocket Connection Protocol.
+- An entry of `extensions[]` is `{ "source": "@acme/pricer" }`, with optional `roles`, like an entry of `modules`. An extension is a module whose `qordia-module.json` gives `process`.
+- The runtime's binary is `qordia-shell`, so the flag is `qordia-shell --headless`.
+- A headless desk does not start if it would wait for a person, or if its modules intercept broadcasts. An intent with several handlers is cancelled at once, since no resolver window can open.
 
 Prompt:
 ```
