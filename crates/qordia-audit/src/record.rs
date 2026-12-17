@@ -109,6 +109,9 @@ fn fill(record: &mut AuditRecord, event: &Event<'_>) {
         Event::ModuleRejected { id, from, .. } => {
             record.module = Some(module(id, None, Some(from)));
         }
+        Event::ExtensionFailed { id, .. } | Event::ExtensionStopped(id) => {
+            caller(record, Caller::Module(id));
+        }
         Event::ThemeLoaded { id, version, from } => {
             record.theme = Some(module(Some(id), Some(version), Some(from)));
         }
@@ -123,9 +126,7 @@ fn fill(record: &mut AuditRecord, event: &Event<'_>) {
             record.strings = Some(module(id, None, Some(from)));
         }
         Event::TeamLoaded { url } | Event::TeamRejected { url, .. } => {
-            record.team = Some(AuditTeam {
-                url: Some(bare(url)),
-            });
+            record.team = Some(team(url));
         }
         Event::PermissionDenied {
             caller,
@@ -133,11 +134,12 @@ fn fill(record: &mut AuditRecord, event: &Event<'_>) {
             needs,
             ..
         } => refused_call(record, caller, command, needs),
-        Event::WindowUnprotected(whose) | Event::PageFailed { whose, .. } => caller(record, whose),
+        Event::WindowUnprotected(whose)
+        | Event::PageFailed { whose, .. }
+        | Event::BridgeConnected(whose) => caller(record, whose),
         Event::AppLaunched(app, instance) | Event::AppClosed(app, instance) => {
             record.app = Some(app_of(app, Some(instance)));
         }
-        Event::BridgeConnected(app) => record.app = Some(app_of(app, None)),
         Event::BridgeRejected { app, .. } => record.app = app.map(|app| app_of(app, None)),
         Event::WorkspacePublished { name, role } => {
             let (name, role) = (name.to_owned(), role.map(str::to_owned));
@@ -208,6 +210,12 @@ fn app_of(app: &AppId, instance: Option<&InstanceId>) -> AuditApp {
     AuditApp {
         id: app.to_string(),
         instance: instance.map(ToString::to_string),
+    }
+}
+
+fn team(url: &Url) -> AuditTeam {
+    AuditTeam {
+        url: Some(bare(url)),
     }
 }
 

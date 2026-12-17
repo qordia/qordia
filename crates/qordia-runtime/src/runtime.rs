@@ -2,6 +2,7 @@
 //! desktop agent.
 
 mod answers;
+mod bridge;
 mod calls;
 mod choices;
 mod choosing;
@@ -9,8 +10,10 @@ mod commanding;
 mod copying;
 mod desk_settings;
 mod edges;
+mod extensions;
 mod fdc3;
 mod gauges;
+mod headless;
 mod hotkeys;
 mod inspecting;
 mod intercepting;
@@ -65,7 +68,8 @@ pub use theming::theme_app_icon;
 
 use crate::activity::Activity;
 use crate::error::RuntimeError;
-use crate::events::{EventSink, Hotkeys, SystemNotifier};
+use crate::events::{Bridge, EventSink, Hotkeys, SystemNotifier};
+use crate::processes::Processes;
 use crate::reloading::Reloading;
 use crate::state::StateSync;
 use choosing::Choosing;
@@ -107,6 +111,10 @@ pub struct Ports {
     pub hotkeys: Arc<dyn Hotkeys>,
     /// Carries the desktop agent's messages to app instances.
     pub transport: Arc<dyn Transport>,
+    /// The desk's local bridge, unless machine policy closes it.
+    pub bridge: Option<Arc<dyn Bridge>>,
+    /// Starts the programs of the desk's extensions, with its bridge.
+    pub processes: Option<Arc<dyn Processes>>,
     /// The time.
     pub clock: Arc<dyn Clock>,
     /// Talks to the sign-in provider.
@@ -163,6 +171,9 @@ pub struct Runtime {
     session: Mutex<Session>,
     /// What belongs to each app window. Held only to read or write it.
     owned: Mutex<BTreeMap<InstanceId, Owned>>,
+    /// The programs on the desk's local bridge.
+    clients: Mutex<bridge::Clients>,
+    extensions: Mutex<extensions::Extensions>,
     /// The desk's layout. The registry may be taken while it is held, but no port is called.
     layout: Mutex<Layout>,
     leaving: Mutex<Leaving>,
@@ -189,6 +200,8 @@ pub struct Runtime {
     given_locales: Mutex<Option<Vec<Locale>>>,
     /// Whether machine policy leaves the computer unmanaged, which the tray says.
     unmanaged: bool,
+    /// Whether the desk runs headless, without windows.
+    headless: bool,
     /// What the desk's own text in its tray, About page and module windows' titles was for, once
     /// shown: the locales, and the roles of the user, who has only some commands. Held only to
     /// read or write it.
@@ -230,7 +243,7 @@ impl Runtime {
     #[must_use]
     pub fn new(manifest: Manifest, modules: Registry, ports: Ports) -> Self {
         ports.audit.begin();
-        let admitted = Arc::new(Admitted::new(&manifest, &modules, BTreeSet::new()));
+        let admitted = Arc::new(Admitted::new(&manifest, &modules, BTreeSet::new(), false));
         let agent = Agent::new(Arc::clone(&admitted.directory));
         let broker = manifest
             .auth()
@@ -258,6 +271,8 @@ impl Runtime {
             session: Mutex::new(Session::new(broker.as_ref())),
             broker: broker.map(Mutex::new),
             owned: Mutex::new(BTreeMap::new()),
+            clients: Mutex::default(),
+            extensions: Mutex::default(),
             layout: Mutex::new(Layout::default()),
             leaving: Mutex::default(),
             last_sync: Condvar::new(),
@@ -271,6 +286,7 @@ impl Runtime {
             system_locale: None,
             given_locales: Mutex::default(),
             unmanaged: false,
+            headless: false,
             texted: Mutex::default(),
             appearance: Mutex::default(),
             splash: Mutex::default(),
@@ -297,7 +313,7 @@ impl Runtime {
     #[must_use]
     pub fn access(&self) -> Vec<Access> {
         let apps = self.manifest.apps().iter();
-        apps.map(|app| qordia_permissions::decide(app.into()))
+        apps.filter_map(|app| qordia_permissions::decide(app.into()))
             .collect()
     }
 
@@ -305,7 +321,7 @@ impl Runtime {
     #[must_use]
     pub fn module_access(&self) -> Vec<Access> {
         let modules = self.all_modules.modules().iter();
-        let modules = modules.map(|loaded| qordia_permissions::decide(Principal::Module(loaded)));
+        let modules = modules.filter_map(|l| qordia_permissions::decide(Principal::Module(l)));
         modules.collect()
     }
 
@@ -324,8 +340,11 @@ impl Runtime {
     pub fn tick(&self) {
         self.layout_tick();
         self.splash_tick();
-        self.check_monitors();
-        self.check_appearance();
+        // Only windows hear of screens and the system's look.
+        if !self.headless {
+            self.check_monitors();
+            self.check_appearance();
+        }
         self.session_tick();
         self.interceptors_tick();
         self.fdc3_tick();
@@ -333,6 +352,7 @@ impl Runtime {
         self.notifications_tick();
         self.expire_waiting();
         self.recover_tick();
+        self.extensions_tick();
         self.reload_modules();
         self.ports.audit.tick();
     }

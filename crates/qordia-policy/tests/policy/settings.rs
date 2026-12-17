@@ -256,6 +256,15 @@ fn a_flag_is_true_or_false() {
 }
 
 #[test]
+fn either_level_may_close_the_bridge() {
+    assert!(levels(None, None).bridge());
+    assert!(!machine(json!({ "BridgeEnabled": false })).bridge());
+    let user = levels(None, Some(json!({ "BridgeEnabled": false })));
+    assert!(!user.bridge());
+    assert!(!machine(json!({ "BridgeEnabled": 0 })).bridge());
+}
+
+#[test]
 fn an_entry_that_cannot_be_read_is_left_out_of_its_list() {
     let policies = machine(json!({
         "AllowedModules": ["acme.*", 7, "Not An Id", "qordia.dock"],

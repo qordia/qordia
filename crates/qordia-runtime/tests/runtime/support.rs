@@ -19,7 +19,9 @@ use qordia_fdc3::fakes::RecordingTransport;
 use qordia_manifest::Manifest;
 use qordia_modules::Registry;
 use qordia_permissions::Command;
-use qordia_runtime::fakes::{RecordingEvents, RecordingHotkeys, RecordingNotifier};
+use qordia_runtime::fakes::{
+    FakeProcesses, RecordingBridge, RecordingEvents, RecordingHotkeys, RecordingNotifier,
+};
 use qordia_runtime::{
     Caller, Fetch, FetchError, Fetched, ManifestSource, Ports, Runtime, StateService, StateSync,
 };
@@ -33,7 +35,8 @@ use url::Url;
 
 use crate::loading::fixture_manifest;
 pub(crate) use crate::signing::{
-    open_asked, respond, sign_in, sign_in_page, sign_out, signed_in, signed_in_on,
+    ISSUER, desk_with_sign_in, manifest_signing_in, manifest_with_sign_in, open_asked, respond,
+    session_entry, sign_in, sign_in_page, sign_in_settings, sign_out, signed_in, signed_in_on,
 };
 
 pub(crate) fn fixture_path(name: &str) -> PathBuf {
@@ -71,9 +74,6 @@ impl Fetch for CannedFetch {
 pub(crate) fn no_fetch() -> CannedFetch {
     CannedFetch(Err(FetchError::Failed("not used".to_owned())))
 }
-
-/// Where users sign in.
-pub(crate) const ISSUER: &str = "https://login.acme.example";
 
 /// Where the fake host opens every window.
 pub(crate) const STATE: WindowState = WindowState {
@@ -119,6 +119,8 @@ pub(crate) struct Desk {
     pub(crate) notifier: Arc<RecordingNotifier>,
     pub(crate) hotkeys: Arc<RecordingHotkeys>,
     pub(crate) sent: Arc<RecordingTransport>,
+    pub(crate) bridge: Arc<RecordingBridge>,
+    pub(crate) processes: Arc<FakeProcesses>,
     pub(crate) clock: Arc<FakeClock>,
     pub(crate) idp: Arc<FakeIdp>,
     pub(crate) browser: Arc<FakeBrowser>,
@@ -274,37 +276,6 @@ fn desk_on(store: Arc<MemoryStore>) -> Desk {
     desk_for(fixture_manifest(), store)
 }
 
-/// The same desk, where users sign in and the chart may use the scope `trades`.
-pub(crate) fn desk_with_sign_in() -> Desk {
-    desk_for(manifest_with_sign_in(), Arc::default())
-}
-
-/// The `auth` of a desk where users sign in with the fake provider, and which locks after 15 idle
-/// minutes.
-pub(crate) fn sign_in_settings() -> Value {
-    json!({
-        "issuer": ISSUER, "clientId": "desk", "scopes": ["trades", "documents"],
-        "session": { "idleMinutes": 15 },
-    })
-}
-
-/// The manifest of [`desk_with_sign_in`], which names a state service too.
-pub(crate) fn manifest_with_sign_in() -> Manifest {
-    manifest_signing_in(|_| {})
-}
-
-/// The same, as `edit` changes it.
-pub(crate) fn manifest_signing_in(edit: impl FnOnce(&mut Value)) -> Manifest {
-    fixture_with(|manifest| {
-        manifest["auth"] = sign_in_settings();
-        manifest["apps"][1]["auth"] = json!({ "scopes": ["openid", "trades"] });
-        manifest["state"]["remote"] = json!({
-            "url": "https://state.acme.example", "scopes": ["documents"],
-        });
-        edit(manifest);
-    })
-}
-
 /// The test desk, `tests/fixtures/qordia.json`, as `edit` changes it.
 pub(crate) fn fixture_with(edit: impl FnOnce(&mut Value)) -> Manifest {
     let text = std::fs::read(fixture_path("qordia.json")).unwrap();
@@ -314,13 +285,21 @@ pub(crate) fn fixture_with(edit: impl FnOnce(&mut Value)) -> Manifest {
     qordia_manifest::parse(manifest.to_string().as_bytes(), &location).unwrap()
 }
 
-/// The entry of the secret store where `desk` keeps the session of its fake provider.
-pub(crate) fn session_entry(desk: &Desk) -> String {
-    format!("{} {ISSUER} desk", desk.runtime.manifest().desk_id())
-}
-
 pub(crate) fn desk_for(manifest: Manifest, store: Arc<MemoryStore>) -> Desk {
     desk_with(manifest, Registry::default(), store, None)
+}
+
+/// The desk's other fakes.
+#[derive(Default)]
+struct Fakes {
+    idp: Arc<FakeIdp>,
+    browser: Arc<FakeBrowser>,
+    secrets: Arc<MemorySecrets>,
+    look: Arc<SetLook>,
+    presence: Arc<FakePresence>,
+    entropy: Arc<FakeEntropy>,
+    traced: Arc<RecordedTelemetry>,
+    processes: Arc<FakeProcesses>,
 }
 
 pub(crate) fn desk_with(
@@ -329,26 +308,17 @@ pub(crate) fn desk_with(
     store: Arc<MemoryStore>,
     services: impl IntoIterator<Item = Arc<dyn StateService>>,
 ) -> Desk {
-    let remote = manifest.state().remote.iter().cloned();
-    let services: Vec<_> = remote.zip(services).collect();
-    let (host, events, notifier, sent, hotkeys) = (
+    let (host, events, notifier, sent, hotkeys, bridge) = (
         Arc::new(FakeWindowHost::new()),
         Arc::new(RecordingEvents::default()),
         Arc::new(RecordingNotifier::default()),
         Arc::new(RecordingTransport::new()),
         Arc::new(RecordingHotkeys::default()),
+        Arc::new(RecordingBridge::default()),
     );
     let clock = Arc::new(FakeClock::new(Timestamp::from_millis(1_796_211_045_123)));
     let ((audit, audited), (due, dues)) = (recorded(clock.clone()), sync_channel(1));
-    let traced = Arc::new(RecordedTelemetry::default());
-    let (idp, browser, secrets, look, presence, entropy) = (
-        Arc::new(FakeIdp::default()),
-        Arc::new(FakeBrowser::default()),
-        Arc::new(MemorySecrets::default()),
-        Arc::new(SetLook::default()),
-        Arc::new(FakePresence::default()),
-        Arc::new(FakeEntropy::default()),
-    );
+    let fakes = Fakes::default();
     let ports = Ports {
         host: host.clone(),
         ids: Arc::new(SequentialIdGen::new()),
@@ -356,17 +326,19 @@ pub(crate) fn desk_with(
         notifier: notifier.clone(),
         hotkeys: hotkeys.clone(),
         transport: sent.clone(),
+        bridge: Some(bridge.clone()),
+        processes: Some(fakes.processes.clone()),
         clock: clock.clone(),
-        idp: idp.clone(),
-        browser: browser.clone(),
-        secrets: secrets.clone(),
-        presence: presence.clone(),
-        entropy: entropy.clone(),
+        idp: fakes.idp.clone(),
+        browser: fakes.browser.clone(),
+        secrets: fakes.secrets.clone(),
+        presence: fakes.presence.clone(),
+        entropy: fakes.entropy.clone(),
         state: store.clone(),
-        sync: (!services.is_empty()).then(|| StateSync { services, due }),
+        sync: sync_of(&manifest, services, due),
         audit,
-        telemetry: Some(traced.clone()),
-        appearance: look.clone(),
+        telemetry: Some(fakes.traced.clone()),
+        appearance: fakes.look.clone(),
     };
     Desk {
         runtime: Runtime::new(manifest, modules, ports),
@@ -375,20 +347,41 @@ pub(crate) fn desk_with(
         notifier,
         hotkeys,
         sent,
+        bridge,
+        processes: fakes.processes,
         clock,
-        idp,
-        browser,
-        secrets,
-        presence,
-        entropy,
+        idp: fakes.idp,
+        browser: fakes.browser,
+        secrets: fakes.secrets,
+        presence: fakes.presence,
+        entropy: fakes.entropy,
         audited,
-        traced,
-        look,
+        traced: fakes.traced,
+        look: fakes.look,
         user: Cell::new("alice"),
         store,
         due: dues,
         posted: Cell::new(0),
     }
+}
+
+/// What syncs the desk of `manifest` with `services`, one for each state service it names.
+fn sync_of(
+    manifest: &Manifest,
+    services: impl IntoIterator<Item = Arc<dyn StateService>>,
+    due: std::sync::mpsc::SyncSender<()>,
+) -> Option<StateSync> {
+    let remote = manifest.state().remote.iter().cloned();
+    let services: Vec<_> = remote.zip(services).collect();
+    (!services.is_empty()).then(|| StateSync { services, due })
+}
+
+/// Adds `prices` to `manifest`: a program outside the desk that publishes prices, and may keep
+/// state for every user.
+pub(crate) fn push_prices(manifest: &mut Value) {
+    let prices = json!({ "appId": "prices", "title": "Prices", "type": "other", "details": {},
+        "permissions": ["state.shared"] });
+    manifest["apps"].as_array_mut().unwrap().push(prices);
 }
 
 pub(crate) fn app(id: &str) -> AppId {

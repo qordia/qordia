@@ -1,7 +1,9 @@
 //! `parse` end to end: whole manifests in, a checked `Manifest` or a list of issues out.
 #![cfg(test)]
 
+mod extensions;
 mod modules;
+mod other;
 mod roles;
 mod strings;
 mod support;
@@ -226,7 +228,7 @@ fn workspaces_must_be_unique_and_name_known_apps() {
     );
     assert_eq!(
         found[0].problem,
-        "`ghost` is not the appId of any app in `apps`"
+        "`ghost` is not the appId of a web app in `apps`"
     );
 }
 

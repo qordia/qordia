@@ -29,6 +29,9 @@ mod package_files;
 mod pinned;
 #[cfg(not(target_arch = "wasm32"))]
 mod policy;
+mod processes;
+#[cfg(not(target_arch = "wasm32"))]
+mod programs;
 mod reloading;
 mod runtime;
 #[cfg(not(target_arch = "wasm32"))]
@@ -42,7 +45,7 @@ mod team;
 mod theme;
 
 pub use error::{RuntimeError, to_platform_error};
-pub use events::{Event, EventSink, Hotkeys, SystemNotifier};
+pub use events::{Bridge, Event, EventSink, Hotkeys, SystemNotifier};
 #[cfg(not(target_arch = "wasm32"))]
 pub use files::{ReadError, inside, read_file};
 #[cfg(not(target_arch = "wasm32"))]
@@ -56,13 +59,15 @@ pub use load::{
 pub use pinned::forget_unpinned;
 #[cfg(not(target_arch = "wasm32"))]
 pub use policy::{admit_runtime, read_policy};
+pub use processes::{Ended, Processes, Program};
 pub use runtime::{
     AUDIT_WAIT, Answer, Caller, Chosen, OwnText, Ports, Reply, RoleDefaults, Runtime, TICK,
     theme_app_icon,
 };
 #[cfg(not(target_arch = "wasm32"))]
 pub use startup::{
-    ManifestSource, StartupError, dev_flag, diagnostics_file, manifest_source, sign_in_link,
+    ManifestSource, StartupError, check_headless, check_headless_modules, dev_flag,
+    diagnostics_file, headless_flag, manifest_source, sign_in_link,
 };
 pub use state::{StateService, StateSync, store_key};
 #[cfg(not(target_arch = "wasm32"))]

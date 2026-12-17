@@ -3,7 +3,7 @@ import type {ErrorCode} from './error-v1';
 import type {DocumentKind, DocumentScope} from './state-v1';
 
 /**
- * What happened. `bridge.*` come with the local bridge (M7), and `update.*` with updates (M9 and E7); until then nothing records them.
+ * What happened. `update.*` come with updates (M9 and E7); until then nothing records them.
  *
  * This interface was referenced by `AuditRecord`'s JSON-Schema
  * via the `definition` "AuditType".
@@ -32,6 +32,8 @@ export type AuditType =
   | 'runtime.restarted'
   | 'bridge.connected'
   | 'bridge.rejected'
+  | 'extension.failed'
+  | 'extension.stopped'
   | 'workspace.published'
   | 'update.applied'
   | 'update.rejected'

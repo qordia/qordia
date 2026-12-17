@@ -3,7 +3,8 @@
 use std::collections::BTreeSet;
 
 use qordia_manifest::{
-    Base, Issue, Issues, ManifestError, Permission, decode, not_blank, window_size,
+    Base, Issue, Issues, ManifestError, Permission, decode, for_modules_only, not_blank,
+    window_size,
 };
 use qordia_types::module_manifest_v1::{self as record, ModuleManifest};
 use qordia_windows::{Kind, Size, Style};
@@ -12,6 +13,7 @@ use url::Url;
 
 use crate::contributions::{self, Contributions};
 use crate::id::ModuleId;
+use crate::process::{self, Process};
 use crate::slots;
 
 /// The module manifest's schema, which fixes point to.
@@ -35,14 +37,43 @@ pub struct Module {
     pub description: Option<String>,
     /// The folder of its files, ending in `/`: a `file:` URL, or a network URL.
     pub folder: Url,
-    /// Its script, in its folder.
-    pub main: Url,
+    /// What runs it.
+    pub runs: Runs,
     /// The platform features it asks for. The desk may grant fewer.
     pub permissions: BTreeSet<Permission>,
     /// Its window, when it shows one.
     pub window: Option<Window>,
     /// What it adds to the desk.
     pub contributes: Contributions,
+}
+
+/// What runs a module.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Runs {
+    /// A web module's script, in its folder, which runs in a window of its own.
+    Script(Url),
+    /// An extension's program, which the runtime starts and which joins the desk over its bridge.
+    Process(Process),
+}
+
+impl Module {
+    /// Its script, if it is a web module.
+    #[must_use]
+    pub const fn script(&self) -> Option<&Url> {
+        match &self.runs {
+            Runs::Script(main) => Some(main),
+            Runs::Process(_) => None,
+        }
+    }
+
+    /// Its program, if it is an extension.
+    #[must_use]
+    pub const fn process(&self) -> Option<&Process> {
+        match &self.runs {
+            Runs::Process(process) => Some(process),
+            Runs::Script(_) => None,
+        }
+    }
 }
 
 /// How a module's window looks. It starts hidden.
@@ -87,7 +118,7 @@ pub fn parse(bytes: &[u8], location: &Url) -> Result<Module, ManifestError> {
         "give the module a title for people",
         &mut issues,
     );
-    let main = issues.keep(base.file(&record.main, "main"));
+    let runs = runs(&record, &base, &mut issues);
     let window = record.window.as_ref().and_then(|w| window(w, &mut issues));
     let contributes = id
         .as_ref()
@@ -95,15 +126,15 @@ pub fn parse(bytes: &[u8], location: &Url) -> Result<Module, ManifestError> {
     if let Some(contributes) = &contributes {
         slots::check(&record.permissions, contributes, &mut issues);
     }
-    let module = match (id, version, engine, main, contributes) {
-        (Some(id), Some(version), Some(engine), Some(main), Some(contributes)) => Some(Module {
+    let module = match (id, version, engine, runs, contributes) {
+        (Some(id), Some(version), Some(engine), Some(runs), Some(contributes)) => Some(Module {
             id,
             version,
             engine,
             title: record.title,
             description: record.description,
             folder: base.folder().clone(),
-            main,
+            runs,
             permissions: record.permissions.into_iter().collect(),
             window,
             contributes,
@@ -111,6 +142,43 @@ pub fn parse(bytes: &[u8], location: &Url) -> Result<Module, ManifestError> {
         _ => None,
     };
     issues.finish(module)
+}
+
+/// What runs the module: its script, `main`, or its program, `process`, but not both.
+fn runs(record: &ModuleManifest, base: &Base, issues: &mut Issues) -> Option<Runs> {
+    match (&record.main, &record.process) {
+        (Some(main), None) => issues.keep(base.file(main, "main")).map(Runs::Script),
+        (None, Some(program)) => {
+            let leave_out = |field: &str, problem: &str| {
+                let fix =
+                    format!("leave `{field}` out, or make the module a web module with `main`");
+                Issue::new(field, problem, fix)
+            };
+            if record.window.is_some() {
+                issues.push(leave_out("window", "an extension has no window"));
+            }
+            if record.contributes.is_some() {
+                issues.push(leave_out(
+                    "contributes",
+                    "an extension adds nothing else to the desk",
+                ));
+            }
+            if let Some(permission) = record.permissions.iter().find(|p| for_modules_only(**p)) {
+                let problem = format!("an extension has no page, so it cannot use `{permission}`");
+                let fix = "ask only for permissions a program uses, or make the module a web module with `main`";
+                issues.push(Issue::new("permissions", problem, fix));
+            }
+            process::check(program, base, issues).map(Runs::Process)
+        }
+        _ => {
+            issues.push(Issue::new(
+                "main",
+                "the module gives both `main` and `process`, or neither",
+                "give `main`, the script of a web module, or `process`, the program of an extension",
+            ));
+            None
+        }
+    }
 }
 
 fn window(record: &record::ModuleWindow, issues: &mut Issues) -> Option<Window> {

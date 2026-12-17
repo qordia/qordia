@@ -4,9 +4,9 @@ use qordia_core::Limit;
 use qordia_types::manifest_v1::StringPackage;
 
 use crate::check::within;
+use crate::entry::ModuleSource;
 use crate::error::Issues;
 use crate::location::Base;
-use crate::model::ModuleSource;
 use crate::theme::data_package;
 
 /// Where each of the string packages `records` lists comes from, resolved against `base`, in their

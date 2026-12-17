@@ -6,11 +6,11 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use qordia_core::Limit;
-use qordia_manifest::is_plain_name;
+use qordia_manifest::is_plain_path;
 
 /// A file of a theme: its path from the folder of `qordia-theme.json`, with `/` between parts,
-/// each a plain name on every system (see [`is_plain_name`]), at most [`Limit::BundlePathBytes`]
-/// bytes.
+/// each a plain name on every system, at most [`Limit::BundlePathBytes`] bytes (see
+/// [`is_plain_path`]).
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ThemeFile(String);
 
@@ -21,9 +21,7 @@ impl ThemeFile {
     ///
     /// Why `path` is not a file of a theme, for people.
     pub fn parse(path: &str) -> Result<Self, String> {
-        let fine =
-            Limit::BundlePathBytes.check(path.len()).is_ok() && path.split('/').all(is_plain_name);
-        if fine {
+        if is_plain_path(path) {
             Ok(Self(path.to_owned()))
         } else {
             Err(format!(

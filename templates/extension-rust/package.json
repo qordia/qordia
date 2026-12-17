@@ -1,0 +1,8 @@
+{
+  "name": "@acme/pricer-rust",
+  "version": "0.1.0",
+  "description": "A Qordia extension in Rust: a program the desk starts, which prices the instruments raised with GetPrice.",
+  "files": [
+    "qordia-module.json"
+  ]
+}

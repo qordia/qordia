@@ -2,6 +2,7 @@
 //! files inside its own folder by it, and policy allows desks, modules and state services by it.
 //! And the one rule for a part of a path inside a package or a bundle.
 
+use qordia_core::Limit;
 use url::{Position, Url};
 
 /// Whether `url` is `place` or inside it: the same scheme, user, host and port, and either the
@@ -36,6 +37,13 @@ pub fn inside(place: &Url, url: &Url) -> bool {
 pub fn hides_separator(path: &str) -> bool {
     let encoded = |w: &[u8]| matches!(w, [b'%', b'2', b'f' | b'F'] | [b'%', b'5', b'c' | b'C']);
     path.contains('\\') || path.as_bytes().windows(3).any(encoded)
+}
+
+/// Whether `path`, from a package's folder with `/` between its parts, names a file in it: each
+/// part a plain name (see [`is_plain_name`]), and at most [`Limit::BundlePathBytes`] bytes.
+#[must_use]
+pub fn is_plain_path(path: &str) -> bool {
+    Limit::BundlePathBytes.check(path.len()).is_ok() && path.split('/').all(is_plain_name)
 }
 
 /// Whether `name`, a part of a path in a bundle or a module, names a file or folder plainly on

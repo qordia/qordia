@@ -8,7 +8,7 @@ use qordia_auth::Broker;
 use qordia_core::lock;
 use qordia_fdc3::Directory;
 use qordia_manifest::{App, Manifest, TeamDefaults};
-use qordia_modules::Registry;
+use qordia_modules::{Loaded, Registry};
 use qordia_permissions::Principal;
 use qordia_theme::{ThemeError, ThemeStack, TokenTree, default_theme};
 use serde_json::{Map, Value};
@@ -31,14 +31,27 @@ pub(super) struct Admitted {
 }
 
 impl Admitted {
-    /// Of the apps of `manifest` and the `modules`, those a user with `roles` has.
-    pub(super) fn new(manifest: &Manifest, modules: &Registry, roles: BTreeSet<String>) -> Self {
+    /// Of the apps of `manifest` and the `modules`, those a user with `roles` has, on a desk that
+    /// runs `headless` or not.
+    pub(super) fn new(
+        manifest: &Manifest,
+        modules: &Registry,
+        roles: BTreeSet<String>,
+        headless: bool,
+    ) -> Self {
         let modules = modules.only(|loaded| Principal::Module(loaded).is_for(&roles));
         let apps = manifest.apps().iter();
         let apps = apps.filter(|app| Principal::App(app).is_for(&roles));
         let listed = modules.modules().iter().map(|loaded| &loaded.module);
+        let directory = Directory::new(apps, listed);
+        // A headless desk starts no app, so the agent offers only those that run.
+        let directory = if headless {
+            directory.launching_none()
+        } else {
+            directory
+        };
         Self {
-            directory: Arc::new(Directory::new(apps, listed)),
+            directory: Arc::new(directory),
             roles,
             modules,
             theme: None,
@@ -71,6 +84,10 @@ impl Admitted {
 
     pub(super) fn has(&self, app: &App) -> bool {
         Principal::App(app).is_for(&self.roles)
+    }
+
+    pub(super) fn has_module(&self, loaded: &Loaded) -> bool {
+        Principal::Module(loaded).is_for(&self.roles)
     }
 
     /// Whether it has the same apps and modules as `other`.
@@ -111,14 +128,19 @@ impl Runtime {
         if *roles == self.admitted().roles {
             return false;
         }
-        let admitted = Admitted::new(&self.manifest, &self.all_modules, roles.clone())
-            .with_team(&self.team, self.theme.as_ref());
+        let admitted = Admitted::new(
+            &self.manifest,
+            &self.all_modules,
+            roles.clone(),
+            self.headless,
+        )
+        .with_team(&self.team, self.theme.as_ref());
         *lock(&self.admitted) = Arc::new(admitted);
         true
     }
 
-    /// The signed-in user has other apps or modules than before: the windows of the apps they lost
-    /// close, and every module starts again, as its page may show what the desk had.
+    /// The signed-in user has other apps or modules than before: the windows and programs of the
+    /// apps they lost close, and every module starts again, as its page may show what the desk had.
     pub(super) fn readmit(&self) {
         let admitted = self.admitted();
         let lost = self.instances_of(|app| !admitted.has(app));
@@ -126,6 +148,7 @@ impl Runtime {
             self.registry().close(instance);
         }
         self.close_windows(&lost);
+        self.drop_clients(false);
         self.open_modules();
         self.refresh_keys();
         self.retext();

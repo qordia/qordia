@@ -87,6 +87,11 @@ impl Desk {
                 "ViewChart": {"displayName": "View Chart", "contexts": ["fdc3.instrument"]},
                 "ViewAnalysis": {"contexts": ["fdc3.instrument"], "resultType": "channel<fdc3.timeseries>"}}}}}
         ]}"#;
+        Self::of(text, modules)
+    }
+
+    /// The desk of the manifest `text`, with `modules` besides its apps.
+    pub(crate) fn of(text: &str, modules: &[Module]) -> Self {
         let location = Url::parse("file:///desk/qordia.json").unwrap();
         let manifest = qordia_manifest::parse(text.as_bytes(), &location).unwrap();
         Self {
@@ -298,6 +303,29 @@ pub(crate) fn sent(outbox: &Outbox) -> Vec<Sent> {
 pub(crate) fn listen_for(desk: &mut Desk, instance: &InstanceId, intent: &str) -> Vec<Sent> {
     let payload = json!({ "intent": intent });
     desk.post(instance, "addIntentListenerRequest", &payload)
+}
+
+/// Raises `intent` with an instrument at `target`, an app the agent never launches, such as a
+/// module, and returns what the agent sent.
+pub(crate) fn raise_unlaunched(
+    desk: &mut Desk,
+    from: &InstanceId,
+    intent: &str,
+    target: &Value,
+) -> Vec<Sent> {
+    let (sent, launch) = desk.raise(from, Some(intent), &instrument("AAPL"), target);
+    assert_eq!(launch, None, "{target} is never launched");
+    sent
+}
+
+/// The FDC3 metadata of `app`, which the agent describes but never opens.
+pub(crate) fn never_opened(desk: &mut Desk, from: &InstanceId, app: &str) -> Value {
+    let payload = json!({ "app": { "appId": app } });
+    let metadata = desk.answer(from, "getAppMetadataRequest", &payload);
+    let (sent, launch) = desk.open(from, &payload);
+    assert_eq!(launch, None);
+    assert_eq!(sent[0].1["payload"]["error"], "AppNotFound");
+    metadata["appMetadata"].clone()
 }
 
 /// The message types in `sent`, each with the instance it went to.

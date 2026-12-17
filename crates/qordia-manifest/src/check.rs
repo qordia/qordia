@@ -29,7 +29,12 @@ pub(crate) fn check(
     let apps = apps::apps(&manifest.apps, &scopes, granted, base, &mut issues);
     let state = state::check(manifest, &scopes, &mut issues);
     let auth = auth.and_then(|record| auth::check(record, scopes, &mut issues));
-    let known: BTreeSet<&str> = manifest.apps.iter().map(|a| a.app_id.as_str()).collect();
+    // Only web apps have windows to open.
+    let web = manifest
+        .apps
+        .iter()
+        .filter(|a| a.type_ == record::AppType::Web);
+    let known: BTreeSet<&str> = web.map(|a| a.app_id.as_str()).collect();
     let workspaces = workspaces(&manifest.workspaces, &known, &mut issues);
     // When the list itself was rejected, the start workspace cannot be checked against it.
     let start = manifest.platform.start_workspace.as_deref();
@@ -39,6 +44,8 @@ pub(crate) fn check(
         .and_then(|(listed, id)| start_workspace(id, listed, &mut issues));
     let workspaces = workspaces.unwrap_or_default();
     let modules = modules::modules(manifest.modules.as_ref(), granted, base, &mut issues);
+    let listed = &manifest.extensions;
+    let extensions = modules::extensions(listed, &modules, granted, base, &mut issues);
     let theme = theme::theme(manifest.theme.as_ref(), base, &mut issues);
     let team = team::team(manifest.team.as_ref(), granted, base, &mut issues);
     let strings = strings::strings(&manifest.strings, base, &mut issues);
@@ -54,6 +61,7 @@ pub(crate) fn check(
         auth,
         state,
         modules,
+        extensions,
         theme,
         team,
         strings,
@@ -236,8 +244,8 @@ fn workspace(
     let mut apps = Vec::with_capacity(record.apps.len());
     for (j, entry) in record.apps.iter().enumerate() {
         if !known.contains(entry.app_id.as_str()) {
-            let problem = format!("`{}` is not the appId of any app in `apps`", entry.app_id);
-            let fix = "use the appId of an app in this manifest";
+            let problem = format!("`{}` is not the appId of a web app in `apps`", entry.app_id);
+            let fix = "use the appId of a web app in this manifest: an app of `type` `other` has no window";
             issues.push(Issue::new(at(&format!("apps[{j}].appId")), problem, fix));
         }
         // An app id that fails to parse is reported once, at the app itself.

@@ -36,19 +36,19 @@ impl Runtime {
             instance: instance.clone(),
             app,
         };
-        let outbox = self.feed(agent, connected, attach)?;
-        self.fdc3_act(&outbox);
+        self.give_agent(agent, connected, attach)?;
         self.trace_launch(instance);
         Ok(())
     }
 
-    /// The app id FDC3 knows the window of `instance` by: its module's id, or its app's.
+    /// The app id FDC3 knows `instance` by: its window's module's id or app's, or the app of the
+    /// program on the bridge it is.
     ///
     /// # Errors
     ///
-    /// [`RuntimeError::Window`] when there is no such window.
+    /// [`RuntimeError::Window`] when there is no such window or program.
     pub fn fdc3_app_of(&self, instance: &InstanceId) -> Result<AppId, RuntimeError> {
-        Ok(self.owner_of(instance)?.app_id().clone())
+        Ok(self.whose(instance)?.app_id().clone())
     }
 
     /// `fdc3_post`: one FDC3 message, as JSON, from the page in the window of `instance`.
@@ -104,7 +104,18 @@ impl Runtime {
     }
 
     fn fdc3_input(&self, input: Input<'_>) -> Result<(), RuntimeError> {
-        let outbox = self.feed(self.agent(), input, || {})?;
+        self.give_agent(self.agent(), input, || {})
+    }
+
+    /// Gives the held `agent` one input, which runs `attach` once the agent has taken it, then acts
+    /// on what the agent asks for.
+    pub(super) fn give_agent(
+        &self,
+        agent: MutexGuard<'_, Agent>,
+        input: Input<'_>,
+        attach: impl FnOnce(),
+    ) -> Result<(), RuntimeError> {
+        let outbox = self.feed(agent, input, attach)?;
         self.fdc3_act(&outbox);
         Ok(())
     }
@@ -182,7 +193,7 @@ impl Runtime {
         self.record_input(noted, handled.as_ref().err());
         let outbox = handled?;
         attach();
-        outbox.deliver(&*self.ports.transport);
+        self.deliver(&outbox);
         drop(agent);
         self.trace(traced, start, &outbox);
         self.channels_changed(outbox.channels_changed());

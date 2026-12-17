@@ -201,6 +201,12 @@ impl Policies {
         requested && self.levels.iter().all(|s| s.dev_tools)
     }
 
+    /// Whether desks open their local bridge and start their extensions: `BridgeEnabled`.
+    #[must_use]
+    pub fn bridge(&self) -> bool {
+        self.levels.iter().all(|s| s.bridge)
+    }
+
     /// Whether pages may sign in with the account the user is logged on to Windows with:
     /// `WebViewSingleSignOn`, which only the computer's policy sets.
     #[must_use]

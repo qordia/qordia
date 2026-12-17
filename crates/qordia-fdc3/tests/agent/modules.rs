@@ -4,7 +4,9 @@
 use qordia_core::InstanceId;
 use serde_json::{Value, json};
 
-use crate::support::{Desk, apps, instrument, kinds, listen_for, module};
+use crate::support::{
+    Desk, apps, instrument, kinds, listen_for, module, never_opened, raise_unlaunched,
+};
 
 /// A desk whose module `acme.audit` handles `ViewChart` and `ViewOrders` for instruments, and
 /// a blotter on it.
@@ -25,21 +27,15 @@ fn find(desk: &mut Desk, from: &InstanceId) -> Vec<String> {
 
 /// Raises `ViewChart` with an instrument at `target`, and returns what the agent sent.
 fn raise_at(desk: &mut Desk, from: &InstanceId, target: &Value) -> Vec<(String, Value)> {
-    let (sent, launch) = desk.raise(from, Some("ViewChart"), &instrument("AAPL"), target);
-    assert_eq!(launch, None, "a module is never launched");
-    sent
+    raise_unlaunched(desk, from, "ViewChart", target)
 }
 
 #[test]
 fn a_module_is_described_but_never_opened() {
     let (mut desk, blotter) = desk();
-    let payload = json!({ "app": { "appId": "acme.audit" } });
-    let metadata = desk.answer(&blotter, "getAppMetadataRequest", &payload);
-    assert_eq!(metadata["appMetadata"]["title"], "Audit log");
-    assert_eq!(metadata["appMetadata"]["version"], "1.2.0");
-    let (sent, launch) = desk.open(&blotter, &payload);
-    assert_eq!(launch, None);
-    assert_eq!(sent[0].1["payload"]["error"], "AppNotFound");
+    let metadata = never_opened(&mut desk, &blotter, "acme.audit");
+    assert_eq!(metadata["title"], "Audit log");
+    assert_eq!(metadata["version"], "1.2.0");
 }
 
 #[test]

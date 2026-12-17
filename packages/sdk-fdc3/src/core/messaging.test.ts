@@ -53,3 +53,41 @@ describe('QordiaMessaging', () => {
     expect(report).toHaveBeenCalledOnce();
   });
 });
+
+describe('QordiaMessaging.resubscribe', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('subscribes its listeners again, and drops those the agent refuses', async () => {
+    const report = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const messaging = new QordiaMessaging({ appId: 'chart', instanceId: 'c1' }, () => undefined);
+    const heard: string[] = [];
+    const listener = (id: string, again: string | null): RegisterableListener => {
+      const it = {
+        id,
+        filter: () => true,
+        action: () => heard.push(it.id),
+        register: () => {
+          if (again === null) {
+            return Promise.reject(new Error('NoChannelFound'));
+          }
+          it.id = again;
+          messaging.register(it as unknown as RegisterableListener);
+          return Promise.resolve();
+        },
+      };
+      return it as unknown as RegisterableListener;
+    };
+    messaging.register(listener('user-channel', 'user-channel-again'));
+    messaging.register(listener('private-channel', null));
+
+    await messaging.resubscribe();
+    messaging.receive({ type: 'heartbeatEvent' } as BrowserTypes.HeartbeatEvent);
+
+    await vi.waitFor(() => {
+      expect(heard).toEqual(['user-channel-again']);
+    });
+    expect(report).toHaveBeenCalledOnce();
+  });
+});

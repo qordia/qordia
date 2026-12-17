@@ -3,9 +3,9 @@
 use qordia_types::manifest_v1::{self as record, ModeChoice};
 use serde_json::{Map, Value};
 
+use crate::entry::ModuleSource;
 use crate::error::{Issue, Issues};
 use crate::location::Base;
-use crate::model::ModuleSource;
 use crate::modules::entry_source;
 
 /// The desk's theme, as its manifest gives it.

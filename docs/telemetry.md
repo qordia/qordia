@@ -27,7 +27,8 @@ and the requests they refused, by place but never by content.
 | `window.unprotected` | A window opened that should stay out of screenshots and recordings, on a system that cannot keep it out. |
 | `page.failed` | The page of an app or a module crashed or hung, with how. See [when things fail](resilience.md). |
 | `runtime.restarted` | The runtime [started again by itself](resilience.md#when-the-runtime-fails), after it crashed or hung, with which. |
-| `bridge.connected`, `bridge.rejected` | A process connected to the local bridge, or was refused (from M7). |
+| `bridge.connected`, `bridge.rejected` | A program joined the desk over its local bridge, as an app's instance or an extension, or was refused. |
+| `extension.failed`, `extension.stopped` | An extension's program failed, with how, and the desk starts it again; or it failed too often, and the desk leaves it stopped. See [extensions](manifest.md#extensions). |
 | `workspace.published` | A user gave the team a workspace, for everyone or for one role. |
 | `update.applied`, `update.rejected` | The runtime updated, or refused an update (from M9). |
 | `storage.written`, `storage.deleted`, `storage.refused` | A storage service wrote or deleted a document, or refused a request. |

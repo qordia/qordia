@@ -298,11 +298,14 @@ impl Registry {
         }
     }
 
-    /// The modules that run while someone is signed in, in the desk's order: all but those that
-    /// show a slot on their own, which run only in the windows the desk opens for it.
+    /// The web modules that run while someone is signed in, in the desk's order: all but those
+    /// that show a slot on their own, which run only in the windows the desk opens for it.
     pub fn session_modules(&self) -> impl Iterator<Item = &Loaded> {
-        let alone = |m: &&Loaded| m.module.contributes.slots.iter().any(|s| shown_alone(*s));
-        self.modules.iter().filter(move |m| !alone(m))
+        let runs = |m: &&Loaded| {
+            let slots = &m.module.contributes.slots;
+            m.module.script().is_some() && !slots.iter().any(|s| shown_alone(*s))
+        };
+        self.modules.iter().filter(runs)
     }
 
     fn first_granted(&self, permission: Permission) -> Option<&Loaded> {

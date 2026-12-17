@@ -86,6 +86,16 @@
         <list id="AuditSinks" key="Software\Policies\Qordia\AuditSinks" valuePrefix="" />
       </elements>
     </policy>
+    <policy name="BridgeEnabled" class="Both" displayName="$(string.BridgeEnabled)" explainText="$(string.BridgeEnabled_Explain)" key="Software\Policies\Qordia" valueName="BridgeEnabled">
+      <parentCategory ref="Qordia" />
+      <supportedOn ref="SUPPORTED_Qordia" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
     <policy name="ClientCertificateIssuers" class="Machine" displayName="$(string.ClientCertificateIssuers)" explainText="$(string.ClientCertificateIssuers_Explain)" key="Software\Policies\Qordia" valueName="ClientCertificateIssuers" presentation="$(presentation.ClientCertificateIssuers)">
       <parentCategory ref="Qordia" />
       <supportedOn ref="SUPPORTED_Qordia" />

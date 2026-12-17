@@ -1,10 +1,12 @@
-// `pnpm conformance`: runs the FINOS FDC3 3.0 conformance suite against the Qordia runtime, in
-// real windows, and fails unless every test runs and passes. Windows only for now: it drives the
-// webviews over WebView2's DevTools protocol. See docs/conformance.md.
+// `pnpm conformance [ipc | bridge]`: runs the FINOS FDC3 3.0 conformance suite against the Qordia
+// runtime, and fails unless every test runs and passes: over Tauri IPC, in the page of a window,
+// then over the desk's local bridge, in Node.js. Windows only for now: it drives the webviews over
+// WebView2's DevTools protocol. See docs/conformance.md.
 import { writeFileSync } from 'node:fs';
 
 import { evaluate, page, poll, until } from '../runtime/devtools.mjs';
 import { build, drive, forget } from '../runtime/launch.mjs';
+import { buildNodeTests, runInNode } from './bridge.mjs';
 import { DIR, buildSuite, serveSuite, writeDesk } from './suite.mjs';
 
 const CONFORMANCE_APP = '/apps/app/index.html';
@@ -25,7 +27,6 @@ const PICK_CHANNEL = `(() => {
   const channels = [...document.querySelectorAll('[data-channel]')];
   channels.find((c) => c.dataset.channel !== '' && c.ariaPressed !== 'true')?.click();
 })()`;
-const LOG = `${DIR}/runtime.log`;
 /** The manual tests a user answers in the resolver; the harness picks the first choice offered. */
 const RESOLVER_TESTS = [
   'fdc3.ResolveAmbiguousIntentTarget',
@@ -33,9 +34,20 @@ const RESOLVER_TESTS = [
   'fdc3.ResolveAmbiguousIntentTargetMultiInstance',
   'fdc3.ResolveAmbiguousContextTargetMultiInstance',
 ];
-/** The suite's "All" pack has 132 tests at the pinned commit; then come the resolver tests and
- * the channel test. */
-const EXPECTED = 132 + RESOLVER_TESTS.length + 1;
+/** The suite's "All" pack has 132 tests at the pinned commit; then come the resolver tests and,
+ * where a user can change the app's channel, the channel test. */
+const EXPECTED = 132 + RESOLVER_TESTS.length;
+/** How the suite reaches the desk: its app's page, or a program on the bridge. */
+const TRANSPORTS = {
+  ipc: { name: 'Tauri IPC', run: runAll, expected: EXPECTED + 1, files: '', note: '' },
+  bridge: {
+    name: 'the local bridge',
+    run: runOverBridge,
+    expected: EXPECTED,
+    files: '-bridge',
+    note: `${CHANNEL_TEST} does not run over the bridge: a user changes an app's user channel in the dock, which shows windows, and a program has none.`,
+  },
+};
 /** The "All" pack takes about five minutes; some tests wait two on purpose. */
 const PACK_TIMEOUT = 20 * 60_000;
 const TEST_TIMEOUT = 2 * 60_000;
@@ -58,15 +70,30 @@ const COLLECT = `(() => {
   });
 })()`;
 
-/** @typedef {{ test: string, ok: boolean, error?: string }} Result */
+/** @typedef {import('./bridge.mjs').Result} Result */
 /** @typedef {import('../runtime/devtools.mjs').Page} Page */
 
+const [only] = process.argv.slice(2);
+const runs = only === undefined ? Object.keys(TRANSPORTS) : [only];
+if (!runs.every((run) => Object.hasOwn(TRANSPORTS, run))) {
+  throw new Error('usage: node tools/conformance/run.mjs [ipc | bridge]');
+}
 build();
 buildSuite();
+if (runs.includes('bridge')) {
+  await buildNodeTests();
+}
 const suite = await serveSuite();
-forget('fdc3-conformance');
 try {
-  process.exitCode = report(await drive(writeDesk(suite.origin), LOG, runAll));
+  let failed = false;
+  for (const run of /** @type {(keyof typeof TRANSPORTS)[]} */ (runs)) {
+    const { run: test, files } = TRANSPORTS[run];
+    forget('fdc3-conformance');
+    const desk = writeDesk(suite.origin, run === 'bridge');
+    const results = await drive(desk, `${DIR}/runtime${files}.log`, test);
+    failed = !report(TRANSPORTS[run], results) || failed;
+  }
+  process.exitCode = failed ? 1 : 0;
 } finally {
   suite.close();
 }
@@ -87,12 +114,34 @@ async function runAll(port) {
     await ready(app);
     return runPack(app, '#manualTests', '#manualTestsRunButton', test, TEST_TIMEOUT);
   };
+  await runResolverTests(port, results, manual);
+  results.push(...(await pickChannels(port, manual(CHANNEL_TEST))));
+  return results;
+}
+
+/**
+ * Runs the "All" pack, then each resolver test, in Node.js over the bridge.
+ * @param {number} port
+ * @returns {Promise<Result[]>}
+ */
+async function runOverBridge(port) {
+  const results = await runInNode('All', PACK_TIMEOUT);
+  await runResolverTests(port, results, (test) => runInNode(test, TEST_TIMEOUT));
+  return results;
+}
+
+/**
+ * Runs each resolver test with `manual`, picking the first choice the resolver offers, and adds
+ * their results to `results`.
+ * @param {number} port
+ * @param {Result[]} results
+ * @param {(test: string) => Promise<Result[]>} manual
+ */
+async function runResolverTests(port, results, manual) {
   for (const test of RESOLVER_TESTS) {
     const [ran] = await Promise.all([manual(test), pickFirst(port)]);
     results.push(...ran);
   }
-  results.push(...(await pickChannels(port, manual(CHANNEL_TEST))));
-  return results;
 }
 
 /**
@@ -170,19 +219,25 @@ async function pickChannels(port, running) {
 }
 
 /**
- * Prints the results, saves them, and returns the exit code.
+ * Prints the `results` of the run over `transport`, saves them, and returns whether every test it
+ * expects ran and passed.
+ * @param {(typeof TRANSPORTS)[keyof typeof TRANSPORTS]} transport
  * @param {Result[]} results
  */
-function report(results) {
-  writeFileSync(`${DIR}/report.json`, JSON.stringify(results, null, 2));
+function report({ name, expected, files, note }, results) {
+  writeFileSync(`${DIR}/report${files}.json`, JSON.stringify(results, null, 2));
   const failed = results.filter((result) => !result.ok);
   for (const { test, error } of failed) {
     console.error(`FAIL ${test}\n     ${error ?? ''}`);
   }
   const passed = results.length - failed.length;
-  console.log(`FDC3 3.0 conformance: ${String(passed)} passed, ${String(failed.length)} failed.`);
-  if (results.length !== EXPECTED) {
-    console.error(`Expected ${String(EXPECTED)} tests to run, not ${String(results.length)}.`);
+  const counts = `${String(passed)} passed, ${String(failed.length)} failed`;
+  console.log(`FDC3 3.0 conformance over ${name}: ${counts}.`);
+  if (note !== '') {
+    console.log(note);
   }
-  return failed.length === 0 && results.length === EXPECTED ? 0 : 1;
+  if (results.length !== expected) {
+    console.error(`Expected ${String(expected)} tests to run, not ${String(results.length)}.`);
+  }
+  return failed.length === 0 && results.length === expected;
 }

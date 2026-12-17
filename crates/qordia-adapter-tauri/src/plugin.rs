@@ -211,7 +211,7 @@ mod tests {
             granted,
         };
         let who = Principal::Module(&dock);
-        let admitted = decide(who).commands;
+        let admitted = decide(who).unwrap().commands;
         for command in OURS {
             let refused = check_command(who, command).is_err();
             assert!(!(admitted.contains(&command) && refused), "{command:?}");

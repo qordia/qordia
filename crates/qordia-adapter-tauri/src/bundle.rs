@@ -70,7 +70,7 @@ pub fn serve_bundles<R: Runtime>(
     Ok(builder)
 }
 
-/// Registers one URI scheme per module. Its root is the page the runtime makes for the module,
+/// Registers one URI scheme per web module. Its root is the page the runtime makes for the module,
 /// which loads the module's script. The module's other files are served from its folder, when
 /// that is on this computer.
 ///
@@ -83,7 +83,10 @@ pub fn serve_modules<R: Runtime>(
 ) -> Result<Builder<R>, AdapterError> {
     for loaded in modules {
         let module = &loaded.module;
-        let (root, script) = source(module)?;
+        let Some(main) = module.script() else {
+            continue;
+        };
+        let (root, script) = source(module, main)?;
         let page = page(&script);
         let respond =
             move |method: &Method, path: &str| serve_module(&page, root.as_deref(), method, path);
@@ -96,14 +99,14 @@ pub fn serve_modules<R: Runtime>(
     Ok(builder)
 }
 
-/// The folder of `module` when it is on this computer, and where its page loads its script from:
-/// that folder, on the module's own scheme, or the network for a module from a URL.
-fn source(module: &Module) -> Result<(Option<PathBuf>, String), AdapterError> {
+/// The folder of `module` when it is on this computer, and where its page loads its script, `main`,
+/// from: that folder, on the module's own scheme, or the network for a module from a URL.
+fn source(module: &Module, main: &url::Url) -> Result<(Option<PathBuf>, String), AdapterError> {
     if module.folder.scheme() != "file" {
-        return Ok((None, module.main.to_string()));
+        return Ok((None, main.to_string()));
     }
     let root = bundle_root(module.id.app_id(), &module.folder)?;
-    let script = module.main.path().strip_prefix(module.folder.path());
+    let script = main.path().strip_prefix(module.folder.path());
     debug_assert!(script.is_some(), "a module's script is in its folder");
     Ok((Some(root), format!("/{}", script.unwrap_or_default())))
 }
@@ -347,7 +350,8 @@ mod tests {
     fn a_modules_page_loads_its_script_and_its_other_files_come_from_its_folder() {
         let dir = bundle();
         let folder = url::Url::from_directory_path(dir.path()).unwrap();
-        let (root, script) = source(&module(folder.as_str(), "assets/app.js")).unwrap();
+        let local = module(folder.as_str(), "assets/app.js");
+        let (root, script) = source(&local, local.script().unwrap()).unwrap();
         let root = root.unwrap();
         let local = page(&script);
         assert!(local.contains(r#"<script type="module" src="/assets/app.js"></script>"#));
@@ -360,7 +364,7 @@ mod tests {
         assert_eq!(posted.status(), StatusCode::METHOD_NOT_ALLOWED);
 
         let remote = module("https://modules.acme.example/audit/", "dist/a&b.js");
-        let (root, script) = source(&remote).unwrap();
+        let (root, script) = source(&remote, remote.script().unwrap()).unwrap();
         assert_eq!(root, None);
         let remote = page(&script);
         let src = r#"src="https://modules.acme.example/audit/dist/a&amp;b.js""#;

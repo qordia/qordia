@@ -51,7 +51,7 @@ impl Session {
 
 impl Runtime {
     /// Starts the desk. It goes on with the session of an earlier run, or asks the user to sign
-    /// in. The host calls this once it can open windows.
+    /// in. The host calls this once it can open windows. A headless desk opens none.
     pub fn start(&self) {
         if let Ok(mut broker) = self.broker() {
             let kept = self.ports.secrets.load(broker.entry());
@@ -62,6 +62,9 @@ impl Runtime {
         self.start_theme();
         self.refresh_keys();
         self.retext();
+        if self.headless {
+            return;
+        }
         // Not for a sign-in page that shows at once.
         if self.user().is_ok() {
             self.show_splash();
@@ -216,12 +219,15 @@ impl Runtime {
                 type_: SessionEventType::SessionChanged,
                 state,
             });
-            self.announce(&event, &self.audience(|_| true));
+            let mut audience = self.audience(|_| true);
+            audience.extend(self.clients_of(None, |_| true));
+            self.announce(&event, &audience);
             // Each user has a mode, keys and a locale of their own.
             self.theme_changed();
             self.refresh_keys();
             self.retext();
             if state == SessionState::SignedOut {
+                self.drop_clients(true);
                 self.forget_copy();
                 let user = lock(&self.session).user.clone();
                 self.save(user, None);

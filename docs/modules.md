@@ -45,6 +45,10 @@ export default defineModule({
 - `title`, and `description`: for people.
 - `main`: the script, in the module's folder. It runs as a `<script type="module">` on a page of
   its own, at an origin of its own.
+- `process`: in place of `main`, makes the module an extension: a program that the runtime starts,
+  which joins the desk over its [local bridge](bridge.md). It has no `window`, no `contributes`
+  and none of the permissions that only modules have, all of which need a page, and a desk lists
+  it under [`extensions`](manifest.md#extensions).
 - `permissions`: what the module may use, from the same list as apps', plus those for modules only
   (see [the manifest](manifest.md#modules)). The desk may give it fewer.
 - `window`: the size and look of its window: `width`, `height`, `resizable`, `frame`,

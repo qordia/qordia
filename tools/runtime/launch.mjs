@@ -102,12 +102,14 @@ export function notRun(checks, why) {
  */
 
 /**
- * Starts the runtime on `desk`, with its log in the file `log`. Returns the port of its DevTools.
+ * Starts the runtime on `desk`, with its log in the file `log`, and `flags` such as `--headless`.
+ * Returns the port of its DevTools.
  * @param {Desk} desk
  * @param {string} log
  * @param {Record<string, string>} [env]
+ * @param {string[]} [flags]
  */
-export async function launch(desk, log, env) {
+export async function launch(desk, log, env, flags = []) {
   const port = await freePort();
   const args = `--remote-debugging-port=${String(port)}`;
   if (process.env['GITHUB_ACTIONS']) {
@@ -115,10 +117,14 @@ export async function launch(desk, log, env) {
     run('reg', ['add', WEBVIEW2_POLICY, '/v', 'qordia-shell.exe', '/d', args, '/f'], '.');
   }
   const out = openSync(log, 'w');
-  const child = spawn(RUNTIME, ['--manifest', typeof desk === 'string' ? desk : desk.url], {
-    env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: args, ...env },
-    stdio: ['ignore', out, out],
-  });
+  const child = spawn(
+    RUNTIME,
+    ['--manifest', typeof desk === 'string' ? desk : desk.url, ...flags],
+    {
+      env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: args, ...env },
+      stdio: ['ignore', out, out],
+    },
+  );
   /** @type {Promise<number | null>} */
   const ended = new Promise((resolve, reject) => {
     child.once('error', reject);
@@ -195,7 +201,8 @@ export function webViewProcesses(id) {
 
 /**
  * Waits until WebView2 has quit after the runtime on `desk`: until then, it has the desk's files
- * open, and changes some of them. It quits a while after its DevTools do.
+ * open, and changes some of them. It quits a while after its DevTools do: up to half a minute
+ * after a runtime that ended at once, as when its user logs off.
  * @param {Desk} desk
  */
 async function webViewQuit(desk) {
@@ -206,21 +213,22 @@ async function webViewQuit(desk) {
   const named = typeof desk === 'string' ? id : `${id}.*`;
   const running = `@(${webViewProcesses(named)}).Count`;
   const quit = () => Promise.resolve(powershell(running).trim() === '0' || undefined);
-  await poll(quit, 20_000, 'WebView2 did not quit');
+  await poll(quit, 45_000, 'WebView2 did not quit');
 }
 
 /**
- * Runs `test` against the runtime on `desk`, with the port of its DevTools and its process id. Then
- * ends the runtime, as a power cut would.
+ * Runs `test` against the runtime on `desk`, started with `flags`, with the port of its DevTools and
+ * its process id. Then ends the runtime, as a power cut would.
  * @template T
  * @param {Desk} desk
  * @param {string} log
  * @param {(port: number, pid: number) => Promise<T>} test
  * @param {Record<string, string>} [env]
+ * @param {string[]} [flags]
  * @returns {Promise<T>}
  */
-export async function drive(desk, log, test, env) {
-  const runtime = await launch(desk, log, env);
+export async function drive(desk, log, test, env, flags) {
+  const runtime = await launch(desk, log, env, flags);
   let failed = false;
   try {
     return await Promise.race([test(runtime.port, runtime.pid), runtime.exited]);
@@ -245,10 +253,11 @@ export async function drive(desk, log, test, env) {
  * @param {string} log
  * @param {(port: number, pid: number) => Promise<unknown>} before
  * @param {Record<string, string>} [env]
+ * @param {string[]} [flags]
  * @returns {Promise<{ code: number | null, took: number }>}
  */
-export async function ended(desk, log, before, env) {
-  const runtime = await launch(desk, log, env);
+export async function ended(desk, log, before, env, flags) {
+  const runtime = await launch(desk, log, env, flags);
   try {
     await Promise.race([before(runtime.port, runtime.pid), runtime.exited]);
     const since = Date.now();

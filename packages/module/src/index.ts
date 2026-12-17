@@ -7,6 +7,7 @@
 export {
   type Choice,
   type ChoiceApp,
+  type ChoiceProgram,
   type ChoiceWindow,
   type ActivityEntry,
   type CommandInfo,
@@ -20,6 +21,7 @@ export {
   type ModeChoice,
   type ModuleInfo,
   type ModuleManifest,
+  type ProgramPlatform,
   type Monitor,
   type Position,
   QordiaError,

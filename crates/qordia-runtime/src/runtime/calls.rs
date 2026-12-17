@@ -28,6 +28,18 @@ pub enum Caller {
     Module(InstanceId),
     /// The runtime's own sign-in page, which only signs the user in or out.
     SignIn,
+    /// A program on the desk's local bridge, as an instance of its app of `type` `other`.
+    Bridge(InstanceId),
+}
+
+impl Caller {
+    /// The instance that calls: none for the sign-in page.
+    pub(super) const fn instance(&self) -> Option<&InstanceId> {
+        match self {
+            Self::App(me) | Self::Module(me) | Self::Bridge(me) => Some(me),
+            Self::SignIn => None,
+        }
+    }
 }
 
 /// The arguments of every call, except what apps keep. Each command needs some of them.
@@ -119,6 +131,7 @@ impl Runtime {
                 let loaded = loaded.ok_or_else(|| WindowError::UnknownInstance(me.clone()))?;
                 (me, Principal::Module(loaded))
             }
+            Caller::Bridge(me) => (me, self.bridge_caller(me, command)?),
             Caller::SignIn => return self.run_session(command),
         };
         check_command(who, command)?;
@@ -127,7 +140,9 @@ impl Runtime {
         let args: Args = read(all)?;
         match command {
             Command::ListApps => {
-                let apps = self.apps().map(qordia_fdc3::app_metadata);
+                // Those it can launch: not one that runs outside the desk.
+                let apps = self.apps().filter(|app| app.source.has_windows());
+                let apps = apps.map(qordia_fdc3::app_metadata);
                 Ok(Next::Answer(Answer::Apps(apps.collect())))
             }
             Command::LaunchApp => {
@@ -153,6 +168,7 @@ impl Runtime {
             }
             Command::KeptCopy => Ok(Next::Answer(Answer::Copy(self.kept_copy(me, who)?))),
             Command::SaveWorkspace => Ok(Next::Save(need(args.name, "name")?)),
+            Command::WatchEvents => self.bridge_watch(me).map(Next::Answer),
             Command::PublishWorkspace | Command::UnpublishWorkspace => {
                 let change = self.team_change(command, args.name, args.role)?;
                 Ok(Next::Publish(change))

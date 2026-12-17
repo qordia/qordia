@@ -50,7 +50,7 @@
     },
     "Choice": {
       "title": "Choice",
-      "description": "One app, or one of its open windows, that can handle the intent.",
+      "description": "One app, or one of its open windows or running programs, that can handle the intent.",
       "type": "object",
       "additionalProperties": false,
       "required": ["intent", "displayName", "app"],
@@ -68,12 +68,32 @@
         },
         "window": {
           "$ref": "#/definitions/ChoiceWindow"
+        },
+        "program": {
+          "$ref": "#/definitions/ChoiceProgram"
+        }
+      }
+    },
+    "ChoiceProgram": {
+      "title": "ChoiceProgram",
+      "description": "The running program outside the desk, joined over its local bridge, to handle the intent, told apart from its app's others. A choice has a program or a window, not both.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["instanceId", "ordinal"],
+      "properties": {
+        "instanceId": {
+          "type": "string"
+        },
+        "ordinal": {
+          "description": "Its place among its app's running programs, from 1.",
+          "type": "integer",
+          "minimum": 1
         }
       }
     },
     "ChoiceWindow": {
       "title": "ChoiceWindow",
-      "description": "The open window to handle the intent, told apart from its app's others. A choice without one is for a new window of the app.",
+      "description": "The open window to handle the intent, told apart from its app's others. A choice with neither a window nor a program is for a new window of the app.",
       "type": "object",
       "additionalProperties": false,
       "required": ["instanceId", "ordinal", "channel", "focused"],

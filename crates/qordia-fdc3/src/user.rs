@@ -102,7 +102,7 @@ impl Agent {
         let changed = self.starts_on.get(instance) != id.as_ref();
         if let Some(id) = id {
             if !self.starts_on.contains_key(instance) {
-                Limit::Windows.check(self.starts_on.len() + 1)?;
+                Limit::Instances.check(self.starts_on.len() + 1)?;
             }
             self.starts_on.insert(instance.clone(), id);
         } else {

@@ -12,6 +12,7 @@ mod members;
 mod metadata;
 mod modules;
 mod new_instance;
+mod other;
 mod picking;
 mod private;
 mod raise;

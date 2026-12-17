@@ -9,8 +9,9 @@ repository.workspace = true
 publish.workspace = true
 
 [features]
-# Recording fakes of the runtime's own ports: its event sink, the system notifier and hotkeys.
-fakes = []
+# Recording fakes of the runtime's own ports: its event sink, the system notifier, hotkeys and the
+# bridge.
+fakes = ["qordia-fdc3/fakes"]
 
 [dependencies]
 base64 = { workspace = true }

@@ -39,7 +39,10 @@ impl From<&Choice> for Chosen {
             app_id: AppIdentifier {
                 app_id: choice.app.app_id.clone(),
                 desktop_agent: None,
-                instance_id: choice.window.as_ref().map(|w| w.instance_id.clone()),
+                instance_id: choice.window.as_ref().map_or_else(
+                    || choice.program.as_ref().map(|p| p.instance_id.clone()),
+                    |w| Some(w.instance_id.clone()),
+                ),
             },
         }
     }
@@ -89,7 +92,8 @@ impl Runtime {
         context: Map<String, Value>,
         reply: Reply,
     ) {
-        if self.admitted().modules.resolver().is_none() {
+        // A headless desk opens no resolver's page.
+        if self.headless || self.admitted().modules.resolver().is_none() {
             tracing::warn!("no module answers intent choices, so the choice is cancelled");
             return reply(Ok(Answer::Choice(None)));
         }
@@ -113,7 +117,7 @@ impl Runtime {
             since,
         };
         let replaced = choosing.pending.insert(me.clone(), pending);
-        debug_assert!(choosing.pending.len() <= Limit::Windows.max() + Limit::Modules.max());
+        debug_assert!(choosing.pending.len() <= Limit::Instances.max());
         drop(choosing);
         if let Some(replaced) = replaced {
             self.cancel(replaced, listener.as_ref());
@@ -230,17 +234,22 @@ impl Runtime {
         choices: &[IntentChoice],
         context: Map<String, Value>,
     ) -> Result<ChoiceRequested, RuntimeError> {
-        let requester = known_as(self.owner_of(me)?, &self.texts());
-        let windows = self.choice_windows(choices);
-        let choices = choices.iter().zip(windows).map(|(choice, window)| Choice {
-            intent: choice.intent.clone(),
-            display_name: choice.label.clone(),
-            app: ChoiceApp {
-                app_id: choice.app.to_string(),
-                title: choice.title.clone(),
-            },
-            window,
-        });
+        let requester = known_as(self.whose(me)?, &self.texts());
+        let places = self.choice_windows(choices).into_iter();
+        let places = places.zip(self.choice_programs(choices));
+        let choices = choices
+            .iter()
+            .zip(places)
+            .map(|(choice, (window, program))| Choice {
+                intent: choice.intent.clone(),
+                display_name: choice.label.clone(),
+                app: ChoiceApp {
+                    app_id: choice.app.to_string(),
+                    title: choice.title.clone(),
+                },
+                window,
+                program,
+            });
         Ok(ChoiceRequested {
             choices: choices.collect(),
             context,

@@ -1,13 +1,17 @@
 //! Where the runtime finds its manifest: `--manifest <path|url>`, then a
 //! `qordia://launch?manifest=<url>` link, then `qordia.json` next to the binary. Whether it
-//! starts for a developer, with `--dev`. And whether it only writes diagnostics, with
-//! `--diagnostics <file>`.
+//! starts for a developer, with `--dev`, or headless, with `--headless`. And whether it only
+//! writes diagnostics, with `--diagnostics <file>`.
+
+mod headless;
 
 use std::path::{Path, PathBuf};
 
 use qordia_manifest::{MANIFEST_FILE, NetworkRefusal, check_network};
 use qordia_policy::Policies;
 use url::Url;
+
+pub use self::headless::{check_headless, check_headless_modules, headless_flag};
 
 /// The URL scheme of links to the runtime.
 const LINK_SCHEME: &str = "qordia";
@@ -31,6 +35,20 @@ pub enum ManifestSource {
         /// confirm it first.
         from_link: bool,
     },
+}
+
+impl ManifestSource {
+    /// Whether it came from a `qordia://` link.
+    #[must_use]
+    pub const fn is_from_link(&self) -> bool {
+        matches!(
+            self,
+            Self::Url {
+                from_link: true,
+                ..
+            }
+        )
+    }
 }
 
 /// Why the runtime cannot tell where its manifest is.
@@ -68,6 +86,9 @@ pub enum StartupError {
         /// The binary's folder, which was searched.
         dir: PathBuf,
     },
+    /// A desk that cannot run headless, as it would wait for its user.
+    #[error("this desk cannot run headless: {0}")]
+    NotHeadless(&'static str),
 }
 
 /// Picks the manifest source from the command line `args` (without the program name).
@@ -101,7 +122,12 @@ pub fn manifest_source(
 /// no link can pass, when `policies` allow dev tools.
 #[must_use]
 pub fn dev_flag(args: &[String], policies: &Policies) -> bool {
-    policies.dev(args.iter().any(|arg| arg == DEV_FLAG))
+    policies.dev(has_flag(args, DEV_FLAG))
+}
+
+/// Whether `flag` is an argument of its own in `args`.
+fn has_flag(args: &[String], flag: &str) -> bool {
+    args.iter().any(|arg| arg == flag)
 }
 
 /// The file that `--diagnostics <file>` in `args` names: the zip of the runtime's diagnostics to
@@ -349,6 +375,14 @@ mod tests {
             "qordia://launch?manifest=https://acme.example/q.json&--dev"
         ]));
         assert!(!dev(&["--dev=true"]));
+        let headless = |args: &[&str]| {
+            let args: Vec<String> = args.iter().map(|&a| a.to_owned()).collect();
+            headless_flag(&args)
+        };
+        assert!(headless(&["--headless", "--manifest", "qordia.json"]));
+        assert!(!headless(&[
+            "qordia://launch?manifest=https://acme.example/q.json&--headless"
+        ]));
     }
 
     #[test]

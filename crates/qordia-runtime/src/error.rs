@@ -18,6 +18,17 @@ pub enum RuntimeError {
     /// The desk has no app with this id, or not for its user.
     #[error("the desk has no app `{0}`")]
     UnknownApp(AppId),
+    /// The app runs outside the desk, so it has no window to open.
+    #[error(
+        "app `{0}` has no windows: it runs outside the desk and joins it over the local bridge"
+    )]
+    NoWindows(AppId),
+    /// The desk runs headless, so it opens no window.
+    #[error("the desk runs headless, so it opens no window")]
+    Headless,
+    /// The app opens in windows, so no program joins the desk as it.
+    #[error("app `{0}` opens in windows, so no program joins the desk's local bridge as it")]
+    InWindows(AppId),
     /// A malformed id, or a cap from [`Limit`].
     #[error(transparent)]
     Core(#[from] CoreError),
@@ -160,9 +171,11 @@ impl Classify for RuntimeError {
             Self::Core(error) => error.code(),
             Self::Store(error) => error.code(),
             Self::Window(error) => error.code(),
-            Self::Host(_) | Self::Starting | Self::NeverOpened | Self::NotHandled { .. } => {
-                ErrorCode::Unavailable
-            }
+            Self::Host(_)
+            | Self::Headless
+            | Self::Starting
+            | Self::NeverOpened
+            | Self::NotHandled { .. } => ErrorCode::Unavailable,
             Self::Agent(rejection) => rejection.code(),
             Self::Denied(denied) => denied.code(),
             Self::NotAnApp(_)
@@ -170,7 +183,7 @@ impl Classify for RuntimeError {
             | Self::NotOwnCommand { .. }
             | Self::NotDev
             | Self::Locked(_) => ErrorCode::PermissionDenied,
-            Self::BadCall(_) => ErrorCode::InvalidInput,
+            Self::BadCall(_) | Self::NoWindows(_) | Self::InWindows(_) => ErrorCode::InvalidInput,
             Self::OpenTimeout => ErrorCode::Timeout,
             Self::Theme(_) => ErrorCode::Internal,
         }

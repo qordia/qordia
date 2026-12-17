@@ -40,6 +40,8 @@
 									<string>syslog+tls://siem.acme.example:6514</string>
 									<string>splunk+https://splunk.acme.example:8088/</string>
 								</array>
+								<key>BridgeEnabled</key>
+								<false/>
 								<key>ClientCertificateIssuers</key>
 								<array>
 									<string>Acme Issuing CA</string>

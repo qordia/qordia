@@ -40,6 +40,12 @@ pub struct Policy {
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub audit_sinks: ::std::option::Option<Strings>,
+    ///When disabled, desks open no local bridge, so programs outside a desk, such as Node.js services, cannot join it, and desks start none of their extensions.
+    #[serde(
+        rename = "BridgeEnabled",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub bridge_enabled: ::std::option::Option<bool>,
     ///The certificate authorities whose client certificates Qordia may present when a server asks for one, each a part of the issuer's name, such as Acme Issuing CA. Qordia takes a certificate from the user's personal store that is valid, has its private key, and may authenticate a client, and of those the one that expires last. Not set: Qordia presents none. Windows only for now. Computer policy only: a user's value is ignored.
     #[serde(
         rename = "ClientCertificateIssuers",

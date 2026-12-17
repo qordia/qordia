@@ -8,6 +8,7 @@
 )]
 
 pub mod audit_event_v1;
+pub mod bridge_v1;
 pub mod catalog_v1;
 pub mod error_v1;
 pub mod fdc3;
@@ -26,6 +27,7 @@ pub mod ipc_qordia_monitor_v1;
 pub mod ipc_qordia_monitors_changed_v1;
 pub mod ipc_qordia_notification_created_v1;
 pub mod ipc_qordia_notification_request_v1;
+pub mod ipc_qordia_qordia_call_v1;
 pub mod ipc_qordia_reserved_edge_v1;
 pub mod ipc_qordia_session_v1;
 pub mod ipc_qordia_setting_changed_v1;
@@ -37,6 +39,7 @@ pub mod ipc_qordia_user_v1;
 pub mod ipc_qordia_windows_v1;
 pub mod ipc_qordia_workspace_event_v1;
 pub mod ipc_qordia_workspace_info_v1;
+pub mod ipc_qordia_wscp_v1;
 pub mod module_manifest_v1;
 pub mod platform_manifest_v1;
 pub mod policy_settings;

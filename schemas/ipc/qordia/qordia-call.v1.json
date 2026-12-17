@@ -1,0 +1,136 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://qordia.app/schemas/ipc/qordia/qordia-call.v1.json",
+  "title": "QordiaMessage",
+  "description": "A call to the desk, its answer, or an event, on the local bridge beside FDC3's messages: what a page's IPC carries for `@qordia/platform`.",
+  "oneOf": [
+    { "$ref": "#/definitions/QordiaCallRequest" },
+    { "$ref": "#/definitions/QordiaCallResponse" },
+    { "$ref": "#/definitions/QordiaEvent" }
+  ],
+  "definitions": {
+    "QordiaCallRequest": {
+      "title": "QordiaCallRequest",
+      "description": "A program calls a command of the desk, as a page does over its IPC.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "meta", "payload"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["qordiaCallRequest"]
+        },
+        "meta": {
+          "$ref": "#/definitions/QordiaCallMeta"
+        },
+        "payload": {
+          "$ref": "#/definitions/QordiaCallRequestPayload"
+        }
+      }
+    },
+    "QordiaCallRequestPayload": {
+      "title": "QordiaCallRequestPayload",
+      "description": "The command and what it is given.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["command"],
+      "properties": {
+        "command": {
+          "description": "The command, such as `get_state`: one that a program without a window may call, as the docs of the local bridge list.",
+          "type": "string"
+        },
+        "args": {
+          "description": "Its arguments, as a page passes them. `watch_events` takes none: its events come as `qordiaEvent` messages.",
+          "type": "object",
+          "additionalProperties": true
+        }
+      }
+    },
+    "QordiaCallResponse": {
+      "title": "QordiaCallResponse",
+      "description": "The answer to one call.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "meta", "payload"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["qordiaCallResponse"]
+        },
+        "meta": {
+          "$ref": "#/definitions/QordiaCallMeta"
+        },
+        "payload": {
+          "$ref": "#/definitions/QordiaCallResponsePayload"
+        }
+      }
+    },
+    "QordiaCallResponsePayload": {
+      "title": "QordiaCallResponsePayload",
+      "description": "What the call gave, or its error: never both.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "result": {
+          "description": "What the command answers, as any JSON. Missing for a command that answers nothing.",
+          "tsType": "unknown"
+        },
+        "error": {
+          "description": "Why the call failed.",
+          "$ref": "../../error.v1.json"
+        }
+      }
+    },
+    "QordiaCallMeta": {
+      "title": "QordiaCallMeta",
+      "description": "Which call a request or its answer is.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["requestUuid", "timestamp"],
+      "properties": {
+        "requestUuid": {
+          "description": "A UUID the program makes for each call. Its answer repeats it.",
+          "type": "string"
+        },
+        "timestamp": {
+          "description": "When it was sent, in ISO 8601.",
+          "type": "string"
+        }
+      }
+    },
+    "QordiaEvent": {
+      "title": "QordiaEvent",
+      "description": "Something the program may hear of, once it watches events.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "meta", "payload"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["qordiaEvent"]
+        },
+        "meta": {
+          "$ref": "#/definitions/QordiaEventMeta"
+        },
+        "payload": {
+          "description": "The event, as `watch_events` gives a page, such as a `state.changed` or a `session.changed`.",
+          "type": "object",
+          "additionalProperties": true
+        }
+      }
+    },
+    "QordiaEventMeta": {
+      "title": "QordiaEventMeta",
+      "description": "When an event was sent.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["timestamp"],
+      "properties": {
+        "timestamp": {
+          "description": "When it was sent, in ISO 8601.",
+          "type": "string"
+        }
+      }
+    }
+  }
+}

@@ -1,7 +1,9 @@
 //! What the runtime announces to apps and modules.
 
 use qordia_core::InstanceId;
+use qordia_fdc3::Transport;
 use qordia_manifest::Hotkey;
+use qordia_types::PlatformError;
 use qordia_types::choice_cancelled_v1::ChoiceCancelled;
 use qordia_types::choice_requested_v1::ChoiceRequested;
 use qordia_types::command_run_v1::CommandRun;
@@ -69,6 +71,15 @@ impl Event {
             Self::DeskSettingChanged(event) => event.type_.to_string(),
         }
     }
+}
+
+/// The `Bridge` port: the desk's local bridge, which carries the desktop agent's messages and the
+/// desk's events to the programs connected to it. The runtime publishes to it only the events of
+/// programs that watch them.
+pub trait Bridge: Transport + EventSink {
+    /// Ends the connection of `instance`, telling the program `error`. It must not block or call
+    /// back: once the connection has ended, the bridge reports it as any other end.
+    fn disconnect(&self, instance: &InstanceId, error: &PlatformError);
 }
 
 /// The `EventSink` port: where the runtime publishes events.

@@ -3,6 +3,6 @@
  *
  * @packageDocumentation
  */
-export { createDesktopAgent } from './api/v3';
+export { EXCHANGE_TIMEOUT_MS, createDesktopAgent } from './api/v3';
 export { type ChooseIntent, askUser } from './core/install';
 export { type AgentMessage, QordiaMessaging, type Send } from './core/messaging';

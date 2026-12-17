@@ -11,8 +11,7 @@ use qordia_windows::{Protection, Size};
 use qordia_workspace::{Key, PlatformId, SyncedKind};
 use url::Url;
 
-use crate::hotkey::Hotkey;
-use crate::integrity::Integrity;
+use crate::entry::{ModuleEntry, ModuleSource};
 use crate::team::DeskTeam;
 use crate::theme::DeskTheme;
 
@@ -38,6 +37,7 @@ pub struct Manifest {
     pub(crate) auth: Option<Auth>,
     pub(crate) state: State,
     pub(crate) modules: Vec<ModuleEntry>,
+    pub(crate) extensions: Vec<ModuleEntry>,
     pub(crate) theme: DeskTheme,
     pub(crate) team: Option<DeskTeam>,
     pub(crate) strings: Vec<ModuleSource>,
@@ -153,6 +153,22 @@ impl Manifest {
         &self.modules
     }
 
+    /// The extensions the desk lists, in order: modules whose program the runtime starts, each
+    /// from a package or folder on this computer. No two, nor any extension and module, have the
+    /// same source.
+    #[must_use]
+    pub fn extensions(&self) -> &[ModuleEntry] {
+        &self.extensions
+    }
+
+    /// Whether programs join the desk over its local bridge: it has an app of `type` `other`, which
+    /// opens in no window, or an extension.
+    #[must_use]
+    pub fn has_programs(&self) -> bool {
+        let apps = self.apps.iter();
+        !self.extensions.is_empty() || apps.into_iter().any(|app| !app.source.has_windows())
+    }
+
     /// The desk's theme.
     #[must_use]
     pub const fn theme(&self) -> &DeskTheme {
@@ -170,54 +186,6 @@ impl Manifest {
     pub fn strings(&self) -> &[ModuleSource] {
         &self.strings
     }
-}
-
-/// A module the desk lists. What the module is and asks for is in its own manifest.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ModuleEntry {
-    /// Where it comes from.
-    pub source: ModuleSource,
-    /// The most it may have, when the desk lists any (`permissions`).
-    pub permissions: Option<BTreeSet<Permission>>,
-    /// The roles whose users have it, all of them the desk's, or none for everyone.
-    pub roles: BTreeSet<String>,
-    /// Values for its settings, by name, not yet checked against those it declares.
-    pub settings: serde_json::Map<String, serde_json::Value>,
-    /// Keys for its commands, by command id, not yet checked against those it contributes.
-    pub hotkeys: BTreeMap<String, Hotkey>,
-}
-
-impl ModuleEntry {
-    /// The npm package `name`, listed with nothing more.
-    #[must_use]
-    pub fn package(name: &str) -> Self {
-        Self {
-            source: ModuleSource::Package(name.to_owned()),
-            permissions: None,
-            roles: BTreeSet::new(),
-            settings: serde_json::Map::new(),
-            hotkeys: BTreeMap::new(),
-        }
-    }
-}
-
-/// Where a module comes from. Each holds a `qordia-module.json`, a `.tgz` once unpacked.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum ModuleSource {
-    /// An npm package, by name, such as `@qordia/dock`.
-    Package(String),
-    /// A local folder, as a `file:` URL ending in `/`: one inside the manifest's folder, or the
-    /// runtime's own inspector's.
-    Folder(Url),
-    /// A folder on the network, ending in `/`: https, or http on a loopback host.
-    Remote(Url),
-    /// A module's `.tgz`, local or on the network, which runs only if it matches its integrity.
-    Pinned {
-        /// The `.tgz`.
-        tarball: Url,
-        /// What it hashes to.
-        integrity: Integrity,
-    },
 }
 
 /// How the desk's user signs in, through an OIDC provider.
@@ -366,6 +334,17 @@ pub enum AppSource {
         /// The entry page's path in the folder, with any query and fragment.
         entry: String,
     },
+    /// Nowhere the desk knows of: an app of `type` `other`, which runs outside the desk and joins
+    /// it over the local bridge. It has no window.
+    Bridge,
+}
+
+impl AppSource {
+    /// Whether the desk opens the app in windows of its own.
+    #[must_use]
+    pub const fn has_windows(&self) -> bool {
+        !matches!(self, Self::Bridge)
+    }
 }
 
 /// A named set of apps to open together.

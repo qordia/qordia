@@ -30,9 +30,10 @@ mod turn;
 mod user;
 mod waiting;
 mod workspace;
+pub mod wscp;
 
 pub use agent::{Agent, Input, Rejection};
 pub use codec::{AgentMessage, request_type, summary};
-pub use directory::{Directory, app_metadata};
+pub use directory::{Directory, app_metadata, module_metadata};
 pub use holding::{Held, Ticket};
 pub use outbox::{Close, Delivered, Launch, Outbox, Transport};

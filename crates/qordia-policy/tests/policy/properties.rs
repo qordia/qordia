@@ -65,6 +65,7 @@ fn level(keys: Vec<String>) -> impl Strategy<Value = Value> {
         ("AllowedModules", list(owned(&MODULES))),
         ("AllowedModuleRegistries", list(owned(&SOURCES))),
         ("RequireModuleIntegrity", flag()),
+        ("BridgeEnabled", flag()),
         ("StateLocalMode", one(&["cache", "memory"])),
         ("AllowedStateServices", list(owned(&SOURCES))),
     ]

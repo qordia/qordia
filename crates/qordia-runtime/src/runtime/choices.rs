@@ -1,6 +1,6 @@
 //! The choices the user picks from when more than one app can handle a raised intent. The
-//! options come from the raising page, so only what the manifest and the window registry vouch
-//! for is offered, under the manifest's names.
+//! options come from the raising page, so only what the manifest, the window registry and the
+//! bridge vouch for is offered, under the manifest's names.
 
 use std::collections::BTreeSet;
 
@@ -9,8 +9,8 @@ use qordia_types::fdc3::{AppIntent, AppMetadata};
 
 use super::Runtime;
 
-/// The most options read, and so the most choices shown: every app and every window once.
-const CHOICES: usize = Limit::Apps.max() + Limit::Windows.max();
+/// The most options read, and so the most choices shown: every app and every instance once.
+const CHOICES: usize = Limit::Apps.max() + Limit::Instances.max();
 
 /// An app, or one of its running instances, that can handle an intent.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -29,8 +29,8 @@ pub(super) struct IntentChoice {
 
 impl Runtime {
     /// The options of a raise the desktop agent left to the user, as the resolver shows them,
-    /// each once: new instances of apps the manifest says handle the intent, and instances the
-    /// window registry has for the app, with manifest titles. Anything else in `options` is
+    /// each once: new instances of apps the manifest says handle the intent, and the app's
+    /// instances in windows or on the bridge, with manifest titles. Anything else in `options` is
     /// dropped, and only the first [`CHOICES`] offers are read. There are none while nobody is
     /// signed in.
     pub(super) fn intent_choices(&self, options: &[AppIntent]) -> Vec<IntentChoice> {
@@ -56,12 +56,13 @@ impl Runtime {
         let app = self.app(&AppId::parse(&offered.app_id).ok()?).ok()?;
         let declared = app.intents.get(intent);
         let instance = match offered.instance_id.as_deref() {
-            // A new instance listens only for the intents its manifest entry declares.
-            None if declared.is_none() => return None,
+            // A new instance listens only for the intents its manifest entry declares, and the
+            // desk starts none of an app that runs outside it.
+            None if declared.is_none() || !app.source.has_windows() => return None,
             None => None,
             Some(id) => {
                 let id = InstanceId::parse(id).ok()?;
-                if self.registry().app_of(&id) != Some(&app.id) {
+                if !self.fdc3_app_of(&id).is_ok_and(|running| running == app.id) {
                     return None;
                 }
                 Some(id)

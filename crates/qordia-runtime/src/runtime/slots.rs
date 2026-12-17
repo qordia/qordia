@@ -37,9 +37,9 @@ pub(super) enum Own {
 
 impl Runtime {
     /// Shows the screen of `slot`: the window of the module that shows it, at the front and
-    /// opened if need be, else the runtime's own, as `how` says.
+    /// opened if need be, else the runtime's own, as `how` says. A headless desk shows none.
     pub(super) fn show_screen(&self, slot: Slot, how: Own) {
-        if !self.show_slot(slot) {
+        if !self.headless && !self.show_slot(slot) {
             self.own_screen(slot, how);
         }
     }

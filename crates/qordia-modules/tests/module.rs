@@ -58,7 +58,7 @@ fn a_full_manifest_is_read_field_for_field() {
         "file:///C:/desk/node_modules/@acme/audit/"
     );
     assert_eq!(
-        module.main.as_str(),
+        module.script().unwrap().as_str(),
         "file:///C:/desk/node_modules/@acme/audit/dist/index.js"
     );
     let asked = [Permission::WindowsManage, Permission::IntentsResolve];
@@ -158,7 +158,7 @@ fn a_remote_module_keeps_its_files_on_its_origin() {
     let at = Url::parse("https://modules.acme.example/audit/qordia-module.json").unwrap();
     let module = module(&full(), &at).unwrap();
     assert_eq!(
-        module.main.as_str(),
+        module.script().unwrap().as_str(),
         "https://modules.acme.example/audit/dist/index.js"
     );
     let icon = module.contributes.dock_items[0].icon.as_ref().unwrap();

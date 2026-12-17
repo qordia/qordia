@@ -133,7 +133,7 @@ pub struct Interceptor {
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub order: ::std::option::Option<i64>,
 }
-///A Qordia module (`qordia-module.json`, at the root of its package or folder): what it is, the prebuilt script that runs it, what it may do, and what it adds to the desk. Relative paths in it resolve against its own location.
+///A Qordia module (`qordia-module.json`, at the root of its package or folder): what it is, what runs it, what it may do, and what it adds to the desk. A web module has a prebuilt script, `main`; an extension has a program the runtime starts, `process`. Relative paths in it resolve against its own location.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct ModuleManifest {
@@ -146,11 +146,14 @@ pub struct ModuleManifest {
     pub engine: ::std::string::String,
     ///The module's id, such as `acme.audit-log`: lowercase letters and digits, with `.` and `-` inside, at most 56 characters. No two modules of a desk, and no module and app, share one. Its contributions' ids start with it and a `.`.
     pub id: ::std::string::String,
-    ///The module's prebuilt ES module script, relative to this file, such as `dist/index.js`. It passes the module's definition to `defineModule()` from `@qordia/module`, which runs it.
-    pub main: ::std::string::String,
+    ///The module's prebuilt ES module script, relative to this file, such as `dist/index.js`. It passes the module's definition to `defineModule()` from `@qordia/module`, which runs it. A module has exactly one of `main` and `process`.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub main: ::std::option::Option<::std::string::String>,
     ///Platform features the module may use. It gets nothing that is not listed here, and on a desk that lists permissions for it, nothing that is not listed there too.
     #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
     pub permissions: ::std::vec::Vec<super::platform_manifest_v1::Permission>,
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub process: ::std::option::Option<ModuleProcess>,
     ///This schema's URL, for editor completion and validation.
     #[serde(
         rename = "$schema",
@@ -163,6 +166,20 @@ pub struct ModuleManifest {
     pub version: ::std::string::String,
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub window: ::std::option::Option<ModuleWindow>,
+}
+///Makes the module an extension: a program that the runtime starts, in any language, which joins the desk over its local bridge with the secret the runtime passes it in `QORDIA_BRIDGE_SECRET`, at `QORDIA_BRIDGE_URL`. The runtime starts it again if it fails, a few times. A desk lists it in `extensions`. It has no window, and adds nothing else to the desk. Give exactly one of `bin` and `node`.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Default, Eq, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct ModuleProcess {
+    ///The program for each platform, by Node.js's name for it, `process.platform` and `process.arch` joined by `-`, such as `win32-x64` or `darwin-arm64`. Each is a path relative to this file starting with `./`, or a file in another npm package, such as `@acme/pricer-win32-x64/bin/pricer.exe`: the package that holds the platform's binary, which the module lists as an optional dependency, so npm installs only the one the computer needs.
+    #[serde(
+        default,
+        skip_serializing_if = "::std::collections::BTreeMap::is_empty"
+    )]
+    pub bin: ::std::collections::BTreeMap<ProgramPlatform, ::std::string::String>,
+    ///A script that Node.js runs, relative to this file, such as `dist/main.js`, for an extension written for Node.js.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub node: ::std::option::Option<::std::string::String>,
 }
 ///The module's window, which it shows and hides itself. It starts hidden. Without this, the module runs in a window that is never shown.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Default, Eq, PartialEq)]
@@ -205,6 +222,73 @@ pub struct NotificationAction {
     pub intent: ::std::string::String,
     ///The button's text.
     pub title: ::std::string::String,
+}
+///A platform an extension's program may be built for, by Node.js's name for it: `process.platform` and `process.arch` joined by `-`.
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd,
+)]
+pub enum ProgramPlatform {
+    #[serde(rename = "darwin-arm64")]
+    DarwinArm64,
+    #[serde(rename = "darwin-x64")]
+    DarwinX64,
+    #[serde(rename = "linux-arm64")]
+    LinuxArm64,
+    #[serde(rename = "linux-x64")]
+    LinuxX64,
+    #[serde(rename = "win32-arm64")]
+    Win32Arm64,
+    #[serde(rename = "win32-x64")]
+    Win32X64,
+}
+impl ::std::fmt::Display for ProgramPlatform {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::DarwinArm64 => f.write_str("darwin-arm64"),
+            Self::DarwinX64 => f.write_str("darwin-x64"),
+            Self::LinuxArm64 => f.write_str("linux-arm64"),
+            Self::LinuxX64 => f.write_str("linux-x64"),
+            Self::Win32Arm64 => f.write_str("win32-arm64"),
+            Self::Win32X64 => f.write_str("win32-x64"),
+        }
+    }
+}
+impl ::std::str::FromStr for ProgramPlatform {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "darwin-arm64" => Ok(Self::DarwinArm64),
+            "darwin-x64" => Ok(Self::DarwinX64),
+            "linux-arm64" => Ok(Self::LinuxArm64),
+            "linux-x64" => Ok(Self::LinuxX64),
+            "win32-arm64" => Ok(Self::Win32Arm64),
+            "win32-x64" => Ok(Self::Win32X64),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str> for ProgramPlatform {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for ProgramPlatform {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
 }
 ///One setting of the module.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]

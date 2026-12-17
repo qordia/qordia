@@ -18,7 +18,13 @@ const STYLE = `
 `;
 
 /** Where `choice` would go, told apart from the others. */
-function place({ displayName: intent, window }: Choice, strings: OwnStrings): string {
+export function place(
+  { displayName: intent, window, program }: Choice,
+  strings: OwnStrings,
+): string {
+  if (program !== undefined) {
+    return strings.text('program', { intent, number: program.ordinal });
+  }
   if (window === undefined) {
     return strings.text('newWindow', { intent });
   }

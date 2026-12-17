@@ -1,0 +1,84 @@
+# Builds the extension's program for each platform, then publishes it to npm as one package for each
+# platform and the extension's own, which lists them. Its users install it with npm alone, which
+# takes only their computer's binary, and need no .NET. Runs for a tag such as v0.1.0, whose
+# version package.json and qordia-module.json have. Needs the secret NPM_TOKEN.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - platform: win32-x64
+            runner: windows-latest
+            rid: win-x64
+            file: pricer.exe
+          - platform: win32-arm64
+            runner: windows-latest
+            rid: win-arm64
+            file: pricer.exe
+          # Built on macOS, which signs them as Apple's computers need.
+          - platform: darwin-x64
+            runner: macos-latest
+            rid: osx-x64
+            file: pricer
+          - platform: darwin-arm64
+            runner: macos-latest
+            rid: osx-arm64
+            file: pricer
+          - platform: linux-x64
+            runner: ubuntu-latest
+            rid: linux-x64
+            file: pricer
+          - platform: linux-arm64
+            runner: ubuntu-latest
+            rid: linux-arm64
+            file: pricer
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet publish -c Release -r ${{ matrix.rid }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.platform }}
+          path: publish/${{ matrix.file }}
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - uses: actions/download-artifact@v8
+        with:
+          path: built
+      - name: Pack
+        run: >-
+          npx --yes @qordia/cli extension pack --out npm
+          --bin win32-x64=built/win32-x64/pricer.exe
+          --bin win32-arm64=built/win32-arm64/pricer.exe
+          --bin darwin-x64=built/darwin-x64/pricer
+          --bin darwin-arm64=built/darwin-arm64/pricer
+          --bin linux-x64=built/linux-x64/pricer
+          --bin linux-arm64=built/linux-arm64/pricer
+      - name: Publish the platforms' packages, then the extension's
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          for package in npm/acme-pricer-dotnet-* npm/acme-pricer-dotnet; do
+            npm publish "$package" --access public
+          done

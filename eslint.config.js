@@ -92,7 +92,7 @@ export default defineConfig(
   },
   {
     // Scripts, and the packages of storage services, which run on Node.js.
-    files: ['*.{js,ts}', 'tools/**', 'packages/storage-*/**'],
+    files: ['*.{js,ts}', 'tools/**', 'templates/**', 'packages/storage-*/**'],
     languageOptions: { globals: { ...globals.node } },
   },
 );

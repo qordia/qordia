@@ -85,7 +85,7 @@ pub struct App {
     ///What the app does.
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub description: ::std::option::Option<::std::string::String>,
-    pub details: WebAppDetails,
+    pub details: AppDetails,
     ///FDC3 versions the app supports, as an npm-style range such as `^2.2`. Accepted and not used yet.
     #[serde(
         rename = "fdc3Version",
@@ -188,6 +188,14 @@ pub struct AppChannelUse {
     )]
     pub listens_for: ::std::vec::Vec<::std::string::String>,
 }
+///Where the app comes from: a web app gives the `url` it loads from, and an app of `type` `other` gives nothing, as `{}`.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Default, Eq, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct AppDetails {
+    ///For a web app, and only for one: an absolute https URL (or http on localhost), or a path relative to this manifest. When the manifest is a local file, a relative path names the entry page of a static bundle folder, which the runtime serves itself with no web server.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub url: ::std::option::Option<::std::string::String>,
+}
 ///What its user may take out of the app's windows. Machine policy may allow less, never more. Apps that share a `session` need the same.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Default, Eq, PartialEq)]
 #[serde(deny_unknown_fields)]
@@ -263,7 +271,7 @@ impl ::std::convert::TryFrom<::std::string::String> for AppThemeInject {
         value.parse()
     }
 }
-///The FDC3 app type. Qordia runs web apps.
+///The FDC3 app type.
 #[derive(
     ::serde::Deserialize,
     ::serde::Serialize,
@@ -277,13 +285,18 @@ impl ::std::convert::TryFrom<::std::string::String> for AppThemeInject {
     PartialOrd,
 )]
 pub enum AppType {
+    ///A web app, which the desk opens in windows of its own.
     #[serde(rename = "web")]
     Web,
+    ///A program that runs outside the desk, such as a Node.js service, and joins it over the local bridge with `@qordia/node`. The desk never starts it, so its `details` is `{}`, and it has no `window`, `session`, `protection` or `theme`.
+    #[serde(rename = "other")]
+    Other,
 }
 impl ::std::fmt::Display for AppType {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
         match *self {
             Self::Web => f.write_str("web"),
+            Self::Other => f.write_str("other"),
         }
     }
 }
@@ -292,6 +305,7 @@ impl ::std::str::FromStr for AppType {
     fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
         match value {
             "web" => Ok(Self::Web),
+            "other" => Ok(Self::Other),
             _ => Err("invalid value".into()),
         }
     }
@@ -862,6 +876,9 @@ pub struct PlatformManifest {
     pub apps: ::std::vec::Vec<App>,
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub auth: ::std::option::Option<Auth>,
+    ///Extensions: modules whose `qordia-module.json` has a `process`, a program in any language that the runtime starts after sign-in and stops as the user signs out, and starts again if it fails. Each joins the desk over its local bridge as itself, with what its entry grants it. Each comes from an npm package installed beside this manifest, or a folder relative to it, never from a URL or a `.tgz`, so a desk from a URL has none. Machine policy may turn the bridge, and with it extensions, off.
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub extensions: ::std::vec::Vec<Module>,
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub modules: ::std::option::Option<Modules>,
     pub platform: Platform,
@@ -1019,13 +1036,6 @@ pub struct TeamFile {
     pub integrity: ::std::option::Option<::std::string::String>,
     ///Where the file is, as in `team.source`.
     pub source: ::std::string::String,
-}
-///Where a web app loads from.
-#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]
-#[serde(deny_unknown_fields)]
-pub struct WebAppDetails {
-    ///An absolute https URL (or http on localhost), or a path relative to this manifest. When the manifest is a local file, a relative path names the entry page of a static bundle folder, which the runtime serves itself with no web server.
-    pub url: ::std::string::String,
 }
 ///How the app's windows open.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Default, Eq, PartialEq)]

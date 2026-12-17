@@ -53,6 +53,7 @@ impl Runtime {
         loaded: &Loaded,
         slot: Option<Slot>,
     ) -> Result<(), RuntimeError> {
+        self.opens_windows()?;
         let app = loaded.module.id.app_id();
         let instance = {
             let mut windows = self.module_windows();
@@ -346,7 +347,7 @@ impl Runtime {
             .collect()
     }
 
-    fn module_by(&self, app: &AppId) -> Option<&Loaded> {
+    pub(super) fn module_by(&self, app: &AppId) -> Option<&Loaded> {
         let mut modules = self.all_modules.modules().iter();
         modules.find(|loaded| loaded.module.id.app_id() == app)
     }

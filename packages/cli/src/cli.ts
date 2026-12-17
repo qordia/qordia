@@ -2,12 +2,14 @@
 // `qordia manifest keygen` and `qordia manifest sign`, which make the keys and signatures of
 // signed desks, `qordia audit verify`, which checks the runtime's audit files, and
 // `qordia theme validate`, `qordia theme new`, `qordia theme preview` and `qordia add theme`, which
-// check, start, show and add a theme. Only the public part of a key is ever printed.
+// check, start, show and add a theme, and `qordia extension pack`, which writes the npm packages of
+// an extension's binaries. Only the public part of a key is ever printed.
 import { spawn } from 'node:child_process';
 import { parseArgs } from 'node:util';
 
 import { addTheme } from './add';
 import { auditFolder, verifyAudit } from './audit';
+import { packExtension } from './extension';
 import { previewTheme } from './preview';
 import { signDesk, writeKey } from './sign';
 import { checkTheme, newTheme } from './theme';
@@ -40,7 +42,12 @@ const USAGE = `Usage:
       then installs it where npm keeps the packages of the desk whose manifest it names, by default
       qordia.json here, with no install script run, and names it in the manifest's theme.source. A
       theme the runtime would refuse changes nothing, and the command exits with 1. <package> is a
-      package's name, with a version or a tag if any.`;
+      package's name, with a version or a tag if any.
+  qordia extension pack [<folder>] --bin <platform>=<file>... --out <folder>
+      Writes into --out the npm packages of the extension in folder, by default this one, whose
+      program is a binary: one for each --bin, which npm installs only on its platform, Node.js's
+      name for it such as win32-x64, then the extension's own, which lists them as optional
+      dependencies and names them in its qordia-module.json. Publish them in the order printed.`;
 
 const args = parsed();
 const [group, command, ...operands] = args?.positionals ?? [];
@@ -50,25 +57,41 @@ const place = args?.values.for;
 const manifest = args?.values.manifest;
 const port = args?.values.port;
 const shown = args?.values['no-open'] !== true;
+const { bin: bins, out } = args?.values ?? {};
 const signing = key !== undefined || place !== undefined;
-const plain = !signing && manifest === undefined && port === undefined && shown;
+const packing = bins !== undefined || out !== undefined;
+const plain = !signing && !packing && manifest === undefined && port === undefined && shown;
 
 try {
   if (group === 'theme' && command === 'validate' && plain && operands.length <= 1) {
     const { text, passed } = await checkTheme(file ?? '.');
     report(text, passed);
-  } else if (group === 'theme' && command === 'preview' && !signing && manifest === undefined) {
+  } else if (
+    group === 'theme' &&
+    command === 'preview' &&
+    !signing &&
+    !packing &&
+    manifest === undefined
+  ) {
     await preview(operands);
   } else if (group === 'theme' && command === 'new' && plain && operands.length === 1) {
     console.log(`Wrote the theme ${await newTheme(String(file))} in ${String(file)}.`);
-  } else if (group === 'add' && command === 'theme' && !signing && operands.length === 1) {
+  } else if (
+    group === 'add' &&
+    command === 'theme' &&
+    !signing &&
+    !packing &&
+    operands.length === 1
+  ) {
     const { text, added } = await addTheme(String(file), manifest ?? 'qordia.json');
     report(text, added);
+  } else if (group === 'extension' && command === 'pack' && operands.length <= 1) {
+    await pack(file ?? '.', bins ?? [], out);
   } else if (group === 'audit' && command === 'verify' && plain) {
     verify(operands.length > 0 ? operands : [auditFolder()]);
   } else if (group !== 'manifest' || file === undefined || operands.length > 1) {
     usage();
-  } else if (manifest !== undefined) {
+  } else if (manifest !== undefined || packing) {
     usage();
   } else if (command === 'keygen' && !signing) {
     console.log(writeKey(file));
@@ -92,6 +115,29 @@ function verify(paths: string[]): void {
   const whole = broken ? 'a chain is broken' : 'every chain is whole';
   console.log(`${String(records)} records in ${String(runs)} runs: ${whole}.`);
   process.exitCode = broken ? 1 : 0;
+}
+
+/** Writes the packages of the extension in `folder` that hold `bins`, `<platform>=<file>`, into `to`. */
+async function pack(folder: string, bins: string[], to: string | undefined): Promise<void> {
+  const binaries = bins.map((bin) => {
+    const at = bin.indexOf('=');
+    return at < 0
+      ? { platform: '', file: bin }
+      : { platform: bin.slice(0, at), file: bin.slice(at + 1) };
+  });
+  const others = signing || manifest !== undefined || port !== undefined || !shown;
+  if (
+    to === undefined ||
+    binaries.length === 0 ||
+    binaries.some(({ platform }) => !platform) ||
+    others
+  ) {
+    usage();
+    return;
+  }
+  const written = await packExtension(folder, binaries, to);
+  console.log(`Wrote ${String(written.length)} packages. Publish them in this order:`);
+  console.log(written.map((each) => `  npm publish ${each}`).join('\n'));
 }
 
 /** Serves the preview of the theme in the folder `operands` names, until stopped. */
@@ -134,6 +180,8 @@ function parsed() {
       manifest: string,
       port: string,
       'no-open': { type: 'boolean' },
+      bin: { type: 'string', multiple: true },
+      out: string,
     } as const;
     return parseArgs({ allowPositionals: true, options });
   } catch {

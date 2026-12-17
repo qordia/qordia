@@ -239,11 +239,11 @@ pub fn tell(told: &Result<String, String>) {
     }
 }
 
-/// Reports a failure to start: on stderr, and in a dialog in release builds, which have no
-/// console on Windows.
-pub fn report_failure(message: &str) {
+/// Reports a failure to start: on stderr, and, unless the desk runs `headless` for a script, in a
+/// dialog in release builds, which have no console on Windows.
+pub fn report_failure(message: &str, headless: bool) {
     eprintln!("qordia: {message}");
-    if cfg!(not(debug_assertions)) {
+    if cfg!(not(debug_assertions)) && !headless {
         dialog(rfd::MessageLevel::Error, message);
     }
 }

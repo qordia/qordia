@@ -1,0 +1,16 @@
+{
+  "name": "@acme/pricer",
+  "version": "0.1.0",
+  "description": "A Qordia extension: a program the desk starts, which prices the instruments raised with GetPrice.",
+  "type": "module",
+  "files": [
+    "qordia-module.json",
+    "main.js"
+  ],
+  "dependencies": {
+    "@qordia/node": "*"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

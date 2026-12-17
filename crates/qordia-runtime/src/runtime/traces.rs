@@ -85,9 +85,7 @@ impl Runtime {
     /// `reply`, which also ends the span of the call `command` that `caller` made, if the desk
     /// keeps traces. FDC3 messages have spans of their own.
     pub(super) fn traced_reply(&self, caller: &Caller, command: Command, reply: Reply) -> Reply {
-        let (Some(telemetry), Caller::App(me) | Caller::Module(me)) =
-            (&self.ports.telemetry, caller)
-        else {
+        let (Some(telemetry), Some(me)) = (&self.ports.telemetry, caller.instance()) else {
             return reply;
         };
         if command == Command::Fdc3Post {

@@ -60,6 +60,36 @@ pub(crate) fn refused(package: Package, folder: &Url, source: PolicyError) -> Lo
     }
 }
 
+/// The folder of the npm package `name` in the nearest `node_modules` at or above `folder`, as
+/// Node.js finds it, but never at the root of a drive, where on Windows any user may make folders,
+/// nor outside the folder `top` when given.
+pub(crate) fn nearest_package(folder: &Path, name: &str, top: Option<&Path>) -> Option<PathBuf> {
+    for each in folder.ancestors() {
+        // The root of a drive.
+        each.parent()?;
+        if top.is_some_and(|top| !each.starts_with(top)) {
+            return None;
+        }
+        let package = each.join("node_modules").join(name);
+        if package.is_dir() {
+            return Some(package);
+        }
+    }
+    None
+}
+
+/// The folder of the extension that is the npm package `name`: in the `node_modules` folder beside
+/// the local manifest `manifest`, and nowhere else, as its program runs as the user.
+pub(crate) fn extension_folder(manifest: &Url, name: &str) -> Result<Url, LoadError> {
+    let missing = || LoadError::NoExtension {
+        name: name.to_owned(),
+    };
+    let path = manifest.to_file_path().map_err(|()| missing())?;
+    let folder = path.parent().ok_or_else(missing)?;
+    let found = nearest_package(folder, name, Some(folder)).ok_or_else(missing)?;
+    Url::from_directory_path(found).map_err(|()| missing())
+}
+
 /// The folder of the npm package `name`: the runtime's own in `own`, else the one in the nearest
 /// `node_modules` above the folder of `manifest` when that is a local file. Another user of the
 /// computer may have put that one there, so only in development (`dev`) does it go first, with the
@@ -75,15 +105,9 @@ pub(crate) fn package_folders(
         name: name.to_owned(),
     };
     let path = manifest.to_file_path().unwrap_or_default();
-    // Not at the root of a drive, where on Windows any user may make folders.
-    let mut above = path
-        .ancestors()
-        .skip(1)
-        .take_while(|folder| folder.parent().is_some());
-    let installed = above.find_map(|folder| {
-        let package = folder.join("node_modules").join(name);
-        package.is_dir().then_some(package)
-    });
+    let installed = path
+        .parent()
+        .and_then(|folder| nearest_package(folder, name, None));
     let own = own.map(|own| own.join(name)).filter(|p| p.is_dir());
     let url = |folder: PathBuf| Url::from_directory_path(folder).map_err(|()| missing());
     match (installed, own) {

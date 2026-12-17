@@ -1,13 +1,11 @@
 //! One try at signing in: its secrets, the page the browser opens, and the redirect back.
 
-use base64::Engine;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use qordia_core::Timestamp;
 use qordia_manifest::{Auth, is_desk_id};
 use secrecy::{ExposeSecret, SecretString};
 use url::Url;
 
-use crate::ports::{Entropy, ExchangeId, IdpError, NoEntropy};
+use crate::ports::{Entropy, ExchangeId, IdpError, NoEntropy, random_secret};
 use crate::scopes::joined;
 use crate::secret::hash;
 
@@ -42,7 +40,7 @@ impl Secrets {
     ///
     /// [`NoEntropy`] when the system has no randomness to give.
     pub fn new(desk: &str, entropy: &dyn Entropy) -> Result<Self, NoEntropy> {
-        let random = || entropy.bytes().map(|bytes| URL_SAFE_NO_PAD.encode(bytes));
+        let random = || random_secret(entropy);
         Ok(Self {
             state: format!("{desk}.{}", random()?),
             nonce: random()?,

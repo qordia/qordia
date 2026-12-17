@@ -54,21 +54,25 @@ impl Runtime {
     /// Reserves an instance of `app` and asks the host for its window.
     pub(super) fn launch(&self, app: &AppId, start: Start) -> Result<InstanceId, RuntimeError> {
         let app = self.app(app)?;
+        if !app.source.has_windows() {
+            return Err(RuntimeError::NoWindows(app.id.clone()));
+        }
         let instance = self.registry().reserve(&app.id, &*self.ports.ids)?;
         self.open_window(app, &instance, start)?;
         Ok(instance)
     }
 
-    /// Asks the host for the window of `instance`, reserved for `app`, unless the desk is locked or a
-    /// layout waits.
+    /// Asks the host for the window of `instance`, reserved for `app`, unless the desk runs headless
+    /// or is locked, or a layout waits.
     pub(super) fn open_window(
         &self,
         app: &App,
         instance: &InstanceId,
         start: Start,
     ) -> Result<(), RuntimeError> {
-        let spec = self.app_spec(app, instance, &start);
-        let asked = self.user().and_then(|user| {
+        let asked = self.app_spec(app, instance, &start).and_then(|spec| {
+            self.opens_windows()?;
+            let user = self.user()?;
             if self.is_layout_due() {
                 return Err(RuntimeError::Unsettled);
             }
@@ -94,14 +98,25 @@ impl Runtime {
     }
 
     /// The window of `app`, as `instance`, where it is to `start`.
-    pub(super) fn app_spec(&self, app: &App, instance: &InstanceId, start: &Start) -> WindowSpec {
-        WindowSpec {
+    ///
+    /// # Errors
+    ///
+    /// [`RuntimeError::NoWindows`] for an app that runs outside the desk.
+    pub(super) fn app_spec(
+        &self,
+        app: &App,
+        instance: &InstanceId,
+        start: &Start,
+    ) -> Result<WindowSpec, RuntimeError> {
+        let content =
+            content(&app.source).ok_or_else(|| RuntimeError::NoWindows(app.id.clone()))?;
+        Ok(WindowSpec {
             kind: Kind::App,
             app: app.id.clone(),
             instance: instance.clone(),
             key: app.key.clone(),
             title: app.title.clone(),
-            content: content(&app.source),
+            content,
             storage: self.storage(app.session.clone()),
             protection: self.protection_of(app.into()),
             copy_notice: self.copy_notice(app.into()),
@@ -113,7 +128,7 @@ impl Runtime {
             theme: if app.themed { self.page_theme() } else { None },
             // Apps paint their own pages, as they do anywhere else.
             translucent: false,
-        }
+        })
     }
 
     /// Where the pages of an app or module of `session` keep what they store: off the disk when the
@@ -365,11 +380,12 @@ impl Runtime {
     }
 }
 
-fn content(source: &AppSource) -> Content {
+fn content(source: &AppSource) -> Option<Content> {
     match source {
-        AppSource::Remote(url) => Content::Remote(url.clone()),
-        AppSource::Bundle { entry, .. } => Content::Bundle {
+        AppSource::Remote(url) => Some(Content::Remote(url.clone())),
+        AppSource::Bundle { entry, .. } => Some(Content::Bundle {
             path: entry.clone(),
-        },
+        }),
+        AppSource::Bridge => None,
     }
 }

@@ -1,6 +1,7 @@
-//! Each limit's cap: on a size, or on a count.
+//! Each limit's cap, on a size or on a count, and checks against it.
 
 use super::Limit;
+use crate::error::CoreError;
 
 impl Limit {
     /// The cap of a limit on a size, in bytes, characters or pixels, or 0 for one on a count.
@@ -46,6 +47,7 @@ impl Limit {
             Self::ThemeTokens | Self::TeamEntries | Self::StringEntries => 4096,
             Self::QueueDepth | Self::DocumentsPerPlace | Self::ProxyBypassEntries => 1024,
             Self::PolicyEntries | Self::ModuleFiles | Self::AuditFiles | Self::LogFiles => 1000,
+            Self::Instances => 256 + 16 + 64,
             Self::ListenersPerChannel
             | Self::ListenersPerInstance
             | Self::Apps
@@ -70,7 +72,15 @@ impl Limit {
             | Self::KeysPerApp
             | Self::CachedTokens
             | Self::PendingTokens
-            | Self::ResolverEntries => 64,
+            | Self::ResolverEntries
+            | Self::BridgeClients => 64,
+            _ => self.small_count(),
+        }
+    }
+
+    /// The cap of a limit on a count of 32 or fewer, or 0 for any other limit.
+    const fn small_count(self) -> usize {
+        match self {
             Self::WindowsPerApp
             | Self::ContextTypesPerIntent
             | Self::ContextTypesPerListener
@@ -105,9 +115,49 @@ impl Limit {
     }
 }
 
+impl Limit {
+    /// The largest allowed value.
+    #[must_use]
+    pub const fn max(self) -> usize {
+        match self.size() {
+            0 => self.count(),
+            size => size,
+        }
+    }
+
+    /// `text` cut to the cap, in characters.
+    #[must_use]
+    pub fn cut(self, text: &str) -> String {
+        text.chars().take(self.max()).collect()
+    }
+
+    /// Checks `actual` against the cap. Reaching the cap exactly is allowed.
+    ///
+    /// # Errors
+    ///
+    /// [`CoreError::LimitExceeded`] when `actual` is above [`Limit::max`].
+    pub const fn check(self, actual: usize) -> Result<(), CoreError> {
+        let max = self.max();
+        if actual > max {
+            return Err(CoreError::LimitExceeded {
+                limit: self,
+                max,
+                actual,
+            });
+        }
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_agent_has_room_for_every_window_module_and_bridge_client() {
+        let all = Limit::Windows.max() + Limit::Modules.max() + Limit::BridgeClients.max();
+        assert_eq!(Limit::Instances.max(), all);
+    }
 
     #[test]
     fn each_limit_is_in_one_table() {

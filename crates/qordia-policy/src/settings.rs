@@ -72,6 +72,7 @@ pub(crate) struct Settings {
     pub(crate) modules: Option<Vec<ModulePattern>>,
     pub(crate) registries: Option<Vec<Prefix>>,
     pub(crate) require_integrity: bool,
+    pub(crate) bridge: bool,
     /// Whether pages sign in with the Windows account. Only the computer's policy sets it.
     pub(crate) single_sign_on: bool,
     /// The most a desk may keep on disk.
@@ -123,6 +124,7 @@ impl Settings {
             modules: reader.list("AllowedModules", ModulePattern::parse, modules_fix),
             registries: reader.list("AllowedModuleRegistries", Prefix::parse, URL_FIX),
             require_integrity: reader.flag("RequireModuleIntegrity", true),
+            bridge: reader.flag("BridgeEnabled", false),
             single_sign_on: reader.flag("WebViewSingleSignOn", false),
             local_mode: reader
                 .choice(

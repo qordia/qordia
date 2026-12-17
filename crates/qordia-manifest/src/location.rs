@@ -2,9 +2,10 @@
 //! own location. Only https, or plain http on a loopback host, may be loaded from the
 //! network; files may be loaded only from a local manifest's own folder.
 
+use qordia_types::manifest_v1::{self as record, AppType};
 use url::Url;
 
-use crate::error::Issue;
+use crate::error::{Issue, Issues};
 use crate::model::AppSource;
 use crate::place::inside;
 
@@ -152,6 +153,36 @@ pub(crate) fn is_loopback(url: &Url) -> bool {
     url.host_str().is_some_and(|host| LOOPBACK.contains(&host))
 }
 
+/// Where the app of `record` comes from: a web app's `details.url`, or nowhere for an app of `type`
+/// `other`. Its `details` must be those of its `type`.
+pub(crate) fn source_of(
+    record: &record::App,
+    base: &Base,
+    at: &impl Fn(&str) -> String,
+    issues: &mut Issues,
+) -> Option<AppSource> {
+    match (record.type_, &record.details.url) {
+        (AppType::Web, Some(url)) => {
+            let url = issues.keep(base.resolve(url, &at("details.url")))?;
+            Some(app_source(url))
+        }
+        (AppType::Other, None) => Some(AppSource::Bridge),
+        (AppType::Web, None) => {
+            let problem = "a web app needs the `url` it loads from";
+            let fix =
+                "give `details.url`, or make it `\"type\": \"other\"` if it runs outside the desk";
+            issues.push(Issue::new(at("details"), problem, fix));
+            None
+        }
+        (AppType::Other, Some(_)) => {
+            let problem = "an app of `type` `other` runs outside the desk, so it has no `url`";
+            let fix = "give it `\"details\": {}`, or make it `\"type\": \"web\"`";
+            issues.push(Issue::new(at("details.url"), problem, fix));
+            None
+        }
+    }
+}
+
 /// Splits a resolved app URL into where it loads from. A `file:` URL names the entry page
 /// of a static bundle, whose folder is the bundle's root.
 pub(crate) fn app_source(url: Url) -> AppSource {
@@ -196,7 +227,7 @@ mod tests {
     fn bundle(raw: &str) -> (String, String) {
         match app_source(local().resolve(raw, "p").unwrap()) {
             AppSource::Bundle { root, entry } => (root.to_string(), entry),
-            AppSource::Remote(url) => panic!("{url} is remote"),
+            other => panic!("{other:?} is not a bundle"),
         }
     }
 

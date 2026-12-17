@@ -128,9 +128,9 @@ fn an_intent_needs_a_name_of_one_to_the_id_length_cap() {
 }
 
 #[test]
-fn only_every_app_and_every_windows_worth_of_offers_is_read() {
+fn only_every_app_and_every_instances_worth_of_offers_is_read() {
     let (desk, [resolver, blotter, _]) = resolving();
-    let cap = Limit::Apps.max() + Limit::Windows.max();
+    let cap = Limit::Apps.max() + Limit::Instances.max();
     let mut apps = vec![json!({ "appId": "stranger" }); cap - 1];
     apps.push(json!({ "appId": "chart" }));
     choose(

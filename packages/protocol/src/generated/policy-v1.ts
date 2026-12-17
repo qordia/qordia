@@ -53,6 +53,10 @@ export interface Policy {
    */
   RequireModuleIntegrity?: boolean;
   /**
+   * When disabled, desks open no local bridge, so programs outside a desk, such as Node.js services, cannot join it, and desks start none of their extensions.
+   */
+  BridgeEnabled?: boolean;
+  /**
    * When enabled, pages in desks sign in to Microsoft Entra ID and Microsoft accounts with the account the user is logged on to Windows with, as in Edge. Each app keeps its own cookies, so without it a user may have to sign in to each app. Any page a desk shows can use it. Windows only. Computer policy only: a user's value is ignored.
    */
   WebViewSingleSignOn?: boolean;

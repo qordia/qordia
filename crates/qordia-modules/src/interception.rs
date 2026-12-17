@@ -97,9 +97,7 @@ impl<M: Clone> Interception<M> {
         let stops = order.iter().filter(|stop| self.page(stop).is_some());
         let (chain, step) = Chain::begin(stops.cloned().collect(), arrived, now);
         let question = self.step(from, message, chain, step, now);
-        debug_assert!(
-            self.asked.len() + self.done.len() <= Limit::Windows.max() + Limit::Modules.max()
-        );
+        debug_assert!(self.asked.len() + self.done.len() <= Limit::Instances.max());
         question
     }
 

@@ -1,0 +1,54 @@
+// `@qordia/node` and the packages of ours it needs, packed as npm would fetch them once they are
+// published, for the tests that install it with plain npm.
+import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { basename, join, relative } from 'node:path';
+
+import { run } from './programs.mjs';
+
+const PACKAGES = ['@qordia/node', '@qordia/protocol', '@qordia/sdk-fdc3', '@qordia/platform'];
+
+/**
+ * Builds and packs `@qordia/node` and the packages it needs into the folder `packs`. Returns the
+ * tarball of each, by package name.
+ * @param {string} packs
+ * @returns {Record<string, string>}
+ */
+export function packNode(packs) {
+  run('pnpm', ['--filter', '@qordia/node...', 'build'], '.');
+  mkdirSync(packs, { recursive: true });
+  run('pnpm', ['--filter', '@qordia/node...', 'pack', '--pack-destination', packs], '.');
+  const files = readdirSync(packs);
+  const tarball = (/** @type {string} */ name) => {
+    const prefix = `${name.slice(1).replace('/', '-')}-`;
+    const file = files.find(
+      (each) => each.startsWith(prefix) && /^\d/.test(each.slice(prefix.length)),
+    );
+    if (file === undefined) throw new Error(`pnpm packed no ${name} in ${packs}`);
+    return join(packs, file);
+  };
+  return Object.fromEntries(PACKAGES.map((name) => [name, tarball(name)]));
+}
+
+/**
+ * Installs the `tarballs` with npm in the folder `folder`, a project of its own. npm takes each
+ * package they need from `overrides`, its tarball by its name, in place of the registry.
+ * @param {string} folder
+ * @param {string[]} tarballs
+ * @param {Record<string, string>} overrides
+ */
+export function npmInstall(folder, tarballs, overrides) {
+  mkdirSync(folder, { recursive: true });
+  const from = (/** @type {string} */ tarball) =>
+    `file:${relative(folder, tarball).replaceAll('\\', '/')}`;
+  const specs = Object.entries(overrides).map(
+    ([name, tarball]) => /** @type {[string, string]} */ ([name, from(tarball)]),
+  );
+  const project = {
+    name: basename(folder),
+    private: true,
+    type: 'module',
+    overrides: Object.fromEntries(specs),
+  };
+  writeFileSync(join(folder, 'package.json'), JSON.stringify(project, null, 2));
+  run('npm', ['install', '--no-audit', '--no-fund', ...tarballs], folder);
+}

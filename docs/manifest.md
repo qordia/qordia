@@ -23,6 +23,9 @@ it changes (see [Changing a module while the desk runs](modules.md#changing-a-mo
 Only an argument of its own turns it on: no `qordia://` link can, and starting a desk that already
 runs does not change it.
 
+`--headless` starts the desk without windows, for its programs on the bridge alone: see
+[A desk without windows](bridge.md#a-desk-without-windows).
+
 ## A small desk
 
 ```json
@@ -54,6 +57,7 @@ runs does not change it.
 | `auth` | no | How users sign in ([below](#sign-in)). Without it, nobody does. |
 | `state` | no | How layouts and app state are kept ([below](#layouts-and-state)). |
 | `modules` | no | Modules that extend the desk ([below](#modules)). Without it, the desk gets Qordia's own. |
+| `extensions` | no | Programs, in any language, that the runtime starts and that join the desk ([below](#extensions)). |
 | `theme` | no | The desk's look ([below](#theme)). Without it, the desk has Qordia's default theme. |
 | `strings` | no | String packages that translate the desk's modules or change their words ([below](#strings)). |
 | `team` | no | The team's defaults for settings, keys and the theme's tokens ([below](#team-defaults)). |
@@ -61,10 +65,24 @@ runs does not change it.
 ### Apps
 
 An app is an [FDC3 App Directory v2](https://fdc3.finos.org/docs/3.0/app-directory/spec)
-record. `appId`, `title`, `type` (`"web"`) and `details.url` are required. Every other AppD
-field is accepted with its AppD name, so an existing AppD record works unchanged. That includes
-`name` and `customConfig`, which FDC3 3.0 removed. The only exception is a plain-http URL to a
-remote host, which Qordia refuses.
+record. `appId`, `title`, `type` and `details` are required. Every other AppD field is accepted
+with its AppD name, so an existing AppD record works unchanged. That includes `name` and
+`customConfig`, which FDC3 3.0 removed. The only exception is a plain-http URL to a remote host,
+which Qordia refuses.
+
+`type` is one of:
+- `"web"`: the app opens in the desk's windows from `details.url`
+  ([below](#where-an-app-loads-from)).
+- `"other"`: a program that runs outside the desk, such as a Node.js service, and joins it over
+  the [local bridge](bridge.md). Its `details` is `{}`. The desk never starts it, and it has no window, so it
+  takes none of `window`, `session`, `protection` and `theme`, and no layout opens it. While it
+  runs, other apps find it and raise its intents as they do a web app's, and it gets only the
+  `permissions` its entry lists.
+
+```json
+{ "appId": "prices", "title": "Prices", "type": "other", "details": {},
+  "interop": { "intents": { "listensFor": { "GetPrice": { "contexts": ["fdc3.instrument"] } } } } }
+```
 
 Other FDC3 apps see `title`, `version`, `tooltip`, `description`, `icons` and `screenshots`
 as the app's FDC3 metadata. Other apps load the images, so each `src` must be an https URL
@@ -195,6 +213,36 @@ Six permissions are for modules only, and a manifest that gives one to an app is
 - `screen.reserve`: keep a strip along an edge of the primary monitor for the module's window while
   it shows, so other windows maximise beside it. Only Windows keeps one (see
   [its window](modules.md#its-window)).
+
+### Extensions
+
+An extension is a module whose `qordia-module.json` has a `process` in place of `main`: a program,
+in any language, that the runtime starts once someone who has it is signed in, runs while the desk
+is locked, and stops as they sign out or lose it. It joins the desk over its [local bridge](bridge.md) as itself, once, and has
+FDC3 and the desk's events: it listens for intents and joins channels as it runs. State, tokens and
+the user's name are for apps: a program that needs them is an app of `type` `other`.
+
+```json
+"extensions": [
+  { "source": "@acme/pricer" },
+  { "source": "./extensions/news", "roles": ["traders"] }
+]
+```
+
+The runtime starts an extension again when its program ends, when it does not join the desk within
+15 seconds, or when it runs on 5 seconds after its connection to the desk ended: after 1, 2 and 4
+seconds, at most 3 times in 10 minutes. Then it leaves it stopped until the desk starts again. The
+audit records `extension.failed` with how, each time, and `extension.stopped`.
+
+A binary for another platform, or one in a package that is not installed, is no use here: the
+runtime leaves out the extension, and says why. Machine policy that turns off the bridge
+(`BridgeEnabled`) starts no extension, and none runs under `RequireModuleIntegrity`, since an
+extension cannot be pinned.
+
+Each entry is the same as a module's, but its `source` is an npm package installed beside this
+manifest, or the path of a folder relative to it, never a URL or a `.tgz`: so a desk from a URL has
+no extensions. Each module is listed once, in `modules` or `extensions`, and the desk has at most
+16 of both. The runtime leaves out a module listed in the wrong list, and says why.
 
 ### Theme
 

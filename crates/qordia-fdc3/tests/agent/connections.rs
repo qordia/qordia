@@ -82,9 +82,9 @@ fn an_instance_holds_at_most_the_listener_cap() {
 }
 
 #[test]
-fn at_most_the_window_cap_of_instances_connect() {
+fn at_most_the_instance_cap_of_instances_connect() {
     let mut desk = Desk::new();
-    for n in 0..Limit::Windows.max() {
+    for n in 0..Limit::Instances.max() {
         desk.connect(&format!("i{n}"), "blotter");
     }
     let extra = Input::Connected {

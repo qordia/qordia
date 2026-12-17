@@ -1,0 +1,169 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://qordia.app/schemas/ipc/qordia/wscp.v1.json",
+  "title": "WscpMessage",
+  "description": "A step of the handshake on the desk's local bridge, before any FDC3 message. It follows the draft FDC3 WebSocket Connection Protocol (WSCP) 1.0, which FDC3 has not published yet: this copy goes once FINOS publishes theirs. The program always connects, so it sends the shared secret and the desk does not.",
+  "oneOf": [
+    { "$ref": "#/definitions/WscpApplicationConnect" },
+    { "$ref": "#/definitions/WscpDesktopAgentConnect" },
+    { "$ref": "#/definitions/WscpConnectFailed" },
+    { "$ref": "#/definitions/WscpGoodbye" }
+  ],
+  "definitions": {
+    "WscpApplicationConnect": {
+      "title": "WscpApplicationConnect",
+      "description": "The first message a program sends once its WebSocket opens.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "payload", "meta"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["WSCPApplicationConnect"]
+        },
+        "payload": {
+          "$ref": "#/definitions/WscpApplicationConnectPayload"
+        },
+        "meta": {
+          "$ref": "#/definitions/WscpConnectionStepMeta"
+        }
+      }
+    },
+    "WscpApplicationConnectPayload": {
+      "title": "WscpApplicationConnectPayload",
+      "description": "What the program says of itself.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["protocolVersion"],
+      "properties": {
+        "protocolVersion": {
+          "$ref": "#/definitions/WscpProtocolVersion"
+        },
+        "sharedSecret": {
+          "description": "The secret the desk gave this program: from the desk's bridge file for an app of `type` `other`, or from `QORDIA_BRIDGE_SECRET` for an extension the desk started. It alone says who the program is. A desk refuses a program without one.",
+          "type": "string"
+        }
+      }
+    },
+    "WscpDesktopAgentConnect": {
+      "title": "WscpDesktopAgentConnect",
+      "description": "The desk took the program: FDC3 messages may follow.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "payload", "meta"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["WSCPDesktopAgentConnect"]
+        },
+        "payload": {
+          "$ref": "#/definitions/WscpDesktopAgentConnectPayload"
+        },
+        "meta": {
+          "$ref": "#/definitions/WscpConnectionStepMeta"
+        }
+      }
+    },
+    "WscpDesktopAgentConnectPayload": {
+      "title": "WscpDesktopAgentConnectPayload",
+      "description": "Who the program is to the desk.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["protocolVersion", "implementationMetadata"],
+      "properties": {
+        "protocolVersion": {
+          "$ref": "#/definitions/WscpProtocolVersion"
+        },
+        "implementationMetadata": {
+          "description": "What FDC3's `getInfo` answers the program: the desktop agent, and in `appMetadata` the program's `appId` and its `instanceId` for this connection.",
+          "type": "object",
+          "additionalProperties": true
+        }
+      }
+    },
+    "WscpConnectFailed": {
+      "title": "WscpConnectFailed",
+      "description": "The desk refused the program. It then closes the WebSocket with a code that names the error.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "payload", "meta"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["WSCPConnectFailed"]
+        },
+        "payload": {
+          "$ref": "#/definitions/WscpConnectFailedPayload"
+        },
+        "meta": {
+          "$ref": "#/definitions/WscpConnectionStepMeta"
+        }
+      }
+    },
+    "WscpConnectFailedPayload": {
+      "title": "WscpConnectFailedPayload",
+      "description": "Why the desk refused the program.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["message"],
+      "properties": {
+        "message": {
+          "description": "What went wrong, for people. It never holds the secret.",
+          "type": "string"
+        }
+      }
+    },
+    "WscpGoodbye": {
+      "title": "WscpGoodbye",
+      "description": "The program is leaving. The desk closes the WebSocket, and the program may connect again with the same secret.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "meta"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["WSCPGoodbye"]
+        },
+        "meta": {
+          "$ref": "#/definitions/WscpDisconnectStepMeta"
+        }
+      }
+    },
+    "WscpProtocolVersion": {
+      "title": "WscpProtocolVersion",
+      "description": "The version of the handshake.",
+      "type": "string",
+      "enum": ["1.0"]
+    },
+    "WscpConnectionStepMeta": {
+      "title": "WscpConnectionStepMeta",
+      "description": "When a step of the handshake was sent, and the attempt it is part of.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["timestamp", "connectionAttemptUuid"],
+      "properties": {
+        "timestamp": {
+          "description": "When it was sent, in ISO 8601.",
+          "type": "string"
+        },
+        "connectionAttemptUuid": {
+          "description": "A UUID the program makes for each attempt to connect. The desk's answer repeats it.",
+          "type": "string"
+        }
+      }
+    },
+    "WscpDisconnectStepMeta": {
+      "title": "WscpDisconnectStepMeta",
+      "description": "When the program said goodbye.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["timestamp"],
+      "properties": {
+        "timestamp": {
+          "description": "When it was sent, in ISO 8601.",
+          "type": "string"
+        }
+      }
+    }
+  }
+}

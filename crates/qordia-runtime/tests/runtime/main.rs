@@ -2,6 +2,7 @@
 #![cfg(test)]
 
 mod auditing;
+mod bridge;
 mod calls;
 mod channels;
 mod choices;
@@ -10,9 +11,11 @@ mod commands;
 mod copying;
 mod desk_settings;
 mod edges;
+mod extensions;
 mod fdc3;
 mod gauges;
 mod granting;
+mod headless;
 mod hotkeys;
 mod inspecting;
 mod intercepting;
@@ -40,6 +43,7 @@ mod slots;
 mod splashing;
 mod state;
 mod strings;
+mod supervising;
 mod support;
 mod sync;
 mod teams;

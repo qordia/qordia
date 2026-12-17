@@ -3,6 +3,7 @@
 
 use std::error::Error;
 use std::io;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, sync_channel};
 use std::thread;
@@ -11,8 +12,8 @@ use qordia_adapter_http::{HttpIdp, HttpStateService, Network, SystemBrowser, Sys
 use qordia_adapter_keyring::OsKeyring;
 use qordia_adapter_sqlite::SqliteStore;
 use qordia_adapter_tauri::{
-    OsNotifier, OsPresence, OsRandom, SystemLookReader, TauriWindowHost, grant, hotkeys,
-    manage_pages, system_locale, tray, webview_crash_reports,
+    LoggedNotifier, OsNotifier, OsPresence, OsRandom, SystemLookReader, TauriWindowHost, grant,
+    hotkeys, manage_pages, system_locale, tray, webview_crash_reports,
 };
 use qordia_audit::Auditor;
 use qordia_auth::Report;
@@ -20,12 +21,15 @@ use qordia_core::Limit;
 use qordia_manifest::{LocalMode, Manifest};
 use qordia_modules::Registry;
 use qordia_policy::Policies;
-use qordia_runtime::{Ports, RoleDefaults, Runtime, StateService, StateSync, store_key};
+use qordia_runtime::{
+    Ports, RoleDefaults, Runtime, StateService, StateSync, SystemNotifier, store_key,
+};
 use qordia_strings::Strings;
 use qordia_theme::ThemeStack;
 use tauri::image::Image;
 use tauri::{App, Manager};
 
+use crate::bridge::{Bridge, open_bridge};
 use crate::folders::Kept;
 use crate::{audit, crashes, diagnostics};
 
@@ -47,6 +51,8 @@ pub(crate) struct Desk {
     pub(crate) secrets: Arc<OsKeyring>,
     /// Started by a developer, with dev tools.
     pub(crate) dev: bool,
+    /// Started headless, by a script: its agent, bridge and extensions run, and it shows nothing.
+    pub(crate) headless: bool,
     /// Opened from the copy kept of its manifest, as its server does not answer.
     pub(crate) offline: bool,
     pub(crate) policies: Policies,
@@ -58,9 +64,10 @@ pub(crate) struct Desk {
 
 /// Starts `desk`'s runtime in `app`, with the threads that keep it up.
 pub(crate) fn setup(app: &mut App, desk: Desk) -> Result<(), Box<dyn Error>> {
-    let (ports, dues, reported) = ports(app, &desk)?;
+    let (ports, dues, reported, bridge) = ports(app, &desk)?;
     let runtime = Runtime::new(desk.manifest, desk.modules, ports)
         .with_dev(desk.dev)
+        .with_headless(desk.headless)
         .with_own_icon(desk.icon.is_some())
         .with_unmanaged(!desk.policies.is_managed())
         .with_team(desk.team)
@@ -96,13 +103,7 @@ pub(crate) fn setup(app: &mut App, desk: Desk) -> Result<(), Box<dyn Error>> {
             keyring,
         );
     }
-    let kept = desk.kept;
-    let diagnose = move |runtime: &Runtime| {
-        diagnostics::to_downloads(&kept, reports.as_deref(), runtime);
-    };
-    tray(app, desk.icon, diagnose)?;
-    #[cfg(any(windows, target_os = "linux"))]
-    register_link_scheme(app);
+    show_in_system(app, desk.headless, desk.icon, desk.kept, reports)?;
     if desk.offline {
         runtime.opened_offline();
     }
@@ -112,17 +113,48 @@ pub(crate) fn setup(app: &mut App, desk: Desk) -> Result<(), Box<dyn Error>> {
         runtime.restarted(after);
     }
     runtime.start();
+    match open_bridge(app, &runtime, bridge) {
+        // A headless desk does nothing else.
+        Err(error) if desk.headless => return Err(error.into()),
+        Err(error) => tracing::error!(%error),
+        Ok(()) => {}
+    }
     keep_up(runtime, dues, reported)?;
-    // A developer starts the desk again themselves.
+    // A developer, or the script that runs a headless desk, starts it again themselves.
     #[cfg(windows)]
-    if !desk.dev {
+    if !desk.dev && !desk.headless {
         crate::watchdog::start(app.handle());
     }
     Ok(())
 }
 
-/// A runtime's ports, with where it hears that a sync is due and what sign-in reported.
-type Wired = (Ports, Receiver<()>, Receiver<Report>);
+/// Adds the desk's tray, whose menu saves the diagnostics of the desk that keeps `kept` and has
+/// its webviews' crash `reports` there, and points `qordia://` links at the desk. A `headless`
+/// desk shows nowhere, not even in the Dock.
+fn show_in_system(
+    app: &mut App,
+    headless: bool,
+    icon: Option<Image<'static>>,
+    kept: Kept,
+    reports: Option<PathBuf>,
+) -> tauri::Result<()> {
+    if headless {
+        #[cfg(target_os = "macos")]
+        app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+        return Ok(());
+    }
+    let diagnose = move |runtime: &Runtime| {
+        diagnostics::to_downloads(&kept, reports.as_deref(), runtime);
+    };
+    tray(app, icon, diagnose)?;
+    #[cfg(any(windows, target_os = "linux"))]
+    register_link_scheme(app);
+    Ok(())
+}
+
+/// A runtime's ports, with where it hears that a sync is due and what sign-in reported, and the
+/// bridge it opens once it runs.
+type Wired = (Ports, Receiver<()>, Receiver<Report>, Option<Bridge>);
 
 /// The ports of `desk`'s runtime in `app`.
 fn ports(app: &mut App, desk: &Desk) -> Result<Wired, Box<dyn Error>> {
@@ -147,13 +179,22 @@ fn ports(app: &mut App, desk: &Desk) -> Result<Wired, Box<dyn Error>> {
     let (due, dues) = sync_channel(1);
     let telemetry = desk.policies.telemetry();
     let spans = telemetry.and_then(|it| audit::spans(&it, &desk.network, &desk.secrets));
+    let bridge = Bridge::of(&desk.manifest, &desk.policies, &desk.kept, random.clone());
+    // A headless desk was checked to have programs and policy that opens its bridge.
+    if bridge.is_none() && desk.headless {
+        return Err(
+            "a headless desk needs its bridge, and the runtime has no folder for it".into(),
+        );
+    }
     let ports = Ports {
         host: Arc::new(TauriWindowHost::new(app.handle().clone())),
         ids: random.clone(),
         events: pages.clone(),
-        notifier: Arc::new(notifier(app)),
+        notifier: notifier(app, desk.headless),
         hotkeys: hotkeys(app.handle()),
         transport: pages,
+        bridge: bridge.as_ref().map(Bridge::port),
+        processes: bridge.as_ref().map(Bridge::processes),
         clock: Arc::new(SystemClock),
         idp: Arc::new(HttpIdp::new(&desk.network, tasks.clone(), reports.clone())?),
         browser: Arc::new(SystemBrowser::new(tasks, reports)),
@@ -166,14 +207,18 @@ fn ports(app: &mut App, desk: &Desk) -> Result<Wired, Box<dyn Error>> {
         telemetry: spans,
         appearance: Arc::new(SystemLookReader),
     };
-    Ok((ports, dues, reported))
+    Ok((ports, dues, reported, bridge))
 }
 
 /// The notifier of `app`, whose toasts show the icon of its windows: the desk's, its theme's or
-/// the runtime's.
-fn notifier(app: &App) -> OsNotifier {
+/// the runtime's. A `headless` desk logs them instead.
+fn notifier(app: &App, headless: bool) -> Arc<dyn SystemNotifier> {
+    if headless {
+        return Arc::new(LoggedNotifier);
+    }
     let folder = app.path().app_local_data_dir().ok();
-    OsNotifier::new(&app.config().identifier).with_logo(app.default_window_icon(), folder)
+    let notifier = OsNotifier::new(&app.config().identifier);
+    Arc::new(notifier.with_logo(app.default_window_icon(), folder))
 }
 
 /// Has `runtime` sync each time it is `due`, and hear what sign-in `reported`, on threads of

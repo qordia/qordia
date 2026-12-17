@@ -1,0 +1,138 @@
+import type { AppIdentifier, DesktopAgent } from '@finos/fdc3-standard';
+import { type Auth, type State, createPlatform } from '@qordia/platform';
+import { QordiaError, createConnection } from '@qordia/protocol';
+import {
+  type AgentMessage,
+  EXCHANGE_TIMEOUT_MS,
+  QordiaMessaging,
+  askUser,
+  createDesktopAgent,
+} from '@qordia/sdk-fdc3';
+
+import { type Place, find } from './discovery';
+import { type ConnectionState, Link } from './link';
+import { lasting, settle } from './restore';
+import type { Heard, Open } from './socket';
+
+export interface ConnectOptions {
+  /**
+   * One of the desk's apps of `type` `other`, which this program is. Leave it out in a program
+   * that the runtime started, which joins as itself.
+   */
+  appId?: string;
+  /** The id of the desk to join, when more than one running desk has the app. */
+  desk?: string;
+  /** How long `connect` looks for the desk, in ms: 30 000 by default. */
+  timeout?: number;
+  /** Whether to join the desk again after the connection drops: true by default. */
+  reconnect?: boolean;
+}
+
+/** A program's place on the desk. */
+export interface Desk {
+  /** Standard FDC3 3.0, as `window.fdc3` is in the desk's windows. */
+  readonly fdc3: DesktopAgent;
+  /** What apps keep on the desk, as in `@qordia/platform`. */
+  readonly state: State;
+  /** The user who signed in to the desk, as in `@qordia/platform`. */
+  readonly auth: Pick<Auth, 'getToken' | 'getUser' | 'onSignOut' | 'onSessionChange'>;
+  /** Calls `handler` each time the connection to the desk drops, comes back or closes. */
+  onConnectionChange(handler: (state: ConnectionState) => void): { unsubscribe(): void };
+  /** Leaves the desk. */
+  close(): Promise<void>;
+}
+
+/** The FDC3 proxy's messaging over `link`, as the app instance that the desk made it each time. */
+class BridgeMessaging extends QordiaMessaging {
+  readonly #link: Link;
+
+  constructor(link: Link) {
+    super(link.identity, (json) => {
+      link.post(json);
+    });
+    this.#link = link;
+  }
+
+  override getAppIdentifier(): AppIdentifier {
+    return this.#link.identity;
+  }
+}
+
+/** `connect`, looking for the desk in `place` and opening its sockets with `open`. */
+export async function connectTo(options: ConnectOptions, place: Place, open: Open): Promise<Desk> {
+  const { appId, desk, timeout = 30_000, reconnect = true } = options;
+  const missing = `no running desk has the app ${String(appId)}`;
+  // A program that the runtime started joins without an app, and ends with its connection, as the
+  // runtime starts it again.
+  const again = reconnect && appId !== undefined;
+  const linking = { find: () => find({ appId, desk }, place), open, reconnect: again, missing };
+  const link = await Link.open(linking, timeout);
+  try {
+    const agent = await desktopAgent(link);
+    const platform = createPlatform(createConnection(link.ipc));
+    const state = lasting(platform.state);
+    link.restore = () => settle([agent.restore(), state.reread()]);
+    return {
+      fdc3: agent.fdc3,
+      state: state.state,
+      auth: platform.auth,
+      onConnectionChange: (handler) => link.onChange(handler),
+      close: () => link.close(),
+    };
+  } catch (error) {
+    await link.close();
+    const why = error instanceof Error ? error.message : String(error);
+    throw new QordiaError({ code: 'internal', message: `FDC3 could not start: ${why}` });
+  }
+}
+
+/**
+ * The FDC3 desktop agent over `link`, connected, and what brings back what it had once the program
+ * joined the desk again: its user channel, its app channels and then its listeners, which listen
+ * again even if a channel cannot come back.
+ */
+async function desktopAgent(link: Link): Promise<{ fdc3: DesktopAgent; restore(): Promise<void> }> {
+  const messaging = new BridgeMessaging(link);
+  // No more than the desk's own cap on app channels, as each came from the desk.
+  const appChannels = new Set<string>();
+  link.onFdc3 = (message) => {
+    noteAppChannel(message, appChannels);
+    messaging.receive(message as unknown as AgentMessage);
+  };
+  const fdc3 = createDesktopAgent(messaging, askUser(link.ipc));
+  const restore = async () => {
+    const channel = await fdc3.getCurrentChannel();
+    const channels = settle([
+      channel === null ? Promise.resolve() : rejoin(messaging, channel.id),
+      ...[...appChannels].map((id) => fdc3.getOrCreateChannel(id)),
+    ]);
+    await channels.catch(() => undefined);
+    await messaging.resubscribe();
+    await channels;
+  };
+  await fdc3.connect();
+  return { fdc3, restore };
+}
+
+/**
+ * Joins the user channel `id` on the desk alone: the agent's `joinUserChannel` would also give its
+ * listeners the channel's context, which they get again as they listen again.
+ */
+async function rejoin(messaging: QordiaMessaging, id: string): Promise<void> {
+  const request = {
+    type: 'joinUserChannelRequest' as const,
+    meta: messaging.createMeta(),
+    payload: { channelId: id },
+  };
+  await messaging.exchange(request, 'joinUserChannelResponse', EXCHANGE_TIMEOUT_MS);
+}
+
+/** Adds the app channel that `message` gives the program, if it gives one, to `channels`. */
+function noteAppChannel(message: Heard, channels: Set<string>): void {
+  if (message.type === 'getOrCreateChannelResponse') {
+    const { channel } = message['payload'] as { channel?: { id: string; type: string } };
+    if (channel?.type === 'app') {
+      channels.add(channel.id);
+    }
+  }
+}

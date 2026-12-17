@@ -25,7 +25,8 @@ pub(crate) struct Listing {
     /// The intents it handles, by name.
     pub(crate) intents: BTreeMap<String, IntentHandler>,
     /// Whether the agent may start an instance, as `open` and raising an intent do. Only the
-    /// runtime starts a module, so only a running one handles intents.
+    /// runtime starts a module, and nothing in the desk starts an app of `type` `other`, so only a
+    /// running one handles intents.
     pub(crate) launchable: bool,
 }
 
@@ -40,7 +41,8 @@ impl Directory {
             id: app.id.clone(),
             metadata: app_metadata(app),
             intents: app.intents.clone(),
-            launchable: true,
+            // An app of `type` `other` runs outside the desk, which never starts it.
+            launchable: app.source.has_windows(),
         });
         let modules = modules.into_iter().map(|module| Listing {
             id: module.id.app_id().clone(),
@@ -51,6 +53,16 @@ impl Directory {
         Self {
             apps: apps.chain(modules).collect(),
         }
+    }
+
+    /// The same, where the agent starts no app, as on a desk without windows: an app's intents go
+    /// to it only while it runs, and `open` finds none.
+    #[must_use]
+    pub fn launching_none(mut self) -> Self {
+        for app in &mut self.apps {
+            app.launchable = false;
+        }
+        self
     }
 
     /// Every app and module, in the manifest's order.
@@ -195,7 +207,10 @@ pub fn app_metadata(app: &App) -> AppMetadata {
     }
 }
 
-fn module_metadata(module: &Module) -> AppMetadata {
+/// How FDC3 describes the module `module`, without an instance: its title, description and
+/// version.
+#[must_use]
+pub fn module_metadata(module: &Module) -> AppMetadata {
     AppMetadata {
         description: module.description.clone(),
         version: Some(module.version.to_string()),
@@ -240,5 +255,8 @@ mod tests {
             let app = directory.find(wanted).map(|app| app.id.as_str());
             assert_eq!(app, found, "{wanted}");
         }
+        assert!(directory.apps().iter().all(|app| app.launchable));
+        let directory = directory.launching_none();
+        assert!(directory.apps().iter().all(|app| !app.launchable));
     }
 }

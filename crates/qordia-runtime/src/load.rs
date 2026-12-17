@@ -15,8 +15,9 @@ use semver::Version;
 use url::Url;
 
 use crate::files::{ReadError, invalid, read_file};
-use crate::folders::{from_folders, manifest_in, package_folders, refused};
+use crate::folders::{extension_folder, from_folders, manifest_in, package_folders, refused};
 use crate::pinned::unpack_pinned;
+use crate::programs::program_of;
 
 mod error;
 mod manifest;
@@ -81,13 +82,13 @@ fn parsed<T>(
     })
 }
 
-/// Loads the modules `manifest` lists, for a runtime at `version`, and with `dev`, for a desk
-/// started with `--dev`, Qordia's inspector after them: each one's `qordia-module.json`, from
-/// its package, folder, URL or pinned `.tgz`, then the desk's registry of them. One of
-/// the runtime's own packages, in `folders`, comes before one installed beside the manifest, but in
-/// development after it: the first that policy lets it come from. A pinned module is kept and unpacked in the desk's own
-/// folder for them, if it has one, and its `.tgz` is fetched with the token `secrets` keep for its
-/// registry, if any. A module that cannot be loaded, that policy does not allow, or that the
+/// Loads the modules and then the extensions `manifest` lists, for a runtime at `version`, and
+/// with `dev`, for a desk started with `--dev`, Qordia's inspector after them: each one's
+/// `qordia-module.json`, from its package, folder, URL or pinned `.tgz`, then the desk's registry
+/// of them. One of the runtime's own packages, in `folders`, comes before one installed beside
+/// the manifest, but in development after it: the first that policy lets it come from. A pinned
+/// module is kept and unpacked in the desk's own folder for them, if it has one, and its `.tgz` is
+/// fetched with the token `secrets` keep for its registry, if any. A module that cannot be loaded, that policy does not allow, or that the
 /// registry refuses, is left out, and the reasons are returned. The auditor records each module
 /// loaded or left out. A contribution the registry refuses is only logged.
 pub async fn load_modules(
@@ -104,7 +105,8 @@ pub async fn load_modules(
     } else {
         None
     };
-    let entries: Vec<&ModuleEntry> = manifest.modules().iter().chain(&inspector).collect();
+    let listed = manifest.modules().iter().chain(manifest.extensions());
+    let entries: Vec<&ModuleEntry> = listed.chain(&inspector).collect();
     // All at once, then all their icons at once, so a slow server holds the desk up for two
     // fetch timeouts at most, more only while a large pinned module loads for the first time.
     let loads = entries
@@ -128,6 +130,7 @@ pub async fn load_modules(
             }
         }
     }
+    let listed = runnable(listed, manifest.location(), audit, &mut left_out);
     let apps: Vec<AppId> = manifest.apps().iter().map(|app| app.id.clone()).collect();
     let (mut registry, problems) = Registry::build(listed, &apps, version);
     registry.set_icons(crate::icons::read_icons(&registry, fetch).await);
@@ -151,6 +154,31 @@ pub async fn load_modules(
     (registry, left_out)
 }
 
+/// Of `listed` by the desk whose manifest is at `desk`, all but the extensions with no program on
+/// this computer, whose reasons are added to `left_out` and recorded by `audit`. Those in the wrong
+/// list are left out after, with why.
+fn runnable(
+    listed: Vec<Listed>,
+    desk: &Url,
+    audit: &Auditor,
+    left_out: &mut Vec<String>,
+) -> Vec<Listed> {
+    let mut runnable = Vec::with_capacity(listed.len());
+    for each in listed {
+        if each.entry.extension
+            && each.module.process().is_some()
+            && let Err(reason) = program_of(&each.module, desk)
+        {
+            let (id, from) = (Some(each.module.id.as_str()), &each.entry.source);
+            let code = ErrorCode::NotFound;
+            left_out.push(rejected_module(audit, id, from, code, reason));
+            continue;
+        }
+        runnable.push(each);
+    }
+    runnable
+}
+
 /// Has `audit` record that the module `id`, if its manifest was read, listed at `from`, was left
 /// out, with the error's `code` and `reason`. Returns the reason.
 fn rejected_module(
@@ -172,12 +200,16 @@ fn rejected_module(
 /// runtime's own, in `own`, with only `desk.inspect`. `None` when the desk lists the package, or
 /// as many modules as it may.
 fn inspector(manifest: &Manifest, own: Option<&Path>) -> Option<ModuleEntry> {
-    let listed = manifest.modules();
+    let (modules, extensions) = (manifest.modules(), manifest.extensions());
     let package = ModuleSource::Package(INSPECTOR.to_owned());
-    if listed.iter().any(|entry| entry.source == package) {
+    if modules
+        .iter()
+        .chain(extensions)
+        .any(|entry| entry.source == package)
+    {
         return None;
     }
-    if listed.len() >= Limit::Modules.max() {
+    if modules.len().saturating_add(extensions.len()) >= Limit::Modules.max() {
         tracing::warn!("the desk lists as many modules as it may, so it has no inspector");
         return None;
     }
@@ -214,6 +246,10 @@ async fn load_module(
         ModuleSource::Folder(folder) | ModuleSource::Remote(folder) => {
             let folders = (folder.clone(), None);
             from_folders(folders, &entry.source, fetch, own, policies).await?
+        }
+        ModuleSource::Package(name) if entry.extension => {
+            let found = (extension_folder(manifest.location(), name)?, None);
+            from_folders(found, &entry.source, fetch, own, policies).await?
         }
         ModuleSource::Package(name) => {
             let found = package_folders(manifest.location(), name, own, folders.dev)?;

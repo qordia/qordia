@@ -1,0 +1,118 @@
+# Node.js programs
+
+`@qordia/node` lets a Node.js program, such as a pricing service or a script, take part in a
+running desk. The program broadcasts and listens on channels, and raises and handles intents,
+with the same standard FDC3 3.0 API that `window.fdc3` gives a window. It also reads and writes the
+desk's state and asks for the user's tokens. It needs Node.js 22 or later and nothing else: no
+compiler, and no runtime of its own.
+
+```sh
+npm i @qordia/node
+```
+
+```js
+import { connect } from '@qordia/node';
+
+const desk = await connect({ appId: 'prices' });
+
+await desk.fdc3.addIntentListener('GetPrice', async (instrument) => ({
+  type: 'qordia.price',
+  id: instrument.id,
+  value: await priceOf(instrument.id.ticker),
+}));
+await desk.fdc3.joinUserChannel('fdc3.channel.1');
+await desk.fdc3.broadcast({ type: 'fdc3.instrument', id: { ticker: 'MSFT' } });
+```
+
+The program joins as one of the desk's apps of `type` `"other"`, which the desk's manifest lists:
+
+```json
+{
+  "appId": "prices",
+  "title": "Prices",
+  "type": "other",
+  "interop": { "intents": { "listensFor": { "GetPrice": { "contexts": ["fdc3.instrument"] } } } },
+  "permissions": ["state.shared"]
+}
+```
+
+It gets only the `permissions` its entry lists, and the user's roles decide whether it may join,
+as they decide whether a window of the app may open. The desk shows no window for it, and does not
+start it: start the program yourself, before or after the desk.
+
+## Connecting
+
+`connect(options)` finds the running desk that has the app and joins it. It looks in the folder
+where each running desk writes its bridge file (see [Finding the desk](bridge.md#finding-the-desk)),
+and keeps looking until a desk with the app runs, for `timeout` milliseconds.
+
+| Option | What it does |
+|---|---|
+| `appId` | The app of `type` `"other"` that the program is. |
+| `desk` | The desk's id, when more than one running desk has the app. |
+| `timeout` | How long to look for the desk, in ms. 30 000 by default. |
+| `reconnect` | Whether to join the desk again after the connection drops. `true` by default. |
+
+It rejects with a `QordiaError`, the error that the platform SDK throws in a window, and the
+program may check its `code`:
+
+| `code` | Why |
+|---|---|
+| `unavailable` | No desk with the app ran within `timeout`. |
+| `unauthenticated` | The desk does not know the program's secret, or, on a desk with sign-in, nobody is signed in. |
+| `permission_denied` | The user's roles leave the app out. |
+| `limit_exceeded` | The desk has as many programs as it takes. |
+| `invalid_input` | More than one running desk has the app, and `desk` does not say which. |
+
+## What the program gets
+
+`connect` resolves to the program's place on the desk:
+
+| Property | What it is |
+|---|---|
+| `fdc3` | Standard FDC3 3.0, the same `DesktopAgent` as `window.fdc3` in the desk's windows. |
+| `state` | `get`, `set`, `delete` and `subscribe`, as in the [platform SDK](platform.md). |
+| `auth` | `getToken(scopes)`, `getUser()`, `onSignOut(handler)` and `onSessionChange(handler)`, as in the platform SDK. |
+| `onConnectionChange(handler)` | Calls `handler` with `'reconnecting'`, `'connected'` or `'closed'` as the connection drops, comes back or ends. |
+| `close()` | Leaves the desk. The program exits once nothing else keeps it running. |
+
+When the desk asks the user which app should handle an intent, the program's running copy is one
+of the choices, beside the desk's windows.
+
+## When the desk goes away
+
+The connection drops when the desk quits, crashes or restarts, and when the user signs out. The
+program then tries to join again, after half a second, then after twice as long each time, up to
+30 seconds between tries, for as long as it runs. Each time it reads the bridge file again, since a
+desk that starts again listens at a new port with new secrets.
+
+While it is away, FDC3 calls wait for the desk and time out as they would in a window: a call that
+waits for more than 10 seconds is dropped. The platform calls, `state` and `auth`, reject at once
+with `unavailable`.
+
+Once it is back, the program is a new instance of its app, with a new `instanceId`. It is on its
+user channel and app channels again, and each of its listeners, for contexts, intents, events, the
+state it follows and the session, listens again: the handles the program holds still unsubscribe.
+Each listener hears its channel's context once, and each state subscription hears the value its key
+has now, which may have changed while the program was away. Events that happened while it was
+away, such as a sign-out, are not replayed.
+A private channel ends with the connection, and the other side hears that the program
+disconnected. Pass `reconnect: false` to have the program end with the connection instead.
+
+## A program that the desk starts
+
+An extension, a program that the desk starts and stops itself, connects with `connect()` and no
+`appId`: the desk passes it its own secret. If its connection drops, it does not join again:
+`onConnectionChange` reports `'closed'`, and the program should then exit, since the desk starts it
+again.
+
+## Testing a program
+
+To test a program against a desk in continuous integration, where nobody is at the screen, run the
+desk with [`--headless`](bridge.md#a-desk-without-windows): its programs and extensions join it
+as they would any desk, and it opens no window.
+
+## Other languages
+
+Programs in other languages join over the same WebSocket. [Programs outside the desk](bridge.md)
+describes the messages.

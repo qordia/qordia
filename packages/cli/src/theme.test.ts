@@ -60,6 +60,7 @@ describe('qordia theme validate', () => {
     );
   });
 
+  // It runs npm itself, which takes seconds on Windows.
   it('checks a package as npm would install it, without the files npm leaves out', async () => {
     const folder = theme((at) => {
       writeFileSync(join(at, 'package.json'), '{"name": "acme-theme", "version": "1.0.0"}');
@@ -70,7 +71,7 @@ describe('qordia theme validate', () => {
     await expect(checkTheme(folder)).resolves.toMatchObject({ passed: true });
     const { text } = await checkTheme(folder, packs(['package.json', 'tokens/base.tokens.json']));
     expect(text).toMatch(/^Error: qordia-theme\.json: /);
-  });
+  }, 30_000);
 
   it('rejects a folder that is not there, or a package npm cannot pack', async () => {
     await expect(checkTheme(join(scratch, 'nothing'))).rejects.toThrow('ENOENT');
