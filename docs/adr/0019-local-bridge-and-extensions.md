@@ -94,8 +94,9 @@ started does not join again: it hears `closed`, and should end.
 `--headless` runs the agent, the bridge and the extensions and shows nothing: no window, no webview,
 no splash, no tray, no notifications (they go to the log) and no dialog (failures go to stderr). It
 opens no layout and saves none, so the user's layouts stay as they were. Windows' watcher does not
-watch it, since the script that runs it ends it by ending its process. Nobody picks among an
-intent's handlers, so such a raise is cancelled at once. A desk that would wait for a person does
+watch it, since the script that runs it ends it by ending its process. Its agent starts no app,
+so intents go only to the programs that run, and nobody picks among them, so a raise that more
+than one handles is cancelled at once. A desk that would wait for a person does
 not start headless: one with `auth`, one from a `qordia://` link, and one with nothing to do,
 without an app of `type` `other` or an extension, or whose bridge cannot open. Nor does one whose
 modules intercept broadcasts: they do so in their pages, so its programs' broadcasts would go

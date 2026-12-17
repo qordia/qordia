@@ -31,14 +31,27 @@ pub(super) struct Admitted {
 }
 
 impl Admitted {
-    /// Of the apps of `manifest` and the `modules`, those a user with `roles` has.
-    pub(super) fn new(manifest: &Manifest, modules: &Registry, roles: BTreeSet<String>) -> Self {
+    /// Of the apps of `manifest` and the `modules`, those a user with `roles` has, on a desk that
+    /// runs `headless` or not.
+    pub(super) fn new(
+        manifest: &Manifest,
+        modules: &Registry,
+        roles: BTreeSet<String>,
+        headless: bool,
+    ) -> Self {
         let modules = modules.only(|loaded| Principal::Module(loaded).is_for(&roles));
         let apps = manifest.apps().iter();
         let apps = apps.filter(|app| Principal::App(app).is_for(&roles));
         let listed = modules.modules().iter().map(|loaded| &loaded.module);
+        let directory = Directory::new(apps, listed);
+        // A headless desk starts no app, so the agent offers only those that run.
+        let directory = if headless {
+            directory.launching_none()
+        } else {
+            directory
+        };
         Self {
-            directory: Arc::new(Directory::new(apps, listed)),
+            directory: Arc::new(directory),
             roles,
             modules,
             theme: None,
@@ -115,8 +128,13 @@ impl Runtime {
         if *roles == self.admitted().roles {
             return false;
         }
-        let admitted = Admitted::new(&self.manifest, &self.all_modules, roles.clone())
-            .with_team(&self.team, self.theme.as_ref());
+        let admitted = Admitted::new(
+            &self.manifest,
+            &self.all_modules,
+            roles.clone(),
+            self.headless,
+        )
+        .with_team(&self.team, self.theme.as_ref());
         *lock(&self.admitted) = Arc::new(admitted);
         true
     }

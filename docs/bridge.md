@@ -201,12 +201,13 @@ qordia-shell --headless --manifest ci/qordia.json
 ```
 
 Its desktop agent, its bridge and its extensions run as on any desk, so its programs broadcast to
-each other and raise and handle intents. It opens no window and starts no webview, so its apps that
-open in windows cannot start: `fdc3.open` of one fails at once with `ErrorOnLaunch`, and so does an
-intent that only such an app handles. Nobody picks among the handlers of an intent, as the resolver
-is a window, so a raise with more than one fails at once with `UserCancelledResolution`. It shows no splash,
-no sign-in page, no tray icon and no notifications, which go to its log. It opens no layout and saves none, so its user's layouts stay
-as they were. Nothing starts it again if it crashes.
+each other and raise and handle intents. It opens no window and starts no webview, so it starts no
+app: `fdc3.open` fails at once with `AppNotFound`, as it does on any desk for an app of `type`
+`other`, and intents go only to the programs that run and listen for them. Nobody picks among them,
+as the resolver is a window, so a raise that more than one handles fails at once with
+`UserCancelledResolution`. It shows no splash, no sign-in page, no tray icon and no notifications,
+which go to its log. It opens no layout and saves none, so its user's layouts stay as they were.
+Nothing starts it again if it crashes.
 
 It runs only if nothing in it waits for a person. Otherwise the runtime ends at once with exit code
 1, and says why on stderr, never in a dialog:

@@ -243,7 +243,7 @@ impl Runtime {
     #[must_use]
     pub fn new(manifest: Manifest, modules: Registry, ports: Ports) -> Self {
         ports.audit.begin();
-        let admitted = Arc::new(Admitted::new(&manifest, &modules, BTreeSet::new()));
+        let admitted = Arc::new(Admitted::new(&manifest, &modules, BTreeSet::new(), false));
         let agent = Agent::new(Arc::clone(&admitted.directory));
         let broker = manifest
             .auth()

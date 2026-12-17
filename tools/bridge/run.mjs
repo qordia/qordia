@@ -186,7 +186,7 @@ async function checkHeadless(pid, programs) {
   deepEqual(quotes.lines, [
     'prices: {"id":{"ticker":"MSFT"},"type":"qordia.price","value":412}',
     'acme.pricer: {"id":{"ticker":"MSFT"},"type":"acme.price","value":412}',
-    'chart refused: ErrorOnLaunch',
+    'chart refused: AppNotFound',
     'ready',
   ]);
   prices.child.stdin?.write('MSFT\n');

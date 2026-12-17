@@ -55,6 +55,16 @@ impl Directory {
         }
     }
 
+    /// The same, where the agent starts no app, as on a desk without windows: an app's intents go
+    /// to it only while it runs, and `open` finds none.
+    #[must_use]
+    pub fn launching_none(mut self) -> Self {
+        for app in &mut self.apps {
+            app.launchable = false;
+        }
+        self
+    }
+
     /// Every app and module, in the manifest's order.
     pub(crate) fn apps(&self) -> &[Listing] {
         &self.apps
@@ -245,5 +255,8 @@ mod tests {
             let app = directory.find(wanted).map(|app| app.id.as_str());
             assert_eq!(app, found, "{wanted}");
         }
+        assert!(directory.apps().iter().all(|app| app.launchable));
+        let directory = directory.launching_none();
+        assert!(directory.apps().iter().all(|app| !app.launchable));
     }
 }

@@ -886,7 +886,7 @@ Left open when M7 was done (17 Dec 2026):
 - Nothing of M7 has run on macOS (M9).
 - The suite's `ChannelChangedEvent` test does not run over the bridge: a user changes an app's channel in the dock, which lists only windows.
 
-How the checks run, all on the real runtime and in CI:
+How the checks run, all on the real runtime. CI is set to run each of them on its Windows runner, but has not yet run this branch:
 - The first two run as `pnpm test:bridge`, with `@qordia/node` installed by plain npm from packed tarballs, and as the Rust tests of `qordia-adapter-bridge` and `qordia-runtime`.
 - The third runs as `pnpm test:extensions`, with the Node.js, Rust and .NET templates.
 - The fourth runs as `pnpm conformance`: 137 tests pass over Tauri IPC and 136 over the bridge.
@@ -895,7 +895,7 @@ Changed from the tasks (ADR 0019):
 - Programs prove their app with a secret for each run of the desk, in a file only the user may read, not a one-time token. The runtime gives each extension it starts a secret of its own. The handshake follows the draft of FDC3's WebSocket Connection Protocol.
 - An entry of `extensions[]` is `{ "source": "@acme/pricer" }`, with optional `roles`, like an entry of `modules`. An extension is a module whose `qordia-module.json` gives `process`.
 - The runtime's binary is `qordia-shell`, so the flag is `qordia-shell --headless`.
-- A headless desk does not start if it would wait for a person, or if its modules intercept broadcasts. An intent with several handlers is cancelled at once, since no resolver window can open.
+- A headless desk does not start if it would wait for a person, or if its modules intercept broadcasts. Its agent starts no app, so `fdc3.open` gives `AppNotFound` and intents go only to the programs that run. An intent with several handlers is cancelled at once, since no resolver window can open.
 
 Prompt:
 ```
@@ -926,6 +926,7 @@ Tasks:
 - **From E3 (tracked TODO):** the CLI's downloads (the runtime packages, the release URL and `QORDIA_RUNTIME_MIRROR`) work behind a proxy that wants a password and inspects TLS. Node.js uses the computer's CAs and the `HTTPS_PROXY` variables only when asked, with `NODE_USE_SYSTEM_CA=1` (from 22.19) and `NODE_USE_ENV_PROXY=1` (from 22.21), and the repo asks only for Node.js 22. So the CLI either needs those versions or handles both itself, and `qordia doctor` says which proxy and CAs it uses.
 - **From E2 (tracked TODO):** `qordia validate --policy <file>` checks a policy file against `schemas/policy.v1.json` and says what each setting would refuse. `qordia manifest keygen` and `sign` (E2) move into the command structure.
 - **From E5 (tracked TODO):** the branded installer takes its name, icons and splash from the desk's theme package (`productName`, `appIcon`, `splash`), so branding is set once. `qordia add theme` and `qordia theme new`, `validate` and `preview` (E5) move into the command structure, and `qordia theme preview` may then open the cached runtime instead of the browser gallery over `@qordia/testing`. Until then, `@qordia/testing`'s `createDesk` could take a theme, so the gallery's module pages also get the theme's logo, product name and notification sound through `ctx.theme`, as a desk gives them, rather than the test desk's default.
+- **From M7 (tracked TODO):** the CLI starts a desk headless (`--headless`), so an app developer's CI needs no path to the runtime's binary.
 - **From M7 (tracked TODO):** `qordia add extension` starts from the templates in `templates/extension-node`, `-rust` and `-dotnet`, renamed, and `qordia extension pack` (M7) moves into the command structure.
 - **From E4 (tracked TODO):** `qordia diagnostics [--manifest <path or URL>] [<file>]`, which runs the cached runtime with `--diagnostics`, its stderr piped, and prints where the zip is. A release build on Windows is no console program, so without it a script must redirect stderr itself (`docs/telemetry.md`).
 
