@@ -1,0 +1,407 @@
+// `node tools/create/run.mjs <folder>`: M8's acceptance, on a computer with Node.js and no Rust, from
+// what `tools/release/pack.mjs` packed into <folder> (CI's build job packs it, and `pnpm test:create`
+// packs it here first). It works outside this repository, so that nothing of it is found, with npm's
+// cache, the runtime's and a registry of its own:
+// 1. Rust is not on the PATH: the folders that hold cargo are taken off it, and cargo must not run.
+// 2. `npx create-qordia@latest` makes a desk, and `qordia dev` opens its two apps, linked: on Windows
+//    a click in one shows in the other. Timed, from the first command.
+// 3. `qordia add extension --node` adds an extension that the desk starts, with nothing compiled.
+// 4. `qordia package` writes the desk for a web server, and the runtime opens it from there.
+// 5. `qordia package --installer` writes an installer, which installs a desk that opens.
+// 6. With npm told to leave optional packages out, the CLI downloads the runtime from the mirror.
+// 7. A runtime changed after it was signed is refused, and the CLI says why.
+// The registry and the mirror are servers in this process, so every program it runs is awaited, and
+// never run synchronously.
+import { deepEqual, match, ok } from 'node:assert/strict';
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { delimiter, extname, join, resolve } from 'node:path';
+
+import { evaluate, page, poll, until } from '../runtime/devtools.mjs';
+import { debuggable } from '../runtime/launch.mjs';
+import { serveFolder, stopAll, tar, untar } from '../runtime/programs.mjs';
+import { serveRegistry } from './registry.mjs';
+
+const [from] = process.argv.slice(2);
+if (from === undefined) {
+  console.error('Usage: node tools/create/run.mjs <folder packed by tools/release/pack.mjs>');
+  process.exit(2);
+}
+const PACKED = resolve(from);
+const WINDOWS = process.platform === 'win32';
+/** The two apps a new desk has. */
+const APPS = ['watchlist', 'details'];
+const FIVE_MINUTES = 5 * 60_000;
+
+const work = mkdtempSync(join(process.env['RUNNER_TEMP'] ?? tmpdir(), 'qordia-create-'));
+const registry = await serveRegistry(join(PACKED, 'packages'));
+const mirror = await serveFolder(join(PACKED, 'mirror'));
+const env = cleanEnvironment(registry.url);
+/** @type {(() => Promise<unknown>)[]} */
+const stops = [registry.stop, mirror.stop];
+try {
+  noRust();
+  const desk = await createAndRun();
+  await addExtension(desk);
+  await shared(desk);
+  await installer(desk);
+  await tampered(await downloaded());
+  console.log('Every check of M8 passed, with no Rust on the PATH.');
+} finally {
+  await stopAll(stops);
+}
+
+/**
+ * The environment of a computer that has only Node.js: no folder with cargo on the PATH, npm's cache
+ * and the runtime's in the work folder, and npm's registry at `registry`.
+ * @param {string} registry
+ */
+function cleanEnvironment(registry) {
+  const pathName = Object.keys(process.env).find((name) => name.toLowerCase() === 'path') ?? 'PATH';
+  const folders = (process.env[pathName] ?? '').split(delimiter);
+  const rust = (/** @type {string} */ folder) =>
+    folder !== '' && ['cargo', 'rustc'].some((tool) => existsSync(join(folder, program(tool))));
+  return {
+    ...process.env,
+    [pathName]: folders.filter((folder) => !rust(folder)).join(delimiter),
+    npm_config_registry: registry,
+    npm_config_cache: join(work, 'npm-cache'),
+    npm_config_audit: 'false',
+    npm_config_fund: 'false',
+    npm_config_update_notifier: 'false',
+    QORDIA_CACHE_DIR: join(work, 'qordia-cache'),
+    QORDIA_RUNTIME_MIRROR: '',
+    QORDIA_LOG: 'info',
+  };
+}
+
+/** @param {string} name */
+function program(name) {
+  return WINDOWS ? `${name}.exe` : name;
+}
+
+function noRust() {
+  const cargo = spawnSync('cargo', ['--version'], { env, stdio: 'ignore' });
+  ok(cargo.error?.code === 'ENOENT', 'cargo is still on the PATH');
+  console.log('1. cargo is not on the PATH.');
+}
+
+/** Makes a desk with `npx create-qordia@latest`, and opens its linked apps with `qordia dev`. */
+async function createAndRun() {
+  const started = Date.now();
+  await exec('npx', ['--yes', 'create-qordia@latest', 'my-desk', '--template', 'react'], work);
+  const desk = join(work, 'my-desk');
+  const { port, env: debugging } = await debuggable();
+  await whileRunning(qordia(['dev'], desk, debugging), async (output) => {
+    await launched(output);
+    if (WINDOWS) await linked(port);
+  });
+  const took = Date.now() - started;
+  console.log(`2. Created, and two linked apps ran, in ${String(Math.round(took / 1000))} s.`);
+  ok(took < FIVE_MINUTES, 'it took more than five minutes');
+  return desk;
+}
+
+/**
+ * Clicks an instrument in the first app over DevTools on `port`, and waits for the second to show it.
+ * @param {number} port
+ */
+async function linked(port) {
+  const [first, second] = await Promise.all(APPS.map((app) => page(port, app, 60_000)));
+  ok(first !== undefined && second !== undefined);
+  await evaluate(first, `document.querySelector('button[data-ticker="MSFT"]').click()`);
+  await until(second, `document.querySelector('output')?.textContent.includes('MSFT')`, 30_000);
+}
+
+/** @param {string} desk */
+async function addExtension(desk) {
+  await exec('npx', ['qordia', 'add', 'extension', 'pricer', '--node'], desk);
+  await whileRunning(qordia(['dev'], desk), (output) =>
+    waitFor(output, /extension joined[^\n]*pricer/),
+  );
+  console.log('3. The Node.js extension `qordia add extension` made ran on the desk.');
+}
+
+/** @param {string} desk */
+async function shared(desk) {
+  const site = await serveFolder(join(desk, 'dist', 'web'));
+  stops.push(site.stop);
+  await exec('npx', ['qordia', 'package', '--url', site.url], desk);
+  const shortcut = readdirSync(join(desk, 'dist')).find((file) => extname(file) === '.url');
+  match(readFileSync(join(desk, 'dist', shortcut ?? ''), 'utf8'), /qordia:\/\/launch\?manifest=/);
+  await whileRunning(qordia(['run', '--manifest', `${site.url}qordia.json`], desk), launched);
+  console.log('4. The desk ran from a web server, as `qordia package` wrote it.');
+}
+
+/** @param {string} desk */
+async function installer(desk) {
+  await exec('npx', ['qordia', 'package', '--installer'], desk);
+  const dist = join(desk, 'dist');
+  const setup = readdirSync(dist).find((file) => /\.(exe|dmg)$/.test(file));
+  ok(setup !== undefined, 'qordia package --installer wrote no installer');
+  const into = join(work, 'installed');
+  const installed = WINDOWS
+    ? await installWindows(join(dist, setup), into)
+    : await installMac(join(dist, setup), into);
+  await whileRunning(running(installed, [], desk), launched);
+  if (WINDOWS) await exec(join(into, 'uninstall.exe'), ['/S'], into);
+  console.log(`5. ${setup} installed a desk that ran.`);
+}
+
+/**
+ * Installs the desk with its setup program `setup` into `into`, for this user and without a word,
+ * and returns the program it installed.
+ * @param {string} setup
+ * @param {string} into
+ */
+async function installWindows(setup, into) {
+  // NSIS takes /D only as the last argument, unquoted.
+  await exec(setup, ['/S', `/D=${into}`], work);
+  const exe = readdirSync(into).find((file) => file.endsWith('.exe') && file !== 'uninstall.exe');
+  ok(exe !== undefined, 'the installer installed no program');
+  return join(into, exe);
+}
+
+/**
+ * Copies the app out of the disk image `dmg` into `into`, as a user drags it, and returns its
+ * program.
+ * @param {string} dmg
+ * @param {string} into
+ */
+async function installMac(dmg, into) {
+  const mounted = join(work, 'mounted');
+  await exec('hdiutil', ['attach', dmg, '-nobrowse', '-mountpoint', mounted], work);
+  try {
+    const app = readdirSync(mounted).find((file) => file.endsWith('.app'));
+    ok(app !== undefined, 'the disk image holds no app');
+    cpSync(join(mounted, app), join(into, app), { recursive: true });
+    const macOS = join(into, app, 'Contents', 'MacOS');
+    const [named] = readdirSync(macOS);
+    return join(macOS, named ?? '');
+  } finally {
+    await exec('hdiutil', ['detach', mounted], work);
+  }
+}
+
+/**
+ * Installs the CLI without its optional packages, so it downloads the runtime from the mirror.
+ * Returns the desk.
+ */
+async function downloaded() {
+  const name = 'no-optional';
+  await exec('npx', ['create-qordia@latest', name, '--template', 'vanilla', '--no-install'], work);
+  const desk = join(work, name);
+  await exec('npm', ['install', '--omit=optional'], desk);
+  const ours = readdirSync(join(desk, 'node_modules', '@qordia'));
+  ok(!ours.some((each) => each.startsWith('runtime-')), 'npm installed the runtime');
+  const fresh = { QORDIA_CACHE_DIR: join(work, 'downloaded'), QORDIA_RUNTIME_MIRROR: mirror.url };
+  await whileRunning(qordia(['dev'], desk, fresh), launched);
+  console.log('6. Without the optional package, the CLI downloaded the runtime from the mirror.');
+  return desk;
+}
+
+/**
+ * A runtime with one file changed after it was signed, and one with its statement changed, each
+ * refused when the desk `desk` starts.
+ * @param {string} desk
+ */
+async function tampered(desk) {
+  await refused(desk, 'a file', tamperFile);
+  await refused(desk, 'its statement', tamperStatement);
+  console.log('7. A runtime changed after it was signed was refused, with why.');
+}
+
+/**
+ * Checks that `qordia run` in `desk` refuses the runtime of a mirror that `change` changed.
+ * @param {string} desk
+ * @param {string} what
+ * @param {(release: string) => void} change
+ */
+async function refused(desk, what, change) {
+  const copy = mkdtempSync(join(work, 'tampered-'));
+  cpSync(join(PACKED, 'mirror'), copy, { recursive: true });
+  const [tag = ''] = readdirSync(copy);
+  change(join(copy, tag));
+  const served = await serveFolder(copy);
+  const failed = qordia(['run'], desk, {
+    QORDIA_CACHE_DIR: join(copy, 'cache'),
+    QORDIA_RUNTIME_MIRROR: served.url,
+  });
+  const code = await failed.ended;
+  await served.stop();
+  deepEqual(code, 1, `a runtime with ${what} changed was not refused`);
+  match(failed.output.text, /failed verification/);
+}
+
+/**
+ * Changes one byte of the program in the runtime's package in the release folder `release`.
+ * @param {string} release
+ */
+function tamperFile(release) {
+  const { platforms } = statementIn(release);
+  const [runtime] = Object.values(platforms);
+  const tarball = readdirSync(release).find((file) => file.endsWith('.tgz'));
+  ok(tarball !== undefined && runtime !== undefined);
+  const unpacked = join(release, 'unpacked');
+  mkdirSync(unpacked);
+  untar(join(release, tarball), unpacked);
+  const changed = join(unpacked, 'package', 'runtime', runtime.program);
+  writeFileSync(changed, Buffer.concat([readFileSync(changed), Buffer.from([0])]));
+  tar(unpacked, 'package', join(release, tarball));
+}
+
+/**
+ * Changes a hash in the statement in the release folder `release`, leaving its signature as it was.
+ * @param {string} release
+ */
+function tamperStatement(release) {
+  const file = join(release, statementFile(release));
+  const text = readFileSync(file, 'utf8');
+  const flip = (/** @type {string} */ _, /** @type {string} */ digit) =>
+    `"sha256": "${digit === '0' ? '1' : '0'}`;
+  const changed = text.replace(/"sha256": "(.)/, flip);
+  ok(changed !== text);
+  writeFileSync(file, changed);
+}
+
+/** @param {string} release */
+function statementFile(release) {
+  const file = readdirSync(release).find((each) => each.endsWith('.json'));
+  ok(file !== undefined, `${release} holds no statement`);
+  return file;
+}
+
+/**
+ * The statement in the release folder `release`.
+ * @param {string} release
+ */
+function statementIn(release) {
+  /** @type {unknown} */
+  const parsed = JSON.parse(readFileSync(join(release, statementFile(release)), 'utf8'));
+  return /** @type {{ platforms: Record<string, { program: string }> }} */ (parsed);
+}
+
+/** @typedef {{ text: string }} Output */
+/** @typedef {{ output: Output, ended: Promise<number | null>, stop: () => Promise<void> }} Running */
+
+/**
+ * Calls `test` with what `run` prints while it runs, fails if it ends first, and stops it after.
+ * @param {Running} run
+ * @param {(output: Output) => Promise<unknown>} test
+ */
+async function whileRunning(run, test) {
+  const quit = run.ended.then((code) => {
+    throw new Error(`it quit (${String(code)}):\n${run.output.text}`);
+  });
+  quit.catch(() => undefined);
+  try {
+    await Promise.race([test(run.output), quit]);
+  } finally {
+    await run.stop();
+  }
+}
+
+/**
+ * Waits until `output` shows that both apps opened.
+ * @param {Output} output
+ */
+async function launched(output) {
+  for (const app of APPS) {
+    await waitFor(output, new RegExp(`app\\.launched app="${app}"`));
+  }
+}
+
+/**
+ * @param {Output} output
+ * @param {RegExp} pattern
+ */
+function waitFor(output, pattern) {
+  const seen = () => Promise.resolve(pattern.test(output.text) || undefined);
+  return poll(seen, 120_000, `never saw ${String(pattern)}:\n${output.text}`);
+}
+
+/**
+ * Starts `npx qordia <args>` in `cwd`, with `extra` in its environment.
+ * @param {string[]} args
+ * @param {string} cwd
+ * @param {Record<string, string>} [extra]
+ */
+function qordia(args, cwd, extra) {
+  return running('npx', ['qordia', ...args], cwd, extra);
+}
+
+/**
+ * Starts `command` with `args` in `cwd`, keeping what it prints. Its `stop` ends it with every
+ * process it started, which Ctrl+C in its terminal would, and ending it alone does not on Windows.
+ * @param {string} command
+ * @param {string[]} args
+ * @param {string} cwd
+ * @param {Record<string, string>} [extra]
+ * @returns {Running}
+ */
+function running(command, args, cwd, extra = {}) {
+  const child = spawnIn(command, args, cwd, extra, 'pipe');
+  const output = { text: '' };
+  for (const stream of [child.stdout, child.stderr]) {
+    stream?.on('data', (chunk) => {
+      output.text += String(chunk);
+    });
+  }
+  /** @type {Promise<number | null>} */
+  const ended = new Promise((done) => child.once('exit', done));
+  const stop = async () => {
+    if (child.exitCode !== null || child.pid === undefined) return;
+    if (WINDOWS) {
+      spawnSync('taskkill', ['/T', '/F', '/PID', String(child.pid)], { stdio: 'ignore' });
+    } else {
+      process.kill(-child.pid, 'SIGTERM');
+    }
+    await ended;
+  };
+  return { output, ended, stop };
+}
+
+/**
+ * Runs `command` with `args` in `cwd`, as a person would in a terminal, and fails if it does.
+ * @param {string} command
+ * @param {string[]} args
+ * @param {string} cwd
+ */
+async function exec(command, args, cwd) {
+  const child = spawnIn(command, args, cwd, {}, 'inherit');
+  /** @type {unknown[]} */
+  const exited = await once(child, 'exit');
+  const [code] = exited;
+  ok(code === 0, `${command} ${args.join(' ')} failed (${String(code)})`);
+}
+
+/**
+ * Starts `command`: npm's own through a shell on Windows, where they are batch files, and elsewhere
+ * in a process group of its own, which `running` ends as a whole.
+ * @param {string} command
+ * @param {string[]} args
+ * @param {string} cwd
+ * @param {Record<string, string>} extra
+ * @param {'pipe' | 'inherit'} stdio
+ */
+function spawnIn(command, args, cwd, extra, stdio) {
+  return spawn(command, args, {
+    cwd,
+    env: { ...env, ...extra },
+    stdio: ['ignore', stdio, stdio],
+    shell: WINDOWS && ['npm', 'npx'].includes(command),
+    // NSIS's setup reads /D=… as it is, so it is not quoted.
+    windowsVerbatimArguments: WINDOWS && args.some((arg) => arg.startsWith('/D=')),
+    detached: !WINDOWS,
+  });
+}

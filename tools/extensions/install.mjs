@@ -2,12 +2,12 @@
 // users would: the three templates, the Rust and .NET ones built and then packed for npm with
 // `qordia extension pack`, as their release workflows pack them, and a spy in the desk's folder
 // that tells the test its secret. The test builds the CLI first.
-import { execFileSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 
 import { notRun } from '../runtime/launch.mjs';
-import { npmInstall, packNode } from '../runtime/node.mjs';
+import { npmInstall, npmPack, packNode } from '../runtime/node.mjs';
 import { qordia, run } from '../runtime/programs.mjs';
 
 /** Where the templates are built, kept between runs. */
@@ -95,21 +95,6 @@ function packBinaries(folder, bins, packs) {
   const own = all.find((each) => each.name === name);
   if (own === undefined) throw new Error(`qordia extension pack wrote no ${name}`);
   return { ...own, platforms: all.filter((each) => each !== own) };
-}
-
-/**
- * Packs the packages in `folders` into `packs` with npm.
- * @param {string[]} folders
- * @param {string} packs
- * @returns {Packed[]}
- */
-function npmPack(folders, packs) {
-  const args = ['pack', '--json', '--pack-destination', packs, ...folders];
-  const json = execFileSync('npm', args, { encoding: 'utf8', shell: true });
-  /** @type {unknown} */
-  const packed = JSON.parse(json);
-  const each = /** @type {{ name: string, filename: string }[]} */ (packed);
-  return each.map(({ name, filename }) => ({ name, tarball: join(packs, filename) }));
 }
 
 /** Builds the Rust template, and returns its program. */

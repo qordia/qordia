@@ -304,6 +304,19 @@ importers:
       jose:
         specifier: 6.2.19
         version: 6.2.19
+    optionalDependencies:
+      '@qordia/runtime-darwin-universal':
+        specifier: workspace:*
+        version: link:../runtime-darwin-universal
+      '@qordia/runtime-linux-x64':
+        specifier: workspace:*
+        version: link:../runtime-linux-x64
+      '@qordia/runtime-win32-arm64':
+        specifier: workspace:*
+        version: link:../runtime-win32-arm64
+      '@qordia/runtime-win32-x64':
+        specifier: workspace:*
+        version: link:../runtime-win32-x64
 
   packages/i18n:
     dependencies:
@@ -390,6 +403,14 @@ importers:
       react-dom:
         specifier: ^19.3.1
         version: 19.3.1(react@19.3.1)
+
+  packages/runtime-darwin-universal: {}
+
+  packages/runtime-linux-x64: {}
+
+  packages/runtime-win32-arm64: {}
+
+  packages/runtime-win32-x64: {}
 
   packages/sdk-fdc3:
     dependencies:

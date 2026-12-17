@@ -1,9 +1,10 @@
 // The other programs the tests of the runtime start and stop: the CLI, servers, PowerShell and Python.
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { createReadStream, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { createServer as createHttpServer } from 'node:http';
 import { createServer } from 'node:net';
-import { join, resolve } from 'node:path';
+import { extname, join, resolve, sep } from 'node:path';
 
 import { poll } from './devtools.mjs';
 
@@ -156,6 +157,35 @@ export function run(command, args, cwd) {
 }
 
 /**
+ * Unpacks the `.tgz` `file` into the folder `into`, all of it or only `members`.
+ * @param {string} file
+ * @param {string} into
+ * @param {string[]} members
+ */
+export function untar(file, into, ...members) {
+  execFileSync(systemTar(), ['-xzf', file, '-C', into, ...members]);
+}
+
+/**
+ * Packs `member` of the folder `from` into the `.tgz` `file`.
+ * @param {string} from
+ * @param {string} member
+ * @param {string} file
+ */
+export function tar(from, member, file) {
+  execFileSync(systemTar(), ['-czf', file, '-C', from, member]);
+}
+
+/**
+ * The system's own tar: on Windows the one in System32, which also unpacks a zip as people's
+ * computers do, and not Git's GNU tar, which reads `C:` as the name of a host.
+ */
+export function systemTar() {
+  const windows = `${process.env['SystemRoot'] ?? 'C:\\Windows'}\\System32\\tar.exe`;
+  return process.platform === 'win32' ? windows : 'tar';
+}
+
+/**
  * Starts `server` on a free port of 127.0.0.1, and returns the port.
  * @param {import('node:net').Server} server
  * @returns {Promise<number>}
@@ -196,6 +226,67 @@ export function venv(dir, requirements) {
   execFileSync(python, [...pip, '-r', requirements], { stdio: 'inherit' });
   writeFileSync(installed, wanted);
   return python;
+}
+
+/** @type {Record<string, string>} */
+const TYPES = {
+  '.html': 'text/html',
+  '.js': 'text/javascript',
+  '.css': 'text/css',
+  '.json': 'application/json',
+  '.map': 'application/json',
+  '.png': 'image/png',
+  '.svg': 'image/svg+xml',
+};
+
+/**
+ * Serves the files of the folder `root` on a free port of 127.0.0.1, as a web server would. Returns
+ * its URL, ending in /, and a function that stops it.
+ * @param {string} root
+ */
+export async function serveFolder(root) {
+  const folder = resolve(root);
+  const server = createHttpServer((request, response) => {
+    const path = within(folder, request.url ?? '/');
+    if (path === undefined || !existsSync(path) || !statSync(path).isFile()) {
+      response.writeHead(404).end();
+      return;
+    }
+    const type = TYPES[extname(path)] ?? 'application/octet-stream';
+    response.writeHead(200, { 'content-type': type, 'cache-control': 'no-store' });
+    createReadStream(path).pipe(response);
+  });
+  const url = `http://127.0.0.1:${String(await listen(server))}/`;
+  return { url, stop: () => stopServer(server) };
+}
+
+/**
+ * The file under `root` that a request for `url` names, or nothing for a path outside it.
+ * @param {string} root
+ * @param {string} url
+ */
+function within(root, url) {
+  try {
+    const { pathname } = new URL(url, 'http://127.0.0.1');
+    const path = resolve(root, `.${decodeURIComponent(pathname)}`);
+    return path.startsWith(root + sep) ? path : undefined;
+  } catch {
+    // A malformed escape.
+    return undefined;
+  }
+}
+
+/**
+ * Stops `server`, once what it is answering has ended.
+ * @param {import('node:net').Server} server
+ * @returns {Promise<void>}
+ */
+export function stopServer(server) {
+  return new Promise((stopped) => {
+    server.close(() => {
+      stopped();
+    });
+  });
 }
 
 /** A port that was free a moment ago. */

@@ -117,9 +117,10 @@ jobs:
       - name: Test (TypeScript)
         run: pnpm test
 
-      # Installers (MSI, NSIS, DMG) arrive with distribution in M9.
+      # On macOS as an app, which is where the runtime finds its own modules. The installers (MSI,
+      # NSIS, DMG) arrive with distribution in M9.
       - name: Build the shell
-        run: pnpm --filter @qordia/shell tauri build --debug --no-bundle
+        run: pnpm --filter @qordia/shell tauri build --debug ${{ runner.os == 'macOS' && '--bundles app' || '--no-bundle' }}
 
       # Drives real windows over WebView2's DevTools protocol, so Windows only. docs/conformance.md
       - name: FDC3 conformance
@@ -198,14 +199,45 @@ jobs:
         if: runner.os == 'Windows'
         run: pnpm test:network
 
-      # The unsigned debug runtime, for the CLI (M8) and the release pipeline (M9) to fetch.
+      # What a release would publish, for the zero-compile job: our packages, and this runtime as its
+      # npm package, signed with a key made for this run, which only the CLI packed with it trusts.
+      - name: Pack a release to test
+        run: node tools/release/pack.mjs ${{ runner.temp }}/release
+
       - uses: actions/upload-artifact@v7
         with:
-          name: qordia-runtime-${{ runner.os }}-${{ runner.arch }}
-          path: |
-            target/debug/qordia-shell
-            target/debug/qordia-shell.exe
+          name: qordia-release-${{ runner.os }}
+          path: ${{ runner.temp }}/release
           if-no-files-found: error
+          # The tarballs are compressed already.
+          compression-level: 0
+
+  # M8's acceptance on a computer with only Node.js: no Rust, nothing of this repository's build,
+  # npm's own registry beside one that holds what the build job packed. docs/cli.md
+  zero-compile:
+    name: zero compile (${{ matrix.os }})
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      # For the test's own script, which it runs outside the checkout.
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: qordia-release-${{ runner.os }}
+          path: ${{ runner.temp }}/release
+
+      - name: Create, run and package a desk
+        run: node tools/create/run.mjs ${{ runner.temp }}/release
 
   # Slow, and only for crates that do not depend on the OS, so it runs on one. It takes half as long
   # again on some runners as on others.

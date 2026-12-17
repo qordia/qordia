@@ -1,5 +1,6 @@
 // `@qordia/node` and the packages of ours it needs, packed as npm would fetch them once they are
 // published, for the tests that install it with plain npm.
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { basename, join, relative } from 'node:path';
 
@@ -51,4 +52,19 @@ export function npmInstall(folder, tarballs, overrides) {
   };
   writeFileSync(join(folder, 'package.json'), JSON.stringify(project, null, 2));
   run('npm', ['install', '--no-audit', '--no-fund', ...tarballs], folder);
+}
+
+/**
+ * Packs the packages in `folders` into `packs` with npm.
+ * @param {string[]} folders
+ * @param {string} packs
+ * @returns {{ name: string, tarball: string }[]}
+ */
+export function npmPack(folders, packs) {
+  const args = ['pack', '--json', '--pack-destination', packs, ...folders];
+  const json = execFileSync('npm', args, { encoding: 'utf8', shell: true });
+  /** @type {unknown} */
+  const packed = JSON.parse(json);
+  const each = /** @type {{ name: string, filename: string }[]} */ (packed);
+  return each.map(({ name, filename }) => ({ name, tarball: join(packs, filename) }));
 }

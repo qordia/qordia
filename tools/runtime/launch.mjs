@@ -15,18 +15,26 @@ export const IDENTIFIER = 'app.qordia.desktop';
 export const KEPT = join(process.env['LOCALAPPDATA'] ?? '', IDENTIFIER);
 /** How long a desk with `autosaveSeconds` 5 takes to save itself, in ms: five seconds, and one for its pages. */
 export const AUTOSAVE = 7_000;
+/** Where cargo builds. */
+export const TARGET = process.env['CARGO_TARGET_DIR'] ?? 'target';
 /** The runtime that `build` makes. */
-export const RUNTIME = `${process.env['CARGO_TARGET_DIR'] ?? 'target'}/debug/qordia-shell.exe`;
+export const RUNTIME = `${TARGET}/debug/qordia-shell.exe`;
 const WEBVIEW2_POLICY =
   'HKLM\\Software\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments';
 
-/** Builds the runtime CI uploads, so the tests run what ships. */
+/** Builds the runtime CI uploads, so the tests run what ships, for a test that needs WebView2. */
 export function build() {
   if (process.platform !== 'win32') {
     console.error('This needs WebView2, so it runs on Windows only for now.');
     process.exit(2);
   }
-  run('pnpm', ['--filter', '@qordia/shell', 'tauri', 'build', '--debug', '--no-bundle'], '.');
+  buildRuntime();
+}
+
+/** Builds the runtime as CI does: on macOS as an app, which is where it finds its own modules. */
+export function buildRuntime() {
+  const bundle = process.platform === 'darwin' ? ['--bundles', 'app'] : ['--no-bundle'];
+  run('pnpm', ['--filter', '@qordia/shell', 'tauri', 'build', '--debug', ...bundle], '.');
 }
 
 /**
@@ -110,20 +118,12 @@ export function notRun(checks, why) {
  * @param {string[]} [flags]
  */
 export async function launch(desk, log, env, flags = []) {
-  const port = await freePort();
-  const args = `--remote-debugging-port=${String(port)}`;
-  if (process.env['GITHUB_ACTIONS']) {
-    // The runner is an administrator, for whom WebView2 ignores the variable but not this policy.
-    run('reg', ['add', WEBVIEW2_POLICY, '/v', 'qordia-shell.exe', '/d', args, '/f'], '.');
-  }
+  const { port, env: debugging } = await debuggable();
   const out = openSync(log, 'w');
   const child = spawn(
     RUNTIME,
     ['--manifest', typeof desk === 'string' ? desk : desk.url, ...flags],
-    {
-      env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: args, ...env },
-      stdio: ['ignore', out, out],
-    },
+    { env: { ...process.env, ...debugging, ...env }, stdio: ['ignore', out, out] },
   );
   /** @type {Promise<number | null>} */
   const ended = new Promise((resolve, reject) => {
@@ -151,6 +151,17 @@ export async function launch(desk, log, env, flags = []) {
       await webViewQuit(desk);
     },
   };
+}
+
+/** A free port for the DevTools of the runtime's pages, and the environment that opens them there. */
+export async function debuggable() {
+  const port = await freePort();
+  const args = `--remote-debugging-port=${String(port)}`;
+  if (process.env['GITHUB_ACTIONS'] && process.platform === 'win32') {
+    // The runner is an administrator, for whom WebView2 ignores the variable but not this policy.
+    run('reg', ['add', WEBVIEW2_POLICY, '/v', 'qordia-shell.exe', '/d', args, '/f'], '.');
+  }
+  return { port, env: { WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: args } };
 }
 
 /**

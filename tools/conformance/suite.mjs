@@ -1,11 +1,10 @@
 // The FINOS FDC3 3.0 conformance suite: fetched from the FDC3 repository, built, served on
 // localhost, and listed in a desk manifest for the runtime.
 import { execFileSync } from 'node:child_process';
-import { createReadStream, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:http';
-import { extname, resolve, sep } from 'node:path';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
-import { listen, run } from '../runtime/programs.mjs';
+import { run, serveFolder } from '../runtime/programs.mjs';
 
 /** FDC3 v3.0, whose `toolbox/fdc3-conformance` tests FDC3 3.0. */
 const FDC3_REPO = 'https://github.com/finos/FDC3';
@@ -91,49 +90,11 @@ export function writeDesk(origin, overBridge) {
   return path;
 }
 
-/** @type {Record<string, string>} */
-const TYPES = {
-  '.html': 'text/html',
-  '.js': 'text/javascript',
-  '.css': 'text/css',
-  '.json': 'application/json',
-  '.map': 'application/json',
-  '.png': 'image/png',
-  '.svg': 'image/svg+xml',
-};
-
 /**
  * Serves the built suite on a free port of 127.0.0.1.
  * @returns {Promise<{ origin: string, close: () => void }>}
  */
 export async function serveSuite() {
-  const root = resolve(SUITE, 'dist');
-  const server = createServer((request, response) => {
-    const path = within(root, request.url ?? '/');
-    if (path === undefined || !existsSync(path) || !statSync(path).isFile()) {
-      response.writeHead(404).end();
-      return;
-    }
-    const type = TYPES[extname(path)] ?? 'application/octet-stream';
-    response.writeHead(200, { 'content-type': type, 'cache-control': 'no-store' });
-    createReadStream(path).pipe(response);
-  });
-  const port = await listen(server);
-  return { origin: `http://127.0.0.1:${String(port)}`, close: () => server.close() };
-}
-
-/**
- * The file under `root` that a request for `url` names, or nothing for a path outside it.
- * @param {string} root
- * @param {string} url
- */
-function within(root, url) {
-  try {
-    const { pathname } = new URL(url, 'http://127.0.0.1');
-    const path = resolve(root, `.${decodeURIComponent(pathname)}`);
-    return path.startsWith(root + sep) ? path : undefined;
-  } catch {
-    // A malformed escape.
-    return undefined;
-  }
+  const { url, stop } = await serveFolder(resolve(SUITE, 'dist'));
+  return { origin: url.slice(0, -1), close: () => void stop() };
 }

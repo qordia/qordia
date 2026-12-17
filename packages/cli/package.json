@@ -24,7 +24,8 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "runtime-keys.json"
   ],
   "scripts": {
     "build": "tsup src/index.ts src/cli.ts --format esm --dts --clean && pnpm run build:preview",
@@ -44,5 +45,11 @@
     "@qordia/settings": "workspace:*",
     "@qordia/testing": "workspace:*",
     "jose": "6.2.19"
+  },
+  "optionalDependencies": {
+    "@qordia/runtime-win32-x64": "workspace:*",
+    "@qordia/runtime-win32-arm64": "workspace:*",
+    "@qordia/runtime-darwin-universal": "workspace:*",
+    "@qordia/runtime-linux-x64": "workspace:*"
   }
 }

@@ -1,0 +1,75 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://qordia.app/schemas/runtime-release.v1.json",
+  "title": "RuntimeRelease",
+  "description": "The statement of a release of the Qordia runtime: every file of its runtime for each platform, with its size and SHA-256. A release publishes it as `qordia-runtime-<version>.json`, beside its detached signature `qordia-runtime-<version>.json.jws`, and each platform's npm package holds both. The CLI runs a runtime only once the signature is by a key it trusts and every file matches.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "platforms"],
+  "properties": {
+    "$schema": {
+      "description": "This schema's URL.",
+      "type": "string"
+    },
+    "version": {
+      "description": "The runtime's version, such as `0.4.2`. The signature's protected header names it too.",
+      "type": "string"
+    },
+    "platforms": {
+      "description": "The runtime for each platform the release has, by the platform's name.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "win32-x64": { "$ref": "#/definitions/PlatformRuntime" },
+        "win32-arm64": { "$ref": "#/definitions/PlatformRuntime" },
+        "darwin-universal": { "$ref": "#/definitions/PlatformRuntime" },
+        "linux-x64": { "$ref": "#/definitions/PlatformRuntime" }
+      }
+    }
+  },
+  "definitions": {
+    "PlatformRuntime": {
+      "title": "PlatformRuntime",
+      "description": "The runtime for one platform: the files of its folder, which its npm package holds under `runtime/`.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["program", "files"],
+      "properties": {
+        "program": {
+          "description": "The path of the program to start, one of `files`, such as `qordia-shell.exe` or `Qordia.app/Contents/MacOS/qordia-shell`.",
+          "type": "string"
+        },
+        "files": {
+          "description": "Every file of the folder, by path. A folder that holds any other file is not this runtime.",
+          "type": "array",
+          "items": { "$ref": "#/definitions/RuntimeFile" }
+        }
+      }
+    },
+    "RuntimeFile": {
+      "title": "RuntimeFile",
+      "description": "One file of a runtime.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "bytes", "sha256"],
+      "properties": {
+        "path": {
+          "description": "Its path in the runtime's folder, with `/` between folders.",
+          "type": "string"
+        },
+        "bytes": {
+          "description": "Its size in bytes.",
+          "type": "integer"
+        },
+        "sha256": {
+          "description": "Its SHA-256, in lowercase hexadecimal.",
+          "type": "string"
+        },
+        "executable": {
+          "description": "Whether it is a program, which macOS and Linux must be allowed to run.",
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}
