@@ -13,6 +13,7 @@ mod edges;
 mod extensions;
 mod fdc3;
 mod gauges;
+mod headless;
 mod hotkeys;
 mod inspecting;
 mod intercepting;
@@ -199,6 +200,8 @@ pub struct Runtime {
     given_locales: Mutex<Option<Vec<Locale>>>,
     /// Whether machine policy leaves the computer unmanaged, which the tray says.
     unmanaged: bool,
+    /// Whether the desk runs headless, without windows.
+    headless: bool,
     /// What the desk's own text in its tray, About page and module windows' titles was for, once
     /// shown: the locales, and the roles of the user, who has only some commands. Held only to
     /// read or write it.
@@ -283,6 +286,7 @@ impl Runtime {
             system_locale: None,
             given_locales: Mutex::default(),
             unmanaged: false,
+            headless: false,
             texted: Mutex::default(),
             appearance: Mutex::default(),
             splash: Mutex::default(),
@@ -336,8 +340,11 @@ impl Runtime {
     pub fn tick(&self) {
         self.layout_tick();
         self.splash_tick();
-        self.check_monitors();
-        self.check_appearance();
+        // Only windows hear of screens and the system's look.
+        if !self.headless {
+            self.check_monitors();
+            self.check_appearance();
+        }
         self.session_tick();
         self.interceptors_tick();
         self.fdc3_tick();

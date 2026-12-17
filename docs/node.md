@@ -106,6 +106,12 @@ An extension, a program that the desk starts and stops itself, connects with `co
 `onConnectionChange` reports `'closed'`, and the program should then exit, since the desk starts it
 again.
 
+## Testing a program
+
+To test a program against a desk in continuous integration, where nobody is at the screen, run the
+desk with [`--headless`](bridge.md#a-desk-without-windows): its programs and extensions join it
+as they would any desk, and it opens no window.
+
 ## Other languages
 
 Programs in other languages join over the same WebSocket. [Programs outside the desk](bridge.md)

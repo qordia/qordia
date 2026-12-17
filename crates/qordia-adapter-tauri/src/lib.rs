@@ -55,7 +55,7 @@ pub use failures::watch_pages;
 pub use host::TauriWindowHost;
 pub use hotkeys::hotkeys;
 pub use locale::system_locale;
-pub use notifier::OsNotifier;
+pub use notifier::{LoggedNotifier, OsNotifier};
 pub use pages::{Pages, manage_pages};
 pub use plugin::plugin;
 pub use sign_in::SIGN_IN;

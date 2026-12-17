@@ -161,6 +161,14 @@ impl Manifest {
         &self.extensions
     }
 
+    /// Whether programs join the desk over its local bridge: it has an app of `type` `other`, which
+    /// opens in no window, or an extension.
+    #[must_use]
+    pub fn has_programs(&self) -> bool {
+        let apps = self.apps.iter();
+        !self.extensions.is_empty() || apps.into_iter().any(|app| !app.source.has_windows())
+    }
+
     /// The desk's theme.
     #[must_use]
     pub const fn theme(&self) -> &DeskTheme {

@@ -109,6 +109,20 @@ impl SystemNotifier for OsNotifier {
     }
 }
 
+/// Writes notifications to the log, for a headless desk, which shows nothing.
+#[derive(Debug)]
+pub struct LoggedNotifier;
+
+impl SystemNotifier for LoggedNotifier {
+    fn notify(&self, title: &str, body: &str) {
+        tracing::info!(
+            title,
+            body,
+            "a notification that a headless desk does not show"
+        );
+    }
+}
+
 /// The file of the toasts' logo, in the desk's folder.
 #[cfg(windows)]
 const LOGO: &str = "notification-logo.png";

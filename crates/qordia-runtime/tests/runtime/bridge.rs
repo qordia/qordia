@@ -26,7 +26,7 @@ fn desk() -> Desk {
 }
 
 /// The prices program, joined.
-fn joined(desk: &Desk) -> InstanceId {
+pub(crate) fn joined(desk: &Desk) -> InstanceId {
     desk.runtime.bridge_join(&app("prices"), |_| {}).unwrap().0
 }
 

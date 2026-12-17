@@ -15,6 +15,7 @@ mod extensions;
 mod fdc3;
 mod gauges;
 mod granting;
+mod headless;
 mod hotkeys;
 mod inspecting;
 mod intercepting;

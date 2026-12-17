@@ -23,6 +23,9 @@ it changes (see [Changing a module while the desk runs](modules.md#changing-a-mo
 Only an argument of its own turns it on: no `qordia://` link can, and starting a desk that already
 runs does not change it.
 
+`--headless` starts the desk without windows, for its programs on the bridge alone: see
+[A desk without windows](bridge.md#a-desk-without-windows).
+
 ## A small desk
 
 ```json

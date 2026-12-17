@@ -115,7 +115,11 @@ impl Runtime {
     }
 
     /// Closes every window, and then opens `snapshot`, or what a new session of `user` starts with.
+    /// A headless desk opens none, so it never saves one over the user's.
     pub(super) fn open_layout(&self, user: UserKey, snapshot: Option<WorkspaceSnapshot>) {
+        if self.headless {
+            return;
+        }
         self.close_apps();
         let is_new = || matches!(self.layouts(user.clone()).has_session(), Ok(false));
         let syncs = snapshot.is_none() && self.ports.sync.is_some() && is_new();

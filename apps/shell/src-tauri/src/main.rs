@@ -39,9 +39,10 @@ use qordia_policy::{Policies, PolicyError};
 #[cfg(debug_assertions)]
 use qordia_policy::{PolicySource, Read};
 use qordia_runtime::{
-    AUDIT_WAIT, KeptManifests, ManifestSource, ModuleFolders, Oversight, admit_runtime, dev_flag,
-    forget_unpinned, load_bytes, load_manifest, load_modules, load_strings, load_team, load_theme,
-    manifest_source, read_policy, settle, sign_in_link, theme_app_icon,
+    AUDIT_WAIT, KeptManifests, ManifestSource, ModuleFolders, Oversight, admit_runtime,
+    check_headless, check_headless_modules, dev_flag, forget_unpinned, headless_flag, load_bytes,
+    load_manifest, load_modules, load_strings, load_team, load_theme, manifest_source, read_policy,
+    settle, sign_in_link, theme_app_icon,
 };
 use qordia_theme::ThemeStack;
 use tauri::image::Image;
@@ -55,7 +56,7 @@ fn main() -> ExitCode {
     run_crash_watcher();
     #[cfg(windows)]
     if let Some(watched) = run_watcher(&SystemClock) {
-        return exit(watched);
+        return exit(watched, false);
     }
     let context = context();
     let kept = Kept::new(&context);
@@ -66,18 +67,20 @@ fn main() -> ExitCode {
     if let Some(done) = diagnostics::when_asked(&kept, &args) {
         return done;
     }
-    exit(match sign_in_link(&args) {
+    let done = match sign_in_link(&args) {
         Some(link) => hand_over(context, &link),
         None => start(context, kept, started, &args),
-    })
+    };
+    exit(done, headless_flag(&args))
 }
 
-/// The exit code for `done`. The user is told of a failure first.
-fn exit(done: Result<(), String>) -> ExitCode {
+/// The exit code for `done`. A failure is told first: to the user, or only on stderr by a
+/// `headless` desk, which a script runs.
+fn exit(done: Result<(), String>, headless: bool) -> ExitCode {
     match done {
         Ok(()) => ExitCode::SUCCESS,
         Err(message) => {
-            report_failure(&message);
+            report_failure(&message, headless);
             ExitCode::FAILURE
         }
     }
@@ -126,19 +129,18 @@ fn open(
         audit,
     };
     let source = find_manifest(args)?;
-    let dev = dev_flag(args, &policies);
+    let (dev, headless) = (dev_flag(args, &policies), headless_flag(args));
     let network = network?;
     let mut fetch = HttpFetch::new(&network, FETCH_TIMEOUT).map_err(|e| e.to_string())?;
     let (manifest, offline) = manifest_of(&source, oversight, &fetch, &kept)?;
-    if !confirmed(&source, &manifest) {
+    if !may_start(&source, &manifest, &policies, headless)? {
         return Ok(());
     }
 
     if offline {
         fetch = HttpFetch::new(&network, OFFLINE_TIMEOUT).map_err(|e| e.to_string())?;
     }
-    let mut context = identify(context, manifest.desk_id());
-    context.config_mut().product_name = Some(manifest.platform().name.clone());
+    let mut context = for_desk(context, &manifest);
     let own = folders::own_modules(&context);
     let pinned = folders::local_folder(&context, "modules", "no pinned module can run");
     let folders = ModuleFolders {
@@ -177,6 +179,7 @@ fn open(
         network,
         secrets,
         dev,
+        headless,
         offline,
         policies,
         audit: Arc::clone(audit),
@@ -215,6 +218,9 @@ fn run(
     desk: Desk,
     pinned: Option<PathBuf>,
 ) -> Result<(), String> {
+    if desk.headless {
+        check_headless_modules(&desk.modules).map_err(|e| e.to_string())?;
+    }
     let builder = tauri::Builder::default()
         // First, so starting a desk that already runs hands over before the other plugins start.
         .plugin(single_instance())
@@ -225,7 +231,7 @@ fn run(
     let version = context.package_info().version.to_string();
     let name = &desk.manifest.platform().name;
     let builder = serve_theme(builder, desk.theme.as_ref(), name, &version);
-    let audit = Arc::clone(&desk.audit);
+    let (audit, headless) = (Arc::clone(&desk.audit), desk.headless);
     let app = serve_modules(builder, desk.modules.modules())
         .map_err(|e| e.to_string())?
         .setup(move |app| {
@@ -236,7 +242,7 @@ fn run(
             // Tauri panics on a setup error, so failures are reported and end the run here.
             if let Err(error) = desk::setup(app, desk) {
                 audit.flush(AUDIT_WAIT);
-                report_failure(&error.to_string());
+                report_failure(&error.to_string(), headless);
                 app.handle().exit(1);
             }
             Ok(())
@@ -286,16 +292,22 @@ fn find_manifest(args: &[String]) -> Result<ManifestSource, String> {
 }
 
 /// Whether the desk of `manifest` may start: one from a link only once the user confirms it, as
-/// nothing but the manifest and its signature is fetched until then.
-fn confirmed(source: &ManifestSource, manifest: &Manifest) -> bool {
-    let ManifestSource::Url {
-        from_link: true, ..
-    } = source
-    else {
-        return true;
-    };
+/// nothing but the manifest and its signature is fetched until then. A `headless` desk asks
+/// nothing, so it fails if it cannot run under `policies` or would wait for its user.
+fn may_start(
+    source: &ManifestSource,
+    manifest: &Manifest,
+    policies: &Policies,
+    headless: bool,
+) -> Result<bool, String> {
+    if headless {
+        check_headless(source, manifest, policies).map_err(|e| e.to_string())?;
+    }
+    if !source.is_from_link() {
+        return Ok(true);
+    }
     let origin = manifest.location().origin().ascii_serialization();
-    confirm_link(&origin, &manifest.platform().name)
+    Ok(confirm_link(&origin, &manifest.platform().name))
 }
 
 /// Hands what the desk is started again with to the desk that runs.
@@ -315,6 +327,16 @@ fn hand_over(context: tauri::Context<tauri::Wry>, link: &Url) -> Result<(), Stri
     // The user may start the desk before they have closed the message.
     tauri_plugin_single_instance::destroy(&app);
     Err("the desk you signed in to is not running: start it, and sign in again".to_owned())
+}
+
+/// `context` for the desk of `manifest`: with its identifier, and named after it.
+fn for_desk(
+    context: tauri::Context<tauri::Wry>,
+    manifest: &Manifest,
+) -> tauri::Context<tauri::Wry> {
+    let mut context = identify(context, manifest.desk_id());
+    context.config_mut().product_name = Some(manifest.platform().name.clone());
+    context
 }
 
 /// `context` with the identifier of the desk `desk_id`, beneath the runtime's own

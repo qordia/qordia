@@ -37,14 +37,14 @@ impl Bridge {
         // A desk that crashed with its bridge open left its file behind, naming a port that may
         // now be another program's.
         forget_bridge_file(&folder, manifest.desk_id());
+        if !policies.bridge() || !manifest.has_programs() {
+            return None;
+        }
         let apps = manifest
             .apps()
             .iter()
             .filter(|app| !app.source.has_windows());
         let apps: Vec<AppId> = apps.map(|app| app.id.clone()).collect();
-        if !policies.bridge() || (apps.is_empty() && manifest.extensions().is_empty()) {
-            return None;
-        }
         let desk = BridgeDesk {
             id: manifest.desk_id().to_owned(),
             name: manifest.platform().name.clone(),
@@ -71,19 +71,24 @@ impl Bridge {
     }
 }
 
-/// Opens `bridge`, if there is one, for `runtime`, which starts extensions once it is open. A desk
-/// whose bridge cannot open runs without it, and without them.
-pub(crate) fn open_bridge(app: &App, runtime: &Arc<Runtime>, bridge: Option<Bridge>) {
+/// Opens `bridge`, if there is one, for `runtime`, which starts extensions once it is open.
+///
+/// # Errors
+///
+/// Why the bridge cannot open. A desk with windows runs without it then, and without them.
+pub(crate) fn open_bridge(
+    app: &App,
+    runtime: &Arc<Runtime>,
+    bridge: Option<Bridge>,
+) -> Result<(), String> {
     let Some(Bridge { programs, clients }) = bridge else {
-        return;
+        return Ok(());
     };
-    match open(Arc::<Runtime>::clone(runtime), clients, programs) {
-        Ok(server) => {
-            tracing::info!(url = server.url(), "the desk's local bridge is open");
-            app.manage(Mutex::new(Some(server)));
-        }
-        Err(error) => tracing::error!(%error, "the desk's local bridge cannot open"),
-    }
+    let server = open(Arc::<Runtime>::clone(runtime), clients, programs);
+    let server = server.map_err(|error| format!("the desk's local bridge cannot open: {error}"))?;
+    tracing::info!(url = server.url(), "the desk's local bridge is open");
+    app.manage(Mutex::new(Some(server)));
+    Ok(())
 }
 
 /// Closes the bridge, which ends the programs of extensions and removes its file, if `event` says

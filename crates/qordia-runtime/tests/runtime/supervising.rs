@@ -6,6 +6,7 @@ use core::time::Duration;
 use std::sync::Arc;
 
 use qordia_core::{AppId, Classify};
+use qordia_manifest::Manifest;
 use qordia_modules::fakes::listed;
 use qordia_permissions::Command;
 use qordia_runtime::{Caller, TICK};
@@ -19,7 +20,7 @@ use crate::choosing::registry_from;
 use crate::signing::{manifest_with_sign_in, sign_in, sign_out, signed_in_on};
 use crate::support::{Desk, desk_with};
 
-const PRICER: &str = "acme.pricer";
+pub(crate) const PRICER: &str = "acme.pricer";
 
 fn pricer() -> AppId {
     AppId::parse(PRICER).unwrap()
@@ -28,6 +29,14 @@ fn pricer() -> AppId {
 /// A desk with the extension `acme.pricer`, whose program is in `folder`, where alice has signed
 /// in, and whose bridge is not open yet.
 fn closed() -> (Desk, TempDir) {
+    let (desk, folder) = with_pricer(manifest_with_sign_in());
+    signed_in_on(&desk);
+    (desk, folder)
+}
+
+/// The desk of `manifest`, not started, with the extension `acme.pricer`, whose program is in
+/// `folder`.
+pub(crate) fn with_pricer(manifest: Manifest) -> (Desk, TempDir) {
     let folder = tempfile::tempdir().unwrap();
     std::fs::write(folder.path().join("main.js"), "").unwrap();
     let pricer = json!({"id": PRICER, "version": "1.0.0", "engine": "*", "title": "Pricer",
@@ -36,11 +45,8 @@ fn closed() -> (Desk, TempDir) {
     let at = at.join("qordia-module.json").unwrap();
     let mut listed = listed(qordia_modules::parse(pricer.to_string().as_bytes(), &at).unwrap());
     listed.entry.extension = true;
-    let manifest = manifest_with_sign_in();
     let registry = registry_from(&manifest, vec![listed]);
-    let desk = desk_with(manifest, registry, Arc::default(), None);
-    signed_in_on(&desk);
-    (desk, folder)
+    (desk_with(manifest, registry, Arc::default(), None), folder)
 }
 
 /// The same with its bridge open, and the extension started.

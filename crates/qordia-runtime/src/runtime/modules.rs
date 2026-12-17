@@ -53,6 +53,7 @@ impl Runtime {
         loaded: &Loaded,
         slot: Option<Slot>,
     ) -> Result<(), RuntimeError> {
+        self.opens_windows()?;
         let app = loaded.module.id.app_id();
         let instance = {
             let mut windows = self.module_windows();

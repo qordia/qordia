@@ -62,8 +62,8 @@ impl Runtime {
         Ok(instance)
     }
 
-    /// Asks the host for the window of `instance`, reserved for `app`, unless the desk is locked or a
-    /// layout waits.
+    /// Asks the host for the window of `instance`, reserved for `app`, unless the desk runs headless
+    /// or is locked, or a layout waits.
     pub(super) fn open_window(
         &self,
         app: &App,
@@ -71,6 +71,7 @@ impl Runtime {
         start: Start,
     ) -> Result<(), RuntimeError> {
         let asked = self.app_spec(app, instance, &start).and_then(|spec| {
+            self.opens_windows()?;
             let user = self.user()?;
             if self.is_layout_due() {
                 return Err(RuntimeError::Unsettled);

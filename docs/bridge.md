@@ -191,6 +191,37 @@ is refused with HTTP 403 before it upgrades. When the desk ends, its connections
 - 1,024 messages queued for each program. A program that falls further behind is closed with
   4429, and one that takes no message for 10 seconds is dropped.
 
+## A desk without windows
+
+`--headless` starts a desk that shows nothing, for continuous integration and for testing services
+against a desk:
+
+```sh
+qordia-shell --headless --manifest ci/qordia.json
+```
+
+Its desktop agent, its bridge and its extensions run as on any desk, so its programs broadcast to
+each other and raise and handle intents. It opens no window and starts no webview, so its apps that
+open in windows cannot start: `fdc3.open` of one fails at once with `ErrorOnLaunch`, and so does an
+intent that only such an app handles. Nobody picks among the handlers of an intent, as the resolver
+is a window, so a raise with more than one fails at once with `UserCancelledResolution`. It shows no splash,
+no sign-in page, no tray icon and no notifications, which go to its log. It opens no layout and saves none, so its user's layouts stay
+as they were. Nothing starts it again if it crashes.
+
+It runs only if nothing in it waits for a person. Otherwise the runtime ends at once with exit code
+1, and says why on stderr, never in a dialog:
+
+- a desk whose manifest has `auth`, as its users sign in in a window;
+- a desk from a `qordia://` link, which opens once its user confirms it;
+- a desk with a module that intercepts broadcasts, which it does in its window, so its programs'
+  broadcasts would go uninspected;
+- a desk that would have nothing to do: one with no app of `type` `other` and no extension, or one
+  whose bridge policy closes or that cannot open.
+
+Stop it by ending its process. Its programs should end as their connections end, as the templates'
+do, and the next start of the desk removes the bridge file it leaves. As with `--dev`, only an
+argument of its own turns it on.
+
 ## For IT
 
 The `BridgeEnabled` [policy](policy.md) closes the bridge: a desk then opens no port and writes no

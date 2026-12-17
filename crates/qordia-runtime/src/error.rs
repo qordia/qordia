@@ -23,6 +23,9 @@ pub enum RuntimeError {
         "app `{0}` has no windows: it runs outside the desk and joins it over the local bridge"
     )]
     NoWindows(AppId),
+    /// The desk runs headless, so it opens no window.
+    #[error("the desk runs headless, so it opens no window")]
+    Headless,
     /// The app opens in windows, so no program joins the desk as it.
     #[error("app `{0}` opens in windows, so no program joins the desk's local bridge as it")]
     InWindows(AppId),
@@ -168,9 +171,11 @@ impl Classify for RuntimeError {
             Self::Core(error) => error.code(),
             Self::Store(error) => error.code(),
             Self::Window(error) => error.code(),
-            Self::Host(_) | Self::Starting | Self::NeverOpened | Self::NotHandled { .. } => {
-                ErrorCode::Unavailable
-            }
+            Self::Host(_)
+            | Self::Headless
+            | Self::Starting
+            | Self::NeverOpened
+            | Self::NotHandled { .. } => ErrorCode::Unavailable,
             Self::Agent(rejection) => rejection.code(),
             Self::Denied(denied) => denied.code(),
             Self::NotAnApp(_)
