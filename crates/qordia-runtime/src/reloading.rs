@@ -80,11 +80,11 @@ pub(crate) struct Changed {
 pub(crate) struct Reloading(Mutex<Vec<Watched>>);
 
 impl Reloading {
-    /// Watches each of `modules` whose folder is on this computer.
+    /// Watches each of the web `modules` whose folder is on this computer.
     pub(crate) fn new(modules: &[Loaded]) -> Self {
         let watched = modules.iter().filter_map(|loaded| {
             let module = &loaded.module;
-            let main = path_of(&module.main)?;
+            let main = path_of(module.script()?)?;
             let manifest = path_of(&module.folder.join(MANIFEST_FILE).ok()?)?;
             let loaded = Stamps::of(&main, &manifest);
             Some(Watched {

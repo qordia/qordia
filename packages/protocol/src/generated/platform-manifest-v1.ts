@@ -96,6 +96,10 @@ export interface PlatformManifest {
    */
   workspaces?: Workspace[];
   modules?: Modules;
+  /**
+   * Extensions: modules whose `qordia-module.json` has a `process`, a program in any language that the runtime starts after sign-in and stops as the user signs out, and starts again if it fails. Each joins the desk over its local bridge as itself, with what its entry grants it. Each comes from an npm package installed beside this manifest, or a folder relative to it, never from a URL or a `.tgz`, so a desk from a URL has none. Machine policy may turn the bridge, and with it extensions, off.
+   */
+  extensions?: Module[];
   auth?: Auth;
   state?: State;
   theme?: DeskTheme;

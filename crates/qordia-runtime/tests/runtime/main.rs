@@ -11,6 +11,7 @@ mod commands;
 mod copying;
 mod desk_settings;
 mod edges;
+mod extensions;
 mod fdc3;
 mod gauges;
 mod granting;

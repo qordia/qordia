@@ -116,10 +116,15 @@ pub(crate) fn load_listed(
 
 /// Writes the module `id`, for runtimes `engine`, into the folder `at` in `root`.
 pub(crate) fn write_module(root: &Path, at: &str, id: &str, engine: &str) {
-    let folder = root.join(at);
-    std::fs::create_dir_all(&folder).unwrap();
     let module = json!({"id": id, "version": "1.0.0", "engine": engine, "title": id,
         "main": "index.js"});
+    write_manifest(root, at, &module);
+}
+
+/// Writes `module` as the `qordia-module.json` of the folder `root/at`.
+pub(crate) fn write_manifest(root: &Path, at: &str, module: &Value) {
+    let folder = root.join(at);
+    std::fs::create_dir_all(&folder).unwrap();
     std::fs::write(folder.join("qordia-module.json"), module.to_string()).unwrap();
 }
 

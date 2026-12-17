@@ -54,6 +54,7 @@ runs does not change it.
 | `auth` | no | How users sign in ([below](#sign-in)). Without it, nobody does. |
 | `state` | no | How layouts and app state are kept ([below](#layouts-and-state)). |
 | `modules` | no | Modules that extend the desk ([below](#modules)). Without it, the desk gets Qordia's own. |
+| `extensions` | no | Programs, in any language, that the runtime starts and that join the desk ([below](#extensions)). |
 | `theme` | no | The desk's look ([below](#theme)). Without it, the desk has Qordia's default theme. |
 | `strings` | no | String packages that translate the desk's modules or change their words ([below](#strings)). |
 | `team` | no | The team's defaults for settings, keys and the theme's tokens ([below](#team-defaults)). |
@@ -209,6 +210,25 @@ Six permissions are for modules only, and a manifest that gives one to an app is
 - `screen.reserve`: keep a strip along an edge of the primary monitor for the module's window while
   it shows, so other windows maximise beside it. Only Windows keeps one (see
   [its window](modules.md#its-window)).
+
+### Extensions
+
+An extension is a module whose `qordia-module.json` has a `process` in place of `main`: a program,
+in any language, that the runtime starts after sign-in, stops as the user signs out, and starts
+again if it fails. It joins the desk over its [local bridge](bridge.md) as itself, with what its
+entry here grants it, as a window would.
+
+```json
+"extensions": [
+  { "source": "@acme/pricer", "permissions": ["state.shared"] },
+  { "source": "./extensions/news", "roles": ["traders"] }
+]
+```
+
+Each entry is the same as a module's, but its `source` is an npm package installed beside this
+manifest, or the path of a folder relative to it, never a URL or a `.tgz`: so a desk from a URL has
+no extensions. Each module is listed once, in `modules` or `extensions`, and the desk has at most
+16 of both. The runtime leaves out a module listed in the wrong list, and says why.
 
 ### Theme
 

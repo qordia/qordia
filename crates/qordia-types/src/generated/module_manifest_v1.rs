@@ -133,7 +133,7 @@ pub struct Interceptor {
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub order: ::std::option::Option<i64>,
 }
-///A Qordia module (`qordia-module.json`, at the root of its package or folder): what it is, the prebuilt script that runs it, what it may do, and what it adds to the desk. Relative paths in it resolve against its own location.
+///A Qordia module (`qordia-module.json`, at the root of its package or folder): what it is, what runs it, what it may do, and what it adds to the desk. A web module has a prebuilt script, `main`; an extension has a program the runtime starts, `process`. Relative paths in it resolve against its own location.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct ModuleManifest {
@@ -146,11 +146,14 @@ pub struct ModuleManifest {
     pub engine: ::std::string::String,
     ///The module's id, such as `acme.audit-log`: lowercase letters and digits, with `.` and `-` inside, at most 56 characters. No two modules of a desk, and no module and app, share one. Its contributions' ids start with it and a `.`.
     pub id: ::std::string::String,
-    ///The module's prebuilt ES module script, relative to this file, such as `dist/index.js`. It passes the module's definition to `defineModule()` from `@qordia/module`, which runs it.
-    pub main: ::std::string::String,
+    ///The module's prebuilt ES module script, relative to this file, such as `dist/index.js`. It passes the module's definition to `defineModule()` from `@qordia/module`, which runs it. A module has exactly one of `main` and `process`.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub main: ::std::option::Option<::std::string::String>,
     ///Platform features the module may use. It gets nothing that is not listed here, and on a desk that lists permissions for it, nothing that is not listed there too.
     #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
     pub permissions: ::std::vec::Vec<super::platform_manifest_v1::Permission>,
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub process: ::std::option::Option<ModuleProcess>,
     ///This schema's URL, for editor completion and validation.
     #[serde(
         rename = "$schema",
@@ -163,6 +166,20 @@ pub struct ModuleManifest {
     pub version: ::std::string::String,
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub window: ::std::option::Option<ModuleWindow>,
+}
+///Makes the module an extension: a program that the runtime starts, in any language, which joins the desk over its local bridge with the secret the runtime passes it in `QORDIA_BRIDGE_SECRET`, at `QORDIA_BRIDGE_URL`. The runtime starts it again if it fails, a few times. A desk lists it in `extensions`. It has no window, and adds nothing else to the desk. Give exactly one of `bin` and `node`.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Default, Eq, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct ModuleProcess {
+    ///The program for each platform, by Node.js's name for it, `process.platform` and `process.arch` joined by `-`, such as `win32-x64` or `darwin-arm64`. Each is a path relative to this file starting with `./`, or a file in another npm package, such as `@acme/pricer-win32-x64/bin/pricer.exe`: the package that holds the platform's binary, which the module lists as an optional dependency, so npm installs only the one the computer needs.
+    #[serde(
+        default,
+        skip_serializing_if = "::std::collections::BTreeMap::is_empty"
+    )]
+    pub bin: ::std::collections::BTreeMap<::std::string::String, ::std::string::String>,
+    ///A script that Node.js runs, relative to this file, such as `dist/main.js`, for an extension written for Node.js.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub node: ::std::option::Option<::std::string::String>,
 }
 ///The module's window, which it shows and hides itself. It starts hidden. Without this, the module runs in a window that is never shown.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Default, Eq, PartialEq)]

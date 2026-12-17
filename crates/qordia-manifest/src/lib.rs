@@ -11,6 +11,7 @@ mod auth;
 mod check;
 mod decode;
 mod desk_id;
+mod entry;
 mod error;
 mod hotkey;
 mod integrity;
@@ -19,6 +20,7 @@ mod listing;
 mod location;
 mod model;
 mod modules;
+mod package;
 mod place;
 mod state;
 mod strings;
@@ -35,17 +37,19 @@ pub use apps::for_modules_only;
 pub use check::{is_identifier, is_module_id, key_path, not_blank, short_name, within};
 pub use decode::{decode, utf8_text};
 pub use desk_id::is_desk_id;
+pub use entry::{ModuleEntry, ModuleSource};
 pub use error::{Issue, Issues, ManifestError};
 pub use hotkey::{Hotkey, hotkey_keys};
 pub use integrity::Integrity;
 pub use intents::{check_contexts, check_intents};
 pub use location::{Base, NetworkRefusal, check_network, is_loadable};
 pub use model::{
-    App, AppSource, Auth, Listing, Manifest, ModuleEntry, ModuleSource, Platform, RemoteState,
-    Roles, State, Workspace, WorkspaceId, WorkspaceKind,
+    App, AppSource, Auth, Listing, Manifest, Platform, RemoteState, Roles, State, Workspace,
+    WorkspaceId, WorkspaceKind,
 };
 pub use modules::{FIRST_PARTY, INSPECTOR};
-pub use place::{hides_separator, inside, is_plain_name};
+pub use package::package_file;
+pub use place::{hides_separator, inside, is_plain_name, is_plain_path};
 pub use qordia_types::manifest_v1::{LocalMode, ModeChoice, Permission};
 pub use team::{DeskTeam, TeamDefaults, TeamFile, parse_team};
 pub use theme::DeskTheme;

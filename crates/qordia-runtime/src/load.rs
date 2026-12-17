@@ -81,13 +81,13 @@ fn parsed<T>(
     })
 }
 
-/// Loads the modules `manifest` lists, for a runtime at `version`, and with `dev`, for a desk
-/// started with `--dev`, Qordia's inspector after them: each one's `qordia-module.json`, from
-/// its package, folder, URL or pinned `.tgz`, then the desk's registry of them. One of
-/// the runtime's own packages, in `folders`, comes before one installed beside the manifest, but in
-/// development after it: the first that policy lets it come from. A pinned module is kept and unpacked in the desk's own
-/// folder for them, if it has one, and its `.tgz` is fetched with the token `secrets` keep for its
-/// registry, if any. A module that cannot be loaded, that policy does not allow, or that the
+/// Loads the modules and then the extensions `manifest` lists, for a runtime at `version`, and
+/// with `dev`, for a desk started with `--dev`, Qordia's inspector after them: each one's
+/// `qordia-module.json`, from its package, folder, URL or pinned `.tgz`, then the desk's registry
+/// of them. One of the runtime's own packages, in `folders`, comes before one installed beside
+/// the manifest, but in development after it: the first that policy lets it come from. A pinned
+/// module is kept and unpacked in the desk's own folder for them, if it has one, and its `.tgz` is
+/// fetched with the token `secrets` keep for its registry, if any. A module that cannot be loaded, that policy does not allow, or that the
 /// registry refuses, is left out, and the reasons are returned. The auditor records each module
 /// loaded or left out. A contribution the registry refuses is only logged.
 pub async fn load_modules(
@@ -104,7 +104,8 @@ pub async fn load_modules(
     } else {
         None
     };
-    let entries: Vec<&ModuleEntry> = manifest.modules().iter().chain(&inspector).collect();
+    let listed = manifest.modules().iter().chain(manifest.extensions());
+    let entries: Vec<&ModuleEntry> = listed.chain(&inspector).collect();
     // All at once, then all their icons at once, so a slow server holds the desk up for two
     // fetch timeouts at most, more only while a large pinned module loads for the first time.
     let loads = entries
@@ -172,12 +173,16 @@ fn rejected_module(
 /// runtime's own, in `own`, with only `desk.inspect`. `None` when the desk lists the package, or
 /// as many modules as it may.
 fn inspector(manifest: &Manifest, own: Option<&Path>) -> Option<ModuleEntry> {
-    let listed = manifest.modules();
+    let (modules, extensions) = (manifest.modules(), manifest.extensions());
     let package = ModuleSource::Package(INSPECTOR.to_owned());
-    if listed.iter().any(|entry| entry.source == package) {
+    if modules
+        .iter()
+        .chain(extensions)
+        .any(|entry| entry.source == package)
+    {
         return None;
     }
-    if listed.len() >= Limit::Modules.max() {
+    if modules.len().saturating_add(extensions.len()) >= Limit::Modules.max() {
         tracing::warn!("the desk lists as many modules as it may, so it has no inspector");
         return None;
     }

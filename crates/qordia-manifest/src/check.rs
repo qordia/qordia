@@ -44,6 +44,8 @@ pub(crate) fn check(
         .and_then(|(listed, id)| start_workspace(id, listed, &mut issues));
     let workspaces = workspaces.unwrap_or_default();
     let modules = modules::modules(manifest.modules.as_ref(), granted, base, &mut issues);
+    let listed = &manifest.extensions;
+    let extensions = modules::extensions(listed, &modules, granted, base, &mut issues);
     let theme = theme::theme(manifest.theme.as_ref(), base, &mut issues);
     let team = team::team(manifest.team.as_ref(), granted, base, &mut issues);
     let strings = strings::strings(&manifest.strings, base, &mut issues);
@@ -59,6 +61,7 @@ pub(crate) fn check(
         auth,
         state,
         modules,
+        extensions,
         theme,
         team,
         strings,

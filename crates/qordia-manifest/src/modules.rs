@@ -9,14 +9,12 @@ use url::Url;
 
 use crate::auth::roles_listed;
 use crate::check::{SPLIT, key_path, within};
+use crate::entry::{ModuleEntry, ModuleSource};
 use crate::error::{Issue, Issues};
 use crate::hotkey::Hotkey;
 use crate::integrity::Integrity;
 use crate::location::{Base, is_loopback};
-use crate::model::{ModuleEntry, ModuleSource};
-
-/// npm's own cap on a package name, in bytes.
-const PACKAGE_NAME_BYTES: usize = 214;
+use crate::package::is_package_name;
 
 const PIN_FIX: &str = "give the URL of the package's .tgz as `source`, and its `integrity`, as `npm view <package> dist.tarball dist.integrity` prints them";
 
@@ -50,29 +48,91 @@ pub(crate) fn modules(
     }
     let mut modules: Vec<ModuleEntry> = Vec::with_capacity(records.len());
     for (i, record) in records.iter().enumerate() {
-        let Some(module) = module(i, record, granted, base, issues) else {
+        let Some(module) = module(("modules", i), record, granted, base, issues) else {
             continue;
         };
-        if modules.iter().any(|m| m.source == module.source) {
-            let problem = format!("`{}` is already listed", record.source);
-            let fix = "list each module once";
-            issues.push(Issue::new(format!("modules[{i}].source"), problem, fix));
-            continue;
+        if once(("modules", i), record, &module, &modules, issues) {
+            modules.push(module);
         }
-        modules.push(module);
     }
     debug_assert!(modules.len() <= Limit::Modules.max());
     modules
 }
 
+/// The extensions listed, in order: each from a package or a folder on this computer, and none
+/// that `modules` lists too, with no more of both than the desk may have. Their roles are among
+/// the `granted`.
+pub(crate) fn extensions(
+    records: &[record::Module],
+    modules: &[ModuleEntry],
+    granted: Option<&record::Roles>,
+    base: &Base,
+    issues: &mut Issues,
+) -> Vec<ModuleEntry> {
+    if records.is_empty() {
+        return Vec::new();
+    }
+    if base.url().scheme() != "file" {
+        let fix = "list them in a desk on this computer, or leave `extensions` out";
+        issues.push(Issue::new(
+            "extensions",
+            "a desk from a URL has no extensions",
+            fix,
+        ));
+        return Vec::new();
+    }
+    // The desk's registry holds its modules and extensions together.
+    let count = modules.len().saturating_add(records.len());
+    if !within("extensions", count, Limit::Modules, SPLIT, issues) {
+        return Vec::new();
+    }
+    let mut extensions: Vec<ModuleEntry> = Vec::with_capacity(records.len());
+    for (i, record) in records.iter().enumerate() {
+        if record.integrity.is_some() || Url::parse(&record.source).is_ok() {
+            issues.push(Issue::new(
+                format!("extensions[{i}].source"),
+                "an extension comes from a package or folder beside the manifest, never from a URL or a .tgz",
+                "use a package name such as `@acme/pricer`, installed with npm beside the manifest, or a path that starts with `./`",
+            ));
+            continue;
+        }
+        let Some(extension) = module(("extensions", i), record, granted, base, issues) else {
+            continue;
+        };
+        let listed = modules.iter().chain(&extensions);
+        if once(("extensions", i), record, &extension, listed, issues) {
+            extensions.push(extension);
+        }
+    }
+    extensions
+}
+
+/// Whether `entry`, read from `record` at `list[i]`, comes from a source that none of `listed`
+/// does; reports it if not.
+fn once<'a>(
+    (list, i): (&str, usize),
+    record: &record::Module,
+    entry: &ModuleEntry,
+    listed: impl IntoIterator<Item = &'a ModuleEntry>,
+    issues: &mut Issues,
+) -> bool {
+    let fresh = !listed.into_iter().any(|m| m.source == entry.source);
+    if !fresh {
+        let problem = format!("`{}` is already listed", record.source);
+        let fix = "list each module once, in `modules` or `extensions`";
+        issues.push(Issue::new(format!("{list}[{i}].source"), problem, fix));
+    }
+    fresh
+}
+
 fn module(
-    i: usize,
+    (list, i): (&str, usize),
     record: &record::Module,
     granted: Option<&record::Roles>,
     base: &Base,
     issues: &mut Issues,
 ) -> Option<ModuleEntry> {
-    let at = |field: &str| format!("modules[{i}].{field}");
+    let at = |field: &str| format!("{list}[{i}].{field}");
     let limit = Limit::ContributionsPerModule;
     let fix = "set only what the module declares";
     let roles = roles_listed(record.roles.as_ref(), &at("roles"), granted, issues);
@@ -100,6 +160,7 @@ fn module(
     }
     Some(ModuleEntry {
         source,
+        extension: list == "extensions",
         permissions,
         roles,
         settings: record.settings.clone(),
@@ -199,22 +260,6 @@ fn is_path_or_url(raw: &str) -> bool {
     is_path || Url::parse(raw).is_ok()
 }
 
-/// An npm package name, `name` or `@scope/name`: lowercase letters, digits, `-`, `.`, `_` and
-/// `~`, with no part starting with `.` or `_`.
-fn is_package_name(raw: &str) -> bool {
-    let part = |p: &str| {
-        let allowed = |b: u8| b.is_ascii_lowercase() || b.is_ascii_digit() || b"-._~".contains(&b);
-        !p.is_empty() && !p.starts_with(['.', '_']) && p.bytes().all(allowed)
-    };
-    let name = match raw.strip_prefix('@') {
-        Some(scoped) => scoped
-            .split_once('/')
-            .and_then(|(scope, name)| part(scope).then_some(name)),
-        None => Some(raw),
-    };
-    raw.len() <= PACKAGE_NAME_BYTES && name.is_some_and(part)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -275,9 +320,6 @@ mod tests {
             "{outside}"
         );
         assert!(source("http://modules.acme.example/x", "p", &local()).is_err());
-        let long = "a".repeat(PACKAGE_NAME_BYTES);
-        assert!(is_package_name(&long));
-        assert!(!is_package_name(&format!("{long}a")));
     }
 
     #[test]

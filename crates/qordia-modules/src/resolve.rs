@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 
 use qordia_core::{AppId, Limit, without_directory};
-use qordia_manifest::{ModuleEntry, ModuleSource, Permission};
+use qordia_manifest::{ModuleEntry, Permission};
 use qordia_types::module_manifest_v1::InterceptionPoint;
 use semver::{Version, VersionReq};
 
@@ -23,7 +23,7 @@ pub(crate) fn accept(
 ) -> Vec<Loaded> {
     let mut modules: Vec<Loaded> = Vec::with_capacity(listed.len());
     for Listed { entry, module } in listed {
-        if let Some(refusal) = refusal(&module, &entry.source, &modules, apps, runtime) {
+        if let Some(refusal) = refusal(&module, &entry, &modules, apps, runtime) {
             problems.push(refusal);
             continue;
         }
@@ -61,16 +61,31 @@ pub fn engine_problem(range: &VersionReq, version: &Version) -> Option<String> {
     (!admits(range, version)).then(problem)
 }
 
-/// Why the desk cannot run `module`, listed at `from`, if it cannot: its `engine` leaves out the
-/// runtime, or its id clashes with the desk's own, an accepted module's or an app's.
+/// Why the desk cannot run `module`, listed as `entry`, if it cannot: it is in the wrong list, its
+/// `engine` leaves out the runtime, or its id clashes with the desk's own, an accepted module's
+/// or an app's.
 fn refusal(
     module: &Module,
-    from: &ModuleSource,
+    entry: &ModuleEntry,
     accepted: &[Loaded],
     apps: &[AppId],
     runtime: &Version,
 ) -> Option<Problem> {
-    let id = &module.id;
+    let (id, from) = (&module.id, &entry.source);
+    if module.process().is_some() != entry.extension {
+        let (problem, fix) = if entry.extension {
+            (
+                "it is a web module, which the desk lists in `modules`",
+                "move it to `modules`",
+            )
+        } else {
+            (
+                "it is an extension, which the desk lists in `extensions`",
+                "move it to `extensions`",
+            )
+        };
+        return Some(Problem::leaving_out(id, from, problem, fix));
+    }
     if let Some(problem) = engine_problem(&module.engine, runtime) {
         return Some(Problem::leaving_out(
             id,

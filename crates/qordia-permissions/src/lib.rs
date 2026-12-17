@@ -273,7 +273,11 @@ pub fn decide(who: Principal<'_>) -> Option<Access> {
             AppSource::Remote(url) => (&app.key, Origin::Remote(url.origin())),
             AppSource::Bridge => return None,
         },
-        Principal::Module(loaded) => (loaded.module.id.key(), Origin::Local),
+        Principal::Module(loaded) if loaded.module.script().is_some() => {
+            (loaded.module.id.key(), Origin::Local)
+        }
+        // An extension's program has no page to call from.
+        Principal::Module(_) => return None,
     };
     let commands = Command::ALL.iter().copied();
     let commands = commands.filter(|command| match (who, command.grant()) {
