@@ -11,7 +11,7 @@
 //    `qordia diagnostics` writes its zip.
 // 4. `qordia package` writes the desk for a web server, and the runtime opens it from there.
 // 5. `qordia package --installer` writes an installer, which installs a desk that opens.
-// 6. With npm told to leave optional packages out, the CLI downloads the runtime from the mirror.
+// 6. Without the runtime's optional package, the CLI downloads the runtime from the mirror.
 // 7. A runtime changed after it was signed is refused, and the CLI says why.
 // The registry and the mirror are servers in this process, so every program it runs is awaited, and
 // never run synchronously.
@@ -25,6 +25,7 @@ import {
   mkdtempSync,
   readFileSync,
   readdirSync,
+  rmSync,
   statSync,
   writeFileSync,
 } from 'node:fs';
@@ -250,12 +251,15 @@ async function installMac(dmg, into) {
  * Returns the desk.
  */
 async function downloaded() {
-  const name = 'no-optional';
-  await exec('npx', ['create-qordia@latest', name, '--template', 'vanilla', '--no-install'], work);
+  const name = 'no-runtime-package';
+  await exec('npx', ['create-qordia@latest', name, '--template', 'vanilla'], work);
   const desk = join(work, name);
-  await exec('npm', ['install', '--omit=optional'], desk);
-  const ours = readdirSync(join(desk, 'node_modules', '@qordia'));
-  ok(!ours.some((each) => each.startsWith('runtime-')), 'npm installed the runtime');
+  // As where npm left the runtime's optional package out. Not with `--omit=optional`, which leaves
+  // out the native binding of Vite's bundler too, so that no desk's apps start.
+  const ours = join(desk, 'node_modules', '@qordia');
+  const runtimes = readdirSync(ours).filter((each) => each.startsWith('runtime-'));
+  ok(runtimes.length === 1, `npm installed ${String(runtimes.length)} runtime packages, not 1`);
+  for (const each of runtimes) rmSync(join(ours, each), { recursive: true });
   const fresh = { QORDIA_CACHE_DIR: join(work, 'downloaded'), QORDIA_RUNTIME_MIRROR: mirror.url };
   await whileRunning(qordia(['dev'], desk, fresh), launched);
   console.log('6. Without the optional package, the CLI downloaded the runtime from the mirror.');
@@ -299,7 +303,9 @@ async function refused(desk, what, change) {
   clearTimeout(timeout);
   await served.stop();
   ok(!trusted.ran && code === 1, `a runtime with ${what} changed was not refused`);
-  match(failed.output.text, /failed verification/);
+  const [why] = /[^\n]*failed verification[^\n]*/.exec(failed.output.text) ?? [];
+  ok(why !== undefined, `the CLI did not say why it refused a runtime with ${what} changed`);
+  console.log(`   With ${what} changed: ${why.trim()}`);
 }
 
 /**
