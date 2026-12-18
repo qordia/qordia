@@ -13,7 +13,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { checkDesk, moduleFolders } from './engine';
 import { editedJson } from './files';
-import { listen } from './preview';
+import { listen } from './listen';
 import { start, type Started } from './process';
 
 /** The file `qordia dev` writes beside the manifest. */

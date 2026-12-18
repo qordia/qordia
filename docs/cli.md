@@ -208,7 +208,9 @@ Each start checks the signature of the runtime in the cache and the size of each
 Downloads go through the computer's proxy, as `HTTPS_PROXY`, `HTTP_PROXY` and `NO_PROXY` name it,
 and trust the computer's certificate authorities as well as Node.js's own, so they work behind a
 proxy that inspects TLS. That needs Node.js 22.21 or later, or 24.5 or later. An older Node.js
-says so, and still runs a runtime npm installed.
+says so, and still runs a runtime npm installed. A proxy that wants a password takes it in its URL,
+such as `HTTPS_PROXY=http://user:password@proxy.acme.example:8080`. Node.js cannot sign in to a
+proxy as the Windows user, with Kerberos or NTLM, as the runtime does.
 
 To run a runtime you built from source, give it to `qordia dev`: `qordia dev --runtime
 target/debug/qordia-shell.exe`. It is not checked.

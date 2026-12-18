@@ -1,12 +1,14 @@
 import { writeFileSync } from 'node:fs';
+import { once } from 'node:events';
 import { createServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
+import { createServer as createTcpServer } from 'node:net';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { newFolders } from '../desk.fixture';
+import { listen } from '../listen';
 import { checkNode, download } from './fetch';
 
 const newFolder = newFolders('fetch');
@@ -44,8 +46,7 @@ describe('a download from this computer', () => {
       };
       (routes[request.url ?? ''] ?? (() => response.writeHead(404).end()))();
     });
-    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-    base = `http://127.0.0.1:${String((server.address() as AddressInfo).port)}`;
+    base = `http://127.0.0.1:${String(await listen(server, 0))}`;
   });
   afterAll(() => {
     server.close();
@@ -70,8 +71,7 @@ describe('a download from this computer', () => {
   it('goes over HTTPS to anywhere, and says when it cannot', async () => {
     // Where nothing listens: the port of a server that closed.
     const closed = createServer();
-    await new Promise<void>((resolve) => closed.listen(0, '127.0.0.1', resolve));
-    const { port } = closed.address() as AddressInfo;
+    const port = await listen(closed, 0);
     await new Promise((resolve) => closed.close(resolve));
     const nowhere = new URL(`https://127.0.0.1:${String(port)}/`);
     // Twice, as the second goes through the agent the first made.
@@ -84,5 +84,32 @@ describe('a download from this computer', () => {
     await expect(download(new URL(`${base}/away`), 9)).rejects.toThrow(
       /not HTTPS, nor HTTP on this computer/,
     );
+  });
+});
+
+describe('a download through a proxy', () => {
+  it('says the proxy refused it, and leaves no connection to it open', async () => {
+    const connections: Promise<unknown>[] = [];
+    const proxy = createTcpServer((socket) => {
+      connections.push(once(socket, 'close'));
+      socket.once('data', () => {
+        socket.write('HTTP/1.1 407 Proxy Authentication Required\r\nContent-Length: 0\r\n\r\n');
+      });
+    });
+    vi.stubEnv('HTTPS_PROXY', `http://127.0.0.1:${String(await listen(proxy, 0))}`);
+    vi.stubEnv('NO_PROXY', undefined);
+    vi.resetModules();
+    try {
+      // A new agent, for the proxy now named.
+      const { download: viaProxy } = await import('./fetch');
+      await expect(viaProxy(new URL('https://releases.example/'), 9)).rejects.toThrow(
+        /407 Proxy Authentication Required/,
+      );
+      expect(connections).toHaveLength(1);
+      await Promise.all(connections);
+    } finally {
+      vi.unstubAllEnvs();
+      proxy.close();
+    }
   });
 });

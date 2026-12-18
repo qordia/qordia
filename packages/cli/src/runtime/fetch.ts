@@ -7,6 +7,7 @@
 import { readFile, stat } from 'node:fs/promises';
 import http, { type IncomingMessage } from 'node:http';
 import https from 'node:https';
+import type { Duplex } from 'node:stream';
 // Not a named import: a Node.js older than 22.15 has no getCACertificates, and would refuse to load
 // the CLI at all.
 import tls from 'node:tls';
@@ -119,7 +120,26 @@ function agentFor(url: URL): http.Agent {
     ca: [...tls.getCACertificates('default'), ...tls.getCACertificates('system')],
   };
   secure = new https.Agent(options);
+  closeRefusedTunnels(secure);
   return secure;
+}
+
+/**
+ * Closes the connection to a proxy that refused a tunnel, such as with 407 for a missing password.
+ * Node.js leaves it open, so the CLI would say why it failed and then never end: its `https`
+ * leaves the socket for the request to destroy, but the agent's `createSocket` passes on only the
+ * error (22.24 and 26.15).
+ */
+function closeRefusedTunnels(agent: https.Agent): void {
+  const connect = agent.createConnection.bind(agent);
+  agent.createConnection = (
+    options: https.RequestOptions,
+    done: (error: Error | null, socket?: Duplex) => void,
+  ) =>
+    connect(options, (error, socket?: Duplex) => {
+      if (error !== null) socket?.destroy();
+      done(error, socket);
+    });
 }
 
 function tooBig(url: URL, most: number): Error {
