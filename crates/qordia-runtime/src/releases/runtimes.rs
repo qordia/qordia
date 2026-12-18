@@ -4,7 +4,9 @@
 use std::collections::BTreeSet;
 
 use qordia_core::Clock;
-use qordia_policy::{Check, FoundFile, VerifiedRelease, check_runtime_files, verify_release};
+use qordia_policy::{
+    Check, FoundFile, ReleaseRefusal, VerifiedRelease, check_runtime_files, verify_release,
+};
 use qordia_releases::{
     Fact, Facts, Keeper, Kept, Rules, RuntimeStore, StoreError, crash_marks_bad, highest_kept,
     to_remove, to_roll_back,
@@ -26,6 +28,18 @@ pub struct Runtimes<'a, S> {
 
 /// A version of the user's the cleanup removes, and whether it was removed.
 pub type Removal = (Version, Result<(), StoreError>);
+
+/// What the check of a kept copy found.
+enum Checked {
+    /// It passes, with its release.
+    Sound(VerifiedRelease),
+    /// It fails, for this reason: a copy of the user's is removed, so that its version may be
+    /// fetched again.
+    Unsound(String),
+    /// It cannot be checked, for this reason, so it is passed over and kept: it cannot be read
+    /// now, or is a release this build cannot judge, as a later one may be.
+    Unchecked(String),
+}
 
 /// A copy to start.
 #[derive(Debug, PartialEq, Eq)]
@@ -114,12 +128,12 @@ impl<S: RuntimeStore> Runtimes<'_, S> {
                 continue;
             }
             match self.check_kept(copy) {
-                Ok(Ok(verified)) => {
+                Checked::Sound(verified) => {
                     let done = self.learn(&copy.version, &verified.withdrawn, Some(&facts));
                     note(warnings, done, &copy.version);
                     learned.insert(copy.version.clone());
                 }
-                Ok(Err(why))
+                Checked::Unsound(why)
                     if copy.keeper == Keeper::User
                         && self.discard(&copy.version, &why, warnings) =>
                 {
@@ -139,7 +153,7 @@ impl<S: RuntimeStore> Runtimes<'_, S> {
 
     /// The first copy of `run` in `kept` that passes its check, an installer's first, as the
     /// cleanup removes the user's. One in the user's folder that fails is removed; one that cannot
-    /// be read is only passed over.
+    /// be checked is only passed over.
     pub(super) fn checked_copy(
         &self,
         run: &Version,
@@ -151,7 +165,7 @@ impl<S: RuntimeStore> Runtimes<'_, S> {
         copies.sort_by_key(|kept| kept.keeper != Keeper::Installer);
         for copy in copies {
             let why = match self.check_kept(copy) {
-                Ok(Ok(verified)) => {
+                Checked::Sound(verified) => {
                     note(
                         warnings,
                         self.learn(run, &verified.withdrawn, Some(facts)),
@@ -161,11 +175,9 @@ impl<S: RuntimeStore> Runtimes<'_, S> {
                     let kept = copy.clone();
                     return Some(Start { kept, program });
                 }
-                Ok(Err(why)) => why,
-                Err(error) => {
-                    warnings.push(format!(
-                        "Qordia {run} is passed over, as it cannot be read: {error}"
-                    ));
+                Checked::Unsound(why) => why,
+                Checked::Unchecked(why) => {
+                    warnings.push(format!("Qordia {run} is passed over, as {why}"));
                     continue;
                 }
             };
@@ -226,17 +238,17 @@ impl<S: RuntimeStore> Runtimes<'_, S> {
     /// The copies that pass their check, and the facts.
     fn sound(&self, channel: UpdateChannel) -> Result<(Vec<Kept>, Facts), StoreError> {
         let (kept, facts) = (self.kept()?, self.facts(channel)?);
-        let passes = |kept: &Kept| matches!(self.check_kept(kept), Ok(Ok(_)));
+        let passes = |kept: &Kept| matches!(self.check_kept(kept), Checked::Sound(_));
         Ok((kept.into_iter().filter(passes).collect(), facts))
     }
 
     /// The release of the copy `kept`, if its signature holds for its version and this platform
-    /// and it holds exactly its runtime's files, each of its size; else why not. The outer error
-    /// is that it could not be read.
-    fn check_kept(&self, kept: &Kept) -> Result<Result<VerifiedRelease, String>, StoreError> {
-        let listing = match self.store.listing(kept)? {
-            Ok(listing) => listing,
-            Err(why) => return Ok(Err(why)),
+    /// and it holds exactly its runtime's files, each of its size; else why not.
+    fn check_kept(&self, kept: &Kept) -> Checked {
+        let listing = match self.store.listing(kept) {
+            Ok(Ok(listing)) => listing,
+            Ok(Err(why)) => return Checked::Unsound(why),
+            Err(error) => return Checked::Unchecked(format!("it cannot be read: {error}")),
         };
         let found: Vec<FoundFile> = listing.found.into_iter().map(measured).collect();
         let (statement, signature) = (&listing.statement, &listing.signature);
@@ -247,10 +259,14 @@ impl<S: RuntimeStore> Runtimes<'_, S> {
             &kept.version,
             self.platform,
         );
-        Ok(verified.and_then(|verified| {
-            check_runtime_files(&verified.runtime, &found, Check::Start)?;
-            Ok(verified)
-        }))
+        match verified {
+            Ok(verified) => match check_runtime_files(&verified.runtime, &found, Check::Start) {
+                Ok(()) => Checked::Sound(verified),
+                Err(why) => Checked::Unsound(why),
+            },
+            Err(ReleaseRefusal::Invalid(why)) => Checked::Unsound(why),
+            Err(ReleaseRefusal::Unknown(why)) => Checked::Unchecked(why),
+        }
     }
 }
 

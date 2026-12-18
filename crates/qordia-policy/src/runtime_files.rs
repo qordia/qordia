@@ -1,9 +1,10 @@
 //! Whether the folder of a runtime holds what its release signed, which the CLI checks through
 //! WebAssembly when it keeps a runtime and each time it starts one (ADR 0021).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use qordia_core::Limit;
+use qordia_manifest::is_plain_path;
 use qordia_types::runtime_release_v1::{PlatformRuntime, RuntimeFile};
 use serde::Deserialize;
 
@@ -75,6 +76,56 @@ pub fn check_runtime_files(
         Some(missing) => Err(format!("it lacks {missing}")),
         None => Ok(()),
     }
+}
+
+/// Fails unless `runtime` lists at most [`Limit::RuntimeFiles`] files, each once, by a plain path in
+/// its folder, with its SHA-256 hash, together at most [`Limit::RuntimeBytes`], its program among
+/// them. "Once" is as a folder that does not tell capitals from small letters sees it.
+pub(crate) fn check_listed(runtime: &PlatformRuntime) -> Result<(), String> {
+    let files = &runtime.files;
+    Limit::RuntimeFiles
+        .check(files.len())
+        .map_err(|_| format!("it lists over {} files", Limit::RuntimeFiles.max()))?;
+    let mut seen = BTreeSet::new();
+    let mut total = 0_u64;
+    for file in files {
+        let path = &file.path;
+        if !is_plain_path(path) {
+            let shown = path.escape_debug();
+            return Err(format!(
+                "it lists `{shown}`, which is not a plain path in its folder"
+            ));
+        }
+        if !seen.insert(path.to_lowercase()) {
+            return Err(format!("it lists {path} twice"));
+        }
+        if !is_sha256(&file.sha256) {
+            return Err(format!(
+                "its hash of {path} is not SHA-256 in lowercase hex"
+            ));
+        }
+        let bytes =
+            u64::try_from(file.bytes).map_err(|_| format!("its size of {path} is negative"))?;
+        total = total.saturating_add(bytes);
+    }
+    let most = u64::try_from(Limit::RuntimeBytes.max()).unwrap_or(u64::MAX);
+    if total > most {
+        return Err(format!("its files are over {most} bytes"));
+    }
+    if !files.iter().any(|file| file.path == runtime.program) {
+        return Err(format!(
+            "its program {} is not among its files",
+            runtime.program
+        ));
+    }
+    Ok(())
+}
+
+fn is_sha256(hex: &str) -> bool {
+    hex.len() == 64
+        && hex
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
 
 #[cfg(test)]

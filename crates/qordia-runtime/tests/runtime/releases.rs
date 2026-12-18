@@ -230,6 +230,25 @@ fn a_copy_that_is_not_whole_is_removed_and_fetched_again_or_passed_over() {
 
 #[test]
 #[cfg_attr(miri, ignore = "elliptic-curve arithmetic is too slow under miri")]
+fn a_copy_signed_by_a_key_not_trusted_here_is_passed_over_and_kept() {
+    // Such as one a later release's key signed, which a newer runtime fetched.
+    let store = MemoryStore::new(Vec::new());
+    store
+        .keep(&copy_of(&built("1.1.0", &[], 3), PROGRAM))
+        .unwrap();
+    store
+        .keep(&copy_of(&built("1.0.0", &[], 7), PROGRAM))
+        .unwrap();
+    let opened = open(&store, &Served::default(), None);
+    assert_eq!(started(&opened).0, "1.0.0");
+    let passed = "Qordia 1.1.0 is passed over, as its signature is by the key release-3, which is \
+                  not trusted here";
+    assert_eq!(opened.warnings, [passed]);
+    assert_eq!(store.kept().unwrap().len(), 2);
+}
+
+#[test]
+#[cfg_attr(miri, ignore = "elliptic-curve arithmetic is too slow under miri")]
 fn a_version_an_installed_release_withdraws_is_not_chosen_though_it_never_ran() {
     let store = MemoryStore::new(Vec::new());
     store.install(copy_of(&built("1.2.0", &["1.0.0"], 7), PROGRAM));

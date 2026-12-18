@@ -13,7 +13,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::Instant;
 
-use qordia_audit::RuntimeFailure;
+use qordia_audit::{Exit, PANIC_EXIT, RuntimeFailure};
 use qordia_core::{Clock, Limit, Retries, Timestamp};
 use winsafe::co;
 use winsafe::guard::CloseHandleGuard;
@@ -38,15 +38,6 @@ const LAST_WORD: Duration = Duration::from_secs(1);
 const BROWSER_ENDS: Duration = Duration::from_secs(10);
 /// The most processes looked at for that.
 const MOST_PROCESSES: usize = 100_000;
-
-/// The exit code of a Rust panic.
-const PANIC: u32 = 101;
-/// The first of the exit codes with which Windows ends a program for what it did.
-const FATAL: u32 = 0xC000_0000;
-/// The one of those that is no fault: Ctrl and C in a console.
-const CONTROL_C: u32 = 0xC000_013A;
-/// What another program ends a process with, as `Stop-Process` and `Process.Kill` do.
-const KILLED: u32 = u32::MAX;
 
 /// What the runtime says: that its event loop runs, and that it ends in order from here on.
 const RUNS: u8 = 0;
@@ -131,7 +122,7 @@ fn failure(runtime: &HPROCESS) -> Option<RuntimeFailure> {
             return end(runtime).then_some(RuntimeFailure::Hung);
         }
     }
-    if !is_crash(runtime.GetExitCodeProcess().ok()?) {
+    if !Exit::Code(runtime.GetExitCodeProcess().ok()?).is_crash() {
         return None;
     }
     // As it leaves, it may crash before its last word is heard.
@@ -151,7 +142,7 @@ struct Heard {
 
 /// Ends `runtime`, which hangs. Whether it has ended.
 fn end(runtime: &HPROCESS) -> bool {
-    let ended = runtime.TerminateProcess(PANIC).is_ok();
+    let ended = runtime.TerminateProcess(PANIC_EXIT).is_ok();
     ended && runtime.WaitForSingleObject(Some(ENDING)) == Ok(co::WAIT::OBJECT_0)
 }
 
@@ -187,11 +178,6 @@ impl Silence {
         };
         self.0.is_some_and(|looks| looks >= SILENT)
     }
-}
-
-/// Whether a process that ended with `code` crashed.
-const fn is_crash(code: u32) -> bool {
-    code == PANIC || (code >= FATAL && code != CONTROL_C && code != KILLED)
 }
 
 /// Waits, for at most [`BROWSER_ENDS`], until the WebView2 processes that the process `runtime`
@@ -292,19 +278,6 @@ mod tests {
         assert!((1..SILENT).all(|_| !silence.is_hang(false)));
         assert!(silence.is_hang(false));
         assert_eq!(BEAT * SILENT, Duration::from_mins(1));
-    }
-
-    #[test]
-    fn only_what_a_crash_ends_with_is_a_crash() {
-        // Reading memory that is not its own, a stack overflow, and `abort`.
-        for code in [0xC000_0005, 0xC000_00FD, 0xC000_0409, 101] {
-            assert!(is_crash(code), "{code:#x}");
-        }
-        // In order, a failure it told of or Task Manager, as Windows shuts down, Ctrl and C, and
-        // `Stop-Process`.
-        for code in [0, 1, 0x4001_0004, 0xC000_013A, 0xFFFF_FFFF] {
-            assert!(!is_crash(code), "{code:#x}");
-        }
     }
 
     #[test]

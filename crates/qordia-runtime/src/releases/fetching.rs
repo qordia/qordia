@@ -55,7 +55,7 @@ impl<S: RuntimeStore, F: Fetch> Releases<'_, S, F> {
         .await?;
         let (keys, platform) = (runtimes.keys, runtimes.platform);
         let verified = verify_release(&statement, &signature, keys, version, platform)
-            .map_err(ReleaseError::Refused)?;
+            .map_err(|refused| ReleaseError::Refused(refused.to_string()))?;
         let tarball = format!("v{version}/qordia-runtime-{platform}-{version}.tgz");
         let packed = self
             .get(self.releases, &tarball, Limit::RuntimeBytes)

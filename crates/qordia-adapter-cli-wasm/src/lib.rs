@@ -135,7 +135,8 @@ pub fn verify_release(
 ) -> Result<String, String> {
     let version = semver::Version::parse(version)
         .map_err(|_| format!("{version} is not one version, exactly"))?;
-    let release = qordia_policy::verify_release(statement, signature, keys, &version, platform)?;
+    let release = qordia_policy::verify_release(statement, signature, keys, &version, platform)
+        .map_err(|refused| refused.to_string())?;
     serde_json::to_string(&release.runtime).map_err(|error| error.to_string())
 }
 
