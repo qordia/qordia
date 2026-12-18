@@ -240,15 +240,12 @@ jobs:
       - name: Create, run and package a desk
         run: node tools/create/run.mjs ${{ runner.temp }}/release
 
-  # TEMPORARY, removed before merging: the acceptance on the release run 50271567915 packed.
+  # TEMPORARY, removed before merging: the acceptance on the release run 50271567915 packed, and
+  # what still runs if the test does not end.
   zero-compile-quick:
-    name: zero compile quick (${{ matrix.os }})
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    name: zero compile quick (macos-latest)
+    runs-on: macos-latest
+    timeout-minutes: 20
     permissions:
       actions: read
       contents: read
@@ -264,7 +261,24 @@ jobs:
           run-id: 50271567915
           github-token: ${{ github.token }}
       - name: Create, run and package a desk
-        run: node tools/create/run.mjs ${{ runner.temp }}/release
+        shell: bash
+        run: |
+          node tools/create/run.mjs "$RUNNER_TEMP/release" &
+          test=$!
+          for i in $(seq 1 60); do
+            if ! kill -0 "$test" 2>/dev/null; then wait "$test"; exit $?; fi
+            sleep 5
+          done
+          echo "--- The test still runs after 5 minutes. Its pipes:"
+          lsof -p "$test" | grep -i pipe || true
+          echo "--- What runs:"
+          ps -axo pid,ppid,pgid,etime,command | grep -E 'node|qordia|vite|esbuild|sh -c' | grep -v grep || true
+          for pid in $(pgrep -f 'node|qordia'); do
+            [ "$pid" = "$test" ] && continue
+            echo "--- $pid: $(ps -o command= -p "$pid")"
+            lsof -a -d 0,1,2 -p "$pid" 2>/dev/null || true
+          done
+          exit 1
 
   # Slow, and only for crates that do not depend on the OS, so it runs on one. It takes half as long
   # again on some runners as on others.
