@@ -5,24 +5,21 @@
 //! writes diagnostics, with `--diagnostics <file>`.
 
 mod headless;
+mod modes;
 
 use std::path::{Path, PathBuf};
 
 use qordia_manifest::{MANIFEST_FILE, Manifest, NetworkRefusal, check_network};
-use qordia_policy::Policies;
 use semver::Version;
 use url::Url;
 
 pub use self::headless::{check_headless, check_headless_modules, headless_flag};
+pub use self::modes::{dev_flag, diagnostics_file};
 
 /// The URL scheme of links to the runtime.
 const LINK_SCHEME: &str = "qordia";
 
 const FLAG: &str = "--manifest";
-
-const DEV_FLAG: &str = "--dev";
-
-const DIAGNOSTICS_FLAG: &str = "--diagnostics";
 
 /// Where to load the manifest from.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -135,31 +132,9 @@ pub fn other_runtime(manifest: &Manifest, running: &Version) -> Option<String> {
     ))
 }
 
-/// Whether `args` start the desk for a developer: with `--dev` as an argument of its own, which
-/// no link can pass, when `policies` allow dev tools.
-#[must_use]
-pub fn dev_flag(args: &[String], policies: &Policies) -> bool {
-    policies.dev(has_flag(args, DEV_FLAG))
-}
-
 /// Whether `flag` is an argument of its own in `args`.
 fn has_flag(args: &[String], flag: &str) -> bool {
     args.iter().any(|arg| arg == flag)
-}
-
-/// The file that `--diagnostics <file>` in `args` names: the zip of the runtime's diagnostics to
-/// write, instead of opening a desk.
-///
-/// # Errors
-///
-/// [`StartupError::MissingValue`] when the flag names no file.
-pub fn diagnostics_file(args: &[String]) -> Result<Option<PathBuf>, StartupError> {
-    let file = flag_value(
-        args,
-        DIAGNOSTICS_FLAG,
-        "the file to write the diagnostics to",
-    )?;
-    Ok(file.map(PathBuf::from))
 }
 
 /// The `qordia://auth` link in `args`, which brings the browser back from a sign-in.
@@ -259,23 +234,6 @@ mod tests {
         assert_eq!(other_runtime(&desk(""), &version("1.2.3")), None);
         let warning = other_runtime(&made_for, &version("1.3.0")).unwrap();
         assert!(warning.starts_with("the desk is made for the runtime 1.2.3, and this is 1.3.0"));
-    }
-
-    #[test]
-    fn diagnostics_are_written_to_the_file_the_flag_names() {
-        let file = |args: &[&str]| {
-            let args: Vec<String> = args.iter().map(|&arg| arg.to_owned()).collect();
-            diagnostics_file(&args)
-        };
-        assert_eq!(file(&["--manifest", "q.json"]), Ok(None));
-        let named = PathBuf::from("d.zip");
-        assert_eq!(file(&["--diagnostics", "d.zip"]), Ok(Some(named.clone())));
-        assert_eq!(file(&["--diagnostics=d.zip", "--dev"]), Ok(Some(named)));
-        let missing = file(&["--diagnostics", "--manifest", "q.json"]).unwrap_err();
-        assert_eq!(
-            missing.to_string(),
-            "`--diagnostics` needs the file to write the diagnostics to"
-        );
     }
 
     #[test]
@@ -386,42 +344,5 @@ mod tests {
         for other in ["qordia://launch?manifest=x", "https://auth/?code=c"] {
             assert_eq!(link(other), None);
         }
-    }
-
-    fn policies(machine: Option<serde_json::Value>) -> Policies {
-        let read = qordia_policy::Read {
-            machine,
-            user: None,
-        };
-        Policies::parse(&read).unwrap()
-    }
-
-    #[test]
-    fn only_an_argument_of_its_own_starts_a_desk_for_a_developer() {
-        let unmanaged = policies(None);
-        let dev = |args: &[&str]| {
-            let args: Vec<String> = args.iter().map(|&a| a.to_owned()).collect();
-            dev_flag(&args, &unmanaged)
-        };
-        assert!(dev(&["--manifest", "qordia.json", "--dev"]));
-        assert!(!dev(&["--manifest", "qordia.json"]));
-        assert!(!dev(&[
-            "qordia://launch?manifest=https://acme.example/q.json&--dev"
-        ]));
-        assert!(!dev(&["--dev=true"]));
-        let headless = |args: &[&str]| {
-            let args: Vec<String> = args.iter().map(|&a| a.to_owned()).collect();
-            headless_flag(&args)
-        };
-        assert!(headless(&["--headless", "--manifest", "qordia.json"]));
-        assert!(!headless(&[
-            "qordia://launch?manifest=https://acme.example/q.json&--headless"
-        ]));
-    }
-
-    #[test]
-    fn policy_can_turn_dev_tools_off() {
-        let off = policies(Some(serde_json::json!({"DevToolsEnabled": false})));
-        assert!(!dev_flag(&["--dev".to_owned()], &off));
     }
 }
