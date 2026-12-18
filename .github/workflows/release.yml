@@ -1,0 +1,82 @@
+name: Release
+
+# docs/adr/0021-releases-and-updates.md. A pull request that changes how a release is made builds
+# one, as does a run started by hand; neither publishes anything.
+on:
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - .github/actions/**
+      - tools/release/**
+      - tools/openssl.mjs
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  # From a clean tree, with no Rust cache: a release is built from nothing, and caches saved here
+  # would push out CI's.
+  runtime:
+    name: runtime (${{ matrix.platform }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: win32-x64
+            os: windows-latest
+          - platform: win32-arm64
+            os: windows-11-arm
+          - platform: darwin-universal
+            os: macos-latest
+          # Ships only once it builds (ADR 0021).
+          - platform: linux-x64
+            os: ubuntu-24.04
+            experimental: true
+    runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ matrix.experimental == true }}
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - name: Install Rust
+        run: rustup toolchain install
+
+      # What Tauri needs on Linux: https://v2.tauri.app/start/prerequisites/#linux
+      - name: Linux libraries
+        if: runner.os == 'Linux'
+        run: >-
+          sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libxdo-dev
+          libayatana-appindicator3-dev librsvg2-dev libdbus-1-dev
+
+      # Only Tauri's CLI: the modules the runtime ships are built and committed.
+      - name: Install Tauri's CLI
+        run: pnpm install --frozen-lockfile --filter @qordia/shell
+
+      - uses: ./.github/actions/openssl
+        if: runner.os == 'Windows'
+
+      - name: Build the runtime
+        run: node tools/release/runtime.mjs ${{ runner.temp }}/runtime ${{ matrix.platform }}
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: runtime-${{ matrix.platform }}
+          path: ${{ runner.temp }}/runtime
+          if-no-files-found: error
+          # A .tgz already.
+          compression-level: 0

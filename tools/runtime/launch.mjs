@@ -6,6 +6,7 @@ import { mkdirSync, openSync, readFileSync, readdirSync, rmSync, writeFileSync }
 import { setTimeout as sleep } from 'node:timers/promises';
 import { join, resolve } from 'node:path';
 
+import { DEBUG, buildRuntime } from '../release/build.mjs';
 import { poll } from './devtools.mjs';
 import { freePort, powershell, run } from './programs.mjs';
 
@@ -15,10 +16,8 @@ export const IDENTIFIER = 'app.qordia.desktop';
 export const KEPT = join(process.env['LOCALAPPDATA'] ?? '', IDENTIFIER);
 /** How long a desk with `autosaveSeconds` 5 takes to save itself, in ms: five seconds, and one for its pages. */
 export const AUTOSAVE = 7_000;
-/** Where cargo builds. */
-export const TARGET = process.env['CARGO_TARGET_DIR'] ?? 'target';
 /** The runtime that `build` makes. */
-export const RUNTIME = `${TARGET}/debug/qordia-shell.exe`;
+export const RUNTIME = join(DEBUG.folder, 'qordia-shell.exe');
 const WEBVIEW2_POLICY =
   'HKLM\\Software\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments';
 
@@ -29,12 +28,6 @@ export function build() {
     process.exit(2);
   }
   buildRuntime();
-}
-
-/** Builds the runtime as CI does: on macOS as an app, which is where it finds its own modules. */
-export function buildRuntime() {
-  const bundle = process.platform === 'darwin' ? ['--bundles', 'app'] : ['--no-bundle'];
-  run('pnpm', ['--filter', '@qordia/shell', 'tauri', 'build', '--debug', ...bundle], '.');
 }
 
 /**

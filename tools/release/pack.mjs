@@ -6,21 +6,13 @@
 // It signs with a key made for this run alone, which only the CLI it packs trusts, and keeps no
 // private key. M9's release pipeline signs with the real key instead.
 import { generateKeyPairSync } from 'node:crypto';
-import {
-  chmodSync,
-  cpSync,
-  mkdirSync,
-  readFileSync,
-  readdirSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { TARGET, buildRuntime } from '../runtime/launch.mjs';
 import { npmPack } from '../runtime/node.mjs';
 import { run, untar } from '../runtime/programs.mjs';
+import { DEBUG, buildRuntime, copyRuntime } from './build.mjs';
 
 const [out, ...flags] = process.argv.slice(2);
 if (out === undefined || flags.some((flag) => flag !== '--build')) {
@@ -79,7 +71,7 @@ async function packRuntime(platform, version) {
   const files = join(staging, 'runtime');
   mkdirSync(files, { recursive: true });
   cpSync(join('packages', `runtime-${platform}`, 'package.json'), join(staging, 'package.json'));
-  const program = copyRuntime(files);
+  const program = copyRuntime(DEBUG, files);
   const built = { [platform]: { program, folder: files } };
   const statement = cli.runtimeStatement(version, built, (await cli.runtimeLimits()).files);
   const bytes = Buffer.from(`${JSON.stringify(statement, null, 2)}\n`);
@@ -111,25 +103,6 @@ async function checkRuntime(staging, platform, version) {
   const say = () => undefined;
   await cli.resolveRuntime({ version, platform, cache, keys, mirror, installed: staging, say });
   rmSync(cache, { recursive: true, force: true });
-}
-
-/**
- * Copies the runtime `tauri build` made into the folder `files`, and returns the path of its program
- * there: on Windows the program and its modules beside it, on macOS its app.
- * @param {string} files
- */
-function copyRuntime(files) {
-  if (process.platform === 'darwin') {
-    cpSync(join(TARGET, 'debug', 'bundle', 'macos', 'Qordia.app'), join(files, 'Qordia.app'), {
-      recursive: true,
-    });
-    return 'Qordia.app/Contents/MacOS/qordia-shell';
-  }
-  const program = process.platform === 'win32' ? 'qordia-shell.exe' : 'qordia-shell';
-  cpSync(join(TARGET, 'debug', program), join(files, program));
-  cpSync(join(TARGET, 'debug', 'modules'), join(files, 'modules'), { recursive: true });
-  chmodSync(join(files, program), 0o755);
-  return program;
 }
 
 /**

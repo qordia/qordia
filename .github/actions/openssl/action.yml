@@ -1,0 +1,16 @@
+name: OpenSSL
+description: >-
+  The OpenSSL that SQLCipher uses on Windows, built once and kept, as it takes a quarter of an hour
+  to build (README.md). Sets the environment that has cargo use it.
+runs:
+  using: composite
+  steps:
+    - uses: actions/cache@v5
+      with:
+        path: target/openssl
+        key: openssl-${{ runner.arch }}-${{ hashFiles('tools/openssl.mjs', 'Cargo.lock') }}
+        restore-keys: openssl-${{ runner.arch }}-
+
+    - name: OpenSSL
+      shell: pwsh
+      run: node tools/openssl.mjs >> $env:GITHUB_ENV
