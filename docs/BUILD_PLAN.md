@@ -246,6 +246,7 @@ M0 to M4 are done. Enterprise milestones E1 to E12 were added after the enterpri
 | 13 | M8: Zero-compile CLI and templates | M7 | 2 weeks |
 | 14 | M9: Distribution, updates and docs | M8 | 2 to 3 weeks |
 | 15 | E7: Updates, supply chain and WebView2 governance | M9 (CI parts can start earlier) | 1.5 weeks |
+| 16 | macOS parity | M9, and a Mac | 1 week |
 | After the pilot | E11: Coexistence, .NET client and procurement pack | E1, M7 | 2 weeks |
 | Only if needed | E10: Optional FDC3 2.x compatibility package | E1 | 1 week |
 
@@ -965,25 +966,27 @@ Do milestone M8 (zero-compile CLI). Write the CLI in TypeScript (commander or ci
 
 **Goal:** signed prebuilt runtimes that a pilot customer can install and update, and docs that only ever ask app developers for Node.js.
 
+Changed by ADR 0021 (approved 18 Dec 2026); the tasks below say where.
+
 Tasks:
 - Release pipeline (tag-triggered):
-  - build the runtime and launcher for win32-x64, win32-arm64, darwin-universal and linux-x64
-  - sign them: Authenticode on Windows, notarisation on macOS
+  - build the runtime and launcher for win32-x64, win32-arm64, darwin-universal and linux-x64 (linux-x64 only if it builds, as the runtime and its npm package alone)
+  - sign the release statement (ADR 0021); Authenticode on Windows and notarisation on macOS come later
   - publish checksums and an SBOM
   - publish to GitHub Releases and as `@qordia/runtime-*` npm packages with npm provenance
   - CI secrets only; never commit certificates
   - **From E12 (tracked TODO):** push the `@qordia/storage-server` image to a registry and its Helm chart as an OCI artifact, then give the chart's `image.repository` that default
-- Shared runtime installer: a per-user and a machine-wide MSI on Windows and a PKG on macOS. It installs the launcher, registers `qordia://`, and supports Fixed Version WebView2 and admin config (registry or config file path).
+- Shared runtime installer: a per-user and a machine-wide MSI on Windows and a PKG on macOS. It installs the launcher, registers `qordia://`, and supports Fixed Version WebView2 and admin config (registry or config file path) (ADR 0021).
 - Side-by-side runtimes: the launcher keeps several runtime versions and starts the one a manifest pins, with a fallback rule and a cleanup policy.
-- Updates: the runtime self-updates via the Tauri updater plugin (stable and beta channels, per-deployment pin, rollback). Desks update by changing the manifest and app bundles on the server, with no reinstall.
+- Updates: the runtime self-updates (stable and beta channels, per-deployment pin, rollback) with our own updater (ADR 0021). Desks update by changing the manifest and app bundles on the server, with no reinstall.
+- **From E7:** the policy keys `UpdateMode` (`self`, `managed`, `off`) and `UpdateChannel` (`stable`, `beta`), with machine-wide installs defaulting to `managed`.
 - Logging to a rotating file, with a redacted "collect diagnostics" command. Done in E4: the log files, the tray's **Collect diagnostics** and `--diagnostics` (`docs/telemetry.md`).
 - **From E4 (tracked TODO):** `update.applied` and `update.rejected`, recorded through the `Auditor` when the runtime updates itself or refuses an update. Both are in `schemas/audit-event.v1.json` and `qordia-audit` already.
-- **From E4 (tracked TODO):** macOS, which E4 wrote for but never built or ran: the log, audit and crash folders, the Crashpad monitor and its dumps, `--diagnostics`, and `pnpm test:audit`, `test:telemetry`, `test:crashes` and `test:diagnostics`. WKWebView's crashes are not gathered: WebView2's crash folder is Windows only.
-- **From E3 (tracked TODO):** the updater's requests go through `Network`, so updates follow the computer's proxies, `CustomCAs` and client certificates. Check whether the Tauri updater plugin can make its requests through `Network`'s client; if not, fetch the update through `Network` and hand the plugin the bytes.
-- **From E3 (tracked TODO):** macOS, which E3 wrote for but never built or ran: the proxies in System Settings, `CustomCAs` beside the system's trust, a proxy that wants a password, a registry token kept with `security add-generic-password` (and whether macOS asks the user before the desk reads it), and how WKWebView pages follow proxies and CAs. Signing in to a proxy as the user (Kerberos) and client certificates from the Keychain are Windows only for now.
-- **From E6 (tracked TODO):** macOS, which E6 wrote for but never built or ran: a data store for each app and `session`, private ones with `state.local.mode` `memory`, the encrypted `state.db` with its key in the Keychain, and the controls for printing, downloads and copies (`docs/data-protection.md`), with `pnpm test:isolation`, `test:state`, `test:clipboard` and `test:roles`.
+- **From E4 (tracked TODO):** macOS, which E4 wrote for but never built or ran: the log, audit and crash folders and `--diagnostics`, run on CI's macOS runner. The rest moves to the macOS parity milestone. WKWebView's crashes are not gathered: WebView2's crash folder is Windows only.
+- **From E3 (tracked TODO):** the updater's requests go through `Network`, so updates follow the computer's proxies, `CustomCAs` and client certificates. Our own updater fetches through `Network` (ADR 0021).
+- **From E3 and E6:** their macOS runs, which need a Mac by hand, move to the macOS parity milestone.
 - **From E6 (tracked TODO):** publish the images of `qordia-admin-server` and `qordia-state-server` (`services/Dockerfile`) beside `@qordia/storage-server`'s.
-- **From M8 (tracked TODO):** `qordia storage export` and `import`, which move documents between services as JSON lines, so a pilot can move from one database to another. The protocol lists documents only for their own user, so these need a design first: the provider's own scan (`storage-provider-kit`'s scan helpers) beside the server, or an admin scope on the service. M8 did `storage serve` and `storage test`.
+- **From M8:** `qordia storage export` and `import` move to after the pilot.
 - **From M8 (tracked TODO):** the program an installer installs takes the theme's `appIcon` when the desk has no `platform.icon`, as the runtime's windows do. `@qordia/theme/engine` reports no assets yet, and a packaged desk's theme is a folder of the desk or a pinned `.tgz`, so the engine needs to give a theme's assets first.
 - A docs site (Docusaurus or VitePress). Made early, as `apps/site` (ADR 0016). Left for M9 is what needs a release: the quick start with Node.js only, docs kept per version, and these pages:
   - quick start (Node.js only)
@@ -996,7 +999,7 @@ Tasks:
   - engineering standards and the contributor guide (the only page that mentions Rust setup)
 
 Acceptance:
-- [ ] A tagged release publishes signed binaries to GitHub Releases and npm, and `npx create-qordia` picks them up on a clean machine.
+- [ ] A tagged release publishes signed binaries to GitHub Releases and npm, and `npx create-qordia` picks them up on a clean machine. Signed means the release statement until Authenticode and notarisation come (ADR 0021).
 - [ ] A silent MSI install works for all users. A runtime update from N to N+1 applies, and rollback works.
 - [ ] Two desks pinned to different runtime versions run side by side.
 - [ ] The quick start is tested in CI on runners with no Rust toolchain.
@@ -1008,16 +1011,17 @@ Do milestone M9. List the secrets and certificates CI needs and where I must add
 
 ## E7: Updates, supply chain and WebView2 governance (needs M9; CI parts can start now; about 1.5 weeks)
 
+Changed by ADR 0021 (M9): updates do not use `tauri-plugin-updater`, so its task is gone, and M9 does `UpdateMode`, `UpdateChannel` and the stable and beta channels.
+
 Tasks:
-- **Updater:** pin `tauri-plugin-updater` 2.12.0 or later and enable `requireSignedVersion`, which fixes the downgrade attack in CVE-2026-95625. Sign every release with the current Tauri CLI.
 - **Signing key:** held in an HSM or cloud KMS, with a rotation and revocation plan; each release ships the next public key.
-- **Update modes from policy:** `self`, `managed` (IT deploys MSI, MSIX or PKG through Intune, SCCM or Jamf; self-update off) and `off`. Internal mirror via `UpdateMirrorUrl`. `pilot` and `broad` rings beside stable and beta. Machine-wide installs default to `managed`.
+- **Update rings from policy:** `pilot` and `broad` rings beside stable and beta.
 - **Supply chain (can start now):** SLSA build provenance with Sigstore attestations for every binary and npm package, a signed CycloneDX SBOM per artifact, npm trusted publishing instead of tokens, `cargo-vet`, `cargo-audit` and `npm audit` gates, and grouped Dependabot or Renovate updates. `qordia verify <file>` checks signature, provenance and SBOM.
 - **WebView2:** default to Evergreen as Microsoft recommends, keep Fixed Version as an option and document that the customer must then patch it. Check a minimum WebView2 version at start-up with a clear error. A weekly CI job runs smoke and conformance tests against WebView2 Beta and Dev. Document the `UpdatesSuppressed` window and the `DowngradeVersion` policy (generally available since June 2026, rolls one app back to N-1 or N-2).
 - **Platform matrix:** publish supported Windows and macOS versions and the WebView2 minimum.
 - **From E12 (tracked TODO):** build the `@qordia/storage-server` image from `pnpm-lock.yaml`, not from what npm resolves when it is built, and run the conformance suite against the image itself in CI.
 - **Group Policy and MDM files:** ship the E2 ADMX/ADML and `.mobileconfig` with the installers, with Intune, SCCM, GPO and Jamf guides.
-- **From E2 (tracked TODO):** the policy keys `UpdateMode`, `UpdateChannel` and `UpdateMirrorUrl`.
+- **From E2 (tracked TODO):** the policy key `UpdateMirrorUrl`, for an internal mirror.
 - **From E4 (tracked TODO):** the heartbeat names the update ring, once `UpdateChannel` exists. It names the runtime's and WebView2's versions and the operating system now.
 
 Acceptance:
@@ -1031,8 +1035,26 @@ Prompt:
 Do enterprise milestone E7. List the keys, secrets and accounts it needs and where I must add them; never generate or commit real ones. Then show me the update modes, the key rotation plan and the CI supply-chain steps, and wait for my OK.
 ```
 
+## macOS parity (needs M9 and a Mac; about 1 week)
+
+**Goal:** run on a Mac what E3, E4 and E6 wrote for macOS but never ran there.
+
+Tasks:
+- **From E3 (tracked TODO):** the proxies in System Settings, `CustomCAs` beside the system's trust, a proxy that wants a password, a registry token kept with `security add-generic-password` (and whether macOS asks the user before the desk reads it), and how WKWebView pages follow proxies and CAs. Signing in to a proxy as the user (Kerberos) and client certificates from the Keychain are Windows only for now.
+- **From E4 (tracked TODO):** the Crashpad monitor and its dumps, and `pnpm test:audit`, `test:telemetry`, `test:crashes` and `test:diagnostics`.
+- **From E6 (tracked TODO):** a data store for each app and `session`, private ones with `state.local.mode` `memory`, the encrypted `state.db` with its key in the Keychain, and the controls for printing, downloads and copies (`docs/data-protection.md`), with `pnpm test:isolation`, `test:state`, `test:clipboard` and `test:roles`.
+
+Acceptance:
+- [ ] Each test named above passes on a Mac, or what it cannot do there is written in its docs page.
+
+Prompt:
+```
+Do the macOS parity milestone. List what needs a Mac by hand and what CI's macOS runner can run, then run each.
+```
+
 ## After the pilot
 
+- **From M8 (tracked TODO):** `qordia storage export` and `import`, which move documents between services as JSON lines, so a pilot can move from one database to another. The protocol lists documents only for their own user, so these need a design first: the provider's own scan (`storage-provider-kit`'s scan helpers) beside the server, or an admin scope on the service. M8 did `storage serve` and `storage test`.
 - **From E12 (tracked TODO):** `@qordia/storage-mysql` and `@qordia/storage-azure-blob`, when a customer needs one. Each passes `checkProvider` against the real database in Docker, and the conformance suite behind `@qordia/storage-server`. Until then, a company with either writes its own provider or its own service.
 
 ## E11: Coexistence, .NET client and procurement pack (needs E1 and M7; about 2 weeks)
