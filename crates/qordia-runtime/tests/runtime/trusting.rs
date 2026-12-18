@@ -81,6 +81,15 @@ pub(crate) fn link(url: &str) -> ManifestSource {
     }
 }
 
+/// The desk at `url`, as `--manifest` names it.
+pub(crate) fn url(url: &str) -> ManifestSource {
+    let url = Url::parse(url).unwrap();
+    ManifestSource::Url {
+        url,
+        from_link: false,
+    }
+}
+
 fn open(source: &ManifestSource, policies: &Policies, served: &Served) -> Result<Manifest, String> {
     let loaded = now(load_manifest(source, overseen(policies), served, NO_COPIES));
     loaded

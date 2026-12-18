@@ -19,6 +19,7 @@ mod headless;
 mod hotkeys;
 mod inspecting;
 mod intercepting;
+mod launcher;
 mod launching;
 mod layouts;
 mod leaving;

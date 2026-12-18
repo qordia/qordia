@@ -54,7 +54,7 @@ pub use files::{ListError, ListedFile, ReadError, inside, list_files, read_file}
 pub use kept::KeptManifests;
 #[cfg(not(target_arch = "wasm32"))]
 pub use load::{
-    Fetch, FetchError, Fetched, LoadError, ModuleFolders, Oversight, Package, load_bytes,
+    Fetch, FetchError, Fetched, LoadError, ModuleFolders, Oversight, Package, desk_pin, load_bytes,
     load_manifest, load_modules, manifest_bytes,
 };
 #[cfg(not(target_arch = "wasm32"))]
@@ -64,7 +64,8 @@ pub use policy::{admit_runtime, read_policy};
 pub use processes::{Ended, Processes, Program};
 #[cfg(not(target_arch = "wasm32"))]
 pub use releases::{
-    Opened, ReleaseError, Releases, Removal, Runtimes, Start, Update, release_rules,
+    Launched, Opened, Outcome, ReleaseError, Releases, Removal, Runs, Runtimes, Start, Update,
+    release_rules,
 };
 pub use runtime::{
     AUDIT_WAIT, Answer, Caller, Chosen, OwnText, Ports, Reply, RoleDefaults, Runtime, TICK,
@@ -72,8 +73,9 @@ pub use runtime::{
 };
 #[cfg(not(target_arch = "wasm32"))]
 pub use startup::{
-    ManifestSource, StartupError, check_headless, check_headless_modules, dev_flag,
-    diagnostics_file, headless_flag, manifest_source, other_runtime, sign_in_link,
+    Installed, ManifestSource, StartupError, check_headless, check_headless_modules, dev_flag,
+    diagnostics_file, from_launcher, headless_flag, manifest_source, other_runtime, rollback_flag,
+    sign_in_link,
 };
 pub use state::{StateService, StateSync, store_key};
 #[cfg(not(target_arch = "wasm32"))]

@@ -24,7 +24,7 @@ mod manifest;
 
 pub use error::{FetchError, LoadError, Package};
 pub(crate) use manifest::read_checked;
-pub use manifest::{load_manifest, manifest_bytes};
+pub use manifest::{desk_pin, load_manifest, manifest_bytes};
 
 /// A fetched response.
 #[derive(Clone, Debug, PartialEq, Eq)]

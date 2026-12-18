@@ -80,6 +80,26 @@ pub async fn manifest_bytes(
     Ok(read.body)
 }
 
+/// The runtime's version the desk `source` names is made for, as far as is known before its user
+/// confirms it: its file's, the kept copy's of one at a URL, or else, unless a link named it, as
+/// any web page may, the one read from where `policies` let a desk open. `None` if it names none,
+/// or this cannot tell.
+pub async fn desk_pin(
+    source: &ManifestSource,
+    policies: &Policies,
+    fetch: &impl Fetch,
+    copies: KeptManifests<'_>,
+) -> Option<semver::Version> {
+    let location = location(source, policies).ok()?;
+    let read = match copies.load(&location) {
+        Some((kept, _)) => kept.manifest,
+        None if source.is_from_link() => return None,
+        None => read_manifest(&location, policies, fetch).await.ok()?,
+    };
+    let manifest = parsed(&read, qordia_manifest::parse).ok()?;
+    manifest.runtime_version().cloned()
+}
+
 /// Where the manifest `source` names is: a local one on its real path, as policy sees it.
 fn location(source: &ManifestSource, policies: &Policies) -> Result<Url, LoadError> {
     match source {

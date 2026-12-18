@@ -16,9 +16,11 @@ use url::Url;
 use crate::load::Fetch;
 
 mod fetching;
+mod launching;
 mod runtimes;
 
 pub use fetching::ReleaseError;
+pub use launching::{Launched, Outcome, Runs};
 pub use runtimes::{Removal, Runtimes, Start};
 
 /// The runtimes kept, and where releases and the channels' files are.
