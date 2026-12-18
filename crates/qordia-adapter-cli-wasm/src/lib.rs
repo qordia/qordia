@@ -9,6 +9,7 @@ mod policy;
 
 use qordia_core::Limit;
 use qordia_modules::tgz_files_within;
+use qordia_policy::{Check, FoundFile};
 use url::Url;
 use wasm_bindgen::prelude::wasm_bindgen;
 
@@ -127,6 +128,21 @@ pub fn verify_release(
     serde_json::to_string(&runtime).map_err(|error| error.to_string())
 }
 
+/// Fails unless `found`, the JSON of the files in a runtime's folder, each `{ "path", "bytes" }`
+/// with its `"sha256"` if it was hashed, is exactly what `runtime`, the JSON `verifyRelease` gave,
+/// lists. To `keep` it, each file must be hashed.
+///
+/// # Errors
+///
+/// What is not as the release signed it.
+#[wasm_bindgen(js_name = checkRuntimeFiles)]
+pub fn check_runtime_files(runtime: &str, found: &str, keep: bool) -> Result<(), String> {
+    let runtime = serde_json::from_str(runtime).map_err(|error| error.to_string())?;
+    let found: Vec<FoundFile> = serde_json::from_str(found).map_err(|error| error.to_string())?;
+    let check = if keep { Check::Keep } else { Check::Start };
+    qordia_policy::check_runtime_files(&runtime, &found, check)
+}
+
 /// The files of a package's `.tgz`, each by its path in the package.
 #[wasm_bindgen]
 pub struct Tarball {
@@ -223,6 +239,19 @@ mod tests {
         );
         assert!(refused.unwrap_err().contains("1.0.0"));
         assert_eq!(runtime_limits().files, Limit::RuntimeFiles.max());
+    }
+
+    #[test]
+    fn a_runtimes_folder_is_checked_against_its_json() {
+        let hash = "a".repeat(64);
+        let runtime =
+            format!(r#"{{"program":"q","files":[{{"path":"q","bytes":1,"sha256":"{hash}"}}]}}"#);
+        let measured = r#"[{"path":"q","bytes":1}]"#;
+        assert!(check_runtime_files(&runtime, measured, false).is_ok());
+        assert!(check_runtime_files(&runtime, measured, true).is_err());
+        let hashed = format!(r#"[{{"path":"q","bytes":1,"sha256":"{hash}"}}]"#);
+        assert!(check_runtime_files(&runtime, &hashed, true).is_ok());
+        assert!(check_runtime_files(&runtime, "{}", false).is_err());
     }
 
     #[test]

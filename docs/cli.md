@@ -207,7 +207,8 @@ qordia run: the Qordia runtime 0.4.2 for win32-x64 failed verification: its sign
 its statement. It was changed after it was signed, so it is not run. ...
 ```
 
-Each start checks the signature of the runtime in the cache and the size of each of its files.
+Each start checks the signature of the runtime in the cache, and that its folder holds only the files
+the statement lists, each of its size. If not, the runtime is fetched and checked again.
 
 Downloads go through the computer's proxy, as `HTTPS_PROXY`, `HTTP_PROXY` and `NO_PROXY` name it,
 and trust the computer's certificate authorities as well as Node.js's own, so they work behind a

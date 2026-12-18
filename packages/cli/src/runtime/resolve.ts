@@ -4,15 +4,7 @@
  * kept: its statement's signature by a key the CLI trusts, for that version and platform, then each
  * file against the statement, and nothing more. Only then is it moved into the cache, whole.
  */
-import {
-  chmodSync,
-  cpSync,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  statSync,
-  writeFileSync,
-} from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 import type { PlatformRuntime } from '@qordia/protocol';
@@ -22,7 +14,7 @@ import { intoFolder } from '../files';
 import { DOCS } from '../issues';
 import { download } from './fetch';
 import type { RuntimePlatform } from './platform';
-import { SIGNATURE, STATEMENT, listFiles, statementName } from './release';
+import { SIGNATURE, STATEMENT, listFiles, measureFiles, statementName } from './release';
 
 /** Where a release's files are, unless `QORDIA_RUNTIME_MIRROR` names a mirror. */
 export const RELEASES = 'https://github.com/qordia/qordia/releases/download/';
@@ -78,7 +70,10 @@ export async function resolveRuntime(wanted: Wanted): Promise<Runtime> {
   await intoFolder(kept, async (staging) => {
     mkdirSync(join(staging, 'runtime'));
     await source.copy(join(staging, 'runtime'));
-    checkFiles(join(staging, 'runtime'), checked, wanted);
+    await checkFiles(join(staging, 'runtime'), checked, wanted, true);
+    for (const file of checked.files) {
+      if (file.executable === true) chmodSync(join(staging, 'runtime', file.path), 0o755);
+    }
     writeFileSync(join(staging, STATEMENT), source.statement);
     writeFileSync(join(staging, SIGNATURE), source.signature);
   });
@@ -86,8 +81,8 @@ export async function resolveRuntime(wanted: Wanted): Promise<Runtime> {
 }
 
 /**
- * The listing of the runtime in the cache at `kept`, if its signature holds and it has each of its
- * files at its size, and, if `wanted` says so, with its hash. Anything else, such as a key this
+ * The listing of the runtime in the cache at `kept`, if its signature holds and it has only its
+ * files, each at its size, and, if `wanted` says so, with its hash. Anything else, such as a key this
  * CLI no longer trusts, has the runtime fetched and checked again, in its place.
  */
 async function keptListing(kept: string, wanted: Wanted): Promise<PlatformRuntime | undefined> {
@@ -98,18 +93,14 @@ async function keptListing(kept: string, wanted: Wanted): Promise<PlatformRuntim
   } catch {
     return undefined;
   }
-  const whole = listed.files.every((file) => {
-    const path = join(kept, 'runtime', file.path);
-    return existsSync(path) && statSync(path).size === file.bytes;
-  });
-  if (!whole) return undefined;
-  if (wanted.hashes === true) {
-    try {
-      checkFiles(join(kept, 'runtime'), listed, wanted);
-    } catch {
+  const hashed = wanted.hashes === true;
+  try {
+    await checkFiles(join(kept, 'runtime'), listed, wanted, hashed);
+  } catch {
+    if (hashed) {
       wanted.say(`The runtime ${wanted.version} in the cache is not as its release signed it.`);
-      return undefined;
     }
+    return undefined;
   }
   return listed;
 }
@@ -188,27 +179,28 @@ async function verified(
   }
 }
 
-/** Fails unless `folder` holds exactly the files `listed` names, each as it was signed. */
-function checkFiles(folder: string, listed: PlatformRuntime, wanted: Wanted): void {
-  const signed = new Map(listed.files.map((file) => [file.path, file]));
-  let found;
+/**
+ * Fails unless `folder` holds exactly the files `listed` names, each of its size and, if `hashed`,
+ * as to keep it, of its hash, by the runtime's own rule. It hashes only once the sizes pass.
+ */
+async function checkFiles(
+  folder: string,
+  listed: PlatformRuntime,
+  wanted: Wanted,
+  hashed: boolean,
+): Promise<void> {
+  const rule = await engine();
+  const { files: most } = await runtimeLimits();
+  const runtime = JSON.stringify(listed);
   try {
-    found = listFiles(folder, listed.program, listed.files.length);
-  } catch (error) {
-    throw refused(wanted, (error as Error).message);
-  }
-  for (const file of found) {
-    const expected = signed.get(file.path);
-    if (expected === undefined)
-      throw refused(wanted, `it holds ${file.path}, which its release did not sign`);
-    if (expected.bytes !== file.bytes || expected.sha256 !== file.sha256) {
-      throw refused(wanted, `${file.path} is not the file its release signed`);
+    rule.checkRuntimeFiles(runtime, JSON.stringify(measureFiles(folder, most)), false);
+    if (hashed) {
+      const found = listFiles(folder, listed.program, most);
+      rule.checkRuntimeFiles(runtime, JSON.stringify(found), true);
     }
-    signed.delete(file.path);
-    if (expected.executable === true) chmodSync(join(folder, file.path), 0o755);
+  } catch (error) {
+    throw refused(wanted, error instanceof Error ? error.message : String(error));
   }
-  const [missing] = signed.keys();
-  if (missing !== undefined) throw refused(wanted, `it lacks ${missing}`);
 }
 
 function refused({ version, platform }: Wanted, why: string): Error {

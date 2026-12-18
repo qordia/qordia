@@ -1,6 +1,14 @@
 import { execFileSync } from 'node:child_process';
 import { generateKeyPairSync } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -114,11 +122,15 @@ describe('the runtime from its npm package', () => {
 });
 
 describe('the runtime in the cache', () => {
-  it('is fetched again if a file is not of its size', async () => {
+  it('is fetched again if a file is not of its size, or one was added', async () => {
     const asked = wanted(runtimePackage());
     const runtime = await resolveRuntime(asked);
     writeFileSync(runtime.program, 'MZ');
     expect(readFileSync((await resolveRuntime(asked)).program, 'utf8')).toBe('MZ program');
+    const added = join(runtime.folder, 'evil.dll');
+    writeFileSync(added, 'MZ');
+    await resolveRuntime(asked);
+    expect(existsSync(added)).toBe(false);
   });
 
   it('is hashed when asked, and fetched again if a file changed at its size', async () => {

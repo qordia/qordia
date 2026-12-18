@@ -65,6 +65,14 @@ export function listFiles(folder: string, program: string, most: number): Runtim
   return filesBelow(folder, most).map((path) => fileOf(folder, path, program));
 }
 
+/** Every file below `folder`, by its path from it, with its size, as {@link listFiles} finds them. */
+export function measureFiles(folder: string, most: number): Pick<RuntimeFile, 'path' | 'bytes'>[] {
+  return filesBelow(folder, most).map((path) => ({
+    path,
+    bytes: statSync(join(folder, path)).size,
+  }));
+}
+
 function fileOf(folder: string, path: string, program: string): RuntimeFile {
   const bytes = readFileSync(join(folder, path));
   // The bits of a file's mode that let anyone run it.
