@@ -145,9 +145,11 @@ system it runs on, with nothing compiled:
 
 - On Windows, `dist/<id>-setup.exe` installs the desk for the user alone, with no administrator,
   into `%LOCALAPPDATA%\Programs\<id>`, adds it to the Start menu and to the apps Windows can
-  remove, and opens nothing else. The runtime's program shows the desk's name and its
-  `platform.icon`. The CLI makes it with NSIS: `makensis` on the PATH or where NSIS installs it,
-  or else NSIS 3.13, which it downloads once and checks by its SHA-256.
+  remove, and opens nothing else. Its uninstaller deletes the files it installed, and a folder
+  only once it is empty, so nothing else in the folder the user chose goes with them. The
+  runtime's program shows the desk's name and its `platform.icon`. The CLI makes it with NSIS:
+  `makensis` on the PATH or where NSIS installs it, or else NSIS 3.13, which it downloads once and
+  checks by its SHA-256.
 - On macOS, `dist/<id>.dmg` holds the runtime's app, named and drawn as the desk, with the desk in
   its resources. The CLI makes it with `plutil`, `sips`, `codesign` and `hdiutil`, which macOS has.
 

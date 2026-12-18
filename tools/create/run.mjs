@@ -10,7 +10,8 @@
 //    beside an app and a module `qordia add` makes. `qordia validate` and `qordia doctor` pass, and
 //    `qordia diagnostics` writes its zip.
 // 4. `qordia package` writes the desk for a web server, and the runtime opens it from there.
-// 5. `qordia package --installer` writes an installer, which installs a desk that opens.
+// 5. `qordia package --installer` writes an installer, which installs a desk that opens. On
+//    Windows its uninstaller takes away what it wrote, and not a file of the user's beside it.
 // 6. Without the runtime's optional package, the CLI downloads the runtime from the mirror.
 // 7. A runtime changed after it was signed is refused, and the CLI says why.
 // The registry and the mirror are servers in this process, so every program it runs is awaited, and
@@ -31,7 +32,7 @@ import {
 import { tmpdir } from 'node:os';
 import { delimiter, extname, join, resolve } from 'node:path';
 
-import { evaluate, page, until } from '../runtime/devtools.mjs';
+import { evaluate, page, poll, until } from '../runtime/devtools.mjs';
 import { debuggable } from '../runtime/launch.mjs';
 import { serveFolder, stopAll, tar, untar } from '../runtime/programs.mjs';
 import { serveRegistry } from './registry.mjs';
@@ -48,6 +49,8 @@ const WINDOWS = process.platform === 'win32';
 const APPS = ['watchlist', 'details'];
 const TITLES = ['Watchlist', 'Details'];
 const FIVE_MINUTES = 5 * 60_000;
+/** The user's file in the folder the desk is installed in. */
+const KEPT = 'kept.txt';
 
 const work = mkdtempSync(join(process.env['RUNNER_TEMP'] ?? tmpdir(), 'qordia-create-'));
 const registry = await serveRegistry(join(PACKED, 'packages'));
@@ -208,7 +211,7 @@ async function installer(desk) {
     ? await installWindows(join(dist, setup), into)
     : await installMac(join(dist, setup), into);
   await whileRunning(running(installed, [], desk), launched);
-  if (WINDOWS) await exec(join(into, 'uninstall.exe'), ['/S'], into);
+  if (WINDOWS) await uninstalled(into);
   console.log(`5. ${setup} installed a desk that ran.`);
 }
 
@@ -219,11 +222,25 @@ async function installer(desk) {
  * @param {string} into
  */
 async function installWindows(setup, into) {
+  // A file of the user's in the folder it is given, which its uninstaller must leave.
+  mkdirSync(into);
+  writeFileSync(join(into, KEPT), "not the desk's");
   // NSIS takes /D only as the last argument, unquoted.
   await exec(setup, ['/S', `/D=${into}`], work);
   const exe = readdirSync(into).find((file) => file.endsWith('.exe') && file !== 'uninstall.exe');
   ok(exe !== undefined, 'the installer installed no program');
   return join(into, exe);
+}
+
+/**
+ * Uninstalls the desk installed in `into`, and waits until only the user's file is left there.
+ * @param {string} into
+ */
+async function uninstalled(into) {
+  await exec(join(into, 'uninstall.exe'), ['/S'], work);
+  // The uninstaller runs a copy of itself from the temporary folder, and ends at once.
+  const left = () => Promise.resolve(readdirSync(into).join() === KEPT || undefined);
+  await poll(left, 60_000, `the uninstaller left more than ${KEPT} in ${into}`);
 }
 
 /**

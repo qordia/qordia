@@ -933,8 +933,25 @@ Tasks:
 Acceptance:
 - [ ] CI job on clean Windows and macOS runners **with no Rust toolchain on PATH** (assert `cargo` is absent) runs `npx create-qordia`, `qordia dev` (smoke), and both `qordia package` modes successfully.
 - [ ] Timed on a clean Windows machine with only Node.js: create to two linked apps running in under 5 minutes.
-- [ ] A tampered runtime download fails signature verification with a clear error.
-- [ ] `qordia add extension --node` produces a working extension with no compile step.
+- [x] A tampered runtime download fails signature verification with a clear error.
+- [x] `qordia add extension --node` produces a working extension with no compile step.
+
+Left open when M8 was done (18 Dec 2026):
+- CI has not run this branch, so the job of the first check has not run on its runners. Here, on Windows, it passes with `cargo` off the PATH, but for the installer.
+- No installer has been made yet. NSIS is not installed on the computer M8 was built on, and running the `makensis` the CLI downloads waits for its owner's OK. The setup program's script, its uninstaller's and the program's name and icon are tested as the CLI writes them, not as NSIS and Windows run them.
+- Nothing of M8 has run on macOS: the CLI there, its `.app` and DMG (M9).
+- The second check is timed only here: 16 to 19 s from `npx create-qordia` to two linked apps, with npm's cache and the runtime's empty and `cargo` off the PATH, but from a registry on this computer. A clean computer with the public registry needs the packages published (M9).
+- M8 ships no key that signs a release of the runtime, so the CLI trusts none yet. The test builds the CLI with a key made for each run (M9 and E7).
+
+How the checks run, all on the real runtime and with no Rust on the PATH: `pnpm test:create` packs what a release would publish, then `tools/create/run.mjs` installs it from a registry of its own and runs each step, as CI's `zero-compile` job does on Windows and macOS. The third and fourth checks are its steps 7 and 3: the CLI refuses a runtime with a file changed (`qordia-shell.exe is not the file its release signed`) and one with its statement changed (`its signature is not of its statement`), and an extension from `qordia add extension --node` joins the desk.
+
+Changed from the tasks (ADR 0020):
+- The installer for Windows is a setup program from NSIS, not an MSI, installed for the user alone, and its program is named and drawn with resedit, which needs no native binary, not rcedit.
+- An installed desk lives in the folder `desk` of the runtime's resources, so its modules never count as the runtime's own.
+- An installer holds no extensions yet, and a packaged desk names no npm packages, as nothing installs them beside it.
+- The installer takes its name and icon from the manifest's `platform`, as the runtime does. A theme's `productName` is what the runtime calls itself, not the desk's name, and the runtime shows the theme's splash from the installed desk. Falling back to the theme's `appIcon` is left to M9.
+- `qordia storage export` and `import` are left to M9, as they need a design.
+- The CLI runs on Node.js 22.12 and later, and downloads the runtime only on 22.21 or 24.5 and later, which follow the computer's proxy and CAs.
 
 Prompt:
 ```
@@ -964,6 +981,7 @@ Tasks:
 - **From E6 (tracked TODO):** macOS, which E6 wrote for but never built or ran: a data store for each app and `session`, private ones with `state.local.mode` `memory`, the encrypted `state.db` with its key in the Keychain, and the controls for printing, downloads and copies (`docs/data-protection.md`), with `pnpm test:isolation`, `test:state`, `test:clipboard` and `test:roles`.
 - **From E6 (tracked TODO):** publish the images of `qordia-admin-server` and `qordia-state-server` (`services/Dockerfile`) beside `@qordia/storage-server`'s.
 - **From M8 (tracked TODO):** `qordia storage export` and `import`, which move documents between services as JSON lines, so a pilot can move from one database to another. The protocol lists documents only for their own user, so these need a design first: the provider's own scan (`storage-provider-kit`'s scan helpers) beside the server, or an admin scope on the service. M8 did `storage serve` and `storage test`.
+- **From M8 (tracked TODO):** the program an installer installs takes the theme's `appIcon` when the desk has no `platform.icon`, as the runtime's windows do. `@qordia/theme/engine` reports no assets yet, and a packaged desk's theme is a folder of the desk or a pinned `.tgz`, so the engine needs to give a theme's assets first.
 - A docs site (Docusaurus or VitePress). Made early, as `apps/site` (ADR 0016). Left for M9 is what needs a release: the quick start with Node.js only, docs kept per version, and these pages:
   - quick start (Node.js only)
   - FDC3 recipes
