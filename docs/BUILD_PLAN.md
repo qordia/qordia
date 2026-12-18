@@ -931,13 +931,13 @@ Tasks:
 - **From E4 (tracked TODO):** `qordia diagnostics [--manifest <path or URL>] [<file>]`, which runs the cached runtime with `--diagnostics`, its stderr piped, and prints where the zip is. A release build on Windows is no console program, so without it a script must redirect stderr itself (`docs/telemetry.md`).
 
 Acceptance:
-- [ ] CI job on clean Windows and macOS runners **with no Rust toolchain on PATH** (assert `cargo` is absent) runs `npx create-qordia`, `qordia dev` (smoke), and both `qordia package` modes successfully.
+- [x] CI job on clean Windows and macOS runners **with no Rust toolchain on PATH** (assert `cargo` is absent) runs `npx create-qordia`, `qordia dev` (smoke), and both `qordia package` modes successfully.
 - [ ] Timed on a clean Windows machine with only Node.js: create to two linked apps running in under 5 minutes.
 - [x] A tampered runtime download fails signature verification with a clear error.
 - [x] `qordia add extension --node` produces a working extension with no compile step.
 
 Left open when M8 was done (18 Dec 2026):
-- On CI's runners every step of the first check's job passed with `cargo` off the PATH, the installer's too: on Windows in run 50271567915, and on macOS in run 50288329328. Its box waits for one run that passes on both. `pnpm test` passes on Linux too, in WSL.
+- The first check passed on both systems in one run on CI's runners, 50293995555 on 71cb6d0, and again in 50307609850 on a9cf62c, the commit pull request #23 merged: the jobs `zero compile (windows-latest)` and `zero compile (macos-latest)`, with `cargo` off the PATH. Before that, every step passed on Windows in run 50271567915, and on macOS in run 50288329328. `pnpm test` passes on Linux too, in WSL.
 - In that run on macOS the test never ended, as `qordia run` had ended and left its runtime running, which held what the test read. npx hands the CLI the signal its group had a second time, where `sh` runs no process of its own, as on macOS, and the CLI heard only the first. It now hears both until what it started has stopped, which WSL showed with bash as npm's shell, and the test fails a minute after it ends if a program it started still runs.
 - The installer for Windows has run here, made by the NSIS 3.13 the CLI downloads and checks, and on CI's runner, with whichever NSIS the CLI found there first: it installed the desk for the user without a word, the desk opened, and its uninstaller took away what it wrote and left a file of the user's beside it. It was not signed, nor downloaded, so SmartScreen never saw it.
 - On macOS M8 has run only on CI's runner: the CLI, and the DMG, from which the test copies the app as a user drags it. It was not signed, nor downloaded, so Gatekeeper never saw it (M9). The installed desk opened nothing while it read the key that a desk of the same id kept when it ran from the runtime's own app, and ran once its id was new: the installer signs the app again, ad hoc, and the keychain lets only the program that kept a key read it without asking the user. The test so installs a desk no earlier step ran, as on a computer that never ran it. Signing for macOS is M9's.
