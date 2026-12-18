@@ -74,7 +74,7 @@ describe('the runtime from its npm package', () => {
     expect(again).toEqual(runtime);
   });
 
-  it('is refused, and nothing kept, if a file changed, was added or is missing', async () => {
+  it('is refused, and nothing kept, if a file changed, was added, is missing or another', async () => {
     const changes = {
       changed: (at: string) => {
         writeFileSync(join(at, 'runtime', PROGRAM), 'MZ evil');
@@ -84,6 +84,11 @@ describe('the runtime from its npm package', () => {
       },
       missing: (at: string) => {
         rmSync(join(at, 'runtime', 'modules', 'dock.js'));
+      },
+      // As many files as it signed, but one of them another.
+      swapped: (at: string) => {
+        rmSync(join(at, 'runtime', 'modules', 'dock.js'));
+        writeFileSync(join(at, 'runtime', 'evil.dll'), '');
       },
     };
     for (const [how, change] of Object.entries(changes)) {

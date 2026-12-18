@@ -114,6 +114,18 @@ describe('qordia package refuses', () => {
     await expect(packageShared(unbuilt, {})).rejects.toThrow(/is not there: build the apps first/);
   });
 
+  it("an app whose page is in the desk's own folder, as the app would be the whole desk", async () => {
+    const folder = newFolder();
+    const app = '{ "appId": "a", "title": "A", "type": "web", "details": { "url": "index.html" } }';
+    writeFiles(folder, {
+      'index.html': '<title>A</title>',
+      'qordia.json': `{ "platform": { "id": "my-desk", "name": "My Desk" }, "apps": [${app}] }`,
+    });
+    await expect(packageShared(join(folder, 'qordia.json'), {})).rejects.toThrow(
+      /opens a page in the desk's own folder/,
+    );
+  });
+
   it('--key without --url, and a URL it cannot be opened from', async () => {
     const manifest = desk();
     const key = join(dirname(manifest), 'desk.key');
@@ -133,5 +145,8 @@ describe('a manifest problem', () => {
     );
     expect(at('team.roles["a b"].integrity')).toMatch(/^q\.json:3:16: /);
     expect(at('.')).toBe('q.json:1:1: p\n  fix: f\n  see https://qordia.app/docs/manifest');
+    const list = '{\n  "apps": [\n    { "appId": "a" }\n  ]\n}\n';
+    const element = describeIssues('q.json', list, [{ path: 'apps[0]', problem: 'p', fix: 'f' }]);
+    expect(element).toMatch(/^q\.json:3:5: apps\[0\]: p/);
   });
 });

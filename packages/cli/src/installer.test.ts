@@ -1,16 +1,59 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { copyFileSync, existsSync, linkSync, readFileSync, writeFileSync } from 'node:fs';
+import { delimiter, dirname, join } from 'node:path';
 
 import { NtExecutable, NtExecutableResource, Resource } from 'resedit';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { newFolders, writeFiles } from './desk.fixture';
 import { packageInstaller } from './installer';
-import { copyDesk, copyRuntime, fileName, signer, type Staged } from './installer/stage';
-import { brand, nsisScript, pngIcon } from './installer/windows';
+import {
+  copyDesk,
+  copyRuntime,
+  fileName,
+  iconOf,
+  run,
+  signer,
+  type Staged,
+} from './installer/stage';
+import { brand, nsisScript, pngIcon, windowsInstaller } from './installer/windows';
 import { checked } from './package';
 
 const newFolder = newFolders('installer');
+/** Whether installers are made on this system. */
+const MADE_HERE = process.platform === 'win32' || process.platform === 'darwin';
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
+/**
+ * A stand-in for NSIS's makensis on the PATH, for the rest of the test: Node.js itself, which a
+ * hook has write the setup program its script names, with the script in it, and nothing else.
+ */
+function standInMakensis(): void {
+  const folder = newFolder();
+  const program = join(folder, 'makensis.exe');
+  try {
+    linkSync(process.execPath, program);
+  } catch {
+    copyFileSync(process.execPath, program);
+  }
+  const hook = join(folder, 'makensis.cjs');
+  const writes = [
+    "const { readFileSync, writeFileSync } = require('node:fs');",
+    "const script = readFileSync(process.argv.at(-1), 'utf8');",
+    'writeFileSync(/^OutFile "(.*)"\\r?$/m.exec(script)[1], script);',
+    'process.exit(0);',
+  ];
+  writeFileSync(hook, writes.join('\n'));
+  // Quoted as a JSON string, as NODE_OPTIONS reads `\` in quotes as an escape.
+  vi.stubEnv(
+    'NODE_OPTIONS',
+    `${process.env['NODE_OPTIONS'] ?? ''} --require ${JSON.stringify(hook)}`,
+  );
+  // After an empty, a relative and a quoted folder, which it passes over.
+  const path = ['', 'relative', `"${folder}"`, process.env['PATH'] ?? ''];
+  vi.stubEnv('PATH', path.join(delimiter));
+}
 
 /** The start of a PNG `width` by `height` pixels: its signature and header, which is all it reads. */
 function png(width: number, height = width): Buffer {
@@ -19,6 +62,30 @@ function png(width: number, height = width): Buffer {
   bytes.writeUInt32BE(width, 16);
   bytes.writeUInt32BE(height, 20);
   return bytes;
+}
+
+/** Qordia's name in no language in particular, as Tauri writes it in the runtime's program. */
+const NEUTRAL = { lang: 0, codepage: 1200 };
+
+/** The runtime's program as Tauri writes it, but empty: Qordia's name, and an icon. */
+function qordiaProgram(): Buffer {
+  const executable = NtExecutable.createEmpty();
+  const resources = NtExecutableResource.from(executable);
+  const info = Resource.VersionInfo.createEmpty();
+  info.setStringValues(NEUTRAL, { ProductName: 'Qordia', CompanyName: 'qordia' });
+  info.outputToResourceEntries(resources.entries);
+  const old = [pngIcon(png(32), 'old.png')];
+  Resource.IconGroupEntry.replaceIconsForResource(resources.entries, 32512, 1033, old);
+  resources.outputResource(executable);
+  return Buffer.from(executable.generate());
+}
+
+/** The version information of the program `exe`, in the language Tauri writes it in. */
+function productOf(exe: string): Record<string, string> | undefined {
+  const entries = NtExecutableResource.from(NtExecutable.from(readFileSync(exe))).entries;
+  const [version] = Resource.VersionInfo.fromEntries(entries);
+  expect(version?.getAllLanguagesForStringValues()).toEqual([NEUTRAL]);
+  return version?.getStringValues(NEUTRAL);
 }
 
 /** A desk with a built app and `more` in its manifest, and a runtime of two files, staged. */
@@ -78,7 +145,7 @@ describe('an installer', () => {
     expect(readFileSync(own, 'utf8')).toBe('{"a":1}');
   });
 
-  it('refuses a desk with extensions, before it finds the runtime', async () => {
+  it.runIf(MADE_HERE)('refuses a desk with extensions, before it finds the runtime', async () => {
     const desk = await staged(',\n  "extensions": [{ "source": "./extensions/pricer" }]');
     const find = () => Promise.reject(new Error('found the runtime'));
     await expect(packageInstaller(desk.manifest, find)).rejects.toThrow(
@@ -86,15 +153,94 @@ describe('an installer', () => {
     );
   });
 
-  it('is signed by a command that names the file it signs', () => {
+  it.skipIf(MADE_HERE)('is made on Windows and on macOS only', async () => {
+    const desk = await staged();
+    const find = () => Promise.reject(new Error('found the runtime'));
+    await expect(packageInstaller(desk.manifest, find)).rejects.toThrow(
+      /installers are made on Windows and on macOS/,
+    );
+  });
+});
+
+describe('what makes an installer', () => {
+  it('is signed by a command that names the file it signs, if one is given', () => {
     expect(() => signer('signtool sign /a')).toThrow(/put \{file\} where it goes/);
+    const exits = (code: string) => `node -e "process.exit(${code})" {file}`;
     expect(() => {
-      signer(`node -e "process.exit(process.argv[1].endsWith('x.exe') ? 0 : 1)" {file}`)('x.exe');
+      signer(exits("process.argv[1].endsWith('x.exe') ? 0 : 1"))('x.exe');
     }).not.toThrow();
+    expect(() => {
+      signer(exits('1'))('x.exe');
+    }).toThrow(/failed on x\.exe/);
+    expect(() => {
+      signer(undefined)('x.exe');
+    }).not.toThrow();
+  });
+
+  it("is drawn with the desk's icon, if it has one", async () => {
+    expect(iconOf(await staged())).toBeUndefined();
+    const desk = await staged('', {
+      'desk/icon.png': 'png',
+      'desk/qordia.json':
+        '{ "platform": { "id": "my-desk", "name": "My Desk", "icon": "icon.png" }, "apps": [] }',
+    });
+    expect(iconOf(desk)).toBe(join(dirname(desk.manifest), 'icon.png'));
+  });
+
+  it('runs the programs that make it, and fails with them', () => {
+    expect(() => {
+      run(process.execPath, ['-e', 'process.exit(0)']);
+    }).not.toThrow();
+    expect(() => {
+      run(process.execPath, ['-e', 'process.exit(4)']);
+    }).toThrow(/failed with 4/);
+    expect(() => {
+      run(join(newFolder(), 'nothing.exe'), []);
+    }).toThrow(/ENOENT/);
   });
 });
 
 describe('the setup program for Windows', () => {
+  it('is made with NSIS, of the runtime named as the desk, and signed after it', async () => {
+    standInMakensis();
+    const desk = await staged('', {
+      'desk/qordia.json':
+        '{ "platform": { "id": "my-desk", "name": "My Desk", "icon": "icon.png" }, "apps": [] }',
+    });
+    writeFileSync(desk.runtime.program, qordiaProgram());
+    writeFileSync(join(dirname(desk.manifest), 'icon.png'), png(32));
+    const signed: string[] = [];
+    const setup = await windowsInstaller({
+      ...desk,
+      sign: (file) => {
+        signed.push(file);
+      },
+    });
+    expect(setup).toBe(join(desk.dist, 'my-desk-setup.exe'));
+    const program = join(desk.dist, 'installer', 'files', 'qordia-shell.exe');
+    expect(signed).toEqual([program, setup]);
+    expect(productOf(program)).toMatchObject({ ProductName: 'My Desk' });
+    const script = readFileSync(setup, 'utf8');
+    expect(script).toContain('  Delete "$INSTDIR\\desk\\icon.png"');
+    expect(script).toContain('  Delete "$INSTDIR\\modules\\@qordia\\dock\\qordia-module.json"');
+  });
+
+  it.runIf(process.platform === 'win32')(
+    'says what it wrote, and that it is not signed',
+    async () => {
+      standInMakensis();
+      const desk = await staged();
+      writeFileSync(desk.runtime.program, qordiaProgram());
+      const notes = await packageInstaller(desk.manifest, () => Promise.resolve(desk.runtime));
+      expect(notes[0]).toMatch(
+        /^Wrote .*my-desk-setup\.exe: it installs My Desk, with the runtime 0\.4\.2\.$/,
+      );
+      expect(notes[1]).toMatch(/^It is not signed/);
+    },
+  );
+});
+
+describe('the script of the setup program for Windows', () => {
   it('installs for the user alone, and its uninstaller takes away only what it wrote', () => {
     const script = nsisScript({
       name: 'Trading "$1"\nDesk',
@@ -143,29 +289,16 @@ describe("the runtime's program on Windows", () => {
   });
 
   it('is named and drawn as the desk, in the language of its strings', () => {
-    // A program with Qordia's name in no language in particular, as Tauri writes it, and an icon.
-    const executable = NtExecutable.createEmpty();
-    const resources = NtExecutableResource.from(executable);
-    const info = Resource.VersionInfo.createEmpty();
-    const neutral = { lang: 0, codepage: 1200 };
-    info.setStringValues(neutral, { ProductName: 'Qordia', CompanyName: 'qordia' });
-    info.outputToResourceEntries(resources.entries);
-    const old = [pngIcon(png(32), 'old.png')];
-    Resource.IconGroupEntry.replaceIconsForResource(resources.entries, 32512, 1033, old);
-    resources.outputResource(executable);
     const exe = join(newFolder(), 'qordia-shell.exe');
-    writeFileSync(exe, Buffer.from(executable.generate()));
-
+    writeFileSync(exe, qordiaProgram());
     const icon = png(64);
     brand(exe, 'Trading Desk', pngIcon(icon, 'icon.png'));
-    const branded = NtExecutableResource.from(NtExecutable.from(readFileSync(exe))).entries;
-    const [version] = Resource.VersionInfo.fromEntries(branded);
-    expect(version?.getAllLanguagesForStringValues()).toEqual([neutral]);
-    expect(version?.getStringValues(neutral)).toMatchObject({
+    expect(productOf(exe)).toMatchObject({
       ProductName: 'Trading Desk',
       FileDescription: 'Trading Desk',
       CompanyName: 'qordia',
     });
+    const branded = NtExecutableResource.from(NtExecutable.from(readFileSync(exe))).entries;
     const [group] = Resource.IconGroupEntry.fromEntries(branded);
     const [drawn] = group?.getIconItemsFromEntries(branded) ?? [];
     expect(drawn?.isRaw() === true && Buffer.from(drawn.bin)).toEqual(icon);

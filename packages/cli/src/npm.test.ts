@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { describe, expect, it, vi } from 'vitest';
 
-import { npm } from './npm';
+import { npm, npmShown } from './npm';
 
 describe('npm', () => {
   it('runs nothing with an argument a shell may read more into', () => {
@@ -23,6 +23,20 @@ describe('npm', () => {
       expect(existsSync(join(folder, 'ran.txt'))).toBe(false);
     } finally {
       vi.unstubAllEnvs();
+      rmSync(folder, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('npm, shown as it runs', () => {
+  it('runs in the folder given, and fails as npm does', async () => {
+    const folder = mkdtempSync(join(tmpdir(), 'qordia-npm-'));
+    try {
+      await npmShown(['--version'], folder);
+      await expect(npmShown(['qordia-no-such-command'], folder)).rejects.toThrow(
+        /npm qordia-no-such-command failed in/,
+      );
+    } finally {
       rmSync(folder, { recursive: true, force: true });
     }
   });

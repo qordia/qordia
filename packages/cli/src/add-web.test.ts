@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { addApp, addModule } from './add-web';
+import { moduleId } from './adding';
 import { newFolders, plainDesk, readJson as read } from './desk.fixture';
 import { validateDesk } from './validate';
 
@@ -24,6 +25,13 @@ describe('qordia add app', () => {
         { appId: 'blotter', title: 'Blotter', details: { url: 'apps/blotter/dist/index.html' } },
       ],
     });
+  });
+
+  it('lists the first app of a desk that lists none', () => {
+    const manifest = join(folder(), 'qordia.json');
+    writeFileSync(manifest, '{ "platform": { "id": "my-desk", "name": "My Desk" } }\n');
+    addApp('blotter', 'vanilla', manifest);
+    expect(read(manifest)).toMatchObject({ apps: [{ appId: 'blotter' }] });
   });
 
   it('refuses an app the desk has, and a folder that is there', () => {
@@ -56,5 +64,12 @@ describe('qordia add module', () => {
     expect(read(manifest)).toMatchObject({
       modules: [{ source: './modules/channel-log', permissions: [] }],
     });
+  });
+});
+
+describe("a module's id", () => {
+  it("is the desk's id and the module's name, if that is an id", async () => {
+    expect(await moduleId('my-desk', 'log')).toBe('my-desk.log');
+    await expect(moduleId('my-desk', 'Not A Name')).rejects.toThrow(/is not a module's id/);
   });
 });

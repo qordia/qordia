@@ -1,9 +1,15 @@
+import { writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { newFolders } from '../desk.fixture';
 import { checkNode, download } from './fetch';
+
+const newFolder = newFolders('fetch');
 
 describe('the Node.js a download needs', () => {
   it('is one whose HTTPS goes through the proxy and trusts the system', () => {
@@ -30,6 +36,11 @@ describe('a download from this computer', () => {
         '/moved': () => response.writeHead(302, { location: '/ten' }).end(),
         '/away': () => response.writeHead(302, { location: 'http://example.com/' }).end(),
         '/loop': () => response.writeHead(302, { location: '/loop' }).end(),
+        // With no length said, as a stream.
+        '/chunked': () => {
+          response.write('01234');
+          response.end('56789');
+        },
       };
       (routes[request.url ?? ''] ?? (() => response.writeHead(404).end()))();
     });
@@ -45,6 +56,28 @@ describe('a download from this computer', () => {
     await expect(download(new URL(`${base}/ten`), 9)).rejects.toThrow(/over 9 bytes/);
     await expect(download(new URL(`${base}/nothing`), 9)).rejects.toThrow(/answered 404/);
     await expect(download(new URL(`${base}/loop`), 9)).rejects.toThrow(/redirected more than 5/);
+    await expect(download(new URL(`${base}/chunked`), 9)).rejects.toThrow(/over 9 bytes/);
+    expect((await download(new URL(`${base}/chunked`), 10)).toString()).toBe('0123456789');
+  });
+
+  it('reads a file, and stops at its most bytes', async () => {
+    const file = join(newFolder(), 'ten');
+    writeFileSync(file, '0123456789');
+    expect((await download(pathToFileURL(file), 10)).toString()).toBe('0123456789');
+    await expect(download(pathToFileURL(file), 9)).rejects.toThrow(/over 9 bytes/);
+  });
+
+  it('goes over HTTPS to anywhere, and says when it cannot', async () => {
+    // Where nothing listens: the port of a server that closed.
+    const closed = createServer();
+    await new Promise<void>((resolve) => closed.listen(0, '127.0.0.1', resolve));
+    const { port } = closed.address() as AddressInfo;
+    await new Promise((resolve) => closed.close(resolve));
+    const nowhere = new URL(`https://127.0.0.1:${String(port)}/`);
+    // Twice, as the second goes through the agent the first made.
+    for (let tries = 0; tries < 2; tries += 1) {
+      await expect(download(nowhere, 9)).rejects.toThrow(/ECONNREFUSED/);
+    }
   });
 
   it('goes over HTTP only on this computer', async () => {

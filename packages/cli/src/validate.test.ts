@@ -71,5 +71,7 @@ describe('qordia validate --policy', () => {
     expect(problems[0]).toMatch(/see https:\/\/qordia\.app\/docs\/policy#settings$/);
     expect(settings).toHaveLength(1);
     expect(settings[0]).toMatch(/^BridgeEnabled: .{20}/);
+    const good = await validatePolicy(write({ 'policy.json': '{ "BridgeEnabled": false }' }));
+    expect(good.problems).toEqual([]);
   });
 });

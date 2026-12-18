@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { calculateJwkThumbprint, flattenedVerify, importJWK, type JWK } from 'jose';
 import { afterAll, describe, expect, it } from 'vitest';
 
-import { checkPlace, signDesk, writeKey } from './sign';
+import { checkPlace, publicJwk, signDesk, writeKey } from './sign';
 
 const TRADING = 'https://desks.acme.example/trading/';
 const MANIFEST = Buffer.from('{"platform":{"id":"acme-trading"}}\n');
@@ -65,6 +65,7 @@ describe('signed desks', () => {
     const pem = readFileSync(path);
     expect(() => writeKey(path)).toThrow('exists already');
     expect(readFileSync(path)).toEqual(pem);
+    expect(() => writeKey(join(folder, 'gone', 'new.pem'))).toThrow(/ENOENT/);
   });
 
   it('signs the bytes of a manifest for a place, naming the key keygen printed', async () => {
@@ -95,6 +96,8 @@ describe('signed desks', () => {
       const key = file(`other-${String(n)}.pem`, other);
       expect(() => signDesk(key, TRADING, manifest)).toThrow('not a P-256 private key in PEM');
     }
+    const edwards = generateKeyPairSync('ed25519').privateKey;
+    expect(() => publicJwk(edwards)).toThrow('the key is not an elliptic-curve key');
   });
 });
 
