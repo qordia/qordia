@@ -31,7 +31,9 @@ use serde_json::Value;
 pub use decide::{ModuleOrigin, Policies};
 pub use error::{Level, PolicyError, Refusal};
 pub use release::{VerifiedRelease, verify_release};
-pub use runtime_files::{Check, FoundFile, check_runtime_files};
+pub use runtime_files::{
+    Check, FoundFile, RUNTIME_FOLDER, SIGNATURE_FILE, STATEMENT_FILE, check_runtime_files,
+};
 pub use telemetry::{AuditDestination, TelemetryMode, TelemetryPolicy};
 pub use updates::{UpdateChannel, UpdateMode};
 

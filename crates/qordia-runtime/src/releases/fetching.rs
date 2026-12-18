@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use futures_util::future::try_join;
 use qordia_core::{Classify, ErrorCode, Limit, hex};
 use qordia_modules::tgz_files_within;
-use qordia_policy::{Check, FoundFile, check_runtime_files, verify_release};
+use qordia_policy::{Check, FoundFile, RUNTIME_FOLDER, check_runtime_files, verify_release};
 use qordia_releases::{Release, ReleaseFile, RuntimeStore, StoreError};
 use qordia_types::policy_v1::UpdateChannel;
 use qordia_types::runtime_channel_v1::RuntimeChannel;
@@ -114,8 +114,8 @@ impl<S: RuntimeStore, F: Fetch> Releases<'_, S, F> {
 fn runtime_files(packed: &[u8], runtime: &PlatformRuntime) -> Result<Vec<ReleaseFile>, String> {
     let packed = tgz_files_within(packed, Limit::RuntimeFiles, Limit::RuntimeBytes)?;
     let inside = |(path, bytes): (String, Vec<u8>)| {
-        let path = path.strip_prefix("runtime/")?.to_owned();
-        Some((path, bytes))
+        let path = path.strip_prefix(RUNTIME_FOLDER)?.strip_prefix('/')?;
+        Some((path.to_owned(), bytes))
     };
     let files: Vec<(String, Vec<u8>)> = packed.into_iter().filter_map(inside).collect();
     let size = |(path, bytes): &(String, Vec<u8>)| measured((path.clone(), bytes.len() as u64));

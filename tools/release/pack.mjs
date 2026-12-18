@@ -66,7 +66,7 @@ console.log(`for ${platform}, into ${folder}`);
  */
 async function packRuntime(platform, version) {
   const staging = join(folder, 'staging');
-  const files = join(staging, 'runtime');
+  const files = join(staging, cli.RUNTIME_FOLDER);
   mkdirSync(files, { recursive: true });
   cpSync(join('packages', `runtime-${platform}`, 'package.json'), join(staging, 'package.json'));
   const program = copyRuntime(DEBUG, files);

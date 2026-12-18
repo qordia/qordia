@@ -50,7 +50,10 @@ impl Limit {
             Self::ThemeTokens | Self::TeamEntries | Self::StringEntries | Self::RuntimeFiles => {
                 4096
             }
-            Self::QueueDepth | Self::DocumentsPerPlace | Self::ProxyBypassEntries => 1024,
+            Self::QueueDepth
+            | Self::DocumentsPerPlace
+            | Self::ProxyBypassEntries
+            | Self::RuntimeStoreEntries => 1024,
             Self::PolicyEntries | Self::ModuleFiles | Self::AuditFiles | Self::LogFiles => 1000,
             Self::Instances => 256 + 16 + 64,
             Self::ListenersPerChannel

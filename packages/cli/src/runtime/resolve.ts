@@ -14,7 +14,14 @@ import { intoFolder } from '../files';
 import { DOCS } from '../issues';
 import { download } from './fetch';
 import type { RuntimePlatform } from './platform';
-import { SIGNATURE, STATEMENT, listFiles, measureFiles, statementName } from './release';
+import {
+  RUNTIME_FOLDER,
+  SIGNATURE,
+  STATEMENT,
+  listFiles,
+  measureFiles,
+  statementName,
+} from './release';
 
 /** Where a release's files are, unless `QORDIA_RUNTIME_MIRROR` names a mirror. */
 export const RELEASES = 'https://github.com/qordia/qordia/releases/download/';
@@ -68,11 +75,12 @@ export async function resolveRuntime(wanted: Wanted): Promise<Runtime> {
   const source = fromPackage(wanted) ?? (await fromRelease(wanted));
   const checked = await verified(source.statement, source.signature, wanted);
   await intoFolder(kept, async (staging) => {
-    mkdirSync(join(staging, 'runtime'));
-    await source.copy(join(staging, 'runtime'));
-    await checkFiles(join(staging, 'runtime'), checked, wanted, true);
+    const runtime = join(staging, RUNTIME_FOLDER);
+    mkdirSync(runtime);
+    await source.copy(runtime);
+    await checkFiles(runtime, checked, wanted, true);
     for (const file of checked.files) {
-      if (file.executable === true) chmodSync(join(staging, 'runtime', file.path), 0o755);
+      if (file.executable === true) chmodSync(join(runtime, file.path), 0o755);
     }
     writeFileSync(join(staging, STATEMENT), source.statement);
     writeFileSync(join(staging, SIGNATURE), source.signature);
@@ -95,7 +103,7 @@ async function keptListing(kept: string, wanted: Wanted): Promise<PlatformRuntim
   }
   const hashed = wanted.hashes === true;
   try {
-    await checkFiles(join(kept, 'runtime'), listed, wanted, hashed);
+    await checkFiles(join(kept, RUNTIME_FOLDER), listed, wanted, hashed);
   } catch {
     if (hashed) {
       wanted.say(`The runtime ${wanted.version} in the cache is not as its release signed it.`);
@@ -117,7 +125,7 @@ function fromPackage(wanted: Wanted): Source | undefined {
     statement: readFileSync(join(folder, STATEMENT)),
     signature: readFileSync(join(folder, SIGNATURE)),
     copy: (into) => {
-      cpSync(join(folder, 'runtime'), into, { recursive: true });
+      cpSync(join(folder, RUNTIME_FOLDER), into, { recursive: true });
       return Promise.resolve();
     },
   };
@@ -142,10 +150,11 @@ async function fromRelease(wanted: Wanted): Promise<Source> {
 async function unpack(tarball: URL, most: number, into: string): Promise<void> {
   const packed = (await engine()).readRuntimeTarball(await download(tarball, most));
   try {
+    const inside = `${RUNTIME_FOLDER}/`;
     for (let at = 0; at < packed.count(); at += 1) {
       const path = packed.path(at) ?? '';
-      if (!path.startsWith('runtime/')) continue;
-      const file = join(into, path.slice('runtime/'.length));
+      if (!path.startsWith(inside)) continue;
+      const file = join(into, path.slice(inside.length));
       mkdirSync(dirname(file), { recursive: true });
       writeFileSync(file, packed.bytes(at) ?? new Uint8Array());
     }
@@ -213,6 +222,6 @@ function refused({ version, platform }: Wanted, why: string): Error {
 }
 
 function runtimeIn(kept: string, listed: PlatformRuntime, version: string): Runtime {
-  const folder = join(kept, 'runtime');
+  const folder = join(kept, RUNTIME_FOLDER);
   return { version, folder, program: join(folder, listed.program) };
 }

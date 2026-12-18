@@ -54,6 +54,7 @@ Rust (`crates/`):
   - `qordia-adapter-postgres`: `StateStore` for the state service, and `Fleet` for the admin service
   - `qordia-adapter-keyring`: `SecretStore`
   - `qordia-adapter-policy`: `PolicySource` from the Windows registry, macOS managed preferences and `/etc/qordia/policy.json`
+  - `qordia-adapter-releases`: `RuntimeStore` over folders: the runtimes a computer keeps side by side, in the user's folder and an installer's, and the facts recorded of them
   - `qordia-adapter-audit`: `AuditSink` to the rotating audit files, the runtime's log files, who and where a desk's records come from, what its processes use, its crash dumps, the id of the installation, the diagnostics zip, and the watcher process that starts the runtime again after it crashes or hangs
   - `qordia-adapter-bridge`: `Transport` over a local authenticated WebSocket (FDC3 Desktop Agent Communication Protocol), used by `@qordia/node` and out-of-process extensions, and `Processes`, which starts and ends the programs of those extensions
   - `qordia-adapter-wasm`: the runtime compiled to WebAssembly for `@qordia/testing`, with in-memory adapters

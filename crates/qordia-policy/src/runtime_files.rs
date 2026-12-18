@@ -7,6 +7,16 @@ use qordia_core::Limit;
 use qordia_types::runtime_release_v1::{PlatformRuntime, RuntimeFile};
 use serde::Deserialize;
 
+/// The release's statement, beside the folder of its runtime, as a runtime's npm package, the
+/// CLI's cache, the launcher and an installer each keep it.
+pub const STATEMENT_FILE: &str = "qordia-runtime.json";
+
+/// The statement's signature, beside it.
+pub const SIGNATURE_FILE: &str = "qordia-runtime.json.jws";
+
+/// The folder of the runtime's files, beside its statement.
+pub const RUNTIME_FOLDER: &str = "runtime";
+
 /// A file found in the folder of a runtime.
 #[derive(Debug, Deserialize)]
 pub struct FoundFile {

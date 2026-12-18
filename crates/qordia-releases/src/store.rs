@@ -20,16 +20,15 @@ pub enum Fact {
 }
 
 /// What a kept copy holds, as found.
-#[derive(Debug)]
+#[derive(Debug, PartialEq, Eq)]
 pub struct Listing {
-    /// Its release's statement: at most one byte over
-    /// [`Limit::RuntimeStatementBytes`](qordia_core::Limit::RuntimeStatementBytes), so that a
-    /// longer one is refused.
+    /// Its release's statement, of at most
+    /// [`Limit::RuntimeStatementBytes`](qordia_core::Limit::RuntimeStatementBytes).
     pub statement: Vec<u8>,
-    /// The statement's signature: at most one byte over
+    /// The statement's signature, of at most
     /// [`Limit::SignatureBytes`](qordia_core::Limit::SignatureBytes).
     pub signature: Vec<u8>,
-    /// The path and size of each file of its runtime: at most one over
+    /// The path and size of each file of its runtime, in no order: at most
     /// [`Limit::RuntimeFiles`](qordia_core::Limit::RuntimeFiles).
     pub found: Vec<(String, u64)>,
 }
@@ -66,29 +65,28 @@ pub struct StoreError(pub String);
 /// Keeps the runtimes, and the facts recorded of them.
 pub trait RuntimeStore: Send + Sync {
     /// Each copy kept, by an installer or in the user's folder, so a version both keep is listed
-    /// twice: at most [`Limit::RuntimeVersions`](qordia_core::Limit::RuntimeVersions) of each.
+    /// twice. [`highest_kept`](crate::highest_kept) counts them.
     ///
     /// # Errors
     ///
     /// When they cannot be listed.
     fn kept(&self) -> Result<Vec<Kept>, StoreError>;
 
-    /// The facts recorded, with when `channel` was last checked: the highest
-    /// [`Limit::RuntimeVersions`](qordia_core::Limit::RuntimeVersions) versions of each kind. Past
-    /// that many marked bad, the lowest of those it gives is [`Facts::bad_below`] too, as a version
-    /// withdrawn stays refused.
+    /// The facts recorded, with when `channel` was last checked. [`Facts::capped`] counts them.
     ///
     /// # Errors
     ///
     /// When they cannot be read.
     fn facts(&self, channel: UpdateChannel) -> Result<Facts, StoreError>;
 
-    /// What the copy `kept` holds.
+    /// What the copy `kept` holds, or why it is not whole, such as a statement that is missing or
+    /// too large, or more files than a runtime holds, so that it is removed.
     ///
     /// # Errors
     ///
-    /// When it cannot be read, such as a statement that is missing.
-    fn listing(&self, kept: &Kept) -> Result<Listing, StoreError>;
+    /// When it cannot be read now, such as a file another program has open, so that it is passed
+    /// over and kept.
+    fn listing(&self, kept: &Kept) -> Result<Result<Listing, String>, StoreError>;
 
     /// Keeps `release` in the user's folder, unless a copy is there: whole, or not at all.
     ///
@@ -104,7 +102,7 @@ pub trait RuntimeStore: Send + Sync {
     /// When it cannot be recorded.
     fn record(&self, fact: &Fact, at: Timestamp) -> Result<(), StoreError>;
 
-    /// Removes the copy of `version` in the user's folder.
+    /// Removes the copy of `version` in the user's folder, if there is one.
     ///
     /// # Errors
     ///

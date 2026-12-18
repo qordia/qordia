@@ -6,8 +6,8 @@ use std::collections::BTreeSet;
 use qordia_core::Clock;
 use qordia_policy::{Check, FoundFile, VerifiedRelease, check_runtime_files, verify_release};
 use qordia_releases::{
-    Fact, Facts, Keeper, Kept, Rules, RuntimeStore, StoreError, crash_marks_bad, to_remove,
-    to_roll_back,
+    Fact, Facts, Keeper, Kept, Rules, RuntimeStore, StoreError, crash_marks_bad, highest_kept,
+    to_remove, to_roll_back,
 };
 use qordia_types::policy_v1::UpdateChannel;
 use semver::Version;
@@ -106,7 +106,7 @@ impl<S: RuntimeStore> Runtimes<'_, S> {
         channel: UpdateChannel,
         warnings: &mut Vec<String>,
     ) -> Result<(Vec<Kept>, Facts), StoreError> {
-        let (mut kept, facts) = (self.store.kept()?, self.store.facts(channel)?);
+        let (mut kept, facts) = (self.kept()?, self.facts(channel)?);
         let (mut learned, mut removed) = (BTreeSet::new(), BTreeSet::new());
         let unverified = |kept: &&Kept| !facts.verified.contains_key(&kept.version);
         for copy in kept.iter().filter(unverified) {
@@ -132,7 +132,7 @@ impl<S: RuntimeStore> Runtimes<'_, S> {
         let facts = if learned.is_empty() {
             facts
         } else {
-            self.store.facts(channel)?
+            self.facts(channel)?
         };
         Ok((kept, facts))
     }
@@ -213,9 +213,19 @@ impl<S: RuntimeStore> Runtimes<'_, S> {
         self.store.record(fact, self.clock.now())
     }
 
+    /// The copies kept, as [`highest_kept`] counts them.
+    pub(super) fn kept(&self) -> Result<Vec<Kept>, StoreError> {
+        Ok(highest_kept(self.store.kept()?))
+    }
+
+    /// The facts recorded, with when `channel` was last checked, as [`Facts::capped`] counts them.
+    pub(super) fn facts(&self, channel: UpdateChannel) -> Result<Facts, StoreError> {
+        Ok(self.store.facts(channel)?.capped())
+    }
+
     /// The copies that pass their check, and the facts.
     fn sound(&self, channel: UpdateChannel) -> Result<(Vec<Kept>, Facts), StoreError> {
-        let (kept, facts) = (self.store.kept()?, self.store.facts(channel)?);
+        let (kept, facts) = (self.kept()?, self.facts(channel)?);
         let passes = |kept: &Kept| matches!(self.check_kept(kept), Ok(Ok(_)));
         Ok((kept.into_iter().filter(passes).collect(), facts))
     }
@@ -224,7 +234,10 @@ impl<S: RuntimeStore> Runtimes<'_, S> {
     /// and it holds exactly its runtime's files, each of its size; else why not. The outer error
     /// is that it could not be read.
     fn check_kept(&self, kept: &Kept) -> Result<Result<VerifiedRelease, String>, StoreError> {
-        let listing = self.store.listing(kept)?;
+        let listing = match self.store.listing(kept)? {
+            Ok(listing) => listing,
+            Err(why) => return Ok(Err(why)),
+        };
         let found: Vec<FoundFile> = listing.found.into_iter().map(measured).collect();
         let (statement, signature) = (&listing.statement, &listing.signature);
         let verified = verify_release(

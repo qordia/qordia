@@ -1,0 +1,26 @@
+[package]
+name = "qordia-adapter-releases"
+description = "RuntimeStore over folders: the runtimes a computer keeps side by side, and the facts recorded of them."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+qordia-core = { workspace = true }
+qordia-manifest = { workspace = true }
+qordia-policy = { workspace = true }
+qordia-releases = { workspace = true }
+qordia-runtime = { workspace = true }
+qordia-types = { workspace = true }
+semver = { workspace = true }
+tracing = { workspace = true }
+
+[dev-dependencies]
+qordia-releases = { workspace = true, features = ["fakes"] }
+tempfile = { workspace = true }
+
+[lints]
+workspace = true

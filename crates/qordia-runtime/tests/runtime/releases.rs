@@ -6,8 +6,8 @@ use qordia_core::{Timestamp, hex};
 use qordia_modules::fakes::packed;
 use qordia_policy::fakes::Signer;
 use qordia_releases::fakes::MemoryStore;
-use qordia_releases::{Fact, Keeper, Kept, Release, ReleaseFile, RuntimeStore};
-use qordia_runtime::{Opened, Releases, Runtimes, Update, release_rules};
+use qordia_releases::{Keeper, Kept, Release, ReleaseFile, RuntimeStore};
+use qordia_runtime::{Opened, Releases, Runtimes, release_rules};
 use qordia_types::policy_v1::{UpdateChannel, UpdateMode};
 use semver::Version;
 use serde_json::json;
@@ -20,17 +20,17 @@ use crate::trusting::Served;
 
 const PLATFORM: &str = "win32-x64";
 const RELEASES: &str = "https://releases.example/download/";
-const CHANNELS: &str = "https://qordia.example/releases/";
-const PROGRAM: &[u8] = b"MZ the runtime";
-const HOUR: u64 = 60 * 60 * 1000;
+pub(crate) const CHANNELS: &str = "https://qordia.example/releases/";
+pub(crate) const PROGRAM: &[u8] = b"MZ the runtime";
+pub(crate) const HOUR: u64 = 60 * 60 * 1000;
 
-fn version(raw: &str) -> Version {
+pub(crate) fn version(raw: &str) -> Version {
     Version::parse(raw).unwrap()
 }
 
 /// A release's statement, its signature and its package's `.tgz`.
-struct Built {
-    version: Version,
+pub(crate) struct Built {
+    pub(crate) version: Version,
     statement: Vec<u8>,
     signature: Vec<u8>,
     tarball: Vec<u8>,
@@ -38,7 +38,7 @@ struct Built {
 
 /// The release of `raw`, withdrawing `withdrawn`, signed by the key of `seed`: [`keys`] trusts
 /// only 7's.
-fn built(raw: &str, withdrawn: &[&str], seed: u8) -> Built {
+pub(crate) fn built(raw: &str, withdrawn: &[&str], seed: u8) -> Built {
     let sha256 = hex(&Sha256::digest(PROGRAM));
     let file = json!({"path": "qordia.exe", "bytes": PROGRAM.len(), "sha256": sha256,
         "executable": true});
@@ -63,7 +63,7 @@ fn keys() -> String {
 }
 
 /// `built` as a copy holds it, its program holding `program`.
-fn copy_of(built: &Built, program: &[u8]) -> Release {
+pub(crate) fn copy_of(built: &Built, program: &[u8]) -> Release {
     let file = ReleaseFile {
         path: "qordia.exe".to_owned(),
         bytes: program.to_vec(),
@@ -78,7 +78,7 @@ fn copy_of(built: &Built, program: &[u8]) -> Release {
 }
 
 /// `served`, serving `built` too.
-fn serving(served: Served, built: &Built) -> Served {
+pub(crate) fn serving(served: Served, built: &Built) -> Served {
     let at = format!("{RELEASES}v{}/", built.version);
     let name = format!("{at}qordia-runtime-{}.json", built.version);
     let tarball = format!("{at}qordia-runtime-{PLATFORM}-{}.tgz", built.version);
@@ -89,7 +89,7 @@ fn serving(served: Served, built: &Built) -> Served {
 }
 
 /// What `run` gives with the runtimes `store` keeps, `served` serves, and `clock`'s time.
-fn with_releases<R>(
+pub(crate) fn with_releases<R>(
     (store, served, clock): (&MemoryStore, &Served, &FakeClock),
     run: impl FnOnce(&Releases<'_, MemoryStore, Served>) -> R,
 ) -> R {
@@ -112,7 +112,7 @@ fn with_releases<R>(
 }
 
 /// What opening a desk that pins `pin` gives, without policy.
-fn open(store: &MemoryStore, served: &Served, pin: Option<&str>) -> Opened {
+pub(crate) fn open(store: &MemoryStore, served: &Served, pin: Option<&str>) -> Opened {
     let policies = unmanaged();
     let rules = release_rules(&policies, UpdateMode::Managed);
     let (pin, clock) = (pin.map(version), FakeClock::new(Timestamp::EPOCH));
@@ -120,7 +120,7 @@ fn open(store: &MemoryStore, served: &Served, pin: Option<&str>) -> Opened {
     with_releases((store, served, &clock), open).unwrap()
 }
 
-fn started(opened: &Opened) -> (String, Keeper) {
+pub(crate) fn started(opened: &Opened) -> (String, Keeper) {
     let start = opened.start.as_ref().unwrap();
     assert_eq!(start.program, "qordia.exe");
     (start.kept.version.to_string(), start.kept.keeper)
@@ -208,6 +208,28 @@ fn a_kept_copy_that_fails_its_check_is_removed_or_passed_over() {
 
 #[test]
 #[cfg_attr(miri, ignore = "elliptic-curve arithmetic is too slow under miri")]
+fn a_copy_that_is_not_whole_is_removed_and_fetched_again_or_passed_over() {
+    let new = built("1.1.0", &[], 7);
+    let store = MemoryStore::new(Vec::new());
+    store.keep(&copy_of(&new, PROGRAM)).unwrap();
+    store.install(copy_of(&new, PROGRAM));
+    for keeper in [Keeper::User, Keeper::Installer] {
+        let kept = Kept {
+            version: new.version.clone(),
+            keeper,
+        };
+        store.break_copy(&kept, "it lacks its statement");
+    }
+    let opened = open(&store, &serving(Served::default(), &new), Some("1.1.0"));
+    assert_eq!(started(&opened), ("1.1.0".to_owned(), Keeper::User));
+    let removed = "Qordia 1.1.0 is removed, as it lacks its statement";
+    assert_eq!(opened.warnings[0], removed);
+    assert!(opened.warnings[1].contains("passed over: install it again"));
+    assert_eq!(store.kept().unwrap().len(), 2, "the installer's is kept");
+}
+
+#[test]
+#[cfg_attr(miri, ignore = "elliptic-curve arithmetic is too slow under miri")]
 fn a_version_an_installed_release_withdraws_is_not_chosen_though_it_never_ran() {
     let store = MemoryStore::new(Vec::new());
     store.install(copy_of(&built("1.2.0", &["1.0.0"], 7), PROGRAM));
@@ -241,140 +263,4 @@ fn a_pin_policy_refuses_gives_the_newest_with_policys_reason() {
         opened.warnings
     );
     assert_eq!(served.asked(), Vec::<String>::new());
-}
-
-/// What a check for an update at `at` gives, with `UpdateMode` `mode`.
-fn update(store: &MemoryStore, served: &Served, mode: UpdateMode, at: u64) -> Update {
-    let policies = unmanaged();
-    let rules = release_rules(&policies, mode);
-    let clock = FakeClock::new(Timestamp::from_millis(at));
-    let check = |releases: &Releases<'_, _, _>| now(releases.check_for_update(&rules));
-    with_releases((store, served, &clock), check).unwrap()
-}
-
-#[test]
-#[cfg_attr(miri, ignore = "elliptic-curve arithmetic is too slow under miri")]
-fn an_update_is_fetched_when_due_and_newer() {
-    let store = MemoryStore::new(Vec::new());
-    store.install(copy_of(&built("1.0.0", &[], 7), PROGRAM));
-    let offer = |raw: &str| json!({"channel": "stable", "version": raw}).to_string();
-    let channel = format!("{CHANNELS}stable.json");
-    let served = serving(Served::default(), &built("1.1.0", &[], 7));
-    let served = served.page(&channel, offer("1.1.0").as_bytes());
-    let due = |mode, at| update(&store, &served, mode, at);
-    assert!(matches!(due(UpdateMode::Managed, HOUR), Update::NotDue));
-    assert_eq!(served.asked(), Vec::<String>::new());
-    let applied = due(UpdateMode::Self_, HOUR);
-    assert!(
-        matches!(&applied, Update::Applied(to) if *to == version("1.1.0")),
-        "{applied:?}"
-    );
-    assert!(matches!(due(UpdateMode::Self_, 2 * HOUR), Update::NotDue));
-    assert!(matches!(due(UpdateMode::Self_, 8 * HOUR), Update::Current));
-
-    // The installer's version counts as verified, so it is not fetched again.
-    let store = MemoryStore::new(Vec::new());
-    store.install(copy_of(&built("1.1.0", &[], 7), PROGRAM));
-    assert!(matches!(
-        update(&store, &served, UpdateMode::Self_, HOUR),
-        Update::Current
-    ));
-}
-
-#[test]
-#[cfg_attr(miri, ignore = "elliptic-curve arithmetic is too slow under miri")]
-fn an_update_that_cannot_be_fetched_or_read_is_reported_with_its_code() {
-    let store = MemoryStore::new(Vec::new());
-    let offer = |raw: &str| json!({"channel": "stable", "version": raw}).to_string();
-    let channel = format!("{CHANNELS}stable.json");
-    let served = Served::default().page(&channel, offer("1.2.0").as_bytes());
-    let rejected = update(&store, &served, UpdateMode::Self_, 16 * HOUR);
-    let Update::Rejected { version: to, why } = rejected else {
-        panic!("{rejected:?}");
-    };
-    assert_eq!(to, version("1.2.0"));
-    assert_eq!(
-        qordia_core::Classify::code(&why),
-        qordia_core::ErrorCode::NotFound
-    );
-
-    let beta = json!({"channel": "beta", "version": "9.0.0"}).to_string();
-    let served = Served::default().page(&channel, beta.as_bytes());
-    let unreadable = update(&store, &served, UpdateMode::Self_, 24 * HOUR);
-    let Update::Unreadable(why) = unreadable else {
-        panic!("{unreadable:?}");
-    };
-    assert_eq!(why.to_string(), "stable.json is the file of beta");
-}
-
-#[test]
-#[cfg_attr(miri, ignore = "elliptic-curve arithmetic is too slow under miri")]
-fn a_crash_a_rollback_and_the_cleanup_mark_and_remove_versions() {
-    let store = MemoryStore::new(Vec::new());
-    for raw in ["1.0.0", "1.1.0"] {
-        store.keep(&copy_of(&built(raw, &[], 7), PROGRAM)).unwrap();
-    }
-    store.install(copy_of(&built("0.9.0", &[], 7), b"MZ changed"));
-    let policies = unmanaged();
-    let rules = release_rules(&policies, UpdateMode::Self_);
-    let clock = FakeClock::new(Timestamp::EPOCH);
-    store
-        .record(&Fact::Up(version("1.0.0")), Timestamp::EPOCH)
-        .unwrap();
-    with_releases((&store, &Served::default(), &clock), |releases| {
-        let runtimes = &releases.runtimes;
-        assert!(runtimes.crashed(&version("1.1.0"), &rules).unwrap());
-        assert!(!runtimes.crashed(&version("1.0.0"), &rules).unwrap());
-        // 0.9.0 does not pass its check, so nothing is left to roll back to.
-        assert_eq!(runtimes.roll_back(&rules).unwrap(), None);
-        clock.set(Timestamp::from_millis(31 * 24 * HOUR));
-        let removed = runtimes.clean_up(&rules, &[]).unwrap();
-        assert_eq!(removed.len(), 1);
-        assert_eq!(removed[0].0, version("1.1.0"));
-    });
-    assert_eq!(store.kept().unwrap().len(), 2);
-}
-
-#[test]
-#[cfg_attr(miri, ignore = "elliptic-curve arithmetic is too slow under miri")]
-fn a_damaged_copy_is_removed_before_its_version_is_fetched_as_an_update() {
-    let store = MemoryStore::new(Vec::new());
-    let new = built("1.3.0", &[], 7);
-    store.keep(&copy_of(&new, b"MZ changed")).unwrap();
-    let channel = format!("{CHANNELS}stable.json");
-    let offer = json!({"channel": "stable", "version": "1.3.0"}).to_string();
-    let served = serving(Served::default(), &new).page(&channel, offer.as_bytes());
-    let applied = update(&store, &served, UpdateMode::Self_, HOUR);
-    assert!(
-        matches!(&applied, Update::Applied(to) if *to == new.version),
-        "{applied:?}"
-    );
-    let opened = open(&store, &Served::default(), Some("1.3.0"));
-    assert_eq!(started(&opened), ("1.3.0".to_owned(), Keeper::User));
-    assert_eq!(opened.warnings, Vec::<String>::new());
-}
-
-#[test]
-#[cfg_attr(miri, ignore = "elliptic-curve arithmetic is too slow under miri")]
-fn the_cleanup_trusts_an_installers_copy_only_if_it_passes_its_check() {
-    let store = MemoryStore::new(Vec::new());
-    let (good, damaged) = (built("1.0.0", &[], 7), built("0.9.0", &[], 7));
-    store.install(copy_of(&good, PROGRAM));
-    store.install(copy_of(&damaged, b"MZ changed"));
-    for built in [&good, &damaged] {
-        store.keep(&copy_of(built, PROGRAM)).unwrap();
-        let verified = Fact::Verified(built.version.clone());
-        store.record(&verified, Timestamp::EPOCH).unwrap();
-    }
-    let policies = unmanaged();
-    let rules = release_rules(&policies, UpdateMode::Self_);
-    let clock = FakeClock::new(Timestamp::EPOCH);
-    let clean = |releases: &Releases<'_, _, _>| releases.runtimes.clean_up(&rules, &[]);
-    let removed = with_releases((&store, &Served::default(), &clock), clean).unwrap();
-    let removed: Vec<_> = removed
-        .into_iter()
-        .map(|(version, done)| (version, done.is_ok()))
-        .collect();
-    assert_eq!(removed, [(good.version, true)]);
-    assert_eq!(store.kept().unwrap().len(), 3);
 }

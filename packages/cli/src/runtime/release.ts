@@ -19,6 +19,8 @@ export const RELEASE_HEADER = 'qordia.runtime';
 /** The statement of a runtime's npm package, and its signature, beside its folder `runtime/`. */
 export const STATEMENT = 'qordia-runtime.json';
 export const SIGNATURE = `${STATEMENT}.jws`;
+/** The folder of a runtime's files, beside its statement. */
+export const RUNTIME_FOLDER = 'runtime';
 
 /** The name of the statement of the runtime `version`. Its signature's adds `.jws`. */
 export function statementName(version: string): string {

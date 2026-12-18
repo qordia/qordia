@@ -4524,6 +4524,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "qordia-adapter-releases"
+version = "0.0.0"
+dependencies = [
+ "qordia-core",
+ "qordia-manifest",
+ "qordia-policy",
+ "qordia-releases",
+ "qordia-runtime",
+ "qordia-types",
+ "semver",
+ "tempfile",
+ "tracing",
+]
+
+[[package]]
 name = "qordia-adapter-sqlite"
 version = "0.0.0"
 dependencies = [

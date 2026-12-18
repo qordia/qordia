@@ -17,6 +17,7 @@ qordia-adapter-bridge = { path = "crates/qordia-adapter-bridge" }
 qordia-adapter-http = { path = "crates/qordia-adapter-http" }
 qordia-adapter-keyring = { path = "crates/qordia-adapter-keyring" }
 qordia-adapter-policy = { path = "crates/qordia-adapter-policy" }
+qordia-adapter-releases = { path = "crates/qordia-adapter-releases" }
 qordia-adapter-postgres = { path = "crates/qordia-adapter-postgres" }
 qordia-adapter-sqlite = { path = "crates/qordia-adapter-sqlite" }
 qordia-adapter-tauri = { path = "crates/qordia-adapter-tauri" }

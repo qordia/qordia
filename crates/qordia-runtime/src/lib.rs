@@ -49,7 +49,7 @@ mod theme;
 pub use error::{RuntimeError, to_platform_error};
 pub use events::{Bridge, Event, EventSink, Hotkeys, SystemNotifier};
 #[cfg(not(target_arch = "wasm32"))]
-pub use files::{ReadError, inside, read_file};
+pub use files::{ListError, ListedFile, ReadError, inside, list_files, read_file};
 #[cfg(not(target_arch = "wasm32"))]
 pub use kept::KeptManifests;
 #[cfg(not(target_arch = "wasm32"))]

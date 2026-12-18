@@ -9,7 +9,7 @@ mod policy;
 
 use qordia_core::Limit;
 use qordia_modules::tgz_files_within;
-use qordia_policy::{Check, FoundFile};
+use qordia_policy::{Check, FoundFile, RUNTIME_FOLDER, SIGNATURE_FILE, STATEMENT_FILE};
 use url::Url;
 use wasm_bindgen::prelude::wasm_bindgen;
 
@@ -108,6 +108,15 @@ pub fn runtime_limits() -> RuntimeLimits {
         statement_bytes: Limit::RuntimeStatementBytes.max(),
         signature_bytes: Limit::SignatureBytes.max(),
     }
+}
+
+/// The names a kept runtime's folder holds: its statement, the statement's signature, and the
+/// folder of its files.
+#[wasm_bindgen(js_name = runtimeLayout)]
+#[must_use]
+pub fn runtime_layout() -> Vec<String> {
+    let names = [STATEMENT_FILE, SIGNATURE_FILE, RUNTIME_FOLDER];
+    names.map(str::to_owned).to_vec()
 }
 
 /// JSON: the files of `platform`'s runtime, `{ "program", "files" }`, if `signature` is a key's of

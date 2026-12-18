@@ -3,11 +3,11 @@
 use std::collections::BTreeMap;
 use std::sync::{Mutex, MutexGuard};
 
-use qordia_core::Timestamp;
+use qordia_core::{Limit, Timestamp};
 use qordia_types::policy_v1::UpdateChannel;
 use semver::Version;
 
-use crate::{Fact, Facts, Keeper, Kept, Listing, Release, RuntimeStore, StoreError};
+use crate::{Fact, Facts, Keeper, Kept, Listing, Release, ReleaseFile, RuntimeStore, StoreError};
 
 /// Keeps the copies and the facts in memory.
 #[derive(Debug)]
@@ -15,9 +15,12 @@ pub struct MemoryStore {
     inner: Mutex<Inner>,
 }
 
+/// Each copy holds nothing that can be read, why it is not whole, or its release.
+type Holds = Option<Result<Release, String>>;
+
 #[derive(Debug)]
 struct Inner {
-    copies: Vec<(Kept, Option<Release>)>,
+    copies: Vec<(Kept, Holds)>,
     facts: Facts,
     checked: BTreeMap<UpdateChannel, Timestamp>,
 }
@@ -43,7 +46,18 @@ impl MemoryStore {
                 version: release.version.clone(),
                 keeper: Keeper::Installer,
             };
-            inner.copies.push((kept, Some(release)));
+            inner.copies.push((kept, Some(Ok(release))));
+        }
+    }
+
+    /// Has the copy `kept` be not whole, for `why`.
+    pub fn break_copy(&self, kept: &Kept, why: &str) {
+        let Ok(mut inner) = self.inner.lock() else {
+            return;
+        };
+        let copies = inner.copies.iter_mut().filter(|(copy, _)| copy == kept);
+        for (_, holds) in copies {
+            *holds = Some(Err(why.to_owned()));
         }
     }
 
@@ -73,17 +87,12 @@ impl RuntimeStore for MemoryStore {
         })
     }
 
-    fn listing(&self, kept: &Kept) -> Result<Listing, StoreError> {
+    fn listing(&self, kept: &Kept) -> Result<Result<Listing, String>, StoreError> {
         let inner = self.inner()?;
         let copy = inner.copies.iter().find(|(copy, _)| copy == kept);
-        let release = copy.and_then(|(_, release)| release.as_ref());
-        let release = release.ok_or_else(|| StoreError(format!("{kept:?} has no files")))?;
-        let measured = |file: &crate::ReleaseFile| (file.path.clone(), file.bytes.len() as u64);
-        Ok(Listing {
-            statement: release.statement.clone(),
-            signature: release.signature.clone(),
-            found: release.files.iter().map(measured).collect(),
-        })
+        let holds = copy.and_then(|(_, holds)| holds.as_ref());
+        let holds = holds.ok_or_else(|| StoreError(format!("{kept:?} has no files")))?;
+        Ok(holds.as_ref().map(listing_of).map_err(Clone::clone))
     }
 
     fn keep(&self, release: &Release) -> Result<(), StoreError> {
@@ -93,7 +102,7 @@ impl RuntimeStore for MemoryStore {
             keeper: Keeper::User,
         };
         if !inner.copies.iter().any(|(copy, _)| *copy == kept) {
-            inner.copies.push((kept, Some(release.clone())));
+            inner.copies.push((kept, Some(Ok(release.clone()))));
         }
         Ok(())
     }
@@ -120,62 +129,156 @@ impl RuntimeStore for MemoryStore {
     }
 }
 
+/// A release of `version` to keep, shaped as an app of macOS: a program and a file, each in a
+/// folder. The store checks nothing it holds.
+#[must_use]
+pub fn release(version: Version) -> Release {
+    let file = |path: &str, bytes: &[u8], executable| ReleaseFile {
+        path: path.to_owned(),
+        bytes: bytes.to_vec(),
+        executable,
+    };
+    Release {
+        statement: format!(r#"{{"version":"{version}"}}"#).into_bytes(),
+        version,
+        signature: b"jws".to_vec(),
+        files: vec![
+            file("Qordia.app/Contents/MacOS/qordia-shell", b"MZ", true),
+            file("Qordia.app/Contents/Info.plist", b"<plist/>", false),
+        ],
+    }
+}
+
+/// What a copy of `release` holds, its files by path.
+fn listing_of(release: &Release) -> Listing {
+    let measured = |file: &ReleaseFile| (file.path.clone(), file.bytes.len() as u64);
+    let mut found: Vec<(String, u64)> = release.files.iter().map(measured).collect();
+    found.sort();
+    Listing {
+        statement: release.statement.clone(),
+        signature: release.signature.clone(),
+        found,
+    }
+}
+
+/// Every test a store must pass, on one whose installer keeps `installed`, a version below
+/// 1.0.0, and whose user has kept and recorded nothing.
+///
+/// # Errors
+///
+/// When the store fails where it should not.
+///
+/// # Panics
+///
+/// When the store does not do what [`RuntimeStore`] asks.
+pub fn check_store(store: &dyn RuntimeStore, installed: &Release) -> Result<(), StoreError> {
+    let theirs = Kept {
+        version: installed.version.clone(),
+        keeper: Keeper::Installer,
+    };
+    let only_theirs = std::slice::from_ref(&theirs);
+    assert_eq!(store.kept()?, only_theirs, "the installer's copy");
+    assert_eq!(
+        listed(store, &theirs)?,
+        listing_of(installed),
+        "what it holds"
+    );
+    check_copies(store, installed)?;
+    assert_eq!(
+        store.kept()?,
+        only_theirs,
+        "only the installer's copy is left"
+    );
+    check_facts(store)
+}
+
+/// What the copy `kept`, which is whole, holds, its files by path.
+fn listed(store: &dyn RuntimeStore, kept: &Kept) -> Result<Listing, StoreError> {
+    let not_whole = |why| StoreError(format!("{kept:?} is whole, yet {why}"));
+    let mut listing = store.listing(kept)?.map_err(not_whole)?;
+    listing.found.sort();
+    Ok(listing)
+}
+
+fn check_copies(store: &dyn RuntimeStore, installed: &Release) -> Result<(), StoreError> {
+    let mine = release(Version::new(1, 0, 0));
+    let kept = Kept {
+        version: mine.version.clone(),
+        keeper: Keeper::User,
+    };
+    store.keep(&mine)?;
+    store.keep(&Release {
+        statement: b"another".to_vec(),
+        ..mine.clone()
+    })?;
+    let first = listing_of(&mine);
+    assert_eq!(listed(store, &kept)?, first, "the copy kept first");
+    store.keep(installed)?;
+    assert_eq!(
+        store.kept()?.len(),
+        3,
+        "a version both keep is listed twice"
+    );
+    for version in [&installed.version, &mine.version, &mine.version] {
+        store.remove(version)?;
+    }
+    Ok(())
+}
+
+fn check_facts(store: &dyn RuntimeStore) -> Result<(), StoreError> {
+    let (stable, one) = (UpdateChannel::Stable, Version::new(1, 0, 0));
+    assert_eq!(store.facts(stable)?, Facts::default(), "nothing recorded");
+    let (first, then) = (Timestamp::from_millis(1), Timestamp::from_millis(2));
+    for fact in [
+        Fact::Verified(one.clone()),
+        Fact::Up(one.clone()),
+        Fact::Checked(stable),
+    ] {
+        store.record(&fact, first)?;
+        store.record(&fact, then)?;
+    }
+    let facts = store.facts(stable)?;
+    assert_eq!(
+        (facts.verified.get(&one), facts.up.get(&one)),
+        (Some(&then), Some(&then))
+    );
+    assert_eq!(facts.checked, Some(then), "when it was last checked");
+    assert_eq!(
+        store.facts(UpdateChannel::Beta)?.checked,
+        None,
+        "each channel apart"
+    );
+    // Two past the most, so a store that forgets the lowest is counted as one that does not.
+    let most = u64::try_from(Limit::RuntimeVersions.max()).unwrap_or(u64::MAX);
+    for patch in 0..=most.saturating_add(1) {
+        store.record(&Fact::Bad(Version::new(0, 0, patch)), first)?;
+    }
+    let facts = store.facts(stable)?.capped();
+    let lowest = Version::new(0, 0, 2);
+    assert_eq!(facts.bad.first(), Some(&lowest), "the highest marked bad");
+    assert_eq!(facts.bad_below, Some(lowest), "below them all are bad");
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ReleaseFile;
-    use crate::tests::{at, kept_by, version};
-
-    fn release(raw: &str) -> Release {
-        let file = ReleaseFile {
-            path: "qordia.exe".to_owned(),
-            bytes: b"MZ".to_vec(),
-            executable: true,
-        };
-        Release {
-            version: version(raw),
-            statement: b"{}".to_vec(),
-            signature: b"jws".to_vec(),
-            files: vec![file],
-        }
-    }
 
     #[test]
-    fn it_records_facts_at_their_time() {
-        let one = version("1.0.0");
+    fn it_passes_the_store_contract() {
         let store = MemoryStore::new(Vec::new());
-        for fact in [
-            Fact::Verified(one.clone()),
-            Fact::Up(one.clone()),
-            Fact::Bad(one.clone()),
-            Fact::Checked(UpdateChannel::Beta),
-        ] {
-            store.record(&fact, at(7)).unwrap();
-        }
-        let facts = store.facts(UpdateChannel::Beta).unwrap();
-        assert_eq!(facts.verified.get(&one), Some(&at(7)));
-        assert_eq!(facts.up.get(&one), Some(&at(7)));
-        assert!(facts.bad.contains(&one));
-        assert_eq!(facts.checked, Some(at(7)));
-        assert_eq!(store.facts(UpdateChannel::Stable).unwrap().checked, None);
+        let installed = release(Version::new(0, 9, 0));
+        store.install(installed.clone());
+        check_store(&store, &installed).unwrap();
     }
 
     #[test]
-    fn it_keeps_lists_and_removes_the_users_copies() {
-        let store = MemoryStore::new(kept_by(&[("0.9.0", Keeper::User)]));
-        store.install(release("1.0.0"));
-        store.keep(&release("1.0.0")).unwrap();
-        store.keep(&release("1.0.0")).unwrap();
-        let both = kept_by(&[
-            ("0.9.0", Keeper::User),
-            ("1.0.0", Keeper::Installer),
-            ("1.0.0", Keeper::User),
-        ]);
-        assert_eq!(store.kept().unwrap(), both);
-        let listing = store.listing(&both[1]).unwrap();
-        assert_eq!(listing.found, [("qordia.exe".to_owned(), 2)]);
-        assert!(store.listing(&both[0]).is_err());
-        store.remove(&version("1.0.0")).unwrap();
-        assert_eq!(store.kept().unwrap(), both[..2]);
+    fn a_copy_with_no_files_cannot_be_read() {
+        let kept = Kept {
+            version: Version::new(1, 0, 0),
+            keeper: Keeper::User,
+        };
+        let store = MemoryStore::new(vec![kept.clone()]);
+        assert!(store.listing(&kept).is_err());
     }
 }

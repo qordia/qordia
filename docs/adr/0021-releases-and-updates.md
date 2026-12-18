@@ -92,17 +92,24 @@ can pin one, and update it. Three things shape the design:
   developer with only the CLI signs in through it; there a runtime started by a link without
   `--from-launcher` hands the link to an installed launcher. The launcher's bundle id is
   `app.qordia.launcher`; it reads the runtime's policy domain.
-- **What the launcher remembers** is one small file per fact in the user's folder: `verified/<v>`,
-  `bad/<v>`, `up/<v>` and `checked/<channel>`. Two launchers and the updaters of two runtimes add
-  facts at once, and none overwrites another's. The runtime adds `up/<v>` when its desk is up,
-  which is also when E9's watcher starts watching it. The launcher waits a bounded time after a
-  start; a crash before `up`, of a version never up on this computer, marks it bad and starts the
-  one before it, if another kept version passes its check and may run. A version that ran here is
-  not a bad update, so one crash does not remove it for good, and a desk with no other version is
-  not locked out. An error the runtime reports, such as a bad manifest or a policy refusal, is not
-  a crash. A copy that fails its check is removed from the user's folder and passed over where an
-  installer keeps it; one that cannot be read is passed over. What cannot be removed or recorded
-  is a warning, never a reason a desk does not open.
+- **What the launcher remembers** is one small file per fact under `facts/` in the user's folder:
+  `verified/<v>`, `bad/<v>`, `up/<v>` and `checked/<channel>`, each holding when it was last
+  recorded. Its name is the fact, so one whose time cannot be read still counts. Two launchers and
+  the updaters of two runtimes add facts at once, and none overwrites another's. Each kind keeps
+  its 257 highest versions, one more than the launcher counts, so every version below the 256
+  highest marked bad still counts as bad. A copy is written beside its folder and moved into place
+  whole, and moved aside before it is removed, so none is ever half there. A folder of copies that
+  cannot be read, or holds over 1024 entries, is passed over; a folder of facts that cannot be
+  read is an error, as a version marked bad must never run. The runtime adds `up/<v>` when its
+  desk is up, which is also when E9's watcher starts watching it. The launcher waits a bounded
+  time after a start; a crash before `up`, of a version never up on this computer, marks it bad and
+  starts the one before it, if another kept version passes its check and may run. A version that
+  ran here is not a bad update, so one crash does not remove it for good, and a desk with no other
+  version is not locked out. An error the runtime reports, such as a bad manifest or a policy
+  refusal, is not a crash. A copy that is not whole or fails its check is removed from the user's
+  folder and passed over where an installer keeps it; one that cannot be read now, such as a file
+  another program has open, is passed over. What cannot be removed or recorded is a warning, never
+  a reason a desk does not open.
 
 ### Updates
 

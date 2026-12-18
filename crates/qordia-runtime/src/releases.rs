@@ -93,19 +93,18 @@ impl<S: RuntimeStore, F: Fetch> Releases<'_, S, F> {
     {
         let runtimes = &self.runtimes;
         let mut warnings = Vec::new();
-        let (mut kept, _) = runtimes.survey(rules.channel, &mut warnings)?;
+        let (mut kept, mut facts) = runtimes.survey(rules.channel, &mut warnings)?;
         let mut passed = BTreeSet::new();
         let mut fetched = false;
         // Each pass returns, fetches the pin once, or passes over a version: the pin at most twice.
         for _ in 0..kept.len().saturating_add(3) {
-            let facts = runtimes.store.facts(rules.channel)?;
             kept.retain(|kept| !passed.contains(&kept.version));
             let choice = choose(&kept, &facts, pin, rules);
             let run = match self.step(choice, &mut fetched, &mut warnings).await {
                 Step::Run(run) => run,
                 Step::Fetched(pin) => {
                     passed.remove(&pin);
-                    kept = runtimes.store.kept()?;
+                    (kept, facts) = (runtimes.kept()?, runtimes.facts(rules.channel)?);
                     continue;
                 }
                 Step::Nothing(why) => return Ok(nothing(why, warnings)),
@@ -164,7 +163,7 @@ impl<S: RuntimeStore, F: Fetch> Releases<'_, S, F> {
         A: Fn(&Version) -> Result<(), String>,
     {
         let runtimes = &self.runtimes;
-        let facts = runtimes.store.facts(rules.channel)?;
+        let facts = runtimes.facts(rules.channel)?;
         if !update_due(rules.mode, &facts, runtimes.clock.now()) {
             return Ok(Update::NotDue);
         }
