@@ -2,7 +2,6 @@
 
 ///The runtime for one platform: the files of its folder, which its npm package holds under `runtime/`.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]
-#[serde(deny_unknown_fields)]
 pub struct PlatformRuntime {
     ///Every file of the folder, by path. A folder that holds any other file is not this runtime.
     pub files: ::std::vec::Vec<RuntimeFile>,
@@ -11,7 +10,6 @@ pub struct PlatformRuntime {
 }
 ///One file of a runtime.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]
-#[serde(deny_unknown_fields)]
 pub struct RuntimeFile {
     ///Its size in bytes.
     pub bytes: i64,
@@ -23,9 +21,8 @@ pub struct RuntimeFile {
     ///Its SHA-256, in lowercase hexadecimal.
     pub sha256: ::std::string::String,
 }
-///The statement of a release of the Qordia runtime: every file of its runtime for each platform, with its size and SHA-256. A release publishes it as `qordia-runtime-<version>.json`, beside its detached signature `qordia-runtime-<version>.json.jws`, and each platform's npm package holds both. The CLI runs a runtime only once the signature is by a key it trusts and every file matches.
+///The statement of a release of the Qordia runtime: every file of its runtime for each platform, with its size and SHA-256. A release publishes it as `qordia-runtime-<version>.json`, beside its detached signature `qordia-runtime-<version>.json.jws`, and each platform's npm package holds both. The CLI runs a runtime only once the signature is by a key it trusts and every file matches. A reader ignores a field or a platform it does not know, so that a later release may add some.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]
-#[serde(deny_unknown_fields)]
 pub struct RuntimeRelease {
     pub platforms: RuntimeReleasePlatforms,
     ///This schema's URL.
@@ -42,7 +39,6 @@ pub struct RuntimeRelease {
 }
 ///The runtime for each platform the release has, by the platform's name.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Default, Eq, PartialEq)]
-#[serde(deny_unknown_fields)]
 pub struct RuntimeReleasePlatforms {
     #[serde(
         rename = "darwin-universal",

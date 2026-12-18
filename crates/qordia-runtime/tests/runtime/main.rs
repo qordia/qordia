@@ -31,6 +31,7 @@ mod offline;
 mod pinning;
 mod publishing;
 mod recovering;
+mod releases;
 mod reloading;
 mod roaming;
 mod roles;

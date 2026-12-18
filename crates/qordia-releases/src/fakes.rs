@@ -7,9 +7,9 @@ use qordia_core::Timestamp;
 use qordia_types::policy_v1::UpdateChannel;
 use semver::Version;
 
-use crate::{Fact, Facts, Keeper, Kept, RuntimeStore, StoreError};
+use crate::{Fact, Facts, Keeper, Kept, Listing, Release, RuntimeStore, StoreError};
 
-/// Keeps the copies and the facts in memory, and records each fact at the time it is set to.
+/// Keeps the copies and the facts in memory.
 #[derive(Debug)]
 pub struct MemoryStore {
     inner: Mutex<Inner>,
@@ -17,41 +17,33 @@ pub struct MemoryStore {
 
 #[derive(Debug)]
 struct Inner {
-    kept: Vec<Kept>,
+    copies: Vec<(Kept, Option<Release>)>,
     facts: Facts,
     checked: BTreeMap<UpdateChannel, Timestamp>,
-    now: Timestamp,
 }
 
 impl MemoryStore {
-    /// A store that keeps `kept`, and records facts at the epoch until [`Self::set_now`].
+    /// A store that keeps `kept`, with no files.
     #[must_use]
     pub fn new(kept: Vec<Kept>) -> Self {
         let inner = Inner {
-            kept,
+            copies: kept.into_iter().map(|kept| (kept, None)).collect(),
             facts: Facts::default(),
             checked: BTreeMap::new(),
-            now: Timestamp::EPOCH,
         };
         Self {
             inner: Mutex::new(inner),
         }
     }
 
-    /// Records the facts from now on at `now`.
-    pub fn set_now(&self, now: Timestamp) {
+    /// Keeps `release` as an installer does.
+    pub fn install(&self, release: Release) {
         if let Ok(mut inner) = self.inner.lock() {
-            inner.now = now;
-        }
-    }
-
-    /// Keeps a copy of `version` in the user's folder, as a fetch does.
-    pub fn keep(&self, version: Version) {
-        if let Ok(mut inner) = self.inner.lock() {
-            inner.kept.push(Kept {
-                version,
-                keeper: Keeper::User,
-            });
+            let kept = Kept {
+                version: release.version.clone(),
+                keeper: Keeper::Installer,
+            };
+            inner.copies.push((kept, Some(release)));
         }
     }
 
@@ -64,7 +56,12 @@ impl MemoryStore {
 
 impl RuntimeStore for MemoryStore {
     fn kept(&self) -> Result<Vec<Kept>, StoreError> {
-        Ok(self.inner()?.kept.clone())
+        Ok(self
+            .inner()?
+            .copies
+            .iter()
+            .map(|(kept, _)| kept.clone())
+            .collect())
     }
 
     fn facts(&self, channel: UpdateChannel) -> Result<Facts, StoreError> {
@@ -76,17 +73,41 @@ impl RuntimeStore for MemoryStore {
         })
     }
 
-    fn record(&self, fact: &Fact) -> Result<(), StoreError> {
+    fn listing(&self, kept: &Kept) -> Result<Listing, StoreError> {
+        let inner = self.inner()?;
+        let copy = inner.copies.iter().find(|(copy, _)| copy == kept);
+        let release = copy.and_then(|(_, release)| release.as_ref());
+        let release = release.ok_or_else(|| StoreError(format!("{kept:?} has no files")))?;
+        let measured = |file: &crate::ReleaseFile| (file.path.clone(), file.bytes.len() as u64);
+        Ok(Listing {
+            statement: release.statement.clone(),
+            signature: release.signature.clone(),
+            found: release.files.iter().map(measured).collect(),
+        })
+    }
+
+    fn keep(&self, release: &Release) -> Result<(), StoreError> {
         let mut inner = self.inner()?;
-        let now = inner.now;
+        let kept = Kept {
+            version: release.version.clone(),
+            keeper: Keeper::User,
+        };
+        if !inner.copies.iter().any(|(copy, _)| *copy == kept) {
+            inner.copies.push((kept, Some(release.clone())));
+        }
+        Ok(())
+    }
+
+    fn record(&self, fact: &Fact, at: Timestamp) -> Result<(), StoreError> {
+        let mut inner = self.inner()?;
         match fact {
-            Fact::Verified(version) => inner.facts.verified.insert(version.clone(), now),
-            Fact::Up(version) => inner.facts.up.insert(version.clone(), now),
+            Fact::Verified(version) => inner.facts.verified.insert(version.clone(), at),
+            Fact::Up(version) => inner.facts.up.insert(version.clone(), at),
             Fact::Bad(version) => {
                 inner.facts.bad.insert(version.clone());
                 None
             }
-            Fact::Checked(channel) => inner.checked.insert(*channel, now),
+            Fact::Checked(channel) => inner.checked.insert(*channel, at),
         };
         Ok(())
     }
@@ -94,7 +115,7 @@ impl RuntimeStore for MemoryStore {
     fn remove(&self, version: &Version) -> Result<(), StoreError> {
         let mut inner = self.inner()?;
         let theirs = |kept: &Kept| kept.keeper == Keeper::User && kept.version == *version;
-        inner.kept.retain(|kept| !theirs(kept));
+        inner.copies.retain(|(kept, _)| !theirs(kept));
         Ok(())
     }
 }
@@ -102,21 +123,34 @@ impl RuntimeStore for MemoryStore {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ReleaseFile;
     use crate::tests::{at, kept_by, version};
 
+    fn release(raw: &str) -> Release {
+        let file = ReleaseFile {
+            path: "qordia.exe".to_owned(),
+            bytes: b"MZ".to_vec(),
+            executable: true,
+        };
+        Release {
+            version: version(raw),
+            statement: b"{}".to_vec(),
+            signature: b"jws".to_vec(),
+            files: vec![file],
+        }
+    }
+
     #[test]
-    fn it_records_facts_at_its_time_and_removes_the_users_copy() {
+    fn it_records_facts_at_their_time() {
         let one = version("1.0.0");
-        let copies = [("1.0.0", Keeper::Installer), ("1.0.0", Keeper::User)];
-        let store = MemoryStore::new(kept_by(&copies));
-        store.set_now(at(7));
+        let store = MemoryStore::new(Vec::new());
         for fact in [
             Fact::Verified(one.clone()),
             Fact::Up(one.clone()),
             Fact::Bad(one.clone()),
             Fact::Checked(UpdateChannel::Beta),
         ] {
-            store.record(&fact).unwrap();
+            store.record(&fact, at(7)).unwrap();
         }
         let facts = store.facts(UpdateChannel::Beta).unwrap();
         assert_eq!(facts.verified.get(&one), Some(&at(7)));
@@ -124,10 +158,24 @@ mod tests {
         assert!(facts.bad.contains(&one));
         assert_eq!(facts.checked, Some(at(7)));
         assert_eq!(store.facts(UpdateChannel::Stable).unwrap().checked, None);
-        store.remove(&one).unwrap();
-        store.keep(version("2.0.0"));
-        let kept = store.kept().unwrap();
-        let installers = kept_by(&[("1.0.0", Keeper::Installer), ("2.0.0", Keeper::User)]);
-        assert_eq!(kept, installers);
+    }
+
+    #[test]
+    fn it_keeps_lists_and_removes_the_users_copies() {
+        let store = MemoryStore::new(kept_by(&[("0.9.0", Keeper::User)]));
+        store.install(release("1.0.0"));
+        store.keep(&release("1.0.0")).unwrap();
+        store.keep(&release("1.0.0")).unwrap();
+        let both = kept_by(&[
+            ("0.9.0", Keeper::User),
+            ("1.0.0", Keeper::Installer),
+            ("1.0.0", Keeper::User),
+        ]);
+        assert_eq!(store.kept().unwrap(), both);
+        let listing = store.listing(&both[1]).unwrap();
+        assert_eq!(listing.found, [("qordia.exe".to_owned(), 2)]);
+        assert!(store.listing(&both[0]).is_err());
+        store.remove(&version("1.0.0")).unwrap();
+        assert_eq!(store.kept().unwrap(), both[..2]);
     }
 }

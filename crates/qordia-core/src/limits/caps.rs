@@ -32,7 +32,7 @@ impl Limit {
             Self::MessageBytes => 1024 * 1024 + 64 * 1024,
             Self::ProviderBytes => 256 * 1024,
             Self::SignatureBytes | Self::ProxyHeadBytes => 16 * 1024,
-            Self::PolicyEntryBytes => 4096,
+            Self::PolicyEntryBytes | Self::RuntimeChannelBytes => 4096,
             Self::BundlePathBytes | Self::ErrorMessageChars | Self::IconSide => 1024,
             Self::IdLength | Self::DocumentKeyBytes => 256,
             Self::DeskIdLength => 100,

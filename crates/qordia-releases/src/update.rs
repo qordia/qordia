@@ -6,7 +6,7 @@ use qordia_core::Timestamp;
 use qordia_types::policy_v1::{UpdateChannel, UpdateMode};
 use semver::Version;
 
-use crate::choose::{Rules, newest_on};
+use crate::choose::{Rules, newest, newest_on};
 use crate::facts::{Facts, Keeper, Kept, on_channel};
 
 /// How often the runtimes of one user check their channel, together.
@@ -46,11 +46,30 @@ pub fn crash_marks_bad<F>(version: &Version, kept: &[Kept], facts: &Facts, rules
 where
     F: Fn(&Version) -> Result<(), String>,
 {
+    !facts.up.contains_key(version) && another(version, kept, facts, rules)
+}
+
+/// The version a rollback by hand marks bad: the newest that may run, if another kept may run after
+/// it.
+#[must_use]
+pub fn to_roll_back<F>(kept: &[Kept], facts: &Facts, rules: &Rules<F>) -> Option<Version>
+where
+    F: Fn(&Version) -> Result<(), String>,
+{
+    let newest = newest(kept, facts, rules)?;
+    another(&newest, kept, facts, rules).then_some(newest)
+}
+
+/// Whether a kept version other than `version` may run.
+fn another<F>(version: &Version, kept: &[Kept], facts: &Facts, rules: &Rules<F>) -> bool
+where
+    F: Fn(&Version) -> Result<(), String>,
+{
     let mut others = kept
         .iter()
         .map(|kept| &kept.version)
         .filter(|kept| *kept != version);
-    !facts.up.contains_key(version) && others.any(|other| rules.usable(other, facts))
+    others.any(|other| rules.usable(other, facts))
 }
 
 /// The versions in the user's folder to remove `now`: each that an installer keeps too, and each
@@ -157,6 +176,17 @@ mod tests {
         assert!(crash_marks_bad(&one, &both, &facts, &stable));
         facts.up.insert(one.clone(), at(1));
         assert!(!crash_marks_bad(&one, &both, &facts, &stable));
+    }
+
+    #[test]
+    fn a_rollback_marks_the_newest_bad_only_with_another_to_run() {
+        let mut facts = Facts::default();
+        let stable = rules(UpdateMode::Self_, UpdateChannel::Stable);
+        let both = kept(&["1.0.0", "1.1.0", "9.0.0"]);
+        let rolled = to_roll_back(&both, &facts, &stable);
+        assert_eq!(rolled, Some(version("1.1.0")));
+        facts.bad.insert(version("1.0.0"));
+        assert_eq!(to_roll_back(&both, &facts, &stable), None);
     }
 
     fn names(versions: &[Version]) -> Vec<String> {

@@ -16,11 +16,11 @@ import type { RuntimePlatform } from './platform';
 /** The protected header parameter that names the version a statement is of. */
 export const RELEASE_HEADER = 'qordia.runtime';
 
-/** The name of the statement of the runtime `version`. Its signature's adds `.jws`. */
 /** The statement of a runtime's npm package, and its signature, beside its folder `runtime/`. */
 export const STATEMENT = 'qordia-runtime.json';
 export const SIGNATURE = `${STATEMENT}.jws`;
 
+/** The name of the statement of the runtime `version`. Its signature's adds `.jws`. */
 export function statementName(version: string): string {
   return `qordia-runtime-${version}.json`;
 }

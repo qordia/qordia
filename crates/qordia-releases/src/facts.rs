@@ -36,6 +36,9 @@ pub struct Facts {
     /// The versions no longer chosen: one that crashed before it was ever up, one rolled back by
     /// hand, and each one a verified release withdraws.
     pub bad: BTreeSet<Version>,
+    /// Below this version every one counts as bad: the lowest of `bad`, when more are marked bad
+    /// than the store gives.
+    pub bad_below: Option<Version>,
     /// When a runtime of this user last checked the channel for an update.
     pub checked: Option<Timestamp>,
 }
@@ -58,58 +61,6 @@ impl Facts {
 /// Whether `version` is on `channel`: stable takes releases only, beta pre-releases too.
 pub(crate) fn on_channel(channel: UpdateChannel, version: &Version) -> bool {
     channel == UpdateChannel::Beta || version.pre.is_empty()
-}
-
-/// A fact to record. The store records when.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Fact {
-    /// The version's release was verified, and the runtime kept.
-    Verified(Version),
-    /// The version is no longer chosen.
-    Bad(Version),
-    /// A desk on the version was up: the runtime records it.
-    Up(Version),
-    /// The channel was checked for an update.
-    Checked(UpdateChannel),
-}
-
-/// Why the store failed.
-#[derive(Debug, thiserror::Error)]
-#[error("{0}")]
-pub struct StoreError(pub String);
-
-/// Keeps the runtimes, and the facts recorded of them.
-pub trait RuntimeStore {
-    /// Each copy kept, by an installer or in the user's folder, so a version both keep is listed
-    /// twice: at most [`Limit::RuntimeVersions`](qordia_core::Limit::RuntimeVersions) of each.
-    ///
-    /// # Errors
-    ///
-    /// When they cannot be listed.
-    fn kept(&self) -> Result<Vec<Kept>, StoreError>;
-
-    /// The facts recorded, with when `channel` was last checked: of the versions verified and of
-    /// those up, the highest [`Limit::RuntimeVersions`](qordia_core::Limit::RuntimeVersions) of each,
-    /// and every version marked bad, as one withdrawn stays refused.
-    ///
-    /// # Errors
-    ///
-    /// When they cannot be read, or more versions than that limit are marked bad.
-    fn facts(&self, channel: UpdateChannel) -> Result<Facts, StoreError>;
-
-    /// Records `fact` now. Recording a fact again records the time again.
-    ///
-    /// # Errors
-    ///
-    /// When it cannot be recorded.
-    fn record(&self, fact: &Fact) -> Result<(), StoreError>;
-
-    /// Removes the copy of `version` in the user's folder.
-    ///
-    /// # Errors
-    ///
-    /// When it cannot be removed.
-    fn remove(&self, version: &Version) -> Result<(), StoreError>;
 }
 
 #[cfg(test)]

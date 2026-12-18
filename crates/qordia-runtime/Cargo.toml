@@ -35,11 +35,13 @@ thiserror = { workspace = true }
 tracing = { workspace = true }
 url = { workspace = true }
 
-# Machine policy is read, and pinned modules unpacked, as a desk starts, which the WebAssembly
-# build does not do.
+# Machine policy is read, pinned modules unpacked and runtimes kept, which the WebAssembly build
+# does not do.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 qordia-modules = { workspace = true, features = ["tgz"] }
 qordia-policy = { workspace = true }
+qordia-releases = { workspace = true }
+sha2 = { workspace = true }
 
 [dev-dependencies]
 proptest = { workspace = true }
@@ -49,6 +51,7 @@ qordia-core = { workspace = true, features = ["fakes"] }
 qordia-fdc3 = { workspace = true, features = ["fakes"] }
 qordia-modules = { workspace = true, features = ["fakes", "tgz"] }
 qordia-policy = { workspace = true, features = ["fakes"] }
+qordia-releases = { workspace = true, features = ["fakes"] }
 qordia-runtime = { workspace = true, features = ["fakes"] }
 qordia-theme = { workspace = true, features = ["fakes"] }
 qordia-windows = { workspace = true, features = ["fakes"] }

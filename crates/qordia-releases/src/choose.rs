@@ -25,7 +25,8 @@ impl<F: Fn(&Version) -> Result<(), String>> Rules<F> {
                 "Qordia {version} names build metadata, which no release of Qordia does"
             ));
         }
-        if facts.bad.contains(version) {
+        let below = facts.bad_below.as_ref();
+        if facts.bad.contains(version) || below.is_some_and(|lowest| version < lowest) {
             return Some(format!(
                 "Qordia {version} was withdrawn, or failed to start on this computer"
             ));
@@ -182,6 +183,9 @@ mod tests {
         }
         let choice = choose(&[], &facts, Some(&version("0.9.0")), &off);
         assert!(matches!(choice, Choice::Nothing(why) if why.contains("withdrawn")));
+        facts.bad_below = Some(version("1.0.0"));
+        let choice = choose(&kept, &facts, Some(&version("0.9.9")), &off);
+        assert!(matches!(choice, Choice::Instead { why, .. } if why.contains("withdrawn")));
     }
 
     proptest! {

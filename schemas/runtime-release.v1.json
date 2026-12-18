@@ -2,9 +2,8 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://qordia.app/schemas/runtime-release.v1.json",
   "title": "RuntimeRelease",
-  "description": "The statement of a release of the Qordia runtime: every file of its runtime for each platform, with its size and SHA-256. A release publishes it as `qordia-runtime-<version>.json`, beside its detached signature `qordia-runtime-<version>.json.jws`, and each platform's npm package holds both. The CLI runs a runtime only once the signature is by a key it trusts and every file matches.",
+  "description": "The statement of a release of the Qordia runtime: every file of its runtime for each platform, with its size and SHA-256. A release publishes it as `qordia-runtime-<version>.json`, beside its detached signature `qordia-runtime-<version>.json.jws`, and each platform's npm package holds both. The CLI runs a runtime only once the signature is by a key it trusts and every file matches. A reader ignores a field or a platform it does not know, so that a later release may add some.",
   "type": "object",
-  "additionalProperties": false,
   "required": ["version", "platforms"],
   "properties": {
     "$schema": {
@@ -18,7 +17,6 @@
     "platforms": {
       "description": "The runtime for each platform the release has, by the platform's name.",
       "type": "object",
-      "additionalProperties": false,
       "properties": {
         "win32-x64": { "$ref": "#/definitions/PlatformRuntime" },
         "win32-arm64": { "$ref": "#/definitions/PlatformRuntime" },
@@ -37,7 +35,6 @@
       "title": "PlatformRuntime",
       "description": "The runtime for one platform: the files of its folder, which its npm package holds under `runtime/`.",
       "type": "object",
-      "additionalProperties": false,
       "required": ["program", "files"],
       "properties": {
         "program": {
@@ -55,7 +52,6 @@
       "title": "RuntimeFile",
       "description": "One file of a runtime.",
       "type": "object",
-      "additionalProperties": false,
       "required": ["path", "bytes", "sha256"],
       "properties": {
         "path": {
