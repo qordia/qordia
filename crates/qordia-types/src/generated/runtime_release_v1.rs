@@ -36,6 +36,9 @@ pub struct RuntimeRelease {
     pub schema: ::std::option::Option<::std::string::String>,
     ///The runtime's version, such as `0.4.2`. The signature's protected header names it too.
     pub version: ::std::string::String,
+    ///Earlier versions withdrawn, as a hole is known in them, such as `0.4.1`. Once a launcher has verified this statement, it no longer chooses them, for a pin, a channel or a rollback. At most 256.
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub withdrawn: ::std::vec::Vec<::std::string::String>,
 }
 ///The runtime for each platform the release has, by the platform's name.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Default, Eq, PartialEq)]

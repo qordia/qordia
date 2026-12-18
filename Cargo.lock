@@ -4438,6 +4438,7 @@ dependencies = [
  "qordia-modules",
  "qordia-policy",
  "qordia-types",
+ "semver",
  "serde",
  "serde_json",
  "url",

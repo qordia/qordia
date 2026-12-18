@@ -8,6 +8,7 @@ use std::collections::BTreeSet;
 use qordia_core::Limit;
 use qordia_manifest::is_plain_path;
 use qordia_types::runtime_release_v1::{PlatformRuntime, RuntimeRelease};
+use semver::Version;
 use serde_json::{Map, Value};
 
 use crate::jws::{Detached, SigningKey};
@@ -15,20 +16,30 @@ use crate::jws::{Detached, SigningKey};
 /// The header parameter that names the version of the runtime a statement is of.
 pub(crate) const RELEASE: &str = "qordia.runtime";
 
-/// The files of `platform`'s runtime that `statement` lists, if `signature` is one of `keys`'s,
-/// a JSON Web Key Set, over exactly `statement`, signed as `version`'s, and the statement is
-/// `version`'s too: so an older release cannot pass for a newer one.
+/// What a release that passed [`verify_release`] gives.
+#[derive(Debug)]
+pub struct VerifiedRelease {
+    /// The files of the runtime for the platform asked for.
+    pub runtime: PlatformRuntime,
+    /// The earlier versions it withdraws.
+    pub withdrawn: Vec<Version>,
+}
+
+/// What the release `statement` gives for `platform`, if `signature` is one of `keys`'s, a JSON Web
+/// Key Set, over exactly `statement`, signed as `version`'s, and the statement is `version`'s too:
+/// so an older release cannot pass for a newer one.
 ///
 /// # Errors
 ///
-/// Why the release is refused: the keys, the signature, or the statement and the files it lists.
+/// Why the release is refused: the keys, the signature, or the statement, the files it lists and
+/// the versions it withdraws.
 pub fn verify_release(
     statement: &[u8],
     signature: &[u8],
     keys: &str,
-    version: &str,
+    version: &Version,
     platform: &str,
-) -> Result<PlatformRuntime, String> {
+) -> Result<VerifiedRelease, String> {
     let most = Limit::RuntimeStatementBytes;
     most.check(statement.len())
         .map_err(|_| format!("its statement is over {} bytes", most.max()))?;
@@ -45,7 +56,7 @@ pub fn verify_release(
         Some(false) => return Err("its signature is not of its statement".to_owned()),
         Some(true) => {}
     }
-    if signed.claim != version {
+    if signed.claim != version.to_string() {
         return Err(format!(
             "it was signed as the runtime {}, not {version}",
             signed.claim
@@ -53,16 +64,31 @@ pub fn verify_release(
     }
     let release: RuntimeRelease = serde_json::from_slice(statement)
         .map_err(|error| format!("its statement is not a runtime release's: {error}"))?;
-    if release.version != version {
+    if release.version != version.to_string() {
         let listed = release.version;
         return Err(format!(
             "its statement is of the runtime {listed}, not {version}"
         ));
     }
+    let withdrawn = withdrawn(&release.withdrawn, version)?;
     let runtime = platform_of(release, platform)
         .ok_or_else(|| format!("it has no runtime for {platform}"))?;
     check_files(&runtime)?;
-    Ok(runtime)
+    Ok(VerifiedRelease { runtime, withdrawn })
+}
+
+/// The versions `listed`, each of a release before `version`.
+fn withdrawn(listed: &[String], version: &Version) -> Result<Vec<Version>, String> {
+    let most = Limit::RuntimeVersions;
+    most.check(listed.len())
+        .map_err(|_| format!("it withdraws over {} versions", most.max()))?;
+    let earlier = |raw: &String| {
+        let withdrawn = Version::parse(raw)
+            .ok()
+            .filter(|withdrawn| withdrawn < version);
+        withdrawn.ok_or_else(|| format!("it withdraws {raw}, which is not an earlier version"))
+    };
+    listed.iter().map(earlier).collect()
 }
 
 /// The keys of the JSON Web Key Set `raw`.
@@ -163,6 +189,16 @@ mod tests {
         format!("{{\"keys\":[{}]}}", signer().public_key())
     }
 
+    fn version() -> Version {
+        Version::parse(VERSION).unwrap()
+    }
+
+    /// The release of `statement`, signed as `VERSION`'s, verified as it.
+    fn verified(statement: &[u8]) -> Result<VerifiedRelease, String> {
+        let signature = signer().sign_release(statement, VERSION);
+        verify_release(statement, &signature, &keys(), &version(), PLATFORM)
+    }
+
     fn statement(version: &str, files: &Value) -> Vec<u8> {
         let runtime = json!({ "program": "qordia-shell.exe", "files": files });
         let release = json!({ "version": version, "platforms": { PLATFORM: runtime } });
@@ -179,7 +215,7 @@ mod tests {
     /// Why the release of `statement`, signed as `signed_as`, is refused as `VERSION`'s.
     fn refusal(statement: &[u8], signed_as: &str) -> String {
         let signature = signer().sign_release(statement, signed_as);
-        verify_release(statement, &signature, &keys(), VERSION, PLATFORM).unwrap_err()
+        verify_release(statement, &signature, &keys(), &version(), PLATFORM).unwrap_err()
     }
 
     #[test]
@@ -187,10 +223,18 @@ mod tests {
     fn a_signed_statement_gives_its_platforms_files() {
         let statement = statement(VERSION, &files());
         let signature = signer().sign_release(&statement, VERSION);
-        let runtime = verify_release(&statement, &signature, &keys(), VERSION, PLATFORM).unwrap();
-        assert_eq!(runtime.program, "qordia-shell.exe");
-        assert_eq!(runtime.files.len(), 2);
-        let other = verify_release(&statement, &signature, &keys(), VERSION, "darwin-universal");
+        let release =
+            verify_release(&statement, &signature, &keys(), &version(), PLATFORM).unwrap();
+        assert_eq!(release.runtime.program, "qordia-shell.exe");
+        assert_eq!(release.runtime.files.len(), 2);
+        assert_eq!(release.withdrawn, Vec::<Version>::new());
+        let other = verify_release(
+            &statement,
+            &signature,
+            &keys(),
+            &version(),
+            "darwin-universal",
+        );
         assert!(
             other
                 .unwrap_err()
@@ -207,7 +251,8 @@ mod tests {
             VERSION,
             &json!([{ "path": "qordia-shell.exe", "bytes": 11, "sha256": HASH }]),
         );
-        let error = verify_release(&changed, &signature, &keys(), VERSION, PLATFORM).unwrap_err();
+        let error =
+            verify_release(&changed, &signature, &keys(), &version(), PLATFORM).unwrap_err();
         assert!(error.contains("not of its statement"), "{error}");
         assert!(refusal(&signed, "1.2.2").contains("signed as the runtime 1.2.2"));
         let older = statement("1.2.2", &files());
@@ -221,10 +266,11 @@ mod tests {
         let stranger = Signer::new("stranger", 4)
             .unwrap()
             .sign_release(&statement, VERSION);
-        let error = verify_release(&statement, &stranger, &keys(), VERSION, PLATFORM).unwrap_err();
+        let error =
+            verify_release(&statement, &stranger, &keys(), &version(), PLATFORM).unwrap_err();
         assert!(error.contains("which this CLI does not trust"), "{error}");
         let desk = signer().sign(&statement, "https://desks.acme.example/");
-        let error = verify_release(&statement, &desk, &keys(), VERSION, PLATFORM).unwrap_err();
+        let error = verify_release(&statement, &desk, &keys(), &version(), PLATFORM).unwrap_err();
         assert!(error.contains("crit"), "{error}");
         let release = signer().sign_release(&statement, VERSION);
         assert!(
@@ -234,7 +280,7 @@ mod tests {
         );
         for keys in ["[]", "{}", "{\"keys\":[{\"kty\":\"RSA\"}]}"] {
             let signature = signer().sign_release(&statement, VERSION);
-            assert!(verify_release(&statement, &signature, keys, VERSION, PLATFORM).is_err());
+            assert!(verify_release(&statement, &signature, keys, &version(), PLATFORM).is_err());
         }
     }
 
@@ -273,6 +319,28 @@ mod tests {
 
     #[test]
     #[cfg_attr(miri, ignore = "elliptic-curve arithmetic is too slow under miri")]
+    fn a_release_withdraws_only_earlier_versions() {
+        let withdrawing = |withdrawn: Value| {
+            let mut release: Value = serde_json::from_slice(&statement(VERSION, &files())).unwrap();
+            release["withdrawn"] = withdrawn;
+            verified(&serde_json::to_vec(&release).unwrap())
+        };
+        let release = withdrawing(json!(["1.2.2", "0.9.0-rc.1"])).unwrap();
+        let listed: Vec<String> = release.withdrawn.iter().map(ToString::to_string).collect();
+        assert_eq!(listed, ["1.2.2", "0.9.0-rc.1"]);
+        for withdrawn in ["1.2.3", "2.0.0", "^1.0"] {
+            let error = withdrawing(json!([withdrawn])).unwrap_err();
+            let why = format!("it withdraws {withdrawn}, which is not an earlier version");
+            assert_eq!(error, why);
+        }
+        let many: Vec<String> = (0..=Limit::RuntimeVersions.max())
+            .map(|at| format!("0.0.{at}"))
+            .collect();
+        assert!(withdrawing(json!(many)).unwrap_err().contains("over"));
+    }
+
+    #[test]
+    #[cfg_attr(miri, ignore = "elliptic-curve arithmetic is too slow under miri")]
     fn a_release_has_limits() {
         let most = Limit::RuntimeFiles.max();
         let many = |count: usize| {
@@ -284,10 +352,7 @@ mod tests {
             );
             statement(VERSION, &Value::from(listed))
         };
-        let signed = |statement: &[u8]| signer().sign_release(statement, VERSION);
-        let check = |statement: &[u8]| {
-            verify_release(statement, &signed(statement), &keys(), VERSION, PLATFORM)
-        };
+        let check = verified;
         assert!(check(&many(most)).is_ok());
         assert!(check(&many(most + 1)).unwrap_err().contains("files"));
         let half = i64::try_from(Limit::RuntimeBytes.max() / 2).unwrap();

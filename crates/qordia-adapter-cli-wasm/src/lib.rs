@@ -124,8 +124,10 @@ pub fn verify_release(
     version: &str,
     platform: &str,
 ) -> Result<String, String> {
-    let runtime = qordia_policy::verify_release(statement, signature, keys, version, platform)?;
-    serde_json::to_string(&runtime).map_err(|error| error.to_string())
+    let version = semver::Version::parse(version)
+        .map_err(|_| format!("{version} is not one version, exactly"))?;
+    let release = qordia_policy::verify_release(statement, signature, keys, &version, platform)?;
+    serde_json::to_string(&release.runtime).map_err(|error| error.to_string())
 }
 
 /// Fails unless `found`, the JSON of the files in a runtime's folder, each `{ "path", "bytes" }`
@@ -238,6 +240,8 @@ mod tests {
             "linux-x64",
         );
         assert!(refused.unwrap_err().contains("1.0.0"));
+        let ranged = verify_release(statement.as_bytes(), &signature, &keys, "^1", "linux-x64");
+        assert!(ranged.unwrap_err().contains("not one version"));
         assert_eq!(runtime_limits().files, Limit::RuntimeFiles.max());
     }
 

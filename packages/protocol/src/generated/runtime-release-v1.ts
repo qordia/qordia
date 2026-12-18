@@ -21,6 +21,10 @@ export interface RuntimeRelease {
     'darwin-universal'?: PlatformRuntime;
     'linux-x64'?: PlatformRuntime;
   };
+  /**
+   * Earlier versions withdrawn, as a hole is known in them, such as `0.4.1`. Once a launcher has verified this statement, it no longer chooses them, for a pin, a channel or a rollback. At most 256.
+   */
+  withdrawn?: string[];
 }
 /**
  * The runtime for one platform: the files of its folder, which its npm package holds under `runtime/`.

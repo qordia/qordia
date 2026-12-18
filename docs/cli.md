@@ -199,6 +199,8 @@ Wherever it comes from, the runtime is checked before it is kept:
 - The signature names the version it was made for, and so does the statement: both must be the
   version wanted, so an older release cannot pass for a newer one.
 - The runtime's folder must hold exactly the files the statement lists, each of its size and hash.
+- A statement may list the versions it withdraws, as a hole is known in them, each older than its
+  own. The CLI checks the list; it still runs a withdrawn version a desk pins.
 
 A runtime that fails is not kept, and the command stops with why:
 

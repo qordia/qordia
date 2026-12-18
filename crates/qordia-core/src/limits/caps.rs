@@ -62,6 +62,7 @@ impl Limit {
             | Self::UnsyncedDocuments
             | Self::Tunnels
             | Self::CachedRoutes
+            | Self::RuntimeVersions
             | Self::AuditSubjects => 256,
             Self::DocumentDepth | Self::StringLocales => 120,
             Self::StateDepth | Self::ClientCertificates | Self::SendBatch => 100,

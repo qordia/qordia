@@ -25,6 +25,11 @@
         "darwin-universal": { "$ref": "#/definitions/PlatformRuntime" },
         "linux-x64": { "$ref": "#/definitions/PlatformRuntime" }
       }
+    },
+    "withdrawn": {
+      "description": "Earlier versions withdrawn, as a hole is known in them, such as `0.4.1`. Once a launcher has verified this statement, it no longer chooses them, for a pin, a channel or a rollback. At most 256.",
+      "type": "array",
+      "items": { "type": "string" }
     }
   },
   "definitions": {
