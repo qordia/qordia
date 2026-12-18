@@ -209,9 +209,11 @@ function resolveVite(desk: string, project: string, request: string): string {
 async function answers({ url, started, project }: Served): Promise<void> {
   const until = Date.now() + READY_MS;
   const server = { ended: false };
-  void started.ended.then(() => {
+  const ended = () => {
     server.ended = true;
-  });
+  };
+  // Also if it never started, as when its program cannot run.
+  void started.ended.then(ended, ended);
   while (Date.now() < until && !server.ended) {
     try {
       await fetch(url, { signal: AbortSignal.timeout(2_000) });

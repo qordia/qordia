@@ -35,9 +35,13 @@ describe("the CLI's files", () => {
     expect(readdirSync(dirname(folder))).toEqual(['kept']);
   });
 
-  it('fail to move from a folder that is not there', async () => {
+  it('fail to move from a folder that is not there, leaving the folder they would replace', async () => {
     const folder = newFolder();
     await expect(moveFolder(join(folder, 'gone'), join(folder, 'to'))).rejects.toThrow(/ENOENT/);
     expect(existsSync(join(folder, 'to'))).toBe(false);
+    writeFiles(folder, { 'to/a.txt': 'kept' });
+    await expect(moveFolder(join(folder, 'gone'), join(folder, 'to'))).rejects.toThrow(/ENOENT/);
+    expect(readFileSync(join(folder, 'to', 'a.txt'), 'utf8')).toBe('kept');
+    expect(readdirSync(folder)).toEqual(['to']);
   });
 });

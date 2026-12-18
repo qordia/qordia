@@ -193,6 +193,20 @@ describe('what makes an installer', () => {
     }).not.toThrow();
   });
 
+  it("is signed with the file's path as it is, though a shell reads more into it", () => {
+    const file = 'a $(exit 1) `exit 1` %PATH% b.exe';
+    vi.stubEnv('EXPECTED', file);
+    try {
+      expect(() => {
+        signer('node -e "process.exit(process.argv[1] === process.env.EXPECTED ? 0 : 1)" {file}')(
+          file,
+        );
+      }).not.toThrow();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("is drawn with the desk's icon, if it has one", async () => {
     expect(iconOf(await staged())).toBeUndefined();
     const desk = await staged('', {

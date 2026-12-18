@@ -15,6 +15,8 @@ import type { Runtime } from '../runtime/resolve';
 const DESK = 'desk';
 /** The name the runtime looks for there. */
 const MANIFEST = 'qordia.json';
+/** The variable that holds the path of the file a command signs. */
+const SIGNED = 'QORDIA_SIGNED_FILE';
 
 /** A desk to install, with the runtime it names. */
 export interface Staged {
@@ -93,10 +95,14 @@ export function signer(command: string | undefined): (file: string) => void {
       `--sign "${command}" does not name the file it signs: put {file} where it goes`,
     );
   }
+  // The path reaches the shell in a variable, as the shell reads more into a desk's name, such as
+  // `$(…)` or `%…%`, but nothing into a variable's value in quotes.
+  const path = process.platform === 'win32' ? `"%${SIGNED}%"` : `"$${SIGNED}"`;
   return (file) => {
-    const done = spawnSync(command.replaceAll('{file}', `"${file}"`), {
+    const done = spawnSync(command.replaceAll('{file}', path), {
       shell: true,
       stdio: 'inherit',
+      env: { ...process.env, [SIGNED]: file },
     });
     if (done.status !== 0) throw new Error(`${command} failed on ${file}`);
   };

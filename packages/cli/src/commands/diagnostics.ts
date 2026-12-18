@@ -38,6 +38,7 @@ export function diagnosticsCommands(program: Command): void {
       }
       if (ran.error !== undefined) throw ran.error;
       process.stderr.write(ran.stderr);
+      if (ran.signal !== null) throw new Error(`the runtime was ended by ${ran.signal}`);
       process.exitCode = ran.status ?? 1;
     });
 }

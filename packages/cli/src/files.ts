@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, readdirSync, renameSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 
@@ -88,12 +88,28 @@ const MOVE_WAIT_MS = 200;
 const BUSY = new Set(['EPERM', 'EACCES', 'EBUSY']);
 
 /**
- * Moves the folder `from` to `to`, in place of anything there. On Windows a scanner reads a program
- * just written for a while, and until it is done neither the program's folder nor a folder above
- * it can move, so a move is tried again for a while.
+ * Moves the folder `from` to `to`, in place of the folder there, which is removed only once `from`
+ * is in its place, and is put back if `from` cannot move.
  */
 export async function moveFolder(from: string, to: string): Promise<void> {
-  removeFolder(to);
+  const old = `${to}.${randomUUID()}`;
+  const had = existsSync(to);
+  if (had) await renamed(to, old);
+  try {
+    await renamed(from, to);
+  } catch (error) {
+    if (had) renameSync(old, to);
+    throw error;
+  }
+  removeFolder(old);
+}
+
+/**
+ * Renames `from` to `to`. On Windows a scanner reads a program just written for a while, and until
+ * it is done neither the program's folder nor a folder above it can move, so it is tried again for
+ * a while.
+ */
+async function renamed(from: string, to: string): Promise<void> {
   for (let tried = 1; tried <= MOVE_TRIES; tried += 1) {
     try {
       renameSync(from, to);
