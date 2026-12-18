@@ -24,6 +24,7 @@ mod runtime_files;
 mod settings;
 mod team;
 mod telemetry;
+mod updates;
 
 use serde_json::Value;
 
@@ -32,6 +33,7 @@ pub use error::{Level, PolicyError, Refusal};
 pub use release::verify_release;
 pub use runtime_files::{Check, FoundFile, check_runtime_files};
 pub use telemetry::{AuditDestination, TelemetryMode, TelemetryPolicy};
+pub use updates::{UpdateChannel, UpdateMode};
 
 /// The policy each level sets: its settings as a JSON object in the shape of
 /// `schemas/policy.v1.json`, such as `{"DevToolsEnabled": false}`, or `None` when it sets none.

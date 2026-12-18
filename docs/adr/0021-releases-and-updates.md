@@ -129,10 +129,13 @@ can pin one, and update it. Three things shape the design:
 - **Cleanup.** Fetched versions that have not started in 30 days are removed, except the newest on
   each channel and any a running desk uses.
 - **Policy.** `UpdateMode`: `self` fetches the channel's updates and pinned versions, `managed`
-  fetches only pinned versions as IT installs the rest, `off` fetches nothing. Unset, it is `self`,
-  as a setting no level sets allows all it covers (ADR 0011); the machine-wide MSI sets `managed`
-  in machine policy unless it is set already. `UpdateChannel`: `stable` or `beta`. For both, the
-  narrowest value any level sets wins.
+  fetches only pinned versions as IT installs the rest, `off` fetches nothing. Unset, it is
+  `managed` where the launcher was installed for the whole computer (the machine-wide MSI, or the
+  PKG), as IT installs the versions there, and `self` otherwise. The launcher gives that default
+  to `qordia-policy`, as a desk gives its own to settings policy leaves out; it is not written into
+  machine policy at install, which would make the computer look managed, and which Group Policy
+  deletes when IT clears the setting. `UpdateChannel`: `stable` or `beta`, unset `stable`. For both,
+  the narrowest value any level sets wins.
 
 ### Installers
 
