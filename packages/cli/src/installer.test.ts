@@ -15,6 +15,7 @@ import {
   signer,
   type Staged,
 } from './installer/stage';
+import { imageSize } from './installer/mac';
 import { brand, nsisScript, pngIcon, windowsInstaller } from './installer/windows';
 import { checked } from './package';
 
@@ -211,6 +212,15 @@ describe('what makes an installer', () => {
     expect(() => {
       run(join(newFolder(), 'nothing.exe'), []);
     }).toThrow(/ENOENT/);
+  });
+});
+
+describe('the disk image for macOS', () => {
+  it('has room for every file, a block more for each, and the file system its own', () => {
+    const folder = newFolder();
+    writeFiles(folder, { 'My Desk.app/Contents/Info.plist': 'x'.repeat(2 ** 20), 'a.txt': 'a' });
+    // 1 MiB and a byte, two blocks, and 32 MiB.
+    expect(imageSize(folder)).toBe('34m');
   });
 });
 

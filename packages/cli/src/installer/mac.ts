@@ -2,10 +2,16 @@
  * The installer for macOS: the runtime's app, named and drawn as the desk, with the desk in its
  * resources, in a disk image the user drags it out of. Made with the tools macOS has.
  */
-import { renameSync } from 'node:fs';
+import { renameSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 
+import { filesBelow } from '../files';
+import { MOST_FILES } from '../package';
 import { copyDesk, copyRuntime, fileName, iconOf, run, type Staged } from './stage';
+
+/** What HFS+ takes beyond the files' bytes: at most a block of 4 KiB for each, and some of its own. */
+const BLOCK = 4096;
+const OWN_MB = 32;
 
 /** Writes `<id>.dmg` into `staged.dist`, and returns its path. */
 export function macInstaller(staged: Staged): string {
@@ -35,17 +41,16 @@ export function macInstaller(staged: Staged): string {
   run('codesign', ['--force', '--deep', '--sign', '-', bundle]);
   staged.sign(bundle);
   const dmg = join(dist, `${desk.id}.dmg`);
-  run('hdiutil', [
-    'create',
-    '-volname',
-    desk.name,
-    '-srcfolder',
-    folder,
-    '-ov',
-    '-format',
-    'UDZO',
-    dmg,
-  ]);
+  // Left to guess the size from the folder, hdiutil made an image too small for it on CI's runner.
+  const image = ['-fs', 'HFS+', '-size', imageSize(folder), '-format', 'UDZO'];
+  run('hdiutil', ['create', '-volname', desk.name, '-srcfolder', folder, ...image, '-ov', dmg]);
   staged.sign(dmg);
   return dmg;
+}
+
+/** The size of a disk image that holds what is in `folder`, as hdiutil reads it. */
+export function imageSize(folder: string): string {
+  const files = filesBelow(folder, 2 * MOST_FILES);
+  const bytes = files.reduce((sum, file) => sum + statSync(join(folder, file)).size + BLOCK, 0);
+  return `${String(Math.ceil(bytes / 2 ** 20) + OWN_MB)}m`;
 }
