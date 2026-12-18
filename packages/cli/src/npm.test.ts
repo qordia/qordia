@@ -1,10 +1,12 @@
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { describe, expect, it, vi } from 'vitest';
 
+import { newFolders } from './desk.fixture';
 import { npm, npmShown } from './npm';
+
+const newFolder = newFolders('npm');
 
 describe('npm', () => {
   it('runs nothing with an argument a shell may read more into', () => {
@@ -14,7 +16,7 @@ describe('npm', () => {
   });
 
   it.runIf(process.platform === 'win32')('runs npm, not an npm.cmd in its folder', () => {
-    const folder = mkdtempSync(join(tmpdir(), 'qordia-npm-'));
+    const folder = newFolder();
     // As on a computer that does not set it already.
     vi.stubEnv('NoDefaultCurrentDirectoryInExePath', undefined);
     try {
@@ -23,21 +25,18 @@ describe('npm', () => {
       expect(existsSync(join(folder, 'ran.txt'))).toBe(false);
     } finally {
       vi.unstubAllEnvs();
-      rmSync(folder, { recursive: true, force: true });
     }
   });
 });
 
 describe('npm, shown as it runs', () => {
   it('runs in the folder given, and fails as npm does', async () => {
-    const folder = mkdtempSync(join(tmpdir(), 'qordia-npm-'));
-    try {
-      await npmShown(['--version'], folder);
-      await expect(npmShown(['qordia-no-such-command'], folder)).rejects.toThrow(
+    const folder = newFolder();
+    await Promise.all([
+      npmShown(['--version'], folder),
+      expect(npmShown(['qordia-no-such-command'], folder)).rejects.toThrow(
         /npm qordia-no-such-command failed in/,
-      );
-    } finally {
-      rmSync(folder, { recursive: true, force: true });
-    }
+      ),
+    ]);
   });
 });

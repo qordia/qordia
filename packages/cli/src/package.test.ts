@@ -64,6 +64,8 @@ describe('qordia package', () => {
 
   it('writes the link and the shortcuts that open it from its URL, and signs it there', async () => {
     const manifest = desk();
+    const unsigned = await packageShared(manifest, { url: URL_GIVEN });
+    expect(unsigned.some((note) => note.startsWith('Signed it'))).toBe(false);
     const key = join(dirname(manifest), 'desk.key');
     writeKey(key);
     const notes = await packageShared(manifest, { url: URL_GIVEN, key });
@@ -123,6 +125,18 @@ describe('qordia package refuses', () => {
     });
     await expect(packageShared(join(folder, 'qordia.json'), {})).rejects.toThrow(
       /opens a page in the desk's own folder/,
+    );
+  });
+
+  it('a module that is not there, and --out inside what it copies', async () => {
+    const manifest = desk();
+    const app = join(dirname(manifest), 'apps', 'a', 'dist');
+    await expect(packageShared(manifest, { out: join(app, 'web') })).rejects.toThrow(
+      /is inside .*: name another with --out/,
+    );
+    rmSync(join(dirname(manifest), 'modules', 'log'), { recursive: true });
+    await expect(packageShared(manifest, {})).rejects.toThrow(
+      /which is not there: put it there, or change the manifest/,
     );
   });
 

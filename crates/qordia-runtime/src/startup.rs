@@ -205,12 +205,27 @@ fn from_link(link: &str) -> Result<ManifestSource, StartupError> {
 
 #[cfg(test)]
 mod tests {
+    use qordia_policy::Policies;
+
     use super::*;
 
-    fn source(args: &[&str]) -> Result<ManifestSource, StartupError> {
-        let args: Vec<String> = args.iter().map(|a| (*a).to_owned()).collect();
+    /// The runtime's arguments `list`, as it reads them.
+    pub(super) fn args(list: &[&str]) -> Vec<String> {
+        list.iter().map(|&arg| arg.to_owned()).collect()
+    }
+
+    /// The policies of a computer with `machine` and no user's.
+    pub(super) fn policies(machine: Option<serde_json::Value>) -> Policies {
+        let read = qordia_policy::Read {
+            machine,
+            user: None,
+        };
+        Policies::parse(&read).unwrap()
+    }
+
+    fn source(list: &[&str]) -> Result<ManifestSource, StartupError> {
         let dir = std::env::temp_dir().join("qordia-startup-tests-no-manifest-here");
-        manifest_source(&args, Path::new("/work"), &[dir])
+        manifest_source(&args(list), Path::new("/work"), &[dir])
     }
 
     fn url(raw: &str, from_link: bool) -> ManifestSource {

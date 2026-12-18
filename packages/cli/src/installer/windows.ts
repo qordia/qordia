@@ -5,7 +5,7 @@
  */
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { delimiter, isAbsolute, join, relative } from 'node:path';
+import { delimiter, isAbsolute, join, relative, win32 } from 'node:path';
 
 import { Data, NtExecutable, NtExecutableResource, Resource } from 'resedit';
 
@@ -128,7 +128,7 @@ export function nsisScript(at: Script): string {
     'UninstPage instfiles',
     'Section',
     '  SetOutPath "$INSTDIR"',
-    `  File /r ${quoted(join(at.folder, '*'))}`,
+    `  File /r ${quoted(win32.join(at.folder, '*'))}`,
     '  WriteUninstaller "$INSTDIR\\uninstall.exe"',
     `  CreateShortcut ${shortcut} ${program}`,
     `  WriteRegStr HKCU ${key} "DisplayName" ${quoted(at.name)}`,

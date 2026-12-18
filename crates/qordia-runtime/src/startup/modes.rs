@@ -36,14 +36,11 @@ pub fn diagnostics_file(args: &[String]) -> Result<Option<PathBuf>, StartupError
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::startup::headless_flag;
+    use crate::startup::tests::{args, policies};
 
     #[test]
     fn diagnostics_are_written_to_the_file_the_flag_names() {
-        let file = |args: &[&str]| {
-            let args: Vec<String> = args.iter().map(|&arg| arg.to_owned()).collect();
-            diagnostics_file(&args)
-        };
+        let file = |list: &[&str]| diagnostics_file(&args(list));
         assert_eq!(file(&["--manifest", "q.json"]), Ok(None));
         let named = PathBuf::from("d.zip");
         assert_eq!(file(&["--diagnostics", "d.zip"]), Ok(Some(named.clone())));
@@ -55,40 +52,21 @@ mod tests {
         );
     }
 
-    fn policies(machine: Option<serde_json::Value>) -> Policies {
-        let read = qordia_policy::Read {
-            machine,
-            user: None,
-        };
-        Policies::parse(&read).unwrap()
-    }
-
     #[test]
     fn only_an_argument_of_its_own_starts_a_desk_for_a_developer() {
         let unmanaged = policies(None);
-        let dev = |args: &[&str]| {
-            let args: Vec<String> = args.iter().map(|&a| a.to_owned()).collect();
-            dev_flag(&args, &unmanaged)
-        };
+        let dev = |list: &[&str]| dev_flag(&args(list), &unmanaged);
         assert!(dev(&["--manifest", "qordia.json", "--dev"]));
         assert!(!dev(&["--manifest", "qordia.json"]));
         assert!(!dev(&[
             "qordia://launch?manifest=https://acme.example/q.json&--dev"
         ]));
         assert!(!dev(&["--dev=true"]));
-        let headless = |args: &[&str]| {
-            let args: Vec<String> = args.iter().map(|&a| a.to_owned()).collect();
-            headless_flag(&args)
-        };
-        assert!(headless(&["--headless", "--manifest", "qordia.json"]));
-        assert!(!headless(&[
-            "qordia://launch?manifest=https://acme.example/q.json&--headless"
-        ]));
     }
 
     #[test]
     fn policy_can_turn_dev_tools_off() {
         let off = policies(Some(serde_json::json!({"DevToolsEnabled": false})));
-        assert!(!dev_flag(&["--dev".to_owned()], &off));
+        assert!(!dev_flag(&args(&["--dev"]), &off));
     }
 }

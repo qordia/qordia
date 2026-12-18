@@ -6,7 +6,7 @@ import { once } from 'node:events';
 
 import { poll } from '../runtime/devtools.mjs';
 
-const WINDOWS = process.platform === 'win32';
+export const WINDOWS = process.platform === 'win32';
 
 /** @typedef {{ text: string }} Output */
 /** @typedef {{ output: Output, ended: Promise<number | null>, stop: () => Promise<void> }} Running */

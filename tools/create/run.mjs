@@ -36,7 +36,7 @@ import { evaluate, page, poll, until } from '../runtime/devtools.mjs';
 import { debuggable } from '../runtime/launch.mjs';
 import { serveFolder, stopAll, tar, untar } from '../runtime/programs.mjs';
 import { serveRegistry } from './registry.mjs';
-import { terminal, waitFor, whileRunning } from './terminal.mjs';
+import { WINDOWS, terminal, waitFor, whileRunning } from './terminal.mjs';
 
 const [from] = process.argv.slice(2);
 if (from === undefined) {
@@ -44,7 +44,6 @@ if (from === undefined) {
   process.exit(2);
 }
 const PACKED = resolve(from);
-const WINDOWS = process.platform === 'win32';
 /** The two apps a new desk has, by their ids and titles. */
 const APPS = ['watchlist', 'details'];
 const TITLES = ['Watchlist', 'Details'];

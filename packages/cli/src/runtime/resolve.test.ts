@@ -111,8 +111,17 @@ describe('the runtime from its npm package', () => {
     const ranged = wanted(runtimePackage(), { version: '^1.2.3' });
     await expect(resolveRuntime(ranged)).rejects.toThrow(/not one version, exactly/);
   });
+});
 
-  it('in the cache is hashed when asked, and fetched again if a file changed at its size', async () => {
+describe('the runtime in the cache', () => {
+  it('is fetched again if a file is not of its size', async () => {
+    const asked = wanted(runtimePackage());
+    const runtime = await resolveRuntime(asked);
+    writeFileSync(runtime.program, 'MZ');
+    expect(readFileSync((await resolveRuntime(asked)).program, 'utf8')).toBe('MZ program');
+  });
+
+  it('is hashed when asked, and fetched again if a file changed at its size', async () => {
     const asked = wanted(runtimePackage());
     const runtime = await resolveRuntime(asked);
     // As long as 'MZ program'.

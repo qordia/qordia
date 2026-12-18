@@ -17,7 +17,7 @@ export default defineConfig({
         'packages/{protocol,sdk-fdc3,platform,module,i18n,ui-kit,theme,react,testing,cli,node,storage-provider-kit,storage-server,storage-conformance}/src/**/*.{ts,tsx}',
       ],
       // A package's command only reads its arguments and calls what the tests cover. The storage
-      // commands are run by `pnpm test:storage`, and the CLI's by `pnpm test:create`.
+      // commands are run by `pnpm test:storage`, and most of the CLI's by `pnpm test:create`.
       exclude: [
         '**/generated/**',
         '**/*.{test,fixture}.*',

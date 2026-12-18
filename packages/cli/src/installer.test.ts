@@ -25,11 +25,27 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
+let standIn: string | undefined;
+
 /**
  * A stand-in for NSIS's makensis on the PATH, for the rest of the test: Node.js itself, which a
  * hook has write the setup program its script names, with the script in it, and nothing else.
  */
 function standInMakensis(): void {
+  standIn ??= standInFolder();
+  const hook = join(standIn, 'makensis.cjs');
+  // Quoted as a JSON string, as NODE_OPTIONS reads `\` in quotes as an escape.
+  vi.stubEnv(
+    'NODE_OPTIONS',
+    `${process.env['NODE_OPTIONS'] ?? ''} --require ${JSON.stringify(hook)}`,
+  );
+  // After an empty, a relative and a quoted folder, which it passes over.
+  const path = ['', 'relative', `"${standIn}"`, process.env['PATH'] ?? ''];
+  vi.stubEnv('PATH', path.join(delimiter));
+}
+
+/** A folder with Node.js as makensis.exe, and the hook that has it act as makensis, alone. */
+function standInFolder(): string {
   const folder = newFolder();
   const program = join(folder, 'makensis.exe');
   try {
@@ -37,22 +53,16 @@ function standInMakensis(): void {
   } catch {
     copyFileSync(process.execPath, program);
   }
-  const hook = join(folder, 'makensis.cjs');
   const writes = [
-    "const { readFileSync, writeFileSync } = require('node:fs');",
-    "const script = readFileSync(process.argv.at(-1), 'utf8');",
-    'writeFileSync(/^OutFile "(.*)"\\r?$/m.exec(script)[1], script);',
-    'process.exit(0);',
+    "if (require('node:path').basename(process.execPath) === 'makensis.exe') {",
+    "  const { readFileSync, writeFileSync } = require('node:fs');",
+    "  const script = readFileSync(process.argv.at(-1), 'utf8');",
+    '  writeFileSync(/^OutFile "(.*)"\\r?$/m.exec(script)[1], script);',
+    '  process.exit(0);',
+    '}',
   ];
-  writeFileSync(hook, writes.join('\n'));
-  // Quoted as a JSON string, as NODE_OPTIONS reads `\` in quotes as an escape.
-  vi.stubEnv(
-    'NODE_OPTIONS',
-    `${process.env['NODE_OPTIONS'] ?? ''} --require ${JSON.stringify(hook)}`,
-  );
-  // After an empty, a relative and a quoted folder, which it passes over.
-  const path = ['', 'relative', `"${folder}"`, process.env['PATH'] ?? ''];
-  vi.stubEnv('PATH', path.join(delimiter));
+  writeFileSync(join(folder, 'makensis.cjs'), writes.join('\n'));
+  return folder;
 }
 
 /** The start of a PNG `width` by `height` pixels: its signature and header, which is all it reads. */
@@ -63,6 +73,13 @@ function png(width: number, height = width): Buffer {
   bytes.writeUInt32BE(height, 20);
   return bytes;
 }
+
+/** A desk with an icon, as its manifest says. */
+const ICON_DESK =
+  '{ "platform": { "id": "my-desk", "name": "My Desk", "icon": "icon.png" }, "apps": [] }';
+
+/** Finding the runtime, which a refusal comes before. */
+const unfound = () => Promise.reject(new Error('found the runtime'));
 
 /** Qordia's name in no language in particular, as Tauri writes it in the runtime's program. */
 const NEUTRAL = { lang: 0, codepage: 1200 };
@@ -147,16 +164,14 @@ describe('an installer', () => {
 
   it.runIf(MADE_HERE)('refuses a desk with extensions, before it finds the runtime', async () => {
     const desk = await staged(',\n  "extensions": [{ "source": "./extensions/pricer" }]');
-    const find = () => Promise.reject(new Error('found the runtime'));
-    await expect(packageInstaller(desk.manifest, find)).rejects.toThrow(
+    await expect(packageInstaller(desk.manifest, unfound)).rejects.toThrow(
       /extensions\[0\]\.source of .*: an installer does not hold extensions yet/,
     );
   });
 
   it.skipIf(MADE_HERE)('is made on Windows and on macOS only', async () => {
     const desk = await staged();
-    const find = () => Promise.reject(new Error('found the runtime'));
-    await expect(packageInstaller(desk.manifest, find)).rejects.toThrow(
+    await expect(packageInstaller(desk.manifest, unfound)).rejects.toThrow(
       /installers are made on Windows and on macOS/,
     );
   });
@@ -181,8 +196,7 @@ describe('what makes an installer', () => {
     expect(iconOf(await staged())).toBeUndefined();
     const desk = await staged('', {
       'desk/icon.png': 'png',
-      'desk/qordia.json':
-        '{ "platform": { "id": "my-desk", "name": "My Desk", "icon": "icon.png" }, "apps": [] }',
+      'desk/qordia.json': ICON_DESK,
     });
     expect(iconOf(desk)).toBe(join(dirname(desk.manifest), 'icon.png'));
   });
@@ -204,8 +218,7 @@ describe('the setup program for Windows', () => {
   it('is made with NSIS, of the runtime named as the desk, and signed after it', async () => {
     standInMakensis();
     const desk = await staged('', {
-      'desk/qordia.json':
-        '{ "platform": { "id": "my-desk", "name": "My Desk", "icon": "icon.png" }, "apps": [] }',
+      'desk/qordia.json': ICON_DESK,
     });
     writeFileSync(desk.runtime.program, qordiaProgram());
     writeFileSync(join(dirname(desk.manifest), 'icon.png'), png(32));

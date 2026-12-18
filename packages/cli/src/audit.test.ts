@@ -126,6 +126,10 @@ describe('qordia audit verify, across files', () => {
     const paths = run([first], [second], [third]);
     expect(verifyAudit(paths)).toEqual({ runs: 1, records: 3, findings: [] });
     expect(verifyAudit([...paths].reverse()).findings).toEqual([]);
+    // Renamed by whoever copied it: a run of its own.
+    const copied = join(folder, 'copied.ndjson');
+    writeFileSync(copied, RUN);
+    expect(verifyAudit([copied])).toEqual({ runs: 1, records: 3, findings: [] });
     expect(problems(paths.slice(1))).toEqual([
       [1, "the run's records before seq 1 are not here", false],
     ]);

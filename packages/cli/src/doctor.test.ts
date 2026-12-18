@@ -18,6 +18,11 @@ function noRuntime(): void {
   vi.stubEnv('QORDIA_RUNTIME_MIRROR', pathToFileURL(join(cache, 'nowhere')).href);
 }
 
+/** What `qordia doctor` says, with no desk. */
+async function said(): Promise<string> {
+  return (await doctor('0.0.1', undefined)).map((finding) => finding.text).join('\n');
+}
+
 describe('qordia doctor', () => {
   it("says the proxy downloads go through, never its password, and the runtime's problem", async () => {
     vi.stubEnv('HTTPS_PROXY', 'http://me:secret@proxy.acme.example:8080');
@@ -45,12 +50,12 @@ describe('qordia doctor', () => {
       vi.stubEnv(name, undefined);
     }
     noRuntime();
-    const direct = (await doctor('0.0.1', undefined)).map((finding) => finding.text).join('\n');
-    expect(direct).toContain('Downloads go to the internet directly');
+    expect(await said()).toContain('Downloads go to the internet directly');
     // Read as HTTPS_PROXY too on Windows, where the environment ignores case.
     vi.stubEnv('https_proxy', 'proxy.acme.example:8080');
-    const named = (await doctor('0.0.1', undefined)).map((finding) => finding.text).join('\n');
-    expect(named).toContain('Downloads go through the proxy HTTPS_PROXY=proxy.acme.example:8080.');
+    expect(await said()).toContain(
+      'Downloads go through the proxy HTTPS_PROXY=proxy.acme.example:8080.',
+    );
   });
 
   it("checks the desk's manifest, if there is one", async () => {
