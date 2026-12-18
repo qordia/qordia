@@ -167,6 +167,10 @@ and on the installer, such as `--sign "signtool sign /a /fd sha256 /tr http://ti
 {file}"` on macOS. Its name and icon change the runtime's program, so Qordia's signature of it no
 longer holds, and yours takes its place.
 
+On macOS the keychain lets only the program that kept a key read it without asking the user. A desk
+that ran on the computer before, as under `qordia dev`, kept its key from the runtime's own app, so
+macOS asks the user before the installed desk of the same id reads it.
+
 ## The runtime
 
 A desk names the runtime it is made for in its manifest:

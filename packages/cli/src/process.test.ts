@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { start, untilOneEnds } from './process';
+import { start, untilOneEnds, type Started } from './process';
 
 const NODE = process.execPath;
 const FOREVER = ['-e', 'setInterval(() => undefined, 1_000)'];
@@ -37,5 +37,24 @@ describe('the programs the CLI starts', () => {
     const ending = start(NODE, ['-e', 'process.exit(2)'], { stdio: 'ignore' });
     expect(await untilOneEnds([running, ending])).toBe(2);
     expect(await running.ended).toBe(1);
+  });
+
+  it('hears Ctrl+C until the others have stopped, as npx may pass it on again', async () => {
+    const signals = ['SIGINT', 'SIGTERM'] as const;
+    const before = signals.map((signal) => process.listenerCount(signal));
+    const heard = () =>
+      signals.map((signal, at) => process.listenerCount(signal) - (before[at] ?? 0));
+    let whileStopping: number[] = [];
+    const ending: Started = { ended: Promise.resolve(2), stop: () => Promise.resolve() };
+    const stopping: Started = {
+      ended: new Promise<number>(() => undefined),
+      stop: () => {
+        whileStopping = heard();
+        return Promise.resolve();
+      },
+    };
+    expect(await untilOneEnds([ending, stopping])).toBe(2);
+    expect(whileStopping).toEqual([1, 1]);
+    expect(heard()).toEqual([0, 0]);
   });
 });

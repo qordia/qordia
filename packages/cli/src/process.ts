@@ -59,13 +59,15 @@ export async function untilOneEnds(started: readonly Started[]): Promise<number>
       resolve(0);
     };
   });
-  process.once('SIGINT', stopped);
-  process.once('SIGTERM', stopped);
+  // Heard until all have stopped: npx passes on to the CLI the signal its group had, and where sh
+  // runs no process of its own, as on macOS, the second would end the CLI before them.
+  process.on('SIGINT', stopped);
+  process.on('SIGTERM', stopped);
   try {
     return await Promise.race([interrupted, ...started.map((each) => each.ended)]);
   } finally {
+    await Promise.all(started.map((each) => each.stop()));
     process.off('SIGINT', stopped);
     process.off('SIGTERM', stopped);
-    await Promise.all(started.map((each) => each.stop()));
   }
 }

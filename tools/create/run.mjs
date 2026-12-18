@@ -70,6 +70,11 @@ try {
 } finally {
   await stopAll(stops);
 }
+// It ends now, unless a program it started still runs and holds what it prints.
+setTimeout(() => {
+  console.error('A program the test started still runs, a minute after the test.');
+  process.exit(1);
+}, 60_000).unref();
 
 /**
  * The environment of a computer that has only Node.js: no folder with cargo on the PATH, npm's cache
