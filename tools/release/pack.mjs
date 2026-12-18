@@ -39,8 +39,11 @@ mkdirSync(packages, { recursive: true });
 if (flags.includes('--build')) buildRuntime();
 // What the roots depend on, but not the runtime's packages, which only the runtime fills.
 const ours = [...ROOTS.map((root) => `${root}...`), '!@qordia/runtime-*'];
-const filters = ours.flatMap((filter) => ['--filter-prod', filter]);
-run('pnpm', [...filters, 'build'], '.');
+/** @param {string} flag */
+const select = (flag) => ours.flatMap((filter) => [flag, filter]);
+// Building them needs their dev dependencies too, such as `@qordia/testing`, which the CLI's theme
+// preview bundles, but packing takes only what a desk installs.
+run('pnpm', [...select('--filter'), 'build'], '.');
 const built = pathToFileURL(resolve('packages/cli/dist/index.js')).href;
 /** @type {unknown} */
 const loaded = await import(built);
@@ -50,7 +53,7 @@ const cliManifest = JSON.parse(readFileSync('packages/cli/package.json', 'utf8')
 const { version } = /** @type {{ version: string }} */ (cliManifest);
 const key = generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey;
 
-run('pnpm', [...filters, 'pack', '--pack-destination', packages], '.');
+run('pnpm', [...select('--filter-prod'), 'pack', '--pack-destination', packages], '.');
 // pnpm passes over a filter that names no package of the workspace.
 for (const root of ROOTS) {
   const prefix = `${root.replace(/^@/, '').replace('/', '-')}-`;
