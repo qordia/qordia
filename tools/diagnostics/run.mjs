@@ -11,11 +11,10 @@ import { join, resolve } from 'node:path';
 
 import { verifyAudit } from '../runtime/audit.mjs';
 import { KEPT, RUNTIME, build, testApp, testPolicy } from '../runtime/launch.mjs';
+import { systemTar } from '../runtime/programs.mjs';
 import { scan } from '../state/scan.mjs';
 
 const DIR = resolve('target/diagnostics');
-/** Windows' own tar, which unpacks a zip as people's computers do. */
-const TAR = join(process.env['SystemRoot'] ?? 'C:\\Windows', 'System32', 'tar.exe');
 /** The name of a run that starts last of all, so that diagnostics take its files. */
 const LAST = '99991231T000000000Z-1-0';
 /** Each secret planted, which the zip must not hold. */
@@ -101,7 +100,7 @@ function collect(name, text) {
   ok(ran.stderr.includes(`Diagnostics are in ${zip}.`), ran.stderr);
   const out = join(DIR, name);
   mkdirSync(out);
-  execFileSync(TAR, ['-xf', zip, '-C', out]);
+  execFileSync(systemTar(), ['-xf', zip, '-C', out]);
   const found = scan([out], {});
   for (const secret of SECRETS) deepEqual(found.where(secret), [], `${secret} is in the zip`);
   return out;

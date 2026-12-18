@@ -34,7 +34,10 @@ use serde::Deserialize;
 use url::Url;
 
 pub use apps::for_modules_only;
-pub use check::{is_identifier, is_module_id, key_path, not_blank, short_name, within};
+pub use check::{
+    is_exact_version, is_identifier, is_module_id, is_platform_id, key_path, not_blank, short_name,
+    within,
+};
 pub use decode::{decode, utf8_text};
 pub use desk_id::is_desk_id;
 pub use entry::{ModuleEntry, ModuleSource};
@@ -47,7 +50,7 @@ pub use model::{
     App, AppSource, Auth, Listing, Manifest, Platform, RemoteState, Roles, State, Workspace,
     WorkspaceId, WorkspaceKind,
 };
-pub use modules::{FIRST_PARTY, INSPECTOR};
+pub use modules::{FIRST_PARTY, INSPECTOR, ships_with_runtime};
 pub use package::package_file;
 pub use place::{hides_separator, inside, is_plain_name, is_plain_path};
 pub use qordia_types::manifest_v1::{LocalMode, ModeChoice, Permission};

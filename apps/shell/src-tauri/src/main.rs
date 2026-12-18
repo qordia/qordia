@@ -17,7 +17,7 @@ mod logs;
 #[cfg(windows)]
 mod watchdog;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Arc;
 
@@ -41,8 +41,8 @@ use qordia_policy::{PolicySource, Read};
 use qordia_runtime::{
     AUDIT_WAIT, KeptManifests, ManifestSource, ModuleFolders, Oversight, admit_runtime,
     check_headless, check_headless_modules, dev_flag, forget_unpinned, headless_flag, load_bytes,
-    load_manifest, load_modules, load_strings, load_team, load_theme, manifest_source, read_policy,
-    settle, sign_in_link, theme_app_icon,
+    load_manifest, load_modules, load_strings, load_team, load_theme, manifest_source,
+    other_runtime, read_policy, settle, sign_in_link, theme_app_icon,
 };
 use qordia_theme::ThemeStack;
 use tauri::image::Image;
@@ -64,7 +64,8 @@ fn main() -> ExitCode {
     let started = SystemClock.now();
     logs::start(&kept, started);
     let args: Vec<String> = std::env::args().skip(1).collect();
-    if let Some(done) = diagnostics::when_asked(&kept, &args) {
+    let installed = folders::installed_desk(&context);
+    if let Some(done) = diagnostics::when_asked(&kept, &args, installed.as_deref()) {
         return done;
     }
     let done = match sign_in_link(&args) {
@@ -128,11 +129,11 @@ fn open(
         policies: &policies,
         audit,
     };
-    let source = find_manifest(args)?;
+    let source = find_manifest(args, folders::installed_desk(&context).as_deref())?;
     let (dev, headless) = (dev_flag(args, &policies), headless_flag(args));
     let network = network?;
     let mut fetch = HttpFetch::new(&network, FETCH_TIMEOUT).map_err(|e| e.to_string())?;
-    let (manifest, offline) = manifest_of(&source, oversight, &fetch, &kept)?;
+    let (manifest, offline) = manifest_of(&source, oversight, &fetch, &kept, &version)?;
     if !may_start(&source, &manifest, &policies, headless)? {
         return Ok(());
     }
@@ -189,12 +190,13 @@ fn open(
 }
 
 /// The manifest `source` names, or the copy `kept` of it while its server does not answer, and
-/// whether it is that copy.
+/// whether it is that copy. It warns when the desk is made for a runtime other than `running`.
 fn manifest_of(
     source: &ManifestSource,
     oversight: Oversight<'_>,
     fetch: &HttpFetch,
     kept: &Kept,
+    running: &semver::Version,
 ) -> Result<(Manifest, bool), String> {
     let folder = kept.manifests();
     let copies = KeptManifests {
@@ -203,6 +205,9 @@ fn manifest_of(
     };
     let loaded = tauri::async_runtime::block_on(load_manifest(source, oversight, fetch, copies));
     let (manifest, kept_at) = loaded.map_err(|e| e.to_string())?;
+    if let Some(warning) = other_runtime(&manifest, running) {
+        tracing::warn!("{warning}");
+    }
     Ok((manifest, kept_at.is_some()))
 }
 
@@ -279,8 +284,9 @@ fn stored_policy() -> StoredPolicy {
     system
 }
 
-/// Where the desk's manifest is, from `args`, the current folder and the binary's.
-fn find_manifest(args: &[String]) -> Result<ManifestSource, String> {
+/// Where the desk's manifest is, from `args`, the current folder, the binary's, and `installed`,
+/// the folder of the desk an installer put among the runtime's resources.
+fn find_manifest(args: &[String], installed: Option<&Path>) -> Result<ManifestSource, String> {
     let cwd =
         std::env::current_dir().map_err(|e| format!("cannot read the current folder: {e}"))?;
     let exe = std::env::current_exe().ok();
@@ -288,7 +294,10 @@ fn find_manifest(args: &[String]) -> Result<ManifestSource, String> {
         .as_deref()
         .and_then(|exe| exe.parent())
         .map_or_else(|| cwd.clone(), PathBuf::from);
-    manifest_source(args, &cwd, &exe_dir).map_err(|e| e.to_string())
+    let beside: Vec<PathBuf> = std::iter::once(exe_dir)
+        .chain(installed.map(Path::to_path_buf))
+        .collect();
+    manifest_source(args, &cwd, &beside).map_err(|e| e.to_string())
 }
 
 /// Whether the desk of `manifest` may start: one from a link only once the user confirms it, as

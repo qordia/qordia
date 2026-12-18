@@ -1,0 +1,10 @@
+{
+  "$schema": "https://qordia.app/schemas/module-manifest.v1.json",
+  "id": "{{id}}",
+  "version": "0.1.0",
+  "engine": "*",
+  "title": "{{title}}",
+  "description": "Shows the instrument last shared on the desk's first channel.",
+  "main": "dist/index.js",
+  "window": { "width": 320, "height": 120 }
+}

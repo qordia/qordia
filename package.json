@@ -26,6 +26,7 @@
     "test:roles": "pnpm --filter @qordia/cli... --filter @qordia/storage-server... build && node tools/roles/run.mjs",
     "test:clipboard": "node tools/clipboard/run.mjs",
     "test:bridge": "node tools/bridge/run.mjs",
+    "test:create": "node tools/release/pack.mjs target/release-test --build && node tools/create/run.mjs target/release-test",
     "test:extensions": "pnpm --filter @qordia/cli... build && node tools/extensions/run.mjs",
     "test:protection": "node tools/protection/run.mjs",
     "test:accessibility": "pnpm --filter @qordia/cli... build && node tools/accessibility/run.mjs",

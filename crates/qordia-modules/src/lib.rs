@@ -43,4 +43,4 @@ pub use registry::{Contributed, Declared, Listed, Loaded, Problem, Registry, Sho
 pub use resolve::{admits, engine_problem};
 pub use slots::shown_alone;
 #[cfg(feature = "tgz")]
-pub use tgz::tgz_files;
+pub use tgz::{tgz_files, tgz_files_within};

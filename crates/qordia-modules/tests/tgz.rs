@@ -8,7 +8,7 @@ use flate2::write::GzEncoder;
 use proptest::prelude::*;
 use qordia_core::Limit;
 use qordia_modules::fakes::tgz;
-use qordia_modules::tgz_files;
+use qordia_modules::{tgz_files, tgz_files_within};
 
 #[test]
 fn a_tgz_holds_files_inside_its_folder() {
@@ -59,13 +59,30 @@ fn a_tgz_holds_only_files_and_folders_inside_it() {
 #[test]
 #[cfg_attr(miri, ignore = "compresses, slow under Miri; the test step runs it")]
 fn a_tgz_has_a_most_files() {
-    let names: Vec<String> = (0..=Limit::ModuleFiles.max())
-        .map(|n| format!("package/{n}.js"))
-        .collect();
-    let files: Vec<(&[u8], &[u8])> = names.iter().map(|n| (n.as_bytes(), &b""[..])).collect();
-    let error = tgz_files(&tgz(&files)).unwrap_err();
+    let files = empty_files(Limit::ModuleFiles.max() + 1);
+    let error = tgz_files(&files[0]).unwrap_err();
     assert_eq!(error, "it holds more than 1000 files and folders");
-    assert_eq!(tgz_files(&tgz(&files[1..])).unwrap().len(), 1000);
+    assert_eq!(tgz_files(&files[1]).unwrap().len(), 1000);
+}
+
+/// A `.tgz` of `count` empty files in its folder, and one of a file fewer.
+fn empty_files(count: usize) -> [Vec<u8>; 2] {
+    let names: Vec<String> = (0..count).map(|n| format!("package/{n}.js")).collect();
+    let files: Vec<(&[u8], &[u8])> = names.iter().map(|n| (n.as_bytes(), &b""[..])).collect();
+    let fewer: Vec<(&[u8], &[u8])> = files.iter().skip(1).copied().collect();
+    [tgz(&files), tgz(&fewer)]
+}
+
+#[test]
+#[cfg_attr(miri, ignore = "compresses, slow under Miri; the test step runs it")]
+fn the_runtimes_tgz_has_its_own_most_files() {
+    let most = Limit::RuntimeFiles.max();
+    let [over, within] = empty_files(most + 1);
+    let read = |tgz: &[u8]| tgz_files_within(tgz, Limit::RuntimeFiles, Limit::RuntimeBytes);
+    let error = format!("it holds more than {most} files and folders");
+    assert_eq!(read(&over), Err(error));
+    assert_eq!(read(&within).unwrap().len(), most);
+    assert!(tgz_files(&within).is_err());
 }
 
 #[test]

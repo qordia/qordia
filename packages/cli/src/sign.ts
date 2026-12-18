@@ -10,7 +10,7 @@ import {
   sign,
   type KeyObject,
 } from 'node:crypto';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename } from 'node:path';
 
 /** The header parameter that names where a signed desk may load from. */
@@ -32,7 +32,7 @@ export function writeKey(path: string): string {
     const exists = `${path} exists already: give a new file, so that no key is lost`;
     throw new Error(exists, { cause: error });
   }
-  return JSON.stringify(jwk(key));
+  return JSON.stringify(publicJwk(key));
 }
 
 /** The file beside the desk's manifest at `manifest` that holds its signature. */
@@ -40,21 +40,41 @@ export function signatureOf(manifest: string): string {
   return `${manifest}.jws`;
 }
 
+/** What to tell whoever changed the desk's manifest at `manifest`, if it is signed. */
+export function signAgain(manifest: string): string[] {
+  if (!existsSync(signatureOf(manifest))) return [];
+  return ['Sign the manifest again with `qordia manifest sign`: its signature no longer matches.'];
+}
+
 /**
  * Writes `<manifest>.jws`, the signature of the file `manifest` by the key in the file `key`, for a
  * desk that loads from `place`, and returns its path.
  */
 export function signDesk(key: string, place: string, manifest: string): string {
-  const signing = readKey(readFileSync(key));
   const where = checkPlace(place, basename(manifest));
-  const header = { alg: 'ES256', kid: jwk(signing).kid, [PLACE]: where, crit: [PLACE] };
-  const encoded = Buffer.from(JSON.stringify(header)).toString('base64url');
-  const input = Buffer.from(`${encoded}.${readFileSync(manifest).toString('base64url')}`);
-  const signature = sign('sha256', input, { key: signing, dsaEncoding: 'ieee-p1363' });
-  if (signature.length !== 64) throw new Error('ES256 signatures are 64 bytes');
+  const signed = signDetached(readKey(readFileSync(key)), PLACE, where, readFileSync(manifest));
   const jws = signatureOf(manifest);
-  writeFileSync(jws, `${encoded}..${signature.toString('base64url')}\n`);
+  writeFileSync(jws, signed);
   return jws;
+}
+
+/**
+ * The detached JSON Web Signature of `payload` by `key`, a P-256 private key, as one line: its
+ * protected header names the key and gives `value` as the parameter `critical`, which it marks
+ * critical, so that what checks a signature of another kind refuses it.
+ */
+export function signDetached(
+  key: KeyObject,
+  critical: string,
+  value: string,
+  payload: Uint8Array,
+): string {
+  const header = { alg: 'ES256', kid: publicJwk(key).kid, [critical]: value, crit: [critical] };
+  const encoded = Buffer.from(JSON.stringify(header)).toString('base64url');
+  const input = Buffer.from(`${encoded}.${Buffer.from(payload).toString('base64url')}`);
+  const signature = sign('sha256', input, { key, dsaEncoding: 'ieee-p1363' });
+  if (signature.length !== 64) throw new Error('ES256 signatures are 64 bytes');
+  return `${encoded}..${signature.toString('base64url')}\n`;
 }
 
 /**
@@ -76,7 +96,8 @@ export function checkPlace(place: string, name: string): string {
   return url.href;
 }
 
-function loadable({ protocol, hostname }: URL): boolean {
+/** Whether a desk or a download may come from `url`: HTTPS, a file, or HTTP on this computer. */
+export function loadable({ protocol, hostname }: URL): boolean {
   const local = protocol === 'http:' && LOOPBACK.includes(hostname);
   return protocol === 'https:' || protocol === 'file:' || local;
 }
@@ -106,7 +127,7 @@ function privateKey(pem: Buffer): KeyObject | undefined {
 }
 
 /** The public JSON Web Key of `key`, its `kid` its thumbprint (RFC 7638). */
-function jwk(key: KeyObject) {
+export function publicJwk(key: KeyObject): Record<'kty' | 'crv' | 'kid' | 'x' | 'y', string> {
   const { x, y } = createPublicKey(key).export({ format: 'jwk' });
   if (x === undefined || y === undefined) throw new Error('the key is not an elliptic-curve key');
   const members = JSON.stringify({ crv: 'P-256', kty: 'EC', x, y });

@@ -1,7 +1,7 @@
 {
   "name": "@qordia/cli",
   "version": "0.0.0",
-  "description": "The qordia CLI. For now 'qordia manifest keygen' and 'qordia manifest sign', which make the keys and signatures of signed desks, 'qordia audit verify', which checks the runtime's audit files, and 'qordia theme validate', 'qordia theme new', 'qordia theme preview' and 'qordia add theme', which check, start, show and add a theme, and 'qordia extension pack', which writes the npm packages of an extension's binaries; dev, build, package and doctor come in M8.",
+  "description": "The qordia CLI: make, run and check Qordia desks with Node.js alone. It runs the signed Qordia runtime, which it takes from npm or downloads, and checks before it runs it.",
   "license": "MIT OR Apache-2.0",
   "repository": {
     "type": "git",
@@ -10,7 +10,7 @@
   },
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.12.0"
   },
   "sideEffects": false,
   "bin": {
@@ -21,18 +21,32 @@
       "@qordia/source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./program": {
+      "@qordia/source": "./src/program.ts",
+      "types": "./dist/program.d.ts",
+      "import": "./dist/program.js"
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "runtime-keys.json",
+    "templates",
+    "wasm/cli.js",
+    "wasm/cli_bg.wasm"
   ],
   "scripts": {
-    "build": "tsup src/index.ts src/cli.ts --format esm --dts --clean && pnpm run build:preview",
+    "build": "pnpm run build:wasm && pnpm run build:templates && tsup src/index.ts src/program.ts src/cli.ts --format esm --dts --clean && pnpm run build:preview",
+    "build:wasm": "wasm-pack build ../../crates/qordia-adapter-cli-wasm --release --target web --no-pack --out-name cli --out-dir ../../packages/cli/wasm",
+    "build:templates": "node scripts/templates.mjs",
     "build:preview": "tsup src/preview/page.ts --format esm --platform browser --out-dir dist/preview --external fs/promises && node -e \"require('node:fs').copyFileSync('node_modules/@qordia/testing/wasm/agent_bg.wasm', 'dist/agent_bg.wasm')\"",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@qordia/theme": "workspace:*"
+    "@qordia/theme": "workspace:*",
+    "commander": "15.1.0",
+    "jsonc-parser": "3.3.1",
+    "resedit": "3.1.1"
   },
   "devDependencies": {
     "@qordia/dock": "workspace:*",
@@ -44,5 +58,11 @@
     "@qordia/settings": "workspace:*",
     "@qordia/testing": "workspace:*",
     "jose": "6.2.19"
+  },
+  "optionalDependencies": {
+    "@qordia/runtime-darwin-universal": "workspace:*",
+    "@qordia/runtime-linux-x64": "workspace:*",
+    "@qordia/runtime-win32-arm64": "workspace:*",
+    "@qordia/runtime-win32-x64": "workspace:*"
   }
 }

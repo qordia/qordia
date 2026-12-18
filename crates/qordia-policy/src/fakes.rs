@@ -1,4 +1,4 @@
-//! A fake of the port, and a signer of desks, for tests in any crate.
+//! A fake of the port, and a signer of desks and of runtime releases, for tests in any crate.
 
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
@@ -7,6 +7,7 @@ use p256::ecdsa::{Signature, SigningKey};
 use serde_json::json;
 
 use crate::jws::{PLACE, signing_input};
+use crate::release::RELEASE;
 use crate::{PolicyError, PolicySource, Read};
 
 /// A policy source that answers with what it was given.
@@ -19,7 +20,7 @@ impl PolicySource for FakeSource {
     }
 }
 
-/// Signs desks as `qordia manifest sign` does.
+/// Signs desks as `qordia manifest sign` does, and runtime releases as their pipeline does.
 pub struct Signer {
     kid: String,
     key: SigningKey,
@@ -58,7 +59,18 @@ impl Signer {
     /// The `.jws` of the manifest `bytes`, for a desk that may load from `place`.
     #[must_use]
     pub fn sign(&self, bytes: &[u8], place: &str) -> Vec<u8> {
-        let header = json!({ "alg": "ES256", "kid": self.kid, PLACE: place, "crit": [PLACE] });
+        self.sign_as(bytes, PLACE, place)
+    }
+
+    /// The `.jws` of the statement `bytes` of the runtime `version`.
+    #[must_use]
+    pub fn sign_release(&self, bytes: &[u8], version: &str) -> Vec<u8> {
+        self.sign_as(bytes, RELEASE, version)
+    }
+
+    fn sign_as(&self, bytes: &[u8], critical: &str, claim: &str) -> Vec<u8> {
+        let header =
+            json!({ "alg": "ES256", "kid": self.kid, critical: claim, "crit": [critical] });
         let header = URL_SAFE_NO_PAD.encode(header.to_string());
         let signature: Signature = self.key.sign(&signing_input(&header, bytes));
         let signature = URL_SAFE_NO_PAD.encode(signature.to_bytes());

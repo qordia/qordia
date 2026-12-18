@@ -19,6 +19,7 @@ mod locks;
 mod offline;
 mod prefix;
 mod reader;
+mod release;
 mod settings;
 mod team;
 mod telemetry;
@@ -27,6 +28,7 @@ use serde_json::Value;
 
 pub use decide::{ModuleOrigin, Policies};
 pub use error::{Level, PolicyError, Refusal};
+pub use release::verify_release;
 pub use telemetry::{AuditDestination, TelemetryMode, TelemetryPolicy};
 
 /// The policy each level sets: its settings as a JSON object in the shape of

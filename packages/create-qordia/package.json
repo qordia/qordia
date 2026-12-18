@@ -1,0 +1,24 @@
+{
+  "name": "create-qordia",
+  "version": "0.0.0",
+  "description": "Makes a Qordia desk with two linked apps: npx create-qordia my-desk. It is qordia create, from @qordia/cli.",
+  "license": "MIT OR Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/qordia/qordia.git",
+    "directory": "packages/create-qordia"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "bin": {
+    "create-qordia": "./index.js"
+  },
+  "files": [
+    "index.js"
+  ],
+  "dependencies": {
+    "@qordia/cli": "workspace:*"
+  }
+}

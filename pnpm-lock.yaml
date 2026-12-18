@@ -276,6 +276,15 @@ importers:
       '@qordia/theme':
         specifier: workspace:*
         version: link:../theme
+      commander:
+        specifier: 15.1.0
+        version: 15.1.0
+      jsonc-parser:
+        specifier: 3.3.1
+        version: 3.3.1
+      resedit:
+        specifier: 3.1.1
+        version: 3.1.1
     devDependencies:
       '@qordia/dock':
         specifier: workspace:*
@@ -304,6 +313,25 @@ importers:
       jose:
         specifier: 6.2.19
         version: 6.2.19
+    optionalDependencies:
+      '@qordia/runtime-darwin-universal':
+        specifier: workspace:*
+        version: link:../runtime-darwin-universal
+      '@qordia/runtime-linux-x64':
+        specifier: workspace:*
+        version: link:../runtime-linux-x64
+      '@qordia/runtime-win32-arm64':
+        specifier: workspace:*
+        version: link:../runtime-win32-arm64
+      '@qordia/runtime-win32-x64':
+        specifier: workspace:*
+        version: link:../runtime-win32-x64
+
+  packages/create-qordia:
+    dependencies:
+      '@qordia/cli':
+        specifier: workspace:*
+        version: link:../cli
 
   packages/i18n:
     dependencies:
@@ -390,6 +418,14 @@ importers:
       react-dom:
         specifier: ^19.3.1
         version: 19.3.1(react@19.3.1)
+
+  packages/runtime-darwin-universal: {}
+
+  packages/runtime-linux-x64: {}
+
+  packages/runtime-win32-arm64: {}
+
+  packages/runtime-win32-x64: {}
 
   packages/sdk-fdc3:
     dependencies:
@@ -2217,6 +2253,10 @@ packages:
     resolution: {integrity: sha512-yPVavfyCcRhmorC7rWlkHn15b4wDVgVmBA7kV4QVBsF7kv/9TKJAbAXVTxvTnwP8HHKjRCJDClKbciiYS7p0DQ==}
     engines: {node: '>=16'}
 
+  commander@15.1.0:
+    resolution: {integrity: sha512-cgnQ88TRrWcC7pVq46RzJVRMktu3W2RcbnoidnfBsl1bmDCBwJS/udcIZpKoCrbAYYaCqsz1yZCVIgbIaU3ddQ==}
+    engines: {node: '>=22.12.0'}
+
   commander@4.1.1:
     resolution: {integrity: sha512-NOKm8xhkzAjzFx8B2v5OAHT+u5pRQc2UCa2Vq9jYL/31o2wi9mxBA7LIFs3sV5VSC49z6pEhfbMULvShKj26WA==}
     engines: {node: '>= 6'}
@@ -3076,6 +3116,10 @@ packages:
   pathe@2.0.3:
     resolution: {integrity: sha512-WUjGcAqP1gQacoQe+OBJsFA7Ld4DyXuUIjZ5cc75cLHvJ7dtNsTugphxIADwspS+AraAUePCKrSVtPLFj/F88w==}
 
+  pe-library@2.0.3:
+    resolution: {integrity: sha512-+iR+uRyBpBfhnxgP2ia1hh1rQ2Gu+TzCV75E0nSql/pWGQw/BwY2QUaOWX8/qIsrQiqVdYaOIIYRfrBuRu4PXw==}
+    engines: {node: '>=20'}
+
   perfect-debounce@1.0.0:
     resolution: {integrity: sha512-xCy9V055GLEqoFaHoC1SoLIaLmWctgCUaBaWxDZ7/Zx4CTyX7cJQLJOok/orfjZAh9kEYpjJa4d0KcJmCbctZA==}
 
@@ -3241,6 +3285,10 @@ packages:
   require-from-string@2.0.2:
     resolution: {integrity: sha512-Xf0nWe6RseziFMu+Ap9biiUbmplq6S9/p+7w7YXP/JBHhrUDDUhwa+vANyubuqfZWTveU//DYVGsDG7RKL/vEw==}
     engines: {node: '>=0.10.0'}
+
+  resedit@3.1.1:
+    resolution: {integrity: sha512-YP6HNcXm2VIZN9Fl2iq8En3RpEfBFtKY2lKd1HLpnwjokr6nk39pnTO5Eby8OeQVjhRI4qZeUt4brWf43K/EGg==}
+    engines: {node: '>=20'}
 
   resolve-from@5.0.0:
     resolution: {integrity: sha512-qYg9KP24dD5qka9J47d0aVky0N+b4fTU89LN9iDnjB5waksiC49rvMB0PrUJQGoTmH50XPiqOvAjDfaijGxYZw==}
@@ -5509,6 +5557,8 @@ snapshots:
 
   commander@11.1.0: {}
 
+  commander@15.1.0: {}
+
   commander@4.1.1: {}
 
   confbox@0.1.8: {}
@@ -6389,6 +6439,8 @@ snapshots:
 
   pathe@2.0.3: {}
 
+  pe-library@2.0.3: {}
+
   perfect-debounce@1.0.0: {}
 
   pg-cloudflare@1.4.1:
@@ -6517,6 +6569,10 @@ snapshots:
       regex-utilities: 2.3.0
 
   require-from-string@2.0.2: {}
+
+  resedit@3.1.1:
+    dependencies:
+      pe-library: 2.0.3
 
   resolve-from@5.0.0: {}
 

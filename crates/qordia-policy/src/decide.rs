@@ -185,10 +185,10 @@ impl Policies {
             let signed = match &signature {
                 None => Err("it is not signed".to_owned()),
                 Some(Err(why)) => Err(format!("its signature cannot be used: {why}")),
-                Some(Ok(signature)) => settings.trusts(signature, url).map(|()| &signature.kid),
+                Some(Ok(signature)) => settings.trusts(signature, url).map(|()| signature.kid()),
             };
             match signed {
-                Ok(kid) => checked = Some(kid.clone()),
+                Ok(kid) => checked = Some(kid.to_owned()),
                 Err(why) => return Err(manifest_refusal(settings, url, &why)),
             }
         }
@@ -360,24 +360,19 @@ impl Settings {
     /// Whether this level trusts the desk's `signature`: by a key it trusts, for the place the
     /// desk loaded from, over the manifest's bytes.
     fn trusts(&self, signature: &Signature, url: &Url) -> Result<(), String> {
-        let mut keys = self
-            .signing_keys
-            .iter()
-            .filter(|k| k.kid == signature.kid)
-            .peekable();
-        if keys.peek().is_none() {
+        let Some(signed) = signature.signed_by(&self.signing_keys) else {
             return Err(format!(
                 "it is signed with the key {}, which it does not trust",
-                signature.kid
+                signature.kid()
             ));
-        }
+        };
         if !signature.place.matches(url) {
             return Err(format!(
                 "its signature is for {}, not {url}",
                 signature.place.as_str()
             ));
         }
-        if !keys.any(|key| signature.verify(key)) {
+        if !signed {
             return Err("its signature does not match it".to_owned());
         }
         Ok(())

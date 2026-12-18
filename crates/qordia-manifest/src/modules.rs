@@ -32,6 +32,13 @@ pub const FIRST_PARTY: [&str; 5] = [
 /// it lists.
 pub const INSPECTOR: &str = "@qordia/inspector";
 
+/// Whether the runtime ships the package `name` among its own modules: Qordia's own, and its
+/// inspector. A desk needs nothing installed for these.
+#[must_use]
+pub fn ships_with_runtime(name: &str) -> bool {
+    FIRST_PARTY.contains(&name) || name == INSPECTOR
+}
+
 /// The modules listed, in order, or Qordia's own when the manifest has no `modules` list. Their
 /// roles are among the `granted`.
 pub(crate) fn modules(

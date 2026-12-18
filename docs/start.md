@@ -1,20 +1,46 @@
 # Build and run a desk
 
-There is no installer yet, so you build Qordia from source. The first build compiles the runtime,
-which takes a while. After that, a desk is only a file and some web pages.
+A desk needs only [Node.js](https://nodejs.org) 22.21 or later, or 24.5 or later. You compile
+nothing: the CLI installs the signed Qordia runtime from npm, or downloads it, and checks its
+signature before it runs it. On Windows, the desk's windows need WebView2, which Windows 11 has.
 
-## What you need
+## Make a desk
 
-- Windows 11.
-- [Node.js](https://nodejs.org) 22 or later, and [pnpm](https://pnpm.io) 11.
+```sh
+npx create-qordia my-desk
+cd my-desk
+npm run dev
+```
+
+Two apps open, a watchlist and its details. Click an instrument in the watchlist, and the details
+show it: the two talk over an FDC3 channel. Change an app's code, and its window reloads.
+`--template vue`, `svelte` or `vanilla` makes the apps in another framework.
+
+Then add to it:
+
+```sh
+npx qordia add app blotter
+npx qordia add module channel-log
+npx qordia add extension pricer --node
+```
+
+`qordia validate` checks the desk as the runtime would, `npm start` opens it as its users see it,
+and `npm run package` writes it for a web server or, with `-- --installer`, an installer. See
+[the qordia CLI](cli.md) for every command, and `qordia doctor` if something does not work.
+
+## From source
+
+To work on Qordia itself, build the runtime from source. The first build takes a while.
+
+You need, beside Node.js:
+
+- [pnpm](https://pnpm.io) 11.
 - [Rust](https://rustup.rs). It installs the version the repository asks for by itself.
 - What Tauri needs on Windows: the Microsoft C++ Build Tools and WebView2, which Windows 11 has. See
   [Tauri's prerequisites](https://tauri.app/start/prerequisites/).
 - [Strawberry Perl](https://strawberryperl.com), to build the library that encrypts a desk's file. In
   Git Bash, also set `OPENSSL_SRC_PERL=C:/Strawberry/perl/bin/perl.exe`, as it finds a Perl of its own
   first, which does not work here.
-
-## Run the example desk
 
 ```sh
 git clone https://github.com/qordia/qordia.git
@@ -31,7 +57,7 @@ To see a channel at work, click the red dot beside the chart in the dock, pick c
 click another trade. The chart stays where it is. Put it back on channel 1, and it follows the
 blotter again.
 
-## Make your own
+### A desk of your own, on a runtime from source
 
 Put this in a folder as `qordia.json`, beside a folder `customers` with an `index.html` in it:
 

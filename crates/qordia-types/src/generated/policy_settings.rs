@@ -45,6 +45,106 @@ pub const SETTINGS: [(&str, Kind); 24] = [
     ("WebViewSingleSignOn", Kind::Flag),
 ];
 
+/// What each setting does, as the schema describes it.
+pub const DESCRIPTIONS: [(&str, &str); 24] = [
+    (
+        "AllowedManifestUrls",
+        "The URLs desk manifests may be loaded from: https, http on localhost, or file, such as file:///C:/Program%20Files/Acme/Desks/. One ending in / allows its whole folder. A desk from anywhere else opens only with a signature from a key in Keys that sign desks.",
+    ),
+    (
+        "AllowedModuleRegistries",
+        "The URLs modules may be downloaded from: a module's .tgz, or a module served from a folder URL. One ending in / allows its whole folder.",
+    ),
+    (
+        "AllowedModules",
+        "The ids of the modules desks may run, such as qordia.dock, or a prefix such as acme.* for every module whose id starts with acme.",
+    ),
+    (
+        "AllowedRuntimeVersions",
+        "The versions of Qordia that may run, as a semver range such as >=0.4, <0.6. Any other version refuses to start. A pre-release counts as its release.",
+    ),
+    (
+        "AllowedStateServices",
+        "The URLs of the state services desks may keep layouts and state in. One ending in / allows its whole folder.",
+    ),
+    (
+        "AuditSinks",
+        "Where Qordia sends its audit records, beside the audit file it always keeps: each a URL. syslog+tls://host:6514 sends syslog over TLS (RFC 5424 and 5425), and syslog+tcp://host:514 sends it unencrypted. otlp+https://host:4318/ sends OpenTelemetry logs. splunk+https://host:8088/ sends to a Splunk HTTP Event Collector. https://host/path posts the records as JSON, one per line. http in place of https is allowed on localhost only. If one wants a token, store it in the Windows Credential Manager under endpoint:<origin>.Qordia, as docs/telemetry.md shows. Telemetry Qordia sends does not apply to them. Computer policy only: a user's value is ignored.",
+    ),
+    (
+        "BridgeEnabled",
+        "When disabled, desks open no local bridge, so programs outside a desk, such as Node.js services, cannot join it, and desks start none of their extensions.",
+    ),
+    (
+        "ClientCertificateIssuers",
+        "The certificate authorities whose client certificates Qordia may present when a server asks for one, each a part of the issuer's name, such as Acme Issuing CA. Qordia takes a certificate from the user's personal store that is valid, has its private key, and may authenticate a client, and of those the one that expires last. Not set: Qordia presents none. Windows only for now. Computer policy only: a user's value is ignored.",
+    ),
+    (
+        "CrashReportUrl",
+        "Where Qordia uploads its crash reports: a URL that takes minidumps as Crashpad sends them, in a multipart form, such as a Sentry project's minidump endpoint. A minidump holds the stacks of the process that crashed, which may hold a token, and the paths of its files, which name the user's folder; a webview's also holds memory of the page. Dumps are sent as a desk starts. Not set: crash reports stay on this computer, in the crashes folder, for qordia-shell --diagnostics. Every user of the computer can read the URL, so a key in it must be one meant to be public, as a Sentry DSN's is; a secret token goes in the Credential Manager, under endpoint:<origin>.Qordia. Telemetry Qordia sends does not apply to it. Computer policy only: a user's value is ignored.",
+    ),
+    (
+        "CustomCAs",
+        "Certificate authorities that Qordia's own requests trust, beside those this computer trusts: each a certificate as the base64 of its DER, the body of a PEM file on one line. Pages in desks trust only the computer's certificate store, so put a CA that inspects TLS there as well. Computer policy only: a user's value is ignored.",
+    ),
+    (
+        "DataProtectionCapture",
+        "Whether screenshots, recordings and shared screens may show the windows of desks' apps and modules. With block, the windows are black in them, whatever the desk's manifest says. Windows only: elsewhere the desk records in the audit log that a window is not protected. On macOS, forbid screenshots with your device management.",
+    ),
+    (
+        "DataProtectionClipboard",
+        "Where users may paste what they copy in the windows of apps and modules: anywhere, in the windows of the same desk, in the app or module itself, or nowhere, as they cannot copy. It does not limit what they paste into a desk from other programs. A desk's manifest can limit an app further, never less.",
+    ),
+    (
+        "DataProtectionDownload",
+        "Whether users may save files from what desks' apps and modules show. With block, they may not, whatever the desk's manifest says.",
+    ),
+    (
+        "DataProtectionPrint",
+        "Whether users may print what desks' apps and modules show, or save it as a PDF. With block, they may not, whatever the desk's manifest says.",
+    ),
+    (
+        "DevToolsEnabled",
+        "When disabled, starting a desk with --dev gives it no inspector and does not reload modules when they change.",
+    ),
+    (
+        "LockedSettings",
+        "Settings users may not change: each the id of a setting, its module's id then its name, such as qordia.desk.themeMode for the user's light or dark mode, the id of a command, such as qordia.launcher.show, for its key, or a prefix such as qordia.dock.* for every setting and command of the dock. A locked setting has the team's value, else the desk's, else its default, and a locked command the key the team, the desk or its module gives it; the value or key a user gave is kept but not used, and a change through the SDK is refused. Users cannot choose a theme or change its tokens, so a desk's brand needs no lock. What the computer's policy and the user's lock are both locked. A list, or an entry of it, that cannot be read locks every setting.",
+    ),
+    (
+        "ManifestSigningKeys",
+        "The public keys whose signatures make a desk trusted, each a P-256 JSON Web Key with a kid, on one line, as qordia manifest keygen prints it. A signed desk opens from the place its signature names.",
+    ),
+    (
+        "OfflineGraceMinutes",
+        "How long, in minutes, a desk keeps working when it cannot reach its identity provider, as when the network or a proxy is down, counted from when the provider last confirmed the session. Once this time is over and the provider has then been out of reach for a minute, the session expires, and the user signs in again once the provider answers. A desk that starts after this time asks the user to sign in too. A running desk that reaches its provider never locks for this. The desk checks 5 minutes before this time is over, and no more often than every 5 minutes: at 0, every restart asks the user to sign in, and under 10 a restart may; under 5, a session may last up to 6 minutes without the provider. It limits as well how long ago the server of a signed desk last gave its manifest, for the desk to open from the copy kept of it while that server is down: at 0, no desk does. Not set: no limit.",
+    ),
+    (
+        "RequireModuleIntegrity",
+        "When enabled, every module is a .tgz pinned by an integrity hash in the desk's manifest, or one of the runtime's own. Modules from node_modules, folders and folder URLs are refused.",
+    ),
+    (
+        "RequireSignedManifest",
+        "When enabled, a desk opens only with a valid signature from a key in Keys that sign desks, wherever it comes from.",
+    ),
+    (
+        "StateLocalMode",
+        "How much of its layouts and state a desk may keep on this computer. With memory, they and what its pages store stay off the disk whatever the desk's manifest says, and its layouts and state come back only from the state service. What a desk kept on disk before is not removed.",
+    ),
+    (
+        "TelemetryEndpoint",
+        "The OpenTelemetry collector that telemetry goes to: the base URL of its OTLP/HTTP receiver, https, or http on localhost, such as https://otel.acme.example:4318/. Qordia posts protobuf to /v1/traces and /v1/metrics under it. If the collector wants a token, store it in the Windows Credential Manager under endpoint:<origin>.Qordia, as docs/telemetry.md shows. Not set: no telemetry is sent. Computer policy only: a user's value is ignored.",
+    ),
+    (
+        "TelemetryMode",
+        "What Qordia sends to the Telemetry collector. off: nothing. heartbeat: every 15 minutes, the versions of Qordia and WebView2, the operating system and the desk. metrics: the heartbeat and, every minute, the runtime's memory, processor time, windows and queues. full: the metrics, and a trace of each FDC3 call and platform call. Telemetry never names the user, and never holds a context, a token or a document. When the computer's policy and the user's both set it, the lower applies. Not set: off. It does not cover audit records or crash reports, which have settings of their own.",
+    ),
+    (
+        "WebViewSingleSignOn",
+        "When enabled, pages in desks sign in to Microsoft Entra ID and Microsoft accounts with the account the user is logged on to Windows with, as in Edge. Each app keeps its own cookies, so without it a user may have to sign in to each app. Any page a desk shows can use it. Windows only. Computer policy only: a user's value is ignored.",
+    ),
+];
+
 /// The settings that grant trust, read from the computer's policy only.
 pub const MACHINE_ONLY: [&str; 6] = [
     "AuditSinks",

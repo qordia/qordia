@@ -1,0 +1,22 @@
+{
+  "name": "@qordia/runtime-linux-x64",
+  "version": "0.0.0",
+  "description": "The Qordia runtime for linux-x64, which the qordia CLI starts. A release puts the runtime and its signed statement in it.",
+  "license": "MIT OR Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/qordia/qordia.git",
+    "directory": "packages/runtime-linux-x64"
+  },
+  "os": [
+    "linux"
+  ],
+  "cpu": [
+    "x64"
+  ],
+  "files": [
+    "runtime",
+    "qordia-runtime.json",
+    "qordia-runtime.json.jws"
+  ]
+}

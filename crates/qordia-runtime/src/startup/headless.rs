@@ -71,6 +71,19 @@ mod tests {
     use url::Url;
 
     use super::*;
+    use crate::startup::tests::{args, policies};
+
+    #[test]
+    fn only_an_argument_of_its_own_starts_a_desk_headless() {
+        assert!(headless_flag(&args(&[
+            "--headless",
+            "--manifest",
+            "qordia.json"
+        ])));
+        assert!(!headless_flag(&args(&[
+            "qordia://launch?manifest=https://acme.example/q.json&--headless"
+        ])));
+    }
 
     fn manifest(apps: Value, auth: Option<Value>) -> Manifest {
         let mut desk = json!({ "platform": { "id": "ci", "name": "CI" } });
@@ -84,14 +97,6 @@ mod tests {
 
     fn prices() -> Value {
         json!([{ "appId": "prices", "title": "Prices", "type": "other", "details": {} }])
-    }
-
-    fn policies(machine: Option<Value>) -> Policies {
-        let read = qordia_policy::Read {
-            machine,
-            user: None,
-        };
-        Policies::parse(&read).unwrap()
     }
 
     #[test]

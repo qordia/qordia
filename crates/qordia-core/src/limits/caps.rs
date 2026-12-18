@@ -15,6 +15,7 @@ impl Limit {
             | Self::PolicyBytes
             | Self::ProxyRefusalBytes
             | Self::ThemeAssetBytes => 1024 * 1024,
+            Self::RuntimeBytes => 512 * 1024 * 1024,
             Self::CrashFolderBytes => 256 * 1024 * 1024,
             Self::AuditFolderBytes | Self::LogFolderBytes | Self::CrashDumpBytes => {
                 64 * 1024 * 1024
@@ -22,9 +23,11 @@ impl Limit {
             Self::BundleFileBytes | Self::ModuleBytes => 32 * 1024 * 1024,
             Self::DiagnosticsBytes | Self::MetricsBytes => 16 * 1024 * 1024,
             Self::AuditFileBytes | Self::LogFileBytes => 8 * 1024 * 1024,
-            Self::DocumentBytes | Self::ThemeBytes | Self::StringBytes | Self::CopyBytes => {
-                4 * 1024 * 1024
-            }
+            Self::DocumentBytes
+            | Self::ThemeBytes
+            | Self::StringBytes
+            | Self::CopyBytes
+            | Self::RuntimeStatementBytes => 4 * 1024 * 1024,
             Self::StateBytes | Self::NotificationBytes | Self::DockIconBytes => 64 * 1024,
             Self::MessageBytes => 1024 * 1024 + 64 * 1024,
             Self::ProviderBytes => 256 * 1024,
@@ -44,7 +47,9 @@ impl Limit {
     /// test checks that each has a cap.
     pub(super) const fn count(self) -> usize {
         match self {
-            Self::ThemeTokens | Self::TeamEntries | Self::StringEntries => 4096,
+            Self::ThemeTokens | Self::TeamEntries | Self::StringEntries | Self::RuntimeFiles => {
+                4096
+            }
             Self::QueueDepth | Self::DocumentsPerPlace | Self::ProxyBypassEntries => 1024,
             Self::PolicyEntries | Self::ModuleFiles | Self::AuditFiles | Self::LogFiles => 1000,
             Self::Instances => 256 + 16 + 64,

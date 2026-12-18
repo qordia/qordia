@@ -43,6 +43,7 @@ pub use generated::module_manifest_v1;
 pub use generated::platform_manifest_v1 as manifest_v1;
 pub use generated::policy_settings;
 pub use generated::policy_v1;
+pub use generated::runtime_release_v1;
 pub use generated::state_v1;
 pub use generated::strings_v1;
 pub use generated::team_v1;

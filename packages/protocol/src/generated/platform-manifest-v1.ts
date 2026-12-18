@@ -104,6 +104,7 @@ export interface PlatformManifest {
   state?: State;
   theme?: DeskTheme;
   team?: DeskTeam;
+  runtime?: DeskRuntime;
   /**
    * String packages, each holding strings in one locale or more that add to or replace the strings of the desk's modules and of the runtime, over the theme's. A later package's string replaces an earlier one's. The user picks the locale with the setting `qordia.desk.locale`, which offers every locale the desk has strings for.
    */
@@ -731,6 +732,18 @@ export interface TeamFile {
    * Pins the file, as in `team.integrity`.
    */
   integrity?: string;
+}
+/**
+ * The Qordia runtime the desk is made for.
+ *
+ * This interface was referenced by `PlatformManifest`'s JSON-Schema
+ * via the `definition` "DeskRuntime".
+ */
+export interface DeskRuntime {
+  /**
+   * The runtime's version, exactly, such as `0.4.2`. `qordia dev`, `qordia run` and `qordia package` use that runtime. A runtime of another version that opens the desk logs a warning, and runs it.
+   */
+  version: string;
 }
 /**
  * A string package: a `qordia-strings.json` and its strings, and only data, never code.

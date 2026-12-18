@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 
 import { auditFolder, verifyAudit } from './audit';
 
@@ -72,6 +72,15 @@ describe('qordia audit verify, in a file', () => {
     expect(problems(run(LINES.slice(1)))).toEqual([[1, problem, true]]);
   });
 
+  it('finds a run whose first record follows another', () => {
+    const [first = '', ...rest] = LINES;
+    const follows = rehashed(first, (body) =>
+      body.replace(/"prev":"0+"/, `"prev":"${'1'.repeat(64)}"`),
+    );
+    const problem = 'the first record of the run follows another';
+    expect(problems(run([follows, ...rest]))[0]).toEqual([1, problem, true]);
+  });
+
   it('finds a line that was removed, or lines that were moved', () => {
     const problem = 'it does not follow the line before: a line was removed, added or moved';
     const [first = '', second = '', third = ''] = LINES;
@@ -117,6 +126,10 @@ describe('qordia audit verify, across files', () => {
     const paths = run([first], [second], [third]);
     expect(verifyAudit(paths)).toEqual({ runs: 1, records: 3, findings: [] });
     expect(verifyAudit([...paths].reverse()).findings).toEqual([]);
+    // Renamed by whoever copied it: a run of its own.
+    const copied = join(folder, 'copied.ndjson');
+    writeFileSync(copied, RUN);
+    expect(verifyAudit([copied])).toEqual({ runs: 1, records: 3, findings: [] });
     expect(problems(paths.slice(1))).toEqual([
       [1, "the run's records before seq 1 are not here", false],
     ]);
@@ -136,5 +149,25 @@ describe('qordia audit verify, across files', () => {
     writeFileSync(join(inside, 'b-2-0.ndjson'), RUN);
     writeFileSync(join(inside, 'notes.txt'), 'not audit');
     expect(verifyAudit([inside])).toEqual({ runs: 2, records: 6, findings: [] });
+  });
+});
+
+describe('the audit files of this computer', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("are where the runtime keeps them, by the system's rules", () => {
+    vi.stubEnv('LOCALAPPDATA', undefined);
+    vi.stubEnv('XDG_DATA_HOME', undefined);
+    const fallback = auditFolder();
+    expect(fallback).toMatch(/app\.qordia\.desktop[\\/]audit$/);
+    vi.stubEnv('LOCALAPPDATA', join(folder, 'local'));
+    vi.stubEnv('XDG_DATA_HOME', join(folder, 'data'));
+    const named: Partial<Record<NodeJS.Platform, string>> = { win32: 'local', linux: 'data' };
+    const under = named[process.platform];
+    expect(auditFolder()).toBe(
+      under === undefined ? fallback : join(folder, under, 'app.qordia.desktop', 'audit'),
+    );
   });
 });

@@ -12,7 +12,10 @@ The runtime looks in this order:
    `--manifest https://desks.acme.example/trading/qordia.json`;
 2. a `qordia://launch?manifest=<URL>` link. Any web page can open such a link, so the
    runtime first asks the user, showing where the manifest comes from;
-3. `qordia.json` next to the runtime binary.
+3. `qordia.json` next to the runtime binary;
+4. `qordia.json` in the folder `desk` of the runtime's resources, where
+   [an installer](cli.md#an-installer) puts it: the binary's folder on Windows, and the app's
+   `Contents/Resources` on macOS.
 
 A URL must be https, or http on `localhost`, `127.0.0.1` or `[::1]` for local development.
 
@@ -61,6 +64,7 @@ runs does not change it.
 | `theme` | no | The desk's look ([below](#theme)). Without it, the desk has Qordia's default theme. |
 | `strings` | no | String packages that translate the desk's modules or change their words ([below](#strings)). |
 | `team` | no | The team's defaults for settings, keys and the theme's tokens ([below](#team-defaults)). |
+| `runtime.version` | no | The version of the Qordia runtime the desk is made for, exactly, such as `0.4.2`. [The CLI](cli.md#the-runtime) runs that runtime. Another runtime that opens the desk logs a warning, and runs it. |
 
 ### Apps
 

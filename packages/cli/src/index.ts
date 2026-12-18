@@ -1,9 +1,18 @@
 /**
- * The qordia CLI. For now `qordia manifest keygen` and `qordia manifest sign`, which make the keys
- * and signatures of signed desks, `qordia audit verify`, which checks the runtime's audit files, and
- * `qordia theme validate`, `qordia theme new`, `qordia theme preview` and `qordia add theme`, which
- * check, start, show and add a theme; dev, build, package and doctor come in M8.
+ * The qordia CLI's library: what a release of the runtime publishes, which its pipeline writes. The
+ * commands themselves are the `qordia` program, and `@qordia/cli/program` runs them.
  *
  * @packageDocumentation
  */
-export {};
+export { runtimePlatform, type RuntimePlatform } from './runtime/platform';
+export { runtimeLimits } from './engine';
+export {
+  SIGNATURE,
+  STATEMENT,
+  runtimeStatement,
+  signRuntime,
+  statementName,
+  type BuiltRuntime,
+} from './runtime/release';
+export { resolveRuntime } from './runtime/resolve';
+export { publicJwk } from './sign';

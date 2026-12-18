@@ -58,7 +58,8 @@ The program should end when its connection to the desk ends, since the desk star
 should run. That way it also ends when the desk is killed with no chance to stop it.
 
 Qordia's repository has three extensions to start from in `templates`, each of which prices the
-instruments raised with the intent `GetPrice`. `extension-node` is a script for Node.js on
+instruments raised with the intent `GetPrice`, and `qordia add extension` writes one into a desk,
+renamed for it ([the CLI](cli.md#developing-a-desk)). `extension-node` is a script for Node.js on
 [`@qordia/node`](node.md#a-program-that-the-desk-starts). `extension-rust` and `extension-dotnet`
 speak the messages below themselves.
 

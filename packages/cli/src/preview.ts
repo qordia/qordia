@@ -3,12 +3,12 @@
  * theme, in each mode a desk shows.
  */
 import { existsSync, readFileSync } from 'node:fs';
-import { type IncomingMessage, type Server, type ServerResponse, createServer } from 'node:http';
-import type { AddressInfo } from 'node:net';
+import { type IncomingMessage, type ServerResponse, createServer } from 'node:http';
 import { basename, resolve } from 'node:path';
 
 import { resolveFolder } from '@qordia/theme/engine';
 
+import { listen } from './listen';
 import { type Npm, npm } from './npm';
 import type { ModeVariables } from './preview/frame';
 import { MODES, SCENES } from './preview/scenes';
@@ -135,16 +135,6 @@ function respond(
     });
     response.end(request.method === 'HEAD' ? undefined : found.body);
   }
-}
-
-/** Has `server` listen on 127.0.0.1 at `port`, and gives the port it listens at. */
-function listen(server: Server, port: number): Promise<number> {
-  return new Promise((done, failed) => {
-    server.once('error', failed);
-    server.listen(port, '127.0.0.1', () => {
-      done((server.address() as AddressInfo).port);
-    });
-  });
 }
 
 const FRAME = `<!doctype html>

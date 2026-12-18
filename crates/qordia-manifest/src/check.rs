@@ -50,6 +50,7 @@ pub(crate) fn check(
     let team = team::team(manifest.team.as_ref(), granted, base, &mut issues);
     let strings = strings::strings(&manifest.strings, base, &mut issues);
     let desk_id = desk_id(base, &manifest.platform.id, &mut issues);
+    let runtime_version = runtime_version(manifest.runtime.as_ref(), &mut issues);
     issues.finish(platform.map(|platform| Manifest {
         location: base.url().clone(),
         source: Source(source.to_vec()),
@@ -66,7 +67,23 @@ pub(crate) fn check(
         team,
         strings,
         protection: Protection::default(),
+        runtime_version,
     }))
+}
+
+/// The runtime's version the desk is made for, if it names one, exactly.
+fn runtime_version(
+    runtime: Option<&record::DeskRuntime>,
+    issues: &mut Issues,
+) -> Option<semver::Version> {
+    let version = &runtime?.version;
+    if let Ok(exact) = semver::Version::parse(version) {
+        return Some(exact);
+    }
+    let problem = format!("`{version}` is not one version, exactly");
+    let fix = "give the runtime's version as `qordia --version` prints it, such as `0.4.2`";
+    issues.push(Issue::new("runtime.version", problem, fix));
+    None
 }
 
 /// Whether `count` is within `limit`; reports an issue at `path` when it is not.
@@ -158,16 +175,23 @@ pub fn is_module_id(id: &str) -> bool {
     is_lowercase_name(id, b".-") && Limit::ModuleIdLength.check(id.len()).is_ok()
 }
 
-/// Lowercase letters, digits and hyphens, starting and ending with a letter or digit: safe
-/// as a segment of the runtime's app identifier. The length is capped on the whole desk id.
-fn is_platform_id(id: &str) -> bool {
-    is_lowercase_name(id, b"-")
+/// Whether `raw` may be a desk's `platform.id`: lowercase letters, digits and hyphens, starting
+/// and ending with a letter or digit, which is safe as a segment of the runtime's app identifier,
+/// and as long as a desk's id may be.
+#[must_use]
+pub fn is_platform_id(raw: &str) -> bool {
+    is_lowercase_name(raw, b"-") && PlatformId::parse(raw).is_ok()
+}
+
+/// Whether `raw` is one version, exactly, as a desk's `runtime.version` names it.
+#[must_use]
+pub fn is_exact_version(raw: &str) -> bool {
+    semver::Version::parse(raw).is_ok()
 }
 
 /// The desk's `platform.id`, `raw`.
 pub(crate) fn platform_id(raw: &str, issues: &mut Issues) -> Option<PlatformId> {
-    let id = PlatformId::parse(raw).ok();
-    let id = id.filter(|id| is_platform_id(id.as_str()));
+    let id = PlatformId::parse(raw).ok().filter(|_| is_platform_id(raw));
     if id.is_none() {
         issues.push(Issue::new(
             "platform.id",

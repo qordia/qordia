@@ -1,7 +1,8 @@
 //! Signed desks: a detached JSON Web Signature over the bytes of a desk's manifest (RFC 7515,
 //! appendix F), ES256 only, in `qordia.json.jws` beside it. Its protected header names the key
 //! (`kid`) and, in `qordia.url`, where the desk may load from: a signed manifest copied elsewhere
-//! is not trusted there, as its relative paths would load what sits beside the copy.
+//! is not trusted there, as its relative paths would load what sits beside the copy. Releases of
+//! the runtime are signed the same way, with another critical parameter (see `release`).
 
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
@@ -48,22 +49,60 @@ impl SigningKey {
     }
 }
 
-/// The signature of a desk, read but not yet checked.
+/// The signature of a desk, read but not yet checked: a detached one whose critical parameter,
+/// [`PLACE`], names where the desk may load from.
 #[derive(Clone, Debug)]
 pub(crate) struct Signature {
-    /// The key it says signed it.
-    pub(crate) kid: String,
     /// Where it says the desk may load from.
     pub(crate) place: Prefix,
-    /// What it says was signed: its header and the manifest's bytes.
+    signed: Detached,
+}
+
+impl Signature {
+    /// Reads a `.jws` file as a signature of `manifest`, the bytes of the desk's manifest.
+    pub(crate) fn parse(bytes: &[u8], manifest: &[u8]) -> Result<Self, String> {
+        let signed = Detached::parse(bytes, manifest, PLACE)?;
+        let place = Prefix::parse(&signed.claim).map_err(|why| format!("its {PLACE}: {why}"))?;
+        Ok(Self { place, signed })
+    }
+
+    /// The key it says signed it.
+    pub(crate) fn kid(&self) -> &str {
+        &self.signed.kid
+    }
+
+    /// Whether one of `keys` signed the manifest, as [`Detached::signed_by`] says.
+    pub(crate) fn signed_by<'a>(
+        &self,
+        keys: impl IntoIterator<Item = &'a SigningKey>,
+    ) -> Option<bool> {
+        self.signed.signed_by(keys)
+    }
+
+    /// Whether `key` signed the manifest.
+    #[cfg(test)]
+    pub(crate) fn verify(&self, key: &SigningKey) -> bool {
+        self.signed.verify(key)
+    }
+}
+
+/// A detached signature, read but not yet checked: ES256, its protected header naming its key and
+/// one critical parameter, which a verifier that does not know that parameter refuses.
+#[derive(Clone, Debug)]
+pub(crate) struct Detached {
+    /// The key it says signed it.
+    pub(crate) kid: String,
+    /// What its critical parameter says.
+    pub(crate) claim: String,
+    /// What it says was signed: its header and the payload.
     input: Vec<u8>,
     value: Es256,
 }
 
-impl Signature {
+impl Detached {
     /// Reads a `.jws` file, `header..signature` with the payload left out, as a signature of
-    /// `manifest`, the bytes of the desk's manifest.
-    pub(crate) fn parse(bytes: &[u8], manifest: &[u8]) -> Result<Self, String> {
+    /// `payload`, whose one critical parameter is `critical`.
+    pub(crate) fn parse(bytes: &[u8], payload: &[u8], critical: &str) -> Result<Self, String> {
         Limit::SignatureBytes
             .check(bytes.len())
             .map_err(|_| format!("it is over {} bytes", Limit::SignatureBytes.max()))?;
@@ -76,37 +115,51 @@ impl Signature {
         };
         let json = URL_SAFE_NO_PAD.decode(header).ok();
         let fields = json.and_then(|json| serde_json::from_slice::<Map<String, Value>>(&json).ok());
-        let (kid, place) = read_header(&fields.ok_or("its header is not JSON in base64url")?)?;
+        let fields = fields.ok_or("its header is not JSON in base64url")?;
+        let (kid, claim) = read_header(&fields, critical)?;
         let bytes = URL_SAFE_NO_PAD.decode(signature).ok();
         let signature = bytes.and_then(|bytes| Es256::from_slice(&bytes).ok());
         Ok(Self {
             kid,
-            place,
+            claim,
             value: signature.ok_or("it is not an ES256 signature")?,
-            input: signing_input(header, manifest),
+            input: signing_input(header, payload),
         })
     }
 
-    /// Whether `key` signed the manifest.
+    /// Whether one of `keys` with the kid it names signed the payload: `None` when none of them
+    /// has that kid. Several may, as while a key is replaced.
+    pub(crate) fn signed_by<'a>(
+        &self,
+        keys: impl IntoIterator<Item = &'a SigningKey>,
+    ) -> Option<bool> {
+        let mut named = keys
+            .into_iter()
+            .filter(|key| key.kid == self.kid)
+            .peekable();
+        named.peek()?;
+        Some(named.any(|key| self.verify(key)))
+    }
+
+    /// Whether `key` signed the payload.
     pub(crate) fn verify(&self, key: &SigningKey) -> bool {
         key.key.verify(&self.input, &self.value).is_ok()
     }
 }
 
-/// The key's id and the place, from a header that is ES256, with a `crit` that names exactly the
-/// place, so that a verifier that does not know it refuses the signature.
-fn read_header(header: &Map<String, Value>) -> Result<(String, Prefix), String> {
+/// The key's id and what `critical` says, from a header that is ES256, with a `crit` that names
+/// exactly `critical`, so that a verifier that does not know it refuses the signature.
+fn read_header(header: &Map<String, Value>, critical: &str) -> Result<(String, String), String> {
     let text = |name: &str| header.get(name).and_then(Value::as_str);
     if text("alg") != Some("ES256") {
         return Err("its alg is not ES256".to_owned());
     }
-    if header.get("crit") != Some(&Value::from(vec![PLACE])) {
-        return Err(format!("its crit is not [\"{PLACE}\"]"));
+    if header.get("crit") != Some(&Value::from(vec![critical])) {
+        return Err(format!("its crit is not [\"{critical}\"]"));
     }
     let kid = text("kid").ok_or("its header has no kid")?;
-    let place = text(PLACE).ok_or_else(|| format!("its header has no {PLACE}"))?;
-    let place = Prefix::parse(place).map_err(|why| format!("its {PLACE}: {why}"))?;
-    Ok((kid.to_owned(), place))
+    let claim = text(critical).ok_or_else(|| format!("its header has no {critical}"))?;
+    Ok((kid.to_owned(), claim.to_owned()))
 }
 
 /// What ES256 signs: the protected header, a dot, and the payload, both in base64url.
@@ -136,9 +189,9 @@ mod tests {
         let signature = URL_SAFE_NO_PAD
             .decode("DtEhU3ljbEg8L38VWAfUAqOyKAM6-Xx-F4GawxaepmXFCgfTjDxw5djxLa8ISlSApmWQxfKTUJqPP3-Kg6NU1Q")
             .unwrap();
-        let signed = |payload: &[u8]| Signature {
+        let signed = |payload: &[u8]| Detached {
             kid: "rfc".to_owned(),
-            place: Prefix::parse(PLACE_URL).unwrap(),
+            claim: PLACE_URL.to_owned(),
             input: signing_input("eyJhbGciOiJFUzI1NiJ9", payload),
             value: Es256::from_slice(&signature).unwrap(),
         };
@@ -154,7 +207,7 @@ mod tests {
         let jws = signer.sign(MANIFEST, PLACE_URL);
         let signature = Signature::parse(&jws, MANIFEST).unwrap();
         assert_eq!(
-            (signature.kid.as_str(), signature.place.as_str()),
+            (signature.kid(), signature.place.as_str()),
             ("acme-2026", PLACE_URL)
         );
         assert!(signature.verify(&key));

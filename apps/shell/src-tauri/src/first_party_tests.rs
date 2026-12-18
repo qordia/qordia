@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use qordia_manifest::{FIRST_PARTY, INSPECTOR};
+use qordia_manifest::{FIRST_PARTY, INSPECTOR, ships_with_runtime};
 use serde_json::Value;
 use tauri::test::MockRuntime;
 use url::Url;
@@ -39,6 +39,14 @@ fn each_first_party_module_ships_with_the_runtime_and_works_with_its_version() {
                 &format!("modules/{package}/{file}"),
                 "{package}: {file}"
             );
+        }
+    }
+    // And none other, as the CLI takes the desk to need nothing installed for these.
+    for shipped in resources.as_object().unwrap().values() {
+        let shipped = shipped.as_str().unwrap();
+        if let Some(path) = shipped.strip_prefix("modules/") {
+            let package = path.splitn(3, '/').take(2).collect::<Vec<_>>().join("/");
+            assert!(ships_with_runtime(&package), "{shipped}");
         }
     }
 }

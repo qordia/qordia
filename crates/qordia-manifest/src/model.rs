@@ -43,6 +43,7 @@ pub struct Manifest {
     pub(crate) strings: Vec<ModuleSource>,
     /// The most that users may take out of any window.
     pub(crate) protection: Protection,
+    pub(crate) runtime_version: Option<semver::Version>,
 }
 
 /// The bytes a manifest was parsed from, of which `Debug` shows only how many there are, as
@@ -179,6 +180,12 @@ impl Manifest {
     #[must_use]
     pub const fn team(&self) -> Option<&DeskTeam> {
         self.team.as_ref()
+    }
+
+    /// The runtime's version the desk is made for, if it names one.
+    #[must_use]
+    pub const fn runtime_version(&self) -> Option<&semver::Version> {
+        self.runtime_version.as_ref()
     }
 
     /// Where each of its string packages comes from, in its order.

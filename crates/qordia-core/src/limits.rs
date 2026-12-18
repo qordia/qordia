@@ -151,6 +151,14 @@ pub enum Limit {
     ModuleBytes,
     /// Most files and folders in a module's `.tgz`.
     ModuleFiles,
+    /// Largest statement of a release of the runtime, which lists its files, in bytes (4 MiB).
+    RuntimeStatementBytes,
+    /// Most files of the runtime for one platform, and most files and folders in its package's
+    /// `.tgz`.
+    RuntimeFiles,
+    /// Largest runtime for one platform, in bytes: its files together, its package's `.tgz`, and
+    /// what that unpacks to (512 MiB).
+    RuntimeBytes,
     /// Most certificates from the user's store weighed when a server asks for a client
     /// certificate.
     ClientCertificates,
@@ -254,7 +262,7 @@ pub enum Limit {
 
 impl Limit {
     /// Every limit, so tests can hit each one.
-    pub const ALL: [Self; 111] = [
+    pub const ALL: [Self; 114] = [
         Self::ContextPayloadBytes,
         Self::ListenersPerChannel,
         Self::WindowsPerApp,
@@ -322,6 +330,9 @@ impl Limit {
         Self::PolicyBytes,
         Self::ModuleBytes,
         Self::ModuleFiles,
+        Self::RuntimeStatementBytes,
+        Self::RuntimeFiles,
+        Self::RuntimeBytes,
         Self::ClientCertificates,
         Self::Tunnels,
         Self::ProxyHeadBytes,
