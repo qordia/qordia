@@ -201,6 +201,14 @@ async function shared(desk) {
 
 /** @param {string} desk */
 async function installer(desk) {
+  // Under an id no step ran, as on a computer that never ran the desk. Where one did, macOS asks its
+  // user before the installed app, signed again, reads the key that run kept in the keychain.
+  const manifest = join(desk, 'qordia.json');
+  /** @type {unknown} */
+  const parsed = JSON.parse(readFileSync(manifest, 'utf8'));
+  const { platform } = /** @type {{ platform: { id: string } }} */ (parsed);
+  platform.id = 'installed-desk';
+  writeFileSync(manifest, JSON.stringify(parsed, null, 2));
   await exec('npm', ['run', 'package', '--', '--installer'], desk);
   const dist = join(desk, 'dist');
   const setup = readdirSync(dist).find((file) => /\.(exe|dmg)$/.test(file));
