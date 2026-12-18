@@ -37,7 +37,8 @@
     "test:state": "pnpm --filter @qordia/storage-server... build && node tools/state/run.mjs && node tools/state/sync.mjs && node tools/state/leaving.mjs",
     "test:state:sqlserver": "pnpm --filter @qordia/storage-server... --filter @qordia/storage-sqlserver... build && node tools/state/sync.mjs @qordia/storage-sqlserver",
     "test:storage": "pnpm --filter @qordia/storage-*... build && node tools/storage/run.mjs",
-    "changeset": "changeset"
+    "changeset": "changeset",
+    "version-packages": "changeset version && node tools/release/version.mjs"
   },
   "devDependencies": {
     "@qordia/node": "workspace:*",

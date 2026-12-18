@@ -57,6 +57,10 @@ jobs:
       - name: Lint
         run: pnpm lint
 
+      # docs/adr/0021-releases-and-updates.md
+      - name: One version for the CLI and the runtime
+        run: node tools/release/version.mjs --check
+
       - name: Test
         run: pnpm test
 

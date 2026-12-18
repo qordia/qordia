@@ -6,13 +6,13 @@
 // It signs with a key made for this run alone, which only the CLI it packs trusts, and keeps no
 // private key. M9's release pipeline signs with the real key instead.
 import { generateKeyPairSync } from 'node:crypto';
-import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import { npmPack } from '../runtime/node.mjs';
 import { run, untar } from '../runtime/programs.mjs';
-import { DEBUG, buildRuntime, copyRuntime } from './build.mjs';
+import { DEBUG, buildRuntime, copyRuntime, releaseVersion } from './build.mjs';
 
 const [out, ...flags] = process.argv.slice(2);
 if (out === undefined || flags.some((flag) => flag !== '--build')) {
@@ -40,9 +40,7 @@ const built = pathToFileURL(resolve('packages/cli/dist/index.js')).href;
 /** @type {unknown} */
 const loaded = await import(built);
 const cli = /** @type {typeof import('../../packages/cli/src/index')} */ (loaded);
-/** @type {unknown} */
-const cliManifest = JSON.parse(readFileSync('packages/cli/package.json', 'utf8'));
-const { version } = /** @type {{ version: string }} */ (cliManifest);
+const version = releaseVersion();
 const key = generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey;
 
 run('pnpm', [...select('--filter-prod'), 'pack', '--pack-destination', packages], '.');

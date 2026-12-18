@@ -1,5 +1,6 @@
-// Builds the runtime, for the tests and for a release, and copies what it built.
-import { chmodSync, cpSync } from 'node:fs';
+// Builds the runtime, for the tests and for a release, copies what it built, and names the version
+// of a release.
+import { chmodSync, cpSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { run } from '../runtime/programs.mjs';
@@ -55,4 +56,11 @@ export function copyRuntime(build, files) {
   cpSync(join(build.folder, 'modules'), join(files, 'modules'), { recursive: true });
   chmodSync(join(files, program), 0o755);
   return program;
+}
+
+/** The version of a release: the CLI's, which Changesets keeps the runtime's too (ADR 0021). */
+export function releaseVersion() {
+  /** @type {unknown} */
+  const cli = JSON.parse(readFileSync('packages/cli/package.json', 'utf8'));
+  return /** @type {{ version: string }} */ (cli).version;
 }
