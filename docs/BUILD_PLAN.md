@@ -937,10 +937,10 @@ Acceptance:
 - [x] `qordia add extension --node` produces a working extension with no compile step.
 
 Left open when M8 was done (18 Dec 2026):
-- CI has not run this branch, so the job of the first check has not run on its runners. Here, on Windows, it passes with `cargo` off the PATH, but for the installer. `pnpm test` passes on Linux too, in WSL.
-- No installer has been made yet. NSIS is not installed on the computer M8 was built on, and running the `makensis` the CLI downloads waits for its owner's OK. The setup program's script, its uninstaller's and the program's name and icon are tested as the CLI writes them, not as NSIS and Windows run them.
+- CI has not run this branch, so the job of the first check has not run on its runners. Here, on Windows, every step of it passes with `cargo` off the PATH, the installer's too. `pnpm test` passes on Linux too, in WSL.
+- The installer has run only here, on Windows, made by the NSIS 3.13 the CLI downloads and checks: it installed the desk for the user without a word, the desk opened, and its uninstaller took away what it wrote and left a file of the user's beside it. It was not signed, nor downloaded, so SmartScreen never saw it.
 - Nothing of M8 has run on macOS: the CLI there, its `.app` and DMG (M9).
-- The second check is timed only here: 16 to 19 s from `npx create-qordia` to two linked apps, with npm's cache and the runtime's empty and `cargo` off the PATH, but from a registry on this computer. A clean computer with the public registry needs the packages published (M9).
+- The second check is timed only here: 14 to 19 s from `npx create-qordia` to two linked apps, with npm's cache and the runtime's empty and `cargo` off the PATH, but from a registry on this computer. A clean computer with the public registry needs the packages published (M9).
 - M8 ships no key that signs a release of the runtime, so the CLI trusts none yet. The test builds the CLI with a key made for each run (M9 and E7).
 
 How the checks run, all on the real runtime and with no Rust on the PATH: `pnpm test:create` packs what a release would publish, then `tools/create/run.mjs` installs it from a registry of its own and runs each step, as CI's `zero-compile` job does on Windows and macOS. The third and fourth checks are its steps 7 and 3: the CLI refuses a runtime with a file changed (`qordia-shell.exe is not the file its release signed`) and one with its statement changed (`its signature is not of its statement`), and an extension from `qordia add extension --node` joins the desk.
