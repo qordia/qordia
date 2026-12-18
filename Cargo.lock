@@ -4778,6 +4778,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "qordia-releases"
+version = "0.0.0"
+dependencies = [
+ "proptest",
+ "qordia-core",
+ "qordia-types",
+ "semver",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "qordia-runtime"
 version = "0.0.0"
 dependencies = [

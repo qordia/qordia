@@ -96,8 +96,9 @@ can pin one, and update it. Three things shape the design:
   `bad/<v>`, `up/<v>` and `checked/<channel>`. Two launchers and the updaters of two runtimes add
   facts at once, and none overwrites another's. The runtime adds `up/<v>` when its desk is up,
   which is also when E9's watcher starts watching it. The launcher waits a bounded time after a
-  start; a crash before `up` marks the version bad and starts the one before it. An error the
-  runtime reports, such as a bad manifest or a policy refusal, is not a crash.
+  start; a crash before `up`, of a version never up on this computer, marks it bad and starts the
+  one before it, if another kept version may run. A version that ran here is not a bad update, so
+  one crash does not remove it for good, and a desk with no other version is not locked out. An error the runtime reports, such as a bad manifest or a policy refusal, is not a crash.
 
 ### Updates
 
@@ -108,14 +109,17 @@ can pin one, and update it. Three things shape the design:
 - **When.** Only a runtime the launcher started, with `UpdateMode` `self`. A minute after it starts,
   then every 6 hours, unless the fact `checked/<channel>` says another runtime of the same user
   checked within 6 hours, it reads `https://qordia.app/releases/<channel>.json`
-  (`schemas/runtime-channel.v1.json`). A version not above the highest verified ends the check there.
+  (`schemas/runtime-channel.v1.json`). A version not above the highest verified on the channel ends the check there.
   A newer one is fetched and verified through `Network` and installed beside the others, and the
   runtime records `update.applied` or `update.rejected`. The next start uses it; a
   running desk is not touched. `site.yml` writes the channel files from the published releases:
   `stable` takes no pre-release, and `beta` the newer of the newest pre-release and the newest stable.
 - **Downgrades.** The channel file is not signed, so a hostile or stale copy can hold updates back
   (not prevented here), offer something false (it fails verification) or offer an older version: one
-  at or below the highest version this user ever verified is refused before anything is fetched.
+  at or below the highest version on the channel this user ever verified is refused before anything
+  is fetched. Stable compares with stable releases only, so a user back from beta still gets stable
+  updates below the pre-release they tried. A version with build metadata is refused, as semver
+  would compare it above the same release without.
   The signature names its version in a protected header, so one release cannot pass as another.
   That is what the Tauri plugin's `requireSignedVersion` does against CVE-2026-95625.
 - **Pins and withdrawn versions.** A desk may pin an older signed version, and gets it. A release
@@ -126,8 +130,10 @@ can pin one, and update it. Three things shape the design:
 - **Rollback** fetches nothing: it picks among versions already verified and installed, so it is not
   a downgrade. It happens on its own after a crash before `up`, and by hand with
   `qordia-launcher --rollback`, which marks the newest bad.
-- **Cleanup.** Fetched versions that have not started in 30 days are removed, except the newest on
-  each channel and any a running desk uses.
+- **Cleanup.** Fetched versions that have not started in 30 days, or of which nothing is recorded,
+  are removed, except the newest on each channel that policy allows, the newest of those that were
+  up here, which a rollback needs, and any a running desk uses; a fetched copy of a version an
+  installer keeps too is removed at once. Facts of `bad/` are never forgotten.
 - **Policy.** `UpdateMode`: `self` fetches the channel's updates and pinned versions, `managed`
   fetches only pinned versions as IT installs the rest, `off` fetches nothing. Unset, it is
   `managed` where the launcher was installed for the whole computer (the machine-wide MSI, or the

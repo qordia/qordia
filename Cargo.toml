@@ -28,6 +28,7 @@ qordia-manifest = { path = "crates/qordia-manifest" }
 qordia-modules = { path = "crates/qordia-modules" }
 qordia-permissions = { path = "crates/qordia-permissions" }
 qordia-policy = { path = "crates/qordia-policy" }
+qordia-releases = { path = "crates/qordia-releases" }
 qordia-runtime = { path = "crates/qordia-runtime" }
 qordia-strings = { path = "crates/qordia-strings" }
 qordia-sys-windows = { path = "crates/qordia-sys-windows" }

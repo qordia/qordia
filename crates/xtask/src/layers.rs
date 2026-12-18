@@ -15,7 +15,7 @@ pub(crate) enum Layer {
     Tooling,
 }
 
-const DOMAIN: [&str; 11] = [
+const DOMAIN: [&str; 12] = [
     "qordia-audit",
     "qordia-manifest",
     "qordia-fdc3",
@@ -25,6 +25,7 @@ const DOMAIN: [&str; 11] = [
     "qordia-workspace",
     "qordia-modules",
     "qordia-policy",
+    "qordia-releases",
     "qordia-theme",
     "qordia-strings",
 ];
