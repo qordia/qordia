@@ -9,6 +9,8 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
+dirs = { workspace = true }
+qordia-audit = { workspace = true }
 qordia-core = { workspace = true }
 qordia-manifest = { workspace = true }
 qordia-policy = { workspace = true }
@@ -16,10 +18,13 @@ qordia-releases = { workspace = true }
 qordia-runtime = { workspace = true }
 qordia-types = { workspace = true }
 semver = { workspace = true }
+sysinfo = { workspace = true }
 tracing = { workspace = true }
+url = { workspace = true }
 
 [dev-dependencies]
 qordia-releases = { workspace = true, features = ["fakes"] }
+serde_json = { workspace = true }
 tempfile = { workspace = true }
 
 [lints]

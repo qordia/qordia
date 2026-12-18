@@ -4,6 +4,7 @@
 
 use std::sync::{Arc, Mutex};
 
+use qordia_adapter_audit::LocalFolder;
 use qordia_adapter_bridge::{Clients, Launcher, Programs, Server, forget_bridge_file, open};
 use qordia_adapter_http::SystemClock;
 use qordia_adapter_tauri::desk_ends;
@@ -14,8 +15,6 @@ use qordia_policy::Policies;
 use qordia_runtime::{Bridge as BridgePort, Processes, Runtime};
 use qordia_types::BridgeDesk;
 use tauri::{App, AppHandle, Manager, RunEvent};
-
-use crate::folders::Kept;
 
 /// The bridge a desk opens once its runtime runs: what it serves, and the runtime's `Bridge` port.
 pub(crate) struct Bridge {
@@ -30,7 +29,7 @@ impl Bridge {
     pub(crate) fn of(
         manifest: &Manifest,
         policies: &Policies,
-        kept: &Kept,
+        kept: &LocalFolder,
         entropy: Arc<dyn Entropy>,
     ) -> Option<Self> {
         let folder = kept.bridge()?;

@@ -4394,6 +4394,7 @@ checksum = "d55d956fa96f5ec02be2e13af0e20391a5aa83d6a074e3ad368959d0fab299ea"
 name = "qordia-adapter-audit"
 version = "0.0.0"
 dependencies = [
+ "dirs",
  "minidumper-child",
  "qordia-audit",
  "qordia-core",
@@ -4404,6 +4405,7 @@ dependencies = [
  "sysinfo",
  "tempfile",
  "tracing",
+ "tracing-subscriber",
  "whoami",
  "winsafe",
  "zip",
@@ -4506,6 +4508,7 @@ dependencies = [
  "qordia-types",
  "serde_json",
  "tempfile",
+ "tracing",
  "windows-registry",
  "windows-result",
 ]
@@ -4527,6 +4530,8 @@ dependencies = [
 name = "qordia-adapter-releases"
 version = "0.0.0"
 dependencies = [
+ "dirs",
+ "qordia-audit",
  "qordia-core",
  "qordia-manifest",
  "qordia-policy",
@@ -4534,8 +4539,11 @@ dependencies = [
  "qordia-runtime",
  "qordia-types",
  "semver",
+ "serde_json",
+ "sysinfo",
  "tempfile",
  "tracing",
+ "url",
 ]
 
 [[package]]
@@ -4718,6 +4726,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "qordia-launcher"
+version = "0.0.0"
+dependencies = [
+ "qordia-adapter-audit",
+ "qordia-adapter-http",
+ "qordia-adapter-policy",
+ "qordia-adapter-releases",
+ "qordia-adapter-tauri",
+ "qordia-audit",
+ "qordia-core",
+ "qordia-policy",
+ "qordia-releases",
+ "qordia-runtime",
+ "semver",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-deep-link",
+ "tracing",
+]
+
+[[package]]
 name = "qordia-manifest"
 version = "0.0.0"
 dependencies = [
@@ -4846,6 +4876,7 @@ dependencies = [
  "qordia-adapter-http",
  "qordia-adapter-keyring",
  "qordia-adapter-policy",
+ "qordia-adapter-releases",
  "qordia-adapter-sqlite",
  "qordia-adapter-tauri",
  "qordia-audit",
@@ -4854,6 +4885,7 @@ dependencies = [
  "qordia-manifest",
  "qordia-modules",
  "qordia-policy",
+ "qordia-releases",
  "qordia-runtime",
  "qordia-strings",
  "qordia-theme",
@@ -4867,7 +4899,6 @@ dependencies = [
  "tauri-plugin-deep-link",
  "tauri-plugin-single-instance",
  "tracing",
- "tracing-subscriber",
  "url",
 ]
 

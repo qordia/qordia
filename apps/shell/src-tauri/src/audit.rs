@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use qordia_adapter_audit::{AuditFile, Processes, installation, origin, os};
+use qordia_adapter_audit::{AuditFile, LocalFolder, Processes, installation, origin, os};
 use qordia_adapter_http::{
     Exporting, Network, Readings, SystemClock, audit_sinks, metrics_exporter, telemetry_exporter,
 };
@@ -16,14 +16,12 @@ use qordia_policy::{Policies, TelemetryPolicy};
 use qordia_runtime::Runtime;
 use tauri::AppHandle;
 
-use crate::folders::Kept;
-
 /// The auditor of this run, which started at `start`. It writes the audit file, in the audit
 /// folder the runtime `kept`, not a desk's, as policy may refuse a desk before it is known. It
 /// also sends to the places `policies` name, over `network`, with the tokens `secrets` keep for
 /// them: none if either is missing.
 pub(crate) fn auditor(
-    kept: &Kept,
+    kept: &LocalFolder,
     start: Timestamp,
     policies: Option<&Policies>,
     network: Option<&Network>,
@@ -60,7 +58,7 @@ pub(crate) fn metrics(
     app: &AppHandle,
     runtime: &Arc<Runtime>,
     policy: &TelemetryPolicy,
-    kept: &Kept,
+    kept: &LocalFolder,
     ids: &dyn IdGen,
     network: &Network,
     secrets: &Arc<OsKeyring>,

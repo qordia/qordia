@@ -1,10 +1,12 @@
 //! The `RuntimeStore` port over folders (ADR 0021): the runtimes a computer keeps side by side, in
 //! the user's folder and an installer's, each copy in the folder of its version, and the facts
-//! recorded of them in the user's, one file each.
+//! recorded of them in the user's, one file each. And the `Runs` port, over their programs.
 #![forbid(unsafe_code)]
 
 mod copies;
 mod facts;
+mod programs;
+mod published;
 
 use std::fs;
 use std::io::ErrorKind;
@@ -14,15 +16,67 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use qordia_core::{Limit, Timestamp};
 use qordia_policy::RUNTIME_FOLDER;
 use qordia_releases::{Fact, Facts, Keeper, Kept, Listing, Release, RuntimeStore, StoreError};
-use qordia_runtime::inside;
+use qordia_runtime::{Installed, inside};
 use qordia_types::policy_v1::UpdateChannel;
 use semver::Version;
+
+pub use published::Published;
+use published::test_value;
 
 /// The folder of the copies, in the user's folder and in an installer's.
 const RUNTIMES: &str = "runtimes";
 
 /// The folder of the facts, in the user's folder.
 const FACTS: &str = "facts";
+
+/// The user's folder of runtimes and facts, if the computer names a folder for local data:
+/// `%LOCALAPPDATA%\Qordia` on Windows, `~/Library/Application Support/Qordia` on macOS, and
+/// `~/.local/share/qordia` on Linux. In a debug build, `QORDIA_TEST_USER_FOLDER` may name another,
+/// for tests.
+#[must_use]
+pub fn user_folder() -> Option<PathBuf> {
+    if let Some(folder) = test_value("QORDIA_TEST_USER_FOLDER") {
+        return Some(PathBuf::from(folder));
+    }
+    let name = if cfg!(target_os = "linux") {
+        "qordia"
+    } else {
+        "Qordia"
+    };
+    dirs::data_local_dir().map(|local| local.join(name))
+}
+
+/// The folder where the installer of the launcher `launcher` keeps runtimes: the launcher's own
+/// on Windows, and `/Library/Application Support/Qordia` on macOS. None elsewhere, as no installer
+/// keeps runtimes there, and where it is the user's folder `user`, as when an installer for the
+/// user puts the launcher there: its copies are the user's.
+#[must_use]
+pub fn installer_folder(launcher: &Path, user: &Path) -> Option<PathBuf> {
+    let folder = if cfg!(windows) {
+        launcher.parent().map(Path::to_path_buf)
+    } else if cfg!(target_os = "macos") {
+        Some(PathBuf::from("/Library/Application Support/Qordia"))
+    } else {
+        None
+    }?;
+    let same = match (folder.canonicalize(), user.canonicalize()) {
+        (Ok(folder), Ok(user)) => folder == user,
+        _ => folder == user,
+    };
+    (!same).then_some(folder)
+}
+
+/// Who the launcher `launcher` was installed for: the whole computer where it is outside the
+/// user's home folder, as in Program Files or `/Applications`, or where that folder cannot be
+/// found.
+#[must_use]
+pub fn installed_for(launcher: &Path) -> Installed {
+    let home = dirs::home_dir().and_then(|home| home.canonicalize().ok());
+    match home {
+        Some(home) if inside(&home, launcher).is_ok() => Installed::User,
+        _ => Installed::Computer,
+    }
+}
 
 /// The runtimes kept in the user's folder and in an installer's, and the facts recorded in the
 /// user's.

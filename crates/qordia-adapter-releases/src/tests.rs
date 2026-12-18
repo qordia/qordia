@@ -175,3 +175,13 @@ fn a_folder_of_copies_that_cannot_be_read_is_passed_over() {
     store.keep(&release(Version::new(1, 0, 0))).unwrap();
     assert_eq!(store.kept().unwrap(), [mine(1)]);
 }
+
+#[test]
+#[cfg(windows)]
+fn an_installer_keeps_runtimes_beside_the_launcher_unless_that_is_the_users_folder() {
+    let (user, installed) = (TempDir::new().unwrap(), TempDir::new().unwrap());
+    let launcher = |folder: &TempDir| folder.path().join("qordia-launcher.exe");
+    let found = installer_folder(&launcher(&installed), user.path());
+    assert_eq!(found.as_deref(), Some(installed.path()));
+    assert_eq!(installer_folder(&launcher(&user), user.path()), None);
+}

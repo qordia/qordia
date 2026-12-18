@@ -59,9 +59,13 @@ can pin one, and update it. Three things shape the design:
   that a folder holds exactly the files its statement lists, each of its size and SHA-256, which the
   CLI calls through `qordia-adapter-cli-wasm`. The new domain crate `qordia-releases` owns which
   installed version runs, when to fetch one and when to remove one, with the `RuntimeStore` port; it
-  holds no cryptography. The use cases are in `qordia-runtime::releases`, over the `Fetch` port.
+  holds no cryptography. The use cases are in `qordia-runtime::releases`, over the `Fetch` port and
+  the `Runs` port, which starts a kept runtime's program and tells how it ended.
   `qordia-adapter-releases` keeps the folders and starts programs. The launcher's trusted keys are
-  `packages/cli/runtime-keys.json`, built in; only a debug build takes a test key.
+  `packages/cli/runtime-keys.json`, built in; only a debug build takes a test key, and test places
+  for releases, channels and the user's folder. The launcher reads machine policy as the runtime
+  does, and opens nothing while it cannot. It logs into the runtime's logs folder, which
+  diagnostics collect.
 - **One layout, one check.** Every kept runtime has the CLI's layout: the folder `runtime/` beside
   the statement and its signature. Each start checks the signature and the size of each file,
   wherever the runtime is kept. Where it is kept decides only who removes it:
@@ -73,9 +77,13 @@ can pin one, and update it. Three things shape the design:
   The user's are apart from the CLI's cache, which may be emptied at any time, as these are what
   desks run on, offline too.
 - **How the launcher learns the pin.** From the desk's file, or, for a desk at a URL, from the
-  runtime's kept copy of its manifest (ADR 0017), so it fetches nothing the runtime fetches again;
-  only a desk's first start fetches the manifest twice. A pin changed on the server takes effect at
-  the desk's next start; until then the runtime that opens it warns, as below.
+  runtime's kept copy of its manifest (ADR 0017), so it fetches nothing the runtime fetches again.
+  Without a copy, it fetches a desk that `--manifest <url>` names, from where policy lets a desk
+  open, so only such a desk's first start fetches the manifest twice; an unsigned one, of which no
+  copy is kept, is fetched twice each time. A desk a link names, which any web page may open, is
+  never fetched before its user confirms it: without a copy it opens on the newest version. A
+  sign-in's link has no pin, as any runtime hands it to its desk. A pin changed on the server takes
+  effect at the desk's next start; until then the runtime that opens it warns, as below.
 - **Which runtime starts.** A desk that pins a version gets it; if it is missing it is fetched and
   verified, unless `UpdateMode` is `off`. Otherwise, or if that fails, the newest version allowed
   starts, and it warns, as today: a desk is never locked out. A desk without a pin gets the newest
@@ -86,12 +94,14 @@ can pin one, and update it. Three things shape the design:
   through whichever version the launcher hands it to. So the single-instance plugin's `semver`
   feature stays off, and a plugin update that changes how it hands over is a breaking change.
 - **Links.** The launcher passes a `qordia://launch` link to the runtime as the link, never as a
-  manifest path, so the runtime still asks the user before it opens a desk from a link; it adds
-  `--from-launcher`. On Windows one program registers `qordia://`: the launcher where one is
-  installed, else the runtime, as today. On macOS each `Qordia.app` declares it too, as a
-  developer with only the CLI signs in through it; there a runtime started by a link without
-  `--from-launcher` hands the link to an installed launcher. The launcher's bundle id is
-  `app.qordia.launcher`; it reads the runtime's policy domain.
+  manifest path, so the runtime still asks the user before it opens a desk from a link. It passes
+  its own arguments on and adds `--from-launcher=user` or `--from-launcher=computer`, who it was
+  installed for, from which the runtime takes `UpdateMode` where policy sets none, as the launcher
+  does. On Windows one program registers `qordia://`: the launcher where one is installed, each
+  time it starts, else the runtime, as today; a runtime the launcher started does not. On macOS
+  each `Qordia.app` declares it too, as a developer with only the CLI signs in through it; there a
+  runtime started by a link without `--from-launcher` hands the link to an installed launcher. The
+  launcher's bundle id is `app.qordia.launcher`; it reads the runtime's policy domain.
 - **What the launcher remembers** is one small file per fact under `facts/` in the user's folder:
   `verified/<v>`, `bad/<v>`, `up/<v>` and `checked/<channel>`, each holding when it was last
   recorded. Its name is the fact, so one whose time cannot be read still counts. Two launchers and
@@ -101,15 +111,24 @@ can pin one, and update it. Three things shape the design:
   whole, and moved aside before it is removed, so none is ever half there. A folder of copies that
   cannot be read, or holds over 1024 entries, is passed over; a folder of facts that cannot be
   read is an error, as a version marked bad must never run. The runtime adds `up/<v>` when its
-  desk is up, which is also when E9's watcher starts watching it. The launcher waits a bounded
-  time after a start; a crash before `up`, of a version never up on this computer, marks it bad and
-  starts the one before it, if another kept version passes its check and may run. A version that
+  desk is up, which is also when E9's watcher starts watching it. The launcher waits until the
+  runtime ends or its desk is up, for at most ten minutes, as the user may confirm the desk and
+  sign in first; a crash after that is not marked. A crash before `up`, of a version never up on
+  this computer, marks it bad and starts the one before it, if another kept version passes its
+  check and may run. A crash is what Windows ends a program with for what it did, a panic, or a
+  signal on macOS that no one sent to end it, the rule E9's watcher follows too. A version that
   ran here is not a bad update, so one crash does not remove it for good, and a desk with no other
   version is not locked out. An error the runtime reports, such as a bad manifest or a policy
-  refusal, is not a crash. A copy that is not whole or fails its check is removed from the user's
-  folder and passed over where an installer keeps it; one that cannot be read now, such as a file
-  another program has open, is passed over. What cannot be removed or recorded is a warning, never
-  a reason a desk does not open.
+  refusal, is not a crash, nor is a runtime that hands over to its desk running already. After a
+  start, the cleanup runs, keeping each version whose program a process of this computer runs; if
+  the processes cannot be read, nothing is removed. A copy that is not whole or fails its check is
+  removed from the user's folder and passed over where an installer keeps it. It fails its check
+  when its files are not those its statement lists, or it is not the release it says: its
+  signature is not of its statement, or it is of another version. One that cannot be checked is
+  passed over and kept, as fetching it again gives the same: it cannot be read now, such as a file
+  another program has open; a key not trusted here signed it, or it is in a form this build does
+  not take, as a later release's may be; or the keys trusted here cannot be read. What cannot be
+  removed or recorded is a warning, never a reason a desk does not open.
 
 ### Updates
 

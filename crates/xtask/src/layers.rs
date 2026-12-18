@@ -81,7 +81,7 @@ pub(crate) fn layer_of(name: &str) -> Option<Layer> {
         "qordia-types" => Layer::Types,
         "qordia-core" => Layer::Core,
         "qordia-runtime" => Layer::Runtime,
-        "qordia-shell" => Layer::Root,
+        "qordia-shell" | "qordia-launcher" => Layer::Root,
         "xtask" => Layer::Tooling,
         n if SERVICES.contains(&n) => Layer::Root,
         n if n.starts_with("qordia-sys-") => Layer::Sys,

@@ -54,8 +54,8 @@ Rust (`crates/`):
   - `qordia-adapter-postgres`: `StateStore` for the state service, and `Fleet` for the admin service
   - `qordia-adapter-keyring`: `SecretStore`
   - `qordia-adapter-policy`: `PolicySource` from the Windows registry, macOS managed preferences and `/etc/qordia/policy.json`
-  - `qordia-adapter-releases`: `RuntimeStore` over folders: the runtimes a computer keeps side by side, in the user's folder and an installer's, and the facts recorded of them
-  - `qordia-adapter-audit`: `AuditSink` to the rotating audit files, the runtime's log files, who and where a desk's records come from, what its processes use, its crash dumps, the id of the installation, the diagnostics zip, and the watcher process that starts the runtime again after it crashes or hangs
+  - `qordia-adapter-releases`: `RuntimeStore` over folders: the runtimes a computer keeps side by side, in the user's folder and an installer's, and the facts recorded of them; and `Runs`, which starts their programs and tells which run
+  - `qordia-adapter-audit`: `AuditSink` to the rotating audit files, the folder the runtime keeps things in on the computer, the log files of the runtime and the launcher, who and where a desk's records come from, what its processes use, its crash dumps, the id of the installation, the diagnostics zip, and the watcher process that starts the runtime again after it crashes or hangs
   - `qordia-adapter-bridge`: `Transport` over a local authenticated WebSocket (FDC3 Desktop Agent Communication Protocol), used by `@qordia/node` and out-of-process extensions, and `Processes`, which starts and ends the programs of those extensions
   - `qordia-adapter-wasm`: the runtime compiled to WebAssembly for `@qordia/testing`, with in-memory adapters
   - `qordia-adapter-theme-wasm`: `qordia-theme` and `qordia-strings` compiled to WebAssembly for `@qordia/theme/engine`, so the CLI checks and resolves a theme as the runtime does
@@ -68,7 +68,7 @@ Rust (`crates/`):
 Apps and services:
 - `apps/shell`: the Tauri 2 app, shipped as the signed prebuilt **Qordia runtime**. It is a composition root only: it builds adapters, injects them into the runtime and registers commands. It holds no logic and no customer-specific configuration. It reads the manifest at start-up (`--manifest <path|url>` or `qordia://launch?manifest=<url>`).
 - `apps/site`: the website, qordia.app (ADR 0016): VitePress with our own theme. Its docs pages are the files of `docs/`, and `src/nav.ts` is their sidebar. A change to `docs/` is a change to the site.
-- `apps/launcher`: a tiny launcher that installs and selects side-by-side runtime versions, so each desk can pin `runtime.version` in its manifest.
+- `apps/launcher`: the launcher, a Tauri app with no window and a composition root like the shell (ADR 0021). Where it is installed it owns `qordia://` links, picks the runtime version each desk opens on, so each desk can pin `runtime.version` in its manifest, fetches and checks it if need be, and starts it.
 - `services/state-server`: the reference central state service (axum plus Postgres). It reuses `qordia-types`, `qordia-workspace` and `qordia-audit`, and leaves conflicts to the desk (ADR 0007). It is one implementation of the Storage Protocol v1 (ADR 0008).
 - `services/admin-server`: the admin service (axum, and Postgres for the fleet): the desks IT signed and the files they name, their apps as FDC3 app directories filtered by role, and how many installations run which version (ADR 0015). It holds no signing key.
 

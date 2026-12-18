@@ -49,8 +49,7 @@ impl StoredPolicy {
     }
 
     /// Policy where this system keeps it.
-    #[must_use]
-    pub fn of_this_system() -> Self {
+    fn of_this_system() -> Self {
         #[cfg(windows)]
         {
             let (machine, user) = (Place::Registry(Hive::Machine), Place::Registry(Hive::User));
@@ -66,6 +65,27 @@ impl StoredPolicy {
         {
             Self::new(Place::Json(PathBuf::from("/etc/qordia/policy.json")), None)
         }
+    }
+
+    /// Policy where this system keeps it, which the runtime and the launcher read. In a debug
+    /// build, on a computer with no policy at all, `QORDIA_TEST_POLICY` may name a JSON file to
+    /// read as the computer's policy instead, for tests. Where IT sets policy, it is ignored, so
+    /// that it cannot loosen IT's.
+    #[must_use]
+    pub fn for_this_computer() -> Self {
+        let system = Self::of_this_system();
+        #[cfg(debug_assertions)]
+        if let Some(file) = std::env::var_os("QORDIA_TEST_POLICY") {
+            let unset = Read {
+                machine: None,
+                user: None,
+            };
+            if system.read().is_ok_and(|read| read == unset) {
+                return Self::new(Place::Json(PathBuf::from(file)), None);
+            }
+            tracing::warn!("QORDIA_TEST_POLICY is ignored, as this computer has policy");
+        }
+        system
     }
 }
 

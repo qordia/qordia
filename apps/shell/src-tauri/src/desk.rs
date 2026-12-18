@@ -8,6 +8,7 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, sync_channel};
 use std::thread;
 
+use qordia_adapter_audit::LocalFolder;
 use qordia_adapter_http::{HttpIdp, HttpStateService, Network, SystemBrowser, SystemClock};
 use qordia_adapter_keyring::OsKeyring;
 use qordia_adapter_sqlite::SqliteStore;
@@ -22,7 +23,7 @@ use qordia_manifest::{LocalMode, Manifest};
 use qordia_modules::Registry;
 use qordia_policy::Policies;
 use qordia_runtime::{
-    Ports, RoleDefaults, Runtime, StateService, StateSync, SystemNotifier, store_key,
+    Installed, Ports, RoleDefaults, Runtime, StateService, StateSync, SystemNotifier, store_key,
 };
 use qordia_strings::Strings;
 use qordia_theme::ThemeStack;
@@ -30,7 +31,6 @@ use tauri::image::Image;
 use tauri::{App, Manager};
 
 use crate::bridge::{Bridge, open_bridge};
-use crate::folders::Kept;
 use crate::{audit, crashes, diagnostics};
 
 /// A desk with its manifest and modules loaded, ready to start.
@@ -55,11 +55,13 @@ pub(crate) struct Desk {
     pub(crate) headless: bool,
     /// Opened from the copy kept of its manifest, as its server does not answer.
     pub(crate) offline: bool,
+    /// Started by the launcher, installed so.
+    pub(crate) from_launcher: Option<Installed>,
     pub(crate) policies: Policies,
     /// Records what IT may have to account for.
     pub(crate) audit: Arc<Auditor>,
     /// What the runtime keeps on this computer: its logs, audit files and crash dumps.
-    pub(crate) kept: Kept,
+    pub(crate) kept: LocalFolder,
 }
 
 /// Starts `desk`'s runtime in `app`, with the threads that keep it up.
@@ -78,34 +80,21 @@ pub(crate) fn setup(app: &mut App, desk: Desk) -> Result<(), Box<dyn Error>> {
     });
     grant(app, &runtime.access(), &runtime.module_access())?;
     app.manage(Arc::clone(&runtime));
-    let (keyring, random) = (&desk.secrets, OsRandom::default());
-    let telemetry = desk.policies.telemetry();
-    let metrics = telemetry.and_then(|it| {
-        audit::metrics(
-            app.handle(),
-            &runtime,
-            &it,
-            &desk.kept,
-            &random,
-            &desk.network,
-            keyring,
-        )
-    });
-    app.manage(metrics);
-    let reports = webview_crash_reports(app.handle());
-    if let Some(crashes) = desk.kept.crashes() {
-        crashes::send(
-            app.handle(),
-            crashes,
-            reports.clone(),
-            desk.policies.crash_report_url().cloned(),
-            &desk.network,
-            keyring,
-        );
-    }
-    show_in_system(app, desk.headless, desk.icon, desk.kept, reports)?;
+    let watched = (&desk.policies, &desk.kept, &desk.network, &desk.secrets);
+    let reports = report_health(app, &runtime, watched);
+    let launched = desk.from_launcher.is_some();
+    show_in_system(
+        app,
+        (desk.headless, launched),
+        desk.icon,
+        desk.kept,
+        reports,
+    )?;
     if desk.offline {
         runtime.opened_offline();
+    }
+    for reason in &desk.left_out {
+        tracing::warn!(%reason, "a module is left out");
     }
     runtime.left_out(&desk.left_out);
     #[cfg(windows)]
@@ -120,6 +109,9 @@ pub(crate) fn setup(app: &mut App, desk: Desk) -> Result<(), Box<dyn Error>> {
         Ok(()) => {}
     }
     keep_up(runtime, dues, reported)?;
+    if launched {
+        crate::launcher::desk_up(app.package_info().version.clone());
+    }
     // A developer, or the script that runs a headless desk, starts it again themselves.
     #[cfg(windows)]
     if !desk.dev && !desk.headless {
@@ -128,14 +120,42 @@ pub(crate) fn setup(app: &mut App, desk: Desk) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+/// Has `app` export `runtime`'s metrics, and send its crash dumps, where `policies` say, from what
+/// the runtime `kept`, over `network`, with `keyring`. Gives the folder of its webviews' crash
+/// reports, if there is one.
+fn report_health(
+    app: &mut App,
+    runtime: &Arc<Runtime>,
+    (policies, kept, network, keyring): (&Policies, &LocalFolder, &Network, &Arc<OsKeyring>),
+) -> Option<PathBuf> {
+    let random = OsRandom::default();
+    let metrics = policies
+        .telemetry()
+        .and_then(|it| audit::metrics(app.handle(), runtime, &it, kept, &random, network, keyring));
+    app.manage(metrics);
+    let reports = webview_crash_reports(app.handle());
+    if let Some(crashes) = kept.crashes() {
+        let url = policies.crash_report_url().cloned();
+        crashes::send(
+            app.handle(),
+            crashes,
+            reports.clone(),
+            url,
+            network,
+            keyring,
+        );
+    }
+    reports
+}
+
 /// Adds the desk's tray, whose menu saves the diagnostics of the desk that keeps `kept` and has
-/// its webviews' crash `reports` there, and points `qordia://` links at the desk. A `headless`
-/// desk shows nowhere, not even in the Dock.
+/// its webviews' crash `reports` there, and points `qordia://` links at the desk, unless the
+/// launcher that started it owns them. A `headless` desk shows nowhere, not even in the Dock.
 fn show_in_system(
     app: &mut App,
-    headless: bool,
+    (headless, launched): (bool, bool),
     icon: Option<Image<'static>>,
-    kept: Kept,
+    kept: LocalFolder,
     reports: Option<PathBuf>,
 ) -> tauri::Result<()> {
     if headless {
@@ -148,7 +168,9 @@ fn show_in_system(
     };
     tray(app, icon, diagnose)?;
     #[cfg(any(windows, target_os = "linux"))]
-    register_link_scheme(app);
+    if !launched {
+        register_link_scheme(app);
+    }
     Ok(())
 }
 
