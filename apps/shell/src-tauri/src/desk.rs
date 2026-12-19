@@ -153,6 +153,13 @@ fn report_health(
 /// launcher that started it owns them. A `headless` desk shows nowhere, not even in the Dock.
 fn show_in_system(
     app: &mut App,
+    #[cfg_attr(
+        target_os = "macos",
+        expect(
+            unused_variables,
+            reason = "macOS registers links as Qordia is installed"
+        )
+    )]
     (headless, launched): (bool, bool),
     icon: Option<Image<'static>>,
     kept: LocalFolder,
