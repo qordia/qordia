@@ -1,6 +1,6 @@
 {
   "name": "@qordia/node",
-  "version": "0.0.0",
+  "version": "0.1.0-rc.0",
   "description": "A Node.js program's place on a Qordia desk: standard FDC3 3.0 and the desk's state and user, over its local bridge.",
   "license": "MIT OR Apache-2.0",
   "repository": {

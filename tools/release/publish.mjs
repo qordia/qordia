@@ -87,12 +87,12 @@ function files(at, ending) {
 
 /**
  * Publishes the npm package in the tarball `file` with the tag of the release, unless npm has its
- * version already.
+ * version already, as a package with no changeset since the last release keeps its version.
  * @param {string} file
  */
 function publish(file) {
   if (!dry && onNpm(file)) {
-    console.log(`${packageName(file)}@${version} is on npm already`);
+    console.log(`${npmName(file)} is on npm already`);
     return;
   }
   const tagged = ['--access', 'public', '--tag', prerelease ? 'next' : 'latest'];
@@ -136,12 +136,12 @@ function releaseOf() {
 }
 
 /**
- * Whether npm has the package in the tarball `file` at this version. Fails if npm's is not this
+ * Whether npm has the package in the tarball `file` at its version. Fails if npm's is not this
  * file but another build's, which what this run publishes must not stand beside.
  * @param {string} file
  */
 function onNpm(file) {
-  const spec = `${packageName(file)}@${version}`;
+  const spec = npmName(file);
   let held;
   try {
     held = execFileSync('npm', ['view', spec, 'dist.integrity'], {
@@ -164,16 +164,17 @@ function onNpm(file) {
 }
 
 /**
- * The name of the npm package in the tarball `file`.
+ * The npm package in the tarball `file`, as `<name>@<version>`.
  * @param {string} file
  */
-function packageName(file) {
+function npmName(file) {
   const tar = execFileSync(systemTar(), ['-xOzf', file, 'package/package.json'], {
     encoding: 'utf8',
   });
   /** @type {unknown} */
   const parsed = JSON.parse(tar);
-  return /** @type {{ name: string }} */ (parsed).name;
+  const { name, version: own } = /** @type {{ name: string, version: string }} */ (parsed);
+  return `${name}@${own}`;
 }
 
 /**

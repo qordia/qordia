@@ -1,6 +1,6 @@
 {
   "name": "@qordia/i18n",
-  "version": "0.0.0",
+  "version": "0.1.0-rc.0",
   "description": "Strings in the user's locale for Qordia modules and apps: placeholders, plurals and direction.",
   "license": "MIT OR Apache-2.0",
   "repository": {

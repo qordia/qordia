@@ -1,6 +1,6 @@
 {
   "name": "@qordia/storage-s3",
-  "version": "0.0.0",
+  "version": "0.1.0-rc.0",
   "description": "Keeps the documents of @qordia/storage-server in an S3 bucket, or a store that speaks S3 with conditional writes.",
   "license": "MIT OR Apache-2.0",
   "repository": {
