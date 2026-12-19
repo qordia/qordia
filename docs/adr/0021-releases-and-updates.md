@@ -136,16 +136,17 @@ can pin one, and update it. Three things shape the design:
   in place: it runs the new installer or replaces the `.app`, which removes the version a desk pins,
   and it brings a second key in another format. An update is the release the CLI verifies, installed
   beside the others.
-- **When.** Only a runtime the launcher started, with `UpdateMode` `self`. A minute after it starts,
-  then every 6 hours, unless the fact `checked/<channel>` says another runtime of the same user
-  checked within 6 hours, it reads `https://qordia.app/releases/<channel>.json`
+- **When.** Only a runtime the launcher started, with `UpdateMode` `self`. A minute after its desk
+  is up, then every 6 hours, unless the fact `checked/<channel>` says another runtime of the same
+  user checked within 6 hours, it reads `https://qordia.app/releases/<channel>.json`
   (`schemas/runtime-channel.v1.json`). Its readers, like a statement's, ignore a field they do not
   know, as every version ever shipped reads them. A version not above the highest verified on the
   channel ends the check there. A newer one is fetched and verified through `Network` and installed
-  beside the others, and the runtime records `update.applied` or `update.rejected`. The next start
-  uses it; a running desk is not touched. `site.yml` writes the channel files from the published
-  releases: `stable` takes no pre-release, and `beta` the newer of the newest pre-release and the
-  newest stable.
+  beside the others, in the user's folder, and the runtime records `update.applied` or
+  `update.rejected`. The next start uses it; a running desk is not touched. The runtime looks each
+  hour whether a check is due, for a year at most. `site.yml` writes the channel files from the
+  published releases: `stable` takes no pre-release, and `beta` the newer of the newest pre-release
+  and the newest stable.
 - **Downgrades.** The channel file is not signed, so a hostile or stale copy can hold updates back
   (not prevented here), offer something false (it fails verification) or offer an older version: one
   at or below the highest version on the channel this user ever verified is refused before anything

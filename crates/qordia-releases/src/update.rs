@@ -15,13 +15,19 @@ pub const CHECK_EVERY: Duration = Duration::from_hours(6);
 /// How long a version in the user's folder may go unused before the cleanup removes it.
 const UNUSED_FOR: Duration = Duration::from_hours(30 * 24);
 
-/// Whether a runtime checks its channel `now`: only with `UpdateMode` self, and unless a runtime of
-/// the same user checked within [`CHECK_EVERY`]. A check recorded after `now`, as when the clock
-/// was put back, does not hold the next one back.
+/// Whether a runtime with `UpdateMode` `mode` checks its channel at all: only with self.
+#[must_use]
+pub fn checks_for_updates(mode: UpdateMode) -> bool {
+    mode == UpdateMode::Self_
+}
+
+/// Whether a runtime checks its channel `now`: only as [`checks_for_updates`] says, and unless a
+/// runtime of the same user checked within [`CHECK_EVERY`]. A check recorded after `now`, as when
+/// the clock was put back, does not hold the next one back.
 #[must_use]
 pub fn update_due(mode: UpdateMode, facts: &Facts, now: Timestamp) -> bool {
     let recent = |at: Timestamp| at <= now && now < at.saturating_add(CHECK_EVERY);
-    mode == UpdateMode::Self_ && !facts.checked.is_some_and(recent)
+    checks_for_updates(mode) && !facts.checked.is_some_and(recent)
 }
 
 /// Whether to fetch `offered`, the version the channel's file names: only one on the channel that

@@ -17,7 +17,8 @@ pub use choose::{Choice, Rules, choose, newest};
 pub use facts::{Facts, Keeper, Kept, highest_kept};
 pub use store::{Fact, Listing, Release, ReleaseFile, RuntimeStore, StoreError};
 pub use update::{
-    CHECK_EVERY, crash_marks_bad, to_remove, to_roll_back, update_due, wanted_update,
+    CHECK_EVERY, checks_for_updates, crash_marks_bad, to_remove, to_roll_back, update_due,
+    wanted_update,
 };
 
 /// What the tests share.

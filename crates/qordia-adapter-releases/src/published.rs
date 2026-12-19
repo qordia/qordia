@@ -1,7 +1,12 @@
 //! Where Qordia's releases are published, and the keys that sign them: built in, or in a debug
 //! build, what the environment names for tests.
 
+use qordia_core::Clock;
+use qordia_policy::RUNTIME_PLATFORM;
+use qordia_runtime::{Fetch, Releases, Runtimes};
 use url::Url;
+
+use crate::FolderStore;
 
 /// The keys that sign releases, as a JSON Web Key Set, which the CLI trusts too.
 const KEYS: &str = include_str!("../../../packages/cli/runtime-keys.json");
@@ -44,6 +49,38 @@ impl Published {
             releases: place("QORDIA_RUNTIME_MIRROR", RELEASES)?,
             channels: place("QORDIA_TEST_CHANNELS", CHANNELS)?,
         })
+    }
+
+    /// The runtimes `store` keeps, checked against these keys for this computer's platform, with
+    /// `clock` giving the time each fact is recorded at.
+    #[must_use]
+    pub fn runtimes<'a>(
+        &'a self,
+        store: &'a FolderStore,
+        clock: &'a dyn Clock,
+    ) -> Runtimes<'a, FolderStore> {
+        Runtimes {
+            store,
+            clock,
+            keys: &self.keys,
+            platform: RUNTIME_PLATFORM,
+        }
+    }
+
+    /// The runtimes `store` keeps, as [`Self::runtimes`], and these places, which `fetch` reads.
+    #[must_use]
+    pub fn releases<'a, F: Fetch>(
+        &'a self,
+        store: &'a FolderStore,
+        clock: &'a dyn Clock,
+        fetch: &'a F,
+    ) -> Releases<'a, FolderStore, F> {
+        Releases {
+            runtimes: self.runtimes(store, clock),
+            fetch,
+            releases: &self.releases,
+            channels: &self.channels,
+        }
     }
 }
 

@@ -1,8 +1,8 @@
 //! Updates of the runtimes a computer keeps: the check on a channel, a crash, a rollback and the
 //! cleanup.
 
-use qordia_core::Timestamp;
 use qordia_core::fakes::FakeClock;
+use qordia_core::{ErrorCode, Timestamp};
 use qordia_releases::fakes::MemoryStore;
 use qordia_releases::{Fact, Keeper, RuntimeStore};
 use qordia_runtime::{Releases, Update, release_rules};
@@ -35,7 +35,7 @@ fn an_update_is_fetched_when_due_and_newer() {
     let served = serving(Served::default(), &built("1.1.0", &[], 7));
     let served = served.page(&channel, offer("1.1.0").as_bytes());
     let due = |mode, at| update(&store, &served, mode, at);
-    assert!(matches!(due(UpdateMode::Managed, HOUR), Update::NotDue));
+    assert!(matches!(due(UpdateMode::Managed, HOUR), Update::Never));
     assert_eq!(served.asked(), Vec::<String>::new());
     let applied = due(UpdateMode::Self_, HOUR);
     assert!(
@@ -56,24 +56,29 @@ fn an_update_is_fetched_when_due_and_newer() {
 
 #[test]
 #[cfg_attr(miri, ignore = "elliptic-curve arithmetic is too slow under miri")]
-fn an_update_that_cannot_be_fetched_or_read_is_reported_with_its_code() {
+fn an_update_that_cannot_be_fetched_or_read_is_unread_and_one_refused_is_rejected() {
     let store = MemoryStore::new(Vec::new());
     let offer = |raw: &str| json!({"channel": "stable", "version": raw}).to_string();
     let channel = format!("{CHANNELS}stable.json");
     let served = Served::default().page(&channel, offer("1.2.0").as_bytes());
-    let rejected = update(&store, &served, UpdateMode::Self_, 16 * HOUR);
+    let unfetched = update(&store, &served, UpdateMode::Self_, 16 * HOUR);
+    let Update::Unreadable(why) = unfetched else {
+        panic!("{unfetched:?}");
+    };
+    assert_eq!(qordia_core::Classify::code(&why), ErrorCode::NotFound);
+
+    let served = serving(Served::default(), &built("1.2.0", &[], 3));
+    let served = served.page(&channel, offer("1.2.0").as_bytes());
+    let rejected = update(&store, &served, UpdateMode::Self_, 24 * HOUR);
     let Update::Rejected { version: to, why } = rejected else {
         panic!("{rejected:?}");
     };
     assert_eq!(to, version("1.2.0"));
-    assert_eq!(
-        qordia_core::Classify::code(&why),
-        qordia_core::ErrorCode::NotFound
-    );
+    assert!(why.to_string().contains("not trusted here"), "{why}");
 
     let beta = json!({"channel": "beta", "version": "9.0.0"}).to_string();
     let served = Served::default().page(&channel, beta.as_bytes());
-    let unreadable = update(&store, &served, UpdateMode::Self_, 24 * HOUR);
+    let unreadable = update(&store, &served, UpdateMode::Self_, 32 * HOUR);
     let Update::Unreadable(why) = unreadable else {
         panic!("{unreadable:?}");
     };

@@ -17,10 +17,10 @@ use qordia_adapter_releases::{
 use qordia_adapter_tauri::{report_failure, tell};
 use qordia_audit::Exit;
 use qordia_core::Clock;
-use qordia_policy::{Policies, RUNTIME_PLATFORM};
+use qordia_policy::Policies;
 use qordia_releases::Rules;
 use qordia_runtime::{
-    Installed, KeptManifests, Outcome, Releases, Runtimes, desk_pin, manifest_source, read_policy,
+    Installed, KeptManifests, Outcome, Runtimes, desk_pin, manifest_source, read_policy,
     release_rules, rollback_flag,
 };
 use semver::Version;
@@ -112,12 +112,7 @@ impl Launcher {
     }
 
     fn runtimes(&self) -> Runtimes<'_, FolderStore> {
-        Runtimes {
-            store: &self.store,
-            clock: &SystemClock,
-            keys: &self.published.keys,
-            platform: RUNTIME_PLATFORM,
-        }
+        self.published.runtimes(&self.store, &SystemClock)
     }
 
     fn rules(&self) -> Rules<impl Fn(&Version) -> Result<(), String> + '_> {
@@ -132,12 +127,9 @@ fn launch(args: &[String], manifests: Option<&Path>) -> Result<i32, String> {
     let network = Network::with_policies(&launcher.policies).map_err(|e| e.to_string())?;
     let fetch = HttpFetch::new(&network, FETCH_TIMEOUT).map_err(|e| e.to_string())?;
     let pin = tauri::async_runtime::block_on(pin_of(args, &launcher.policies, &fetch, manifests));
-    let releases = Releases {
-        runtimes: launcher.runtimes(),
-        fetch: &fetch,
-        releases: &launcher.published.releases,
-        channels: &launcher.published.channels,
-    };
+    let releases = launcher
+        .published
+        .releases(&launcher.store, &SystemClock, &fetch);
     let (desk, rules) = ((pin.as_ref(), args, launcher.installed), launcher.rules());
     let launching = releases.launch(desk, &rules, &launcher.store);
     let went = tauri::async_runtime::block_on(launching).map_err(|e| e.to_string())?;

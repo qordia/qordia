@@ -1,13 +1,14 @@
 //! The runtimes a computer keeps side by side (ADR 0021): which one opens a desk, fetched and
-//! verified first if need be, and checked as it starts; the check of a channel for an update; a
-//! crash, a rollback and the cleanup. `qordia-releases` decides each; this fetches, verifies and
-//! keeps.
+//! verified first if need be, and checked as it starts; the check of a channel for an update, and
+//! the checks while a desk runs; a crash, a rollback and the cleanup. `qordia-releases` decides
+//! each; this fetches, verifies and keeps.
 
 use std::collections::BTreeSet;
 
 use qordia_policy::Policies;
 use qordia_releases::{
-    Choice, Fact, Rules, RuntimeStore, StoreError, choose, update_due, wanted_update,
+    Choice, Fact, Rules, RuntimeStore, StoreError, checks_for_updates, choose, update_due,
+    wanted_update,
 };
 use qordia_types::policy_v1::UpdateMode;
 use semver::Version;
@@ -18,10 +19,12 @@ use crate::load::Fetch;
 mod fetching;
 mod launching;
 mod runtimes;
+mod updating;
 
 pub use fetching::ReleaseError;
 pub use launching::{Launched, Outcome, Runs};
 pub use runtimes::{Removal, Runtimes, Start};
+pub use updating::keep_updated;
 
 /// The runtimes kept, and where releases and the channels' files are.
 pub struct Releases<'a, S, F> {
@@ -47,15 +50,17 @@ pub struct Opened {
 /// What a check of the channel for an update did.
 #[derive(Debug)]
 pub enum Update {
-    /// None was due: `UpdateMode` is not self, or a runtime of this user checked lately.
+    /// None is ever made: `UpdateMode` is not self.
+    Never,
+    /// None was due: a runtime of this user checked lately.
     NotDue,
     /// The channel offers nothing to fetch.
     Current,
-    /// The channel's file could not be read.
+    /// The channel's file, or the release it offers, could not be fetched or read.
     Unreadable(ReleaseError),
     /// This version was fetched, verified and kept. The next start uses it.
     Applied(Version),
-    /// This version was offered, and refused.
+    /// This version was offered and fetched, and refused.
     Rejected {
         /// The version.
         version: Version,
@@ -164,6 +169,9 @@ impl<S: RuntimeStore, F: Fetch> Releases<'_, S, F> {
     where
         A: Fn(&Version) -> Result<(), String>,
     {
+        if !checks_for_updates(rules.mode) {
+            return Ok(Update::Never);
+        }
         let runtimes = &self.runtimes;
         let facts = runtimes.facts(rules.channel)?;
         if !update_due(rules.mode, &facts, runtimes.clock.now()) {
@@ -185,6 +193,7 @@ impl<S: RuntimeStore, F: Fetch> Releases<'_, S, F> {
         match self.fetch_release(&offered).await {
             Ok(()) => Ok(Update::Applied(offered)),
             Err(ReleaseError::Store(error)) => Err(error),
+            Err(why @ ReleaseError::Load(_)) => Ok(Update::Unreadable(why)),
             Err(why) => Ok(Update::Rejected {
                 version: offered,
                 why,

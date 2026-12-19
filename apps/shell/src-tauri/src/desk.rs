@@ -109,8 +109,10 @@ pub(crate) fn setup(app: &mut App, desk: Desk) -> Result<(), Box<dyn Error>> {
         Ok(()) => {}
     }
     keep_up(runtime, dues, reported)?;
-    if launched {
-        crate::launcher::desk_up(app.package_info().version.clone());
+    if let Some(installed) = desk.from_launcher {
+        let running = app.package_info().version.clone();
+        let uses = (&desk.policies, &desk.network, &desk.audit);
+        crate::launcher::desk_up(installed, running, uses);
     }
     // A developer, or the script that runs a headless desk, starts it again themselves.
     #[cfg(windows)]

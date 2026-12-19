@@ -65,7 +65,7 @@ pub use processes::{Ended, Processes, Program};
 #[cfg(not(target_arch = "wasm32"))]
 pub use releases::{
     Launched, Opened, Outcome, ReleaseError, Releases, Removal, Runs, Runtimes, Start, Update,
-    release_rules,
+    keep_updated, release_rules,
 };
 pub use runtime::{
     AUDIT_WAIT, Answer, Caller, Chosen, OwnText, Ports, Reply, RoleDefaults, Runtime, TICK,
