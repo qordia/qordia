@@ -173,8 +173,8 @@ async function verified(
   const { keys = [] } = JSON.parse(wanted.keys) as { keys?: unknown[] };
   if (keys.length === 0) {
     throw new Error(
-      'this qordia CLI trusts no key that signs runtimes, as it was built from source and not ' +
-        'installed from npm. Install @qordia/cli from npm, or start a runtime you built: ' +
+      'this qordia CLI trusts no key that signs runtimes, as its runtime-keys.json holds none. ' +
+        'Install @qordia/cli from npm, or start a runtime you built: ' +
         `qordia dev --runtime <program>. See ${RUNTIME_DOCS}`,
     );
   }

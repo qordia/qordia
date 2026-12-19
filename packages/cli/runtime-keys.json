@@ -1,1 +1,11 @@
-{ "keys": [] }
+{
+  "keys": [
+    {
+      "kty": "EC",
+      "crv": "P-256",
+      "kid": "fbGzrwqzto_LSLpxkcS_UHwNQ6z8Ki5zLWao_fHfR_c",
+      "x": "gAgmkT3ZtszqUA3sBg3OGMsOZB8BFCmbJzIXNZGXVnw",
+      "y": "hlrNW_4eb5AApR5y4b1x3sGNSwVKpabDvRrvbZTK0gY"
+    }
+  ]
+}
