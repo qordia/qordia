@@ -11,8 +11,9 @@ use url::Url;
 use crate::Read;
 use crate::error::{Level, PolicyError, place_refusal, refuse};
 use crate::jws::Signature;
-use crate::settings::{Settings, Versions};
+use crate::settings::Settings;
 use crate::telemetry::{AuditDestination, TelemetryMode, TelemetryPolicy};
+use crate::updates::Versions;
 
 const SIGN_FIX: &str = "sign it with a key in ManifestSigningKeys (`qordia manifest sign`)";
 
@@ -116,7 +117,7 @@ impl Policies {
     /// [`PolicyError::Refused`] by `AllowedRuntimeVersions`.
     pub fn check_runtime(&self, version: &Version) -> Result<(), PolicyError> {
         for settings in &self.levels {
-            let problem = match &settings.runtime {
+            let problem = match &settings.runtimes.allowed {
                 None => continue,
                 Some(Versions::Range(range)) if admits(range, version) => continue,
                 Some(Versions::Range(range)) => {

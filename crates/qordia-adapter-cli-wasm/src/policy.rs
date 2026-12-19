@@ -2,7 +2,7 @@
 //! computer's policy, with what is wrong with it and what each setting it sets does.
 
 use qordia_core::Limit;
-use qordia_policy::{Policies, Read};
+use qordia_policy::machine_file;
 use qordia_types::policy_settings::DESCRIPTIONS;
 use serde::Serialize;
 use serde_json::Value;
@@ -42,15 +42,11 @@ pub(crate) fn policy(bytes: &[u8]) -> Policy {
         .filter(|(name, _)| value.get(name).is_some())
         .map(|&(name, description)| Setting { name, description })
         .collect();
-    let read = Read {
-        machine: Some(value),
-        user: None,
-    };
-    let policies = match Policies::parse(&read) {
-        Ok(policies) => policies,
+    let issues = match machine_file(value) {
+        Ok((_, issues)) => issues,
         Err(error) => return unreadable(&error.to_string()),
     };
-    let issues = policies.issues().iter().map(|issue| {
+    let issues = issues.iter().map(|issue| {
         // Each is at a setting of a level, such as `machine policy: CustomCAs`.
         let at = issue
             .path

@@ -18,6 +18,7 @@ docs/api/
 
 # Tauri writes JSON schemas for capabilities here on every build.
 apps/shell/src-tauri/gen/
+apps/launcher/gen/
 
 # tauri-plugin writes the qordia plugin's permission files here on every build.
 crates/qordia-adapter-tauri/permissions/

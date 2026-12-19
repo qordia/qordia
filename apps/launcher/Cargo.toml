@@ -1,0 +1,35 @@
+[package]
+name = "qordia-launcher"
+description = "The Qordia launcher: owns qordia:// links where it is installed, picks the runtime each desk opens on, and starts it."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[build-dependencies]
+tauri-build = { workspace = true }
+
+[dependencies]
+qordia-adapter-audit = { workspace = true }
+qordia-adapter-http = { workspace = true }
+qordia-adapter-policy = { workspace = true }
+qordia-adapter-releases = { workspace = true }
+qordia-adapter-tauri = { workspace = true }
+qordia-audit = { workspace = true }
+qordia-core = { workspace = true }
+qordia-policy = { workspace = true }
+qordia-releases = { workspace = true }
+qordia-runtime = { workspace = true }
+semver = { workspace = true }
+serde_json = { workspace = true }
+tauri = { workspace = true }
+tracing = { workspace = true }
+
+[lints]
+workspace = true
+
+# `tauri::generate_context!` expands to code that names serde_json (the plugin config).
+[package.metadata.cargo-machete]
+ignored = ["serde_json"]

@@ -7,6 +7,7 @@
 export { runtimePlatform, type RuntimePlatform } from './runtime/platform';
 export { runtimeLimits } from './engine';
 export {
+  RUNTIME_FOLDER,
   SIGNATURE,
   STATEMENT,
   runtimeStatement,

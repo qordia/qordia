@@ -4394,6 +4394,7 @@ checksum = "d55d956fa96f5ec02be2e13af0e20391a5aa83d6a074e3ad368959d0fab299ea"
 name = "qordia-adapter-audit"
 version = "0.0.0"
 dependencies = [
+ "dirs",
  "minidumper-child",
  "qordia-audit",
  "qordia-core",
@@ -4404,6 +4405,7 @@ dependencies = [
  "sysinfo",
  "tempfile",
  "tracing",
+ "tracing-subscriber",
  "whoami",
  "winsafe",
  "zip",
@@ -4438,6 +4440,7 @@ dependencies = [
  "qordia-modules",
  "qordia-policy",
  "qordia-types",
+ "semver",
  "serde",
  "serde_json",
  "url",
@@ -4505,6 +4508,7 @@ dependencies = [
  "qordia-types",
  "serde_json",
  "tempfile",
+ "tracing",
  "windows-registry",
  "windows-result",
 ]
@@ -4520,6 +4524,27 @@ dependencies = [
  "qordia-types",
  "qordia-workspace",
  "r2d2_postgres",
+]
+
+[[package]]
+name = "qordia-adapter-releases"
+version = "0.0.0"
+dependencies = [
+ "dirs",
+ "qordia-audit",
+ "qordia-core",
+ "qordia-manifest",
+ "qordia-policy",
+ "qordia-releases",
+ "qordia-runtime",
+ "qordia-types",
+ "semver",
+ "serde_json",
+ "sysinfo",
+ "tempfile",
+ "tracing",
+ "url",
+ "windows-registry",
 ]
 
 [[package]]
@@ -4702,6 +4727,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "qordia-launcher"
+version = "0.0.0"
+dependencies = [
+ "qordia-adapter-audit",
+ "qordia-adapter-http",
+ "qordia-adapter-policy",
+ "qordia-adapter-releases",
+ "qordia-adapter-tauri",
+ "qordia-audit",
+ "qordia-core",
+ "qordia-policy",
+ "qordia-releases",
+ "qordia-runtime",
+ "semver",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tracing",
+]
+
+[[package]]
 name = "qordia-manifest"
 version = "0.0.0"
 dependencies = [
@@ -4777,6 +4823,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "qordia-releases"
+version = "0.0.0"
+dependencies = [
+ "proptest",
+ "qordia-core",
+ "qordia-types",
+ "semver",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "qordia-runtime"
 version = "0.0.0"
 dependencies = [
@@ -4791,6 +4848,7 @@ dependencies = [
  "qordia-modules",
  "qordia-permissions",
  "qordia-policy",
+ "qordia-releases",
  "qordia-runtime",
  "qordia-strings",
  "qordia-theme",
@@ -4800,6 +4858,7 @@ dependencies = [
  "semver",
  "serde",
  "serde_json",
+ "sha2",
  "tempfile",
  "thiserror 2.0.21",
  "tracing",
@@ -4817,6 +4876,7 @@ dependencies = [
  "qordia-adapter-http",
  "qordia-adapter-keyring",
  "qordia-adapter-policy",
+ "qordia-adapter-releases",
  "qordia-adapter-sqlite",
  "qordia-adapter-tauri",
  "qordia-audit",
@@ -4825,6 +4885,7 @@ dependencies = [
  "qordia-manifest",
  "qordia-modules",
  "qordia-policy",
+ "qordia-releases",
  "qordia-runtime",
  "qordia-strings",
  "qordia-theme",
@@ -4838,7 +4899,6 @@ dependencies = [
  "tauri-plugin-deep-link",
  "tauri-plugin-single-instance",
  "tracing",
- "tracing-subscriber",
  "url",
 ]
 
@@ -5303,6 +5363,9 @@ checksum = "c4b9d4857b10297ffb0f64cae711e983a7aeaee561848d56d429d3858bd8ed93"
 dependencies = [
  "block2",
  "dispatch2",
+ "glib-sys",
+ "gobject-sys",
+ "gtk-sys",
  "js-sys",
  "libc",
  "log",

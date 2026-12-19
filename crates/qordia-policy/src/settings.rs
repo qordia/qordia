@@ -7,7 +7,6 @@ use qordia_manifest::{Issues, LocalMode};
 use qordia_modules::{Lock, ModuleId};
 use qordia_types::manifest_v1::ClipboardReach;
 use qordia_windows::Protection;
-use semver::VersionReq;
 use serde_json::Value;
 use url::Url;
 use x509_cert::Certificate;
@@ -18,17 +17,10 @@ use crate::jws::SigningKey;
 use crate::prefix::Prefix;
 use crate::reader::Reader;
 use crate::telemetry::{AuditDestination, TelemetryMode};
+use crate::updates::Runtimes;
 
 const URL_FIX: &str =
     "give full URLs, such as https://desks.acme.example/, and end a folder with /";
-
-/// The versions of Qordia a level allows.
-#[derive(Clone, Debug)]
-pub(crate) enum Versions {
-    Range(VersionReq),
-    /// The setting cannot be read, so it allows none.
-    Unreadable,
-}
 
 /// An entry of `AllowedModules`.
 #[derive(Clone, Debug)]
@@ -67,7 +59,7 @@ pub(crate) struct Settings {
     pub(crate) manifest_urls: Option<Vec<Prefix>>,
     pub(crate) signing_keys: Vec<SigningKey>,
     pub(crate) require_signed: bool,
-    pub(crate) runtime: Option<Versions>,
+    pub(crate) runtimes: Runtimes,
     pub(crate) dev_tools: bool,
     pub(crate) modules: Option<Vec<ModulePattern>>,
     pub(crate) registries: Option<Vec<Prefix>>,
@@ -119,7 +111,7 @@ impl Settings {
                 .list("ManifestSigningKeys", SigningKey::parse, keys_fix)
                 .unwrap_or_default(),
             require_signed: reader.flag("RequireSignedManifest", true),
-            runtime: reader.versions(),
+            runtimes: Runtimes::read(&mut reader),
             dev_tools: reader.flag("DevToolsEnabled", false),
             modules: reader.list("AllowedModules", ModulePattern::parse, modules_fix),
             registries: reader.list("AllowedModuleRegistries", Prefix::parse, URL_FIX),

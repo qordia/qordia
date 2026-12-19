@@ -308,6 +308,6 @@ hold paths in the user's folders. It holds no token, FDC3 context or document. S
 those who support the desk.
 
 `pnpm test:diagnostics` plants secrets in a manifest, in policy and in a log file, and an audit
-file, runs `qordia-shell --diagnostics`, unpacks the zip with Windows' `tar`, and checks that each
-secret is gone, that the audit files are as they were and verify, and that a manifest that is not
-JSON is left out.
+file, runs `qordia-shell --diagnostics`, unpacks the zip with the system's `tar`, and checks that
+each secret is gone, that the audit files are as they were and verify, and that a manifest that is
+not JSON is left out. CI runs it on Windows and macOS.

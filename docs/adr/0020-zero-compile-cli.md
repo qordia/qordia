@@ -28,9 +28,9 @@ checks, the runtime checks too, so the two must not disagree.
   desk's signature, marked with `qordia.url`, is refused as a release, and a release's as a desk.
 - **The keys are in the CLI.** `@qordia/cli` holds the public keys it trusts, by `kid`, in
   `runtime-keys.json`, so a mirror cannot change them and a new key can come before the old one goes.
-  Nothing overrides them. `QORDIA_RUNTIME_MIRROR` changes only where the bytes come from. A CLI built
-  from source trusts no key, and says how to run a runtime built from source instead:
-  `qordia dev --runtime <program>`, which checks nothing.
+  Nothing overrides them. `QORDIA_RUNTIME_MIRROR` changes only where the bytes come from. A CLI whose
+  `runtime-keys.json` holds no key, as before the first release, trusts none, and says how to run a
+  runtime built from source instead: `qordia dev --runtime <program>`, which checks nothing.
 - **Where it comes from, in order:** the cache, `<user cache>/runtimes/<version>/<platform>/`; the
   npm package `@qordia/runtime-<platform>`, which npm installs beside the CLI as an optional
   dependency, the way esbuild ships its binaries; and a download from the GitHub release or the

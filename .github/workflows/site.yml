@@ -1,5 +1,7 @@
 name: Site
 
+# The release workflow starts it on `main` once it publishes a release, for the channels' files. Run
+# it by hand once you delete a release.
 on:
   push:
     branches: [main]
@@ -48,6 +50,12 @@ jobs:
 
       - name: Build
         run: pnpm site
+
+      # docs/adr/0021-releases-and-updates.md
+      - name: The channels' files
+        run: node tools/release/channels.mjs apps/site/dist
+        env:
+          GH_TOKEN: ${{ github.token }}
 
       - uses: actions/upload-pages-artifact@v5
         with:

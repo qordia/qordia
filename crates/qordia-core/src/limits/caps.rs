@@ -32,7 +32,7 @@ impl Limit {
             Self::MessageBytes => 1024 * 1024 + 64 * 1024,
             Self::ProviderBytes => 256 * 1024,
             Self::SignatureBytes | Self::ProxyHeadBytes => 16 * 1024,
-            Self::PolicyEntryBytes => 4096,
+            Self::PolicyEntryBytes | Self::RuntimeChannelBytes => 4096,
             Self::BundlePathBytes | Self::ErrorMessageChars | Self::IconSide => 1024,
             Self::IdLength | Self::DocumentKeyBytes => 256,
             Self::DeskIdLength => 100,
@@ -50,7 +50,10 @@ impl Limit {
             Self::ThemeTokens | Self::TeamEntries | Self::StringEntries | Self::RuntimeFiles => {
                 4096
             }
-            Self::QueueDepth | Self::DocumentsPerPlace | Self::ProxyBypassEntries => 1024,
+            Self::QueueDepth
+            | Self::DocumentsPerPlace
+            | Self::ProxyBypassEntries
+            | Self::RuntimeStoreEntries => 1024,
             Self::PolicyEntries | Self::ModuleFiles | Self::AuditFiles | Self::LogFiles => 1000,
             Self::Instances => 256 + 16 + 64,
             Self::ListenersPerChannel
@@ -62,6 +65,7 @@ impl Limit {
             | Self::UnsyncedDocuments
             | Self::Tunnels
             | Self::CachedRoutes
+            | Self::RuntimeVersions
             | Self::AuditSubjects => 256,
             Self::DocumentDepth | Self::StringLocales => 120,
             Self::StateDepth | Self::ClientCertificates | Self::SendBatch => 100,

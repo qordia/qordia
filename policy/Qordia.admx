@@ -327,6 +327,47 @@
         </enum>
       </elements>
     </policy>
+    <policy name="UpdateChannel" class="Both" displayName="$(string.UpdateChannel)" explainText="$(string.UpdateChannel_Explain)" key="Software\Policies\Qordia" presentation="$(presentation.UpdateChannel)">
+      <parentCategory ref="Qordia" />
+      <supportedOn ref="SUPPORTED_Qordia" />
+      <elements>
+        <enum id="UpdateChannel" valueName="UpdateChannel" required="true">
+          <item displayName="$(string.UpdateChannel_stable)">
+            <value>
+              <string>stable</string>
+            </value>
+          </item>
+          <item displayName="$(string.UpdateChannel_beta)">
+            <value>
+              <string>beta</string>
+            </value>
+          </item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="UpdateMode" class="Both" displayName="$(string.UpdateMode)" explainText="$(string.UpdateMode_Explain)" key="Software\Policies\Qordia" presentation="$(presentation.UpdateMode)">
+      <parentCategory ref="Qordia" />
+      <supportedOn ref="SUPPORTED_Qordia" />
+      <elements>
+        <enum id="UpdateMode" valueName="UpdateMode" required="true">
+          <item displayName="$(string.UpdateMode_off)">
+            <value>
+              <string>off</string>
+            </value>
+          </item>
+          <item displayName="$(string.UpdateMode_managed)">
+            <value>
+              <string>managed</string>
+            </value>
+          </item>
+          <item displayName="$(string.UpdateMode_self)">
+            <value>
+              <string>self</string>
+            </value>
+          </item>
+        </enum>
+      </elements>
+    </policy>
     <policy name="WebViewSingleSignOn" class="Machine" displayName="$(string.WebViewSingleSignOn)" explainText="$(string.WebViewSingleSignOn_Explain)" key="Software\Policies\Qordia" valueName="WebViewSingleSignOn">
       <parentCategory ref="Qordia" />
       <supportedOn ref="SUPPORTED_Qordia" />

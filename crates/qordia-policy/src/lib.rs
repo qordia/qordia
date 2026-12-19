@@ -14,22 +14,30 @@ mod decide;
 mod error;
 #[cfg(any(test, feature = "fakes"))]
 pub mod fakes;
+mod file;
 mod jws;
 mod locks;
 mod offline;
 mod prefix;
 mod reader;
 mod release;
+mod runtime_files;
 mod settings;
 mod team;
 mod telemetry;
+mod updates;
 
 use serde_json::Value;
 
 pub use decide::{ModuleOrigin, Policies};
 pub use error::{Level, PolicyError, Refusal};
-pub use release::verify_release;
+pub use file::machine_file;
+pub use release::{RUNTIME_PLATFORM, ReleaseRefusal, VerifiedRelease, verify_release};
+pub use runtime_files::{
+    Check, FoundFile, RUNTIME_FOLDER, SIGNATURE_FILE, STATEMENT_FILE, check_runtime_files,
+};
 pub use telemetry::{AuditDestination, TelemetryMode, TelemetryPolicy};
+pub use updates::{UpdateChannel, UpdateMode};
 
 /// The policy each level sets: its settings as a JSON object in the shape of
 /// `schemas/policy.v1.json`, such as `{"DevToolsEnabled": false}`, or `None` when it sets none.

@@ -1,5 +1,6 @@
-//! Policy in the registry, as Group Policy and Intune write it: each setting under one key, by its
-//! name, held as `qordia_types::policy_settings` says. Windows matches names in any case.
+//! Policy in the registry, as Group Policy and Intune write it, and as the MSI's `POLICYFILE` does:
+//! each setting under one key, by its name, held as `qordia_types::policy_settings` says. Windows
+//! matches names in any case.
 
 use qordia_core::Limit;
 use qordia_types::policy_settings::{Kind, SETTINGS};
@@ -9,17 +10,16 @@ use windows_result::HRESULT;
 
 use crate::Hive;
 
+mod write;
+pub(crate) use write::write;
+
 /// What the registry answers for a key or value that is not there.
 const NOT_FOUND: HRESULT = HRESULT::from_win32(2);
 
 /// The settings under `key` in `hive`, or `None` when there is no such key.
 pub(crate) fn read(hive: Hive, key: &str) -> Result<Option<Value>, String> {
-    let root = match hive {
-        Hive::Machine => LOCAL_MACHINE,
-        Hive::User => CURRENT_USER,
-    };
     let cannot = |at: &str, error: windows_result::Error| format!("cannot read {at}: {error}");
-    let Some(policy) = found(root.open(key)).map_err(|error| cannot(key, error))? else {
+    let Some(policy) = found(root(hive).open(key)).map_err(|error| cannot(key, error))? else {
         return Ok(None);
     };
     let mut settings = Map::new();
@@ -31,6 +31,14 @@ pub(crate) fn read(hive: Hive, key: &str) -> Result<Option<Value>, String> {
         }
     }
     Ok(Some(Value::Object(settings)))
+}
+
+/// The root key of `hive`.
+const fn root(hive: Hive) -> &'static Key {
+    match hive {
+        Hive::Machine => LOCAL_MACHINE,
+        Hive::User => CURRENT_USER,
+    }
 }
 
 /// A setting, or `None` when it is not set. A list is set while the DWORD of its name is 1, or
@@ -99,10 +107,10 @@ mod tests {
     use super::*;
 
     /// A key of its own under `HKCU\Software`, removed with all it holds when dropped.
-    struct Scratch(String);
+    pub(super) struct Scratch(pub(super) String);
 
     impl Scratch {
-        fn new() -> Self {
+        pub(super) fn new() -> Self {
             static NEXT: AtomicU32 = AtomicU32::new(0);
             let n = NEXT.fetch_add(1, Ordering::Relaxed);
             Self(format!(
@@ -111,11 +119,11 @@ mod tests {
             ))
         }
 
-        fn key(&self) -> Key {
+        pub(super) fn key(&self) -> Key {
             CURRENT_USER.create(&self.0).unwrap()
         }
 
-        fn read(&self) -> Option<Value> {
+        pub(super) fn read(&self) -> Option<Value> {
             read(Hive::User, &self.0).unwrap()
         }
     }

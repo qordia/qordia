@@ -35,6 +35,7 @@ export type * from './ipc-qordia-wscp-v1';
 export type * from './module-manifest-v1';
 export type * from './platform-manifest-v1';
 export type * from './policy-v1';
+export type * from './runtime-channel-v1';
 export type * from './runtime-release-v1';
 export type * from './state-v1';
 export type * from './strings-v1';

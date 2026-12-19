@@ -41,4 +41,6 @@ manifest, storage, HTTP).
 | `ipc/qordia/wscp.v1.json` | `WscpMessage`: the handshake on a desk's local bridge before any FDC3 message, copied from the draft FDC3 WebSocket Connection Protocol 1.0 | M7 |
 | `ipc/qordia/qordia-call.v1.json` | `QordiaMessage`: Qordia's own calls and events on a desk's local bridge, beside the FDC3 messages | M7 |
 | `bridge.v1.json` | `BridgeFile`: where a running desk's local bridge listens, and the secret of each of its apps of `type` `other`, in a file only the user may read | M7 |
+| `runtime-release.v1.json` | `RuntimeRelease`: the signed statement of a release of the runtime, every file of it for each platform | M8 |
+| `runtime-channel.v1.json` | `RuntimeChannel`: the newest release on a channel, which a runtime reads to learn of an update | M9 |
 | `ipc/fdc3/` (copied from FINOS) | `qordia_types::fdc3`: the FDC3 Desktop Agent Communication Protocol messages (Rust only; TypeScript uses `@finos/fdc3-schema`) | M2 |

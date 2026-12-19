@@ -13,7 +13,7 @@ mod crashes;
 mod desk;
 mod diagnostics;
 mod folders;
-mod logs;
+mod launcher;
 #[cfg(windows)]
 mod watchdog;
 
@@ -23,10 +23,10 @@ use std::sync::Arc;
 
 #[cfg(windows)]
 use qordia_adapter_audit::run_watcher;
-use qordia_adapter_audit::{run_crash_watcher, watch_for_crashes};
+use qordia_adapter_audit::{LocalFolder, run_crash_watcher, start_logging, watch_for_crashes};
 use qordia_adapter_http::{FETCH_TIMEOUT, HttpFetch, Network, OFFLINE_TIMEOUT, SystemClock};
 use qordia_adapter_keyring::OsKeyring;
-use qordia_adapter_policy::{Place, StoredPolicy};
+use qordia_adapter_policy::StoredPolicy;
 use qordia_adapter_tauri::{
     confirm_link, keep_running_in_tray, plugin, report_failure, serve_bundles, serve_modules,
     serve_theme, watch_pages, with_desk,
@@ -36,13 +36,11 @@ use qordia_auth::desk_of;
 use qordia_core::{Clock, Limit, Timestamp};
 use qordia_manifest::Manifest;
 use qordia_policy::{Policies, PolicyError};
-#[cfg(debug_assertions)]
-use qordia_policy::{PolicySource, Read};
 use qordia_runtime::{
     AUDIT_WAIT, KeptManifests, ManifestSource, ModuleFolders, Oversight, admit_runtime,
-    check_headless, check_headless_modules, dev_flag, forget_unpinned, headless_flag, load_bytes,
-    load_manifest, load_modules, load_strings, load_team, load_theme, manifest_source,
-    other_runtime, read_policy, settle, sign_in_link, theme_app_icon,
+    check_headless, check_headless_modules, dev_flag, forget_unpinned, from_launcher,
+    headless_flag, load_bytes, load_manifest, load_modules, load_strings, load_team, load_theme,
+    manifest_source, other_runtime, read_policy, settle, sign_in_link, theme_app_icon,
 };
 use qordia_theme::ThemeStack;
 use tauri::image::Image;
@@ -50,7 +48,6 @@ use tauri::plugin::TauriPlugin;
 use url::Url;
 
 use crate::desk::Desk;
-use crate::folders::Kept;
 
 fn main() -> ExitCode {
     run_crash_watcher();
@@ -59,10 +56,10 @@ fn main() -> ExitCode {
         return exit(watched, false);
     }
     let context = context();
-    let kept = Kept::new(&context);
+    let kept = folders::kept(&context);
     // The run's log and audit files are named by when it started.
     let started = SystemClock.now();
-    logs::start(&kept, started);
+    start_logging(kept.logs(), started, "runtime");
     let args: Vec<String> = std::env::args().skip(1).collect();
     let installed = folders::installed_desk(&context);
     if let Some(done) = diagnostics::when_asked(&kept, &args, installed.as_deref()) {
@@ -89,16 +86,19 @@ fn exit(done: Result<(), String>, headless: bool) -> ExitCode {
 
 fn start(
     context: tauri::Context<tauri::Wry>,
-    kept: Kept,
+    kept: LocalFolder,
     started: Timestamp,
     args: &[String],
 ) -> Result<(), String> {
     // Early, so that a crash from here on leaves a dump.
     let crashes = kept.crashes();
     let _watch = crashes.and_then(|crashes| watch_for_crashes(crashes.folder()));
-    let read = read_policy(&stored_policy());
+    let read = read_policy(&StoredPolicy::for_this_computer());
     // Before any flush, as the auditor sends where policy says, over the network policy sets up.
-    let network = read.as_ref().map_err(ToString::to_string).and_then(network);
+    let network = read
+        .as_ref()
+        .map_err(ToString::to_string)
+        .and_then(|policies| Network::with_policies(policies).map_err(|error| error.to_string()));
     let secrets = OsKeyring::new().map(Arc::new).map_err(|e| e.to_string());
     let (policies, reach) = (read.as_ref().ok(), network.as_ref().ok());
     let audit = audit::auditor(&kept, started, policies, reach, secrets.as_ref().ok());
@@ -119,7 +119,7 @@ fn open(
     args: &[String],
     read: Result<Policies, PolicyError>,
     network: Result<Network, String>,
-    kept: Kept,
+    kept: LocalFolder,
     secrets: Result<Arc<OsKeyring>, String>,
     audit: &Arc<Auditor>,
 ) -> Result<(), String> {
@@ -162,9 +162,6 @@ fn open(
             load_strings(&manifest, &version, &fetch, folders, oversight, keyring),
             load_team(&manifest, &fetch, oversight, pinned.as_deref()),
         ));
-    for reason in &left_out {
-        tracing::warn!(%reason, "a module is left out");
-    }
     let (theme, strings, team) = settle(&mut modules, theme, strings, team, &mut left_out);
     if let Some(icon) = windows_icon(icon.as_ref(), theme.as_ref()) {
         context.set_default_window_icon(Some(icon));
@@ -182,6 +179,7 @@ fn open(
         dev,
         headless,
         offline,
+        from_launcher: from_launcher(args),
         policies,
         audit: Arc::clone(audit),
         kept,
@@ -195,7 +193,7 @@ fn manifest_of(
     source: &ManifestSource,
     oversight: Oversight<'_>,
     fetch: &HttpFetch,
-    kept: &Kept,
+    kept: &LocalFolder,
     running: &semver::Version,
 ) -> Result<(Manifest, bool), String> {
     let folder = kept.manifests();
@@ -209,12 +207,6 @@ fn manifest_of(
         tracing::warn!("{warning}");
     }
     Ok((manifest, kept_at.is_some()))
-}
-
-/// The network of the computer, with the CAs and client certificates `policies` set.
-fn network(policies: &Policies) -> Result<Network, String> {
-    let issuers = policies.client_certificate_issuers();
-    Network::new(&policies.custom_cas(), &issuers).map_err(|e| e.to_string())
 }
 
 /// Runs `desk` until the user quits, and forgets the modules in `pinned` it no longer pins.
@@ -261,27 +253,6 @@ fn run(
         keep_running_in_tray(app, event);
     });
     Ok(())
-}
-
-/// Where this system keeps policy. In a debug build, on a computer with no policy at all,
-/// `QORDIA_TEST_POLICY` may name a JSON file to read as the computer's policy instead, for
-/// `pnpm test:network`. Where IT sets policy, it is ignored, so that it cannot loosen IT's.
-fn stored_policy() -> StoredPolicy {
-    let system = StoredPolicy::of_this_system();
-    #[cfg(debug_assertions)]
-    if let Some(file) = std::env::var_os("QORDIA_TEST_POLICY") {
-        if matches!(
-            system.read(),
-            Ok(Read {
-                machine: None,
-                user: None
-            })
-        ) {
-            return StoredPolicy::new(Place::Json(PathBuf::from(file)), None);
-        }
-        tracing::warn!("QORDIA_TEST_POLICY is ignored, as this computer has policy");
-    }
-    system
 }
 
 /// Where the desk's manifest is, from `args`, the current folder, the binary's, and `installed`,

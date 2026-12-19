@@ -9,7 +9,9 @@ mod crashes;
 mod diagnostics;
 mod file;
 mod installation;
+mod local;
 mod log;
+mod logging;
 mod origin;
 mod processes;
 mod rotating;
@@ -20,7 +22,9 @@ pub use crashes::{CrashWatch, Crashes, run_crash_watcher, sent, watch_for_crashe
 pub use diagnostics::{Diagnostics, write_diagnostics};
 pub use file::AuditFile;
 pub use installation::installation;
+pub use local::LocalFolder;
 pub use log::LogFile;
+pub use logging::start_logging;
 pub use origin::{origin, os};
 pub use processes::Processes;
 #[cfg(windows)]

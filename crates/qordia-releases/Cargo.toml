@@ -1,0 +1,25 @@
+[package]
+name = "qordia-releases"
+description = "Which version of the runtime opens a desk, when to fetch another, and when to remove one."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[features]
+# A store in memory, for tests in any crate.
+fakes = []
+
+[dependencies]
+qordia-core = { workspace = true }
+qordia-types = { workspace = true }
+semver = { workspace = true }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+proptest = { workspace = true }
+
+[lints]
+workspace = true

@@ -1,0 +1,346 @@
+name: Release
+
+# docs/adr/0021-releases-and-updates.md and CONTRIBUTING.md. A tag `v<version>` releases the version
+# in the CLI's package.json, once someone the `release` environment names approves it. A pull
+# request that changes how a release is made builds and signs one with a key made for the run, as
+# does a run started by hand; neither publishes anything.
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - .github/actions/**
+      - tools/release/**
+      - tools/openssl.mjs
+      - apps/launcher/**
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  # From a clean tree, with no Rust cache: a release is built from nothing, and caches saved here
+  # would push out CI's.
+  runtime:
+    name: runtime (${{ matrix.platform }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: win32-x64
+            os: windows-latest
+          - platform: win32-arm64
+            os: windows-11-arm
+          - platform: darwin-universal
+            os: macos-latest
+          # Ships only once it builds (ADR 0021).
+          - platform: linux-x64
+            os: ubuntu-24.04
+            experimental: true
+    runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ matrix.experimental == true }}
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - name: Install Rust
+        run: rustup toolchain install
+
+      # What Tauri needs on Linux: https://v2.tauri.app/start/prerequisites/#linux
+      - name: Linux libraries
+        if: runner.os == 'Linux'
+        run: >-
+          sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libxdo-dev
+          libayatana-appindicator3-dev librsvg2-dev libdbus-1-dev
+
+      # Only Tauri's CLI: the modules the runtime ships are built and committed.
+      - name: Install Tauri's CLI
+        run: pnpm install --frozen-lockfile --filter @qordia/shell
+
+      - uses: ./.github/actions/openssl
+        if: runner.os == 'Windows'
+
+      # On Windows the launcher too, which the MSIs install.
+      - name: Build the runtime
+        run: node tools/release/runtime.mjs ${{ runner.temp }}/runtime ${{ matrix.platform }}
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: runtime-${{ matrix.platform }}
+          path: ${{ runner.temp }}/runtime
+          if-no-files-found: error
+          # A .tgz already, and on Windows the launcher.
+          compression-level: 0
+
+  # Our npm packages packed, CycloneDX SBOMs of them and of the runtime and launcher, and the
+  # signing bundled, so that the jobs that hold secrets install nothing.
+  packages:
+    name: Packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install Rust
+        run: rustup toolchain install
+
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-pack,cargo-cyclonedx
+
+      - name: Install JS dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: The tag names the CLI's version
+        if: github.ref_type == 'tag'
+        run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./packages/cli/package.json').version")"
+
+      - name: Build the packages
+        run: pnpm build
+
+      - name: Pack them, and bundle the signing
+        run: |
+          pnpm --filter './packages/*' --filter './modules/*' --filter '!@qordia/runtime-*' \
+            pack --pack-destination "$RUNNER_TEMP/packages/npm"
+          node tools/release/bundle.mjs "$RUNNER_TEMP/packages/signer"
+
+      - name: SBOMs
+        run: |
+          mkdir -p "$RUNNER_TEMP/packages/sbom"
+          pnpm sbom --sbom-format cyclonedx --prod > "$RUNNER_TEMP/packages/sbom/npm.cdx.json"
+          # One `<crate>.cdx.json` beside each crate's Cargo.toml.
+          for crate in apps/shell/src-tauri apps/launcher; do
+            cargo cyclonedx --format json --manifest-path "$crate/Cargo.toml"
+            mv "$crate"/*.cdx.json "$RUNNER_TEMP/packages/sbom/"
+          done
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: packages
+          path: ${{ runner.temp }}/packages
+          if-no-files-found: error
+
+  # Each platform's npm package and the release's files, with one statement of every platform's
+  # files, signed by the bundle the packages job made, from a checkout with nothing installed. Only
+  # a tag's run reads the key, once someone the environment names approves it.
+  sign:
+    name: Sign
+    needs: [runtime, packages]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: ${{ github.ref_type == 'tag' && 'release' || '' }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: runtime-*
+          path: ${{ runner.temp }}/artifacts
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: packages
+          path: ${{ runner.temp }}/packages
+
+      - name: Sign the runtime
+        run: node "$RUNNER_TEMP/packages/signer/dist/sign.mjs" "$RUNNER_TEMP/artifacts" "$RUNNER_TEMP/signed"
+        env:
+          QORDIA_RELEASE_KEY: ${{ secrets.QORDIA_RELEASE_KEY }}
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: signed
+          path: ${{ runner.temp }}/signed
+          if-no-files-found: error
+          compression-level: 0
+
+  # One MSI for every user and one for the user alone, for each Windows platform, from its signed
+  # package and its launcher.
+  msi:
+    name: MSIs
+    needs: sign
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: signed
+          path: ${{ runner.temp }}/signed
+
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: runtime-win32-*
+          path: ${{ runner.temp }}/artifacts
+
+      - name: Write the MSIs
+        shell: bash
+        run: |
+          version=$(node -p "require('./packages/cli/package.json').version")
+          for arch in x64 arm64; do
+            node tools/release/msi.mjs "$RUNNER_TEMP/msis" \
+              "$RUNNER_TEMP/signed/packages/qordia-runtime-win32-$arch-$version.tgz" \
+              "$RUNNER_TEMP/artifacts/runtime-win32-$arch/qordia-launcher.exe" "$version" "$arch"
+          done
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: msis
+          path: ${{ runner.temp }}/msis/*.msi
+          if-no-files-found: error
+
+  # tools/release/publish.mjs publishes the release, in an order that a failed run can run again.
+  # It installs nothing.
+  publish:
+    name: Publish
+    if: github.ref_type == 'tag'
+    needs: msi
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: release
+    permissions:
+      actions: write
+      contents: write
+      id-token: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      # npm's provenance statements, which name this workflow's run.
+      NPM_CONFIG_PROVENANCE: true
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+
+      - uses: actions/download-artifact@v7
+        with:
+          path: ${{ runner.temp }}
+          pattern: '{packages,signed,msis}'
+
+      - name: Publish
+        run: node tools/release/publish.mjs "$RUNNER_TEMP"
+
+  # The same for any other run, which publishes nothing: every file is there, and npm takes each
+  # package.
+  try-publish:
+    name: Publish (dry run)
+    if: github.ref_type != 'tag'
+    needs: msi
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - uses: actions/download-artifact@v7
+        with:
+          path: ${{ runner.temp }}
+          pattern: '{packages,signed,msis}'
+
+      - name: Publish (dry run)
+        run: node tools/release/publish.mjs "$RUNNER_TEMP" --dry-run
+
+  # The services' images and the storage server's chart.
+  images:
+    name: Images
+    if: github.ref_type == 'tag'
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Push the images and the chart to GHCR
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          ghcr=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}
+          docker build -f packages/storage-server/Dockerfile -t "$ghcr/storage-server:$version" .
+          for service in state-server admin-server; do
+            docker build -f services/Dockerfile --build-arg SERVICE="qordia-$service" \
+              -t "$ghcr/$service:$version" .
+          done
+          for image in storage-server state-server admin-server; do docker push "$ghcr/$image:$version"; done
+          helm package packages/storage-server/chart --version "$version" --app-version "$version" \
+            -d "$RUNNER_TEMP/chart"
+          echo "$TOKEN" | helm registry login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          helm push "$RUNNER_TEMP"/chart/*.tgz "oci://$ghcr/charts"
+
+  # M9's acceptance: what was published, on computers with only Node.js, from npm's registry.
+  quick-start:
+    name: quick start (${{ matrix.os }})
+    if: github.ref_type == 'tag'
+    needs: publish
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, windows-11-arm, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Take Rust off the runner
+        shell: bash
+        run: |
+          if command -v rustup > /dev/null; then rustup self uninstall -y; fi
+          if command -v cargo > /dev/null; then echo "cargo is still here" && exit 1; fi
+
+      # docs/start.md
+      - name: npx create-qordia
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        run: |
+          npx --yes "create-qordia@${GITHUB_REF_NAME#v}" my-desk --template react
+          cd my-desk
+          npx qordia validate
+          npx qordia doctor

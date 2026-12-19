@@ -8,3 +8,4 @@ mod properties;
 mod settings;
 mod support;
 mod telemetry;
+mod updates;

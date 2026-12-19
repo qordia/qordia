@@ -1,21 +1,22 @@
-//! The log, on stderr and in the runtime's logs folder, without secrets, with each panic in it.
+//! The log of a run, on stderr and in the runtime's logs folder, without secrets, with each panic
+//! in it.
 
 use std::io::{self, Write};
+use std::path::PathBuf;
 
-use qordia_adapter_audit::LogFile;
 use qordia_core::{Clean, Timestamp};
 use tracing::Subscriber;
 use tracing_subscriber::EnvFilter;
 use tracing_subscriber::fmt::writer::{OptionalWriter, Tee};
 
-use crate::folders::Kept;
+use crate::LogFile;
 
 /// Logs what `QORDIA_LOG` asks for, or else everything from `info` up, and each panic, where it
 /// happened and what it said: on stderr, which release builds on Windows show nowhere, and in the
-/// logs folder the runtime `kept`, beside its audit folder, as the run that started at `start`.
-pub(crate) fn start(kept: &Kept, start: Timestamp) {
+/// runtime's logs folder `folder`, if it is known, as the run of `program` that started at
+/// `start`.
+pub fn start_logging(folder: Option<PathBuf>, start: Timestamp, program: &'static str) {
     let filter = EnvFilter::try_from_env("QORDIA_LOG").unwrap_or_else(|_| EnvFilter::new("info"));
-    let folder = kept.logs();
     let lost = folder.is_none();
     let file = folder.map(|folder| LogFile::new(folder, start, std::process::id()));
     let log = log(filter, move || {
@@ -25,15 +26,12 @@ pub(crate) fn start(kept: &Kept, start: Timestamp) {
         eprintln!("qordia: logging is off: {error}");
     }
     if lost {
-        tracing::error!(
-            "cannot find the folder for local data, so the runtime keeps no log, audit file or \
-             crash dump"
-        );
+        tracing::error!("cannot find the folder for local data, so the {program} keeps no log");
     }
-    std::panic::set_hook(Box::new(|panic| {
+    std::panic::set_hook(Box::new(move |panic| {
         let at = panic.location().map(ToString::to_string);
         let said = panic.payload_as_str().unwrap_or("nothing");
-        tracing::error!(at, "the runtime panicked: {said}");
+        tracing::error!(at, "the {program} panicked: {said}");
     }));
 }
 

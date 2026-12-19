@@ -47,6 +47,10 @@ windows = { workspace = true, features = ["Foundation", "UI_ViewManagement"] }
 winsafe = { workspace = true }
 windows-version = { workspace = true }
 
+# Its dialogs through GTK 3, which Tauri's webview links on Linux already.
+[target.'cfg(target_os = "linux")'.dependencies]
+rfd = { workspace = true, features = ["gtk3"] }
+
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = { workspace = true }
 objc2-app-kit = { workspace = true }

@@ -18,7 +18,7 @@ pub enum Kind {
 }
 
 /// Every setting, by name.
-pub const SETTINGS: [(&str, Kind); 24] = [
+pub const SETTINGS: [(&str, Kind); 26] = [
     ("AllowedManifestUrls", Kind::List),
     ("AllowedModuleRegistries", Kind::List),
     ("AllowedModules", Kind::List),
@@ -42,11 +42,13 @@ pub const SETTINGS: [(&str, Kind); 24] = [
     ("StateLocalMode", Kind::Text),
     ("TelemetryEndpoint", Kind::Text),
     ("TelemetryMode", Kind::Text),
+    ("UpdateChannel", Kind::Text),
+    ("UpdateMode", Kind::Text),
     ("WebViewSingleSignOn", Kind::Flag),
 ];
 
 /// What each setting does, as the schema describes it.
-pub const DESCRIPTIONS: [(&str, &str); 24] = [
+pub const DESCRIPTIONS: [(&str, &str); 26] = [
     (
         "AllowedManifestUrls",
         "The URLs desk manifests may be loaded from: https, http on localhost, or file, such as file:///C:/Program%20Files/Acme/Desks/. One ending in / allows its whole folder. A desk from anywhere else opens only with a signature from a key in Keys that sign desks.",
@@ -138,6 +140,14 @@ pub const DESCRIPTIONS: [(&str, &str); 24] = [
     (
         "TelemetryMode",
         "What Qordia sends to the Telemetry collector. off: nothing. heartbeat: every 15 minutes, the versions of Qordia and WebView2, the operating system and the desk. metrics: the heartbeat and, every minute, the runtime's memory, processor time, windows and queues. full: the metrics, and a trace of each FDC3 call and platform call. Telemetry never names the user, and never holds a context, a token or a document. When the computer's policy and the user's both set it, the lower applies. Not set: off. It does not cover audit records or crash reports, which have settings of their own.",
+    ),
+    (
+        "UpdateChannel",
+        "Which versions count as the newest: for a desk that pins none, which opens with the newest version installed, and for the updates UpdateMode self fetches. stable: releases only. beta: releases and pre-releases. When the computer's policy and the user's set it differently, stable applies, so a computer's policy that sets stable keeps users from beta. Not set, as Disabled in the Group Policy editor leaves it: stable.",
+    ),
+    (
+        "UpdateMode",
+        "Which versions of Qordia are fetched for the user, beside the versions installed. self: the newest version on UpdateChannel, which a runtime the Qordia launcher started checks for, and each version a desk pins that is not installed, which the launcher fetches as it opens the desk. managed: only the versions desks pin, as IT installs the rest. off: none, so a desk that pins a version that is not installed opens with the newest one that is. Each version fetched is verified as the CLI verifies it. When the computer's policy and the user's both set it, the lower applies, in the order off, managed, self. Not set, as Disabled in the Group Policy editor leaves it: managed where the Qordia launcher was installed for the whole computer, else self.",
     ),
     (
         "WebViewSingleSignOn",

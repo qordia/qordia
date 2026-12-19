@@ -20,6 +20,7 @@ qordia-adapter-http = { workspace = true }
 qordia-adapter-tauri = { workspace = true }
 qordia-adapter-keyring = { workspace = true }
 qordia-adapter-policy = { workspace = true }
+qordia-adapter-releases = { workspace = true }
 qordia-adapter-sqlite = { workspace = true }
 qordia-audit = { workspace = true }
 qordia-auth = { workspace = true }
@@ -27,6 +28,7 @@ qordia-core = { workspace = true }
 qordia-manifest = { workspace = true }
 qordia-modules = { workspace = true }
 qordia-policy = { workspace = true }
+qordia-releases = { workspace = true }
 qordia-runtime = { workspace = true }
 qordia-strings = { workspace = true }
 qordia-theme = { workspace = true }
@@ -37,7 +39,6 @@ tauri = { workspace = true }
 tauri-plugin-deep-link = { workspace = true }
 tauri-plugin-single-instance = { workspace = true }
 tracing = { workspace = true }
-tracing-subscriber = { workspace = true }
 url = { workspace = true }
 
 [dev-dependencies]

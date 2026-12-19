@@ -14,6 +14,7 @@ mod bundle;
 mod calls;
 mod capability;
 mod desk;
+mod dialogs;
 mod edges;
 mod environment;
 mod failures;
@@ -47,9 +48,8 @@ pub use bundle::{serve_bundles, serve_modules};
 pub use capability::grant;
 #[cfg(windows)]
 pub use desk::while_responsive;
-pub use desk::{
-    confirm_link, desk_ends, icon, keep_running_in_tray, report_failure, tell, tray, with_desk,
-};
+pub use desk::{desk_ends, icon, keep_running_in_tray, tray, with_desk};
+pub use dialogs::{confirm_link, report_failure, tell, tell_once};
 pub use environment::webview_crash_reports;
 pub use failures::watch_pages;
 pub use host::TauriWindowHost;

@@ -54,7 +54,7 @@ impl Served {
         self
     }
 
-    fn asked(&self) -> Vec<String> {
+    pub(crate) fn asked(&self) -> Vec<String> {
         lock(&self.asked).clone()
     }
 }
@@ -78,6 +78,15 @@ pub(crate) fn link(url: &str) -> ManifestSource {
     ManifestSource::Url {
         url,
         from_link: true,
+    }
+}
+
+/// The desk at `url`, as `--manifest` names it.
+pub(crate) fn url(url: &str) -> ManifestSource {
+    let url = Url::parse(url).unwrap();
+    ManifestSource::Url {
+        url,
+        from_link: false,
     }
 }
 

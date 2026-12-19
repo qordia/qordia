@@ -14,10 +14,12 @@ use semver::Version;
 use url::Url;
 
 pub use self::headless::{check_headless, check_headless_modules, headless_flag};
-pub use self::modes::{dev_flag, diagnostics_file};
+pub use self::modes::{
+    Installed, dev_flag, diagnostics_file, from_launcher, policy_file, rollback_flag,
+};
 
 /// The URL scheme of links to the runtime.
-const LINK_SCHEME: &str = "qordia";
+pub const LINK_SCHEME: &str = "qordia";
 
 const FLAG: &str = "--manifest";
 
