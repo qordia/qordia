@@ -125,7 +125,8 @@ For maintainers. A release is the version in `packages/cli/package.json`, which 
 
 1. Run `pnpm version-packages`, which applies the changesets and copies the version into
    `Cargo.toml`, and merge that in a pull request. A pre-release goes `0.1.0-rc.0`, `0.1.0-rc.1`,
-   then `0.1.0`.
+   then `0.1.0`: run `pnpm changeset pre enter rc` before the first, add a changeset for each one
+   after it, and run `pnpm changeset pre exit` before the release.
 2. Once CI passes on `main`, tag that commit `v<version>` and push the tag. The Release workflow
    builds the runtime, the launcher and the MSIs on each platform.
 3. Approve its two jobs in the `release` environment: one signs the runtime, and the other
