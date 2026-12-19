@@ -73,9 +73,9 @@ pub use runtime::{
 };
 #[cfg(not(target_arch = "wasm32"))]
 pub use startup::{
-    Installed, ManifestSource, StartupError, check_headless, check_headless_modules, dev_flag,
-    diagnostics_file, from_launcher, headless_flag, manifest_source, other_runtime, rollback_flag,
-    sign_in_link,
+    Installed, LINK_SCHEME, ManifestSource, StartupError, check_headless, check_headless_modules,
+    dev_flag, diagnostics_file, from_launcher, headless_flag, manifest_source, other_runtime,
+    rollback_flag, sign_in_link,
 };
 pub use state::{StateService, StateSync, store_key};
 #[cfg(not(target_arch = "wasm32"))]

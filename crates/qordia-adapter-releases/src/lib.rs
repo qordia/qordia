@@ -1,10 +1,13 @@
 //! The `RuntimeStore` port over folders (ADR 0021): the runtimes a computer keeps side by side, in
 //! the user's folder and an installer's, each copy in the folder of its version, and the facts
-//! recorded of them in the user's, one file each. And the `Runs` port, over their programs.
+//! recorded of them in the user's, one file each. And the `Runs` port, over their programs, and on
+//! Windows whether an installed launcher opens `qordia://` links.
 #![forbid(unsafe_code)]
 
 mod copies;
 mod facts;
+#[cfg(windows)]
+mod links;
 mod programs;
 mod published;
 
@@ -20,6 +23,8 @@ use qordia_runtime::{Installed, inside};
 use qordia_types::policy_v1::UpdateChannel;
 use semver::Version;
 
+#[cfg(windows)]
+pub use links::{leave_links_to_launcher, links_open_launcher};
 pub use published::Published;
 use published::test_value;
 
@@ -88,8 +93,8 @@ pub struct FolderStore {
 
 impl FolderStore {
     /// The store of the user's folder `user`, such as `%LOCALAPPDATA%\Qordia`, and of
-    /// `installer`, the folder of an installer that keeps runtimes too, if there is one. Each holds `runtimes`, with
-    /// a copy in the folder of each version; the user's holds `facts` too.
+    /// `installer`, the folder of an installer that keeps runtimes too, if there is one. Each holds
+    /// `runtimes`, with a copy in the folder of each version; the user's holds `facts` too.
     #[must_use]
     pub const fn new(user: PathBuf, installer: Option<PathBuf>) -> Self {
         Self { user, installer }

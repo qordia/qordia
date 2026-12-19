@@ -268,11 +268,21 @@ fn keep_up(runtime: Arc<Runtime>, due: Receiver<()>, reported: Receiver<Report>)
     Ok(())
 }
 
-/// Points `qordia://` links at this binary. macOS registers schemes when the app is
-/// installed (M9), not at run time.
+/// Points `qordia://` links at this binary, unless a launcher installed on Windows opens them.
+/// macOS registers schemes when the app is installed, not at run time.
 #[cfg(any(windows, target_os = "linux"))]
 fn register_link_scheme(app: &App) {
     use tauri_plugin_deep_link::DeepLinkExt;
+    #[cfg(windows)]
+    {
+        use qordia_adapter_releases::{leave_links_to_launcher, links_open_launcher};
+        if let Err(error) = leave_links_to_launcher() {
+            tracing::warn!(%error, "cannot leave qordia:// links to the launcher");
+        }
+        if links_open_launcher() {
+            return;
+        }
+    }
     if let Err(error) = app.deep_link().register_all() {
         tracing::warn!(%error, "cannot register qordia:// links");
     }

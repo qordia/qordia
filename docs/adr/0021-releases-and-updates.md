@@ -97,11 +97,13 @@ can pin one, and update it. Three things shape the design:
   manifest path, so the runtime still asks the user before it opens a desk from a link. It passes
   its own arguments on and adds `--from-launcher=user` or `--from-launcher=computer`, who it was
   installed for, from which the runtime takes `UpdateMode` where policy sets none, as the launcher
-  does. On Windows one program registers `qordia://`: the launcher where one is installed, each
-  time it starts, else the runtime, as today; a runtime the launcher started does not. On macOS
-  each `Qordia.app` declares it too, as a developer with only the CLI signs in through it; there a
-  runtime started by a link without `--from-launcher` hands the link to an installed launcher. The
-  launcher's bundle id is `app.qordia.launcher`; it reads the runtime's policy domain.
+  does. On Windows the MSI registers `qordia://` for the launcher it installs, for the user or for
+  every user, and the last version removed takes it away. A runtime started directly registers
+  itself only where no launcher is installed, and a runtime the launcher started never does. Where
+  one is installed for every user, the launcher and a runtime started directly remove the user's own
+  registration, which would come first. On macOS each `Qordia.app` declares it too, as a developer with only the CLI signs in through it;
+  there a runtime started by a link without `--from-launcher` hands the link to an installed
+  launcher. The launcher's bundle id is `app.qordia.launcher`; it reads the runtime's policy domain.
 - **What the launcher remembers** is one small file per fact under `facts/` in the user's folder:
   `verified/<v>`, `bad/<v>`, `up/<v>` and `checked/<channel>`, each holding when it was last
   recorded. Its name is the fact, so one whose time cannot be read still counts. Two launchers and
@@ -144,9 +146,11 @@ can pin one, and update it. Three things shape the design:
   channel ends the check there. A newer one is fetched and verified through `Network` and installed
   beside the others, in the user's folder, and the runtime records `update.applied` or
   `update.rejected`. The next start uses it; a running desk is not touched. The runtime looks each
-  hour whether a check is due, for a year at most. `site.yml` writes the channel files from the
-  published releases: `stable` takes no pre-release, and `beta` the newer of the newest pre-release
-  and the newest stable.
+  hour whether a check is due, for a year at most. A release refused is fetched and refused again at
+  the next check: its signature is checked before its `.tgz` is fetched, and a mark that held it
+  back would also hold back a release this version cannot judge yet, such as one signed by a newer
+  key. `site.yml` writes the channel files from the published releases: `stable` takes no
+  pre-release, and `beta` the newer of the newest pre-release and the newest stable.
 - **Downgrades.** The channel file is not signed, so a hostile or stale copy can hold updates back
   (not prevented here), offer something false (it fails verification) or offer an older version: one
   at or below the highest version on the channel this user ever verified is refused before anything
@@ -208,4 +212,6 @@ it to the release; `site.yml` puts those builds under `/v/` with a version menu,
 ## Consequences
 
 - The launcher is updated by installing a newer release, not by itself. So its contract with the
-  runtime (the folder, the program the statement names, `--from-launcher`, `up/<v>`) stays stable.
+  runtime (the folder, the program the statement names, `--from-launcher`, `up/<v>`, and the
+  registration of `qordia://` as `"<folder>\qordia-launcher.exe" "%1"`, by which a runtime knows a
+  launcher is installed) stays stable.

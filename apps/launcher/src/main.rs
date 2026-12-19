@@ -1,7 +1,7 @@
-//! The Qordia launcher (ADR 0021): where it is installed it owns `qordia://` links, picks the
-//! runtime each desk opens on, fetching and checking it first if need be, and starts it. It is a
-//! composition root, as the shell is: `qordia-runtime::releases` decides. A Tauri app with no
-//! window, as macOS sends links only to an app.
+//! The Qordia launcher (ADR 0021): where it is installed it owns `qordia://` links, which its
+//! installer registers, picks the runtime each desk opens on, fetching and checking it first if
+//! need be, and starts it. It is a composition root, as the shell is: `qordia-runtime::releases`
+//! decides. On macOS a Tauri app with no window, as macOS sends links only to an app.
 #![forbid(unsafe_code)]
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -50,22 +50,14 @@ fn reported(went: Result<i32, String>) -> i32 {
     })
 }
 
-/// The app, which owns `qordia://` links.
-fn app() -> Result<tauri::App, String> {
-    tauri::Builder::default()
-        .plugin(tauri_plugin_deep_link::init())
-        .build(tauri::generate_context!())
-        .map_err(|error| format!("the launcher cannot start: {error}"))
-}
-
-/// Opens the desk `args` name, with the copies of manifests the runtime keeps in `manifests`,
-/// once `qordia://` links come to the launcher, and gives the exit code to end with.
+/// Opens the desk `args` name, which a `qordia://` link may be, with the copies of manifests the
+/// runtime keeps in `manifests`, and gives the exit code to end with. On Windows it takes back
+/// links that the user's own registration keeps from a launcher installed for every user.
 #[cfg(not(target_os = "macos"))]
 fn run(args: &[String], manifests: Option<&Path>) -> Result<i32, String> {
-    use tauri_plugin_deep_link::DeepLinkExt;
-    let app = app()?;
-    if let Err(error) = app.deep_link().register_all() {
-        tracing::warn!(%error, "cannot register qordia:// links");
+    #[cfg(windows)]
+    if let Err(error) = qordia_adapter_releases::leave_links_to_launcher() {
+        tracing::warn!(%error, "cannot take back qordia:// links");
     }
     launch(args, manifests)
 }
@@ -76,7 +68,9 @@ fn run(args: &[String], manifests: Option<&Path>) -> Result<i32, String> {
 /// for it.
 #[cfg(target_os = "macos")]
 fn run(args: &[String], manifests: Option<&Path>) -> Result<i32, String> {
-    let mut app = app()?;
+    let mut app = tauri::Builder::default()
+        .build(tauri::generate_context!())
+        .map_err(|error| format!("the launcher cannot start: {error}"))?;
     app.set_activation_policy(tauri::ActivationPolicy::Accessory);
     let opening = mac::Opening::new(app.handle().clone(), manifests.map(Path::to_path_buf));
     if !args.is_empty() {

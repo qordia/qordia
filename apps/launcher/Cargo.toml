@@ -25,7 +25,6 @@ qordia-runtime = { workspace = true }
 semver = { workspace = true }
 serde_json = { workspace = true }
 tauri = { workspace = true }
-tauri-plugin-deep-link = { workspace = true }
 tracing = { workspace = true }
 
 [lints]
