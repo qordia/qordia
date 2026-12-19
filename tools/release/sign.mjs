@@ -13,7 +13,7 @@ import { createPrivateKey, generateKeyPairSync } from 'node:crypto';
 import { mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 
-import * as cli from '../../packages/cli/dist/index.js';
+import * as cli from '@qordia/cli';
 import { untar } from '../runtime/programs.mjs';
 import { releaseVersion, runtimeProgram } from './build.mjs';
 import { keysOf, releaseRuntime, runtimeFiles } from './mirror.mjs';

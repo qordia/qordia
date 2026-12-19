@@ -42,6 +42,7 @@
     "version-packages": "changeset version && node tools/release/version.mjs"
   },
   "devDependencies": {
+    "@qordia/cli": "workspace:*",
     "@qordia/node": "workspace:*",
     "@qordia/protocol": "workspace:*",
     "@qordia/storage-conformance": "workspace:*",

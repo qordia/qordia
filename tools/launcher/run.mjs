@@ -156,5 +156,6 @@ function desk(id, version) {
   const dir = join(folder, id);
   mkdirSync(dir);
   const runtime = version === undefined ? {} : { runtime: { version } };
-  return writeDesk(dir, { platform: { id, name: id }, apps: [testApp('one')], ...runtime });
+  const manifest = { platform: { id, name: id }, apps: [testApp('one')], ...runtime };
+  return writeDesk(dir, manifest);
 }

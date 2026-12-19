@@ -3,14 +3,13 @@
 // signs with Qordia's key, and the tests with one made for them.
 import { generateKeyPairSync } from 'node:crypto';
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { basename, dirname, join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { basename, dirname, join } from 'node:path';
 
 import { npmPack } from '../runtime/node.mjs';
 import { DEBUG, copyRuntime } from './build.mjs';
 
-/** @typedef {typeof import('../../packages/cli/src/index')} Cli */
-/** @typedef {import('../../packages/cli/src/index').RuntimePlatform} RuntimePlatform */
+/** @typedef {typeof import('@qordia/cli')} Cli */
+/** @typedef {import('@qordia/cli').RuntimePlatform} RuntimePlatform */
 
 /**
  * What signs a release: the CLI that is built, which knows how, the private key, the key set its
@@ -26,10 +25,7 @@ import { DEBUG, copyRuntime } from './build.mjs';
  * @returns {Promise<Signing>}
  */
 export async function testSigning(folder) {
-  const loaded = /** @type {unknown} */ (
-    await import(pathToFileURL(resolve('packages/cli/dist/index.js')).href)
-  );
-  const cli = /** @type {Cli} */ (loaded);
+  const cli = await import('@qordia/cli');
   const key = generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey;
   return { cli, key, keys: keysOf(cli, key), folder };
 }
