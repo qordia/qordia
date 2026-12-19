@@ -16,7 +16,14 @@ import { basename, dirname, join } from 'node:path';
 import { DEBUG, LAUNCHER_BUILD, buildRuntime } from '../release/build.mjs';
 import { packRuntime, testSigning } from '../release/mirror.mjs';
 import { auditRecords } from '../runtime/audit.mjs';
-import { forget, stopDesk, testApp, testPolicy, writeDesk } from '../runtime/launch.mjs';
+import {
+  forget,
+  stopDesk,
+  testApp,
+  testPolicy,
+  webViewQuit,
+  writeDesk,
+} from '../runtime/launch.mjs';
 import { run, serveFolder, stopAll } from '../runtime/programs.mjs';
 import { poll } from '../runtime/devtools.mjs';
 import { launched, running, runsOn } from './launching.mjs';
@@ -68,7 +75,10 @@ try {
   // Leaves the runtime of a test version in `target/debug`, which each test builds over first.
   await stopAll([
     ...Object.values(desks).flatMap((manifest) => [
-      () => stopDesk(manifest),
+      async () => {
+        stopDesk(manifest);
+        await webViewQuit(manifest);
+      },
       () => {
         forget(basename(dirname(manifest)));
       },

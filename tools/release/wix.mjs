@@ -2,7 +2,7 @@
 // uses, downloaded once into the target folder and checked by its SHA-256. Windows only.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 import { systemTar } from '../runtime/programs.mjs';
@@ -17,7 +17,10 @@ const WIX = {
 /** The folder of WiX's programs, such as `candle.exe` and `light.exe`, downloaded first if need be. */
 export async function wix() {
   const folder = resolve(TARGET, 'wix', WIX.version);
-  if (existsSync(join(folder, 'light.exe'))) return folder;
+  // Written last, so a download cut short is made again. Not a folder renamed into place: Windows
+  // refuses that while its virus scanner still reads the programs just unpacked.
+  const whole = join(folder, 'whole');
+  if (existsSync(whole)) return folder;
   console.error(`Downloading WiX ${WIX.version}, which makes the MSIs, from ${WIX.url}`);
   const response = await fetch(WIX.url);
   if (!response.ok) throw new Error(`${WIX.url}: ${String(response.status)}`);
@@ -26,14 +29,12 @@ export async function wix() {
   if (hash !== WIX.sha256) {
     throw new Error(`${WIX.url} is not WiX ${WIX.version}, as its SHA-256 is ${hash}`);
   }
-  // Whole, or not there: a download cut short leaves only the staging folder.
-  const staging = `${folder}.new`;
-  rmSync(staging, { recursive: true, force: true });
-  mkdirSync(staging, { recursive: true });
-  writeFileSync(join(staging, 'wix.zip'), zip);
+  rmSync(folder, { recursive: true, force: true });
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(join(folder, 'wix.zip'), zip);
   // Windows' own tar reads a zip.
-  execFileSync(systemTar(), ['-xf', join(staging, 'wix.zip'), '-C', staging]);
-  rmSync(join(staging, 'wix.zip'));
-  renameSync(staging, folder);
+  execFileSync(systemTar(), ['-xf', join(folder, 'wix.zip'), '-C', folder]);
+  rmSync(join(folder, 'wix.zip'));
+  writeFileSync(whole, '');
   return folder;
 }

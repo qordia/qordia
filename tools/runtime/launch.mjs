@@ -225,7 +225,7 @@ export function webViewProcesses(id) {
  * after a runtime that ended at once, as when its user logs off.
  * @param {Desk} desk
  */
-async function webViewQuit(desk) {
+export async function webViewQuit(desk) {
   /** @type {unknown} */
   const manifest = JSON.parse(readFileSync(typeof desk === 'string' ? desk : desk.file, 'utf8'));
   const { id } = /** @type {{ platform: { id: string } }} */ (manifest).platform;
