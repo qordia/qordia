@@ -109,6 +109,7 @@ async function built({ folder, versions, launcher }) {
  * @param {string} version
  */
 async function opensOn({ folder: work, env, desk }, folder, version) {
+  const links = `HKCU\\${LINKS}`;
   powershell(
     `New-Item -Path 'HKCU:\\${LINKS}\\shell\\open\\command' -Force | Set-ItemProperty -Name '(default)' -Value 'elsewhere.exe "%1"'`,
   );
@@ -116,22 +117,25 @@ async function opensOn({ folder: work, env, desk }, folder, version) {
   const user = join(work, 'user-installed');
   const launcher = join(folder, 'qordia-launcher.exe');
   const log = join(work, 'installed.log');
-  const said = await launched(
-    launcher,
-    ['--manifest', desk],
-    { ...env, QORDIA_TEST_USER_FOLDER: user },
-    log,
-  );
+  let said = '';
   try {
+    said = await launched(
+      launcher,
+      ['--manifest', desk],
+      { ...env, QORDIA_TEST_USER_FOLDER: user },
+      log,
+    );
     const runs = runsOn(desk);
     equal(runs.keptIn.toLowerCase(), folder.toLowerCase(), "the runtimes are the installer's");
     equal(runs.version, version, 'the version a desk with no pin runs on');
-    equal(registryKey(`HKCU\\${LINKS}`), false, "the user's own links, once taken back");
+    equal(registryKey(links), false, "the user's own links, once taken back");
   } catch (error) {
-    console.error(`The installed launcher said:\n${said}`);
+    if (said !== '') console.error(`The installed launcher said:\n${said}`);
     throw error;
   } finally {
     stopDesk(desk);
+    // The links written above, should the launcher not have taken them back.
+    powershell(`Remove-Item -LiteralPath 'Registry::${links}' -Recurse -ErrorAction Ignore`);
   }
 }
 

@@ -1,10 +1,11 @@
 // `node tools/release/publish.mjs <artifacts> [--dry-run]`: publishes the release of this commit's
 // version from the artifacts of the release workflow in `<artifacts>`: `packages/`, `signed/` and
 // `msis/` (docs/adr/0021-releases-and-updates.md). In this order, each step skipping what is done,
-// so that a failed run is run again: the GitHub release as a draft with every file, the runtime's
-// npm packages, the release published, then the other packages, the CLI and create-qordia last. So
-// no CLI is on npm before the runtime it fetches. Then the site's workflow, which writes the
-// channels' files, as a release a workflow publishes starts no other workflow.
+// so that a failed run is run again: the GitHub release as a draft, with every file uploaded again
+// while it is one; the runtime's npm packages; the release published; then the other packages, the
+// CLI and create-qordia last. So no CLI is on npm before the runtime it fetches. Then the site's
+// workflow, which writes the channels' files, as a release a workflow publishes starts no other
+// workflow. A run of another build than npm has of this version ends before it changes anything.
 //
 // It needs only Node.js, npm and gh. `--dry-run`, as a pull request's run does, checks every file
 // is there, has npm check each package, and says what it would run on GitHub.
@@ -42,13 +43,27 @@ const assets = [
   ...files('packages/sbom', '.cdx.json'),
 ];
 
-if (dry || !ran('gh', ['release', 'view', tag, '--repo', repository])) {
-  const sums = join(folder, 'SHA256SUMS');
-  writeFileSync(sums, assets.map((file) => `${sha256(file)}  ${basename(file)}\n`).join(''));
+if (!dry) runtimes.forEach(onNpm);
+const release = dry ? undefined : releaseOf();
+if (release === undefined) {
   const kind = prerelease ? '--prerelease' : '--latest';
   const title = `Qordia ${version}`;
-  const draft = ['--draft', '--verify-tag', kind, '--generate-notes', '--title', title];
-  github(['release', 'create', tag, ...assets, sums, ...draft]);
+  github([
+    'release',
+    'create',
+    tag,
+    '--draft',
+    '--verify-tag',
+    kind,
+    '--generate-notes',
+    '--title',
+    title,
+  ]);
+}
+if (release === undefined || release.isDraft) {
+  const sums = join(folder, 'SHA256SUMS');
+  writeFileSync(sums, assets.map((file) => `${sha256(file)}  ${basename(file)}\n`).join(''));
+  github(['release', 'upload', tag, ...assets, sums, '--clobber']);
 }
 runtimes.forEach(publish);
 github(['release', 'edit', tag, '--draft=false']);
@@ -76,14 +91,8 @@ function files(at, ending) {
  * @param {string} file
  */
 function publish(file) {
-  const tar = execFileSync(systemTar(), ['-xOzf', file, 'package/package.json'], {
-    encoding: 'utf8',
-  });
-  /** @type {unknown} */
-  const parsed = JSON.parse(tar);
-  const { name } = /** @type {{ name: string }} */ (parsed);
-  if (!dry && ran('npm', ['view', `${name}@${version}`, 'version'])) {
-    console.log(`${name}@${version} is on npm already`);
+  if (!dry && onNpm(file)) {
+    console.log(`${packageName(file)}@${version} is on npm already`);
     return;
   }
   const tagged = ['--access', 'public', '--tag', prerelease ? 'next' : 'latest'];
@@ -106,17 +115,65 @@ function github(args) {
 }
 
 /**
- * Whether the program `program` ends well with `args`, saying nothing.
- * @param {string} program
- * @param {string[]} args
+ * The GitHub release of the tag, drafts too, if there is one. Any failure of gh ends the run, which
+ * would otherwise make a second draft of the tag.
  */
-function ran(program, args) {
+function releaseOf() {
+  const args = [
+    'release',
+    'list',
+    '--repo',
+    repository,
+    '--limit',
+    '100',
+    '--json',
+    'tagName,isDraft',
+  ];
+  /** @type {unknown} */
+  const listed = JSON.parse(execFileSync('gh', args, { encoding: 'utf8' }));
+  const releases = /** @type {{ tagName: string, isDraft: boolean }[]} */ (listed);
+  return releases.find(({ tagName }) => tagName === tag);
+}
+
+/**
+ * Whether npm has the package in the tarball `file` at this version. Fails if npm's is not this
+ * file but another build's, which what this run publishes must not stand beside.
+ * @param {string} file
+ */
+function onNpm(file) {
+  const spec = `${packageName(file)}@${version}`;
+  let held;
   try {
-    execFileSync(program, args, { stdio: 'ignore', shell: process.platform === 'win32' });
-    return true;
-  } catch {
-    return false;
+    held = execFileSync('npm', ['view', spec, 'dist.integrity'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+      shell: process.platform === 'win32',
+    });
+  } catch (error) {
+    if (String(/** @type {{ stderr?: unknown }} */ (error).stderr).includes('E404')) return false;
+    throw error;
   }
+  const integrity = `sha512-${createHash('sha512').update(readFileSync(file)).digest('base64')}`;
+  if (held.trim() !== integrity) {
+    throw new Error(
+      `npm has ${spec} from another build. Run again only the failed jobs of the run that ` +
+        'published it.',
+    );
+  }
+  return true;
+}
+
+/**
+ * The name of the npm package in the tarball `file`.
+ * @param {string} file
+ */
+function packageName(file) {
+  const tar = execFileSync(systemTar(), ['-xOzf', file, 'package/package.json'], {
+    encoding: 'utf8',
+  });
+  /** @type {unknown} */
+  const parsed = JSON.parse(tar);
+  return /** @type {{ name: string }} */ (parsed).name;
 }
 
 /**

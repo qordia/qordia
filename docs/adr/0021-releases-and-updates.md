@@ -212,8 +212,9 @@ can pin one, and update it. Three things shape the design:
   `qordia-adapter-policy`, from the same generated table of settings, so a setting is stored the one
   way it is read. `qordia-policy` checks the file as `qordia validate --policy` does. A file that
   policy finds an issue in, or named by a relative path, fails the install before the registry
-  changes, and a write the registry refuses puts the old policy back. There is no policy
-  file under `%ProgramData%`, as users may create files there. `WEBVIEW2FOLDER=<folder>` sets
+  changes. The write is one registry transaction, so the old policy stays whole until it is done,
+  and if it fails or the install ends first. There is no policy file under `%ProgramData%`, as
+  users may create files there. `WEBVIEW2FOLDER=<folder>` sets
   Microsoft's `BrowserExecutableFolder` policy for `qordia-shell.exe`, which gives the runtime a
   Fixed Version WebView2 and which the admin can change later. We never use Tauri's `fixedRuntime`:
   it sets the environment variable in the process, which overrides the admin's policy.
