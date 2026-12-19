@@ -7,10 +7,10 @@ mod file;
 #[cfg(windows)]
 mod registry;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
-use qordia_policy::{Level, PolicyError, PolicySource, Read};
-use serde_json::Value;
+use qordia_policy::{Level, PolicyError, PolicySource, Read, machine_file};
+use serde_json::{Map, Value};
 
 /// Where one level of policy is kept.
 #[derive(Debug, PartialEq, Eq)]
@@ -100,6 +100,45 @@ impl PolicySource for StoredPolicy {
     }
 }
 
+/// Writes the machine policy in the JSON file `file` where Group Policy writes it, in place of the
+/// policy there, once policy reads it with no issue: the MSI's `POLICYFILE` (ADR 0021). On Windows
+/// only, as a configuration profile sets machine policy on macOS.
+///
+/// # Errors
+///
+/// When the file cannot be read, policy finds an issue in it, or the registry cannot be written.
+pub fn write_machine_policy(file: &Path) -> Result<(), String> {
+    let settings = checked(file)?;
+    #[cfg(windows)]
+    let written = registry::write(
+        Hive::Machine,
+        qordia_types::policy_settings::REGISTRY_KEY,
+        &settings,
+    );
+    #[cfg(not(windows))]
+    let written = {
+        drop(settings);
+        Err("machine policy is written to the registry, on Windows only".to_owned())
+    };
+    written
+}
+
+/// The settings in the JSON file `file`, named by its full path, if policy reads them with no
+/// issue. An installer runs the launcher in a folder of its own, where a relative path means
+/// nothing to whoever gave it.
+fn checked(file: &Path) -> Result<Map<String, Value>, String> {
+    let at = file.display();
+    if !file.is_absolute() {
+        return Err(format!("{at} is not a full path"));
+    }
+    let value = file::json(file)?.ok_or_else(|| format!("{at} is not there"))?;
+    let (settings, issues) = machine_file(value).map_err(|error| format!("{at}: {error}"))?;
+    match issues.first() {
+        Some(issue) => Err(format!("{at}: {issue}")),
+        None => Ok(settings),
+    }
+}
+
 fn read(level: Level, place: &Place) -> Result<Option<Value>, PolicyError> {
     let read = match place {
         #[cfg(windows)]
@@ -143,6 +182,26 @@ mod tests {
             ),
             "{error}"
         );
+    }
+
+    #[test]
+    fn only_a_policy_file_with_no_issue_is_written() {
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("policy.json");
+        assert!(checked(&file).unwrap_err().ends_with("is not there"));
+        let relative = checked(Path::new("policy.json")).unwrap_err();
+        assert_eq!(relative, "policy.json is not a full path");
+        for (bad, why) in [
+            (r#"{"NotASetting": 1}"#, "NotASetting"),
+            (r#"{"OfflineGraceMinutes": "soon"}"#, "OfflineGraceMinutes"),
+            ("[]", "policy.json"),
+        ] {
+            std::fs::write(&file, bad).unwrap();
+            let error = checked(&file).unwrap_err();
+            assert!(error.contains(why), "{bad}: {error}");
+        }
+        std::fs::write(&file, r#"{"DevToolsEnabled": false}"#).unwrap();
+        assert_eq!(checked(&file).unwrap()["DevToolsEnabled"], json!(false));
     }
 
     #[test]

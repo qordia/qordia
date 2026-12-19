@@ -1,5 +1,6 @@
-//! Policy in the registry, as Group Policy and Intune write it: each setting under one key, by its
-//! name, held as `qordia_types::policy_settings` says. Windows matches names in any case.
+//! Policy in the registry, as Group Policy and Intune write it, and as the MSI's `POLICYFILE` does:
+//! each setting under one key, by its name, held as `qordia_types::policy_settings` says. Windows
+//! matches names in any case.
 
 use qordia_core::Limit;
 use qordia_types::policy_settings::{Kind, SETTINGS};
@@ -14,12 +15,8 @@ const NOT_FOUND: HRESULT = HRESULT::from_win32(2);
 
 /// The settings under `key` in `hive`, or `None` when there is no such key.
 pub(crate) fn read(hive: Hive, key: &str) -> Result<Option<Value>, String> {
-    let root = match hive {
-        Hive::Machine => LOCAL_MACHINE,
-        Hive::User => CURRENT_USER,
-    };
     let cannot = |at: &str, error: windows_result::Error| format!("cannot read {at}: {error}");
-    let Some(policy) = found(root.open(key)).map_err(|error| cannot(key, error))? else {
+    let Some(policy) = found(root(hive).open(key)).map_err(|error| cannot(key, error))? else {
         return Ok(None);
     };
     let mut settings = Map::new();
@@ -31,6 +28,95 @@ pub(crate) fn read(hive: Hive, key: &str) -> Result<Option<Value>, String> {
         }
     }
     Ok(Some(Value::Object(settings)))
+}
+
+/// Writes `settings`, which policy reads with no issue, under `key` in `hive`, in place of what is
+/// there, so that [`read`] reads them back. A setting that cannot be stored refuses them all before
+/// anything changes, and should the registry refuse a write, what was there is put back.
+pub(crate) fn write(hive: Hive, key: &str, settings: &Map<String, Value>) -> Result<(), String> {
+    let mut writes = Vec::with_capacity(SETTINGS.len());
+    for (name, kind) in SETTINGS {
+        if let Some(value) = settings.get(name) {
+            writes.push((
+                name,
+                stored(kind, value).map_err(|why| format!("{name}: {why}"))?,
+            ));
+        }
+    }
+    let before = read(hive, key).ok().flatten();
+    replace(hive, key, &writes).map_err(|error| {
+        if let Some(Value::Object(before)) = &before {
+            let kept = SETTINGS.into_iter().filter_map(|(name, kind)| {
+                let value = stored(kind, before.get(name)?).ok()?;
+                Some((name, value))
+            });
+            let _restored = replace(hive, key, &kept.collect::<Vec<_>>());
+        }
+        format!("cannot write {key}: {error}")
+    })
+}
+
+/// Writes `writes` under `key` in `hive`, in place of what is there.
+fn replace(hive: Hive, key: &str, writes: &[(&str, Stored<'_>)]) -> windows_result::Result<()> {
+    let root = root(hive);
+    if found(root.open(key))?.is_some() {
+        root.remove_tree(key)?;
+    }
+    let policy = root.create(key)?;
+    for (name, value) in writes {
+        put(&policy, name, value)?;
+    }
+    Ok(())
+}
+
+/// A setting as the registry keeps it.
+enum Stored<'a> {
+    Dword(u32),
+    Text(&'a str),
+    /// A list: its entries, and the DWORD that marks it set.
+    List(Vec<&'a str>),
+}
+
+/// How the registry keeps `value`, a setting of `kind`.
+fn stored(kind: Kind, value: &Value) -> Result<Stored<'_>, &'static str> {
+    match (kind, value) {
+        (Kind::Flag, Value::Bool(set)) => Ok(Stored::Dword(u32::from(*set))),
+        (Kind::Text, Value::String(text)) => Ok(Stored::Text(text)),
+        (Kind::Number { .. }, Value::Number(number)) => number
+            .as_u64()
+            .and_then(|number| u32::try_from(number).ok())
+            .map(Stored::Dword)
+            .ok_or("is no DWORD"),
+        (Kind::List, Value::Array(entries)) => entries
+            .iter()
+            .map(|entry| entry.as_str().ok_or("has an entry that is not a string"))
+            .collect::<Result<_, _>>()
+            .map(Stored::List),
+        _ => Err("is not of its kind"),
+    }
+}
+
+/// Writes the setting `name` as `value`.
+fn put(policy: &Key, name: &str, value: &Stored<'_>) -> windows_result::Result<()> {
+    match value {
+        Stored::Dword(number) => policy.set_u32(name, *number),
+        Stored::Text(text) => policy.set_string(name, text),
+        Stored::List(entries) => {
+            let list = policy.create(name)?;
+            for (place, entry) in (1_usize..).zip(entries) {
+                list.set_string(place.to_string(), entry)?;
+            }
+            policy.set_u32(name, 1)
+        }
+    }
+}
+
+/// The root key of `hive`.
+const fn root(hive: Hive) -> &'static Key {
+    match hive {
+        Hive::Machine => LOCAL_MACHINE,
+        Hive::User => CURRENT_USER,
+    }
 }
 
 /// A setting, or `None` when it is not set. A list is set while the DWORD of its name is 1, or
@@ -211,6 +297,40 @@ mod tests {
                 "AllowedStateServices": [7],
             }))
         );
+    }
+
+    #[test]
+    fn what_is_written_is_read_back_in_place_of_what_was_there() {
+        let scratch = Scratch::new();
+        scratch.key().set_u32("DevToolsEnabled", 1).unwrap();
+        let settings = json!({
+            "RequireSignedManifest": true,
+            "RequireModuleIntegrity": false,
+            "AllowedRuntimeVersions": ">=0.4",
+            "OfflineGraceMinutes": 480,
+            "AllowedManifestUrls": ["https://a.example/", "https://b.example/"],
+            "AllowedModules": [],
+        });
+        let Value::Object(map) = &settings else {
+            unreachable!()
+        };
+        write(Hive::User, &scratch.0, map).unwrap();
+        assert_eq!(scratch.read(), Some(settings.clone()));
+
+        for (wrong, why) in [
+            (
+                json!({ "DevToolsEnabled": "yes" }),
+                "DevToolsEnabled: is not of its kind",
+            ),
+            (
+                json!({ "OfflineGraceMinutes": -1 }),
+                "OfflineGraceMinutes: is no DWORD",
+            ),
+        ] {
+            let error = write(Hive::User, &scratch.0, wrong.as_object().unwrap()).unwrap_err();
+            assert_eq!(error, why);
+            assert_eq!(scratch.read(), Some(settings.clone()), "{why}");
+        }
     }
 
     #[test]

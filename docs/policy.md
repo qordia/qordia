@@ -31,6 +31,10 @@ the templates write:
   set too, so to unset a list by hand, delete both. A DWORD other than 1 cannot be read, so the
   list allows nothing.
 
+Or write a policy file, as for Linux, and give it to Qordia's MSI as it installs, with
+`POLICYFILE` ([Install Qordia](deploy.md#install-silently)): the launcher writes it to the machine's
+key in that way.
+
 **macOS.** Start from `policy/app.qordia.desktop.mobileconfig`. Keep the settings you set, with
 your values, and give the profile your own identifiers and UUIDs. Deploy it with your MDM.
 

@@ -118,6 +118,11 @@ jobs:
       - name: Build the shell
         run: pnpm --filter @qordia/shell tauri build --debug ${{ runner.os == 'macOS' && '--bundles app' || '--no-bundle' }}
 
+      # The runtime's `--diagnostics`, with its logs, audit files and crashes, and no secret.
+      # docs/telemetry.md
+      - name: Diagnostics
+        run: pnpm test:diagnostics
+
       # Drives real windows over WebView2's DevTools protocol, so Windows only. docs/conformance.md
       - name: FDC3 conformance
         if: runner.os == 'Windows'
@@ -182,6 +187,14 @@ jobs:
       - name: Roles
         if: runner.os == 'Windows'
         run: pnpm test:roles
+
+      # Two versions of the runtime released on a mirror on the runner: a desk pinned to each, side
+      # by side, an update and a rollback; then their MSIs, installed silently for every user and
+      # for the user alone, and removed. docs/adr/0021-releases-and-updates.md
+      - name: Launcher
+        if: runner.os == 'Windows'
+        # `pnpm test:roles` built the CLI.
+        run: node tools/launcher/run.mjs --msi
 
       # For the test proxies, which `pnpm test:network` installs.
       - uses: actions/setup-python@v7

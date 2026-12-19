@@ -17,6 +17,8 @@ const LAUNCHER_FLAG: &str = "--from-launcher";
 
 const ROLLBACK_FLAG: &str = "--rollback";
 
+const POLICY_FLAG: &str = "--write-policy";
+
 /// Who the launcher that starts the runtime was installed for (ADR 0021).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Installed {
@@ -90,6 +92,17 @@ pub fn diagnostics_file(args: &[String]) -> Result<Option<PathBuf>, StartupError
     Ok(file.map(PathBuf::from))
 }
 
+/// The file that `--write-policy <file>` in `args` names: machine policy for the launcher to write
+/// where Group Policy does, as the MSI's `POLICYFILE` asks, instead of opening a desk.
+///
+/// # Errors
+///
+/// [`StartupError::MissingValue`] when the flag names no file.
+pub fn policy_file(args: &[String]) -> Result<Option<PathBuf>, StartupError> {
+    let file = flag_value(args, POLICY_FLAG, "the policy file to write")?;
+    Ok(file.map(PathBuf::from))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -106,6 +119,13 @@ mod tests {
         assert_eq!(
             missing.to_string(),
             "`--diagnostics` needs the file to write the diagnostics to"
+        );
+        let policy = PathBuf::from(r"C:\policy.json");
+        let written = policy_file(&args(&["--write-policy", r"C:\policy.json"]));
+        assert_eq!(written, Ok(Some(policy)));
+        assert_eq!(
+            policy_file(&args(&["qordia://launch?--write-policy"])),
+            Ok(None)
         );
     }
 

@@ -10,18 +10,18 @@ use std::process::ExitCode;
 
 use qordia_adapter_audit::{LocalFolder, start_logging};
 use qordia_adapter_http::{FETCH_TIMEOUT, HttpFetch, Network, SystemClock};
-use qordia_adapter_policy::StoredPolicy;
+use qordia_adapter_policy::{StoredPolicy, write_machine_policy};
 use qordia_adapter_releases::{
     FolderStore, Published, installed_for, installer_folder, user_folder,
 };
-use qordia_adapter_tauri::{report_failure, tell};
+use qordia_adapter_tauri::{report_failure, tell_once};
 use qordia_audit::Exit;
 use qordia_core::Clock;
 use qordia_policy::Policies;
 use qordia_releases::Rules;
 use qordia_runtime::{
-    Installed, KeptManifests, Outcome, Runtimes, desk_pin, manifest_source, read_policy,
-    release_rules, rollback_flag,
+    Installed, KeptManifests, Outcome, Runtimes, desk_pin, manifest_source, policy_file,
+    read_policy, release_rules, rollback_flag,
 };
 use semver::Version;
 
@@ -29,9 +29,12 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let runtime = LocalFolder::new(env!("CARGO_PKG_VERSION").to_owned());
     start_logging(runtime.logs(), SystemClock.now(), "launcher");
+    if let Some(written) = policy_file(&args).transpose() {
+        return wrote_policy(written.map_err(|error| error.to_string()));
+    }
     if rollback_flag(&args) {
         let rolled = roll_back();
-        tell(&rolled);
+        tell_once(&rolled);
         return if rolled.is_ok() {
             ExitCode::SUCCESS
         } else {
@@ -40,6 +43,19 @@ fn main() -> ExitCode {
     }
     let code = reported(run(&args, runtime.manifests().as_deref()));
     ExitCode::from(u8::try_from(code).unwrap_or(1))
+}
+
+/// Writes the policy file `file` names, for the MSI's `POLICYFILE`, which runs the launcher as the
+/// computer with no one to see a dialog: so it says why it failed on stderr and in its log only.
+fn wrote_policy(file: Result<std::path::PathBuf, String>) -> ExitCode {
+    match file.and_then(|file| write_machine_policy(&file)) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(why) => {
+            tracing::error!(%why, "machine policy is not written");
+            eprintln!("qordia: machine policy is not written: {why}");
+            ExitCode::FAILURE
+        }
+    }
 }
 
 /// The exit code of what `went`, once a failure is reported.

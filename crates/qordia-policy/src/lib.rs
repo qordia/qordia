@@ -14,6 +14,7 @@ mod decide;
 mod error;
 #[cfg(any(test, feature = "fakes"))]
 pub mod fakes;
+mod file;
 mod jws;
 mod locks;
 mod offline;
@@ -30,6 +31,7 @@ use serde_json::Value;
 
 pub use decide::{ModuleOrigin, Policies};
 pub use error::{Level, PolicyError, Refusal};
+pub use file::machine_file;
 pub use release::{RUNTIME_PLATFORM, ReleaseRefusal, VerifiedRelease, verify_release};
 pub use runtime_files::{
     Check, FoundFile, RUNTIME_FOLDER, SIGNATURE_FILE, STATEMENT_FILE, check_runtime_files,

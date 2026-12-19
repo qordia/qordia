@@ -12,11 +12,11 @@ use std::thread;
 use tauri::image::Image;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Manager, RunEvent, Runtime, WebviewWindow};
+use tauri::{AppHandle, Manager, RunEvent, Runtime};
 
 use qordia_core::Limit;
 use qordia_runtime::Runtime as Desk;
-use qordia_windows::{DeskText, Question};
+use qordia_windows::DeskText;
 
 use crate::brand;
 use crate::desk;
@@ -194,67 +194,6 @@ fn decoded(bytes: &[u8]) -> image::ImageResult<Image<'static>> {
     let rgba = reader.decode()?.into_rgba8();
     let (width, height) = rgba.dimensions();
     Ok(Image::new_owned(rgba.into_raw(), width, height))
-}
-
-/// Asks whether to open a desk that came from a `qordia://` link, which any web page can
-/// open. The origin leads, because the desk's name is the manifest's own claim.
-#[must_use]
-pub fn confirm_link(origin: &str, name: &str) -> bool {
-    let description = format!(
-        "{origin} wants to open the desk \u{201c}{name}\u{201d}.\n\nOpen it only if you trust this site."
-    );
-    let answer = rfd::MessageDialog::new()
-        .set_level(rfd::MessageLevel::Warning)
-        .set_title("Open a desk from a link?")
-        .set_description(description)
-        .set_buttons(rfd::MessageButtons::OkCancel)
-        .show();
-    answer == rfd::MessageDialogResult::Ok
-}
-
-/// Asks the user `question` in a dialog over `window`, and waits for the answer. The answer that
-/// changes nothing comes first, so it is what Enter gives, and what closing the dialog gives too.
-pub(crate) fn answers<R: Runtime>(window: &WebviewWindow<R>, question: Question) -> bool {
-    let Question {
-        title,
-        text,
-        yes,
-        no,
-    } = question;
-    let answer = rfd::MessageDialog::new()
-        .set_parent(window)
-        .set_level(rfd::MessageLevel::Warning)
-        .set_title(title)
-        .set_description(text)
-        .set_buttons(rfd::MessageButtons::OkCancelCustom(no, yes.clone()))
-        .show();
-    answer == rfd::MessageDialogResult::Custom(yes)
-}
-
-/// Tells the user what happened, in a dialog: `Ok` as news, `Err` as a failure.
-pub fn tell(told: &Result<String, String>) {
-    match told {
-        Ok(message) => dialog(rfd::MessageLevel::Info, message),
-        Err(message) => dialog(rfd::MessageLevel::Error, message),
-    }
-}
-
-/// Reports a failure to start: on stderr, and, unless the desk runs `headless` for a script, in a
-/// dialog in release builds, which have no console on Windows.
-pub fn report_failure(message: &str, headless: bool) {
-    eprintln!("qordia: {message}");
-    if cfg!(not(debug_assertions)) && !headless {
-        dialog(rfd::MessageLevel::Error, message);
-    }
-}
-
-/// Shows `message` in a dialog at `level`, until the user closes it.
-fn dialog(level: rfd::MessageLevel, message: &str) {
-    rfd::MessageDialog::new()
-        .set_level(level)
-        .set_title("Qordia")
-        .set_description(message)
-        .show();
 }
 
 /// The run-loop handler: closing the last window keeps the desk in the tray, and only an

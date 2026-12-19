@@ -8,7 +8,7 @@ use std::process::ExitCode;
 use qordia_adapter_audit::{Diagnostics, LocalFolder, write_diagnostics};
 use qordia_adapter_http::{FETCH_TIMEOUT, HttpFetch, Network, SystemClock};
 use qordia_adapter_policy::StoredPolicy;
-use qordia_adapter_tauri::tell;
+use qordia_adapter_tauri::{tell, tell_once};
 use qordia_core::Clock;
 use qordia_policy::PolicySource;
 use qordia_runtime::{OwnText, Runtime, diagnostics_file, manifest_bytes, read_policy};
@@ -37,11 +37,7 @@ pub(crate) fn when_asked(
         }
         Err(error) => Err(error.to_string()),
     };
-    let (Ok(message) | Err(message)) = &told;
-    eprintln!("qordia: {message}");
-    if no_stderr() {
-        tell(&told);
-    }
+    tell_once(&told);
     Some(if told.is_ok() {
         ExitCode::SUCCESS
     } else {
@@ -115,18 +111,4 @@ fn flag_manifest(args: &[String], installed: Option<&Path>) -> Result<Vec<u8>, S
     let fetch = HttpFetch::new(&network, FETCH_TIMEOUT).map_err(|e| e.to_string())?;
     let read = tauri::async_runtime::block_on(manifest_bytes(&source, &policies, &fetch));
     read.map_err(|error| error.to_string())
-}
-
-/// Whether the runtime has no stderr, as a release build on Windows, which is no console program,
-/// has none when started from Explorer, `start` or `Start-Process` without a redirect.
-fn no_stderr() -> bool {
-    #[cfg(windows)]
-    {
-        use std::os::windows::io::AsRawHandle;
-        std::io::stderr().as_raw_handle().is_null()
-    }
-    #[cfg(not(windows))]
-    {
-        false
-    }
 }

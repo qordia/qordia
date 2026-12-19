@@ -3,21 +3,28 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdirSync, openSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { join, resolve } from 'node:path';
 
-import { DEBUG, buildRuntime } from '../release/build.mjs';
+import { DEBUG, buildRuntime, runtimeProgram } from '../release/build.mjs';
 import { poll } from './devtools.mjs';
 import { freePort, powershell, run } from './programs.mjs';
 
 /** The Tauri identifier of the runtime, which each desk's own one starts with. */
 export const IDENTIFIER = 'app.qordia.desktop';
 /** Where the runtime keeps its logs, audit files and crash dumps, beside the desks' own folders. */
-export const KEPT = join(process.env['LOCALAPPDATA'] ?? '', IDENTIFIER);
+export const KEPT =
+  process.platform === 'darwin'
+    ? join(homedir(), 'Library', 'Application Support', IDENTIFIER)
+    : join(process.env['LOCALAPPDATA'] ?? '', IDENTIFIER);
 /** How long a desk with `autosaveSeconds` 5 takes to save itself, in ms: five seconds, and one for its pages. */
 export const AUTOSAVE = 7_000;
-/** The runtime that `build` makes. */
-export const RUNTIME = join(DEBUG.folder, 'qordia-shell.exe');
+/** The runtime that `build` makes: on macOS in its app. */
+export const RUNTIME =
+  process.platform === 'darwin'
+    ? join(DEBUG.folder, 'bundle', 'macos', runtimeProgram('darwin'))
+    : join(DEBUG.folder, runtimeProgram(process.platform));
 const WEBVIEW2_POLICY =
   'HKLM\\Software\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments';
 
@@ -183,11 +190,20 @@ export function stopDesk(desk) {
  * @param {string} like
  */
 function stopRuntimes(filter, like) {
-  const found = `Get-CimInstance Win32_Process -Filter "Name='qordia-shell.exe'${filter}" | Where-Object { $_.CommandLine -like '${like}' }`;
   const ids = powershell(
-    `${found} | ForEach-Object { Stop-Process -Force $_.ProcessId; $_.ProcessId }`,
+    `${runtimeProcesses(filter, like)} | ForEach-Object { Stop-Process -Force -ErrorAction SilentlyContinue $_.ProcessId; $_.ProcessId }`,
   );
   return ids.split(/\s+/).filter((id) => id !== '');
+}
+
+/**
+ * The PowerShell that lists the runtime's processes that WMI's `filter`, beside the program's name,
+ * and the command line `like` find.
+ * @param {string} filter
+ * @param {string} like
+ */
+export function runtimeProcesses(filter, like) {
+  return `Get-CimInstance Win32_Process -Filter "Name='qordia-shell.exe'${filter}" | Where-Object { $_.CommandLine -like '${like}' }`;
 }
 
 /** What tells WebView2's browser process among those that `webViewProcesses` lists. */
