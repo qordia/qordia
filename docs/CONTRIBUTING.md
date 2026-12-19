@@ -123,8 +123,9 @@ pnpm --filter @qordia/site dev
 For maintainers. A release is the version in `packages/cli/package.json`, which the runtime and
 `create-qordia` share ([ADR 0021](adr/0021-releases-and-updates.md)).
 
-1. Run `pnpm version-packages`, which applies the changesets and copies the version into
-   `Cargo.toml`, and merge that in a pull request. A pre-release goes `0.1.0-rc.0`, `0.1.0-rc.1`,
+1. Run `pnpm version-packages`, which applies the changesets, copies the version into
+   `Cargo.toml` and into the manifests of Qordia's own modules, which ship with the runtime, and
+   bundles those again. Merge that in a pull request. A pre-release goes `0.1.0-rc.0`, `0.1.0-rc.1`,
    then `0.1.0`: run `pnpm changeset pre enter rc` before the first, add a changeset for each one
    after it, and run `pnpm changeset pre exit` before the release.
 2. Once CI passes on `main`, tag that commit `v<version>` and push the tag. The Release workflow

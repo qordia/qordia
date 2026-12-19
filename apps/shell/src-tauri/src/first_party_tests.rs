@@ -24,7 +24,7 @@ fn each_first_party_module_ships_with_the_runtime_and_works_with_its_version() {
         let bytes = std::fs::read(manifest.to_file_path().unwrap()).unwrap();
         let module = qordia_modules::parse(&bytes, &manifest).unwrap();
         assert!(
-            module.engine.matches(version),
+            qordia_modules::admits(&module.engine, version),
             "{package}: {}",
             module.engine
         );

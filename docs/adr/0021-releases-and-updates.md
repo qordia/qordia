@@ -30,7 +30,9 @@ can pin one, and update it. Three things shape the design:
   pre-release goes `0.1.0-rc.0`, `0.1.0-rc.1` (a new changeset each time), then `0.1.0`. After
   `changeset version`, `pnpm version-packages` copies that version into the workspace's
   `Cargo.toml`, which Tauri reads as the `tauri.conf.json` files name no version, and the release
-  workflow fails if it differs from the tag.
+  workflow fails if it differs from the tag. Qordia's own modules ship inside the runtime, so it
+  also gives each one's `qordia-module.json` its package's version and an `engine` of the
+  runtime's minor version, such as `~0.1.0`, and bundles them again.
 - **Builds hold no secrets.** `release.yml` builds the runtime, the launcher and the installers for
   win32-x64 (`windows-latest`), win32-arm64 (`windows-11-arm`) and darwin-universal, and, while it
   builds, linux-x64 as the runtime and its npm package alone. A job packs our npm packages, writes
