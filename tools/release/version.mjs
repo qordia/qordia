@@ -1,6 +1,7 @@
 // `node tools/release/version.mjs`: after `changeset version`, gives the Rust workspace the CLI's
 // version, which is the runtime's (docs/adr/0021-releases-and-updates.md): in Cargo.toml, which the
-// runtime's Tauri config takes it from, and in Cargo.lock.
+// runtime's Tauri config takes it from, and in Cargo.lock. Either fails for a version no release
+// can have, such as a pre-release other than -alpha.N, -beta.N or -rc.N.
 // `node tools/release/version.mjs --check`: fails unless Cargo.toml already has it, as CI checks.
 import { readFileSync, writeFileSync } from 'node:fs';
 

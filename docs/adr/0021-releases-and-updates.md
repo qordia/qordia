@@ -33,18 +33,25 @@ can pin one, and update it. Three things shape the design:
   workflow fails if it differs from the tag.
 - **Builds hold no secrets.** `release.yml` builds the runtime, the launcher and the installers for
   win32-x64 (`windows-latest`), win32-arm64 (`windows-11-arm`) and darwin-universal, and, while it
-  builds, linux-x64 as the runtime and its npm package alone; with `SHA256SUMS` and CycloneDX SBOMs
-  (`pnpm sbom`, `cargo-cyclonedx`). A run started by hand builds everything and publishes nothing.
-- **One approved job signs and publishes.** It runs in the GitHub environment `release`, which holds
-  `QORDIA_RELEASE_KEY` and needs a maintainer's approval. It installs no dependencies: it checks the
-  builds' files against their sums, then writes the release statement and signs it with the CLI's
-  own `runtimeStatement` and `signRuntime`, which `tools/release/pack.mjs` uses for tests, bundled
-  by a build job so that they need only `node:crypto`. Then, in this order, it creates the GitHub
-  release as a draft with every asset, publishes the `@qordia/runtime-*` packages, publishes the
-  release, and publishes the other packages, the CLI and `create-qordia` last. So no CLI is on npm
-  before the runtime it fetches. Each step skips what is already done, so a failed run is run
-  again. npm packages carry provenance; a pre-release goes to the `next` tag. After it, a job
-  pushes the service images and the Helm chart to GHCR.
+  builds, linux-x64 as the runtime and its npm package alone. A job packs our npm packages, writes
+  CycloneDX SBOMs (`pnpm sbom`, `cargo-cyclonedx`) and bundles `tools/release/sign.mjs`, with the
+  CLI's `runtimeStatement`, `signRuntime` and the check `tools/release/pack.mjs` makes of a package,
+  into one file with esbuild (`bundle.mjs`). A run started by hand builds everything and publishes
+  nothing.
+- **Approved jobs sign and publish, and install nothing.** They run in the GitHub environment
+  `release`, which holds `QORDIA_RELEASE_KEY` and `NPM_TOKEN` and needs a maintainer's approval,
+  from a checkout and the build jobs' artifacts. The signing job runs the bundle: one statement of
+  every platform's files, each platform's npm package and the files a launcher fetches. It refuses a
+  key that the commit's `runtime-keys.json` does not hold, and a tag's run never signs with a key
+  made for the run, as a pull request's does. The MSIs are built after it, as they hold the signed
+  statement, so publishing is a second approved job, `publish.mjs`: in this order, it creates the
+  GitHub release as a draft with every asset and `SHA256SUMS`, publishes the `@qordia/runtime-*`
+  packages, publishes the release, and publishes the other packages, the CLI and `create-qordia`
+  last. So no CLI is on npm before the runtime it fetches. Each step skips what is already done, so
+  a failed run is run again. A pull request's run tries it with `--dry-run`, which checks every file
+  is there, has npm check each package and publishes nothing. npm packages carry provenance; a pre-
+  release goes to the `next` tag. After it, a job pushes the service images and the Helm chart to
+  GHCR, and another runs the quick start from npm on runners with no Rust.
 - **Only the statement is signed, for now.** Windows binaries carry no Authenticode signature and
   macOS ones are not notarised. The CLI's download is checked by the statement, which is what
   protects it. Installers downloaded in a browser warn the user (SmartScreen on Windows; on macOS,
@@ -149,8 +156,9 @@ can pin one, and update it. Three things shape the design:
   hour whether a check is due, for a year at most. A release refused is fetched and refused again at
   the next check: its signature is checked before its `.tgz` is fetched, and a mark that held it
   back would also hold back a release this version cannot judge yet, such as one signed by a newer
-  key. `site.yml` writes the channel files from the published releases: `stable` takes no
-  pre-release, and `beta` the newer of the newest pre-release and the newest stable.
+  key. `site.yml` writes the channel files from the published releases
+  (`tools/release/channels.mjs`): `stable` takes no pre-release, and `beta` the newer of the newest
+  pre-release and the newest stable. The release workflow starts it once it publishes a release.
 - **Downgrades.** The channel file is not signed, so a hostile or stale copy can hold updates back
   (not prevented here), offer something false (it fails verification) or offer an older version: one
   at or below the highest version on the channel this user ever verified is refused before anything
@@ -188,26 +196,39 @@ can pin one, and update it. Three things shape the design:
   uses, checked by SHA-256), as Tauri's MSI installs for the whole machine only. Each version is its
   own product, so installing N+1 never removes N, as with .NET runtimes. The launcher and the
   `qordia://` registration are components every version's MSI shares, so the newest launcher stays
-  until the last version is removed. Machine-wide (`qordia-<v>-<arch>.msi`) installs to Program Files
-  and registers under HKLM; per-user (`qordia-<v>-<arch>-user.msi`) installs to
-  `%LOCALAPPDATA%\Programs\Qordia` and needs no administrator. `msiexec /i … /qn` installs silently.
+  until the last version is removed: the launcher's file version orders a version's pre-releases
+  before it (`0.1.0-rc.1` is 0.1.0.30001, `0.1.0` is 0.1.0.65535), so Windows Installer replaces it
+  with a newer one only. Every component's key path is a registry value under
+  `Software\Qordia\Installed\<version>`, as one installed for the user alone must have. Machine-wide
+  (`qordia-<v>-<arch>.msi`) installs to Program Files and registers under HKLM; per-user
+  (`qordia-<v>-<arch>-user.msi`) installs to `%LOCALAPPDATA%\Programs\Qordia` and needs no
+  administrator. `msiexec /i … /qn` installs silently. Neither adds a Start menu entry, as the
+  launcher opens desks from links.
 - **Admin settings on Windows.** `POLICYFILE=<policy.json>` writes that file's settings into
   `HKLM\Software\Policies\Qordia` at install, where machine policy already lives. The launcher does
-  it for the MSI, with a writer beside the registry reader in `qordia-adapter-policy`, from the same
-  generated table of settings, so a setting is stored the one way it is read. There is no policy
+  it for the MSI (`qordia-launcher.exe --write-policy <file>`, a deferred custom action that runs as
+  the computer, last, so that nothing after it rolls the install back; both settings are secure
+  properties, which an install elevated by UAC keeps), with a writer beside the registry reader in
+  `qordia-adapter-policy`, from the same generated table of settings, so a setting is stored the one
+  way it is read. `qordia-policy` checks the file as `qordia validate --policy` does. A file that
+  policy finds an issue in, or named by a relative path, fails the install before the registry
+  changes, and a write the registry refuses puts the old policy back. There is no policy
   file under `%ProgramData%`, as users may create files there. `WEBVIEW2FOLDER=<folder>` sets
   Microsoft's `BrowserExecutableFolder` policy for `qordia-shell.exe`, which gives the runtime a
   Fixed Version WebView2 and which the admin can change later. We never use Tauri's `fixedRuntime`:
   it sets the environment variable in the process, which overrides the admin's policy.
 - **macOS: a PKG** made with `pkgbuild` and `productbuild`, as Tauri makes none. The launcher goes to
   `/Applications/Qordia.app` and the runtime to its versioned folder, as a package of its own per
-  version. Admins configure it with configuration profiles (E2).
+  version. Admins configure it with configuration profiles (E2). It waits for the macOS parity
+  milestone, which has a Mac to try it on: until then a Mac gets the runtime from npm, as the CLI
+  fetches it, or from a branded installer.
 
 ### Docs per version
 
 VitePress has no versions. Each release builds the site with the base `/v/<major.minor>/` and attaches
 it to the release; `site.yml` puts those builds under `/v/` with a version menu, and `/docs/` follows
-`main`.
+`main`. This starts with the second minor version: until then `/docs/` is the only one, and there is
+nothing to choose between.
 
 ## Consequences
 

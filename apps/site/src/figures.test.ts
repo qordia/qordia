@@ -11,7 +11,10 @@ const doc = (name: string): Promise<string> =>
 
 it.each([
   ['Fig. 1', () => Promise.resolve(MANIFEST.map(({ code }) => code).join('\n'))],
-  ['docs/start.md', async () => /```json\n(.+?)```/s.exec(await doc('start.md'))?.[1] ?? ''],
+  [
+    'docs/CONTRIBUTING.md',
+    async () => /```json\n(.+?)```/s.exec(await doc('CONTRIBUTING.md'))?.[1] ?? '',
+  ],
 ])('runs the desk of %s', async (_, text) => {
   const desk = await createDesk(JSON.parse(await text()) as PlatformManifest);
   const { fdc3 } = await desk.connect('customers');

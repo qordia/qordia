@@ -987,7 +987,7 @@ Tasks:
 - **From E3 and E6:** their macOS runs, which need a Mac by hand, move to the macOS parity milestone.
 - **From E6 (tracked TODO):** publish the images of `qordia-admin-server` and `qordia-state-server` (`services/Dockerfile`) beside `@qordia/storage-server`'s.
 - **From M8:** `qordia storage export` and `import` move to after the pilot.
-- **From M8 (tracked TODO):** the program an installer installs takes the theme's `appIcon` when the desk has no `platform.icon`, as the runtime's windows do. `@qordia/theme/engine` reports no assets yet, and a packaged desk's theme is a folder of the desk or a pinned `.tgz`, so the engine needs to give a theme's assets first.
+- **From M8:** the theme's `appIcon` for the program an installer installs moves to after the pilot.
 - A docs site (Docusaurus or VitePress). Made early, as `apps/site` (ADR 0016). Left for M9 is what needs a release: the quick start with Node.js only, docs kept per version, and these pages:
   - quick start (Node.js only)
   - FDC3 recipes
@@ -1042,6 +1042,7 @@ Do enterprise milestone E7. List the keys, secrets and accounts it needs and whe
 Tasks:
 - **From E3 (tracked TODO):** the proxies in System Settings, `CustomCAs` beside the system's trust, a proxy that wants a password, a registry token kept with `security add-generic-password` (and whether macOS asks the user before the desk reads it), and how WKWebView pages follow proxies and CAs. Signing in to a proxy as the user (Kerberos) and client certificates from the Keychain are Windows only for now.
 - **From E4 (tracked TODO):** the Crashpad monitor and its dumps, and `pnpm test:audit`, `test:telemetry`, `test:crashes` and `test:diagnostics`.
+- **From M9 (tracked TODO):** the PKG of ADR 0021, made with `pkgbuild` and `productbuild` in `release.yml`: the launcher as `/Applications/Qordia.app`, which registers `qordia://`, and each version's runtime in `/Library/Application Support/Qordia/runtimes/<version>`, as a package of its own. Install it silently with `installer -pkg`, open two desks pinned to different versions, and remove a version. M9 shipped the MSIs only.
 - **From E6 (tracked TODO):** a data store for each app and `session`, private ones with `state.local.mode` `memory`, the encrypted `state.db` with its key in the Keychain, and the controls for printing, downloads and copies (`docs/data-protection.md`), with `pnpm test:isolation`, `test:state`, `test:clipboard` and `test:roles`.
 
 Acceptance:
@@ -1053,6 +1054,9 @@ Do the macOS parity milestone. List what needs a Mac by hand and what CI's macOS
 ```
 
 ## After the pilot
+
+- **From M9 (tracked TODO):** the program an installer installs takes the theme's `appIcon` when the desk has no `platform.icon`, as the runtime's windows do. `qordia-theme` resolves a theme's assets already (`assets.rs`), but `@qordia/theme/engine` does not give them, and a packaged desk's theme is a folder of the desk or a pinned `.tgz`: the engine gives them first, then `packages/cli/src/installer/stage.ts` falls back to them.
+- **From M9 (tracked TODO):** docs per version (ADR 0021), with the second minor release: `release.yml` builds the site with the base `/v/<major.minor>/` and attaches it to the release, and `site.yml` puts each minor's newest build under `/v/`, with a version menu.
 
 - **From M8 (tracked TODO):** `qordia storage export` and `import`, which move documents between services as JSON lines, so a pilot can move from one database to another. The protocol lists documents only for their own user, so these need a design first: the provider's own scan (`storage-provider-kit`'s scan helpers) beside the server, or an admin scope on the service. M8 did `storage serve` and `storage test`.
 - **From E12 (tracked TODO):** `@qordia/storage-mysql` and `@qordia/storage-azure-blob`, when a customer needs one. Each passes `checkProvider` against the real database in Docker, and the conformance suite behind `@qordia/storage-server`. Until then, a company with either writes its own provider or its own service.

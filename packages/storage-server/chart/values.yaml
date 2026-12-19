@@ -1,8 +1,9 @@
 # Settings of the storage server: docs/storage-server.md.
 
 image:
-  # Where you pushed the image of packages/storage-server/Dockerfile, and its tag.
-  repository: ''
+  # Qordia's image, or where you pushed one made from it, and its tag: by default the version of
+  # Qordia the chart was published with.
+  repository: ghcr.io/qordia/storage-server
   tag: ''
 # Secrets to pull it with, if your registry needs them: [{ name: ... }].
 imagePullSecrets: []

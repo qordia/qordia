@@ -55,6 +55,53 @@ add a `traceId`, `signature`, `antiReplay` and `custom` data, as the last argume
 `open`, `raiseIntent` and `raiseIntentForContext`. Qordia passes them on unchanged, and does not
 check signatures. A context and what its sender adds may be 1 MiB together.
 
+## Recipes
+
+**Share a selection with the apps on the user's channel.** The user puts windows on a channel from
+the dock. An app broadcasts and listens without naming one:
+
+```js
+await fdc3.broadcast({ type: 'fdc3.instrument', id: { ticker: 'AAPL' } });
+await fdc3.addContextListener('fdc3.instrument', (instrument) => showQuote(instrument.id.ticker));
+```
+
+**Open another app on a context.** Raise an intent: the app that handles it opens, or one already
+open gets it. That app names the intent in its entry's
+[`interop.intents.listensFor`](manifest.md#apps) and listens for it:
+
+```js
+// The blotter
+await fdc3.raiseIntent('ViewChart', { type: 'fdc3.instrument', id: { ticker: 'AAPL' } });
+
+// The chart
+await fdc3.addIntentListener('ViewChart', (instrument) => drawChart(instrument.id.ticker));
+```
+
+**Get an answer back.** An intent's handler may return a context, which the app that raised it
+reads from the resolution:
+
+```js
+// The pricer
+await fdc3.addIntentListener('GetPrice', (instrument) => ({
+  type: 'fdc3.valuation',
+  value: price(instrument.id.ticker),
+  CURRENCY_ISOCODE: 'USD',
+}));
+
+// The app that asks
+const resolution = await fdc3.raiseIntent('GetPrice', instrument);
+const valuation = await resolution.getResult();
+```
+
+**Talk between apps on a channel of their own.** An app channel joins the apps that name it,
+whatever user channel each is on:
+
+```js
+const orders = await fdc3.getOrCreateChannel('acme.orders');
+await orders.addContextListener('fdc3.order', (order) => addRow(order));
+await orders.broadcast(order);
+```
+
 ## Coming from FDC3 2.x
 
 These calls are gone:
