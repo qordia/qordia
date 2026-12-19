@@ -77,7 +77,7 @@ export async function checkMsis(installs) {
     for (const version of installs.versions) {
       for (const scope of SCOPES) remove(msi(version, scope), true);
     }
-    powershell(`Remove-Item -LiteralPath 'Registry::${POLICY}' -Recurse -ErrorAction Ignore`);
+    removeKey(POLICY);
   }
 }
 
@@ -135,7 +135,7 @@ async function opensOn({ folder: work, env, desk }, folder, version) {
   } finally {
     stopDesk(desk);
     // The links written above, should the launcher not have taken them back.
-    powershell(`Remove-Item -LiteralPath 'Registry::${links}' -Recurse -ErrorAction Ignore`);
+    removeKey(links);
   }
 }
 
@@ -249,4 +249,13 @@ function registry(key, name) {
  */
 function registryKey(key) {
   return powershell(`Test-Path -LiteralPath 'Registry::${key}'`).trim() === 'True';
+}
+
+/**
+ * Removes the registry key `key`, if it is there.
+ * @param {string} key
+ */
+function removeKey(key) {
+  const path = `'Registry::${key}'`;
+  powershell(`if (Test-Path -LiteralPath ${path}) { Remove-Item -LiteralPath ${path} -Recurse }`);
 }
