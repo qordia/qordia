@@ -5,23 +5,23 @@ use std::io;
 use std::path::Path;
 use std::process::ExitCode;
 
-use qordia_adapter_audit::{Diagnostics, write_diagnostics};
-use qordia_adapter_http::{FETCH_TIMEOUT, HttpFetch, SystemClock};
-use qordia_adapter_tauri::tell;
+use qordia_adapter_audit::{Diagnostics, LocalFolder, write_diagnostics};
+use qordia_adapter_http::{FETCH_TIMEOUT, HttpFetch, Network, SystemClock};
+use qordia_adapter_policy::StoredPolicy;
+use qordia_adapter_tauri::{tell, tell_once};
 use qordia_core::Clock;
 use qordia_policy::PolicySource;
 use qordia_runtime::{OwnText, Runtime, diagnostics_file, manifest_bytes, read_policy};
 use serde_json::json;
 
-use crate::folders::Kept;
-use crate::{audit, find_manifest, network, stored_policy};
+use crate::{audit, find_manifest};
 
 /// Writes diagnostics of what the runtime `kept`, if `args` ask for them with `--diagnostics
 /// <file>`, instead of opening a desk, with the manifest the desk would open, which may be in the
 /// folder `installed`. It says where they are, or what went wrong, on stderr, and in a dialog only
 /// when there is no stderr, so that a script that reads stderr is not held up.
 pub(crate) fn when_asked(
-    kept: &Kept,
+    kept: &LocalFolder,
     args: &[String],
     installed: Option<&Path>,
 ) -> Option<ExitCode> {
@@ -37,11 +37,7 @@ pub(crate) fn when_asked(
         }
         Err(error) => Err(error.to_string()),
     };
-    let (Ok(message) | Err(message)) = &told;
-    eprintln!("qordia: {message}");
-    if no_stderr() {
-        tell(&told);
-    }
+    tell_once(&told);
     Some(if told.is_ok() {
         ExitCode::SUCCESS
     } else {
@@ -52,7 +48,7 @@ pub(crate) fn when_asked(
 /// Writes the diagnostics of the desk `runtime` runs, with the dumps of its webviews that WebView2
 /// keeps in `reports`, into the user's Downloads folder, and tells the user where, in their
 /// locale.
-pub(crate) fn to_downloads(kept: &Kept, reports: Option<&Path>, runtime: &Runtime) {
+pub(crate) fn to_downloads(kept: &LocalFolder, reports: Option<&Path>, runtime: &Runtime) {
     let Some(downloads) = dirs::download_dir() else {
         tell(&Err(
             "cannot find the Downloads folder to put diagnostics in".to_owned(),
@@ -84,12 +80,12 @@ fn told(
 /// Writes the diagnostics of what the runtime `kept` to `to`, with `manifest`, or why there is
 /// none, and the dumps that WebView2 keeps in `reports`.
 fn write(
-    kept: &Kept,
+    kept: &LocalFolder,
     manifest: Result<&[u8], String>,
     reports: Option<&Path>,
     to: &Path,
 ) -> io::Result<()> {
-    let policy = stored_policy().read();
+    let policy = StoredPolicy::for_this_computer().read();
     let policy = policy.map(|read| json!({ "machine": read.machine, "user": read.user }));
     let (logs, audit, crashes) = (kept.logs(), kept.audit(), kept.crashes());
     let diagnostics = Diagnostics {
@@ -107,26 +103,12 @@ fn write(
 /// The bytes of the manifest `args` name, or else the one in `installed`, read as a desk reads them
 /// from where policy lets one open, or why there are none.
 fn flag_manifest(args: &[String], installed: Option<&Path>) -> Result<Vec<u8>, String> {
-    let policies = read_policy(&stored_policy());
+    let policies = read_policy(&StoredPolicy::for_this_computer());
     let policies =
         policies.map_err(|error| format!("not read, as policy is not valid: {error}"))?;
     let source = find_manifest(args, installed)?;
-    let network = network(&policies)?;
+    let network = Network::with_policies(&policies).map_err(|e| e.to_string())?;
     let fetch = HttpFetch::new(&network, FETCH_TIMEOUT).map_err(|e| e.to_string())?;
     let read = tauri::async_runtime::block_on(manifest_bytes(&source, &policies, &fetch));
     read.map_err(|error| error.to_string())
-}
-
-/// Whether the runtime has no stderr, as a release build on Windows, which is no console program,
-/// has none when started from Explorer, `start` or `Start-Process` without a redirect.
-fn no_stderr() -> bool {
-    #[cfg(windows)]
-    {
-        use std::os::windows::io::AsRawHandle;
-        std::io::stderr().as_raw_handle().is_null()
-    }
-    #[cfg(not(windows))]
-    {
-        false
-    }
 }

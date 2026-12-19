@@ -199,6 +199,8 @@ Wherever it comes from, the runtime is checked before it is kept:
 - The signature names the version it was made for, and so does the statement: both must be the
   version wanted, so an older release cannot pass for a newer one.
 - The runtime's folder must hold exactly the files the statement lists, each of its size and hash.
+- A statement may list the versions it withdraws, as a hole is known in them, each older than its
+  own. The CLI checks the list; it still runs a withdrawn version a desk pins.
 
 A runtime that fails is not kept, and the command stops with why:
 
@@ -207,7 +209,8 @@ qordia run: the Qordia runtime 0.4.2 for win32-x64 failed verification: its sign
 its statement. It was changed after it was signed, so it is not run. ...
 ```
 
-Each start checks the signature of the runtime in the cache and the size of each of its files.
+Each start checks the signature of the runtime in the cache, and that its folder holds only the files
+the statement lists, each of its size. If not, the runtime is fetched and checked again.
 
 Downloads go through the computer's proxy, as `HTTPS_PROXY`, `HTTP_PROXY` and `NO_PROXY` name it,
 and trust the computer's certificate authorities as well as Node.js's own, so they work behind a

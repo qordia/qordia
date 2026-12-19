@@ -35,6 +35,17 @@ pub struct Network {
 pub struct NetworkError(String);
 
 impl Network {
+    /// The network as [`Self::new`] gives it, with the roots and the client certificates'
+    /// issuers that `policies` set.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::new`].
+    pub fn with_policies(policies: &qordia_policy::Policies) -> Result<Self, NetworkError> {
+        let issuers = policies.client_certificate_issuers();
+        Self::new(&policies.custom_cas(), &issuers)
+    }
+
     /// The network as the operating system sees it: its certificate checks, which trust the roots
     /// IT installs on the computer, and also `roots`, each a certificate as DER. A root the system
     /// refuses is logged and left out. When a server asks, it presents the user's certificate from

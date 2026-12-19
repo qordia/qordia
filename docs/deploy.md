@@ -1,0 +1,87 @@
+# Install Qordia on your computers
+
+There are two ways to put desks on your users' computers:
+
+- **The shared runtime.** Qordia's MSI installs the Qordia launcher and a version of the runtime. The
+  launcher opens any desk from a `qordia://` link or a manifest's URL, on the version of the runtime
+  the desk pins in [`runtime.version`](manifest.md), or else on the newest one installed. Several
+  versions stay side by side, and [machine policy](policy.md) says which are fetched. Use it when
+  your company runs several desks, or wants to choose when each moves to a new runtime.
+- **A desk's own installer.** [`qordia package --installer`](cli.md#an-installer) writes an
+  installer of one desk with the runtime it names, in the desk's name and with its icon. Use it to
+  ship one desk, to people outside your company too.
+
+The rest of this page is about the shared runtime, on Windows. On macOS, until Qordia has a PKG,
+install a desk's own installer, or let the [CLI](cli.md) fetch the runtime.
+
+## The MSIs
+
+Each [release](https://github.com/qordia/qordia/releases) has four MSIs:
+
+| File | For | Installs to |
+|---|---|---|
+| `qordia-<version>-x64.msi` | Every user of an x64 computer | `C:\Program Files\Qordia` |
+| `qordia-<version>-arm64.msi` | Every user of an Arm computer | `C:\Program Files\Qordia` |
+| `qordia-<version>-x64-user.msi` | The user who installs it, with no administrator | `%LOCALAPPDATA%\Programs\Qordia` |
+| `qordia-<version>-arm64-user.msi` | The same, on an Arm computer | `%LOCALAPPDATA%\Programs\Qordia` |
+
+Each installs `qordia-launcher.exe` and the runtime in `runtimes\<version>`, and registers
+`qordia://` links for the launcher, under `HKEY_LOCAL_MACHINE` for every user and under
+`HKEY_CURRENT_USER` for one. It adds no Start menu entry: users open desks from links.
+
+The MSIs are not signed with Authenticode yet, so SmartScreen warns a user who downloads one in a
+browser. One that you deploy with Intune, Configuration Manager or Group Policy is not warned of.
+Check a download against `SHA256SUMS` on the release. The launcher checks each runtime against the
+release's signed statement before it runs it.
+
+## Install silently
+
+```powershell
+msiexec /i qordia-0.1.0-x64.msi /qn /l*v install.log
+```
+
+`/qn` shows nothing, and `/l*v` writes a log to read if it fails. Two properties set the computer up
+as it installs:
+
+| Property | What it does |
+|---|---|
+| `POLICYFILE` | The full path of a [policy file](policy.md), such as `POLICYFILE="C:\Deploy\qordia-policy.json"`. Its settings replace the machine policy in `HKEY_LOCAL_MACHINE\Software\Policies\Qordia`, where the Group Policy templates write. A file that policy finds a problem in fails the install, and the machine policy stays as it was. For every user only. |
+| `WEBVIEW2FOLDER` | The folder of a [Fixed Version](https://learn.microsoft.com/microsoft-edge/webview2/concepts/distribution) of WebView2 for the runtime, such as `WEBVIEW2FOLDER="C:\Program Files\WebView2\131.0.2903.70"`. It sets Microsoft's `BrowserExecutableFolder` policy for `qordia-shell.exe`, which stays when Qordia is removed, so that you can change it. For every user only. |
+
+The launcher reports a problem with the policy file in the install's log. To check a file first, run
+`npx qordia validate --policy qordia-policy.json`.
+
+## Versions side by side
+
+Install the MSI of each version you want. Installing one never removes another, and the launcher of
+the newest stays until you remove the last version:
+
+```powershell
+msiexec /i qordia-0.2.0-x64.msi /qn
+msiexec /x qordia-0.1.0-x64.msi /qn
+```
+
+A desk that pins a version you have not installed opens on it once the launcher fetches it, if
+`UpdateMode` allows, and otherwise on the newest version installed.
+
+## Updates
+
+[`UpdateMode`](policy.md) says what the launcher and the runtime fetch for the user, beside what you
+install. Where Qordia is installed for every user, it is `managed` unless you set it: only the
+versions desks pin are fetched, and you install the rest. With `self`, the runtime checks
+`UpdateChannel` (`stable` or `beta`) for a newer version every 6 hours, and the next desk to open
+uses it. Each version fetched is checked against its signed statement as the CLI checks it, and
+`AllowedRuntimeVersions` limits which may run.
+
+## Roll back
+
+If a new version misbehaves, the user's desks with no pin can go back to the version before it:
+
+```powershell
+& "C:\Program Files\Qordia\qordia-launcher.exe" --rollback 2> rollback.txt
+```
+
+It says what it did on its error output, or in a dialog when it has none. It marks the newest
+version as bad for that user: no desk of theirs opens on it, even one that pins it, and no update
+brings it back. The launcher does the same by itself when a version crashes before its desk is up.
+To roll back for everyone, remove that version's MSI, or leave it out of `AllowedRuntimeVersions`.

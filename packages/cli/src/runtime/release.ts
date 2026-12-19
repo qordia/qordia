@@ -16,11 +16,13 @@ import type { RuntimePlatform } from './platform';
 /** The protected header parameter that names the version a statement is of. */
 export const RELEASE_HEADER = 'qordia.runtime';
 
-/** The name of the statement of the runtime `version`. Its signature's adds `.jws`. */
 /** The statement of a runtime's npm package, and its signature, beside its folder `runtime/`. */
 export const STATEMENT = 'qordia-runtime.json';
 export const SIGNATURE = `${STATEMENT}.jws`;
+/** The folder of a runtime's files, beside its statement. */
+export const RUNTIME_FOLDER = 'runtime';
 
+/** The name of the statement of the runtime `version`. Its signature's adds `.jws`. */
 export function statementName(version: string): string {
   return `qordia-runtime-${version}.json`;
 }
@@ -63,6 +65,14 @@ export function signRuntime(key: KeyObject, version: string, bytes: Uint8Array):
  */
 export function listFiles(folder: string, program: string, most: number): RuntimeFile[] {
   return filesBelow(folder, most).map((path) => fileOf(folder, path, program));
+}
+
+/** Every file below `folder`, by its path from it, with its size, as {@link listFiles} finds them. */
+export function measureFiles(folder: string, most: number): Pick<RuntimeFile, 'path' | 'bytes'>[] {
+  return filesBelow(folder, most).map((path) => ({
+    path,
+    bytes: statSync(join(folder, path)).size,
+  }));
 }
 
 function fileOf(folder: string, path: string, program: string): RuntimeFile {

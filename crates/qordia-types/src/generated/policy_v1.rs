@@ -143,6 +143,18 @@ pub struct Policy {
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub telemetry_mode: ::std::option::Option<TelemetryMode>,
+    ///Which versions count as the newest: for a desk that pins none, which opens with the newest version installed, and for the updates UpdateMode self fetches. stable: releases only. beta: releases and pre-releases. When the computer's policy and the user's set it differently, stable applies, so a computer's policy that sets stable keeps users from beta. Not set, as Disabled in the Group Policy editor leaves it: stable.
+    #[serde(
+        rename = "UpdateChannel",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub update_channel: ::std::option::Option<UpdateChannel>,
+    ///Which versions of Qordia are fetched for the user, beside the versions installed. self: the newest version on UpdateChannel, which a runtime the Qordia launcher started checks for, and each version a desk pins that is not installed, which the launcher fetches as it opens the desk. managed: only the versions desks pin, as IT installs the rest. off: none, so a desk that pins a version that is not installed opens with the newest one that is. Each version fetched is verified as the CLI verifies it. When the computer's policy and the user's both set it, the lower applies, in the order off, managed, self. Not set, as Disabled in the Group Policy editor leaves it: managed where the Qordia launcher was installed for the whole computer, else self.
+    #[serde(
+        rename = "UpdateMode",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub update_mode: ::std::option::Option<UpdateMode>,
     ///When enabled, pages in desks sign in to Microsoft Entra ID and Microsoft accounts with the account the user is logged on to Windows with, as in Edge. Each app keeps its own cookies, so without it a user may have to sign in to each app. Any page a desk shows can use it. Windows only. Computer policy only: a user's value is ignored.
     #[serde(
         rename = "WebViewSingleSignOn",
@@ -222,6 +234,112 @@ impl ::std::convert::TryFrom<&str> for TelemetryMode {
     }
 }
 impl ::std::convert::TryFrom<::std::string::String> for TelemetryMode {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+///Which versions of Qordia count, from releases only to pre-releases too.
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd,
+)]
+pub enum UpdateChannel {
+    #[serde(rename = "stable")]
+    Stable,
+    #[serde(rename = "beta")]
+    Beta,
+}
+impl ::std::fmt::Display for UpdateChannel {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Stable => f.write_str("stable"),
+            Self::Beta => f.write_str("beta"),
+        }
+    }
+}
+impl ::std::str::FromStr for UpdateChannel {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "stable" => Ok(Self::Stable),
+            "beta" => Ok(Self::Beta),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str> for UpdateChannel {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for UpdateChannel {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+///Which versions of Qordia are fetched for the user, from none to the most.
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd,
+)]
+pub enum UpdateMode {
+    #[serde(rename = "off")]
+    Off,
+    #[serde(rename = "managed")]
+    Managed,
+    #[serde(rename = "self")]
+    Self_,
+}
+impl ::std::fmt::Display for UpdateMode {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Off => f.write_str("off"),
+            Self::Managed => f.write_str("managed"),
+            Self::Self_ => f.write_str("self"),
+        }
+    }
+}
+impl ::std::str::FromStr for UpdateMode {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "off" => Ok(Self::Off),
+            "managed" => Ok(Self::Managed),
+            "self" => Ok(Self::Self_),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str> for UpdateMode {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for UpdateMode {
     type Error = self::error::ConversionError;
     fn try_from(
         value: ::std::string::String,

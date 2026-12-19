@@ -25,3 +25,5 @@ to the crates, to which may depend on which, or to the engineering standards nee
 | [0017](0017-recovery-and-offline-start.md) | What happens when a page, the runtime or the desk's server fails |
 | [0018](0018-several-webviews-in-a-window.md) | Several webviews in one window |
 | [0019](0019-local-bridge-and-extensions.md) | The local bridge, programs outside the desk and extensions |
+| [0020](0020-zero-compile-cli.md) | The zero-compile CLI, the signed runtime and packaging |
+| [0021](0021-releases-and-updates.md) | Releases, installers, side-by-side runtimes and updates |

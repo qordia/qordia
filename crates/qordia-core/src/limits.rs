@@ -159,6 +159,13 @@ pub enum Limit {
     /// Largest runtime for one platform, in bytes: its files together, its package's `.tgz`, and
     /// what that unpacks to (512 MiB).
     RuntimeBytes,
+    /// Most versions of the runtime a release withdraws, and a computer keeps.
+    RuntimeVersions,
+    /// Largest file that names the newest version of the runtime on a channel, in bytes.
+    RuntimeChannelBytes,
+    /// Most entries read of one folder of the runtimes a computer keeps, or of the facts recorded
+    /// of them. A folder that holds more is not read.
+    RuntimeStoreEntries,
     /// Most certificates from the user's store weighed when a server asks for a client
     /// certificate.
     ClientCertificates,
@@ -262,7 +269,7 @@ pub enum Limit {
 
 impl Limit {
     /// Every limit, so tests can hit each one.
-    pub const ALL: [Self; 114] = [
+    pub const ALL: [Self; 117] = [
         Self::ContextPayloadBytes,
         Self::ListenersPerChannel,
         Self::WindowsPerApp,
@@ -333,6 +340,9 @@ impl Limit {
         Self::RuntimeStatementBytes,
         Self::RuntimeFiles,
         Self::RuntimeBytes,
+        Self::RuntimeVersions,
+        Self::RuntimeChannelBytes,
+        Self::RuntimeStoreEntries,
         Self::ClientCertificates,
         Self::Tunnels,
         Self::ProxyHeadBytes,

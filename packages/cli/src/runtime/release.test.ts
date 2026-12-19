@@ -8,7 +8,15 @@ import { afterAll, describe, expect, it } from 'vitest';
 
 import { publicJwk } from '../sign';
 import { runtimePlatform } from './platform';
-import { RELEASE_HEADER, runtimeStatement, signRuntime } from './release';
+import { engine } from '../engine';
+import {
+  RELEASE_HEADER,
+  RUNTIME_FOLDER,
+  SIGNATURE,
+  STATEMENT,
+  runtimeStatement,
+  signRuntime,
+} from './release';
 
 const MOST = 8;
 
@@ -30,6 +38,11 @@ function runtime(name: string, files: Record<string, string>): string {
 const sha256 = (text: string) => createHash('sha256').update(text).digest('hex');
 
 describe('a release of the runtime', () => {
+  it('keeps its files under the names the launcher reads', async () => {
+    const layout = (await engine()).runtimeLayout();
+    expect(layout).toEqual([STATEMENT, SIGNATURE, RUNTIME_FOLDER]);
+  });
+
   it('names the platform of each computer the runtime is built for', () => {
     expect(runtimePlatform('win32', 'x64')).toBe('win32-x64');
     expect(runtimePlatform('win32', 'arm64')).toBe('win32-arm64');

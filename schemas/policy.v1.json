@@ -34,6 +34,18 @@
       "type": "string",
       "examples": [">=0.4, <0.6"]
     },
+    "UpdateMode": {
+      "description": "Which versions of Qordia are fetched for the user, beside the versions installed. self: the newest version on UpdateChannel, which a runtime the Qordia launcher started checks for, and each version a desk pins that is not installed, which the launcher fetches as it opens the desk. managed: only the versions desks pin, as IT installs the rest. off: none, so a desk that pins a version that is not installed opens with the newest one that is. Each version fetched is verified as the CLI verifies it. When the computer's policy and the user's both set it, the lower applies, in the order off, managed, self. Not set, as Disabled in the Group Policy editor leaves it: managed where the Qordia launcher was installed for the whole computer, else self.",
+      "x-display-name": "Versions Qordia fetches",
+      "$ref": "#/definitions/UpdateMode",
+      "examples": ["managed"]
+    },
+    "UpdateChannel": {
+      "description": "Which versions count as the newest: for a desk that pins none, which opens with the newest version installed, and for the updates UpdateMode self fetches. stable: releases only. beta: releases and pre-releases. When the computer's policy and the user's set it differently, stable applies, so a computer's policy that sets stable keeps users from beta. Not set, as Disabled in the Group Policy editor leaves it: stable.",
+      "x-display-name": "Channel Qordia updates from",
+      "$ref": "#/definitions/UpdateChannel",
+      "examples": ["beta"]
+    },
     "DevToolsEnabled": {
       "description": "When disabled, starting a desk with --dev gives it no inspector and does not reload modules when they change.",
       "x-display-name": "Allow developer mode",
@@ -171,6 +183,18 @@
       "description": "How much telemetry Qordia sends, from none to the most.",
       "type": "string",
       "enum": ["off", "heartbeat", "metrics", "full"]
+    },
+    "UpdateMode": {
+      "title": "UpdateMode",
+      "description": "Which versions of Qordia are fetched for the user, from none to the most.",
+      "type": "string",
+      "enum": ["off", "managed", "self"]
+    },
+    "UpdateChannel": {
+      "title": "UpdateChannel",
+      "description": "Which versions of Qordia count, from releases only to pre-releases too.",
+      "type": "string",
+      "enum": ["stable", "beta"]
     },
     "Strings": {
       "title": "Strings",

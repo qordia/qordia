@@ -9,6 +9,20 @@ import type {Allowance, ClipboardReach, LocalMode} from './platform-manifest-v1'
  */
 export type TelemetryMode = 'off' | 'heartbeat' | 'metrics' | 'full';
 /**
+ * Which versions of Qordia are fetched for the user, from none to the most.
+ *
+ * This interface was referenced by `Policy`'s JSON-Schema
+ * via the `definition` "UpdateMode".
+ */
+export type UpdateMode = 'off' | 'managed' | 'self';
+/**
+ * Which versions of Qordia count, from releases only to pre-releases too.
+ *
+ * This interface was referenced by `Policy`'s JSON-Schema
+ * via the `definition` "UpdateChannel".
+ */
+export type UpdateChannel = 'stable' | 'beta';
+/**
  * A list of strings. Once set, even empty, it applies: only what it names is allowed.
  *
  * This interface was referenced by `Policy`'s JSON-Schema
@@ -36,6 +50,14 @@ export interface Policy {
    * The versions of Qordia that may run, as a semver range such as >=0.4, <0.6. Any other version refuses to start. A pre-release counts as its release.
    */
   AllowedRuntimeVersions?: string;
+  /**
+   * Which versions of Qordia are fetched for the user, beside the versions installed. self: the newest version on UpdateChannel, which a runtime the Qordia launcher started checks for, and each version a desk pins that is not installed, which the launcher fetches as it opens the desk. managed: only the versions desks pin, as IT installs the rest. off: none, so a desk that pins a version that is not installed opens with the newest one that is. Each version fetched is verified as the CLI verifies it. When the computer's policy and the user's both set it, the lower applies, in the order off, managed, self. Not set, as Disabled in the Group Policy editor leaves it: managed where the Qordia launcher was installed for the whole computer, else self.
+   */
+  UpdateMode?: UpdateMode;
+  /**
+   * Which versions count as the newest: for a desk that pins none, which opens with the newest version installed, and for the updates UpdateMode self fetches. stable: releases only. beta: releases and pre-releases. When the computer's policy and the user's set it differently, stable applies, so a computer's policy that sets stable keeps users from beta. Not set, as Disabled in the Group Policy editor leaves it: stable.
+   */
+  UpdateChannel?: UpdateChannel;
   /**
    * When disabled, starting a desk with --dev gives it no inspector and does not reload modules when they change.
    */

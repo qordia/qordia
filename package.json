@@ -27,6 +27,7 @@
     "test:clipboard": "node tools/clipboard/run.mjs",
     "test:bridge": "node tools/bridge/run.mjs",
     "test:create": "node tools/release/pack.mjs target/release-test --build && node tools/create/run.mjs target/release-test",
+    "test:launcher": "pnpm --filter @qordia/cli... build && node tools/launcher/run.mjs",
     "test:extensions": "pnpm --filter @qordia/cli... build && node tools/extensions/run.mjs",
     "test:protection": "node tools/protection/run.mjs",
     "test:accessibility": "pnpm --filter @qordia/cli... build && node tools/accessibility/run.mjs",
@@ -37,9 +38,11 @@
     "test:state": "pnpm --filter @qordia/storage-server... build && node tools/state/run.mjs && node tools/state/sync.mjs && node tools/state/leaving.mjs",
     "test:state:sqlserver": "pnpm --filter @qordia/storage-server... --filter @qordia/storage-sqlserver... build && node tools/state/sync.mjs @qordia/storage-sqlserver",
     "test:storage": "pnpm --filter @qordia/storage-*... build && node tools/storage/run.mjs",
-    "changeset": "changeset"
+    "changeset": "changeset",
+    "version-packages": "changeset version && node tools/release/version.mjs"
   },
   "devDependencies": {
+    "@qordia/cli": "workspace:*",
     "@qordia/node": "workspace:*",
     "@qordia/protocol": "workspace:*",
     "@qordia/storage-conformance": "workspace:*",

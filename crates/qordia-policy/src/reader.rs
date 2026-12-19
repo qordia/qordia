@@ -10,8 +10,8 @@ use serde_json::{Map, Value};
 use url::Url;
 
 use crate::error::Level;
-use crate::settings::Versions;
 use crate::telemetry::{AuditDestination, web};
+use crate::updates::Versions;
 
 /// One level of policy, and where its problems go.
 pub(crate) struct Reader<'a> {

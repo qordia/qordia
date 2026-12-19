@@ -118,14 +118,15 @@ RUN npm install my-provider
 USER node
 ```
 
-The Helm chart in `packages/storage-server/chart` runs the image you pushed to your registry. It
-takes the provider's secret settings, such as `QORDIA_POSTGRES_URL`, from a Secret that you make, and
-its `values.yaml` says what else it takes:
+Each release publishes the image as `ghcr.io/qordia/storage-server:<version>`, and the Helm chart as
+`oci://ghcr.io/qordia/charts/qordia-storage-server`, which runs that image of its own version unless
+you set `image.repository` and `image.tag` to one you made. It takes the provider's secret
+settings, such as `QORDIA_POSTGRES_URL`, from a Secret that you make, and its `values.yaml` says
+what else it takes:
 
 ```sh
 kubectl create secret generic qordia-storage --from-literal=QORDIA_POSTGRES_URL=postgres://...
-helm install storage packages/storage-server/chart \
-  --set image.repository=registry.example.com/qordia-storage-server --set image.tag=1.0.0 \
+helm install storage oci://ghcr.io/qordia/charts/qordia-storage-server --version 0.1.0 \
   --set provider=@qordia/storage-postgres --set secret=qordia-storage \
   --set issuer=https://login.example.com --set audience=qordia.state
 ```
@@ -135,7 +136,7 @@ in the chart's `desks`:
 
 ```sh
 kubectl create configmap qordia-desks --from-file=trading=desks/trading/qordia.json
-helm upgrade storage packages/storage-server/chart --reuse-values \
+helm upgrade storage oci://ghcr.io/qordia/charts/qordia-storage-server --reuse-values \
   --set desks.configMap=qordia-desks --set 'desks.names={trading}'
 ```
 

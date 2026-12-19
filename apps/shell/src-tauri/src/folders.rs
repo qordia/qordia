@@ -2,63 +2,7 @@
 
 use std::path::PathBuf;
 
-use qordia_adapter_audit::Crashes;
-
-/// What the runtime keeps on this computer beside a desk's data, in the folder of its identifier
-/// among the local data: its log, audit and crash dump files, which diagnostics collect.
-pub(crate) struct Kept {
-    /// The runtime's version.
-    pub(crate) version: String,
-    /// The folder, if it can be found.
-    folder: Option<PathBuf>,
-}
-
-impl Kept {
-    /// What `context`'s runtime keeps, before it takes a desk's name.
-    pub(crate) fn new<R: tauri::Runtime>(context: &tauri::Context<R>) -> Self {
-        Self {
-            version: context.package_info().version.to_string(),
-            folder: local(context),
-        }
-    }
-
-    /// The folder of the runtime's log files.
-    pub(crate) fn logs(&self) -> Option<PathBuf> {
-        self.within("logs")
-    }
-
-    /// The folder of the runtime's audit files.
-    pub(crate) fn audit(&self) -> Option<PathBuf> {
-        self.within("audit")
-    }
-
-    /// The folder of the copies of signed manifests, which desks open from while their servers are
-    /// down.
-    pub(crate) fn manifests(&self) -> Option<PathBuf> {
-        self.within("manifests")
-    }
-
-    /// The runtime's crash dumps, in a folder of their own, as the runtime crashes before it
-    /// knows its desk too.
-    pub(crate) fn crashes(&self) -> Option<Crashes> {
-        self.within("crashes").map(Crashes::new)
-    }
-
-    /// The folder of the files that tell programs on this computer where each desk's local bridge
-    /// listens (docs/bridge.md).
-    pub(crate) fn bridge(&self) -> Option<PathBuf> {
-        self.within("bridge")
-    }
-
-    /// The file that keeps the id of this installation.
-    pub(crate) fn installation(&self) -> Option<PathBuf> {
-        self.within("installation")
-    }
-
-    fn within(&self, name: &str) -> Option<PathBuf> {
-        self.folder.as_ref().map(|folder| folder.join(name))
-    }
-}
+use qordia_adapter_audit::LocalFolder;
 
 /// The folder of the modules that come with the runtime, among its bundled resources, if it can
 /// be found.
@@ -98,6 +42,11 @@ pub(crate) fn local_folder<R: tauri::Runtime>(
         tracing::error!("cannot find the folder for local data, so {lost}");
     }
     local.map(|local| local.join(name))
+}
+
+/// What `context`'s runtime keeps.
+pub(crate) fn kept<R: tauri::Runtime>(context: &tauri::Context<R>) -> LocalFolder {
+    LocalFolder::new(context.package_info().version.to_string())
 }
 
 /// The folder of `context`'s identifier among the local data, if it can be found.

@@ -2,7 +2,7 @@
 // would, unpacks the zip it writes with Windows' own tar, and checks that what shows a problem is
 // in it and that no secret is: not in the manifest, the policy, a log or the list of crashes. Its
 // audit files are those of the folder, byte for byte, and `qordia audit verify` finds their chains
-// whole. Windows only for now. See docs/telemetry.md.
+// whole. On Windows and macOS. See docs/telemetry.md.
 import { deepEqual, equal, ok } from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -10,7 +10,8 @@ import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'nod
 import { join, resolve } from 'node:path';
 
 import { verifyAudit } from '../runtime/audit.mjs';
-import { KEPT, RUNTIME, build, testApp, testPolicy } from '../runtime/launch.mjs';
+import { buildRuntime } from '../release/build.mjs';
+import { KEPT, RUNTIME, testApp, testPolicy } from '../runtime/launch.mjs';
 import { systemTar } from '../runtime/programs.mjs';
 import { scan } from '../state/scan.mjs';
 
@@ -20,7 +21,7 @@ const LAST = '99991231T000000000Z-1-0';
 /** Each secret planted, which the zip must not hold. */
 const SECRETS = ['LOGSECRET', 'TOKENSECRET', 'URLSECRET', 'SETTINGSECRET', 'POLICYSECRET'];
 
-build();
+buildRuntime();
 rmSync(DIR, { recursive: true, force: true });
 mkdirSync(DIR, { recursive: true });
 const long = `LOGSECRET${'x'.repeat(40)}`;

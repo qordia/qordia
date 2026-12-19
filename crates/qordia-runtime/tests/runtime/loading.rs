@@ -177,10 +177,7 @@ fn refused(source: &ManifestSource, policies: &Policies, fetch: &CannedFetch) ->
 
 #[test]
 fn diagnostics_read_a_manifest_only_where_a_desk_may_open() {
-    let source = |url: &str| ManifestSource::Url {
-        url: Url::parse(url).unwrap(),
-        from_link: false,
-    };
+    let source = crate::trusting::url;
     let local = read(&fixture("qordia.json"), &unmanaged(), &no_fetch());
     let as_written = std::fs::read(fixture_path("qordia.json")).unwrap();
     assert_eq!(local, as_written);

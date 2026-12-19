@@ -1,7 +1,6 @@
 //! The files of a package of data, a theme or a string package, in a folder of this computer,
 //! and finding that folder.
 
-use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
@@ -13,7 +12,7 @@ use qordia_theme::{About, Listed, SourceError, ThemeFile, ThemeSource};
 use semver::Version;
 use url::Url;
 
-use crate::files::{ReadError, inside, read_file};
+use crate::files::{ListError, ReadError, inside, list_files, read_file};
 use crate::folders::{package_folders, refused};
 use crate::load::{Fetch, LoadError, ModuleFolders, Package};
 use crate::pinned::unpack_pinned;
@@ -36,24 +35,18 @@ impl FolderFiles {
 }
 
 impl ThemeSource for FolderFiles {
-    /// Every file below the folder, with a bounded walk: every file and folder counts towards
-    /// `max`. A link is listed as a file, whatever it leads to, so a package that links a folder
+    /// Every file below the folder, as [`list_files`] lists them, so a package that links a folder
     /// is refused.
     fn list(&self, max: usize) -> Result<Vec<Listed>, SourceError> {
-        let mut walk = Walk {
-            listed: Vec::new(),
-            folders: vec![(self.root.clone(), String::new())],
-            left: max,
-        };
-        for _ in 0..=max {
-            let Some((folder, prefix)) = walk.folders.pop() else {
-                return Ok(walk.listed);
-            };
-            for entry in fs::read_dir(&folder).map_err(|error| unreadable(&error))? {
-                walk.add(&entry.map_err(|error| unreadable(&error))?, &prefix)?;
-            }
-        }
-        Err(SourceError::TooLarge)
+        let files = list_files(&self.root, max).map_err(|error| match error {
+            ListError::TooMany { .. } => SourceError::TooLarge,
+            ListError::Io(error) => unreadable(&error),
+        })?;
+        let listed = files.into_iter().map(|file| Listed {
+            path: file.path,
+            bytes: file.bytes,
+        });
+        Ok(listed.collect())
     }
 
     fn read(&self, file: &ThemeFile, max: usize) -> Result<Vec<u8>, SourceError> {
@@ -63,36 +56,6 @@ impl ThemeSource for FolderFiles {
             ReadError::TooLarge { .. } => SourceError::TooLarge,
             ReadError::Io(error) => missing(&error),
         })
-    }
-}
-
-/// A walk of a package's folder: what it has listed, the folders it has still to list, and how many
-/// more files and folders it may meet.
-struct Walk {
-    listed: Vec<Listed>,
-    folders: Vec<(PathBuf, String)>,
-    left: usize,
-}
-
-impl Walk {
-    /// Lists `entry`, of the folder at `prefix`, or keeps it to list if it is a folder.
-    fn add(&mut self, entry: &fs::DirEntry, prefix: &str) -> Result<(), SourceError> {
-        self.left = self.left.checked_sub(1).ok_or(SourceError::TooLarge)?;
-        let Ok(name) = entry.file_name().into_string() else {
-            return Err(SourceError::Unreadable(
-                "a file's name is not Unicode".into(),
-            ));
-        };
-        let path = format!("{prefix}{name}");
-        // Of the entry itself, not of what a link leads to.
-        let metadata = entry.metadata().map_err(|error| unreadable(&error))?;
-        if metadata.is_dir() {
-            self.folders.push((entry.path(), format!("{path}/")));
-        } else {
-            let bytes = metadata.len();
-            self.listed.push(Listed { path, bytes });
-        }
-        Ok(())
     }
 }
 

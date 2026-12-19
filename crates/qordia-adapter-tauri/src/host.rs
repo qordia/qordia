@@ -168,7 +168,7 @@ impl<R: Runtime> WindowHost for TauriWindowHost<R> {
             let (window, instance) = (window.clone(), instance.clone());
             // The dialog waits for the user, so it has a thread of its own.
             tauri::async_runtime::spawn_blocking(move || {
-                let yes = crate::desk::answers(&window, question);
+                let yes = crate::dialogs::answers(&window, question);
                 let reports = window.state::<Arc<Reports>>();
                 reports.add(instance, News::Answered(yes));
             });

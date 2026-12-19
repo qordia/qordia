@@ -1,13 +1,19 @@
 [workspace]
 resolver = "3"
-members = ["crates/*", "apps/shell/src-tauri", "services/admin-server", "services/state-server"]
+members = [
+    "crates/*",
+    "apps/launcher",
+    "apps/shell/src-tauri",
+    "services/admin-server",
+    "services/state-server",
+]
 
 [workspace.package]
 version = "0.0.0"
 edition = "2024"
 rust-version = "1.99"  # the pinned toolchain; nothing older is tested
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/sujitn/qordia"
+repository = "https://github.com/qordia/qordia"
 publish = false
 
 # One place for every external version. Crates use `dep = { workspace = true }`.
@@ -17,6 +23,7 @@ qordia-adapter-bridge = { path = "crates/qordia-adapter-bridge" }
 qordia-adapter-http = { path = "crates/qordia-adapter-http" }
 qordia-adapter-keyring = { path = "crates/qordia-adapter-keyring" }
 qordia-adapter-policy = { path = "crates/qordia-adapter-policy" }
+qordia-adapter-releases = { path = "crates/qordia-adapter-releases" }
 qordia-adapter-postgres = { path = "crates/qordia-adapter-postgres" }
 qordia-adapter-sqlite = { path = "crates/qordia-adapter-sqlite" }
 qordia-adapter-tauri = { path = "crates/qordia-adapter-tauri" }
@@ -28,6 +35,7 @@ qordia-manifest = { path = "crates/qordia-manifest" }
 qordia-modules = { path = "crates/qordia-modules" }
 qordia-permissions = { path = "crates/qordia-permissions" }
 qordia-policy = { path = "crates/qordia-policy" }
+qordia-releases = { path = "crates/qordia-releases" }
 qordia-runtime = { path = "crates/qordia-runtime" }
 qordia-strings = { path = "crates/qordia-strings" }
 qordia-sys-windows = { path = "crates/qordia-sys-windows" }

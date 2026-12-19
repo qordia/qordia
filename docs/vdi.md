@@ -22,7 +22,7 @@ the runtime registers `qordia://` links in the registry at each start. Nothing i
 | `app.qordia.desktop\audit`, `logs`, `crashes` | [Audit records, logs and crash dumps](telemetry.md) | They are gone, so send audit records elsewhere with `AuditSinks` |
 | `app.qordia.desktop\installation` | The id of this installation | The [heartbeats](telemetry.md) count another installation |
 | Windows Credential Manager | The refresh token, the key of `state.db`, and tokens for `AuditSinks` and `TelemetryEndpoint` | The user signs in again, `state.db` is set aside as `state.damaged`, and a destination that wants a token gets none |
-| `HKEY_CURRENT_USER\Software\Classes\qordia` | The `qordia://` link, which opens a desk from a web page | Such links do nothing until the runtime has run once in the session |
+| `HKEY_CURRENT_USER\Software\Classes\qordia` | The `qordia://` link, which opens a desk from a web page, unless Qordia's MSI for every user is installed: it registers the link under `HKEY_LOCAL_MACHINE` | Such links do nothing until the runtime has run once in the session |
 
 A desk's folder is named for its `platform.id`, and for its origin too when its manifest comes from a
 URL. Look in `%LOCALAPPDATA%` after its first start.

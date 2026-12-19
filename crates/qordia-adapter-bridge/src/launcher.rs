@@ -185,9 +185,11 @@ mod tests {
 
     fn told(folder: &Path) -> Value {
         let file = folder.join("told.json");
+        // The program may be writing it still: wait until it is whole.
         for _ in 0..200 {
-            if let Ok(text) = std::fs::read(&file) {
-                return serde_json::from_slice(&text).unwrap();
+            let text = std::fs::read(&file).ok();
+            if let Some(told) = text.and_then(|text| serde_json::from_slice(&text).ok()) {
+                return told;
             }
             std::thread::sleep(Duration::from_millis(50));
         }

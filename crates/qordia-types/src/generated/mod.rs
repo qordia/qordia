@@ -44,6 +44,7 @@ pub mod module_manifest_v1;
 pub mod platform_manifest_v1;
 pub mod policy_settings;
 pub mod policy_v1;
+pub mod runtime_channel_v1;
 pub mod runtime_release_v1;
 pub mod state_v1;
 pub mod strings_v1;

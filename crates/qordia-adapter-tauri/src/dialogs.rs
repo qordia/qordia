@@ -1,0 +1,90 @@
+//! What the desk tells the user and asks them, in dialogs, and on stderr for a script.
+
+use tauri::{Runtime, WebviewWindow};
+
+use qordia_windows::Question;
+
+/// Asks whether to open a desk that came from a `qordia://` link, which any web page can
+/// open. The origin leads, because the desk's name is the manifest's own claim.
+#[must_use]
+pub fn confirm_link(origin: &str, name: &str) -> bool {
+    let description = format!(
+        "{origin} wants to open the desk \u{201c}{name}\u{201d}.\n\nOpen it only if you trust this site."
+    );
+    let answer = rfd::MessageDialog::new()
+        .set_level(rfd::MessageLevel::Warning)
+        .set_title("Open a desk from a link?")
+        .set_description(description)
+        .set_buttons(rfd::MessageButtons::OkCancel)
+        .show();
+    answer == rfd::MessageDialogResult::Ok
+}
+
+/// Asks the user `question` in a dialog over `window`, and waits for the answer. The answer that
+/// changes nothing comes first, so it is what Enter gives, and what closing the dialog gives too.
+pub(crate) fn answers<R: Runtime>(window: &WebviewWindow<R>, question: Question) -> bool {
+    let Question {
+        title,
+        text,
+        yes,
+        no,
+    } = question;
+    let answer = rfd::MessageDialog::new()
+        .set_parent(window)
+        .set_level(rfd::MessageLevel::Warning)
+        .set_title(title)
+        .set_description(text)
+        .set_buttons(rfd::MessageButtons::OkCancelCustom(no, yes.clone()))
+        .show();
+    answer == rfd::MessageDialogResult::Custom(yes)
+}
+
+/// Tells the user what happened, in a dialog: `Ok` as news, `Err` as a failure.
+pub fn tell(told: &Result<String, String>) {
+    match told {
+        Ok(message) => dialog(rfd::MessageLevel::Info, message),
+        Err(message) => dialog(rfd::MessageLevel::Error, message),
+    }
+}
+
+/// Writes what a command was `told`, as `--diagnostics` and `--rollback` are, on stderr, and shows it
+/// in a dialog only where there is no stderr, so that a script that reads stderr is not held up.
+pub fn tell_once(told: &Result<String, String>) {
+    let (Ok(message) | Err(message)) = told;
+    eprintln!("qordia: {message}");
+    if no_stderr() {
+        tell(told);
+    }
+}
+
+/// Whether this program has no stderr, as a release build on Windows, which is no console program,
+/// has none when started from Explorer, `start` or `Start-Process` without a redirect.
+fn no_stderr() -> bool {
+    #[cfg(windows)]
+    {
+        use std::os::windows::io::AsRawHandle;
+        std::io::stderr().as_raw_handle().is_null()
+    }
+    #[cfg(not(windows))]
+    {
+        false
+    }
+}
+
+/// Reports a failure to start: on stderr, and, unless the desk runs `headless` for a script, in a
+/// dialog in release builds, which have no console on Windows.
+pub fn report_failure(message: &str, headless: bool) {
+    eprintln!("qordia: {message}");
+    if cfg!(not(debug_assertions)) && !headless {
+        dialog(rfd::MessageLevel::Error, message);
+    }
+}
+
+/// Shows `message` in a dialog at `level`, until the user closes it.
+fn dialog(level: rfd::MessageLevel, message: &str) {
+    rfd::MessageDialog::new()
+        .set_level(level)
+        .set_title("Qordia")
+        .set_description(message)
+        .show();
+}
