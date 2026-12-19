@@ -30,8 +30,8 @@ export async function launched(program, args, env, log) {
 }
 
 /**
- * The processes of the runtime that `manifest` runs on, started by a launcher, with the folder of
- * the runtimes each is in and its version.
+ * The processes of the runtime that `manifest` runs on, started by a launcher, with the folder whose
+ * `runtimes` holds each, the user's or the installer's, and its version.
  * @param {string} manifest
  */
 export function running(manifest) {
@@ -44,22 +44,20 @@ export function running(manifest) {
     .filter((line) => line !== '')
     .map((line) => {
       const [pid = '', ...path] = line.split(' ');
-      const [, runtimes = '', version = ''] =
+      const [, keptIn = '', version = ''] =
         /^(.*)\\runtimes\\([^\\]+)\\/i.exec(path.join(' ')) ?? [];
-      return { pid: Number(pid), runtimes, version };
+      return { pid: Number(pid), keptIn, version };
     });
 }
 
 /**
- * The one version of the runtime that `manifest` runs on, and the folder that keeps it.
+ * The one version of the runtime that `manifest` runs on, and the folder whose `runtimes` holds it.
  * @param {string} manifest
  */
 export function runsOn(manifest) {
   const runs = running(manifest);
   const [first] = runs;
-  const same = runs.every(
-    (run) => run.runtimes === first?.runtimes && run.version === first.version,
-  );
+  const same = runs.every((run) => run.keptIn === first?.keptIn && run.version === first.version);
   if (first === undefined || !same) throw new Error(`${manifest} runs on ${JSON.stringify(runs)}`);
-  return { runtimes: first.runtimes, version: first.version };
+  return { keptIn: first.keptIn, version: first.version };
 }

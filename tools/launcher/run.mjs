@@ -17,7 +17,7 @@ import { DEBUG, LAUNCHER_BUILD, buildRuntime } from '../release/build.mjs';
 import { packRuntime, testSigning } from '../release/mirror.mjs';
 import { auditRecords } from '../runtime/audit.mjs';
 import { forget, stopDesk, testApp, testPolicy, writeDesk } from '../runtime/launch.mjs';
-import { run, serveFolder } from '../runtime/programs.mjs';
+import { run, serveFolder, stopAll } from '../runtime/programs.mjs';
 import { poll } from '../runtime/devtools.mjs';
 import { launched, running, runsOn } from './launching.mjs';
 import { checkMsis } from './msi.mjs';
@@ -65,13 +65,19 @@ try {
   }
   console.log('Every check of the launcher passed.');
 } finally {
-  for (const manifest of Object.values(desks)) {
-    stopDesk(manifest);
-    forget(basename(dirname(manifest)));
-  }
-  await served?.stop();
   // Leaves the runtime of a test version in `target/debug`, which each test builds over first.
-  rmSync(folder, { recursive: true, force: true, maxRetries: 5 });
+  await stopAll([
+    ...Object.values(desks).flatMap((manifest) => [
+      () => stopDesk(manifest),
+      () => {
+        forget(basename(dirname(manifest)));
+      },
+    ]),
+    () => served?.stop(),
+    () => {
+      rmSync(folder, { recursive: true, force: true, maxRetries: 5 });
+    },
+  ]);
 }
 
 /**

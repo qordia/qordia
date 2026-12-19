@@ -116,12 +116,20 @@ async function opensOn({ folder: work, env, desk }, folder, version) {
   const user = join(work, 'user-installed');
   const launcher = join(folder, 'qordia-launcher.exe');
   const log = join(work, 'installed.log');
-  await launched(launcher, ['--manifest', desk], { ...env, QORDIA_TEST_USER_FOLDER: user }, log);
+  const said = await launched(
+    launcher,
+    ['--manifest', desk],
+    { ...env, QORDIA_TEST_USER_FOLDER: user },
+    log,
+  );
   try {
     const runs = runsOn(desk);
-    equal(runs.runtimes, join(folder, 'runtimes'), 'the runtimes the desk runs from');
+    equal(runs.keptIn.toLowerCase(), folder.toLowerCase(), "the runtimes are the installer's");
     equal(runs.version, version, 'the version a desk with no pin runs on');
     equal(registryKey(`HKCU\\${LINKS}`), false, "the user's own links, once taken back");
+  } catch (error) {
+    console.error(`The installed launcher said:\n${said}`);
+    throw error;
   } finally {
     stopDesk(desk);
   }
@@ -198,7 +206,8 @@ function remove(msi, quietly = false) {
  */
 function msiexec(args, log, quietly = false) {
   const all = [...args, '/qn', '/norestart', '/l*v', `"${log}"`];
-  const ran = spawnSync('msiexec', all, { windowsVerbatimArguments: true, stdio: 'inherit' });
+  const stdio = quietly ? 'ignore' : 'inherit';
+  const ran = spawnSync('msiexec', all, { windowsVerbatimArguments: true, stdio });
   // 3010: it is done once Windows restarts.
   if (quietly || ran.status === 0 || ran.status === 3010) return;
   throw new Error(`msiexec ${args.join(' ')} ended with ${String(ran.status)}:\n${failed(log)}`);
