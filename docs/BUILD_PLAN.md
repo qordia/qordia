@@ -1000,9 +1000,24 @@ Tasks:
 
 Acceptance:
 - [ ] A tagged release publishes signed binaries to GitHub Releases and npm, and `npx create-qordia` picks them up on a clean machine. Signed means the release statement until Authenticode and notarisation come (ADR 0021).
-- [ ] A silent MSI install works for all users. A runtime update from N to N+1 applies, and rollback works.
-- [ ] Two desks pinned to different runtime versions run side by side.
-- [ ] The quick start is tested in CI on runners with no Rust toolchain.
+- [x] A silent MSI install works for all users. A runtime update from N to N+1 applies, and rollback works.
+- [x] Two desks pinned to different runtime versions run side by side.
+- [x] The quick start is tested in CI on runners with no Rust toolchain.
+
+Left open when M9 was done (19 Dec 2026):
+- The first check waits for the first tag, `v0.1.0-rc.0`, which needs what only the maintainer can add: the npm organisation `qordia` and its `NPM_TOKEN`, the GitHub environment `release` with a required reviewer and `QORDIA_RELEASE_KEY`, and the public half of that key in `packages/cli/runtime-keys.json`, which holds no key yet, so the signing job refuses to sign a tag. Every step before the tag runs on each pull request: release run 50445151755 on 442d972 built the runtime for win32-x64, win32-arm64, darwin-universal and linux-x64, signed one statement of them with a key made for the run, wrote the four MSIs from it, and ran `publish.mjs --dry-run`, which found every asset and `SHA256SUMS` and had npm check each package, the runtimes first and the CLI and `create-qordia` last. The `quick-start` job, `npx create-qordia` from npm on Windows x64 and Arm and on macOS with Rust uninstalled, and the GHCR job run only after a tag.
+- The second and third checks are `pnpm test:launcher --msi` on CI's Windows runner, in run 50445151764 on 442d972, all eight steps. A desk pinned to 0.0.1 opens on it, fetched and verified first; that runtime fetches 0.0.2, which its channel offers, and records `update.applied`; desks pinned to 0.0.1 and 0.0.2 run side by side; and a desk with no pin opens on 0.0.2, then on 0.0.1 after `qordia-launcher --rollback`. Then the machine-wide MSIs of both versions install silently for every user beside one launcher, with `POLICYFILE` written as machine policy; the installed launcher opens a desk on the newer; removing each leaves the other, then nothing; and the per-user MSIs do the same under `HKCU`. The two versions are test builds of one commit, signed with a key made for the run: N to N+1 on shipped binaries is `rc.0` to `rc.1` (ADR 0021). The first four steps pass here too, without `--msi`, which installs only where `CI` is set.
+- The fourth check is CI's `zero compile` job on Windows and macOS, in the same run: `tools/create/run.mjs` takes `cargo` off the PATH, fails if it still runs, and runs what `docs/start.md` tells a developer to, from a registry of its own. After a tag, `release.yml`'s `quick-start` job runs it from npm.
+- Signed means the release statement only. Windows binaries carry no Authenticode signature and macOS ones are not notarised, so an installer downloaded in a browser warns; SmartScreen and Gatekeeper never saw one. SignPath Foundation signs once a release has users; notarisation waits for an Apple Developer account.
+- Never run: the arm64 MSIs, built in every release run but installed on no computer; `WEBVIEW2FOLDER` with a Fixed Version WebView2, checked only in the MSI's tables; and the updater behind a proxy, though it fetches through `Network`.
+- From E4, CI's macOS runner now builds the runtime and runs `pnpm test:diagnostics`, which collects its logs, audit files and crash folder (run 50445151764). The rest stays with the macOS parity milestone.
+
+Changed from the tasks (ADR 0021):
+- Only the release statement is signed, and updates come from our own updater, not `tauri-plugin-updater`, which installs in place and would need a second key.
+- Signing and publishing are two approved jobs, as the MSIs hold the signed statement.
+- The PKG moves to the macOS parity milestone, which has a Mac; M9 ships the MSIs.
+- Docs kept per version move to after the pilot, with the second minor release. The site has one version.
+- The theme's `appIcon` for an installer's program, and `qordia storage export` and `import`, move to after the pilot.
 
 Prompt:
 ```
@@ -1041,7 +1056,7 @@ Do enterprise milestone E7. List the keys, secrets and accounts it needs and whe
 
 Tasks:
 - **From E3 (tracked TODO):** the proxies in System Settings, `CustomCAs` beside the system's trust, a proxy that wants a password, a registry token kept with `security add-generic-password` (and whether macOS asks the user before the desk reads it), and how WKWebView pages follow proxies and CAs. Signing in to a proxy as the user (Kerberos) and client certificates from the Keychain are Windows only for now.
-- **From E4 (tracked TODO):** the Crashpad monitor and its dumps, and `pnpm test:audit`, `test:telemetry`, `test:crashes` and `test:diagnostics`.
+- **From E4 (tracked TODO):** the Crashpad monitor and its dumps, and `pnpm test:audit`, `test:telemetry` and `test:crashes`. CI's macOS runner runs `test:diagnostics` since M9.
 - **From M9 (tracked TODO):** the PKG of ADR 0021, made with `pkgbuild` and `productbuild` in `release.yml`: the launcher as `/Applications/Qordia.app`, which registers `qordia://`, and each version's runtime in `/Library/Application Support/Qordia/runtimes/<version>`, as a package of its own. Install it silently with `installer -pkg`, open two desks pinned to different versions, and remove a version. M9 shipped the MSIs only.
 - **From E6 (tracked TODO):** a data store for each app and `session`, private ones with `state.local.mode` `memory`, the encrypted `state.db` with its key in the Keychain, and the controls for printing, downloads and copies (`docs/data-protection.md`), with `pnpm test:isolation`, `test:state`, `test:clipboard` and `test:roles`.
 
