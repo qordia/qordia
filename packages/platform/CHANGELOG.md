@@ -1,0 +1,148 @@
+# @qordia/platform
+
+## 0.1.0-rc.0
+
+### Minor Changes
+
+- c1b6d6c: `window.fdc3` is FDC3 3.0. "Coming from FDC3 2.x" in docs/fdc3.md lists what that removes, changes and
+  adds.
+  
+  In `@qordia/react`, `useFdc3Context` now returns `{ context, metadata }`, and `useClearContext` is new.
+  
+  An app in the desk manifest may have an `fdc3Version`.
+  
+  Every package needs Node.js 22 or later.
+- ebcd87a: `settings` in `@qordia/platform` and `ctx.deskSettings` in `@qordia/module` list every setting of
+  the desk and the key of each command for the signed-in user, with where each comes from and whether
+  machine policy locks it, and give the user's own values and keys or take them back. They need the
+  permission `settings.manage`. `SettingValue` now comes from `@qordia/platform`; `@qordia/module`
+  still exports it. `createDesk(manifest, { locked })` in `@qordia/testing` has machine policy lock
+  the settings and keys it names as `LockedSettings` entries.
+- ebcd87a: `theme` gives the desk's look: `get()`, `onChange(handler)` for each new look, and `setMode(mode)`
+  for the user's mode, which rejects with `permission_denied` when machine policy locks it. Modules
+  have it as `ctx.theme`, and React as `useTheme()`. The platform also exports `ThemeState`,
+  `ThemeMode` and `ModeChoice`. A test desk's `setSystemLook({ dark, highContrast, reducedMotion })`
+  says what its system asks for, and every page hears of the look that follows.
+- ebcd87a: `@qordia/ui-kit` takes its look from the desk's theme tokens, such as `--q-color-border`, in
+  place of the variables it read before (`--q-text`, `--q-surface`, `--q-border`, `--q-accent`,
+  `--q-hover`, `--q-radius` and `--q-font`), which a page that set them must rename.
+  `tokenVar(token)` gives a token's CSS value, with the kit's fallback. A module page's root element has
+  `data-q-backdrop` while the theme shows a backdrop behind module windows, and the kit then leaves
+  the page's background clear. `theme.subscribe(handler)` calls back with the look now and each new
+  one.
+- 534e734: `workspaces.publish(name, { role })` gives the team a copy of one of the user's own workspaces, for everyone
+  or for one role, and `unpublish` takes it back. Both need the new permission `workspaces.publish`, and
+  the user one of the roles in the manifest's `auth.roles.admins`. The audit event
+  `workspace.published` is now recorded, with the role.
+- 1b11dcb: `@qordia/platform` opens, moves, resizes, focuses, closes and lists windows (`windows`), follows
+  what happens to them (`windows.onEvent` and `events`), and reads the app's manifest entry
+  (`app.getManifest`). Every failure is a `QordiaError` with a `code` to act on.
+  
+  `@qordia/react` has `useFdc3Context`, `useIntentListener`, `useUserChannel` and `useWindow`.
+  
+  `desk.connect(appId)` in `@qordia/testing` now returns the app's platform API with its
+  `DesktopAgent` as `fdc3`, instead of the `DesktopAgent` alone, as does `onLaunch`. Its `install()`
+  makes the test's page that app's, for testing components.
+  
+  `@qordia/protocol` no longer exports `invoke` and `channel`. Pages reach the runtime through the
+  `connection` the runtime gives them, so apps bundle no Tauri code.
+- 8ffb62a: Users sign in to a desk whose manifest has an `auth` section, and apps get access tokens with
+  `auth.getToken`. `auth.getUser`, `signOut`, `onSignOut` and `onSessionChange` tell and change who is
+  signed in. The `auth` section takes a `redirectUri` and a `session` policy, the `auth.signOut`
+  permission lets an app sign the user out, and errors have the code `unauthenticated`.
+- 454016f: Apps keep state on the desk with `state.get`, `set`, `delete` and `subscribe`. With the `state.shared`
+  permission they share it. The desk opens with the windows it had, and `workspaces` saves and restores
+  them by name. `app.onSaveState` and `getSavedState` keep state for each window. The manifest's `state`
+  section changed: `state.remote` replaces `state.url`.
+- 612fc82: A channel picker puts app windows on user channels, and windows say which channel they are on.
+  
+  - `@qordia/platform`: `channels.join(instanceId, channelId)` with the `channels.manage` permission,
+    and `windows.apps()`, the desk's apps as FDC3 `AppMetadata`, with `apps.launch`. `WindowInfo.channel` is the user channel of the
+    window's app, or `null`, and the `window.channelChanged` event tells when it changes.
+  - `@qordia/module`: `ctx.channels`, the same `join`.
+  - `@qordia/protocol`: `WindowInfo.channel` and `window.channelChanged`.
+- 612fc82: Apps and modules show the user notifications with `notifications.create`, whose buttons raise FDC3
+  intents with the notification's metadata. The module granted `notifications.manage` first shows
+  them, with `ctx.notifications.onCreated`; without one, the operating system does. A test desk lists
+  the operating system's in `desk.systemNotifications`.
+
+### Patch Changes
+
+- f622510: An app in the platform manifest may be of `type` `other`: a program that runs outside the desk, such
+  as a Node.js service, and joins it over the local bridge. Its `details` is `{}`, and it gives none
+  of `window`, `session`, `protection` and `theme`. The desk never starts one: `open` and
+  `windows.open` refuse it, `windows.apps()` leaves it out, and other apps find it and raise its
+  intents only while it runs. `AppDetails` is now one type, whose `url` only a web app gives.
+  
+  `Policy` has `BridgeEnabled`: when false, desks open no local bridge and start none of their
+  extensions (see `docs/policy.md`).
+- Updated dependencies [c1b6d6c]
+- Updated dependencies [ea2e01d]
+- Updated dependencies [ea2e01d]
+- Updated dependencies [ea2e01d]
+- Updated dependencies [55840fa]
+- Updated dependencies [55840fa]
+- Updated dependencies [8866f99]
+- Updated dependencies [1538de0]
+- Updated dependencies [ebcd87a]
+- Updated dependencies [ebcd87a]
+- Updated dependencies [ebcd87a]
+- Updated dependencies [ebcd87a]
+- Updated dependencies [ebcd87a]
+- Updated dependencies [ebcd87a]
+- Updated dependencies [ebcd87a]
+- Updated dependencies [ebcd87a]
+- Updated dependencies [ebcd87a]
+- Updated dependencies [ebcd87a]
+- Updated dependencies [ebcd87a]
+- Updated dependencies [ebcd87a]
+- Updated dependencies [ebcd87a]
+- Updated dependencies [ebcd87a]
+- Updated dependencies [534e734]
+- Updated dependencies [534e734]
+- Updated dependencies [534e734]
+- Updated dependencies [534e734]
+- Updated dependencies [534e734]
+- Updated dependencies [534e734]
+- Updated dependencies [534e734]
+- Updated dependencies [534e734]
+- Updated dependencies [534e734]
+- Updated dependencies [e4c2b08]
+- Updated dependencies [e4c2b08]
+- Updated dependencies [e4c2b08]
+- Updated dependencies [e4c2b08]
+- Updated dependencies [ce2b89d]
+- Updated dependencies [2ee7bdb]
+- Updated dependencies [e6a1574]
+- Updated dependencies [1b11dcb]
+- Updated dependencies [1b11dcb]
+- Updated dependencies [8ffb62a]
+- Updated dependencies [454016f]
+- Updated dependencies [612fc82]
+- Updated dependencies [612fc82]
+- Updated dependencies [612fc82]
+- Updated dependencies [612fc82]
+- Updated dependencies [612fc82]
+- Updated dependencies [612fc82]
+- Updated dependencies [612fc82]
+- Updated dependencies [612fc82]
+- Updated dependencies [612fc82]
+- Updated dependencies [612fc82]
+- Updated dependencies [612fc82]
+- Updated dependencies [612fc82]
+- Updated dependencies [612fc82]
+- Updated dependencies [612fc82]
+- Updated dependencies [612fc82]
+- Updated dependencies [f622510]
+- Updated dependencies [f622510]
+- Updated dependencies [f622510]
+- Updated dependencies [f622510]
+- Updated dependencies [f622510]
+- Updated dependencies [1eb223a]
+- Updated dependencies [7dabeb5]
+- Updated dependencies [7dabeb5]
+- Updated dependencies [7dabeb5]
+- Updated dependencies [612fc82]
+- Updated dependencies [612fc82]
+- Updated dependencies [612fc82]
+  - @qordia/protocol@0.1.0-rc.0

@@ -1,6 +1,6 @@
 {
   "name": "@qordia/notification-center",
-  "version": "0.0.0",
+  "version": "0.1.0-rc.0",
   "description": "Qordia's notification center: shows the desk's notifications, whose buttons raise intents.",
   "license": "MIT OR Apache-2.0",
   "repository": {

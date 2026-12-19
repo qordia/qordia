@@ -1,6 +1,6 @@
 {
   "name": "@qordia/settings",
-  "version": "0.0.0",
+  "version": "0.1.0-rc.0",
   "description": "Qordia's settings page: every setting of the desk and the key of each command, for the user to change.",
   "license": "MIT OR Apache-2.0",
   "repository": {

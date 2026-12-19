@@ -1,6 +1,6 @@
 {
   "name": "@qordia/intent-resolver",
-  "version": "0.0.0",
+  "version": "0.1.0-rc.0",
   "description": "Qordia's intent resolver: asks the user which app or window should handle an intent.",
   "license": "MIT OR Apache-2.0",
   "repository": {

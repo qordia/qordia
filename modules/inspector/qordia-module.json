@@ -1,8 +1,8 @@
 {
   "$schema": "https://qordia.app/schemas/module-manifest.v1.json",
   "id": "qordia.inspector",
-  "version": "0.0.0",
-  "engine": "~0.0.0",
+  "version": "0.1.0-rc.0",
+  "engine": "~0.1.0",
   "title": "Inspector",
   "description": "Shows a developer what the desk is doing: its windows, modules, FDC3 channels, contexts and listeners, and what happened lately. Works on a desk started with --dev.",
   "main": "dist/index.js",

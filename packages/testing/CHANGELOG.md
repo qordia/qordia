@@ -1,0 +1,223 @@
+# @qordia/testing
+
+## 0.1.0-rc.0
+
+### Minor Changes
+
+- 612fc82: The dock signs the user out. On a desk users sign in to, its last tile shows a Sign out button,
+  which signs them out, so pressing the tile by mistake closes nothing. It asks for `auth.signOut`.
+  
+  - `@qordia/module`: `ctx.auth.getSession()` answers the session now, or `null` on a desk users do
+    not sign in to. It needs no permission. Exports the `ModuleAuth` and `SessionState` types.
+  - The runtime, and so `@qordia/testing`: modules may call `get_session`, which answers `null` on a
+    desk users do not sign in to, to the sign-in page too.
+- c1b6d6c: `window.fdc3` is FDC3 3.0. "Coming from FDC3 2.x" in docs/fdc3.md lists what that removes, changes and
+  adds.
+  
+  In `@qordia/react`, `useFdc3Context` now returns `{ context, metadata }`, and `useClearContext` is new.
+  
+  An app in the desk manifest may have an `fdc3Version`.
+  
+  Every package needs Node.js 22 or later.
+- ebcd87a: `settings` in `@qordia/platform` and `ctx.deskSettings` in `@qordia/module` list every setting of
+  the desk and the key of each command for the signed-in user, with where each comes from and whether
+  machine policy locks it, and give the user's own values and keys or take them back. They need the
+  permission `settings.manage`. `SettingValue` now comes from `@qordia/platform`; `@qordia/module`
+  still exports it. `createDesk(manifest, { locked })` in `@qordia/testing` has machine policy lock
+  the settings and keys it names as `LockedSettings` entries.
+- ebcd87a: New package `@qordia/i18n`: `createStrings(chain, given, own)` looks each string up along a chain
+  of locales, such as `fr-CA`, `fr`, `en`, fills its `{placeholders}`, picks its plural form with
+  `Intl.PluralRules` and gives the direction its script runs in. `defineModule({ strings })` takes a
+  module's own strings, English at least, and `ctx.strings` gives them in the user's locale, with
+  those of the desk's theme and string packages over them; the page's `lang` and `dir` are set before
+  `activate` runs. `runModule` resolves with what ends the page, which runs `deactivate`. The test
+  desk takes `strings` and `locale`, and when the runtime loads a module's window again, as on a
+  change of locale, it ends the page there and starts it again.
+- ebcd87a: String packages give what module manifests say in other locales: an id and `#title` or
+  `#description`, for a module or a setting, command, dock item or notification action it adds, and
+  a setting's id, `=` and a value for that value's label. The runtime answers in the user's locale:
+  `list_settings` gives each setting's title and description and its module's title, and the new
+  `labels` of an `enum`'s values, which the settings page shows; commands, dock items, the current
+  module, notification actions and module windows' titles follow too. The runtime's own text, in the
+  tray, the About page, the sign-in page and system notifications, is under `qordia.desk.`, and the
+  tray, the About page and the windows' titles change with the locale and the user who signs in. The
+  test desk takes the new keys.
+- ebcd87a: `theme` gives the desk's look: `get()`, `onChange(handler)` for each new look, and `setMode(mode)`
+  for the user's mode, which rejects with `permission_denied` when machine policy locks it. Modules
+  have it as `ctx.theme`, and React as `useTheme()`. The platform also exports `ThemeState`,
+  `ThemeMode` and `ModeChoice`. A test desk's `setSystemLook({ dark, highContrast, reducedMotion })`
+  says what its system asks for, and every page hears of the look that follows.
+- e6a1574: The desk manifest reads each app's `interop.intents.listensFor`: the intents it handles, the
+  context types each accepts, and their optional `resultType` and `displayName`.
+  
+  `@qordia/sdk-fdc3` builds a standard FDC3 2.2 `DesktopAgent`: `createDesktopAgent(messaging,
+  chooseIntent)` puts the FINOS reference proxy over `QordiaMessaging`, which carries the FDC3
+  Desktop Agent Communication Protocol over any transport, and asks `chooseIntent` when the user
+  must pick the app for an intent.
+  
+  `@qordia/testing` runs apps against the real Qordia desktop agent, compiled to WebAssembly, with
+  no shell: `createDesk(manifest)` takes a desk manifest, and `desk.connect(appId)` returns that
+  app's connected `DesktopAgent`. The agent answers `getInfo`, event listeners, every channel
+  call (user, app and private channels), the app calls (`open`, `findInstances`,
+  `getAppMetadata`) and every intent call (`addIntentListener`, `findIntent`,
+  `findIntentsByContext`, `raiseIntent`, `raiseIntentForContext` and their results).
+  
+  `createDesk(manifest, { onLaunch, chooseIntent })` takes two optional hooks. `onLaunch` hands
+  the test each app instance the agent starts, already connected, so it can add the listeners the
+  real app would. `chooseIntent` picks the app or instance when the agent leaves the choice to the
+  user. Without it the user cancels, so a raise that needs a choice rejects with
+  `UserCancelledResolution`.
+  
+  `@qordia/protocol` adds the client for the runtime's IPC: `invoke(command, args)` and
+  `channel(onMessage)`. See docs/fdc3.md.
+- 1b11dcb: `@qordia/platform` opens, moves, resizes, focuses, closes and lists windows (`windows`), follows
+  what happens to them (`windows.onEvent` and `events`), and reads the app's manifest entry
+  (`app.getManifest`). Every failure is a `QordiaError` with a `code` to act on.
+  
+  `@qordia/react` has `useFdc3Context`, `useIntentListener`, `useUserChannel` and `useWindow`.
+  
+  `desk.connect(appId)` in `@qordia/testing` now returns the app's platform API with its
+  `DesktopAgent` as `fdc3`, instead of the `DesktopAgent` alone, as does `onLaunch`. Its `install()`
+  makes the test's page that app's, for testing components.
+  
+  `@qordia/protocol` no longer exports `invoke` and `channel`. Pages reach the runtime through the
+  `connection` the runtime gives them, so apps bundle no Tauri code.
+- 8ffb62a: Users sign in to a desk whose manifest has an `auth` section, and apps get access tokens with
+  `auth.getToken`. `auth.getUser`, `signOut`, `onSignOut` and `onSessionChange` tell and change who is
+  signed in. The `auth` section takes a `redirectUri` and a `session` policy, the `auth.signOut`
+  permission lets an app sign the user out, and errors have the code `unauthenticated`.
+- 454016f: Apps keep state on the desk with `state.get`, `set`, `delete` and `subscribe`. With the `state.shared`
+  permission they share it. The desk opens with the windows it had, and `workspaces` saves and restores
+  them by name. `app.onSaveState` and `getSavedState` keep state for each window. The manifest's `state`
+  section changed: `state.remote` replaces `state.url`.
+- 612fc82: Modules run each other's commands and see the desk's dock items.
+  
+  - `@qordia/module`: `ctx.commands.handle(id, handler)` handles one of the module's own commands,
+    `ctx.commands.execute(id)` runs any module's, and `ctx.commands.list()` lists them all.
+    `ctx.dock.items()` lists the dock items, with their icons as `data:` URLs.
+  - `@qordia/protocol`: the `CommandInfo`, `DockItemInfo` and `CommandRun` types, and `command.run`
+    in `DeskEvent`. A module manifest's dock item icon must be an SVG, PNG, WebP or ICO image.
+  - `@qordia/testing`: modules on the test desk use commands and dock items too; dock items there
+    have no icons.
+- 612fc82: A desk started with `--dev` can be inspected. `ctx.inspector.snapshot()` answers a module granted
+  `desk.inspect` with the desk as it is: its app windows, its modules and those left out, its FDC3
+  channels with their latest contexts, each instance's listeners, and what happened lately, such as
+  FDC3 messages, connections and events. On any other desk it rejects with `permission_denied`. `createDesk(manifest, { dev: true })` starts a test desk the same way.
+- 612fc82: The intent resolver is a module, `@qordia/intent-resolver`, which the runtime ships and a desk
+  without a `modules` list gets. When more than one app or window can handle an intent, it asks the
+  user, telling an app's open windows apart by number, user channel and whether one is in use.
+  
+  - `@qordia/module`: `ctx.intents.onChoose(handler)`, with `intents.resolve`, makes a module the
+    desk's intent resolver.
+  - `@qordia/ui-kit`, new: the look and controls of Qordia's own modules, `adoptKit()` and
+    `pickList()`, for any module or app.
+  - `@qordia/protocol`: the `choice.requested` and `choice.cancelled` events.
+  - `@qordia/sdk-fdc3`: `askUser(ipc)`, the chooser that asks the desk's resolver, now with the
+    raise's context.
+  - `@qordia/testing`: without `chooseIntent`, the resolver module in `modules` asks; a desk without
+    one cancels.
+- 612fc82: Apps and modules show the user notifications with `notifications.create`, whose buttons raise FDC3
+  intents with the notification's metadata. The module granted `notifications.manage` first shows
+  them, with `ctx.notifications.onCreated`; without one, the operating system does. A test desk lists
+  the operating system's in `desk.systemNotifications`.
+- 612fc82: `createDesk(manifest, { modules })` runs modules on the test desk, each from its
+  `qordia-module.json` and its definition, and resolves once each has activated.
+- 612fc82: `ctx.module.permissions` lists the permissions the module was granted. The dock shows its Sign out
+  tile only when it was granted `auth.signOut`.
+- 612fc82: A module's `window.onMonitorsChange(changed)` calls `changed` each time the monitors change and
+  settle, within about a second, on every system: a monitor comes or goes, the resolution, the
+  taskbar, another app bar or a strip a module keeps changes, or a bar moves to another edge.
+  `DeskEvent` has the event, `monitors.changed`, which every module's pages hear. A test desk's
+  `setMonitors(monitors)` changes its monitors and lets the change settle.
+- 612fc82: A module granted the new `screen.reserve` permission can keep a strip along an edge of the primary
+  monitor for its window while it shows, with `ctx.window.reserveEdge({ edge, thickness })`, so other
+  windows maximise beside it. Only Windows keeps one. The dock's new `reserve` setting turns this on.
+
+### Patch Changes
+
+- c1b6d6c: Numbers in contexts arrive exactly as they were sent. Before, about one price in ten changed in its
+  last digit on the way through the desktop agent.
+- Updated dependencies [612fc82]
+- Updated dependencies [c1b6d6c]
+- Updated dependencies [ea2e01d]
+- Updated dependencies [ea2e01d]
+- Updated dependencies [ea2e01d]
+- Updated dependencies [55840fa]
+- Updated dependencies [55840fa]
+- Updated dependencies [8866f99]
+- Updated dependencies [1538de0]
+- Updated dependencies [ebcd87a]
+- Updated dependencies [ebcd87a]
+- Updated dependencies [ebcd87a]
+- Updated dependencies [ebcd87a]
+- Updated dependencies [ebcd87a]
+- Updated dependencies [ebcd87a]
+- Updated dependencies [ebcd87a]
+- Updated dependencies [ebcd87a]
+- Updated dependencies [ebcd87a]
+- Updated dependencies [ebcd87a]
+- Updated dependencies [ebcd87a]
+- Updated dependencies [ebcd87a]
+- Updated dependencies [ebcd87a]
+- Updated dependencies [ebcd87a]
+- Updated dependencies [ebcd87a]
+- Updated dependencies [ebcd87a]
+- Updated dependencies [ebcd87a]
+- Updated dependencies [ebcd87a]
+- Updated dependencies [ebcd87a]
+- Updated dependencies [ebcd87a]
+- Updated dependencies [534e734]
+- Updated dependencies [534e734]
+- Updated dependencies [534e734]
+- Updated dependencies [534e734]
+- Updated dependencies [534e734]
+- Updated dependencies [534e734]
+- Updated dependencies [534e734]
+- Updated dependencies [534e734]
+- Updated dependencies [534e734]
+- Updated dependencies [e4c2b08]
+- Updated dependencies [e4c2b08]
+- Updated dependencies [e4c2b08]
+- Updated dependencies [e4c2b08]
+- Updated dependencies [e4c2b08]
+- Updated dependencies [ce2b89d]
+- Updated dependencies [2ee7bdb]
+- Updated dependencies [e6a1574]
+- Updated dependencies [1b11dcb]
+- Updated dependencies [1b11dcb]
+- Updated dependencies [8ffb62a]
+- Updated dependencies [454016f]
+- Updated dependencies [612fc82]
+- Updated dependencies [612fc82]
+- Updated dependencies [612fc82]
+- Updated dependencies [612fc82]
+- Updated dependencies [612fc82]
+- Updated dependencies [612fc82]
+- Updated dependencies [612fc82]
+- Updated dependencies [612fc82]
+- Updated dependencies [612fc82]
+- Updated dependencies [612fc82]
+- Updated dependencies [612fc82]
+- Updated dependencies [612fc82]
+- Updated dependencies [612fc82]
+- Updated dependencies [612fc82]
+- Updated dependencies [612fc82]
+- Updated dependencies [612fc82]
+- Updated dependencies [612fc82]
+- Updated dependencies [f622510]
+- Updated dependencies [f622510]
+- Updated dependencies [f622510]
+- Updated dependencies [f622510]
+- Updated dependencies [f622510]
+- Updated dependencies [f622510]
+- Updated dependencies [1eb223a]
+- Updated dependencies [7dabeb5]
+- Updated dependencies [7dabeb5]
+- Updated dependencies [7dabeb5]
+- Updated dependencies [612fc82]
+- Updated dependencies [612fc82]
+- Updated dependencies [612fc82]
+  - @qordia/module@0.1.0-rc.0
+  - @qordia/sdk-fdc3@0.1.0-rc.0
+  - @qordia/platform@0.1.0-rc.0
+  - @qordia/protocol@0.1.0-rc.0

@@ -1,6 +1,6 @@
 {
   "name": "@qordia/react",
-  "version": "0.0.0",
+  "version": "0.1.0-rc.0",
   "description": "React hooks for FDC3, Qordia windows and the desk's look.",
   "license": "MIT OR Apache-2.0",
   "repository": {

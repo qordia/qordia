@@ -1,6 +1,6 @@
 {
   "name": "@qordia/platform",
-  "version": "0.0.0",
+  "version": "0.1.0-rc.0",
   "description": "What Qordia adds to FDC3: the desk's windows, user, state, workspaces, notifications and look.",
   "license": "MIT OR Apache-2.0",
   "repository": {

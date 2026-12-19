@@ -1,8 +1,8 @@
 {
   "$schema": "https://qordia.app/schemas/module-manifest.v1.json",
   "id": "qordia.settings",
-  "version": "0.0.0",
-  "engine": "~0.0.0",
+  "version": "0.1.0-rc.0",
+  "engine": "~0.1.0",
   "title": "Settings",
   "description": "Shows every setting of the desk and the key of each command, with where each comes from, and lets the user give their own or take it back.",
   "main": "dist/index.js",

@@ -1,6 +1,6 @@
 {
   "name": "@qordia/storage-server",
-  "version": "0.0.0",
+  "version": "0.1.0-rc.0",
   "description": "A Qordia storage service: the Storage Protocol v1 over HTTPS, with documents in the database of a provider package.",
   "license": "MIT OR Apache-2.0",
   "repository": {

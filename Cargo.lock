@@ -4392,7 +4392,7 @@ checksum = "d55d956fa96f5ec02be2e13af0e20391a5aa83d6a074e3ad368959d0fab299ea"
 
 [[package]]
 name = "qordia-adapter-audit"
-version = "0.0.0"
+version = "0.1.0-rc.0"
 dependencies = [
  "dirs",
  "minidumper-child",
@@ -4413,7 +4413,7 @@ dependencies = [
 
 [[package]]
 name = "qordia-adapter-bridge"
-version = "0.0.0"
+version = "0.1.0-rc.0"
 dependencies = [
  "futures-util",
  "qordia-auth",
@@ -4433,7 +4433,7 @@ dependencies = [
 
 [[package]]
 name = "qordia-adapter-cli-wasm"
-version = "0.0.0"
+version = "0.1.0-rc.0"
 dependencies = [
  "qordia-core",
  "qordia-manifest",
@@ -4449,7 +4449,7 @@ dependencies = [
 
 [[package]]
 name = "qordia-adapter-http"
-version = "0.0.0"
+version = "0.1.0-rc.0"
 dependencies = [
  "axum",
  "base64 0.23.1",
@@ -4489,7 +4489,7 @@ dependencies = [
 
 [[package]]
 name = "qordia-adapter-keyring"
-version = "0.0.0"
+version = "0.1.0-rc.0"
 dependencies = [
  "apple-native-keyring-store",
  "keyring-core",
@@ -4499,7 +4499,7 @@ dependencies = [
 
 [[package]]
 name = "qordia-adapter-policy"
-version = "0.0.0"
+version = "0.1.0-rc.0"
 dependencies = [
  "plist",
  "qordia-core",
@@ -4515,7 +4515,7 @@ dependencies = [
 
 [[package]]
 name = "qordia-adapter-postgres"
-version = "0.0.0"
+version = "0.1.0-rc.0"
 dependencies = [
  "native-tls",
  "postgres-native-tls",
@@ -4528,7 +4528,7 @@ dependencies = [
 
 [[package]]
 name = "qordia-adapter-releases"
-version = "0.0.0"
+version = "0.1.0-rc.0"
 dependencies = [
  "dirs",
  "qordia-audit",
@@ -4549,7 +4549,7 @@ dependencies = [
 
 [[package]]
 name = "qordia-adapter-sqlite"
-version = "0.0.0"
+version = "0.1.0-rc.0"
 dependencies = [
  "qordia-auth",
  "qordia-core",
@@ -4562,7 +4562,7 @@ dependencies = [
 
 [[package]]
 name = "qordia-adapter-tauri"
-version = "0.0.0"
+version = "0.1.0-rc.0"
 dependencies = [
  "getrandom 0.4.3",
  "image",
@@ -4604,7 +4604,7 @@ dependencies = [
 
 [[package]]
 name = "qordia-adapter-theme-wasm"
-version = "0.0.0"
+version = "0.1.0-rc.0"
 dependencies = [
  "qordia-manifest",
  "qordia-modules",
@@ -4617,7 +4617,7 @@ dependencies = [
 
 [[package]]
 name = "qordia-adapter-wasm"
-version = "0.0.0"
+version = "0.1.0-rc.0"
 dependencies = [
  "qordia-audit",
  "qordia-auth",
@@ -4641,7 +4641,7 @@ dependencies = [
 
 [[package]]
 name = "qordia-admin-server"
-version = "0.0.0"
+version = "0.1.0-rc.0"
 dependencies = [
  "axum",
  "flate2",
@@ -4668,7 +4668,7 @@ dependencies = [
 
 [[package]]
 name = "qordia-audit"
-version = "0.0.0"
+version = "0.1.0-rc.0"
 dependencies = [
  "proptest",
  "qordia-audit",
@@ -4683,7 +4683,7 @@ dependencies = [
 
 [[package]]
 name = "qordia-auth"
-version = "0.0.0"
+version = "0.1.0-rc.0"
 dependencies = [
  "base64 0.23.1",
  "proptest",
@@ -4701,7 +4701,7 @@ dependencies = [
 
 [[package]]
 name = "qordia-core"
-version = "0.0.0"
+version = "0.1.0-rc.0"
 dependencies = [
  "proptest",
  "qordia-types",
@@ -4712,7 +4712,7 @@ dependencies = [
 
 [[package]]
 name = "qordia-fdc3"
-version = "0.0.0"
+version = "0.1.0-rc.0"
 dependencies = [
  "proptest",
  "qordia-core",
@@ -4728,7 +4728,7 @@ dependencies = [
 
 [[package]]
 name = "qordia-launcher"
-version = "0.0.0"
+version = "0.1.0-rc.0"
 dependencies = [
  "qordia-adapter-audit",
  "qordia-adapter-http",
@@ -4749,7 +4749,7 @@ dependencies = [
 
 [[package]]
 name = "qordia-manifest"
-version = "0.0.0"
+version = "0.1.0-rc.0"
 dependencies = [
  "base64 0.23.1",
  "proptest",
@@ -4768,7 +4768,7 @@ dependencies = [
 
 [[package]]
 name = "qordia-modules"
-version = "0.0.0"
+version = "0.1.0-rc.0"
 dependencies = [
  "flate2",
  "proptest",
@@ -4785,7 +4785,7 @@ dependencies = [
 
 [[package]]
 name = "qordia-permissions"
-version = "0.0.0"
+version = "0.1.0-rc.0"
 dependencies = [
  "percent-encoding",
  "proptest",
@@ -4803,7 +4803,7 @@ dependencies = [
 
 [[package]]
 name = "qordia-policy"
-version = "0.0.0"
+version = "0.1.0-rc.0"
 dependencies = [
  "base64 0.23.1",
  "p256",
@@ -4824,7 +4824,7 @@ dependencies = [
 
 [[package]]
 name = "qordia-releases"
-version = "0.0.0"
+version = "0.1.0-rc.0"
 dependencies = [
  "proptest",
  "qordia-core",
@@ -4835,7 +4835,7 @@ dependencies = [
 
 [[package]]
 name = "qordia-runtime"
-version = "0.0.0"
+version = "0.1.0-rc.0"
 dependencies = [
  "base64 0.23.1",
  "futures-util",
@@ -4867,7 +4867,7 @@ dependencies = [
 
 [[package]]
 name = "qordia-shell"
-version = "0.0.0"
+version = "0.1.0-rc.0"
 dependencies = [
  "dirs",
  "futures-util",
@@ -4904,7 +4904,7 @@ dependencies = [
 
 [[package]]
 name = "qordia-state-server"
-version = "0.0.0"
+version = "0.1.0-rc.0"
 dependencies = [
  "axum",
  "futures-util",
@@ -4930,7 +4930,7 @@ dependencies = [
 
 [[package]]
 name = "qordia-strings"
-version = "0.0.0"
+version = "0.1.0-rc.0"
 dependencies = [
  "proptest",
  "qordia-core",
@@ -4941,7 +4941,7 @@ dependencies = [
 
 [[package]]
 name = "qordia-sys-windows"
-version = "0.0.0"
+version = "0.1.0-rc.0"
 dependencies = [
  "webview2-com",
  "windows-core",
@@ -4950,7 +4950,7 @@ dependencies = [
 
 [[package]]
 name = "qordia-theme"
-version = "0.0.0"
+version = "0.1.0-rc.0"
 dependencies = [
  "proptest",
  "qordia-core",
@@ -4963,7 +4963,7 @@ dependencies = [
 
 [[package]]
 name = "qordia-types"
-version = "0.0.0"
+version = "0.1.0-rc.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -4971,7 +4971,7 @@ dependencies = [
 
 [[package]]
 name = "qordia-windows"
-version = "0.0.0"
+version = "0.1.0-rc.0"
 dependencies = [
  "proptest",
  "qordia-core",
@@ -4982,7 +4982,7 @@ dependencies = [
 
 [[package]]
 name = "qordia-workspace"
-version = "0.0.0"
+version = "0.1.0-rc.0"
 dependencies = [
  "base64 0.23.1",
  "proptest",
@@ -8246,7 +8246,7 @@ checksum = "b9cc00251562a284751c9973bace760d86c0276c471b4be569fe6b068ee97a56"
 
 [[package]]
 name = "xtask"
-version = "0.0.0"
+version = "0.1.0-rc.0"
 dependencies = [
  "prettyplease",
  "schemars 0.8.22",

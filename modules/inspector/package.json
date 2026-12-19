@@ -1,6 +1,6 @@
 {
   "name": "@qordia/inspector",
-  "version": "0.0.0",
+  "version": "0.1.0-rc.0",
   "description": "Qordia's inspector: shows a developer the desk's windows, modules, FDC3 channels, contexts and listeners.",
   "license": "MIT OR Apache-2.0",
   "repository": {

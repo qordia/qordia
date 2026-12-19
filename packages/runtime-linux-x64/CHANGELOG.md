@@ -1,0 +1,28 @@
+# @qordia/runtime-linux-x64
+
+## 0.1.0-rc.0
+
+### Minor Changes
+
+- 1eb223a: Make and run a desk with Node.js alone: `npx create-qordia` writes a desk with two apps linked over
+  FDC3, in React, Vue, Svelte or plain JavaScript, and `qordia dev` opens it with each app on a Vite
+  dev server. `qordia run` opens a desk as its users see it, and `qordia add extension <name>
+  --node | --rust | --dotnet` adds a program the desk starts, from a template.
+  
+  The CLI runs the signed Qordia runtime: from its cache, from the npm package of this computer's
+  platform, or downloaded from the release or the mirror `QORDIA_RUNTIME_MIRROR` names, through the
+  computer's proxy. It checks the release's signature, its version and every file's hash before it
+  keeps or runs it. A desk names its runtime in the manifest's new `runtime.version`. See
+  docs/cli.md.
+  
+  `qordia add app` and `qordia add module` add a web app or a web module from the templates.
+  `qordia validate` checks a manifest, and the manifests of the modules in the desk's folders, as the
+  runtime does, and with `--policy` a file of machine policy; each problem names its file, line,
+  fix and docs. `qordia package` writes a desk for a web server, with the link and shortcuts that
+  open it, and `--installer` an installer of the desk with its runtime, in the desk's name and icon.
+  `qordia doctor` checks what desks need on a computer, and says which proxy and certificate
+  authorities downloads use. `qordia diagnostics` writes a desk's diagnostics with its runtime.
+  `qordia storage serve` runs the storage service a desk installs, and `qordia storage test` runs the
+  Storage Protocol tests against any service.
+  
+  `qordia add theme` now changes only the manifest's `theme`, and keeps the rest as it is written.

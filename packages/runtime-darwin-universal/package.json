@@ -1,6 +1,6 @@
 {
   "name": "@qordia/runtime-darwin-universal",
-  "version": "0.0.0",
+  "version": "0.1.0-rc.0",
   "description": "The Qordia runtime for darwin-universal, which the qordia CLI starts. A release puts the runtime and its signed statement in it.",
   "license": "MIT OR Apache-2.0",
   "repository": {
