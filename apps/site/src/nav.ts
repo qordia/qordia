@@ -13,6 +13,7 @@ export const SIDEBAR: Group[] = [
       page('What Qordia is', '/docs/'),
       page('Build and run a desk', '/docs/start'),
       page('The qordia CLI', '/docs/cli'),
+      page('Build with an AI coding tool', '/docs/ai-coding-tools'),
     ],
   },
   {

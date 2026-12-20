@@ -4,15 +4,12 @@
  * are written, such as by {@link filled}, and `_gitignore` becomes `.gitignore`, which npm would
  * leave out of the package.
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { filesBelow } from './files';
-import { ownFile } from './own';
+import { shippedFolder } from './own';
 
-/** Where the templates are: in the CLI's package, or else, in the repository, its own. */
-const TEMPLATES = ['../templates/', '../../../templates/'];
 /** The most files a template has, which writing one never reads past. */
 const MOST_FILES = 256;
 const PLACEHOLDER = /\{\{(\w+)\}\}/g;
@@ -21,11 +18,7 @@ const TEXT = /\.(?:json|js|jsx|ts|tsx|vue|svelte|html|css|md|toml|cs|csproj|rs|y
 
 /** The folder of the template `name`, in the CLI's package. */
 export function templateFolder(name: string): string {
-  for (const base of TEMPLATES) {
-    const folder = fileURLToPath(ownFile(`${base}${name}/`));
-    if (existsSync(folder)) return folder;
-  }
-  throw new Error(`this qordia CLI has no template ${name}: install it again`);
+  return shippedFolder(`templates/${name}`);
 }
 
 /**

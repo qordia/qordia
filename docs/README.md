@@ -21,6 +21,7 @@ own.
 | You want to | Start with |
 |---|---|
 | See it run | [Build and run a desk](start.md) |
+| Build a desk with Claude Code, Codex, Copilot or Cursor | [Build with an AI coding tool](ai-coding-tools.md) |
 | Put your web apps on a desk | [The desk manifest](manifest.md) |
 | Have an app tell the others what is picked | [FDC3 3.0 in Qordia](fdc3.md) |
 | Add to the desk itself | [Writing a module](modules.md) and [themes](theming.md) |

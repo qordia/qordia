@@ -35,6 +35,23 @@ describe('qordia create', () => {
     });
   });
 
+  it('writes what AI coding tools read: the instructions, the skill, and how to start qordia mcp', async () => {
+    await createDesk(join(folder, 'ai-desk'), 'vanilla');
+    expect(read('ai-desk', 'AGENTS.md')).toMatch(/^# Ai Desk\n\nThis folder is a Qordia desk/);
+    expect(read('ai-desk', 'CLAUDE.md')).toBe('@AGENTS.md\n');
+    const skill = read('ai-desk', '.agents', 'skills', 'qordia-desk', 'SKILL.md');
+    expect(skill).toMatch(/^---\nname: qordia-desk\n/);
+    expect(read('ai-desk', '.claude', 'skills', 'qordia-desk', 'SKILL.md')).toBe(skill);
+    const cli = 'node_modules/@qordia/cli/dist/cli.js';
+    const server = (args: string[]) => ({
+      mcpServers: { qordia: { type: 'stdio', command: 'node', args } },
+    });
+    expect(json('ai-desk', '.mcp.json')).toEqual(server([cli, 'mcp']));
+    // Cursor may start it in another folder, so it names the desk's.
+    const desk = '${workspaceFolder}';
+    expect(json('ai-desk', '.cursor', 'mcp.json')).toEqual(server([`${desk}/${cli}`, 'mcp', desk]));
+  });
+
   it.each(Object.keys(FRAMEWORKS) as Framework[])(
     'fills every placeholder of the apps in %s',
     async (framework) => {

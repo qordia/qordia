@@ -319,6 +319,15 @@ const NAMES = [OPENING, ...DESKS.flatMap(({ rows }) => rows.map(({ id }) => id))
                 </td>
               </tr>
               <tr>
+                <th scope="row">Building a desk with an AI coding tool</th>
+                <td><StateMark done="half">Works</StateMark></td>
+                <td>
+                  A new desk tells the tool its rules, and <code>qordia mcp</code> checks its
+                  changes as the runtime would. Tested with the MCP Inspector, not yet in each tool.
+                  <a href="/docs/ai-coding-tools">How</a>
+                </td>
+              </tr>
+              <tr>
                 <th scope="row">Citrix, Azure Virtual Desktop, accessibility</th>
                 <td><StateMark done="none">Next</StateMark></td>
                 <td>Nobody has tested these yet</td>

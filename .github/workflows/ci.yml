@@ -64,6 +64,10 @@ jobs:
       - name: Test
         run: pnpm test
 
+      # `qordia mcp` as the MCP Inspector sees it, in both protocol eras. docs/ai-coding-tools.md
+      - name: MCP
+        run: pnpm test:mcp
+
       - name: API reference
         run: pnpm reference
 

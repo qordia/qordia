@@ -1,9 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 import { applyEdits, modify } from 'jsonc-parser';
+
+/** Whether `path` is the folder `folder` or inside it. */
+export function isInside(folder: string, path: string): boolean {
+  const from = relative(folder, path);
+  return from !== '..' && !from.startsWith(`..${sep}`) && !isAbsolute(from);
+}
 
 /** `folder` and the folders above it, though not the root of a drive, as the runtime walks. */
 export function above(folder: string): string[] {

@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "qordia": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["node_modules/@qordia/cli/dist/cli.js", "mcp"]
+    }
+  }
+}

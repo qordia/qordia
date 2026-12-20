@@ -11,11 +11,11 @@ import {
   readdirSync,
   writeFileSync,
 } from 'node:fs';
-import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { checkDesk, type CheckedDesk } from './engine';
-import { filesBelow, removeFolder } from './files';
+import { filesBelow, isInside, removeFolder } from './files';
 import { describeIssues } from './issues';
 import { checkPlace, signDesk } from './sign';
 
@@ -102,7 +102,7 @@ export async function checked(
  */
 export function filesOf(manifest: string, desk: CheckedDesk, out: string): [string, string][] {
   const folder = dirname(manifest);
-  if (inside(folder, out)) throw new Error(`${out} holds the desk: name another with --out`);
+  if (isInside(out, folder)) throw new Error(`${out} holds the desk: name another with --out`);
   // By where each goes, so that a folder two apps name is copied once.
   const files = new Map<string, string>();
   for (const local of desk.local) {
@@ -115,12 +115,6 @@ export function filesOf(manifest: string, desk: CheckedDesk, out: string): [stri
     }
   }
   return [...files].map(([to, from]) => [from, to]);
-}
-
-/** Whether `child` is `parent` or inside it. */
-function inside(child: string, parent: string): boolean {
-  const path = relative(parent, child);
-  return !path.startsWith('..') && !isAbsolute(path);
 }
 
 /** What is left out of a folder of the desk: what npm installed, and dotfiles such as `.env`. */
@@ -146,7 +140,7 @@ function checkedLocal(
         'whole desk: build it into a folder of its own, such as apps/<app>/dist, and name that page',
     );
   }
-  if (inside(out, from)) throw new Error(`${out} is inside ${from}: name another with --out`);
+  if (isInside(from, out)) throw new Error(`${out} is inside ${from}: name another with --out`);
   return from;
 }
 

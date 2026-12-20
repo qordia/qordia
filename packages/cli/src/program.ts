@@ -11,6 +11,7 @@ import { diagnosticsCommands } from './commands/diagnostics';
 import { doctorCommands } from './commands/doctor';
 import { extensionCommands } from './commands/extension';
 import { manifestCommands } from './commands/manifest';
+import { mcpCommands } from './commands/mcp';
 import { packageCommands } from './commands/package';
 import { runCommands } from './commands/run';
 import { storageCommands } from './commands/storage';
@@ -39,6 +40,7 @@ export async function main(args: readonly string[]): Promise<void> {
   storageCommands(root);
   addCommands(root);
   extensionCommands(root);
+  mcpCommands(root);
   let running = root;
   root.hook('preAction', (_, action) => {
     running = action;

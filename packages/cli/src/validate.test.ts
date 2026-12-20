@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { newFolders, writeFiles } from './desk.fixture';
-import { validateDesk, validatePolicy } from './validate';
+import { validateDesk, validatePolicy, validation } from './validate';
 
 const newFolder = newFolders('validate');
 
@@ -57,6 +57,12 @@ describe('qordia validate', () => {
       'qordia.json': `{ "platform": { "id": "d", "name": "D" }, "apps": [${APP}] }`,
     });
     expect(await validateDesk(manifest)).toEqual([]);
+    expect(await validation({ manifest })).toEqual({
+      ok: true,
+      problems: [],
+      settings: [],
+      text: `${manifest} has no problems.`,
+    });
   });
 });
 
@@ -73,5 +79,8 @@ describe('qordia validate --policy', () => {
     expect(settings[0]).toMatch(/^BridgeEnabled: .{20}/);
     const good = await validatePolicy(write({ 'policy.json': '{ "BridgeEnabled": false }' }));
     expect(good.problems).toEqual([]);
+    const empty = write({ 'policy.json': '{}' });
+    const { text } = await validation({ manifest: 'qordia.json', policy: empty });
+    expect(text).toBe(`${empty} sets:\nIt sets nothing Qordia knows.`);
   });
 });

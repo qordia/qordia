@@ -28,5 +28,18 @@ npx qordia add extension pricer --node
 and `npm run package` writes it for a web server or, with `-- --installer`, an installer. See
 [the qordia CLI](cli.md) for every command, and `qordia doctor` if something does not work.
 
+## What a desk holds
+
+| File | What it is for |
+|---|---|
+| `qordia.json` | The manifest: the desk's apps, where each one lives, and which open together |
+| `apps/<id>/` | One web app each, built by `npm run build` into its `dist` |
+| `package.json` | The desk's packages, `@qordia/cli` among them, and its scripts |
+| `AGENTS.md` and `CLAUDE.md` | The desk's commands and rules, for AI coding tools |
+| `.agents/skills/` and `.claude/skills/` | The skill `qordia-desk`, which walks those tools through the common tasks |
+| `.mcp.json` and `.cursor/mcp.json` | How those tools start `qordia mcp`, which checks the desk and serves these docs |
+
+See [build with an AI coding tool](ai-coding-tools.md) for what the last four do.
+
 Next, read [the desk manifest](manifest.md) for every field, and [FDC3 3.0 in Qordia](fdc3.md) to
 have your apps talk.

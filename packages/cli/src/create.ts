@@ -14,6 +14,8 @@ export const FRAMEWORKS = {
   vanilla: 'main.js',
 } as const;
 export type Framework = keyof typeof FRAMEWORKS;
+/** The framework of an app whose author names none. */
+export const DEFAULT_FRAMEWORK: Framework = 'react';
 
 /** The apps of a new desk, by their ids and titles. */
 const APPS = [
@@ -35,6 +37,11 @@ export async function createDesk(folder: string, framework: Framework): Promise<
   const version = ownVersion();
   const desk = { name, title: titleOf(name), cli: `^${version}`, runtime: version };
   writeTemplate([templateFolder('desk')], folder, filled(desk));
+  // One skill, for the AI coding tools that read `.agents/skills` and for Claude Code, which reads
+  // `.claude/skills`.
+  for (const tools of ['.agents', '.claude']) {
+    writeTemplate([templateFolder('skills')], join(folder, tools, 'skills'), filled(desk));
+  }
   for (const [id, title] of APPS) writeApp(join(folder, 'apps', id), id, title, framework);
 }
 

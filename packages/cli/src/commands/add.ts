@@ -6,7 +6,7 @@ import { addTheme } from '../add';
 import { LANGUAGES, addExtension, type Language } from '../add-extension';
 import { addApp, addModule } from '../add-web';
 import type { Added } from '../adding';
-import { FRAMEWORKS, type Framework } from '../create';
+import { DEFAULT_FRAMEWORK, FRAMEWORKS, type Framework } from '../create';
 import { deskFile } from '../desk';
 import { npmShown } from '../npm';
 import { report } from './report';
@@ -60,7 +60,7 @@ function addWebCommands(add: Command): void {
     .addOption(
       new Option('--template <framework>', 'its framework')
         .choices(Object.keys(FRAMEWORKS))
-        .default('react'),
+        .default(DEFAULT_FRAMEWORK),
     )
     .option(...MANIFEST)
     .option(...NO_INSTALL)

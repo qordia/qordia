@@ -6,6 +6,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import { deskFile } from './desk';
 import { checkDesk, checkModule, checkPolicy, moduleFolders } from './engine';
 import { DOCS, describeIssues } from './issues';
 
@@ -53,4 +54,33 @@ export async function validatePolicy(
     problems,
     settings: settings.map(({ name, description }) => `${name}: ${description}`),
   };
+}
+
+/** A desk or a file of machine policy, checked: `qordia validate`, and `qordia mcp`'s `validate`. */
+export interface Validation {
+  readonly ok: boolean;
+  /** Each problem, a paragraph for each file that has any. */
+  readonly problems: string[];
+  /** What each setting of a file of policy does. */
+  readonly settings: string[];
+  /** What `qordia validate` prints. */
+  readonly text: string;
+}
+
+/** Checks the desk of the file `manifest` or, if `policy` names one, a file of machine policy. */
+export async function validation(given: {
+  manifest: string;
+  policy?: string | undefined;
+}): Promise<Validation> {
+  if (given.policy !== undefined) {
+    const { problems, settings } = await validatePolicy(given.policy);
+    const set = settings.length === 0 ? ['It sets nothing Qordia knows.'] : settings;
+    const text = [...problems, `${given.policy} sets:`, ...set].join('\n');
+    return { ok: problems.length === 0, problems, settings, text };
+  }
+  const { manifest } = deskFile(given.manifest);
+  const problems = await validateDesk(manifest);
+  const ok = problems.length === 0;
+  const text = ok ? `${manifest} has no problems.` : problems.join('\n');
+  return { ok, problems, settings: [], text };
 }
