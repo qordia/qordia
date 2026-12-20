@@ -49,7 +49,7 @@ as it installs:
 | `WEBVIEW2FOLDER` | The folder of a [Fixed Version](https://learn.microsoft.com/microsoft-edge/webview2/concepts/distribution) of WebView2 for the runtime, such as `WEBVIEW2FOLDER="C:\Program Files\WebView2\131.0.2903.70"`. It sets Microsoft's `BrowserExecutableFolder` policy for `qordia-shell.exe`, which stays when Qordia is removed, so that you can change it. For every user only. |
 
 The launcher reports a problem with the policy file in the install's log. To check a file first, run
-`npx qordia validate --policy qordia-policy.json`.
+`npx @qordia/cli validate --policy qordia-policy.json`.
 
 ## Versions side by side
 

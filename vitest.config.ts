@@ -1,14 +1,15 @@
 import { defineConfig } from 'vitest/config';
 
 // Packages resolve to their source, so tests need no TypeScript build. The rest are Vite's
-// defaults.
-const conditions = ['@qordia/source', 'module', 'development|production'];
+// defaults, but for `module` in Node.js: Node.js itself loads the dependencies, and a package's
+// `module` build may be for bundlers only, as `@opentelemetry/api`'s is.
+const conditions = ['@qordia/source', 'development|production'];
 
 export default defineConfig({
-  resolve: { conditions: [...conditions, 'browser'] },
+  resolve: { conditions: [...conditions, 'module', 'browser'] },
   ssr: { resolve: { conditions: [...conditions, 'node'] } },
   test: {
-    globalSetup: ['tools/build-wasm.ts'],
+    globalSetup: ['tools/test-setup.ts'],
     include: ['{packages,modules,tools,examples,apps}/**/*.test.{ts,tsx,js}'],
     coverage: {
       // Every file of the SDK counts, tested or not. Providers need their databases, so

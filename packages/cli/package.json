@@ -30,25 +30,30 @@
   },
   "files": [
     "dist",
+    "docs",
     "runtime-keys.json",
+    "schemas",
     "templates",
     "wasm/cli.js",
     "wasm/cli_bg.wasm"
   ],
   "scripts": {
-    "build": "pnpm run build:wasm && pnpm run build:templates && tsup src/index.ts src/program.ts src/cli.ts --format esm --dts --clean && pnpm run build:preview",
+    "build": "pnpm run build:wasm && pnpm run build:copy && tsup src/index.ts src/program.ts src/cli.ts --format esm --dts --clean && pnpm run build:preview",
     "build:wasm": "wasm-pack build ../../crates/qordia-adapter-cli-wasm --release --target web --no-pack --out-name cli --out-dir ../../packages/cli/wasm",
-    "build:templates": "node scripts/templates.mjs",
+    "build:copy": "node scripts/copy.mjs",
     "build:preview": "tsup src/preview/page.ts --format esm --platform browser --out-dir dist/preview --external fs/promises && node -e \"require('node:fs').copyFileSync('node_modules/@qordia/testing/wasm/agent_bg.wasm', 'dist/agent_bg.wasm')\"",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@modelcontextprotocol/server": "2.6.0",
     "@qordia/theme": "workspace:*",
     "commander": "15.1.0",
     "jsonc-parser": "3.3.1",
-    "resedit": "3.1.1"
+    "resedit": "3.1.1",
+    "zod": "4.6.7"
   },
   "devDependencies": {
+    "@modelcontextprotocol/client": "2.6.0",
     "@qordia/dock": "workspace:*",
     "@qordia/inspector": "workspace:*",
     "@qordia/intent-resolver": "workspace:*",
@@ -56,8 +61,11 @@
     "@qordia/module": "workspace:*",
     "@qordia/notification-center": "workspace:*",
     "@qordia/settings": "workspace:*",
+    "@qordia/site": "workspace:*",
     "@qordia/testing": "workspace:*",
-    "jose": "6.2.19"
+    "jose": "6.2.19",
+    "minisearch": "7.2.0",
+    "yaml": "2.9.1"
   },
   "optionalDependencies": {
     "@qordia/runtime-darwin-universal": "workspace:*",

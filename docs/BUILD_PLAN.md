@@ -247,10 +247,22 @@ M0 to M4 are done. Enterprise milestones E1 to E12 were added after the enterpri
 | 14 | M9: Distribution, updates and docs | M8 | 2 to 3 weeks |
 | 15 | E7: Updates, supply chain and WebView2 governance | M9 (CI parts can start earlier) | 1.5 weeks |
 | 16 | macOS parity | M9, and a Mac | 1 week |
+| Any time | AI0: Docs and tools for AI coding tools | nothing | 1 week |
+| 17 | AI1: Agents as apps: identity, grant and records | M7, E4, E6 | 3 weeks |
+| 18 | AI2: Approvals and interrupt | AI1 | 2 weeks |
+| 19 | AI3: The desk as an MCP server | AI2 | 1.5 to 2 weeks |
+| 20 | AI4: The agent gateway | AI1, E3 | 2 to 2.5 weeks |
+| 21 | AI5: Agents in TypeScript: SDK, templates and tests | AI3, AI4 | 1.5 weeks |
+| 22 | AI6: The reference copilot | AI5 | 2 weeks |
+| After the pilot | AI7: MCP Apps: agents' views as desk windows | AI4, AI6 | 2 weeks |
+| After the pilot | AI8: Agent governance for IT | AI4 | 2 weeks |
+| After the pilot | AI9: Beyond finance: a clinical desk over FHIRcast | AI6 | 1 week |
 | After the pilot | E11: Coexistence, .NET client and procurement pack | E1, M7 | 2 weeks |
 | Only if needed | E10: Optional FDC3 2.x compatibility package | E1 | 1 week |
 
 Only E1 has to run before M5. E2 to E4 are placed before M5 because what they need is already done, but they can move later if the pilot needs M5 sooner.
+
+The AI milestones AI0 to AI9 were added and approved on 20 Dec 2026. AI1 to AI6 run before the pilot and AI7 to AI9 after it. Their rules and the review behind them are under "AI milestones: agents on the desk" below.
 
 Rules for every E milestone:
 - **Managed by default.** Machine policy beats the manifest (E2). Any new setting is checked against policy before use.
@@ -1069,6 +1081,380 @@ Prompt:
 Do the macOS parity milestone. List what needs a Mac by hand and what CI's macOS runner can run, then run each.
 ```
 
+## AI milestones: agents on the desk (added 20 Dec 2026)
+
+Part D planned one line for AI: a built-in MCP server after the pilot. These milestones replace it with a plan for agents. They come from a review on 20 Dec 2026 of the owner's research notes against the standards, the rival products and this code base. Sources are at the end of this file. The owner approved the plan on 20 Dec 2026, with every recommendation.
+
+### The thesis, checked
+
+The owner's notes say Qordia should be the open, governed place where any agent meets the user's desktop, not another vendor with its own assistant. That direction holds. Three of its claims hold only in part, and two do not hold as worded:
+
+| Claim | Verdict | Evidence (Dec 2026) |
+|---|---|---|
+| Open and model-agnostic; rivals bundle an assistant | Partly holds | Here's AI Center and interop.io's io.Assist are bundled assistants, but both vendors call themselves model-agnostic and let a firm bring its own model or its own AI UI. "Model-agnostic" no longer sets Qordia apart; "open source, no licence key, no assistant required" does. |
+| Not finance-only; none of the interop vendors compete there | Does not hold | Here sells to contact centres, government and healthcare. The claim holds against interop.io, whose markets are all in finance. We found no open, standards-based agent desktop outside finance, and no use of FDC3 there. |
+| Agent-ready developer experience | Partly holds | `llms.txt` docs are table stakes; interop.io has them. We found no rival whose agents use the same manifest and TypeScript SDK as its apps. |
+| Governance included, not upsold | Partly holds | Rivals have approval dialogs. interop.io's AI layer needs a licence key. Microsoft sells agent governance separately (Agent 365, USD 15 a user a month). We found no rival that documents a tamper-evident audit log of agent actions, or control of agents through Group Policy and MDM. |
+| Two-way MCP; no one else pitches both | Does not hold | interop.io ships an MCP server (`@interopio/mcp-core`) and shows MCP Apps inline or as workspace windows. Here ships an MCP server, and its headless agents with approvals are in preview. |
+
+The positioning these milestones build towards, confirmed by the owner on 20 Dec 2026:
+1. **Open, with no licence key.** The MCP server, the agent gateway and the reference copilot are open source and run on the same signed runtime as every desk. No bundled assistant is needed: the copilot is an app that a firm can replace.
+2. **Governance that is enforced, not just described.** Machine policy narrows which agents and endpoints a desk may use. The runtime asks the person in a window that no app or module can script, and a check that cannot be made means no. Every agent action, approval and model call goes into the hash-chained audit log, naming the agent and the user it acts for, with the FDC3 3.0 metadata of what it read.
+3. **Agents are apps.** They use the same manifest, permissions, roles and TypeScript SDK as apps, with nothing to compile. The docs are written for AI coding tools as well as for people.
+4. **Both directions of MCP under one set of rules.** Agents drive the desk through its MCP server, and agents' MCP Apps open as desk windows. Having both is parity with one rival. What is ours is that both pass the same policy, approvals and records, as do calls to outside MCP servers.
+5. **Beyond finance, on open standards.** The first proof is a FHIRcast bridge for a clinical desk (AI9).
+6. **Later, with the operating system.** Windows' agent registry and Microsoft's agent governance are things to connect to once they are generally available; the desk supplies what they lack, context shared between apps.
+
+### Rules for every AI milestone
+
+AI1 adds these to CLAUDE.md, beside its rules for the enterprise milestones.
+- **Agents are apps.** An agent is an app entry of the manifest with an `agent` section. It has an app id, roles, permissions and an audit identity like any app. There is no second identity system.
+- **The rules follow the app, not the API.** Whatever path an agent app uses (`window.fdc3`, DACP over the bridge, a platform call or an MCP tool), its grant, approvals and records apply at one point on that app's input path.
+- **Standards first.** Use MCP revision 2026-07-28, and still accept the 2025 `initialize` handshake that many clients use. Use MCP Apps (2026-01-26) for agents' views, FDC3 3.0 for what apps share, and each model provider's own API. Qordia adds no agent protocol of its own. A2A, AG-UI and A2UI stay out of the kernel; A2A can become a module later.
+- **No model in the kernel.** The runtime never calls a model by itself. It holds credentials, applies rules and keeps records; agents and the copilot call the models.
+- **Approvals fail closed.** An approval that times out, a closed approval window, a locked session, a sign-out or a headless desk each mean no. Interceptors fail open (ADR 0009), so approvals are not interceptors.
+- **Policy narrows.** Agent settings in machine policy narrow what desks may do, as the other settings do: one that is not set allows what the manifest asks for, so a developer's computer needs no policy.
+- **Model keys stay out of pages and programs.** Keys for models and credentials for outside MCP servers are held like refresh tokens. They live in the keyring or are minted by the broker, and the runtime adds them to each request.
+- **What the desk gives an agent is labelled.** Every context the desk gives an agent carries its FDC3 3.0 metadata (source app, trace id, signed or not), so the agent can treat that text as data, not as instructions. Replies from models and outside MCP servers pass through unread, so the agent must label those itself.
+- **Records, not contents.** Audit records name the agent, the user, the tool, the decision and sizes. They never hold arguments, contexts, prompts or answers. (An approval prompt shows the person a short summary of the arguments; that is not a record.)
+- **Few tools, at the level of a task.** The desk offers a short fixed list of tools. Apps add tools only for the intents they mark for agents, each with a short plain-text description; not every intent becomes a tool.
+- **Bounded.** Calls a minute, pending approvals, open views, gateway streams and their sizes all have limits in `qordia-core`'s `limits.rs`, each with a boundary test.
+- **Zero compile.** Agents run in pages or on Node.js. The MCP server and the copilot are npm packages. No app developer needs Rust.
+- **Docs and site last.** Each milestone ends by updating `docs/` and the site's pages (`apps/site`: the sidebar, the home and IT pages, and any page about what it changed).
+
+### Order
+
+The AI milestones are in the table at the top of Part C: AI0 at any time, AI1 to AI6 as rows 17 to 22, and AI7 to AI9 after the pilot. They add up to about 18 to 19 weeks. Decided on 20 Dec 2026: AI0 now, beside E7; AI1 to AI6 (up to the copilot) before the pilot, so the pilot can try agents; AI7 to AI9 after it.
+
+Not planned now, and what would change that:
+- **Agents that act with nobody at the desk.** Every approval here needs a person at the desk, so a headless desk refuses anything that would ask. One rival previews unattended agents. Decide after the pilot how a person could approve from elsewhere.
+- **Registering the desk's MCP server with Windows' on-device agent registry.** It is still pre-release. It needs MSIX package identity, an `.exe` server and a tool list fixed in the package, and a contained server cannot see the user's windows. Prototype it once it is generally available.
+- **A2A.** Build an outbound client module when a customer has remote agents to hand work to.
+- **Agents on other computers reaching the desk** (MCP over Streamable HTTP). Only when a customer needs it, then with the broker's tokens and an `Origin` check, never an open port.
+- **MCP Sampling, Roots and Logging.** Deprecated in 2026-07-28; not used.
+- **Model budgets.** The gateway records each model call's usage. Enforcing a budget would mean parsing every provider's stream and keeping counts across restarts and computers, so it waits for a customer who needs it.
+- **Apple's Foundation Models framework.** It is Swift only, so it would be an out-of-process extension.
+
+## AI0: Docs and tools for AI coding tools (needs nothing; about 1 week)
+
+**Goal:** an AI coding tool working on a Qordia desk finds the right docs, rules and commands without being told where they are.
+
+Design (approved 20 Dec 2026, from research on llms.txt 2.1, AGENTS.md, Agent Skills, the MCP TypeScript SDK v2 and the MCP Inspector, read that day):
+- **`/llms.txt`** follows llms.txt 2.1: an H1, a one-line summary as a blockquote, `Base URL: https://qordia.app/`, a line saying each link is a page's Markdown (the SDK reference is HTML at `reference/`, the schemas are at `schemas/`), then one H2 for each group of the sidebar (`apps/site/src/nav.ts`), in its order, with a line `- [title](docs/page.md): its first sentence` for each page. The first sentence is that of the paragraph after the page's title, up to its first `. ` or `:`, with links as their text; a page whose title a list follows, as an ADR's does, has none. The SDK reference is listed as `reference/`, with no copy, and a sidebar link into a section of a page is left out, since the page is there. After the sidebar's groups come "Decision records" (every ADR, by its title) and "For IT" (`it.md`, with its `description`). Every page is listed once, so `docs/security/storage.md` joins the sidebar. Version 2.1 has no "Optional" section.
+- **A Markdown copy of every page** sits beside its HTML at the page's own path (`/docs/start.md` beside `/docs/start`, `/docs/index.md` for `/docs/`). It is the source file with its relative links made absolute by the site's own `resolveLink` and `https://qordia.app`; front matter, which only `it.md` has, becomes its title and `description`. The home page has none.
+- **`/llms-full.txt`**: the copies of the sidebar's pages, in its order, each followed by a `Source:` line with its address. ADRs are not in it.
+- Every page's head links its copy (`rel="alternate" type="text/markdown"`) and `/llms.txt` (`rel="describedby"`). The footer links `llms.txt`.
+- The site writes all of these itself, from a new `apps/site/src/llms.ts` called by `publish.ts` before it checks the site's links. Not `vitepress-plugin-llms`: it brings 14 dependencies and does not write 2.1's `Base URL`.
+- **`qordia create`** writes into each new desk:
+  - `AGENTS.md`, the one copy of the instructions (read by Codex, Copilot, Cursor, Gemini CLI and others), with the text below;
+  - `CLAUDE.md`, whose only line is `@AGENTS.md`, since Claude Code reads `AGENTS.md` by itself only where there is no `CLAUDE.md`;
+  - the skill `qordia-desk`, kept once in `templates/skills/qordia-desk/SKILL.md` and written to both `.agents/skills/qordia-desk/` (Codex, Gemini CLI, Copilot, Cursor) and `.claude/skills/qordia-desk/` (Claude Code), with only the frontmatter fields of the Agent Skills specification;
+  - `.mcp.json` (Claude Code, and Copilot in VS Code), `{"mcpServers":{"qordia":{"type":"stdio","command":"node","args":["node_modules/@qordia/cli/dist/cli.js","mcp"]}}}`, and `.cursor/mcp.json`, the same with `${workspaceFolder}/` before the CLI's path and `${workspaceFolder}` after `mcp`, since Cursor may start a server in another folder; `qordia mcp [folder]` serves the desk in the folder it is given. Both tools ask before they run a project's server. Not `npx qordia mcp`: on Windows `npx` is a `.cmd`, which a program cannot start without a shell, and in a desk not yet installed `npx` would look on npm for a package `qordia`, a name nobody holds. `.vscode/mcp.json` is deprecated, so it is not written.
+  - The desk's `README.md` names these files.
+- **The skill's frontmatter**: `name: qordia-desk`; `description:` in quotes, since its colon would otherwise end it, `"Build, change and check a Qordia desk: its qordia.json manifest, its web apps linked over FDC3 3.0, its modules and extensions. Use in a folder with a qordia.json, or when asked to add an app, link two apps or fix a manifest problem."`; `license: MIT OR Apache-2.0`. Its body has four short recipes: add a part (`add`, then `validate`, then `dev`); link two apps (`broadcast` and `addContextListener` on a user channel; intents declared in `interop.intents.listensFor`, raised with `raiseIntent` and handled with `addIntentListener`); change the manifest (against its schema, the fewest permissions, no secrets); and when stuck (`search_docs`, `qordia doctor`, `--help`). Under 500 lines.
+- **`qordia mcp`** is a stdio MCP server on the official MCP SDK v2 (`@modelcontextprotocol/server`, started with `serveStdio` from `@modelcontextprotocol/server/stdio`), which answers both MCP 2026-07-28 and the older `initialize` handshake. The SDK and `zod`, which the CLI's tool schemas use, are dependencies of `@qordia/cli` (about 21 MB), loaded only by `qordia mcp`. It works in the desk's folder, the one it starts in or the one it is given, and refuses a path outside it, also through a link. The docs' pages and the top-level schemas ship in the CLI's package, copied at build as the templates are, so it works offline and matches the CLI's version. Which pages there are, their addresses and their Markdown copies come from the site's code (`@qordia/site`, a development dependency that the CLI's build bundles), so there is one implementation. The site's search index is a VitePress build file, so the CLI builds its own from the copies' sections, with the options and the 8 hits of the site's search, which move to `apps/site/src/sections.ts`. Its tools:
+
+  | Tool | Input | Output | Annotations |
+  |---|---|---|---|
+  | `validate` | `manifest` (default `qordia.json`) or `policy` | `{ ok, problems, settings }`, the text `qordia validate` prints, from the same function | read-only, idempotent, closed world |
+  | `schema` | `name`: one of the top-level schemas, such as `platform-manifest.v1` | the JSON Schema | read-only |
+  | `search_docs` | `query` | the 8 sections that fit best, each `{ title, page, url, text }`, searched with the site's search options | read-only |
+  | `read_doc` | `url`: a docs address | the page's Markdown copy | read-only |
+  | `add` | `kind` (`app`, `module` or `extension`), `name`, `template` | the new folder, and that `npm install` is still to run | not read-only, not destructive, not idempotent, closed world: writes a new folder and adds its entry to `qordia.json`, never over a file; installs nothing; extensions on Node.js only; no themes |
+
+Validated on 20 Dec 2026 by a Fable agent against the code and the sources; the changes from that check, and from reviewing the code, are in the text above: `node` in place of `npx`, Cursor's file naming the desk's folder, the skill's quoted description, `add`'s wording and annotations, `serveStdio`'s module and `zod`, the rules of `llms.txt`, and the search's own index.
+
+`AGENTS.md`, as `templates/desk` writes it:
+
+```markdown
+# {{title}}
+
+This folder is a Qordia desk: `qordia.json`, its manifest, and the web apps, modules and
+extensions it names. Qordia runs each app in a window of its own and links them over FDC3 3.0.
+Nothing here is compiled; Node.js and npm are all it needs.
+
+## Commands
+- `npm run dev` opens the desk, each app on a dev server that reloads it.
+- `npx qordia validate` checks `qordia.json` and the modules' manifests as the runtime does. Run it
+  after every change to a manifest: each problem names its line, its fix and its docs.
+- `npx qordia add app <id> --template react|vue|svelte|vanilla`, `add module <name>` and
+  `add extension <name> --node` write a new part from Qordia's templates and list it in the
+  manifest. Use them rather than writing a part by hand.
+- `npm run build` builds every app; `npx qordia --help` lists the other commands.
+
+## Where things are
+- `qordia.json`: the manifest. Its schema is the URL in its `$schema`.
+- `apps/<id>/`: one web app each, listed in the manifest's `apps`.
+- `modules/<name>/` and `extensions/<name>/`: each with its `qordia-module.json`.
+
+## Rules
+- Apps share data only over FDC3 3.0, through `getAgent()` from `@finos/fdc3`. Use 3.0's API, and
+  the standard context types, such as `fdc3.instrument`, where one fits.
+- Qordia's own extras are in `@qordia/platform`. Nothing else talks to the runtime.
+- Give an app only the `permissions` it needs: the runtime refuses the rest.
+- No secrets, tokens or tenant ids in `qordia.json` or in an app. Sign-in is the desk's `auth`.
+
+## Docs
+- https://qordia.app/llms.txt lists every page, as Markdown.
+- `npx qordia mcp` serves the checks, the schemas and a search of the docs of this version.
+- The `qordia-desk` skill walks through the common tasks.
+```
+
+Tasks:
+- The site: `llms.ts` and its tests, the copies, `llms-full.txt`, the head links and the footer link.
+- The CLI: the copy at build of the docs' pages and the schemas (beside the templates), `qordia mcp` and its five tools, and what `qordia create` writes.
+- `pnpm test:mcp`: the MCP Inspector's command-line mode (version 2.20 or later, which needs Node.js 22.23.4 or later) against `qordia mcp` in a desk with a broken manifest.
+- Docs and site pages: a new `docs/ai-coding-tools.md`, "Build with an AI coding tool", in "Start here" after "The qordia CLI"; `qordia mcp` in `docs/cli.md`; what a new desk's files are for in `docs/start.md`. A changeset for `@qordia/cli`.
+- Not done: a command that adds these files to a desk made before AI0. The new docs page says how to add them by hand.
+
+Acceptance:
+- [x] `llms.txt` lists every page of the docs once, the sidebar's in its order, and each page's Markdown copy is its source file with its links made absolute (a test in `apps/site`).
+- [x] A desk from `npx create-qordia` holds `AGENTS.md`, `CLAUDE.md`, the skill in both folders, `.mcp.json` and `.cursor/mcp.json`; `pnpm test:create` checks them, and a test checks the skill's frontmatter against the specification's rules.
+- [x] `pnpm test:mcp`: the MCP Inspector, from the command line, in both its `legacy` and `modern` protocol eras and with `--strict`, lists `qordia mcp`'s tools and runs `validate` on a broken manifest, with the same problems as `qordia validate`.
+
+Prompt:
+```
+Do AI milestone AI0. Its design was approved on 20 Dec 2026 and is written above. Validate it with a Fable agent against the code, tell me any change that comes out of it, then build it on the branch ai0-coding-tools.
+```
+
+## AI1: Agents as apps: identity, grant and records (needs M7, E4 and E6; about 3 weeks)
+
+**Goal:** the runtime knows which apps are agents and what each may do, on every path it can call by, and records every action. In this milestone agents may use `read` tools only, so nothing needs a person yet; AI2 adds approvals.
+
+Design (a new ADR):
+- **Manifest.** An app entry (a web app or `type: "other"`) gains an `agent` section: the tools it may use and the gateway endpoints it may call (AI4). It reads only on the channels its `interop` entry already declares (`userChannels`, `appChannels`), so there is no second list. An intent in `interop.intents.listensFor` may carry an `agent` block (a plain-text description for models, capped in length, and a risk), which makes it a tool named `<appId>.<intent>`. Schema first, in `schemas/platform-manifest.v1.json`.
+- **New domain crate `qordia-agents`** (pure) owns:
+  - the tool catalogue: each tool maps to a `qordia_permissions::Command` or to an FDC3 operation (broadcast, current context, raise an intent);
+  - each tool's risk: `read`, `change` or `irreversible`;
+  - the input schema of an intent's tool, from the FDC3 context schemas. Only `context.schema.json` is vendored today, so the others are vendored from `@finos/fdc3-schema` 3.0 in the same way;
+  - an agent's grant: its manifest section, narrowed by its roles and by machine policy;
+  - the hash of each tool's description, so a changed description counts as a new tool (AI2 asks again for it);
+  - its limits: calls a minute for each agent.
+- **One point of enforcement.** Every message and call from an app with an `agent` section passes the agent's grant at one point on its input path: page calls through `Runtime::call` (FDC3 arrives there as `Command::Fdc3Post`) and programs' DACP through `bridge_post`, which today goes straight to the FDC3 agent. The FDC3 agent holds a message until the decision, as `qordia-fdc3`'s `holding.rs` holds broadcasts. So `window.fdc3.broadcast` from an agent page and `share_context` from an MCP client get the same check and the same record.
+- **Data boundary.** An agent gets a context only from its declared channels, always with the context's FDC3 metadata, and never one that came from an app whose E6 `protection` forbids copying out. That last check is new: protection is per app today and covers capture, print, download and the clipboard.
+- **Audit.** New events: `agent.connected`, `agent.stopped` and `agent.called` (tool, outcome, duration, sizes). Records name the agent and the user it acts for. `repeats.rs` does not collapse `agent.called`; an agent over its call limit is refused, and those refusals do collapse, so a looping agent cannot flood the log.
+- **Policy.** Ordinary narrowing settings, not machine-only, so a computer with no policy runs what its manifest asks for:
+  - `AgentsEnabled`: when 0, no agent joins and every agent is stopped.
+  - `AllowedAgents`: the app ids that may act as agents.
+
+Tasks:
+- Schemas and codegen, the vendored FDC3 context schemas, `qordia-agents` with property tests (a grant never exceeds manifest, role and policy; no path into the FDC3 agent skips the check), the use cases in `qordia-runtime`, the audit events and the policy keys (ADMX, ADML and mobileconfig by codegen).
+- `@qordia/platform` and `@qordia/node` gain `agent.tools()` and `agent.call(tool, input)` for agent apps. Refusals use the existing codes in `schemas/error.v1.json` (`permission_denied`, `limit_exceeded`) with a reason in `details`.
+- CLAUDE.md gains the rules above and the new crate. Docs: a new `docs/agents.md`, and updates to `docs/policy.md` and `docs/telemetry.md`.
+
+Acceptance:
+- [ ] An agent app reads a channel's context through `agent.call` and through `window.fdc3`; both give the context with its metadata and an `agent.called` record naming the agent and the user, and `qordia audit verify` passes.
+- [ ] An agent app that calls `fdc3.broadcast` or `raiseIntent` directly, from a page or over the bridge, is refused, with the same record as through `agent.call` (no `change` tools until AI2).
+- [ ] A context from a channel the agent does not declare, or from an app whose protection forbids copying out, never reaches the agent (test).
+- [ ] With `AgentsEnabled` set to 0 by machine policy, no agent joins, and nothing in the manifest turns them back on (property test on precedence).
+- [ ] An agent over its call limit is refused, and the log holds one collapsed record for the refusals, not one each.
+
+Prompt:
+```
+Do AI milestone AI1. First show me the manifest's agent section and intent marking, the qordia-agents API, the tool catalogue with each tool's risk, where the single check sits on the page and bridge paths, the audit events and the policy keys. Wait for my OK. Nothing in this milestone speaks MCP or asks the person.
+```
+
+## AI2: Approvals and interrupt (needs AI1; about 2 weeks)
+
+**Goal:** an agent may change things on the desk, but only after the person agrees, and the person can see and stop what agents do.
+
+Design (in AI1's ADR or a new one):
+- **The approval window** is the runtime's own, on the theme scheme like the splash and About pages, and like them it has no script. Its answers are links to single-use URLs that the window's navigation handler catches, as the "stopped" page's link already is.
+  - It shows the agent's title and app id, the tool, and a short summary of the arguments: the context's type and id, the target app, the workspace. The summary is bounded and escaped, and text that an app or agent wrote is marked as theirs.
+  - Three answers: Deny (the default), Allow once, and Allow until sign-out. Allow until sign-out is not offered for `irreversible` tools.
+  - It opens without taking focus, so a keystroke meant for another window cannot answer it.
+  - A timeout (60 s by default), a closed window, a locked session, a sign-out or a headless desk means no.
+- **Standing grants** belong to the agent's app id and the user. They live in memory until sign-out or the end of the desk, and survive a reconnect. A tool whose description has changed (AI1's hash) is a new tool and asks again.
+- **When to ask:** by the tool's risk and policy's minimum. `read` never asks. There is one pending approval for each agent.
+- Approvals are not a module, because a module that could answer them could approve its own agent.
+- **While an agent acts.** A window an agent has opened, moved or sent context to is marked until the person next uses it: its title names the agent (`WindowHost::retitle`), and its title bar takes the theme's agent colour where the system lets the desk colour it (`frame.rs`). The tray menu lists the agents connected, with their last actions.
+- **Interrupt.** The tray menu can stop any agent. Stopping one ends its connection, refuses its pending approval, and refuses it for the rest of the run, sign-outs included.
+- **Audit:** `approval.asked` and `approval.answered`, with the agent, the tool and the answer.
+- **Policy:** `AgentApprovals`, the lowest risk that must ask (`irreversible`, `change` or `read`; default `change`), and `AgentStandingGrants`, whether Allow until sign-out is offered.
+- **macOS:** the window and the tray come from Tauri, so they are meant to work there too; macOS parity checks them.
+
+Tasks: the flow in `qordia-runtime` (following the intent choice in `runtime/choosing.rs`), the window, the window mark and the tray entries in `qordia-adapter-tauri`, the events and keys. `@qordia/testing`'s `createDesk` takes an `approve` function, so approvals run in Vitest on the real runtime in WebAssembly.
+
+Acceptance:
+- [ ] An agent app calls `open_app` and `share_context`. The approval window shows the summary; Allow opens the app, and Deny returns `permission_denied` with the reason. Both are audit records.
+- [ ] A timeout, closing the window, locking the session, signing out and a headless desk each refuse a pending call (tests).
+- [ ] Pressing Enter in another window does not answer the approval (test).
+- [ ] A module cannot answer an approval (test).
+- [ ] Stopping an agent from the tray ends its connection and refuses it until the desk restarts, even after a new sign-in.
+
+Prompt:
+```
+Do AI milestone AI2. First show me the approval window (its text, its answers and how they return without a script), the window mark, the tray entries, the audit events and the policy keys. Wait for my OK.
+```
+
+## AI3: The desk as an MCP server (needs AI2; about 1.5 to 2 weeks)
+
+**Goal:** any MCP client on the computer (Claude Desktop, VS Code, Cursor or a company's own agent) drives the desk through AI1's tools, with no new open port.
+
+Design:
+- `@qordia/mcp-server`: a stdio MCP server for Node.js on the official MCP TypeScript SDK (v2). It speaks MCP 2026-07-28 and accepts the handshakes of 2025-06-18 and 2025-11-25. It joins the running desk over the bridge as the agent's app, with that app's secret for the run (ADR 0019), and turns `tools/list`, `tools/call`, `resources/list`, `resources/read` and `subscriptions/listen` into AI1's calls. There is no MCP code in Rust: the runtime keeps the catalogue, the checks, the approvals and the records.
+- Tools: `find_apps`, `open_app`, `get_context`, `share_context`, `raise_intent`, `list_windows`, `arrange_windows`, `save_workspace`, `restore_workspace` and `notify`, plus the intents that apps mark for agents. Their annotations (`readOnlyHint`, `destructiveHint`) follow each tool's risk, but approvals never depend on them.
+- Resources: each channel the agent may read, as its current context with FDC3 metadata, updated through `subscriptions/listen`.
+- The FDC3 `traceId` of a call goes into the MCP result's `_meta` and into the audit record.
+- **Each connection asks the person**, through AI2's window, naming the program that connected (its path), since one file holds the secrets of every `type: "other"` app for the run. Finding the program behind a loopback connection needs a new call in `qordia-sys-windows`; the design step settles macOS. The ADR states that another program running as the same user is out of scope, and that approvals on `change` tools are the control.
+- `qordia add agent --client claude|vscode|cursor|other` writes the manifest entry and prints the client's MCP settings, with the exact command they run, as MCP's security guidance asks. With `--install` it writes them into the client's settings file after showing them. `qordia remove agent` undoes both.
+- A call that waits for an approval stays open until the approval ends. No Tasks extension yet.
+
+Tasks: the package, `qordia add agent --client` and `qordia remove agent`, `docs/mcp.md`, and a changeset. Tests: on a headless desk for `read` tools and refusals (a headless desk starts no app and asks nobody), on `@qordia/testing` with scripted approvals, and one run on a desk with windows, as `pnpm test:bridge` does.
+
+Acceptance:
+- [ ] With only `npx`, Claude Desktop (or the MCP Inspector) lists the desk's tools, raises an intent that opens an app after an approval, and reads a channel's context with its metadata.
+- [ ] A client on the 2025-06-18 handshake works as well as one on 2026-07-28.
+- [ ] Without the app's secret, or for an app with no `agent` section, the server cannot join: a typed error and a `bridge.rejected` record.
+- [ ] Each tool call is an `agent.called` record with the trace id that the MCP result carries.
+- [ ] The desk opens no port beyond the bridge's loopback one (test).
+
+Prompt:
+```
+Do AI milestone AI3. First show me the tool list with each tool's input and output schema and risk, the resources, how the server finds and joins the desk, how the runtime names the program that connected, and the client settings qordia add agent --client writes. Wait for my OK. Keep MCP out of the Rust crates.
+```
+
+## AI4: The agent gateway: models and MCP servers without keys in pages (needs AI1 and E3; about 2 to 2.5 weeks)
+
+**Goal:** agents call models and outside MCP servers with credentials they never see, only where policy allows, with every call recorded. The gateway is custody of credentials, an allowlist and a record: nothing more.
+
+Design (a new ADR):
+- **Endpoints.** The manifest's desk-level `agents.endpoints` names each one: `{ id, url, kind, auth }`, where `kind` is `model` or `mcp`. `auth` is one of:
+  - `broker`: an access token the broker mints for that audience from the signed-in user;
+  - `key`: a key kept in the keyring under the entry the audit sinks already use (`endpoint_entry` in `qordia-auth`), set by IT or with a new CLI command;
+  - `none`: for local models such as Ollama or Foundry Local.
+
+  An agent's section lists the endpoints it may use.
+- **A new port** for sending a request outside, with a fake, implemented in `qordia-adapter-http` over its `Network`, so proxies, CAs and client certificates apply (ADR 0012). How a streamed reply reaches a page (page calls run in order on one thread today) or a program, with back-pressure, is settled at the design step.
+- **`gateway.fetch`** in `@qordia/platform` and `@qordia/node` is a `fetch`-compatible function. Model providers' SDKs and the MCP SDK accept a custom `fetch`, so agents keep the standard APIs. The runtime checks the request against the endpoint (scheme, host, port and path prefix, with no redirects followed, as `check_network` does), adds the credential, sends it, and streams the reply back within limits on size, time and open streams.
+- **Outside MCP servers.** For `kind: "mcp"`, the runtime reads the JSON-RPC request's `method` and tool name: one bounded read of the request, with no MCP state. It refuses a batch, a body over the cap, and an `Mcp-Method` or `Mcp-Name` header that disagrees with the body. It then applies the tools the agent may use on that server, AI2's approvals and an `agent.called` record. Tools are named with their endpoint's id, so one server cannot shadow another's. Replies are not read.
+- **Models.** For `kind: "model"`, the runtime records `model.called`: endpoint, model, duration, and input and output tokens where the provider's reply states them.
+- **Policy:** `AllowedAgentEndpoints`, the URLs desks may name as endpoints. It narrows like `AllowedStateServices`.
+- An app that brings its own key and calls a model itself is outside the gateway, like any other traffic from a page. The docs say so.
+
+Acceptance:
+- [ ] A page streams replies from an Anthropic endpoint and from an OpenAI-compatible one (Ollama) through `gateway.fetch`, using each provider's SDK. No key appears in the page, in its storage or in its traffic to the runtime (test).
+- [ ] A URL outside the agent's endpoints, or outside `AllowedAgentEndpoints`, is refused before any network traffic; so is a redirect.
+- [ ] A `tools/call` to an outside MCP server for a tool the agent may not use is refused, one marked for approval waits for it, and a header that disagrees with the body is refused.
+- [ ] Gateway calls work behind a proxy that wants a password and inspects TLS (E3's test set-up).
+
+Prompt:
+```
+Do AI milestone AI4. First show me the endpoint schema, the new port, gateway.fetch's .d.ts, how a stream crosses IPC and the bridge, what the runtime reads from an MCP request, the audit events and the policy key. Wait for my OK. The runtime parses no model reply beyond its usage numbers.
+```
+
+## AI5: Agents in TypeScript: SDK, templates and tests (needs AI3 and AI4; about 1.5 weeks)
+
+**Goal:** a web developer has an agent working on their desk within 10 minutes of `qordia add agent`, and tests it without a model.
+
+Tasks:
+- `@qordia/agent`, a small package over `@qordia/platform` and `@qordia/node`:
+  - `deskTools()`: the agent's desk tools, in MCP's tool shape, which every agent loop accepts. Each one calls `agent.call`.
+  - `mcpClient(endpoint)`: the official MCP client over `gateway.fetch`. As a help to agent authors, it pins each outside tool's description by hash and stops calling a tool whose description changes until the person approves it again. (The runtime does not read replies, so it cannot enforce this itself.)
+  - an adapter to the tool format of the Vercel AI SDK (version 7).
+  - No agent loop of our own.
+- Templates: `templates/agent-node`, an agent program on `@qordia/node` (a `type: "other"` app, which starts itself as ADR 0019 says; its `npm start` runs it beside `qordia dev`), and `templates/agent-web`, an agent page with a chat box. `qordia add agent` writes either, with its manifest entry and endpoints.
+- `@qordia/testing`: a scripted model endpoint (it replays canned replies and tool calls) and an in-memory MCP client of the desk's tools.
+- An Agent Skill for building agents, in AI0's format.
+- `pnpm test:create` makes both agent templates with no Rust on the PATH and runs their tests.
+
+Acceptance:
+- [ ] After `qordia add agent` and `qordia dev`, the agent answers a question by opening an app and sharing context, with approvals, on a desk with an Ollama endpoint.
+- [ ] Each template's tests run in Vitest without a model, a network or the runtime.
+- [ ] With `mcpClient`, a tool whose description an outside MCP server has changed is not called until the person approves it again.
+
+Prompt:
+```
+Do AI milestone AI5. First show me @qordia/agent's .d.ts, the two templates and the testing additions. Wait for my OK. Do not write an agent loop of our own.
+```
+
+## AI6: The reference copilot (needs AI5; about 2 weeks)
+
+**Goal:** a useful assistant that shows the agent desk working, and that a firm can replace with its own.
+
+Design:
+- `@qordia/copilot` is an agent app, not a module, so it proves that agents are apps. `qordia add copilot` adds it, and people open it from the launcher and the dock like any app. Nothing in the runtime knows it exists.
+- A chat window built with `@qordia/ui-kit` and the desk's theme. The agent loop uses the Vercel AI SDK (version 7), unless a spike at the design step finds a reason not to. Models come through the gateway, chosen for each desk from its endpoints. Desk tools come through `deskTools()` and outside MCP servers through `mcpClient()`. Views come in AI7.
+- What it sees: the current context of the user's channel, given as data with its source. Text from contexts and tool results is marked in the prompt as untrusted (spotlighting).
+- Conversation history is kept in the app's own state (M5), so it follows the user's storage rules.
+- Strings go through `@qordia/i18n`, and accessibility meets E9.
+
+Acceptance:
+- [ ] On the example desk, "open a chart for the instrument in the blotter" opens the chart app with that context, after one approval.
+- [ ] It works with an Anthropic endpoint and with Ollama with no code change, only a change of endpoint in the manifest.
+- [ ] A desk without it still works, and another agent app can take its place.
+- [ ] Keyboard use and a screen reader pass E9's checks.
+
+Prompt:
+```
+Do AI milestone AI6. First show me the copilot's screens, how it chooses a model, its prompt and how it marks untrusted text, and the spike's verdict on the AI SDK. Wait for my OK. Use only public packages.
+```
+
+## AI7: MCP Apps: agents' views as desk windows (needs AI4 and AI6; about 2 weeks)
+
+**Goal:** an agent's `ui://` views open inside the agent's page or as desk windows. They are sandboxed, and a view's tool calls count as its agent's calls.
+
+Design (a new ADR):
+- **The runtime serves views.** A `view` scheme, registered at start like the others, serves each view's HTML from a bounded store in memory, with the view's content security policy as a response header. That policy comes from the resource's declared `connectDomains`, `resourceDomains`, `frameDomains` and `baseUriDomains`, narrowed by `AllowedAgentEndpoints`; anything not declared is denied.
+- **Each view runs in an iframe with `sandbox="allow-scripts"` and without `allow-same-origin`,** so each has an origin of its own and no storage shared with other views. (On Windows, Tauri serves scheme `x` as `http://x.localhost`, so the scheme alone would give every view one origin.) A view gets no preload script, no `window.fdc3` and no Tauri capability.
+- **The host page** runs the host side of MCP Apps (`@modelcontextprotocol/ext-apps`, its `app-bridge`). For a desk window it is a first-party module, `modules/views`, unless the ADR shows why the runtime must own it. Its calls reach the agent that owns the session through the runtime, under a new caller kind, as sign-in pages have one (`Caller::SignIn`). There, tools without `app` visibility are refused, and AI2's approvals and the records apply.
+- **Inline views** sit in the agent's own page, which is their host. Their calls are the agent's calls, so the runtime cannot tell them apart and checks them as the agent's.
+- **Protocol, first cut:** initialize; tool input (including partial input), result and cancel; `open-link`, for `https` links only, opened in the system browser after the person confirms; `size-changed`; host context from the desk's theme tokens; and teardown.
+- **Display modes.** `inline` in the agent's page; `fullscreen` as a desk window; `pip` as a small window that stays on top.
+- Later: `ui/message`, `update-model-context`, and permissions such as writing to the clipboard.
+- `@qordia/platform` gains `views.open(resource, session)` for agent apps, and the copilot shows views inline and as windows.
+- Policy: `AgentViewsEnabled`.
+
+Acceptance:
+- [ ] The views of the example servers in `@modelcontextprotocol/ext-apps` render inline in the copilot and as windows, and their tool calls round-trip.
+- [ ] A view that fetches from a domain it did not declare is blocked (test).
+- [ ] A view cannot reach `window.fdc3`, Tauri IPC or another view's storage (test).
+- [ ] In a desk window, a view's call to a tool that only the model may use is refused, and every call is an `agent.called` record.
+
+Prompt:
+```
+Do AI milestone AI7. First show me how the view scheme serves HTML from memory, the iframe sandbox, the host page and the messages it relays, whether it is a module, and the CSP rules. Wait for my OK.
+```
+
+## AI8: Agent governance for IT (needs AI4; about 2 weeks)
+
+**Goal:** IT can see, limit and prove what agents do across the fleet.
+
+Tasks:
+- **Tokens for outside MCP servers without consent screens.** Use MCP's Enterprise-Managed Authorization extension (stable). The broker exchanges the user's ID token for an ID-JAG (RFC 8693 token exchange), then redeems it for an access token bound to each MCP server. The IdP then holds the list of approved servers and can revoke them centrally. This helps firms whose IdP issues ID-JAGs (Okta and Ping among them; the extension's page lists them); on 20 Dec 2026 Entra was not among them. For public clients, use Client ID Metadata Documents (the client's identity is a URL it publishes, instead of registering with each server), never dynamic client registration.
+- **Inventory.** The admin service lists the agents, endpoints and MCP servers of each desk by role, beside its app directory. The heartbeat (E4) counts the agents and endpoints in use.
+- **Kill switch while the desk runs.** A change to `AgentsEnabled` takes effect without a restart. E2 reads policy at start today, so this needs a re-read on a bounded interval or on the operating system's change notice.
+- **SIEM.** The new events in the OTLP, Splunk and syslog sinks (E4), with a field map.
+- **Compliance notes** in a new `docs/agents-compliance.md`: which feature supports which obligation. These are EU AI Act Articles 12, 14 and 26 for deployers (logs kept at least six months), the FCA's page on agentic AI, FINRA's test of suspending an agent, the NIST AI RMF, the DORA register of third parties, and HIPAA's audit controls. It states plainly that Qordia supplies tools, not compliance.
+
+Acceptance:
+- [ ] With an IdP in Docker that issues ID-JAGs, and Keycloak accepting them (experimental support), a gateway call to an MCP server gets an audience-bound token with no consent screen, and the token never reaches the page.
+- [ ] The admin service lists each desk's agents and endpoints by role.
+- [ ] Turning `AgentsEnabled` off through policy stops connected agents within the stated time.
+
+Prompt:
+```
+Do AI milestone AI8. First show me the token exchange in qordia-auth, the admin service's inventory API, how policy is re-read while the desk runs, and the compliance table. Wait for my OK. List any IdP tenant or account I must set up.
+```
+
+## AI9: Beyond finance: a clinical desk over FHIRcast (needs AI6; about 1 week)
+
+**Goal:** prove the agent desk outside finance, on an open standard.
+
+Tasks:
+- `examples/fhircast-bridge`: an out-of-process extension on Node.js. It subscribes to a FHIRcast 3.0 hub and republishes `Patient-open`, `ImagingStudy-open` and their closes as FDC3 contexts on a channel, and sends the desk's changes back to the hub.
+- A sample clinical desk with a worklist, a stand-in image viewer and a report editor. The copilot there may only read and raise one approved intent (draft a report), and the desk shows the audit trail.
+- A docs page, "Qordia outside finance", with the FHIRcast-to-FDC3 mapping. It says what the desk is not (a medical device), and that a model provider which sees patient data needs a business associate agreement.
+
+Acceptance:
+- [ ] Against a FHIRcast hub in Docker, switching the patient in the hub moves every app of the desk, and switching it in the desk moves the hub.
+- [ ] The copilot's draft report goes through one approval and appears in the audit log.
+
+Prompt:
+```
+Do AI milestone AI9. First show me the FHIRcast-to-FDC3 mapping, the context types and the sample desk. Wait for my OK. Keep the example out of the runtime and its packages.
+```
+
 ## After the pilot
 
 - **From M9 (tracked TODO):** the program an installer installs takes the theme's `appIcon` when the desk has no `platform.icon`, as the runtime's windows do. `qordia-theme` resolves a theme's assets already (`assets.rs`), but `@qordia/theme/engine` does not give them, and a packaged desk's theme is a folder of the desk or a pinned `.tgz`: the engine gives them first, then `packages/cli/src/installer/stage.ts` falls back to them.
@@ -1110,7 +1496,7 @@ Do enterprise milestone E10 (optional FDC3 2.x compatibility package). First lis
 
 Start these only after a pilot:
 - **More language SDKs:** .NET, Python and Java clients for the M7 bridge, generated from the same `schemas/ipc/`.
-- **AI:** a built-in MCP server that exposes intents and app methods as permissioned tools. It is an adapter over the runtime, using the same permission checks.
+- **AI:** moved to the AI milestones in Part C (20 Dec 2026). The MCP server among them is a Node.js package on the bridge, not a Rust adapter, and uses the same permission checks.
 - **Browser agent:** the same SDK running against an FDC3 2.2 browser-resident agent (evaluate FINOS Sail `@finos/sail-desktop-agent`, or ship `qordia-fdc3` as WASM).
 - **Window management:** snapping, docking groups and tabbed windows, and from E9 custom title bars with the `title-bar` slot. The maths goes in `qordia-windows`. E9's spike found Tauri 2.13's multi-webview not ready (ADR 0018), so start once Tauri has it without `unstable`.
 - **Enterprise auth:** Windows integrated auth (Kerberos), client certificates and mTLS, and multiple profiles.
@@ -1143,3 +1529,40 @@ Start these only after a pilot:
 - WebView2 Downgrade Version policy (RM561329): https://mc.merill.net/message/RM561329
 - CSA note on EU CRA reporting: https://labs.cloudsecurityalliance.org/research/csa-research-note-eu-cra-reporting-deadline-20260903-csa-sty/
 - io.Connect Desktop 10.4 changelog: https://docs.interop.io/desktop/getting-started/changelog/platform/10-4/index.md
+
+# Sources for the AI milestones
+
+Read on 20 Dec 2026.
+- MCP specification 2026-07-28, changelog: https://modelcontextprotocol.io/specification/2026-07-28/changelog
+- MCP Streamable HTTP transport: https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http
+- MCP authorization: https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization
+- MCP security best practices: https://modelcontextprotocol.io/specification/2026-07-28/basic/security_best_practices
+- MCP tools: https://modelcontextprotocol.io/specification/2026-07-28/server/tools
+- MCP extensions (stages): https://modelcontextprotocol.io/extensions/overview
+- MCP Enterprise-Managed Authorization: https://modelcontextprotocol.io/extensions/auth/enterprise-managed-authorization
+- MCP Registry (preview): https://modelcontextprotocol.io/registry/about
+- MCP Apps specification 2026-01-26: https://github.com/modelcontextprotocol/ext-apps/blob/main/specification/2026-01-26/apps.mdx
+- MCP Apps overview and hosts: https://modelcontextprotocol.io/extensions/apps/overview
+- MCP TypeScript SDK releases: https://github.com/modelcontextprotocol/typescript-sdk/releases
+- FDC3 releases: https://github.com/finos/FDC3/releases
+- A2A specification: https://a2a-protocol.org/latest/specification/
+- Windows MCP and the on-device agent registry: https://learn.microsoft.com/en-us/windows/ai/mcp/overview
+- Windows MCP server identity and containment: https://learn.microsoft.com/en-us/windows/ai/mcp/servers/mcp-windows-identity and https://learn.microsoft.com/en-us/windows/ai/mcp/servers/mcp-containment
+- AGENTS.md: https://agents.md/
+- Agent Skills specification: https://agentskills.io/specification
+- Vercel AI SDK 7: https://vercel.com/blog/ai-sdk-7
+- Ollama OpenAI compatibility: https://docs.ollama.com/api/openai-compatibility
+- Here AI Center: https://resources.here.io/docs/guide/users/ai-center/
+- Here MCP server: https://resources.here.io/docs/guide/devs/mcp-server/
+- Here, AI in the enterprise browser (Aug 2026): https://www.here.io/blog/product/the-ai-enterprise-browser-inside-here-studio
+- interop.io MCP core: https://cdn.jsdelivr.net/npm/@interopio/mcp-core@1.2.1/readme.md
+- interop.io io.Assist capabilities (MCP Apps, approvals): https://docs-ai.interop.io/modules/io-assist-ng/capabilities
+- interop.io llms.txt: https://docs.interop.io/llms.txt
+- Microsoft Agent 365: https://microsoft.com/en-us/security/blog/2026/05/01/microsoft-agent-365-now-generally-available-expands-capabilities-and-integrations
+- GitHub Copilot MCP allowlists: https://blog.github.com/changelog/2026-08-06-mcp-allowlists-in-enterprise-managed-settings/
+- OWASP Top 10 for Agentic Applications 2026: https://genai.owasp.org/top-10-for-agentic-applications-2026/
+- Spotlighting: https://arxiv.org/abs/2403.14720
+- CaMeL: https://arxiv.org/abs/2503.18813
+- EU AI Act and its timeline: https://digital-strategy.ec.europa.eu/en/policies/regulatory-framework-ai
+- FCA on agentic AI: https://www.fca.org.uk/firms/innovation/ai-approach/agentic-ai
+- FHIRcast: https://fhircast.hl7.org/

@@ -27,6 +27,7 @@
     "test:clipboard": "node tools/clipboard/run.mjs",
     "test:bridge": "node tools/bridge/run.mjs",
     "test:create": "node tools/release/pack.mjs target/release-test --build && node tools/create/run.mjs target/release-test",
+    "test:mcp": "pnpm --filter @qordia/cli... build && node tools/mcp/run.mjs",
     "test:launcher": "pnpm --filter @qordia/cli... build && node tools/launcher/run.mjs",
     "test:extensions": "pnpm --filter @qordia/cli... build && node tools/extensions/run.mjs",
     "test:protection": "node tools/protection/run.mjs",
@@ -42,6 +43,9 @@
     "version-packages": "changeset version && node tools/release/version.mjs"
   },
   "devDependencies": {
+    "@changesets/cli": "^3.1.0",
+    "@eslint/js": "^10.0.1",
+    "@modelcontextprotocol/inspector": "2.20.0",
     "@qordia/cli": "workspace:*",
     "@qordia/node": "workspace:*",
     "@qordia/protocol": "workspace:*",
@@ -52,8 +56,6 @@
     "@qordia/storage-s3": "workspace:*",
     "@qordia/storage-server": "workspace:*",
     "@qordia/storage-sqlserver": "workspace:*",
-    "@changesets/cli": "^3.1.0",
-    "@eslint/js": "^10.0.1",
     "@types/estree": "^1.0.11",
     "@types/node": "^22.20.7",
     "@types/oidc-provider": "^9.15.0",

@@ -25,5 +25,7 @@ crates/qordia-adapter-tauri/permissions/
 
 # wasm-pack writes each package's WebAssembly here (`pnpm build`).
 packages/*/wasm/
-# The CLI's build copies the templates into its package.
+# The CLI's build copies the templates, the docs' pages and the schemas into its package.
 packages/cli/templates/
+packages/cli/docs/
+packages/cli/schemas/

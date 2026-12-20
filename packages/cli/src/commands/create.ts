@@ -3,7 +3,7 @@ import { createInterface } from 'node:readline/promises';
 
 import { Option, type Command } from 'commander';
 
-import { FRAMEWORKS, createDesk, type Framework } from '../create';
+import { DEFAULT_FRAMEWORK, FRAMEWORKS, createDesk, type Framework } from '../create';
 import { npmShown } from '../npm';
 
 const NAMES = Object.keys(FRAMEWORKS) as Framework[];
@@ -24,7 +24,8 @@ export function createCommands(program: Command): void {
       async (given: string | undefined, options: { template?: Framework; install: boolean }) => {
         const folder = given ?? (await ask("What is the desk's folder called?", 'my-desk'));
         const framework =
-          options.template ?? frameworkOf(await ask(`Its apps in ${NAMES.join(', ')}?`, 'react'));
+          options.template ??
+          frameworkOf(await ask(`Its apps in ${NAMES.join(', ')}?`, DEFAULT_FRAMEWORK));
         await createDesk(resolve(folder), framework);
         console.log(`Made the desk ${folder}, with two linked apps in ${framework}.`);
         if (options.install) await npmShown(['install'], resolve(folder));

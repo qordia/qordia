@@ -7,4 +7,6 @@ packages:
 
 # pnpm 11 blocks dependency install scripts unless they are listed here.
 allowBuilds:
+  # Its postinstall installs its own clients in a checkout of its source, and nothing here.
+  '@modelcontextprotocol/inspector': false
   esbuild: true

@@ -5,7 +5,7 @@
 // 1. Rust is not on the PATH: the folders that hold cargo are taken off it, and cargo must not run.
 // 2. `npx create-qordia@latest` makes a desk, and `qordia dev` opens its two apps, linked: on Windows
 //    a click in one shows in the other. Timed, from the first command. Desks in Vue and Svelte
-//    build too.
+//    build too. Then the desk holds what AI coding tools read, and its `qordia mcp` answers.
 // 3. `qordia add extension --node` adds an extension that the desk starts, with nothing compiled,
 //    beside an app and a module `qordia add` makes. `qordia validate` and `qordia doctor` pass, and
 //    `qordia diagnostics` writes its zip.
@@ -35,6 +35,7 @@ import { delimiter, extname, join, resolve } from 'node:path';
 import { evaluate, page, poll, until } from '../runtime/devtools.mjs';
 import { debuggable } from '../runtime/launch.mjs';
 import { serveFolder, stopAll, tar, untar } from '../runtime/programs.mjs';
+import { forAiTools } from './ai-tools.mjs';
 import { serveRegistry } from './registry.mjs';
 import { WINDOWS, terminal, waitFor, whileRunning } from './terminal.mjs';
 
@@ -125,6 +126,7 @@ async function createAndRun() {
   const took = Date.now() - started;
   console.log(`2. Created, and two linked apps ran, in ${String(Math.round(took / 1000))} s.`);
   ok(took < FIVE_MINUTES, 'it took more than five minutes');
+  await forAiTools(desk, env);
   return desk;
 }
 

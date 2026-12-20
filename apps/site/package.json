@@ -5,6 +5,9 @@
   "description": "The website at qordia.app: the home page, the page for IT, and docs/ as it is.",
   "license": "MIT OR Apache-2.0",
   "type": "module",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
   "scripts": {
     "dev": "vitepress dev",
     "build:site": "vitepress build",

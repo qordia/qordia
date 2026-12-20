@@ -28,6 +28,10 @@ diagnostic data decides the rest: see [Microsoft's
 page](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/data-privacy). Qordia runs
 it with SmartScreen off, so it does not check the pages people open with Microsoft.
 
+Qordia calls no AI model. Developers who build a desk with an AI coding tool may let it run
+`qordia mcp`, on their own computer. That reads the desk's folder and the docs in the CLI's package,
+and sends nothing anywhere. What the tool sends to its model is up to the tool and how you set it up.
+
 [Audit and telemetry, in full](telemetry.md)
 
 ## What you can set

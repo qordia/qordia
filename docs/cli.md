@@ -20,7 +20,7 @@ in its folder runs the CLI of its version.
 
 | Command | What it does |
 |---|---|
-| `qordia create [folder] [--template react\|vue\|svelte\|vanilla] [--no-install]` | Makes a desk with two linked apps, as `npx create-qordia` does. The folder's name is the desk's `platform.id`. |
+| `qordia create [folder] [--template react\|vue\|svelte\|vanilla] [--no-install]` | Makes a desk with two linked apps, as `npx create-qordia` does, and the files [AI coding tools](ai-coding-tools.md) read. The folder's name is the desk's `platform.id`. |
 | `qordia dev [--manifest <file>] [--runtime <program>]` | Opens the desk with each app on a Vite dev server, which reloads it as you change it, and the runtime's inspector. |
 | `qordia run [--manifest <file or url>] [--headless]` | Opens the desk as its users see it, from what is built. `npm start` builds the apps first. |
 | `qordia package [--url <url>] [--key <file>] [--out <folder>]` | Writes the desk for a web server, and the link and shortcuts that open it there ([below](#sharing-a-desk)). `npm run package` builds the apps first. |
@@ -38,6 +38,7 @@ in its folder runs the CLI of its version.
 | `qordia storage serve --provider <package> [--listen <host:port>]` | Runs the [storage service](storage-server.md) the desk installs, with a provider package's database. |
 | `qordia storage test <url> [options]` | Runs the [Storage Protocol tests](storage-server.md#option-b-your-own-service) against any storage service. |
 | `qordia extension pack` | Writes the npm packages of an extension's binaries. See [the bridge](bridge.md). |
+| `qordia mcp [folder]` | Serves the desk in the folder, this one if none, to an AI coding tool over MCP: checks as `qordia validate` does, the schemas, the docs of its version and `qordia add`. See [AI coding tools](ai-coding-tools.md#qordia-mcp). |
 
 Each command takes `--help`. Each reads the desk's `qordia.json` in the folder it runs in, unless
 `--manifest` names another. A mistake in how a command is used exits with 2, and a command that
@@ -83,7 +84,8 @@ qordia.json:12:24: apps[1].details.url: `http://prices.acme.example/` is not htt
 ```
 
 It exits with 1 when there is a problem, so a desk's CI can run it. `qordia package` checks the same,
-and refuses a desk with a problem.
+and refuses a desk with a problem, and `qordia mcp`'s `validate` gives the same text to an
+[AI coding tool](ai-coding-tools.md).
 
 `qordia validate --policy policy.json` reads a file of [machine policy](policy.md) as the runtime
 reads the computer's, tells each problem in it, such as a setting Qordia does not have, and says

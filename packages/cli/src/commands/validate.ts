@@ -1,7 +1,6 @@
 import type { Command } from 'commander';
 
-import { deskFile } from '../desk';
-import { validateDesk, validatePolicy } from '../validate';
+import { validation } from '../validate';
 import { report } from './report';
 
 export function validateCommands(program: Command): void {
@@ -16,15 +15,7 @@ export function validateCommands(program: Command): void {
         'settings does. It exits with 1 on a problem.',
     )
     .action(async (options: { manifest: string; policy?: string }) => {
-      if (options.policy !== undefined) {
-        const { problems, settings } = await validatePolicy(options.policy);
-        const set = settings.length === 0 ? ['It sets nothing Qordia knows.'] : settings;
-        report([...problems, `${options.policy} sets:`, ...set].join('\n'), problems.length === 0);
-        return;
-      }
-      const desk = deskFile(options.manifest);
-      const problems = await validateDesk(desk.manifest);
-      const ok = problems.length === 0;
-      report(ok ? `${desk.manifest} has no problems.` : problems.join('\n'), ok);
+      const { text, ok } = await validation(options);
+      report(text, ok);
     });
 }
