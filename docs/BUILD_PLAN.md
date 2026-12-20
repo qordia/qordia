@@ -1208,9 +1208,9 @@ Tasks:
 - Not done: a command that adds these files to a desk made before AI0. The new docs page says how to add them by hand.
 
 Acceptance:
-- [ ] `llms.txt` lists every page of the docs once, the sidebar's in its order, and each page's Markdown copy is its source file with its links made absolute (a test in `apps/site`).
-- [ ] A desk from `npx create-qordia` holds `AGENTS.md`, `CLAUDE.md`, the skill in both folders, `.mcp.json` and `.cursor/mcp.json`; `pnpm test:create` checks them, and a test checks the skill's frontmatter against the specification's rules.
-- [ ] `pnpm test:mcp`: the MCP Inspector, from the command line, in both its `legacy` and `modern` protocol eras and with `--strict`, lists `qordia mcp`'s tools and runs `validate` on a broken manifest, with the same problems as `qordia validate`.
+- [x] `llms.txt` lists every page of the docs once, the sidebar's in its order, and each page's Markdown copy is its source file with its links made absolute (a test in `apps/site`).
+- [x] A desk from `npx create-qordia` holds `AGENTS.md`, `CLAUDE.md`, the skill in both folders, `.mcp.json` and `.cursor/mcp.json`; `pnpm test:create` checks them, and a test checks the skill's frontmatter against the specification's rules.
+- [x] `pnpm test:mcp`: the MCP Inspector, from the command line, in both its `legacy` and `modern` protocol eras and with `--strict`, lists `qordia mcp`'s tools and runs `validate` on a broken manifest, with the same problems as `qordia validate`.
 
 Prompt:
 ```
