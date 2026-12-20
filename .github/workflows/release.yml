@@ -329,11 +329,34 @@ jobs:
         with:
           node-version: 24
 
+      # A rustup that a package manager installed, as on macOS, does not uninstall itself, so its
+      # programs go instead, wherever they are on the PATH.
       - name: Take Rust off the runner
         shell: bash
         run: |
-          if command -v rustup > /dev/null; then rustup self uninstall -y; fi
+          if command -v rustup > /dev/null && ! rustup self uninstall -y; then
+            for tool in rustup cargo rustc; do
+              for _ in 1 2 3 4; do
+                found=$(command -v "$tool") || break
+                rm -f "$found"
+                hash -r
+              done
+            done
+          fi
           if command -v cargo > /dev/null; then echo "cargo is still here" && exit 1; fi
+
+      # For a while after it publishes them, npm may answer that there are no such versions.
+      - name: Wait for npm
+        shell: bash
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          for package in create-qordia @qordia/cli; do
+            for try in $(seq 30); do
+              npm view "$package@$version" version > /dev/null 2>&1 && break
+              if [ "$try" = 30 ]; then echo "npm does not serve $package@$version" && exit 1; fi
+              sleep 10
+            done
+          done
 
       # docs/start.md
       - name: npx create-qordia
