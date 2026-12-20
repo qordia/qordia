@@ -10,6 +10,8 @@ pub(crate) const INSTALLATION: &str = "qordia.installation";
 pub(crate) const VERSION: &str = "qordia.version";
 pub(crate) const WEBVIEW: &str = "qordia.webview.version";
 pub(crate) const OS: &str = "os.description";
+pub(crate) const UPDATE_CHANNEL: &str = "qordia.update.channel";
+pub(crate) const UPDATE_RING: &str = "qordia.update.ring";
 
 /// A key and its value. What apps, the manifest or the operating system write is cut to
 /// [`Limit::IdLength`] characters.
@@ -78,6 +80,18 @@ impl Attribute {
     #[must_use]
     pub fn os(description: &str) -> Self {
         Self::written(OS, description)
+    }
+
+    /// The channel the runtime updates from: `UpdateChannel`.
+    #[must_use]
+    pub fn update_channel(channel: &str) -> Self {
+        Self::written(UPDATE_CHANNEL, channel)
+    }
+
+    /// The ring the runtime updates in: `UpdateRing`.
+    #[must_use]
+    pub fn update_ring(ring: &str) -> Self {
+        Self::written(UPDATE_RING, ring)
     }
 
     /// One of the desk's queues, or its windows.

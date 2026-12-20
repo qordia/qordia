@@ -4,11 +4,17 @@
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct FleetGroup {
+    ///The channel it updates from, as policy's UpdateChannel gives it: stable or beta.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub channel: ::std::option::Option<::std::string::String>,
     ///How many there are.
     pub installations: i64,
     ///The operating system, as it names itself.
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub os: ::std::option::Option<::std::string::String>,
+    ///The ring it updates in, as policy's UpdateRing gives it: pilot or broad. Left out where it does not update itself, as with UpdateMode managed.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub ring: ::std::option::Option<::std::string::String>,
     ///How many of them were heard in the last 30 minutes, so they run now.
     pub running: i64,
     ///The version of the runtime.

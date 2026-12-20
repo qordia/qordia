@@ -241,12 +241,16 @@ const TYPES = {
 
 /**
  * Serves the files of the folder `root` on a free port of 127.0.0.1, as a web server would. Returns
- * its URL, ending in /, and a function that stops it.
+ * its URL, ending in /, a function that stops it, and the paths asked for so far, which a caller
+ * may empty.
  * @param {string} root
  */
 export async function serveFolder(root) {
   const folder = resolve(root);
+  /** @type {string[]} */
+  const asked = [];
   const server = createHttpServer((request, response) => {
+    asked.push(request.url ?? '/');
     const path = within(folder, request.url ?? '/');
     if (path === undefined || !existsSync(path) || !statSync(path).isFile()) {
       response.writeHead(404).end();
@@ -257,7 +261,7 @@ export async function serveFolder(root) {
     createReadStream(path).pipe(response);
   });
   const url = `http://127.0.0.1:${String(await listen(server))}/`;
-  return { url, stop: () => stopServer(server) };
+  return { url, stop: () => stopServer(server), asked };
 }
 
 /**

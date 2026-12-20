@@ -113,11 +113,12 @@ impl Launcher {
         let read = read_policy(&StoredPolicy::for_this_computer());
         let policies = read.map_err(|error| format!("machine policy cannot be read: {error}"))?;
         let installer = installer_folder(&launcher, &user);
+        let published = Published::qordia(policies.update_mirror())?;
         Ok(Self {
             installed: installed_for(&launcher),
             store: FolderStore::new(user, installer),
             policies,
-            published: Published::qordia()?,
+            published,
         })
     }
 

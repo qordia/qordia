@@ -97,6 +97,8 @@ installations run:
       "version": "0.4.0",
       "webview": "143.0.3650.75",
       "os": "Windows 11 (10.0.26300) (Workstation)",
+      "channel": "stable",
+      "ring": "broad",
       "installations": 212,
       "running": 187
     }
@@ -104,5 +106,8 @@ installations run:
 }
 ```
 
-An installation counts for 30 days after its last heartbeat, and counts as running for 30 minutes.
+`channel` and `ring` are the [channel and ring](deploy.md#update-rings) it updates in, which
+runtimes before 0.1.0-rc.1 do not send. There is no `ring` where Qordia does not update itself, as
+with `UpdateMode` `managed`. An installation counts for 30 days after its last heartbeat, and
+counts as running for 30 minutes.
 Then the service forgets it. It knows an installation by a random id, not by its user or computer.

@@ -45,6 +45,8 @@
   "TelemetryEndpoint": "https://otel.acme.example:4318/",
   "TelemetryMode": "metrics",
   "UpdateChannel": "beta",
+  "UpdateMirrorUrl": "https://qordia-mirror.acme.example/",
   "UpdateMode": "managed",
+  "UpdateRing": "broad",
   "WebViewSingleSignOn": true
 }

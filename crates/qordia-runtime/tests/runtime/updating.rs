@@ -3,13 +3,14 @@
 
 use qordia_core::fakes::FakeClock;
 use qordia_core::{ErrorCode, Timestamp};
+use qordia_policy::Policies;
 use qordia_releases::fakes::MemoryStore;
 use qordia_releases::{Fact, Keeper, RuntimeStore};
 use qordia_runtime::{Releases, Update, release_rules};
 use qordia_types::policy_v1::UpdateMode;
 use serde_json::json;
 
-use crate::loading::unmanaged;
+use crate::loading::{machine_policy, unmanaged};
 use crate::releases::{
     CHANNELS, HOUR, PROGRAM, built, copy_of, open, serving, started, version, with_releases,
 };
@@ -18,11 +19,26 @@ use crate::trusting::Served;
 
 /// What a check for an update at `at` gives, with `UpdateMode` `mode`.
 fn update(store: &MemoryStore, served: &Served, mode: UpdateMode, at: u64) -> Update {
-    let policies = unmanaged();
-    let rules = release_rules(&policies, mode);
+    update_under(&unmanaged(), store, served, mode, at)
+}
+
+/// What a check for an update does at `at`, as [`update`] says, under `policies`.
+fn update_under(
+    policies: &Policies,
+    store: &MemoryStore,
+    served: &Served,
+    mode: UpdateMode,
+    at: u64,
+) -> Update {
+    let rules = release_rules(policies, mode);
     let clock = FakeClock::new(Timestamp::from_millis(at));
     let check = |releases: &Releases<'_, _, _>| now(releases.check_for_update(&rules));
     with_releases((store, served, &clock), check).unwrap()
+}
+
+/// The file of the stable channel that offers `version`.
+fn offer(version: &str) -> String {
+    json!({"channel": "stable", "version": version}).to_string()
 }
 
 #[test]
@@ -30,7 +46,6 @@ fn update(store: &MemoryStore, served: &Served, mode: UpdateMode, at: u64) -> Up
 fn an_update_is_fetched_when_due_and_newer() {
     let store = MemoryStore::new(Vec::new());
     store.install(copy_of(&built("1.0.0", &[], 7), PROGRAM));
-    let offer = |raw: &str| json!({"channel": "stable", "version": raw}).to_string();
     let channel = format!("{CHANNELS}stable.json");
     let served = serving(Served::default(), &built("1.1.0", &[], 7));
     let served = served.page(&channel, offer("1.1.0").as_bytes());
@@ -58,7 +73,6 @@ fn an_update_is_fetched_when_due_and_newer() {
 #[cfg_attr(miri, ignore = "elliptic-curve arithmetic is too slow under miri")]
 fn an_update_that_cannot_be_fetched_or_read_is_unread_and_one_refused_is_rejected() {
     let store = MemoryStore::new(Vec::new());
-    let offer = |raw: &str| json!({"channel": "stable", "version": raw}).to_string();
     let channel = format!("{CHANNELS}stable.json");
     let served = Served::default().page(&channel, offer("1.2.0").as_bytes());
     let unfetched = update(&store, &served, UpdateMode::Self_, 16 * HOUR);
@@ -120,7 +134,7 @@ fn a_damaged_copy_is_removed_before_its_version_is_fetched_as_an_update() {
     let new = built("1.3.0", &[], 7);
     store.keep(&copy_of(&new, b"MZ changed")).unwrap();
     let channel = format!("{CHANNELS}stable.json");
-    let offer = json!({"channel": "stable", "version": "1.3.0"}).to_string();
+    let offer = offer("1.3.0");
     let served = serving(Served::default(), &new).page(&channel, offer.as_bytes());
     let applied = update(&store, &served, UpdateMode::Self_, HOUR);
     assert!(
@@ -155,4 +169,25 @@ fn the_cleanup_trusts_an_installers_copy_only_if_it_passes_its_check() {
         .collect();
     assert_eq!(removed, [(good.version, true)]);
     assert_eq!(store.kept().unwrap().len(), 3);
+}
+
+#[test]
+#[cfg_attr(miri, ignore = "elliptic-curve arithmetic is too slow under miri")]
+fn the_broad_ring_takes_what_its_own_file_of_the_channel_offers() {
+    let store = MemoryStore::new(Vec::new());
+    store.install(copy_of(&built("1.0.0", &[], 7), PROGRAM));
+    let (pilot, broad) = (
+        format!("{CHANNELS}stable.json"),
+        format!("{CHANNELS}stable-broad.json"),
+    );
+    let served = serving(Served::default(), &built("1.1.0", &[], 7))
+        .page(&pilot, offer("1.2.0").as_bytes())
+        .page(&broad, offer("1.1.0").as_bytes());
+    let policies = machine_policy(json!({"UpdateRing": "broad"}));
+    let applied = update_under(&policies, &store, &served, UpdateMode::Self_, HOUR);
+    assert!(
+        matches!(&applied, Update::Applied(to) if *to == version("1.1.0")),
+        "{applied:?}"
+    );
+    assert!(!served.asked().contains(&pilot), "{:?}", served.asked());
 }

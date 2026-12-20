@@ -96,6 +96,7 @@ fn settings_that_grant_come_from_the_computer_only() {
         "AuditSinks": ["https://audit.other.example/"],
         "CrashReportUrl": "https://crashes.other.example/",
         "WebViewSingleSignOn": true,
+        "UpdateMirrorUrl": "https://mirror.other.example/",
     });
     let both = levels(
         Some(json!({ "CustomCAs": [ca()], "ClientCertificateIssuers": ["Acme CA"] })),

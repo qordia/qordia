@@ -7,8 +7,8 @@ use std::collections::BTreeSet;
 
 use qordia_policy::Policies;
 use qordia_releases::{
-    Choice, Fact, Rules, RuntimeStore, StoreError, checks_for_updates, choose, update_due,
-    wanted_update,
+    Choice, Fact, Rules, RuntimeStore, StoreError, channel_file, checks_for_updates, choose,
+    update_due, wanted_update,
 };
 use qordia_types::policy_v1::UpdateMode;
 use semver::Version;
@@ -78,6 +78,7 @@ pub fn release_rules(
     Rules {
         mode: policies.update_mode(unset),
         channel: policies.update_channel(),
+        ring: policies.update_ring(),
         allowed: |version: &Version| policies.check_runtime(version).map_err(|e| e.to_string()),
     }
 }
@@ -183,7 +184,8 @@ impl<S: RuntimeStore, F: Fetch> Releases<'_, S, F> {
         for warning in warnings {
             tracing::warn!(%warning, "a kept runtime");
         }
-        let offered = match self.offered(rules.channel).await {
+        let file = channel_file(rules.channel, rules.ring);
+        let offered = match self.offered(rules.channel, &file).await {
             Ok(offered) => offered,
             Err(why) => return Ok(Update::Unreadable(why)),
         };

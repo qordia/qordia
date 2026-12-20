@@ -54,7 +54,7 @@ fn keep_up_to_date(
     policies: &Policies,
     (running, audit): (&Version, &Auditor),
 ) {
-    let published = match Published::qordia() {
+    let published = match Published::qordia(policies.update_mirror()) {
         Ok(published) => published,
         Err(error) => {
             tracing::warn!(%error, "Qordia is not updated while the desk runs");

@@ -85,8 +85,12 @@
 								<string>metrics</string>
 								<key>UpdateChannel</key>
 								<string>beta</string>
+								<key>UpdateMirrorUrl</key>
+								<string>https://qordia-mirror.acme.example/</string>
 								<key>UpdateMode</key>
 								<string>managed</string>
+								<key>UpdateRing</key>
+								<string>broad</string>
 								<key>WebViewSingleSignOn</key>
 								<true/>
 							</dict>

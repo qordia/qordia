@@ -337,16 +337,18 @@ mod tests {
             ("AuditSinks", "Machine"),
             ("CrashReportUrl", "Machine"),
             ("WebViewSingleSignOn", "Machine"),
+            ("UpdateMirrorUrl", "Machine"),
             ("OfflineGraceMinutes", "Both"),
+            ("UpdateRing", "Both"),
             ("TelemetryMode", "Both"),
         ] {
             let policy = format!(r#"<policy name="{name}" class="{class}""#);
             assert!(definitions.contains(&policy), "{name}");
         }
         let (_, rust) = render(&repo::root().unwrap()).unwrap();
-        let only = r#"["AuditSinks", "ClientCertificateIssuers", "CrashReportUrl", "CustomCAs", "TelemetryEndpoint", "WebViewSingleSignOn"]"#;
+        let only = r#"["AuditSinks", "ClientCertificateIssuers", "CrashReportUrl", "CustomCAs", "TelemetryEndpoint", "UpdateMirrorUrl", "WebViewSingleSignOn"]"#;
         assert!(
-            rust.contains(&format!("MACHINE_ONLY: [&str; 6] = {only};")),
+            rust.contains(&format!("MACHINE_ONLY: [&str; 7] = {only};")),
             "{rust}"
         );
     }

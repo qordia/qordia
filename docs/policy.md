@@ -62,15 +62,16 @@ leaves out.
 - A computer where no level sets a setting Qordia knows is unmanaged. Its tray tooltip ends with
   "(unmanaged)".
 
-Five settings grant trust or send data off the computer instead of narrowing:
-`CustomCAs`, `ClientCertificateIssuers`, `TelemetryEndpoint`, `AuditSinks` and `CrashReportUrl`.
-Under the rule above, a user could add a CA of their own or send records somewhere of their own, so
-they are read from machine policy only. A user's value is logged and ignored, and the ADMX offers
+Six settings grant trust, send data off the computer or say where Qordia is fetched from instead of
+narrowing: `CustomCAs`, `ClientCertificateIssuers`, `TelemetryEndpoint`, `AuditSinks`,
+`CrashReportUrl` and `UpdateMirrorUrl`. Under the rule above, a user could add a CA of their own or
+send records somewhere of their own, so they are read from machine policy only. A user's value is logged and ignored, and the ADMX offers
 them under Computer Configuration only. Left out, they grant nothing and send nothing.
 `OfflineGraceMinutes` narrows, as the others do: the shortest any level sets wins, and one that
-cannot be read, or is out of range, counts as 0. So do `TelemetryMode`, `UpdateMode` and
-`UpdateChannel`: the narrowest value any level sets wins, in the order the table lists their values,
-and one that cannot be read counts as the narrowest: `off`, `off` and `stable`.
+cannot be read, or is out of range, counts as 0. So do `TelemetryMode`, `UpdateMode`,
+`UpdateChannel` and `UpdateRing`: the narrowest value any level sets wins, in the order the table
+lists their values, and one that cannot be read counts as the narrowest: `off`, `off`, `stable` and
+`broad`.
 
 When policy refuses something, the error names the level and the setting, says what was refused,
 and says what would allow it:
@@ -90,6 +91,8 @@ machine policy, AllowedManifestUrls: it does not allow the desk at https://desks
 | `AllowedRuntimeVersions` | semver range | The versions of Qordia that may run, such as `>=0.4, <0.6`. Any other refuses to start. A pre-release counts as its release. |
 | `UpdateMode` | `off`, `managed` or `self` | Which versions of Qordia are fetched for the user, beside those installed. `self`: the newest version on `UpdateChannel`, which a runtime the Qordia launcher started checks for, and each version a desk pins that is not installed, which the launcher fetches as it opens the desk. `managed`: only the versions desks pin, as IT installs the rest. `off`: none, so a desk that pins a version that is not installed opens with the newest one that is. Each is verified as the CLI verifies it. Left out, or Disabled in the Group Policy editor: `managed` where the launcher was installed for the whole computer, else `self`. |
 | `UpdateChannel` | `stable` or `beta` | Which versions count as the newest, for a desk that pins none and for the updates `UpdateMode` `self` fetches. `stable`: releases only. `beta`: releases and pre-releases. Left out, or Disabled in the Group Policy editor: `stable`. A user's policy can choose `beta` unless the computer's sets `stable`. |
+| `UpdateRing` | `broad` or `pilot` | When `UpdateMode` `self` takes a version its channel offers. `pilot`: as soon as it is released. `broad`: once it has been out for 7 days and Qordia has not held it back. Left out, or Disabled in the Group Policy editor: `pilot`. A computer's policy that sets `broad` keeps its users there. See [update rings](deploy.md#update-rings). |
+| `UpdateMirrorUrl` | URL | Machine only. A folder Qordia fetches its versions and channels from instead of qordia.app and GitHub: https, http on localhost, or a file URL, such as `file://fileserver/qordia/`. See [a mirror](deploy.md#a-mirror). One that cannot be read turns `UpdateMode` off. |
 | `DevToolsEnabled` | boolean | When 0, `--dev` gives a desk no inspector and does not reload modules when they change. |
 | `AllowedModules` | list of ids | The module ids desks may run, such as `qordia.dock`, or a prefix such as `acme.*`. |
 | `AllowedModuleRegistries` | list of URLs | Where modules may download from: a module's `.tgz`, or a module served from a folder URL. It does not cover modules on this computer. |

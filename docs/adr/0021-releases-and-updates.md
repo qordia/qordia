@@ -6,6 +6,7 @@
 - Changes: the build plan's M9 tasks (no Authenticode or notarisation for the first releases, our
   own updater instead of the Tauri updater plugin, Linux only if it builds, Fixed Version WebView2
   through Microsoft's policy) and E7's updater tasks, which this decision replaces
+- Amended: 2026-12-20, E7 (update rings and a mirror, under Updates)
 
 ## Context
 
@@ -71,8 +72,8 @@ can pin one, and update it. Three things shape the design:
   holds no cryptography. The use cases are in `qordia-runtime::releases`, over the `Fetch` port and
   the `Runs` port, which starts a kept runtime's program and tells how it ended.
   `qordia-adapter-releases` keeps the folders and starts programs. The launcher's trusted keys are
-  `packages/cli/runtime-keys.json`, built in; only a debug build takes a test key, and test places
-  for releases, channels and the user's folder. The launcher reads machine policy as the runtime
+  `packages/cli/runtime-keys.json`, built in; only a debug build takes a test key, and a test place
+  for the user's folder. The launcher reads machine policy as the runtime
   does, and opens nothing while it cannot. It logs into the runtime's logs folder, which
   diagnostics collect.
 - **One layout, one check.** Every kept runtime has the CLI's layout: the folder `runtime/` beside
@@ -161,6 +162,7 @@ can pin one, and update it. Three things shape the design:
   key. `site.yml` writes the channel files from the published releases
   (`tools/release/channels.mjs`): `stable` takes no pre-release, and `beta` the newer of the newest
   pre-release and the newest stable. The release workflow starts it once it publishes a release.
+  E7 adds rings and a mirror, below.
 - **Downgrades.** The channel file is not signed, so a hostile or stale copy can hold updates back
   (not prevented here), offer something false (it fails verification) or offer an older version: one
   at or below the highest version on the channel this user ever verified is refused before anything
@@ -191,6 +193,29 @@ can pin one, and update it. Three things shape the design:
   machine policy at install, which would make the computer look managed, and which Group Policy
   deletes when IT clears the setting. `UpdateChannel`: `stable` or `beta`, unset `stable`. For both,
   the narrowest value any level sets wins.
+- **Rings (E7).** `UpdateRing`: `pilot`, unset, reads `<channel>.json` as above; `broad` reads
+  `<channel>-broad.json` instead, whose `channel` is still the channel's name, so every version
+  already shipped reads it too. `broad` wins over `pilot`, and a value that cannot be read counts
+  as `broad`. `channels.mjs` writes the broad files from the release dates GitHub gives
+  (`tools/release/offers.mjs`): the newest release on the channel that has been out for 7 days.
+  Neither ring is offered a version `tools/release/withdrawn.json` lists, and broad none that
+  `tools/release/held.json` lists, which holds a release back without withdrawing it. A withdrawn
+  version that broad took stays until the fix reaches broad, as its computers learn of the
+  withdrawal only from a newer release: moving broad early would need to know whether broad had
+  taken the version before it was withdrawn, which the releases do not record. `site.yml` also runs
+  each day, so that a release
+  reaches broad without a push. Rings matter with `self` only: with `managed`, IT's own deployment
+  rings in Intune or Configuration Manager do the same. The heartbeat names the channel and the
+  ring, and the admin service counts installations by them.
+- **A mirror (E7).** `UpdateMirrorUrl`, which only the computer's policy sets, names one folder,
+  https, http on localhost or a file URL, that holds each release in `v<version>/`, as GitHub's
+  release does, and the channels' files beside them; IT writes its own channel files there, so it
+  sets its own rings and delays. The launcher fetches pins from it and the runtime its updates.
+  Nothing from it is trusted: each version is verified as one from GitHub. One that cannot be read
+  turns `UpdateMode` off, so that nothing is fetched from anywhere else. It replaces the debug-only
+  `QORDIA_RUNTIME_MIRROR` and `QORDIA_TEST_CHANNELS` the runtime and the launcher read in M9;
+  `QORDIA_RUNTIME_MIRROR` is still the CLI's. A channel's file that offers a version at or below
+  the highest verified ends the check quietly, as it does after a move from pilot to broad.
 
 ### Installers
 

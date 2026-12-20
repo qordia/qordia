@@ -40,6 +40,8 @@ async fn exported(mode: TelemetryMode, sample: Sample, enough: usize) -> Vec<Poi
             version: "0.4.0".to_owned(),
             webview: Some("143.0.3650.75".to_owned()),
             os: Some("Windows 11 Pro 26300".to_owned()),
+            channel: Some("stable".to_owned()),
+            ring: Some("broad".to_owned()),
         },
         sample,
         clock: Arc::new(FakeClock::new(Timestamp::from_millis(1_765_359_000_123))),
@@ -125,6 +127,8 @@ async fn a_heartbeat_alone_says_the_versions_and_reads_nothing_of_the_desk() {
         ("qordia.version", "0.4.0"),
         ("qordia.webview.version", "143.0.3650.75"),
         ("os.description", "Windows 11 Pro 26300"),
+        ("qordia.update.channel", "stable"),
+        ("qordia.update.ring", "broad"),
         ("qordia.installation", INSTALLATION),
         ("qordia.desk", "acme-trading"),
     ];

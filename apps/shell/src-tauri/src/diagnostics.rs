@@ -89,7 +89,7 @@ fn write(
     let policy = policy.map(|read| json!({ "machine": read.machine, "user": read.user }));
     let (logs, audit, crashes) = (kept.logs(), kept.audit(), kept.crashes());
     let diagnostics = Diagnostics {
-        versions: &audit::heartbeat(&kept.version),
+        versions: &audit::heartbeat(&kept.version, None),
         policy: policy.map_err(|error| error.to_string()),
         manifest,
         logs: logs.as_deref(),

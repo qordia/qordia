@@ -3,7 +3,7 @@
 use core::time::Duration;
 
 use qordia_core::Timestamp;
-use qordia_types::policy_v1::{UpdateChannel, UpdateMode};
+use qordia_types::policy_v1::{UpdateChannel, UpdateMode, UpdateRing};
 use semver::Version;
 
 use crate::choose::{Rules, newest, newest_on};
@@ -14,6 +14,16 @@ pub const CHECK_EVERY: Duration = Duration::from_hours(6);
 
 /// How long a version in the user's folder may go unused before the cleanup removes it.
 const UNUSED_FOR: Duration = Duration::from_hours(30 * 24);
+
+/// The file that offers the updates of `channel` in `ring`: `<channel>.json` for pilot, and
+/// `<channel>-broad.json` for broad, whose `channel` is still the channel's name.
+#[must_use]
+pub fn channel_file(channel: UpdateChannel, ring: UpdateRing) -> String {
+    match ring {
+        UpdateRing::Pilot => format!("{channel}.json"),
+        UpdateRing::Broad => format!("{channel}-broad.json"),
+    }
+}
 
 /// Whether a runtime with `UpdateMode` `mode` checks its channel at all: only with self.
 #[must_use]
@@ -129,6 +139,19 @@ mod tests {
 
     const HOUR: u64 = 60 * 60 * 1000;
     const DAY: u64 = 24 * HOUR;
+
+    #[test]
+    fn each_ring_reads_its_own_file_of_the_channel() {
+        let file = |channel, ring| channel_file(channel, ring);
+        assert_eq!(
+            file(UpdateChannel::Stable, UpdateRing::Pilot),
+            "stable.json"
+        );
+        assert_eq!(
+            file(UpdateChannel::Beta, UpdateRing::Broad),
+            "beta-broad.json"
+        );
+    }
 
     #[test]
     fn the_channel_is_checked_every_six_hours_with_self_only() {

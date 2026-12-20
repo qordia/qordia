@@ -1,10 +1,13 @@
 name: Site
 
-# The release workflow starts it on `main` once it publishes a release, for the channels' files. Run
-# it by hand once you delete a release.
+# The release workflow starts it on `main` once it publishes a release, for the channels' files, and
+# it runs each day, so that the broad ring takes a release once it has been out for a week. Run it by
+# hand once you delete a release.
 on:
   push:
     branches: [main]
+  schedule:
+    - cron: '17 6 * * *'
   workflow_dispatch:
 
 # A deploy under way ends before the next one starts. CI builds the site for pull requests.

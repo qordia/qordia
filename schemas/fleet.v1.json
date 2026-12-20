@@ -39,6 +39,14 @@
           "description": "The operating system, as it names itself.",
           "type": "string"
         },
+        "channel": {
+          "description": "The channel it updates from, as policy's UpdateChannel gives it: stable or beta.",
+          "type": "string"
+        },
+        "ring": {
+          "description": "The ring it updates in, as policy's UpdateRing gives it: pilot or broad. Left out where it does not update itself, as with UpdateMode managed.",
+          "type": "string"
+        },
         "installations": {
           "description": "How many there are.",
           "type": "integer"

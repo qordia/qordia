@@ -76,11 +76,14 @@ impl<S: RuntimeStore, F: Fetch> Releases<'_, S, F> {
         Ok(())
     }
 
-    /// The version the file of `channel` names.
-    pub(super) async fn offered(&self, channel: UpdateChannel) -> Result<Version, ReleaseError> {
-        let name = format!("{channel}.json");
+    /// The version that `name`, a file of `channel`, offers.
+    pub(super) async fn offered(
+        &self,
+        channel: UpdateChannel,
+        name: &str,
+    ) -> Result<Version, ReleaseError> {
         let body = self
-            .get(self.channels, &name, Limit::RuntimeChannelBytes)
+            .get(self.channels, name, Limit::RuntimeChannelBytes)
             .await?;
         let refused = |why: String| ReleaseError::Refused(format!("{name} {why}"));
         let file: RuntimeChannel = serde_json::from_slice(&body)

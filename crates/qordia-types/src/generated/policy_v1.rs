@@ -149,12 +149,24 @@ pub struct Policy {
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub update_channel: ::std::option::Option<UpdateChannel>,
+    ///Where Qordia fetches its versions and its channels' files instead of from qordia.app and GitHub: https, http on localhost, or a file URL of a folder, such as https://qordia-mirror.acme.example/. It holds each version in v<version>/, as on GitHub's release, and the files <channel>.json and <channel>-broad.json, each such as {"channel": "stable", "version": "0.4.1"}. A version from the mirror is verified as one from GitHub, so the mirror is trusted for nothing. Not set: Qordia's own. Computer policy only: a user's value is ignored.
+    #[serde(
+        rename = "UpdateMirrorUrl",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub update_mirror_url: ::std::option::Option<::std::string::String>,
     ///Which versions of Qordia are fetched for the user, beside the versions installed. self: the newest version on UpdateChannel, which a runtime the Qordia launcher started checks for, and each version a desk pins that is not installed, which the launcher fetches as it opens the desk. managed: only the versions desks pin, as IT installs the rest. off: none, so a desk that pins a version that is not installed opens with the newest one that is. Each version fetched is verified as the CLI verifies it. When the computer's policy and the user's both set it, the lower applies, in the order off, managed, self. Not set, as Disabled in the Group Policy editor leaves it: managed where the Qordia launcher was installed for the whole computer, else self.
     #[serde(
         rename = "UpdateMode",
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub update_mode: ::std::option::Option<UpdateMode>,
+    ///When UpdateMode self takes a version its channel offers. pilot: as soon as it is released. broad: once it has been out for 7 days and Qordia has not held it back. When the computer's policy and the user's set it differently, broad applies. Not set, as Disabled in the Group Policy editor leaves it: pilot. On a mirror UpdateMirrorUrl names, the mirror's own channel files decide.
+    #[serde(
+        rename = "UpdateRing",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub update_ring: ::std::option::Option<UpdateRing>,
     ///When enabled, pages in desks sign in to Microsoft Entra ID and Microsoft accounts with the account the user is logged on to Windows with, as in Edge. Each app keeps its own cookies, so without it a user may have to sign in to each app. Any page a desk shows can use it. Windows only. Computer policy only: a user's value is ignored.
     #[serde(
         rename = "WebViewSingleSignOn",
@@ -340,6 +352,57 @@ impl ::std::convert::TryFrom<&str> for UpdateMode {
     }
 }
 impl ::std::convert::TryFrom<::std::string::String> for UpdateMode {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+///When Qordia takes a version, from the latest to the earliest.
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd,
+)]
+pub enum UpdateRing {
+    #[serde(rename = "broad")]
+    Broad,
+    #[serde(rename = "pilot")]
+    Pilot,
+}
+impl ::std::fmt::Display for UpdateRing {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Broad => f.write_str("broad"),
+            Self::Pilot => f.write_str("pilot"),
+        }
+    }
+}
+impl ::std::str::FromStr for UpdateRing {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "broad" => Ok(Self::Broad),
+            "pilot" => Ok(Self::Pilot),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str> for UpdateRing {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for UpdateRing {
     type Error = self::error::ConversionError;
     fn try_from(
         value: ::std::string::String,

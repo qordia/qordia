@@ -73,6 +73,41 @@ versions desks pin are fetched, and you install the rest. With `self`, the runti
 uses it. Each version fetched is checked against its signed statement as the CLI checks it, and
 `AllowedRuntimeVersions` limits which may run.
 
+### Update rings
+
+With `self`, [`UpdateRing`](policy.md) chooses when a computer takes a version:
+
+- `pilot`, the default, takes each version as soon as it is on its channel. Give it to a few
+  computers whose users tell you when something breaks.
+- `broad` takes a version once it has been out for 7 days, unless Qordia held it back in that time.
+  A version withdrawn is never offered again, and its computers leave it once the fix has been out
+  for 7 days. If that is too long for you, take the fix yourself: set `pilot` for a while, or
+  install its MSI.
+
+The heartbeat names each installation's channel, and its ring where it updates itself, so the
+[admin service](admin-service.md) shows how many run each version in each ring. With `managed`, rings do not apply: your own rings in
+Intune or Configuration Manager decide when each group of computers gets a version's MSI.
+
+### A mirror
+
+Where computers may not reach GitHub, or you want to choose what they take yourself, set
+[`UpdateMirrorUrl`](policy.md) in the computer's policy to a folder of your own, on a web server or
+a file share. Lay it out as Qordia's own:
+
+```text
+v0.4.1/                       the files of GitHub's release v0.4.1, as they are
+  qordia-runtime-0.4.1.json
+  qordia-runtime-0.4.1.json.jws
+  qordia-runtime-win32-x64-0.4.1.tgz
+stable.json                   {"channel": "stable", "version": "0.4.1"}
+stable-broad.json             {"channel": "stable", "version": "0.4.0"}
+```
+
+A desk's pinned versions and, with `self`, the updates come from there. You write the channel files,
+so you decide when each ring moves. A version from the mirror is checked against its signed
+statement as one from GitHub is, so a mirror cannot change what runs. The CLI takes a mirror from
+`QORDIA_RUNTIME_MIRROR` instead.
+
 ## Roll back
 
 If a new version misbehaves, the user's desks with no pin can go back to the version before it:

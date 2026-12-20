@@ -69,6 +69,7 @@ fn write_zip(file: File, diagnostics: Diagnostics<'_>) -> io::Result<()> {
         version,
         webview,
         os,
+        ..
     } = diagnostics.versions;
     let versions = json!({
         "runtime": version,

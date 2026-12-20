@@ -2,7 +2,7 @@
 
 use std::error::Error;
 
-use qordia_audit::{Fleet, FleetError, Installation};
+use qordia_audit::{Fleet, FleetError, Heartbeat, Installation};
 use qordia_core::{Timestamp, describe};
 use qordia_types::fleet_v1::FleetGroup;
 
@@ -35,10 +35,18 @@ impl PostgresFleet {
 impl Fleet for PostgresFleet {
     fn keep(&self, heard: &[Installation], at: Timestamp) -> Result<(), FleetError> {
         let mut connection = self.connection()?;
+        let seen = at.as_signed_millis();
         for Installation { desk, id, runs } in heard {
             let sql = include_str!("fleet/keep.sql");
-            let (seen, version) = (at.as_signed_millis(), &runs.version);
-            let row = connection.execute(sql, &[desk, id, &seen, version, &runs.webview, &runs.os]);
+            let Heartbeat {
+                version,
+                webview,
+                os,
+                channel,
+                ring,
+            } = runs;
+            let row =
+                connection.execute(sql, &[desk, id, &seen, version, webview, os, channel, ring]);
             row.map_err(failed)?;
         }
         Ok(())
@@ -58,8 +66,10 @@ impl Fleet for PostgresFleet {
             version: row.get(0),
             webview: row.get(1),
             os: row.get(2),
-            installations: row.get(3),
-            running: row.get(4),
+            channel: row.get(3),
+            ring: row.get(4),
+            installations: row.get(5),
+            running: row.get(6),
         };
         Ok(rows.map_err(failed)?.iter().map(group).collect())
     }

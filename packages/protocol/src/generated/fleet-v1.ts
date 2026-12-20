@@ -33,6 +33,14 @@ export interface FleetGroup {
    */
   os?: string;
   /**
+   * The channel it updates from, as policy's UpdateChannel gives it: stable or beta.
+   */
+  channel?: string;
+  /**
+   * The ring it updates in, as policy's UpdateRing gives it: pilot or broad. Left out where it does not update itself, as with UpdateMode managed.
+   */
+  ring?: string;
+  /**
    * How many there are.
    */
   installations: number;

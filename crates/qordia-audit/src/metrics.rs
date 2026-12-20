@@ -111,8 +111,9 @@ impl Metric {
 }
 
 /// What the heartbeat says beside its desk and installation: the versions of the runtime and its
-/// webview, and the operating system. Never the computer's name, which often names its user.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// webview, the operating system, and the channel and ring it updates in. Never the computer's
+/// name, which often names its user.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Heartbeat {
     /// The runtime's version.
     pub version: String,
@@ -120,6 +121,10 @@ pub struct Heartbeat {
     pub webview: Option<String>,
     /// The operating system, as it names itself.
     pub os: Option<String>,
+    /// The channel it updates from, as policy's `UpdateChannel` gives it.
+    pub channel: Option<String>,
+    /// The ring it updates in, as policy's `UpdateRing` gives it.
+    pub ring: Option<String>,
 }
 
 /// What the desk reads of itself at a time.
@@ -162,6 +167,8 @@ impl Rounds {
                 version,
                 webview,
                 os,
+                channel,
+                ring,
             } = &self.heartbeat;
             let mut beat = Metric::new(
                 Measure::Heartbeat,
@@ -172,6 +179,10 @@ impl Rounds {
             beat.attributes
                 .extend(webview.as_deref().map(Attribute::webview));
             beat.attributes.extend(os.as_deref().map(Attribute::os));
+            beat.attributes
+                .extend(channel.as_deref().map(Attribute::update_channel));
+            beat.attributes
+                .extend(ring.as_deref().map(Attribute::update_ring));
             beat.attributes.extend(self.installation.clone());
             metrics.push(beat);
         }
@@ -202,6 +213,8 @@ mod tests {
         let said = [
             Attribute::version("0.4.0"),
             Attribute::webview("143.0.3650.75"),
+            Attribute::update_channel("stable"),
+            Attribute::update_ring("pilot"),
             Attribute::installation("1a"),
             Attribute::desk("acme-trading"),
         ];

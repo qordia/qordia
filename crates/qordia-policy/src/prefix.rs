@@ -31,6 +31,10 @@ impl Prefix {
     pub(crate) fn as_str(&self) -> &str {
         self.0.as_str()
     }
+
+    pub(crate) fn into_url(self) -> Url {
+        self.0
+    }
 }
 
 #[cfg(test)]
