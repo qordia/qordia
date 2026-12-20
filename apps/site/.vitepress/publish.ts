@@ -1,9 +1,10 @@
-import { cpSync, existsSync, readFileSync, readdirSync } from 'node:fs';
+import { cpSync, existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { SiteConfig } from 'vitepress';
 
 import { brokenLinks, readPage } from '../src/check';
 import { HOST, isServedSchema } from '../src/links';
+import { llmsFull, llmsTxt, pagesOf } from '../src/llms';
 
 const ROOT = join(import.meta.dirname, '../../..');
 const REFERENCE = join(ROOT, 'docs/api');
@@ -27,13 +28,25 @@ function publishSchemas(outDir: string): void {
   }
 }
 
+/** Writes the Markdown copy of each page beside it, `/llms.txt` and `/llms-full.txt`. */
+function publishForAi({ outDir, srcDir, pages: files, site }: SiteConfig): void {
+  const pages = pagesOf(
+    files.map((file) => ({ file, text: readFileSync(join(srcDir, file), 'utf8') })),
+  );
+  for (const { copy, at } of pages.values()) writeFileSync(join(outDir, at), copy);
+  writeFileSync(join(outDir, 'llms.txt'), llmsTxt(pages, site.description));
+  writeFileSync(join(outDir, 'llms-full.txt'), llmsFull(pages));
+}
+
 /** Adds what is not a page of `docs/`, then checks every link of the site's pages. */
-export function publish({ outDir }: SiteConfig): void {
+export function publish(config: SiteConfig): void {
+  const { outDir } = config;
   if (!existsSync(join(REFERENCE, 'index.html'))) {
     throw new Error('the site links to the SDK reference: run `pnpm reference` first');
   }
   cpSync(REFERENCE, join(outDir, 'reference'), { recursive: true });
   publishSchemas(outDir);
+  publishForAi(config);
 
   const files = filesOf(outDir);
   const pages = files

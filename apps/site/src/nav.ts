@@ -45,6 +45,7 @@ export const SIDEBAR: Group[] = [
       page('Storage in your database', '/docs/storage-server'),
       page('The Rust state service', '/docs/state-service'),
       page('Storage in production', '/docs/storage-operations'),
+      page('Database credentials', '/docs/security/storage'),
       page('The admin service', '/docs/admin-service'),
       page('Audit and telemetry', '/docs/telemetry'),
       page('When things fail', '/docs/resilience'),

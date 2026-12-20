@@ -13,6 +13,7 @@ import { REPOSITORY } from '../../src/links';
         <a href="/docs/">Docs</a>
         <a href="/it#if-you-find-a-hole">Report a vulnerability</a>
         <a :href="REPOSITORY">GitHub</a>
+        <a href="/llms.txt">llms.txt</a>
       </nav>
     </div>
   </footer>

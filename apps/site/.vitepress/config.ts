@@ -1,9 +1,10 @@
 import { existsSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
-import { type HeadConfig, defineConfig } from 'vitepress';
+import { type HeadConfig, type SiteConfig, defineConfig } from 'vitepress';
 import { type Plugin, normalizePath } from 'vite';
 
 import { HOST, LEFT_OUT, address, resolveLink, route, slug } from '../src/links';
+import { copyOf } from '../src/llms';
 import { publish } from './publish';
 
 const DOCS = join(import.meta.dirname, '../../../docs');
@@ -17,6 +18,15 @@ const vueForDocs: Plugin = {
     return this.resolve(id, import.meta.filename, { ...options, skipSelf: true });
   },
 };
+
+/** The link to the Markdown copy of `page`, a file of the site, if it has one. */
+function markdownOf(page: string, { pages, rewrites }: SiteConfig): HeadConfig[] {
+  const source = rewrites.inv[page] ?? page;
+  const copy = pages.includes(source) ? copyOf(source) : undefined;
+  return copy === undefined
+    ? []
+    : [['link', { rel: 'alternate', type: 'text/markdown', href: `/${copy}` }]];
+}
 
 export default defineConfig({
   title: 'Qordia',
@@ -66,8 +76,10 @@ export default defineConfig({
     ['meta', { property: 'og:image', content: `${HOST}/card.png` }],
     ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
   ],
-  transformHead: ({ page, title, description, assets }): HeadConfig[] => [
+  transformHead: ({ page, title, description, assets, siteConfig }): HeadConfig[] => [
     ['link', { rel: 'canonical', href: HOST + address(page) }],
+    ...markdownOf(page, siteConfig),
+    ['link', { rel: 'describedby', href: '/llms.txt' }],
     ['meta', { property: 'og:url', content: HOST + address(page) }],
     ['meta', { property: 'og:title', content: title }],
     ['meta', { property: 'og:description', content: description }],
