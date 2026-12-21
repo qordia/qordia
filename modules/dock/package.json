@@ -20,7 +20,7 @@
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
-    "@finos/fdc3-standard": "3.0.0",
+    "@finos/fdc3-standard": "3.0.1",
     "@qordia/module": "workspace:*",
     "@qordia/testing": "workspace:*",
     "@qordia/ui-kit": "workspace:*"

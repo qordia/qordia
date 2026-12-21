@@ -28,8 +28,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@finos/fdc3-context": "3.0.0",
-    "@finos/fdc3-standard": "3.0.0",
+    "@finos/fdc3-context": "3.0.1",
+    "@finos/fdc3-standard": "3.0.1",
     "@qordia/platform": "workspace:*"
   },
   "peerDependencies": {
@@ -38,7 +38,7 @@
   "devDependencies": {
     "@qordia/testing": "workspace:*",
     "@testing-library/react": "^16.3.3",
-    "@types/react": "^19.3.3",
+    "@types/react": "^19.3.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   }

@@ -28,13 +28,13 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@finos/fdc3-standard": "3.0.0",
+    "@finos/fdc3-standard": "3.0.1",
     "@qordia/platform": "workspace:*",
     "@qordia/protocol": "workspace:*",
     "@qordia/sdk-fdc3": "workspace:*"
   },
   "devDependencies": {
     "@types/ws": "8.18.2",
-    "ws": "8.23.1"
+    "ws": "8.23.2"
   }
 }
