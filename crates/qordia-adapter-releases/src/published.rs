@@ -109,8 +109,16 @@ mod tests {
         let keys: serde_json::Value = serde_json::from_str(&published.keys).unwrap();
         assert!(keys["keys"].is_array());
         let cli = include_str!("../../../packages/cli/src/runtime/resolve.ts");
+        let repository = "qordia/qordia";
+        let releases =
+            "export const RELEASES = `https://github.com/${REPOSITORY}/releases/download/`;";
+        assert_eq!(
+            RELEASES,
+            format!("https://github.com/{repository}/releases/download/")
+        );
         assert!(
-            cli.contains(&format!("export const RELEASES = '{RELEASES}';")),
+            cli.contains(&format!("export const REPOSITORY = '{repository}';"))
+                && cli.contains(releases),
             "the CLI finds releases elsewhere"
         );
     }
