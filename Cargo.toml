@@ -76,7 +76,7 @@ percent-encoding = "2"
 # Reads the managed preferences of macOS, which are property lists.
 plist = { version = "1.10", default-features = false }
 postgres-native-tls = "0.5"
-prettyplease = "0.2"
+prettyplease = "0.3"
 proptest = "1"
 r2d2_postgres = "0.18"
 # rustls with aws-lc-rs, which `Network` in qordia-adapter-http configures for every client. Its
