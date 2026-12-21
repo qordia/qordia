@@ -1,4 +1,137 @@
 
 # cargo-vet audits file
 
-[audits]
+[[audits.getrandom]]
+who = "sujitn <sujitnair@msn.com>"
+criteria = "safe-to-deploy"
+delta = "0.4.3 -> 0.4.4"
+
+[[audits.r-efi]]
+who = "sujitn <sujitnair@msn.com>"
+criteria = "safe-to-deploy"
+delta = "6.0.0 -> 7.2.0"
+
+[[audits.system-configuration]]
+who = "sujitn <sujitnair@msn.com>"
+criteria = "safe-to-deploy"
+delta = "0.7.0 -> 0.8.0"
+
+[[trusted.global-hotkey]]
+criteria = "safe-to-deploy"
+user-id = 95389 # tauri (tauri-bot)
+start = "2023-01-16"
+end = "2027-12-21"
+
+[[trusted.hyper-util]]
+criteria = "safe-to-deploy"
+user-id = 359 # Sean McArthur (seanmonstar)
+start = "2022-01-15"
+end = "2027-12-21"
+
+[[trusted.rustls]]
+criteria = "safe-to-deploy"
+user-id = 2751 # Joe Birr-Pixton (ctz)
+start = "2019-04-02"
+end = "2027-12-21"
+
+[[trusted.tao]]
+criteria = "safe-to-deploy"
+user-id = 95389 # tauri (tauri-bot)
+start = "2021-04-30"
+end = "2027-12-21"
+
+[[trusted.tao-macros]]
+criteria = "safe-to-deploy"
+user-id = 95389 # tauri (tauri-bot)
+start = "2023-01-11"
+end = "2027-12-21"
+
+[[trusted.tauri]]
+criteria = "safe-to-deploy"
+user-id = 95389 # tauri (tauri-bot)
+start = "2020-07-20"
+end = "2027-12-21"
+
+[[trusted.tauri-build]]
+criteria = "safe-to-deploy"
+user-id = 95389 # tauri (tauri-bot)
+start = "2021-04-14"
+end = "2027-12-21"
+
+[[trusted.tauri-codegen]]
+criteria = "safe-to-deploy"
+user-id = 95389 # tauri (tauri-bot)
+start = "2021-04-14"
+end = "2027-12-21"
+
+[[trusted.tauri-macros]]
+criteria = "safe-to-deploy"
+user-id = 95389 # tauri (tauri-bot)
+start = "2021-04-14"
+end = "2027-12-21"
+
+[[trusted.tauri-plugin]]
+criteria = "safe-to-deploy"
+user-id = 95389 # tauri (tauri-bot)
+start = "2024-02-03"
+end = "2027-12-21"
+
+[[trusted.tauri-plugin-global-shortcut]]
+criteria = "safe-to-deploy"
+user-id = 95389 # tauri (tauri-bot)
+start = "2023-05-24"
+end = "2027-12-21"
+
+[[trusted.tauri-plugin-single-instance]]
+criteria = "safe-to-deploy"
+user-id = 95389 # tauri (tauri-bot)
+start = "2023-05-24"
+end = "2027-12-21"
+
+[[trusted.tauri-runtime]]
+criteria = "safe-to-deploy"
+user-id = 95389 # tauri (tauri-bot)
+start = "2021-05-10"
+end = "2027-12-21"
+
+[[trusted.tauri-runtime-wry]]
+criteria = "safe-to-deploy"
+user-id = 95389 # tauri (tauri-bot)
+start = "2021-05-10"
+end = "2027-12-21"
+
+[[trusted.tauri-utils]]
+criteria = "safe-to-deploy"
+user-id = 95389 # tauri (tauri-bot)
+start = "2021-04-14"
+end = "2027-12-21"
+
+[[trusted.tauri-winres]]
+criteria = "safe-to-deploy"
+user-id = 95389 # tauri (tauri-bot)
+start = "2023-01-19"
+end = "2027-12-21"
+
+[[trusted.tauri-winrt-notification]]
+criteria = "safe-to-deploy"
+user-id = 95389 # tauri (tauri-bot)
+start = "2022-08-29"
+end = "2027-12-21"
+
+[[trusted.tokio]]
+criteria = "safe-to-deploy"
+user-id = 6741 # Alice Ryhl (Darksonn)
+start = "2020-12-25"
+end = "2027-12-21"
+
+[[trusted.tray-icon]]
+criteria = "safe-to-deploy"
+user-id = 95389 # tauri (tauri-bot)
+start = "2022-12-01"
+end = "2027-12-21"
+
+[[trusted.window-vibrancy]]
+criteria = "safe-to-deploy"
+user-id = 95389 # tauri (tauri-bot)
+start = "2022-03-05"
+end = "2027-12-21"

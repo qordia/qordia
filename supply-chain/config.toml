@@ -646,10 +646,6 @@ criteria = "safe-to-deploy"
 version = "0.3.4"
 criteria = "safe-to-deploy"
 
-[[exemptions.global-hotkey]]
-version = "0.8.0"
-criteria = "safe-to-deploy"
-
 [[exemptions.gobject-sys]]
 version = "0.22.9"
 criteria = "safe-to-deploy"
@@ -728,10 +724,6 @@ criteria = "safe-to-deploy"
 
 [[exemptions.hyper-rustls]]
 version = "0.27.10"
-criteria = "safe-to-deploy"
-
-[[exemptions.hyper-util]]
-version = "0.1.21"
 criteria = "safe-to-deploy"
 
 [[exemptions.iana-time-zone]]
@@ -1494,10 +1486,6 @@ criteria = "safe-to-run"
 version = "1.1.6"
 criteria = "safe-to-deploy"
 
-[[exemptions.rustls]]
-version = "0.23.48"
-criteria = "safe-to-deploy"
-
 [[exemptions.rustls-cng]]
 version = "0.8.0"
 criteria = "safe-to-deploy"
@@ -1790,14 +1778,6 @@ criteria = "safe-to-deploy"
 version = "9.0.1"
 criteria = "safe-to-deploy"
 
-[[exemptions.tao]]
-version = "0.38.0"
-criteria = "safe-to-deploy"
-
-[[exemptions.tao-macros]]
-version = "0.1.4"
-criteria = "safe-to-deploy"
-
 [[exemptions.tar]]
 version = "0.4.46"
 criteria = "safe-to-deploy"
@@ -1806,56 +1786,8 @@ criteria = "safe-to-deploy"
 version = "0.13.5"
 criteria = "safe-to-deploy"
 
-[[exemptions.tauri]]
-version = "2.13.0"
-criteria = "safe-to-deploy"
-
-[[exemptions.tauri-build]]
-version = "2.8.0"
-criteria = "safe-to-deploy"
-
-[[exemptions.tauri-codegen]]
-version = "2.8.0"
-criteria = "safe-to-deploy"
-
-[[exemptions.tauri-macros]]
-version = "2.8.0"
-criteria = "safe-to-deploy"
-
-[[exemptions.tauri-plugin]]
-version = "2.8.0"
-criteria = "safe-to-deploy"
-
 [[exemptions.tauri-plugin-deep-link]]
 version = "2.6.3"
-criteria = "safe-to-deploy"
-
-[[exemptions.tauri-plugin-global-shortcut]]
-version = "2.4.1"
-criteria = "safe-to-deploy"
-
-[[exemptions.tauri-plugin-single-instance]]
-version = "2.5.5"
-criteria = "safe-to-deploy"
-
-[[exemptions.tauri-runtime]]
-version = "2.13.0"
-criteria = "safe-to-deploy"
-
-[[exemptions.tauri-runtime-wry]]
-version = "2.13.0"
-criteria = "safe-to-deploy"
-
-[[exemptions.tauri-utils]]
-version = "2.11.0"
-criteria = "safe-to-deploy"
-
-[[exemptions.tauri-winres]]
-version = "0.3.7"
-criteria = "safe-to-deploy"
-
-[[exemptions.tauri-winrt-notification]]
-version = "0.8.1"
 criteria = "safe-to-deploy"
 
 [[exemptions.tempfile]]
@@ -1900,10 +1832,6 @@ criteria = "safe-to-deploy"
 
 [[exemptions.tls_codec_derive]]
 version = "0.4.2"
-criteria = "safe-to-deploy"
-
-[[exemptions.tokio]]
-version = "1.54.1"
 criteria = "safe-to-deploy"
 
 [[exemptions.tokio-macros]]
@@ -1972,10 +1900,6 @@ criteria = "safe-to-deploy"
 
 [[exemptions.tracing-subscriber]]
 version = "0.3.23"
-criteria = "safe-to-deploy"
-
-[[exemptions.tray-icon]]
-version = "0.27.0"
 criteria = "safe-to-deploy"
 
 [[exemptions.tungstenite]]
@@ -2156,10 +2080,6 @@ criteria = "safe-to-deploy"
 
 [[exemptions.winapi-x86_64-pc-windows-gnu]]
 version = "0.4.0"
-criteria = "safe-to-deploy"
-
-[[exemptions.window-vibrancy]]
-version = "0.8.1"
 criteria = "safe-to-deploy"
 
 [[exemptions.windows]]
