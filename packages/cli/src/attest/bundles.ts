@@ -18,8 +18,12 @@ const MOST = 64 * 1024 * 1024;
  * with the token in `GH_TOKEN` or `GITHUB_TOKEN`, if one is set: GitHub answers 60 questions an
  * hour from a computer without one.
  */
-export async function fromGitHub(digest: string): Promise<unknown[]> {
-  const token = process.env['GH_TOKEN'] ?? process.env['GITHUB_TOKEN'] ?? '';
+export async function fromGitHub(
+  digest: string,
+  env: NodeJS.ProcessEnv = process.env,
+  get: typeof download = download,
+): Promise<unknown[]> {
+  const token = env['GH_TOKEN'] ?? env['GITHUB_TOKEN'] ?? '';
   const headers = {
     accept: 'application/vnd.github+json',
     'user-agent': 'qordia-cli',
@@ -28,7 +32,7 @@ export async function fromGitHub(digest: string): Promise<unknown[]> {
   const url = new URL(`${ATTESTATIONS}sha256:${digest}?per_page=100`);
   let answer;
   try {
-    answer = JSON.parse((await download(url, MOST, headers)).toString('utf8')) as unknown;
+    answer = JSON.parse((await get(url, MOST, headers)).toString('utf8')) as unknown;
   } catch (error) {
     // What GitHub answers while the repository has no attestation of any file.
     if (error instanceof Refused && error.status === 404) return [];
@@ -40,7 +44,7 @@ export async function fromGitHub(digest: string): Promise<unknown[]> {
       if (typeof bundle === 'object' && bundle !== null) return bundle;
       const url = new URL(String(field(each, 'bundle_url')));
       if (url.protocol !== 'https:') throw new Error(`GitHub named a bundle at ${url.href}`);
-      const packed = await download(url, MOST);
+      const packed = await get(url, MOST);
       return JSON.parse(unsnap(packed, MOST).toString('utf8')) as unknown;
     }),
   );

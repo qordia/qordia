@@ -8,28 +8,32 @@ import { createReadStream } from 'node:fs';
 import { join } from 'node:path';
 import tls from 'node:tls';
 
-import type { ObjectIdentifierValuePair } from '@sigstore/verify';
+import type { ObjectIdentifierValuePair, Signer } from '@sigstore/verify';
 
 import { cacheFolder } from '../runtime/cache';
 import { trustedCertificates } from '../runtime/fetch';
 import { fromFile, fromGitHub } from './bundles';
-import { checkAttested, type Verify } from './check';
+import { checkAttested, type Signed, type Verify } from './check';
 
 export type Verified = ReturnType<typeof checkAttested> & { readonly digest: string };
 
 /**
  * A check of a file's attestations, from the file `bundles` or else from GitHub: that Qordia's
- * Release workflow built it at `ref`, or at a tag `v<version>` if none.
+ * Release workflow built it at `ref`, or at a tag `v<version>` if none. `checker` gives what
+ * checks each bundle, Sigstore's by default.
  */
-export async function verifier({
-  bundles,
-  ref,
-}: {
-  bundles?: string | undefined;
-  ref?: string | undefined;
-}): Promise<(file: string) => Promise<Verified>> {
+export async function verifier(
+  {
+    bundles,
+    ref,
+  }: {
+    bundles?: string | undefined;
+    ref?: string | undefined;
+  },
+  checker: () => Promise<Verify> = sigstore,
+): Promise<(file: string) => Promise<Verified>> {
   const [verify, held] = await Promise.all([
-    sigstore(),
+    checker(),
     bundles === undefined ? undefined : fromFile(bundles),
   ]);
   return async (file) => {
@@ -62,18 +66,20 @@ async function sigstore(): Promise<Verify> {
     ]);
   const root = await getTrustedRoot({ cachePath: join(cacheFolder(), 'sigstore') });
   const verifier = new Verifier(toTrustMaterial(root), { tlogThreshold: 1, ctlogThreshold: 1 });
-  return (bundle) => {
-    const { identity } = verifier.verify(toSignedEntity(bundleFromJSON(bundle)));
-    const oids = identity?.oids ?? [];
-    return {
-      issuer: identity?.extensions?.issuer,
-      subjectAlternativeName: identity?.subjectAlternativeName,
-      runner: fulcio(oids, 11),
-      repository: fulcio(oids, 12),
-      commit: fulcio(oids, 13),
-      ref: fulcio(oids, 14),
-      run: fulcio(oids, 21),
-    };
+  return (bundle) => signedBy(verifier.verify(toSignedEntity(bundleFromJSON(bundle))).identity);
+}
+
+/** What the certificate of a signer whose identity Sigstore gives as `identity` says. */
+export function signedBy(identity: Signer['identity']): Signed {
+  const oids = identity?.oids ?? [];
+  return {
+    issuer: identity?.extensions?.issuer,
+    subjectAlternativeName: identity?.subjectAlternativeName,
+    runner: fulcio(oids, 11),
+    repository: fulcio(oids, 12),
+    commit: fulcio(oids, 13),
+    ref: fulcio(oids, 14),
+    run: fulcio(oids, 21),
   };
 }
 
