@@ -5,7 +5,22 @@
       "crv": "P-256",
       "kid": "fbGzrwqzto_LSLpxkcS_UHwNQ6z8Ki5zLWao_fHfR_c",
       "x": "gAgmkT3ZtszqUA3sBg3OGMsOZB8BFCmbJzIXNZGXVnw",
-      "y": "hlrNW_4eb5AApR5y4b1x3sGNSwVKpabDvRrvbZTK0gY"
+      "y": "hlrNW_4eb5AApR5y4b1x3sGNSwVKpabDvRrvbZTK0gY",
+      "qordia.signed": ["0.1.0-rc.0", "0.1.0-rc.1"]
+    },
+    {
+      "kty": "EC",
+      "crv": "P-256",
+      "kid": "AagtHp95ES-0_4wVgHIFcDhlXqEB-6QOOYb359fTZEg",
+      "x": "DgFSQqD3Jqhpxf224R1YW3P_17ZmgDkt7we1nGSKwfM",
+      "y": "XUqHvq01zEIctEznF_IThzsy30nHHx1A1b8Fm_fSeLE"
+    },
+    {
+      "kty": "EC",
+      "crv": "P-256",
+      "kid": "8At7SfvEF2CEHTpfrZPyMuL3cwP3ntLb0_3nvJP6_wo",
+      "x": "bQoyAzmrA6SgEk5dwx_CxRRPrwdaZLYFNZK8oFYr990",
+      "y": "7QvvR-hCQXY1UDlBspfT6EY6ehrFhVb_CN-9VZXjmVQ"
     }
   ]
 }
