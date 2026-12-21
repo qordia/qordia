@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { newFolders, plainDesk } from './desk.fixture';
-import { doctor } from './doctor';
+import { doctor, webview2Finding } from './doctor';
 
 const newFolder = newFolders('doctor');
 afterEach(() => {
@@ -24,6 +24,19 @@ async function said(): Promise<string> {
 }
 
 describe('qordia doctor', () => {
+  it('says whether WebView2 is new enough, as the runtime checks it', async () => {
+    expect(await webview2Finding('131.0.2903.70')).toEqual({
+      ok: true,
+      text: "WebView2 131.0.2903.70, which shows the desk's windows.",
+    });
+    const old = await webview2Finding('110.0.1587.41');
+    expect(old.ok).toBe(false);
+    expect(old.text).toMatch(/^WebView2 110\.0\.1587\.41 is on this computer, and Qordia needs /);
+    const none = await webview2Finding(undefined);
+    expect(none.ok).toBe(false);
+    expect(none.text).toMatch(/^WebView2 cannot be found, /);
+  });
+
   it("says the proxy downloads go through, never its password, and the runtime's problem", async () => {
     vi.stubEnv('HTTPS_PROXY', 'http://me:secret@proxy.acme.example:8080');
     vi.stubEnv('HTTP_PROXY', 'me:secret@proxy.acme.example:8080');

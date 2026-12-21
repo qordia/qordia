@@ -7,11 +7,11 @@
 // runtime's log, its audit or the bridge file, and once the runtime is killed, its programs end
 // too. Windows only. See docs/manifest.md#extensions.
 import { deepEqual, equal, ok } from 'node:assert/strict';
-import { existsSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 
-import { auditFiles, auditRecords } from '../runtime/audit.mjs';
+import { auditFiles, auditRecords, logFiles } from '../runtime/audit.mjs';
 import { evaluate, openApp, poll } from '../runtime/devtools.mjs';
 import { KEPT, build, drive, forget, testApp, unwatch, writeDesk } from '../runtime/launch.mjs';
 import { powershell } from '../runtime/programs.mjs';
@@ -136,14 +136,8 @@ async function spied() {
  * @param {number} pid
  */
 function kept(pid) {
-  const logs = join(KEPT, 'logs');
-  const named = readdirSync(logs).filter((file) => file.includes(`-${String(pid)}-`));
   const bridge = join(KEPT, 'bridge', `${ID}.json`);
-  return [
-    ...named.map((file) => join(logs, file)),
-    ...auditFiles(pid),
-    ...(existsSync(bridge) ? [bridge] : []),
-  ];
+  return [...logFiles(pid), ...auditFiles(pid), ...(existsSync(bridge) ? [bridge] : [])];
 }
 
 /**

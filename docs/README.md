@@ -25,7 +25,7 @@ own.
 | Put your web apps on a desk | [The desk manifest](manifest.md) |
 | Have an app tell the others what is picked | [FDC3 3.0 in Qordia](fdc3.md) |
 | Add to the desk itself | [Writing a module](modules.md) and [themes](theming.md) |
-| Decide whether it may run at work | [The page for IT](it.md) |
+| Decide whether it may run at work | [The page for IT](it.md) and [supported platforms](platforms.md) |
 | Change Qordia | [How to contribute](CONTRIBUTING.md) |
 
 ## What is not here yet

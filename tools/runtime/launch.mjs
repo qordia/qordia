@@ -25,8 +25,7 @@ export const RUNTIME =
   process.platform === 'darwin'
     ? join(DEBUG.folder, 'bundle', 'macos', runtimeProgram('darwin'))
     : join(DEBUG.folder, runtimeProgram(process.platform));
-const WEBVIEW2_POLICY =
-  'HKLM\\Software\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments';
+const WEBVIEW2_POLICIES = 'HKLM\\Software\\Policies\\Microsoft\\Edge\\WebView2';
 
 /** Builds the runtime CI uploads, so the tests run what ships, for a test that needs WebView2. */
 export function build() {
@@ -157,11 +156,21 @@ export async function launch(desk, log, env, flags = []) {
 export async function debuggable() {
   const port = await freePort();
   const args = `--remote-debugging-port=${String(port)}`;
-  if (process.env['GITHUB_ACTIONS'] && process.platform === 'win32') {
-    // The runner is an administrator, for whom WebView2 ignores the variable but not this policy.
-    run('reg', ['add', WEBVIEW2_POLICY, '/v', 'qordia-shell.exe', '/d', args, '/f'], '.');
-  }
+  webview2Policy('AdditionalBrowserArguments', args);
   return { port, env: { WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: args } };
+}
+
+/**
+ * Sets WebView2's policy `name` for the runtime to `value`, or takes it away, on CI's runner alone:
+ * it is an administrator, for whom WebView2 ignores its variables, such as
+ * `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`, but not its policies.
+ * @param {string} name
+ * @param {string} [value]
+ */
+export function webview2Policy(name, value) {
+  if (!process.env['GITHUB_ACTIONS'] || process.platform !== 'win32') return;
+  const key = [`${WEBVIEW2_POLICIES}\\${name}`, '/v', 'qordia-shell.exe', '/f'];
+  run('reg', value === undefined ? ['delete', ...key] : ['add', ...key, '/d', value], '.');
 }
 
 /**

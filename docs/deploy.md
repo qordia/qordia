@@ -109,6 +109,29 @@ so you decide when each ring moves. A version from the mirror is checked against
 statement as one from GitHub is, so a mirror cannot change what runs. The CLI takes a mirror from
 `QORDIA_RUNTIME_MIRROR` instead.
 
+## WebView2
+
+The runtime shows a desk's windows with WebView2, which needs to be
+[120.0.2210.55 or later](platforms.md#webview2). Leave it to update itself, as Microsoft
+recommends: the Evergreen WebView2 Runtime comes with Windows 11, and Edge's updater keeps it
+current, with its security fixes. These policies of Microsoft's change that:
+
+- **A time without updates.** `UpdatesSuppressed`, in Microsoft Edge Update's own
+  [policies](https://learn.microsoft.com/deployedge/microsoft-edge-update-policies), names a time
+  of each day, up to 16 hours, when neither Edge nor WebView2 updates on the computer: such as the
+  hours your users trade.
+- **Roll WebView2 back.** `DowngradeVersion`, under "Loader Override Settings" in WebView2's
+  [policies](https://learn.microsoft.com/deployedge/webview2-downgrade-runtime), gives one program
+  an older WebView2 while a new one breaks it. Set the value `qordia-shell.exe`, the runtime's
+  program, which every desk runs in, to the exact version to go back to, such as `151.0.2178.0`:
+  up to four versions back. Edge's updater
+  fetches it, which takes up to an hour, and desks use it once they start again. It works only
+  with the Evergreen runtime, and is not a way to stay on a version: it ends by itself once that
+  version is too old.
+- **A version of your own.** The MSI's [`WEBVIEW2FOLDER`](#install-silently) gives the runtime a
+  Fixed Version of WebView2. Nothing updates it, so you must install each of Microsoft's security
+  fixes yourself, and keep it at the runtime's minimum or later.
+
 ## Roll back
 
 If a new version misbehaves, the user's desks with no pin can go back to the version before it:

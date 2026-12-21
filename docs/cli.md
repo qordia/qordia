@@ -100,7 +100,8 @@ what each setting it sets does, in the words of `schemas/policy.v1.json`.
   computer's certificate authorities: Node.js 22.21 or later, or 24.5 or later.
 - The proxy downloads go through, with any user and password in it left out, and how many
   certificate authorities they trust.
-- WebView2, on Windows, which shows the desk's windows.
+- WebView2, on Windows, which shows the desk's windows, and whether it is the
+  [minimum](platforms.md#webview2) or later, as the runtime checks it.
 - The runtime the desk names, which it takes from npm or downloads if the cache lacks it, checked
   as [below](#the-runtime).
 - The desk's manifest, if there is one, as `qordia validate` checks it.

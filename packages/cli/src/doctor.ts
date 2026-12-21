@@ -5,6 +5,7 @@
 import { spawnSync } from 'node:child_process';
 import tls from 'node:tls';
 
+import { engine } from './engine';
 import { checkNode } from './runtime/fetch';
 import { findRuntime } from './runtime/find';
 import { validateDesk } from './validate';
@@ -28,7 +29,7 @@ export async function doctor(
   manifest: string | undefined,
 ): Promise<Finding[]> {
   const findings = [nodeFinding(), ...networkFindings()];
-  if (process.platform === 'win32') findings.push(webview2Finding());
+  if (process.platform === 'win32') findings.push(await webview2Finding(installedWebview2()));
   findings.push(await runtimeFinding(version));
   if (manifest !== undefined) {
     const problems = await validateDesk(manifest);
@@ -92,20 +93,21 @@ function withoutPassword(url: string): string {
   return `${scheme}${url.slice(at + 1)} (with a user and password, not shown)`;
 }
 
-function webview2Finding(): Finding {
+/** The version of WebView2 that Edge's updater installed, if it did. */
+function installedWebview2(): string | undefined {
   for (const key of WEBVIEW2_KEYS) {
     const found = spawnSync('reg', ['query', key, '/v', 'pv'], { encoding: 'utf8' });
     const version = /pv\s+REG_SZ\s+(\S+)/.exec(found.stdout)?.[1];
-    if (found.status === 0 && version !== undefined && version !== '0.0.0.0') {
-      return { ok: true, text: `WebView2 ${version}, which shows the desk's windows.` };
-    }
+    if (found.status === 0 && version !== undefined && version !== '0.0.0.0') return version;
   }
-  return {
-    ok: false,
-    text:
-      "WebView2 is not installed, and the desk's windows need it: install its Evergreen runtime " +
-      'from https://developer.microsoft.com/microsoft-edge/webview2/',
-  };
+  return undefined;
+}
+
+/** Whether WebView2 at `version`, if installed, shows the desk's windows, as the runtime checks it. */
+export async function webview2Finding(version: string | undefined): Promise<Finding> {
+  const problem = (await engine()).webview2Problem(version);
+  if (problem !== undefined) return { ok: false, text: problem };
+  return { ok: true, text: `WebView2 ${String(version)}, which shows the desk's windows.` };
 }
 
 async function runtimeFinding(version: string | undefined): Promise<Finding> {

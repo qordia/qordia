@@ -127,6 +127,11 @@ jobs:
       - name: Diagnostics
         run: pnpm test:diagnostics
 
+      # A WebView2 older than the minimum, or none, opens no desk. docs/platforms.md
+      - name: WebView2
+        if: runner.os == 'Windows'
+        run: pnpm test:webview2
+
       # Drives real windows over WebView2's DevTools protocol, so Windows only. docs/conformance.md
       - name: FDC3 conformance
         if: runner.os == 'Windows'

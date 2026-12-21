@@ -8,7 +8,7 @@ use qordia_adapter_http::{
     Exporting, Network, Readings, SystemClock, audit_sinks, metrics_exporter, telemetry_exporter,
 };
 use qordia_adapter_keyring::OsKeyring;
-use qordia_adapter_tauri::app_processes;
+use qordia_adapter_tauri::{app_processes, webview_version};
 use qordia_audit::{AuditSink, Auditor, Heartbeat, ROUND, Telemetry};
 use qordia_auth::SecretStore;
 use qordia_core::{IdGen, Timestamp};
@@ -96,12 +96,9 @@ pub(crate) fn heartbeat(
     version: &str,
     updates: Option<(&Policies, Option<Installed>)>,
 ) -> Heartbeat {
-    let webview = tauri::webview_version()
-        .inspect_err(|error| tracing::warn!(%error, "cannot read the webview's version"))
-        .ok();
     Heartbeat {
         version: version.to_owned(),
-        webview,
+        webview: webview_version(),
         os: os(),
         channel: updates.map(|(policies, _)| policies.update_channel().to_string()),
         ring: updates.and_then(|(policies, installed)| {

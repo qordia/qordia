@@ -28,8 +28,8 @@ use qordia_adapter_http::{FETCH_TIMEOUT, HttpFetch, Network, OFFLINE_TIMEOUT, Sy
 use qordia_adapter_keyring::OsKeyring;
 use qordia_adapter_policy::StoredPolicy;
 use qordia_adapter_tauri::{
-    confirm_link, keep_running_in_tray, plugin, report_failure, serve_bundles, serve_modules,
-    serve_theme, watch_pages, with_desk,
+    check_webview2_here, confirm_link, keep_running_in_tray, plugin, report_failure, serve_bundles,
+    serve_modules, serve_theme, watch_pages, with_desk,
 };
 use qordia_audit::Auditor;
 use qordia_auth::desk_of;
@@ -125,6 +125,7 @@ fn open(
 ) -> Result<(), String> {
     let version = context.package_info().version.clone();
     let policies = admit_runtime(read, &version, audit).map_err(|e| e.to_string())?;
+    check_webview2_here(headless_flag(args)).map_err(|refusal| refusal.to_string())?;
     let oversight = Oversight {
         policies: &policies,
         audit,

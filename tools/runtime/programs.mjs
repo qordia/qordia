@@ -1,5 +1,6 @@
 // The other programs the tests of the runtime start and stop: the CLI, servers, PowerShell and Python.
 import { execFileSync, spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { once } from 'node:events';
 import { createReadStream, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createServer as createHttpServer } from 'node:http';
@@ -143,6 +144,23 @@ export async function stopAll(stops) {
       console.error('cannot stop what the test started:', error);
     }
   }
+}
+
+/**
+ * Downloads `url`, which must be `what`, as its SHA-256 is `sha256` in hex.
+ * @param {string} url
+ * @param {string} sha256
+ * @param {string} what
+ */
+export async function downloadChecked(url, sha256, what) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`${url}: ${String(response.status)}`);
+  const bytes = Buffer.from(await response.arrayBuffer());
+  const hash = createHash('sha256').update(bytes).digest('hex');
+  if (hash !== sha256.toLowerCase()) {
+    throw new Error(`${url} is not ${what}, as its SHA-256 is ${hash}`);
+  }
+  return bytes;
 }
 
 /**

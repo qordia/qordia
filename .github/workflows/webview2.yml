@@ -1,0 +1,60 @@
+name: WebView2 previews
+
+# Each week, the runtime on the WebView2 of Edge's Beta and Dev channels (docs/platforms.md).
+on:
+  schedule:
+    - cron: '41 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    name: WebView2 ${{ matrix.channel }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - channel: beta
+            number: 1
+          - channel: dev
+            number: 2
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install Rust
+        run: rustup toolchain install
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Install JS dependencies
+        run: pnpm install --frozen-lockfile
+
+      - uses: ./.github/actions/openssl
+
+      - name: Install Edge ${{ matrix.channel }}
+        run: node tools/webview2/edge.mjs ${{ matrix.channel }}
+
+      # WebView2's policy, not its variable `WEBVIEW2_RELEASE_CHANNELS`, which it ignores for the
+      # runner, an administrator: this channel alone, so that a run never falls back to Stable.
+      - name: Use WebView2 ${{ matrix.channel }}
+        run: reg add HKLM\Software\Policies\Microsoft\Edge\WebView2\ReleaseChannels /v qordia-shell.exe /d ${{ matrix.number }} /f
+
+      - name: Minimum version
+        run: pnpm test:webview2 ${{ matrix.channel }}
+
+      - name: Windows of a desk
+        run: pnpm test:isolation
+
+      - name: FDC3 conformance
+        run: pnpm conformance

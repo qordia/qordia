@@ -27,6 +27,7 @@ mod settings;
 mod team;
 mod telemetry;
 mod updates;
+mod webview;
 
 use serde_json::Value;
 
@@ -39,6 +40,7 @@ pub use runtime_files::{
 };
 pub use telemetry::{AuditDestination, TelemetryMode, TelemetryPolicy};
 pub use updates::{UpdateChannel, UpdateMode, UpdateRing};
+pub use webview::{WEBVIEW2_MINIMUM, WebView2Refusal, check_webview2};
 
 /// The policy each level sets: its settings as a JSON object in the shape of
 /// `schemas/policy.v1.json`, such as `{"DevToolsEnabled": false}`, or `None` when it sets none.

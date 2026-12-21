@@ -20,6 +20,7 @@ qordia-fdc3 = { workspace = true }
 qordia-manifest = { workspace = true }
 qordia-modules = { workspace = true }
 qordia-permissions = { workspace = true }
+qordia-policy = { workspace = true }
 qordia-runtime = { workspace = true }
 qordia-strings = { workspace = true }
 qordia-theme = { workspace = true }
