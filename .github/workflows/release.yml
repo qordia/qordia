@@ -339,6 +339,10 @@ jobs:
           path: ${{ runner.temp }}/attestations
           if-no-files-found: error
 
+      # After the upload: npm takes the CLI's dependencies from the public registry.
+      - name: qordia verify
+        run: node tools/release/attested.mjs --cli "$RUNNER_TEMP"
+
   # tools/release/publish.mjs publishes the release, in an order that a failed run can run again.
   # It installs nothing. npm publishes with this job's identity, which each package trusts, and
   # takes no token: Node.js 24's npm does, 11.5.1 or later.

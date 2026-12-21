@@ -37,12 +37,34 @@ export function checkNode(version: string = process.versions.node): void {
   );
 }
 
-/** The bytes at `url`, at most `most` of them. */
-export async function download(url: URL, most: number): Promise<Buffer> {
+/** The certificate authorities HTTPS trusts: Node.js's own and the computer's. */
+export function trustedCertificates(): string[] {
+  return [...tls.getCACertificates('default'), ...tls.getCACertificates('system')];
+}
+
+/** A download that the server answered with `status`, neither the bytes nor a redirect. */
+export class Refused extends Error {
+  constructor(
+    url: URL,
+    readonly status: number,
+  ) {
+    super(`${url.href} answered ${String(status)}`);
+  }
+}
+
+/**
+ * The bytes at `url`, at most `most` of them, asked for with `headers`, which go to `url`'s host
+ * alone and not to another it redirects to.
+ */
+export async function download(
+  url: URL,
+  most: number,
+  headers: Readonly<Record<string, string>> = {},
+): Promise<Buffer> {
   if (url.protocol === 'file:') return fromFile(url, most);
   let at = url;
   for (let redirects = 0; redirects <= MOST_REDIRECTS; redirects += 1) {
-    const answer = await get(at, most);
+    const answer = await get(at, most, at.host === url.host ? headers : {});
     if ('body' in answer) return answer.body;
     const next = new URL(answer.location, at);
     if (at.protocol === 'https:' && next.protocol !== 'https:') {
@@ -59,8 +81,8 @@ async function fromFile(url: URL, most: number): Promise<Buffer> {
   return readFile(path);
 }
 
-function get(url: URL, most: number): Promise<Answer> {
-  const options = { agent: agentFor(url) };
+function get(url: URL, most: number, headers: Readonly<Record<string, string>>): Promise<Answer> {
+  const options = { agent: agentFor(url), headers };
   const client = url.protocol === 'https:' ? https : http;
   return new Promise((resolve, reject) => {
     const request = client.get(url, options, (response) => {
@@ -86,7 +108,7 @@ async function answered(url: URL, response: IncomingMessage, most: number): Prom
   }
   if (status !== 200) {
     response.resume();
-    throw new Error(`${url.href} answered ${String(status)}`);
+    throw new Refused(url, status);
   }
   if (Number(response.headers['content-length'] ?? 0) > most) throw tooBig(url, most);
   const chunks: Buffer[] = [];
@@ -117,7 +139,7 @@ function agentFor(url: URL): http.Agent {
   const options: https.AgentOptions & { proxyEnv: NodeJS.ProcessEnv } = {
     keepAlive: true,
     proxyEnv: process.env,
-    ca: [...tls.getCACertificates('default'), ...tls.getCACertificates('system')],
+    ca: trustedCertificates(),
   };
   secure = new https.Agent(options);
   closeRefusedTunnels(secure);

@@ -38,6 +38,9 @@ describe('a download from this computer', () => {
         '/moved': () => response.writeHead(302, { location: '/ten' }).end(),
         '/away': () => response.writeHead(302, { location: 'http://example.com/' }).end(),
         '/loop': () => response.writeHead(302, { location: '/loop' }).end(),
+        '/asked': () => response.end(request.headers['x-asked'] ?? 'none'),
+        '/elsewhere': () =>
+          response.writeHead(302, { location: `http://localhost:${port()}/asked` }).end(),
         // With no length said, as a stream.
         '/chunked': () => {
           response.write('01234');
@@ -48,6 +51,7 @@ describe('a download from this computer', () => {
     });
     base = `http://127.0.0.1:${String(await listen(server, 0))}`;
   });
+  const port = () => new URL(base).port;
   afterAll(() => {
     server.close();
   });
@@ -59,6 +63,12 @@ describe('a download from this computer', () => {
     await expect(download(new URL(`${base}/loop`), 9)).rejects.toThrow(/redirected more than 5/);
     await expect(download(new URL(`${base}/chunked`), 9)).rejects.toThrow(/over 9 bytes/);
     expect((await download(new URL(`${base}/chunked`), 10)).toString()).toBe('0123456789');
+  });
+
+  it('sends its headers to the host asked, and not to another it is redirected to', async () => {
+    const headers = { 'x-asked': 'yes' };
+    expect((await download(new URL(`${base}/asked`), 10, headers)).toString()).toBe('yes');
+    expect((await download(new URL(`${base}/elsewhere`), 10, headers)).toString()).toBe('none');
   });
 
   it('reads a file, and stops at its most bytes', async () => {

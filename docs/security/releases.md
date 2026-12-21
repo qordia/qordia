@@ -51,8 +51,19 @@ gh attestation verify qordia-0.2.0-x64.msi "${release[@]}" \
 gh attestation verify oci://ghcr.io/qordia/storage-server:0.2.0 "${release[@]}"
 ```
 
-On a computer that cannot reach GitHub's API, add `--bundle attestations.jsonl`, from the release.
-`sha256sum --check --ignore-missing SHA256SUMS` checks files against the release's list.
+With Node.js alone, `qordia verify` checks the provenance of each file and lists the SBOMs that
+describe it, and takes where and how it was built from the certificate that signs it, as `gh`
+does; `--source-ref` names the tag they must be built from, any `v<version>` if left out:
+
+```sh
+npx @qordia/cli verify qordia-0.2.0-x64.msi qordia-0.2.0-x64-user.msi --source-ref refs/tags/v0.2.0
+```
+
+It asks GitHub once a file, which answers 60 questions an hour from a computer without a token in
+`GH_TOKEN` or `GITHUB_TOKEN`, and Sigstore's TUF repository for its trusted keys, which it keeps in
+the CLI's cache folder, through the proxy `HTTPS_PROXY` names. On a computer that cannot reach
+GitHub's API, give either command `--bundle attestations.jsonl`, from the release. `sha256sum
+--check --ignore-missing SHA256SUMS` checks files against the release's list.
 
 ## Where the key is
 

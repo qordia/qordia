@@ -23,8 +23,10 @@ import {
   statementName,
 } from './release';
 
+/** Qordia's repository on GitHub, which builds and publishes its releases. */
+export const REPOSITORY = 'qordia/qordia';
 /** Where a release's files are, unless `QORDIA_RUNTIME_MIRROR` names a mirror. */
-export const RELEASES = 'https://github.com/qordia/qordia/releases/download/';
+export const RELEASES = `https://github.com/${REPOSITORY}/releases/download/`;
 const RUNTIME_DOCS = `${DOCS}cli#the-runtime`;
 
 /** What finding a runtime needs. */
