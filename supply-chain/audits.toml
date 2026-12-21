@@ -1,7 +1,20 @@
 
 # cargo-vet audits file
 
-[audits]
+[[audits.getrandom]]
+who = "sujitn <sujitnair@msn.com>"
+criteria = "safe-to-deploy"
+delta = "0.4.3 -> 0.4.4"
+
+[[audits.r-efi]]
+who = "sujitn <sujitnair@msn.com>"
+criteria = "safe-to-deploy"
+delta = "6.0.0 -> 7.2.0"
+
+[[audits.system-configuration]]
+who = "sujitn <sujitnair@msn.com>"
+criteria = "safe-to-deploy"
+delta = "0.7.0 -> 0.8.0"
 
 [[trusted.global-hotkey]]
 criteria = "safe-to-deploy"
