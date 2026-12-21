@@ -33,6 +33,12 @@ user-id = 95389 # tauri (tauri-bot)
 start = "2023-01-11"
 end = "2027-12-21"
 
+[[trusted.tauri]]
+criteria = "safe-to-deploy"
+user-id = 95389 # tauri (tauri-bot)
+start = "2020-07-20"
+end = "2027-12-21"
+
 [[trusted.tauri-build]]
 criteria = "safe-to-deploy"
 user-id = 95389 # tauri (tauri-bot)
@@ -79,6 +85,12 @@ end = "2027-12-21"
 criteria = "safe-to-deploy"
 user-id = 95389 # tauri (tauri-bot)
 start = "2021-05-10"
+end = "2027-12-21"
+
+[[trusted.tauri-utils]]
+criteria = "safe-to-deploy"
+user-id = 95389 # tauri (tauri-bot)
+start = "2021-04-14"
 end = "2027-12-21"
 
 [[trusted.tauri-winres]]

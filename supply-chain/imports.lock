@@ -64,6 +64,13 @@ user-id = 95389
 user-login = "tauri-bot"
 user-name = "tauri"
 
+[[publisher.tauri]]
+version = "2.13.1"
+when = "2026-12-12"
+user-id = 95389
+user-login = "tauri-bot"
+user-name = "tauri"
+
 [[publisher.tauri-build]]
 version = "2.8.1"
 when = "2026-12-12"
@@ -115,6 +122,13 @@ user-name = "tauri"
 
 [[publisher.tauri-runtime-wry]]
 version = "2.14.0"
+when = "2026-12-12"
+user-id = 95389
+user-login = "tauri-bot"
+user-name = "tauri"
+
+[[publisher.tauri-utils]]
+version = "2.11.1"
 when = "2026-12-12"
 user-id = 95389
 user-login = "tauri-bot"

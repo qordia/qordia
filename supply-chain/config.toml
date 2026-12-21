@@ -1786,16 +1786,8 @@ criteria = "safe-to-deploy"
 version = "0.13.5"
 criteria = "safe-to-deploy"
 
-[[exemptions.tauri]]
-version = "2.13.0"
-criteria = "safe-to-deploy"
-
 [[exemptions.tauri-plugin-deep-link]]
 version = "2.6.3"
-criteria = "safe-to-deploy"
-
-[[exemptions.tauri-utils]]
-version = "2.11.0"
 criteria = "safe-to-deploy"
 
 [[exemptions.tempfile]]
