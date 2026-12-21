@@ -2,7 +2,8 @@
 
 Every computer that runs Qordia takes a runtime only if Qordia's release key signed it. This page
 says where that key is, who can use it, what a computer trusts, and how the key changes, as
-[ADR 0022](../adr/0022-release-key.md) decided.
+[ADR 0022](../adr/0022-release-key.md) decided; and how each file of a release shows where it was
+built and from what.
 
 ## What is signed
 
@@ -12,6 +13,46 @@ Its signature, `qordia-runtime-<version>.json.jws`, is an ES256 JSON Web Signatu
 header names the version in `qordia.runtime`, so it cannot pass for another version's or for a
 signed desk's. The CLI checks it before it keeps or starts a runtime, the launcher before it keeps
 one, and a runtime before it takes an update ([ADR 0021](../adr/0021-releases-and-updates.md)).
+
+## What is attested
+
+The Release workflow also has GitHub attest how each file of a release was made. An attestation is
+signed through Sigstore with the identity of the workflow's run, not with the release key, and
+GitHub keeps it:
+
+- Provenance ([SLSA](https://slsa.dev/spec/v1.1/provenance) v1) of every file of the GitHub
+  release, of `SHA256SUMS` and of every npm package: the repository, workflow, tag, commit and run
+  that built it, on GitHub's runners.
+- A [CycloneDX](https://cyclonedx.org) SBOM of what each file holds. `npm.cdx.json` describes our
+  npm packages; `qordia-runtime-<platform>.cdx.json` each platform's runtime, of the crates built
+  for it; and `qordia-launcher-win32-<arch>.cdx.json` each Windows launcher. The MSIs hold a runtime
+  and a launcher, so both describe them. The crates' SBOMs list build dependencies too, as some of
+  them build C code into the program, such as OpenSSL's and SQLCipher's.
+- Provenance of each service image and of the Helm chart, kept beside it in GHCR.
+
+The release holds the attestations of its files in `attestations.jsonl`, one Sigstore bundle a line.
+A tag's release is published only once `gh attestation verify` accepts every file's. Only reviewed
+code is attested: a tag's, or the default branch's in a run started by hand. npm packages also carry
+npm's own provenance: npm publishes them with the workflow's identity, which each package trusts
+(trusted publishing), and no token.
+
+## Checking a download
+
+With the [GitHub CLI](https://cli.github.com), check that a file was built by the Release workflow
+from the tag of its version, and see its SBOM. Name the tag: a run started by hand on the default
+branch attests its files too, and they are no release.
+
+```sh
+release=(--repo qordia/qordia --signer-workflow qordia/qordia/.github/workflows/release.yml
+  --source-ref refs/tags/v0.2.0 --deny-self-hosted-runners)
+gh attestation verify qordia-0.2.0-x64.msi "${release[@]}"
+gh attestation verify qordia-0.2.0-x64.msi "${release[@]}" \
+  --predicate-type https://cyclonedx.org/bom --format json
+gh attestation verify oci://ghcr.io/qordia/storage-server:0.2.0 "${release[@]}"
+```
+
+On a computer that cannot reach GitHub's API, add `--bundle attestations.jsonl`, from the release.
+`sha256sum --check --ignore-missing SHA256SUMS` checks files against the release's list.
 
 ## Where the key is
 
@@ -116,3 +157,12 @@ keys.
    releases as its required reviewers and only tags as its deployment branches. Set its variables
    `AWS_ROLE_ARN`, the role's ARN, and `QORDIA_RELEASE_KMS_KEY`, the active key's ARN. Neither is
    a secret.
+6. For npm: have each of our packages trust the publishing job, with npm 11.15 or later and an
+   account with two-factor authentication that may publish it. Then delete the token that
+   published them before, `NPM_TOKEN`. npm trusts the job only for a package it has, so before the
+   release that adds a package, publish its first version by hand and have it trust the job too:
+   the workflow refuses a release with a package npm does not have.
+
+   ```sh
+   npm trust github <package> --file release.yml --repo qordia/qordia --env release --allow-publish
+   ```

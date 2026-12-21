@@ -131,11 +131,14 @@ For maintainers. A release is the version in `packages/cli/package.json`, which 
 2. Once CI passes on `main`, tag that commit `v<version>` and push the tag. The Release workflow
    builds the runtime, the launcher and the MSIs on each platform.
 3. Approve its two jobs: one signs the runtime, in the `release-signing` environment, and the other
-   publishes the GitHub release and the npm packages, in `release`. Then it pushes the images and
-   the chart to GHCR, and runs the quick start from npm on runners with no Rust.
+   publishes the GitHub release and the npm packages, in `release`, once every file is attested and
+   `gh attestation verify` accepts the attestations. Then it pushes the images and the chart to
+   GHCR, and runs the quick start from npm on runners with no Rust.
 4. A pull request that changes `release.yml`, `tools/release` or the launcher builds and signs a
    release with a key made for the run, and tries publishing it with npm's dry run, which publishes
-   nothing. So does running the workflow by hand.
+   nothing. So does running the workflow by hand, which on `main` also attests the release and
+   checks the attestations. A release that adds an npm package needs its first version published
+   by hand first ([How releases are signed](security/releases.md#setting-it-up)).
 
 The release key that signs each release's statement is in AWS KMS, and the signing job reaches it
 through the role and key that the variables `AWS_ROLE_ARN` and `QORDIA_RELEASE_KMS_KEY` of the

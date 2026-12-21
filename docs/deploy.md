@@ -31,8 +31,9 @@ Each installs `qordia-launcher.exe` and the runtime in `runtimes\<version>`, and
 
 The MSIs are not signed with Authenticode yet, so SmartScreen warns a user who downloads one in a
 browser. One that you deploy with Intune, Configuration Manager or Group Policy is not warned of.
-Check a download against `SHA256SUMS` on the release. The launcher checks each runtime against the
-release's signed statement before it runs it.
+Check a download against `SHA256SUMS` on the release, or [check its
+attestations](security/releases.md#checking-a-download), which say how it was built and what it
+holds. The launcher checks each runtime against the release's signed statement before it runs it.
 
 ## Install silently
 

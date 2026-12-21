@@ -6,7 +6,8 @@
 - Changes: the build plan's M9 tasks (no Authenticode or notarisation for the first releases, our
   own updater instead of the Tauri updater plugin, Linux only if it builds, Fixed Version WebView2
   through Microsoft's policy) and E7's updater tasks, which this decision replaces
-- Amended: 2026-12-20, E7 (update rings and a mirror, under Updates)
+- Amended: 2026-12-20, E7 (update rings and a mirror, under Updates); 2026-12-21, E7 (attestations
+  and trusted publishing, under Releases)
 
 ## Context
 
@@ -37,7 +38,8 @@ can pin one, and update it. Three things shape the design:
 - **Builds hold no secrets.** `release.yml` builds the runtime, the launcher and the installers for
   win32-x64 (`windows-latest`), win32-arm64 (`windows-11-arm`) and darwin-universal, and, while it
   builds, linux-x64 as the runtime and its npm package alone. A job packs our npm packages, writes
-  CycloneDX SBOMs (`pnpm sbom`, `cargo-cyclonedx`) and bundles `tools/release/sign.mjs`, with the
+  CycloneDX SBOMs of them (`pnpm sbom`) and of each platform's runtime and launcher
+  (`cargo-cyclonedx`), and bundles `tools/release/sign.mjs`, with the
   CLI's `runtimeStatement`, `signRuntime` and the check `tools/release/pack.mjs` makes of a package,
   into one file with esbuild (`bundle.mjs`). A run started by hand builds everything and publishes
   nothing.
@@ -53,9 +55,16 @@ can pin one, and update it. Three things shape the design:
   packages, publishes the release, and publishes the other packages, the CLI and `create-qordia`
   last. So no CLI is on npm before the runtime it fetches. Each step skips what is already done, so
   a failed run is run again. A pull request's run tries it with `--dry-run`, which checks every file
-  is there, has npm check each package and publishes nothing. npm packages carry provenance; a
-  pre-release goes to the `next` tag. After it, a job pushes the service images and the Helm chart
-  to GHCR, and another runs the quick start from npm on runners with no Rust.
+  is there, has npm check each package and publishes nothing. npm publishes with the job's identity,
+  which each package trusts (trusted publishing), adds provenance and takes no token; a pre-release
+  goes to the `next` tag. After it, jobs push the service images and the Helm chart to GHCR, and
+  another runs the quick start from npm on runners with no Rust.
+- **Every file is attested (E7).** Before publishing, jobs have GitHub attest, through Sigstore and
+  with the run's identity, the provenance of every file and npm package and each SBOM of the files
+  it describes, and check them all with `gh attestation verify`: a tag is published only if they
+  pass. A run started by hand on the default branch does the same; no other run attests anything.
+  The images and the chart are attested as they are pushed. [How releases are
+  signed](../security/releases.md#what-is-attested) says what each covers.
 - **Only the statement is signed, for now.** Windows binaries carry no Authenticode signature and
   macOS ones are not notarised. The CLI's download is checked by the statement, which is what
   protects it. Installers downloaded in a browser warn the user (SmartScreen on Windows; on macOS,
