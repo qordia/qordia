@@ -28,10 +28,10 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@finos/fdc3-agent-proxy": "3.0.0",
-    "@finos/fdc3-context": "3.0.0",
-    "@finos/fdc3-schema": "3.0.0",
-    "@finos/fdc3-standard": "3.0.0",
+    "@finos/fdc3-agent-proxy": "3.0.1",
+    "@finos/fdc3-context": "3.0.1",
+    "@finos/fdc3-schema": "3.0.1",
+    "@finos/fdc3-standard": "3.0.1",
     "@qordia/protocol": "workspace:*",
     "uuid": "^14.0.3"
   }

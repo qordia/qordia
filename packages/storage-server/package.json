@@ -33,7 +33,7 @@
   "dependencies": {
     "@qordia/protocol": "workspace:*",
     "@qordia/storage-provider-kit": "workspace:*",
-    "jose": "6.2.19"
+    "jose": "6.3.1"
   },
   "devDependencies": {
     "@qordia/storage-conformance": "workspace:*"

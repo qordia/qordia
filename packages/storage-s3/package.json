@@ -28,7 +28,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "3.1184.0",
+    "@aws-sdk/client-s3": "3.1189.0",
     "@qordia/protocol": "workspace:*",
     "@qordia/storage-provider-kit": "workspace:*"
   }

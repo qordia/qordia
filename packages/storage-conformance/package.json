@@ -32,6 +32,6 @@
   },
   "dependencies": {
     "@qordia/protocol": "workspace:*",
-    "jose": "6.2.19"
+    "jose": "6.3.1"
   }
 }
