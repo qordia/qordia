@@ -2,8 +2,8 @@
 
 Every computer that runs Qordia takes a runtime only if Qordia's release key signed it. This page
 says where that key is, who can use it, what a computer trusts, and how the key changes, as
-[ADR 0022](../adr/0022-release-key.md) decided; and how each file of a release shows where it was
-built and from what.
+[ADR 0022](../adr/0022-release-key.md) decided; how each file of a release shows where it was
+built and from what; and how what it is built from is chosen.
 
 ## What is signed
 
@@ -138,6 +138,34 @@ If the next key may have leaked, release with it dropped from `runtime-keys.json
 key in its place. A key scheduled for deletion by mistake can be restored during its waiting period;
 once it is gone, act as if it leaked.
 
+## Dependencies
+
+A release is built only from the versions in `Cargo.lock` and `pnpm-lock.yaml`, and those change
+only by a reviewed pull request:
+
+- **Updates.** Each week Dependabot opens one pull request an ecosystem (npm, Rust crates, GitHub
+  Actions and the images' base) with the minor and patch versions at least seven days old, and
+  one for each major version. Security updates do not wait the seven days.
+- **Age.** pnpm takes no version under three days old (`minimumReleaseAge` in
+  `pnpm-workspace.yaml`), even for a package added by hand, which leaves time for a malicious
+  one to be found and taken down. It refuses a lockfile that holds one too. A fix of an advisory
+  that cannot wait goes in its `minimumReleaseAgeExclude` as `<name>@<version>`, with why, until
+  it is three days old.
+- **Audits.** `cargo xtask check vet` passes only if each crate, at its version, has been audited
+  by us or by an organisation that `supply-chain/config.toml` imports the audits of (Mozilla,
+  Google, the Bytecode Alliance, Zcash, ISRG and Embark), or is exempted there. A new crate, or a
+  new version, needs `cargo vet certify` once someone has read it, or `cargo vet add-exemption`
+  with the reason it is accepted unread. The crates there when this began are exempted. The check
+  uses the imported audits in `supply-chain/imports.lock` alone, so a Dependabot pull request of
+  crates fails it until a maintainer runs `cargo vet` on its branch, which fetches the newest, and
+  commits what it changes.
+- **Advisories.** `cargo xtask check deny` fails on any advisory against a crate of the runtime
+  on Windows, macOS or Linux, and `cargo xtask check audit` on a high or critical one against any
+  npm package in `pnpm-lock.yaml`, as the published packages bundle some that they do not depend
+  on. One that does not apply goes, with why, in `deny.toml`'s `ignore` for a crate, or in
+  `pnpm-workspace.yaml`'s `auditConfig.ignoreGhsas` for an npm package. The Security workflow
+  runs both each day, so an advisory published after the last commit fails too.
+
 ## Setting it up
 
 For maintainers, once, and again for each new key. Nothing here goes in the repository but public
@@ -177,3 +205,6 @@ keys.
    ```sh
    npm trust github <package> --file release.yml --repo qordia/qordia --env release --allow-publish
    ```
+
+7. In the repository's settings, turn on immutable releases, so a published release's files and
+   tag cannot change; secret scanning with push protection; and Dependabot security updates.

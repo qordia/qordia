@@ -103,7 +103,7 @@ jobs:
 
       - uses: taiki-e/install-action@v2
         with:
-          tool: cargo-deny,cargo-machete,cargo-llvm-cov,wasm-pack
+          tool: cargo-deny,cargo-machete,cargo-vet,cargo-llvm-cov,wasm-pack
 
       - name: Install JS dependencies
         run: pnpm install --frozen-lockfile
@@ -315,11 +315,14 @@ jobs:
       - name: Install JS dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Build the storage server's image
+        run: docker build -f packages/storage-server/Dockerfile -t qordia-storage-server:test .
+
+      # The image too, as each release publishes it.
       - name: Conformance
         run: pnpm test:storage
-
-      - name: Build the storage server's image
-        run: docker build -f packages/storage-server/Dockerfile .
+        env:
+          QORDIA_TEST_STORAGE_IMAGE: qordia-storage-server:test
 
       - name: Check the Helm chart
         run: >-

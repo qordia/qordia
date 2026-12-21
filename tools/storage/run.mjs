@@ -1,13 +1,15 @@
 // `pnpm test:storage`: each provider against its real database, and the conformance suite against
 // each storage service, whose audit records it then reads on stdout, on databases in Docker, and
 // against the sample service in Python, with tokens of a sign-in provider on this computer. On each
-// database it also runs the Node service's `prune` and `erase`.
+// database it also runs the Node service's `prune` and `erase`. With `QORDIA_TEST_STORAGE_IMAGE`
+// naming an image of the Node service, on Linux, it runs the suite on that image too, on each
+// database.
 // `node tools/storage/run.mjs @qordia/storage-s3` tests only the providers named, and `python` the
 // sample, which needs no Docker.
 import { deepEqual, equal, ok } from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -25,6 +27,7 @@ const TARGET = process.env['CARGO_TARGET_DIR'] ?? 'target';
 const RUST = `${TARGET}/debug/qordia-state-server${process.platform === 'win32' ? '.exe' : ''}`;
 const SERVER = 'packages/storage-server/dist/main.js';
 const SAMPLE = 'examples/storage-python';
+const IMAGE = process.env['QORDIA_TEST_STORAGE_IMAGE'];
 const VENV = `${TARGET}/storage-python/venv`;
 /** How long a service may take to start, and to answer, in ms. */
 const START = 60_000;
@@ -42,6 +45,8 @@ if (chosen.length === 0 && !withPython)
 if (chosen.some(({ rust }) => rust)) run('cargo', ['build', '-p', 'qordia-state-server'], '.');
 const issuer = await testIssuer();
 const desks = mkdtempSync(join(tmpdir(), 'qordia-desks-'));
+// For the image's user too.
+chmodSync(desks, 0o755);
 mkdirSync(join(desks, 'trading'));
 writeFileSync(join(desks, 'trading', 'qordia.json'), JSON.stringify(manifest()));
 /** @type {string[]} */
@@ -98,6 +103,11 @@ async function test(database) {
     }
     const [a, b] = services;
     if (a && b) await report(`${a.name} and ${b.name} share a database`, () => shared(a, b));
+    if (IMAGE !== undefined) {
+      await report(`conformance of the image on ${provider}`, () =>
+        testImage(IMAGE, provider, node),
+      );
+    }
   } finally {
     for (const service of services) {
       service.stop();
@@ -133,6 +143,20 @@ async function report(name, work) {
 }
 
 /**
+ * What every service is told beside its provider's settings: the issuer, where to listen, and the
+ * desks.
+ * @param {string} listen
+ */
+function told(listen) {
+  return {
+    QORDIA_ISSUER: issuer.issuer,
+    QORDIA_AUDIENCE: AUDIENCE,
+    QORDIA_LISTEN: listen,
+    QORDIA_DESKS: desks,
+  };
+}
+
+/**
  * Starts the service `command` with `env` and the issuer's settings, and keeps the lines it writes
  * on stdout.
  * @param {string} name
@@ -143,12 +167,7 @@ async function report(name, work) {
  */
 async function start(name, command, args, env) {
   const listen = `127.0.0.1:${String(await freePort())}`;
-  const settings = {
-    QORDIA_ISSUER: issuer.issuer,
-    QORDIA_AUDIENCE: AUDIENCE,
-    QORDIA_LISTEN: listen,
-    QORDIA_DESKS: desks,
-  };
+  const settings = told(listen);
   const child = spawn(command, args, {
     env: { ...process.env, ...settings, ...env },
     stdio: ['ignore', 'pipe', 'inherit'],
@@ -172,6 +191,28 @@ async function start(name, command, args, env) {
     throw error;
   }
   return { name, url, stop, lines };
+}
+
+/**
+ * Runs the suite on the image `image` of the Node service on `provider` with `env`, on this
+ * computer's network, where the issuer and the databases are, with the desks at the same path.
+ * The image runs what the Node service does: the suite checks that it holds all it needs. Ending
+ * `docker` ends the container, through `--init`, and `--rm` removes it.
+ * @param {string} image
+ * @param {string} provider
+ * @param {Env} env
+ */
+async function testImage(image, provider, env) {
+  // Each `--env` without a value passes the variable that `start` gives `docker`.
+  const passed = Object.keys({ ...told(''), ...env }).flatMap((key) => ['--env', key]);
+  const volume = ['--volume', `${desks}:${desks}:ro`];
+  const args = ['run', '--rm', '--init', '--network', 'host', ...passed, ...volume, image];
+  const service = await start(`the image on ${provider}`, 'docker', args, env);
+  try {
+    await conform(service);
+  } finally {
+    service.stop();
+  }
 }
 
 /**

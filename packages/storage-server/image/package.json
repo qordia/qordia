@@ -1,0 +1,14 @@
+{
+  "name": "@qordia/storage-server-image",
+  "version": "0.0.0",
+  "private": true,
+  "description": "What the storage server's image installs: the server and the first-party providers, at the versions pnpm-lock.yaml pins (../Dockerfile).",
+  "license": "MIT OR Apache-2.0",
+  "dependencies": {
+    "@qordia/storage-mongodb": "workspace:*",
+    "@qordia/storage-postgres": "workspace:*",
+    "@qordia/storage-s3": "workspace:*",
+    "@qordia/storage-server": "workspace:*",
+    "@qordia/storage-sqlserver": "workspace:*"
+  }
+}

@@ -86,7 +86,7 @@ TypeScript (`packages/`):
 - `cli`: the `qordia` CLI. It downloads, verifies and caches the prebuilt runtime, and never requires Rust. `create` and `add app|module|extension` write desks and their parts from `templates/`, `dev` and `run` open a desk, `validate` checks a desk or a policy file as the runtime does, `package` writes a desk for a web server or an installer of it with its runtime, `doctor` and `diagnostics` check a computer and collect a desk's diagnostics, its theme commands check, start, preview and add themes, `storage serve` and `storage test` run the storage service a desk installs and the protocol tests against any service, `verify` checks a file of a Qordia release by its attestations, and `qordia extension pack` writes the npm packages of an extension's binaries.
 - `create-qordia`: `npx create-qordia`, which runs `qordia create`.
 - `runtime-<os>-<arch>`: platform packages (`@qordia/runtime-win32-x64`, `-win32-arm64`, `-darwin-universal`, `-linux-x64`) that carry the signed runtime binary as optional dependencies of the CLI, the same pattern esbuild uses. A direct download from release assets is the fallback.
-- `storage-server`: `@qordia/storage-server`, the Node storage service (Storage Protocol v1, ADR 0008), also built as a Docker image with a Helm chart. It checks tokens and limits and keeps users apart by the token; a provider package holds the documents. Its commands delete the documents of users who left. The desk never holds database credentials.
+- `storage-server`: `@qordia/storage-server`, the Node storage service (Storage Protocol v1, ADR 0008), also built as a Docker image, of the versions `pnpm-lock.yaml` pins (`image/`), with a Helm chart. It checks tokens and limits and keeps users apart by the token; a provider package holds the documents. Its commands delete the documents of users who left. The desk never holds database credentials.
 - `storage-provider-kit`: the `StorageProvider` interface, `MemoryProvider`, the provider contract tests (`checkProvider`) and scan helpers.
 - `storage-postgres`, `storage-sqlserver`, `storage-mongodb`, `storage-s3`: the first-party providers, configured by environment variables.
 - `storage-conformance`: the protocol test suite and its CLI, for any storage service in any language. Every first-party service passes it.
@@ -109,12 +109,12 @@ Other:
 - Auth: our own OpenID Connect client rules in `qordia-auth`, `jsonwebtoken`, `keyring-core`, and `tauri-plugin-deep-link` (ADR 0005).
 - Official Tauri plugins: single-instance, window-state, updater, notification, deep-link, global-shortcut.
 - TypeScript 5 strict, pnpm workspaces, tsup, Vite, Vitest, `@finos/fdc3` and `@finos/fdc3-schema` 3.0.x (pinned) for types and schemas. Node.js 22 or later for every package and the CLI; the CLI downloads the runtime only on Node.js 22.21 or 24.5 and later, which use the computer's proxy and certificates.
-- Quality tools: clippy (pedantic plus selected restriction lints), rustfmt, cargo-deny, cargo-machete, cargo-llvm-cov, cargo-fuzz, proptest, miri (core and domain crates), eslint (strict-type-checked), prettier, jscpd. Releases use Changesets.
+- Quality tools: clippy (pedantic plus selected restriction lints), rustfmt, cargo-deny, cargo-vet, pnpm audit, cargo-machete, cargo-llvm-cov, cargo-fuzz, proptest, miri (core and domain crates), eslint (strict-type-checked), prettier, jscpd. Releases use Changesets.
 
 ## Commands
 - `pnpm i && pnpm build`: build all packages
 - `pnpm dev`: run the shell with the example apps and hot reload
-- `cargo xtask check`: run every quality gate (fmt, clippy, deny, machete, deps-direction, jscpd, tests, coverage thresholds)
+- `cargo xtask check`: run every quality gate (fmt, clippy, deny, vet, audit, machete, deps-direction, jscpd, tests, coverage thresholds)
 - `cargo xtask codegen`: regenerate Rust and TS types from `schemas/`
 - `pnpm test`: run Vitest; `cargo test --workspace` runs the Rust tests
 - `pnpm conformance`: run the FDC3 3.0 conformance suite against the shell (and over the bridge once M7 is done)

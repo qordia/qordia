@@ -11,7 +11,7 @@ use crate::{codegen, coverage, deps, hygiene, miri, process};
 /// A gate and the name it is selected by.
 type Step = (&'static str, fn(&Path) -> Result);
 
-const STEPS: [Step; 10] = [
+const STEPS: [Step; 12] = [
     ("fmt", |root| {
         process::run("cargo", &["fmt", "--all", "--check"], root)
     }),
@@ -22,6 +22,12 @@ const STEPS: [Step; 10] = [
     ("machete", |root| process::run("cargo", &["machete"], root)),
     ("deny", |root| {
         process::run("cargo", &["deny", "check"], root)
+    }),
+    ("vet", |root| {
+        process::run("cargo", &["vet", "--locked"], root)
+    }),
+    ("audit", |root| {
+        process::run("pnpm", &["audit", "--audit-level", "high"], root)
     }),
     ("jscpd", |root| {
         process::run("pnpm", &["exec", "jscpd", "--config", ".jscpd.json"], root)
@@ -126,8 +132,8 @@ mod tests {
         assert_eq!(
             names(&select(&[]).unwrap()),
             [
-                "fmt", "hygiene", "deps", "codegen", "clippy", "machete", "deny", "jscpd", "test",
-                "miri"
+                "fmt", "hygiene", "deps", "codegen", "clippy", "machete", "deny", "vet", "audit",
+                "jscpd", "test", "miri"
             ]
         );
     }
@@ -138,7 +144,7 @@ mod tests {
         assert_eq!(names(&select(&args).unwrap()), ["deps", "clippy"]);
         let args = ["--except", "test", "miri"].map(str::to_owned);
         let left = select(&args).unwrap();
-        assert_eq!(names(&left), names(&STEPS[..8]));
+        assert_eq!(names(&left), names(&STEPS[..10]));
         let error = select(&["nope".to_owned()]).unwrap_err().to_string();
         assert!(error.starts_with("unknown step `nope`; steps: fmt, hygiene"));
     }

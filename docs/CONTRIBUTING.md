@@ -82,7 +82,7 @@ mistake, the runtime says where it is and how to fix it.
 For the checks you also need:
 
 ```sh
-cargo install cargo-deny cargo-machete cargo-llvm-cov wasm-pack
+cargo install cargo-deny cargo-machete cargo-vet cargo-llvm-cov wasm-pack
 ```
 
 ## Before you open a pull request
@@ -94,8 +94,10 @@ pnpm test
 ```
 
 The first runs the gates that CI does: formatting, lints, which crate may depend on which, licences,
-copied code, tests and coverage. `cargo xtask check deps clippy` runs only the ones you name. Miri,
-which looks for undefined behaviour, needs a nightly toolchain and half an hour, so leave it to CI.
+advisories, the audits of each crate, copied code, tests and coverage. A crate you add or update
+fails `vet` until it is audited or exempted ([dependencies](security/releases.md#dependencies)).
+`cargo xtask check deps clippy` runs only the ones you name. Miri, which looks for undefined
+behaviour, needs a nightly toolchain and half an hour, so leave it to CI.
 
 - Read [the engineering standards](ENGINEERING_STANDARDS.md). Functions stay under 60 lines, nothing
   recurses, and no code outside tests may panic.

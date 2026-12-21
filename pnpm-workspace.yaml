@@ -1,9 +1,22 @@
 packages:
   - apps/*
   - packages/*
+  - packages/storage-server/image
   - modules/*
   - examples/*
   - examples/modules/*
+
+# A version must be three days old before pnpm takes it, which leaves time for a malicious one to be
+# found and taken down (docs/security/releases.md).
+minimumReleaseAge: 4320
+
+# Advisories that `pnpm audit` accepts, each with why (docs/security/releases.md).
+auditConfig:
+  ignoreGhsas:
+    # Vite 5's development server, which only the website uses, on this computer alone: VitePress 1
+    # needs Vite 5, which has no fix. They go when the website moves to VitePress 2.
+    - GHSA-587h-7wmj-h5pm
+    - GHSA-p4f5-76q4-ffq7
 
 # pnpm 11 blocks dependency install scripts unless they are listed here.
 allowBuilds:

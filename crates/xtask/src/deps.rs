@@ -165,8 +165,9 @@ fn rust_violations(meta: &Metadata) -> Vec<String> {
 /// Only `@qordia/protocol` (and the shell itself) may depend on `@tauri-apps/*`.
 fn ts_violations(root: &Path) -> Result<Vec<String>> {
     let mut violations = Vec::new();
+    let globs = workspace_globs(root)?;
     for file in repo::files(root)? {
-        if !is_workspace_package_json(&file) {
+        if !is_workspace_package_json(&file, &globs) {
             continue;
         }
         let json: serde_json::Value = serde_json::from_str(&repo::read(root, &file)?)?;
@@ -190,12 +191,31 @@ fn ts_violations(root: &Path) -> Result<Vec<String>> {
     Ok(violations)
 }
 
-fn is_workspace_package_json(file: &str) -> bool {
-    let parts: Vec<&str> = file.split('/').collect();
-    matches!(
-        parts.as_slice(),
-        [group, _, "package.json"] if ["apps", "packages", "modules", "examples"].contains(group)
-    ) || matches!(parts.as_slice(), ["examples", "modules", _, "package.json"])
+/// The folders of the workspace's packages, as `pnpm-workspace.yaml` lists them, such as
+/// `packages/*`.
+fn workspace_globs(root: &Path) -> Result<Vec<String>> {
+    let text = repo::read(root, "pnpm-workspace.yaml")?;
+    let listed = text
+        .lines()
+        .skip_while(|line| line.trim() != "packages:")
+        .skip(1);
+    let globs = listed.map_while(|line| line.trim().strip_prefix("- "));
+    Ok(globs.map(str::to_owned).collect())
+}
+
+/// Whether `file` is the `package.json` of a folder that one of `globs` matches, where `*` stands
+/// for one folder.
+fn is_workspace_package_json(file: &str, globs: &[String]) -> bool {
+    let Some(folder) = file.strip_suffix("/package.json") else {
+        return false;
+    };
+    globs.iter().any(|glob| {
+        glob.split('/').count() == folder.split('/').count()
+            && glob
+                .split('/')
+                .zip(folder.split('/'))
+                .all(|(part, name)| part == "*" || part == name)
+    })
 }
 
 #[cfg(test)]
@@ -284,20 +304,16 @@ mod tests {
 
     #[test]
     fn package_json_scope_is_the_workspace_globs() {
-        assert!(is_workspace_package_json("packages/platform/package.json"));
-        assert!(is_workspace_package_json("modules/dock/package.json"));
-        assert!(!is_workspace_package_json("package.json"));
-        assert!(!is_workspace_package_json(
-            "packages/platform/node_modules/x/package.json"
-        ));
         let root = crate::repo::root().unwrap();
-        let workspace = std::fs::read_to_string(root.join("pnpm-workspace.yaml")).unwrap();
-        let globs = workspace
-            .lines()
-            .filter_map(|line| line.trim().strip_prefix("- "));
-        for glob in globs {
-            let file = format!("{}/package.json", glob.replace('*', "x"));
-            assert!(is_workspace_package_json(&file), "{file}");
-        }
+        let globs = workspace_globs(&root).unwrap();
+        assert!(globs.contains(&"packages/*".to_owned()), "{globs:?}");
+        assert!(!globs.iter().any(|glob| glob.contains(':')), "{globs:?}");
+        let ours = |file| is_workspace_package_json(file, &globs);
+        assert!(ours("packages/platform/package.json"));
+        assert!(ours("examples/modules/x/package.json"));
+        assert!(ours("packages/storage-server/image/package.json"));
+        assert!(!ours("package.json"));
+        assert!(!ours("packages/platform/node_modules/x/package.json"));
+        assert!(!ours("templates/desk/package.json"));
     }
 }

@@ -1,20 +1,27 @@
 # cargo-deny: advisories, licences, bans and sources. Run by `cargo xtask check deny`.
 
 [graph]
-# Windows and macOS are the supported targets; Linux-only crates (GTK) are not shipped yet.
+# The targets of the runtimes a release ships (tools/release/sboms.mjs).
 targets = [
   "x86_64-pc-windows-msvc",
   "aarch64-pc-windows-msvc",
   "x86_64-apple-darwin",
   "aarch64-apple-darwin",
+  "x86_64-unknown-linux-gnu",
 ]
 all-features = true
 
 [advisories]
 # Any vulnerability, unsound or unmaintained crate fails. Accepted advisories go in
-# `ignore` with the reason and the milestone that removes them.
+# `ignore` with the reason and the milestone or change that removes them.
 yanked = "deny"
-ignore = []
+ignore = [
+  # Unmaintained since zbus 6 took them in. tauri-plugin-single-instance 2.5, its newest release
+  # but an alpha, reaches them through zbus 5 on Linux; they go once it moves to zbus 6.
+  { id = "RUSTSEC-2026-0370", reason = "zvariant, through zbus 5" },
+  { id = "RUSTSEC-2026-0371", reason = "zbus_names, through zbus 5" },
+  { id = "RUSTSEC-2026-0372", reason = "zvariant_derive, through zbus 5" },
+]
 
 [licenses]
 # Only licences actually present in the tree; add one when a new dependency needs it.
@@ -33,7 +40,11 @@ allow = [
 ]
 confidence-threshold = 0.9
 # SQLCipher (E6): SQLite's own "blessing" puts it in the public domain, and the WTFPL asks nothing.
-exceptions = [{ crate = "sqlcipher-src", allow = ["blessing", "WTFPL"] }]
+# target-lexicon: only the build scripts of the GTK crates on Linux run it.
+exceptions = [
+  { crate = "sqlcipher-src", allow = ["blessing", "WTFPL"] },
+  { crate = "target-lexicon", allow = ["Apache-2.0 WITH LLVM-exception"] },
+]
 
 [bans]
 # Tauri's tree pulls several versions of some crates (windows-sys, bitflags...). Duplicates

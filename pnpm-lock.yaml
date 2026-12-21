@@ -546,6 +546,24 @@ importers:
         specifier: workspace:*
         version: link:../storage-conformance
 
+  packages/storage-server/image:
+    dependencies:
+      '@qordia/storage-mongodb':
+        specifier: workspace:*
+        version: link:../../storage-mongodb
+      '@qordia/storage-postgres':
+        specifier: workspace:*
+        version: link:../../storage-postgres
+      '@qordia/storage-s3':
+        specifier: workspace:*
+        version: link:../../storage-s3
+      '@qordia/storage-server':
+        specifier: workspace:*
+        version: link:..
+      '@qordia/storage-sqlserver':
+        specifier: workspace:*
+        version: link:../../storage-sqlserver
+
   packages/storage-sqlserver:
     dependencies:
       '@qordia/protocol':
