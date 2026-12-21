@@ -1,5 +1,16 @@
 # create-qordia
 
+## 0.1.0-rc.1
+
+### Patch Changes
+
+- Updated dependencies [f3267d1]
+- Updated dependencies [e413f06]
+- Updated dependencies [e413f06]
+- Updated dependencies [e413f06]
+- Updated dependencies [e413f06]
+  - @qordia/cli@0.1.0-rc.1
+
 ## 0.1.0-rc.0
 
 ### Minor Changes

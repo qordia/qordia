@@ -1,5 +1,42 @@
 # @qordia/cli
 
+## 0.1.0-rc.1
+
+### Minor Changes
+
+- f3267d1: `qordia mcp` serves the desk in its folder to an AI coding tool over MCP, on standard input and
+  output. Its tools are `validate`, the same check and text as `qordia validate`; `schema`;
+  `search_docs` and `read_doc`, over the docs of the CLI's own version, which its package now holds
+  with the schemas; and `add`, as `qordia add` does, installing nothing. It works only in the desk's
+  folder, the one it starts in or the one it is given.
+  
+  `qordia create` also writes what AI coding tools read: `AGENTS.md`, `CLAUDE.md`, the skill
+  `qordia-desk` in `.agents/skills` and `.claude/skills`, and `.mcp.json` and `.cursor/mcp.json`,
+  which start `qordia mcp`. See https://qordia.app/docs/ai-coding-tools.
+- e413f06: A key in `runtime-keys.json` may be retired with `qordia.signed`, the versions it signed: the CLI,
+  the launcher and the runtime trust it for those versions alone, so the release key can change (see
+  `docs/security/releases.md`). A key set that lists a key twice is refused. The library's
+  `signRuntime` takes a `Signer` in place of a private key, as `keySigner(key)` and `pemSigner(pem)`
+  give, so a key service that never gives out its key can sign a release.
+- e413f06: Machine policy has two new settings: `UpdateRing` (`pilot` or `broad`), whether a computer takes
+  each version of Qordia as soon as it is released or once it has been out for a week, and
+  `UpdateMirrorUrl`, a folder of the computer's own that the launcher and the runtime fetch versions
+  and channels from in place of qordia.app and GitHub. The heartbeat names the channel and the ring
+  each installation updates in, and the admin service's fleet counts installations by them.
+  `@qordia/protocol`'s `Policy` and `FleetGroup` types have them, and `qordia validate` checks the
+  settings. See `docs/deploy.md`.
+- e413f06: `qordia verify <files...>` checks that Qordia's Release workflow built each file, such as an MSI or
+  one of Qordia's npm packages, on GitHub's runners, as its provenance attestation, signed through
+  Sigstore, says, and lists the SBOMs that describe it. It asks GitHub for the attestations, with the
+  token in `GH_TOKEN` or `GITHUB_TOKEN` if one is set, or reads them from a release's
+  `attestations.jsonl` with `--bundle`; `--source-ref` names the tag they must be built from.
+
+### Patch Changes
+
+- e413f06: `qordia doctor` says when WebView2 is older than the runtime's minimum, 120.0.2210.55, which the
+  runtime now checks as it starts.
+- @qordia/theme@0.1.0-rc.1
+
 ## 0.1.0-rc.0
 
 ### Minor Changes
