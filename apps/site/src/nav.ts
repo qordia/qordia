@@ -40,6 +40,7 @@ export const SIDEBAR: Group[] = [
     pages: [
       page('Install Qordia', '/docs/deploy'),
       page('Supported platforms', '/docs/platforms'),
+      page('Deploy with your tools', '/docs/deploy-tools'),
       page('Machine policy', '/docs/policy'),
       page('The network', '/docs/network'),
       page('Sign-in and tokens', '/docs/security/auth'),

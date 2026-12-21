@@ -29,6 +29,7 @@ write(
   `qordia-runtime-darwin-universal-${VERSION}.tgz`,
 );
 write('msis', `qordia-${VERSION}-x64.msi`, `qordia-${VERSION}-x64-user.msi`);
+write('packages/policy', `qordia-policy-${VERSION}.zip`);
 write('packages/npm', `qordia-cli-${VERSION}.tgz`, `qordia-theme-${VERSION}.tgz`);
 write(
   'packages/sbom',
@@ -53,6 +54,7 @@ describe('what a release attests', () => {
       `qordia-runtime-${VERSION}.json.jws`,
       `qordia-runtime-win32-x64-${VERSION}.tgz`,
       `qordia-runtime-darwin-universal-${VERSION}.tgz`,
+      `qordia-policy-${VERSION}.zip`,
       `qordia-${VERSION}-x64.msi`,
       `qordia-${VERSION}-x64-user.msi`,
       ...kept,

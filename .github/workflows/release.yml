@@ -130,6 +130,14 @@ jobs:
       - name: SBOMs
         run: node tools/release/sboms.mjs "$RUNNER_TEMP/packages/sbom"
 
+      # For IT, beside the MSIs: the Group Policy templates, the macOS profile and a sample policy
+      # file. docs/deploy-tools.md
+      - name: Policy templates
+        run: |
+          version=$(node -p "require('./packages/cli/package.json').version")
+          mkdir -p "$RUNNER_TEMP/packages/policy"
+          cd policy && zip -X -r "$RUNNER_TEMP/packages/policy/qordia-policy-$version.zip" .
+
       - uses: actions/upload-artifact@v7
         with:
           name: packages

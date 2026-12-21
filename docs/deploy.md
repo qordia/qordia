@@ -25,12 +25,16 @@ Each [release](https://github.com/qordia/qordia/releases) has four MSIs:
 | `qordia-<version>-x64-user.msi` | The user who installs it, with no administrator | `%LOCALAPPDATA%\Programs\Qordia` |
 | `qordia-<version>-arm64-user.msi` | The same, on an Arm computer | `%LOCALAPPDATA%\Programs\Qordia` |
 
+Give each computer the MSIs of its own architecture only. Windows on Arm installs an x64 MSI too,
+into the same folder, and removing one would then break the other.
+
 Each installs `qordia-launcher.exe` and the runtime in `runtimes\<version>`, and registers
 `qordia://` links for the launcher, under `HKEY_LOCAL_MACHINE` for every user and under
 `HKEY_CURRENT_USER` for one. It adds no Start menu entry: users open desks from links.
 
 The MSIs are not signed with Authenticode yet, so SmartScreen warns a user who downloads one in a
-browser. One that you deploy with Intune, Configuration Manager or Group Policy is not warned of.
+browser. One that you deploy with Intune, Configuration Manager or Group Policy is not warned of:
+[deploy with your tools](deploy-tools.md) says how.
 Check a download against `SHA256SUMS` on the release, or [check its
 attestations](security/releases.md#checking-a-download), which say how it was built and what it
 holds. The launcher checks each runtime against the release's signed statement before it runs it.

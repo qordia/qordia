@@ -29,6 +29,7 @@ import { NPM_SBOM, PLATFORMS, launcherSbom, runtimeSbom } from './sboms.mjs';
  */
 export function subjects(release, version) {
   const published = listed(release, `signed/mirror/v${version}`, '');
+  const policy = one(listed(release, 'packages/policy', '.zip'), `qordia-policy-${version}.zip`);
   const msis = listed(release, 'msis', '.msi');
   const npm = listed(release, 'packages/npm', '.tgz');
   const sbom = (/** @type {string} */ name) => join(release, 'packages/sbom', name);
@@ -47,7 +48,7 @@ export function subjects(release, version) {
     .filter((file) => !existsSync(file))
     .map((file) => basename(file));
   if (missing.length > 0) throw new Error(`packages/sbom holds no ${missing.join(', ')}`);
-  const assets = [...published, ...msis, ...sboms.keys()];
+  const assets = [...published, policy, ...msis, ...sboms.keys()];
   const sums = join(release, 'subjects', 'SHA256SUMS');
   return { assets, sums, attested: [...assets, sums, ...npm], sboms };
 }
