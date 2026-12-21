@@ -23,6 +23,13 @@ export type UpdateMode = 'off' | 'managed' | 'self';
  */
 export type UpdateChannel = 'stable' | 'beta';
 /**
+ * When Qordia takes a version, from the latest to the earliest.
+ *
+ * This interface was referenced by `Policy`'s JSON-Schema
+ * via the `definition` "UpdateRing".
+ */
+export type UpdateRing = 'broad' | 'pilot';
+/**
  * A list of strings. Once set, even empty, it applies: only what it names is allowed.
  *
  * This interface was referenced by `Policy`'s JSON-Schema
@@ -58,6 +65,14 @@ export interface Policy {
    * Which versions count as the newest: for a desk that pins none, which opens with the newest version installed, and for the updates UpdateMode self fetches. stable: releases only. beta: releases and pre-releases. When the computer's policy and the user's set it differently, stable applies, so a computer's policy that sets stable keeps users from beta. Not set, as Disabled in the Group Policy editor leaves it: stable.
    */
   UpdateChannel?: UpdateChannel;
+  /**
+   * When UpdateMode self takes a version its channel offers. pilot: as soon as it is released. broad: once it has been out for 7 days and Qordia has not held it back. When the computer's policy and the user's set it differently, broad applies. Not set, as Disabled in the Group Policy editor leaves it: pilot. On a mirror UpdateMirrorUrl names, the mirror's own channel files decide.
+   */
+  UpdateRing?: UpdateRing;
+  /**
+   * Where Qordia fetches its versions and its channels' files instead of from qordia.app and GitHub: https, http on localhost, or a file URL of a folder, such as https://qordia-mirror.acme.example/. It holds each version in v<version>/, as on GitHub's release, and the files <channel>.json and <channel>-broad.json, each such as {"channel": "stable", "version": "0.4.1"}. A version from the mirror is verified as one from GitHub, so the mirror is trusted for nothing. Not set: Qordia's own. Computer policy only: a user's value is ignored.
+   */
+  UpdateMirrorUrl?: string;
   /**
    * When disabled, starting a desk with --dev gives it no inspector and does not reload modules when they change.
    */

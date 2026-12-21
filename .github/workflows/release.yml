@@ -1,9 +1,10 @@
 name: Release
 
-# docs/adr/0021-releases-and-updates.md and CONTRIBUTING.md. A tag `v<version>` releases the version
-# in the CLI's package.json, once someone the `release` environment names approves it. A pull
-# request that changes how a release is made builds and signs one with a key made for the run, as
-# does a run started by hand; neither publishes anything.
+# docs/adr/0021-releases-and-updates.md, docs/security/releases.md and CONTRIBUTING.md. A tag
+# `v<version>` releases the version in the CLI's package.json, once maintainers approve signing it
+# and publishing it. A pull request that changes how a release is made builds and signs one with a
+# key made for the run, as does a run started by hand, which on the default branch also attests it;
+# neither publishes anything.
 on:
   push:
     tags: ['v*']
@@ -127,14 +128,15 @@ jobs:
           node tools/release/bundle.mjs "$RUNNER_TEMP/packages/signer"
 
       - name: SBOMs
+        run: node tools/release/sboms.mjs "$RUNNER_TEMP/packages/sbom"
+
+      # For IT, beside the MSIs: the Group Policy templates, the macOS profile and a sample policy
+      # file. docs/deploy-tools.md
+      - name: Policy templates
         run: |
-          mkdir -p "$RUNNER_TEMP/packages/sbom"
-          pnpm sbom --sbom-format cyclonedx --prod > "$RUNNER_TEMP/packages/sbom/npm.cdx.json"
-          # One `<crate>.cdx.json` beside each crate's Cargo.toml.
-          for crate in apps/shell/src-tauri apps/launcher; do
-            cargo cyclonedx --format json --manifest-path "$crate/Cargo.toml"
-            mv "$crate"/*.cdx.json "$RUNNER_TEMP/packages/sbom/"
-          done
+          version=$(node -p "require('./packages/cli/package.json').version")
+          mkdir -p "$RUNNER_TEMP/packages/policy"
+          cd policy && zip -X -r "$RUNNER_TEMP/packages/policy/qordia-policy-$version.zip" .
 
       - uses: actions/upload-artifact@v7
         with:
@@ -144,13 +146,18 @@ jobs:
 
   # Each platform's npm package and the release's files, with one statement of every platform's
   # files, signed by the bundle the packages job made, from a checkout with nothing installed. Only
-  # a tag's run reads the key, once someone the environment names approves it.
+  # a tag's run reaches the key, once someone the environment names approves it: it takes the role
+  # that may sign with the key in KMS, which trusts this job's environment alone
+  # (docs/security/releases.md).
   sign:
     name: Sign
     needs: [runtime, packages]
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    environment: ${{ github.ref_type == 'tag' && 'release' || '' }}
+    environment: ${{ github.ref_type == 'tag' && 'release-signing' || '' }}
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@v7
 
@@ -168,10 +175,29 @@ jobs:
           name: packages
           path: ${{ runner.temp }}/packages
 
+      # With a key in KMS, the runner's AWS CLI swaps the job's OpenID Connect token for the signing
+      # role's credentials, which only this step's processes get: no action runs beside the key.
+      # QORDIA_RELEASE_KEY signs 0.1.0-rc.1 alone, the last release of the key before KMS's (ADR
+      # 0022). Once it is out, delete the secret, its line here and the PEM branch of sign.mjs.
       - name: Sign the runtime
-        run: node "$RUNNER_TEMP/packages/signer/dist/sign.mjs" "$RUNNER_TEMP/artifacts" "$RUNNER_TEMP/signed"
+        run: |
+          if [ -n "$QORDIA_RELEASE_KMS_KEY" ]; then
+            token=$(curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+              "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" | jq -r .value)
+            role=$(aws sts assume-role-with-web-identity --role-arn "$AWS_ROLE_ARN" \
+              --role-session-name "release-$GITHUB_RUN_ID" --web-identity-token "$token" \
+              --region "$(cut -d: -f4 <<< "$QORDIA_RELEASE_KMS_KEY")" --output text \
+              --query 'Credentials.[AccessKeyId,SecretAccessKey,SessionToken]')
+            read -r AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN <<< "$role"
+            echo "::add-mask::$AWS_SECRET_ACCESS_KEY"
+            echo "::add-mask::$AWS_SESSION_TOKEN"
+            export AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN
+          fi
+          node "$RUNNER_TEMP/packages/signer/dist/sign.mjs" "$RUNNER_TEMP/artifacts" "$RUNNER_TEMP/signed"
         env:
           QORDIA_RELEASE_KEY: ${{ secrets.QORDIA_RELEASE_KEY }}
+          QORDIA_RELEASE_KMS_KEY: ${{ vars.QORDIA_RELEASE_KMS_KEY }}
+          AWS_ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
 
       - uses: actions/upload-artifact@v7
         with:
@@ -220,12 +246,118 @@ jobs:
           path: ${{ runner.temp }}/msis/*.msi
           if-no-files-found: error
 
+  # What each attestation is of, and SHA256SUMS of the GitHub release's files.
+  subjects:
+    name: Subjects
+    needs: msi
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      kinds: ${{ steps.subjects.outputs.kinds }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - uses: actions/download-artifact@v7
+        with:
+          path: ${{ runner.temp }}
+          pattern: '{packages,signed,msis}'
+
+      - id: subjects
+        run: node tools/release/subjects.mjs "$RUNNER_TEMP" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: subjects
+          path: ${{ runner.temp }}/subjects
+          if-no-files-found: error
+
+  # Attestations signed with this run's identity through Sigstore, which GitHub keeps: provenance
+  # of every file and npm package, and each SBOM of the files it describes. Only of reviewed code:
+  # a tag's, or the default branch's in a run started by hand.
+  attest:
+    name: attest (${{ matrix.kind }})
+    if: >-
+      github.ref_type == 'tag' || github.ref == format('refs/heads/{0}',
+      github.event.repository.default_branch)
+    needs: subjects
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        kind: ${{ fromJSON(needs.subjects.outputs.kinds) }}
+    permissions:
+      attestations: write
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: subjects
+          path: ${{ runner.temp }}/subjects
+
+      - uses: actions/attest@v4
+        id: attest
+        with:
+          subject-checksums: ${{ runner.temp }}/subjects/${{ matrix.kind }}.sha256
+          # None for `all`, which attests provenance.
+          sbom-path: >-
+            ${{ matrix.kind != 'all' && format('{0}/subjects/{1}.cdx.json', runner.temp, matrix.kind) || '' }}
+          create-storage-record: false
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: attestation-${{ matrix.kind }}
+          path: ${{ steps.attest.outputs.bundle-path }}
+          if-no-files-found: error
+
+  # E7's acceptance: `gh attestation verify` accepts every file's attestations, from GitHub and from
+  # the release's `attestations.jsonl`, before anything is published.
+  verify:
+    name: Verify
+    needs: attest
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      attestations: read
+      contents: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - uses: actions/download-artifact@v7
+        with:
+          path: ${{ runner.temp }}
+          pattern: '{packages,signed,msis,subjects,attestation-*}'
+
+      - name: gh attestation verify
+        run: node tools/release/attested.mjs "$RUNNER_TEMP"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: attestations
+          path: ${{ runner.temp }}/attestations
+          if-no-files-found: error
+
+      # After the upload: npm takes the CLI's dependencies from the public registry.
+      - name: qordia verify
+        run: node tools/release/attested.mjs --cli "$RUNNER_TEMP"
+
   # tools/release/publish.mjs publishes the release, in an order that a failed run can run again.
-  # It installs nothing.
+  # It installs nothing. npm publishes with this job's identity, which each package trusts, and
+  # takes no token: Node.js 24's npm does, 11.5.1 or later.
   publish:
     name: Publish
     if: github.ref_type == 'tag'
-    needs: msi
+    needs: verify
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: release
@@ -235,9 +367,6 @@ jobs:
       id-token: write
     env:
       GH_TOKEN: ${{ github.token }}
-      NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-      # npm's provenance statements, which name this workflow's run.
-      NPM_CONFIG_PROVENANCE: true
     steps:
       - uses: actions/checkout@v7
 
@@ -249,7 +378,7 @@ jobs:
       - uses: actions/download-artifact@v7
         with:
           path: ${{ runner.temp }}
-          pattern: '{packages,signed,msis}'
+          pattern: '{packages,signed,msis,subjects,attestations}'
 
       - name: Publish
         run: node tools/release/publish.mjs "$RUNNER_TEMP"
@@ -259,7 +388,7 @@ jobs:
   try-publish:
     name: Publish (dry run)
     if: github.ref_type != 'tag'
-    needs: msi
+    needs: subjects
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -272,23 +401,44 @@ jobs:
       - uses: actions/download-artifact@v7
         with:
           path: ${{ runner.temp }}
-          pattern: '{packages,signed,msis}'
+          pattern: '{packages,signed,msis,subjects}'
 
       - name: Publish (dry run)
         run: node tools/release/publish.mjs "$RUNNER_TEMP" --dry-run
 
-  # The services' images and the storage server's chart.
+  # The services' images and the storage server's chart in GHCR, each with its provenance beside it.
   images:
-    name: Images
+    name: image (${{ matrix.image }})
     if: github.ref_type == 'tag'
     needs: publish
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: storage-server
+            dockerfile: packages/storage-server/Dockerfile
+          - image: state-server
+            dockerfile: services/Dockerfile
+            service: qordia-state-server
+          - image: admin-server
+            dockerfile: services/Dockerfile
+            service: qordia-admin-server
+          - image: charts/qordia-storage-server
     permissions:
+      attestations: write
       contents: read
+      id-token: write
       packages: write
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
 
       - uses: docker/login-action@v4
         with:
@@ -296,22 +446,41 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ github.token }}
 
-      - name: Push the images and the chart to GHCR
+      - name: Push it to GHCR
+        id: push
         env:
-          TOKEN: ${{ github.token }}
+          IMAGE: ${{ matrix.image }}
+          DOCKERFILE: ${{ matrix.dockerfile }}
+          SERVICE: ${{ matrix.service }}
         run: |
           version=${GITHUB_REF_NAME#v}
-          ghcr=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}
-          docker build -f packages/storage-server/Dockerfile -t "$ghcr/storage-server:$version" .
-          for service in state-server admin-server; do
-            docker build -f services/Dockerfile --build-arg SERVICE="qordia-$service" \
-              -t "$ghcr/$service:$version" .
-          done
-          for image in storage-server state-server admin-server; do docker push "$ghcr/$image:$version"; done
-          helm package packages/storage-server/chart --version "$version" --app-version "$version" \
-            -d "$RUNNER_TEMP/chart"
-          echo "$TOKEN" | helm registry login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          helm push "$RUNNER_TEMP"/chart/*.tgz "oci://$ghcr/charts"
+          name=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/$IMAGE
+          if [ -z "$DOCKERFILE" ]; then
+            helm package packages/storage-server/chart --version "$version" --app-version "$version" \
+              -d "$RUNNER_TEMP/chart"
+            echo "$GH_TOKEN" | helm registry login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+            pushed=$(helm push "$RUNNER_TEMP"/chart/*.tgz "oci://${name%/*}" 2>&1)
+            echo "$pushed"
+            digest=$(sed -n 's/^Digest: //p' <<< "$pushed")
+          else
+            docker build -f "$DOCKERFILE" ${SERVICE:+--build-arg "SERVICE=$SERVICE"} -t "$name:$version" .
+            docker push "$name:$version"
+            digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$name:$version" | cut -d@ -f2)
+          fi
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/attest@v4
+        with:
+          subject-name: ${{ steps.push.outputs.name }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+          create-storage-record: false
+
+      - name: gh attestation verify
+        env:
+          PUSHED: ${{ steps.push.outputs.name }}@${{ steps.push.outputs.digest }}
+        run: node tools/release/attested.mjs "oci://$PUSHED"
 
   # M9's acceptance: what was published, on computers with only Node.js, from npm's registry.
   quick-start:

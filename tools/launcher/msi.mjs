@@ -1,15 +1,15 @@
 // The MSIs of `pnpm test:launcher --msi` (docs/adr/0021-releases-and-updates.md), installed silently
 // and removed again. They change the computer, so they run on CI's runners only, which are thrown
 // away after:
-// 5. The newer version, then the older, install for every user, each runtime in its own folder
+// 8. The newer version, then the older, install for every user, each runtime in its own folder
 //    beside the one launcher, which owns `qordia://` links, with `POLICYFILE` written as machine
 //    policy.
-// 6. The launcher installed takes back the user's own links, and opens a desk with no pin on the
+// 9. The launcher installed takes back the user's own links, and opens a desk with no pin on the
 //    newest runtime installed.
-// 7. Removing the newer version leaves the older and the launcher, and removing the older leaves
-//    nothing behind.
-// 8. The older version, then the newer, install for the user alone, under `HKCU`, and leave
-//    nothing behind once removed, the newer first.
+// 10. Removing the newer version leaves the older and the launcher, and removing the older leaves
+//     nothing behind.
+// 11. The older version, then the newer, install for the user alone, under `HKCU`, and leave
+//     nothing behind once removed, the newer first.
 import { equal } from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -54,16 +54,16 @@ export async function checkMsis(installs) {
     install(msi(older, machine));
     const folder = installed(machine, installs.versions);
     equal(registry(POLICY, 'UpdateMode'), POLICY_FILE.UpdateMode, 'POLICYFILE');
-    console.log(`5. ${newer}, then ${older}, install for every user, with machine policy.`);
+    console.log(`8. ${newer}, then ${older}, install for every user, with machine policy.`);
 
     await opensOn(installs, folder, newer);
-    console.log(`6. The launcher installed for every user opens a desk on ${newer}.`);
+    console.log(`9. The launcher installed for every user opens a desk on ${newer}.`);
 
     remove(msi(newer, machine));
     installed(machine, [older]);
     remove(msi(older, machine));
     gone(machine);
-    console.log(`7. Removing ${newer}, then ${older}, leaves the older, then nothing.`);
+    console.log(`10. Removing ${newer}, then ${older}, leaves the older, then nothing.`);
 
     install(msi(older, user));
     install(msi(newer, user));
@@ -72,7 +72,7 @@ export async function checkMsis(installs) {
     installed(user, [older]);
     remove(msi(older, user));
     gone(user);
-    console.log(`8. ${older}, then ${newer}, install for the user alone, and leave nothing.`);
+    console.log(`11. ${older}, then ${newer}, install for the user alone, and leave nothing.`);
   } finally {
     for (const version of installs.versions) {
       for (const scope of SCOPES) remove(msi(version, scope), true);

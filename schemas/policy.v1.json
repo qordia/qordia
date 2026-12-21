@@ -46,6 +46,19 @@
       "$ref": "#/definitions/UpdateChannel",
       "examples": ["beta"]
     },
+    "UpdateRing": {
+      "description": "When UpdateMode self takes a version its channel offers. pilot: as soon as it is released. broad: once it has been out for 7 days and Qordia has not held it back. When the computer's policy and the user's set it differently, broad applies. Not set, as Disabled in the Group Policy editor leaves it: pilot. On a mirror UpdateMirrorUrl names, the mirror's own channel files decide.",
+      "x-display-name": "Ring Qordia updates in",
+      "$ref": "#/definitions/UpdateRing",
+      "examples": ["broad"]
+    },
+    "UpdateMirrorUrl": {
+      "description": "Where Qordia fetches its versions and its channels' files instead of from qordia.app and GitHub: https, http on localhost, or a file URL of a folder, such as https://qordia-mirror.acme.example/. It holds each version in v<version>/, as on GitHub's release, and the files <channel>.json and <channel>-broad.json, each such as {\"channel\": \"stable\", \"version\": \"0.4.1\"}. A version from the mirror is verified as one from GitHub, so the mirror is trusted for nothing. Not set: Qordia's own. Computer policy only: a user's value is ignored.",
+      "x-display-name": "Mirror Qordia updates from",
+      "x-machine-only": true,
+      "type": "string",
+      "examples": ["https://qordia-mirror.acme.example/"]
+    },
     "DevToolsEnabled": {
       "description": "When disabled, starting a desk with --dev gives it no inspector and does not reload modules when they change.",
       "x-display-name": "Allow developer mode",
@@ -195,6 +208,12 @@
       "description": "Which versions of Qordia count, from releases only to pre-releases too.",
       "type": "string",
       "enum": ["stable", "beta"]
+    },
+    "UpdateRing": {
+      "title": "UpdateRing",
+      "description": "When Qordia takes a version, from the latest to the earliest.",
+      "type": "string",
+      "enum": ["broad", "pilot"]
     },
     "Strings": {
       "title": "Strings",

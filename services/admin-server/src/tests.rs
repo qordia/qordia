@@ -293,6 +293,8 @@ async fn admins_see_what_the_installations_run() {
     let groups = json!([{
         "version": "0.4.0",
         "webview": "143.0.3650.75",
+        "channel": "stable",
+        "ring": "pilot",
         "installations": 2,
         "running": 1,
     }]);

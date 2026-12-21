@@ -25,14 +25,19 @@ Each [release](https://github.com/qordia/qordia/releases) has four MSIs:
 | `qordia-<version>-x64-user.msi` | The user who installs it, with no administrator | `%LOCALAPPDATA%\Programs\Qordia` |
 | `qordia-<version>-arm64-user.msi` | The same, on an Arm computer | `%LOCALAPPDATA%\Programs\Qordia` |
 
+Give each computer the MSIs of its own architecture only. Windows on Arm installs an x64 MSI too,
+into the same folder, and removing one would then break the other.
+
 Each installs `qordia-launcher.exe` and the runtime in `runtimes\<version>`, and registers
 `qordia://` links for the launcher, under `HKEY_LOCAL_MACHINE` for every user and under
 `HKEY_CURRENT_USER` for one. It adds no Start menu entry: users open desks from links.
 
 The MSIs are not signed with Authenticode yet, so SmartScreen warns a user who downloads one in a
-browser. One that you deploy with Intune, Configuration Manager or Group Policy is not warned of.
-Check a download against `SHA256SUMS` on the release. The launcher checks each runtime against the
-release's signed statement before it runs it.
+browser. One that you deploy with Intune, Configuration Manager or Group Policy is not warned of:
+[deploy with your tools](deploy-tools.md) says how.
+Check a download against `SHA256SUMS` on the release, or [check its
+attestations](security/releases.md#checking-a-download), which say how it was built and what it
+holds. The launcher checks each runtime against the release's signed statement before it runs it.
 
 ## Install silently
 
@@ -72,6 +77,64 @@ versions desks pin are fetched, and you install the rest. With `self`, the runti
 `UpdateChannel` (`stable` or `beta`) for a newer version every 6 hours, and the next desk to open
 uses it. Each version fetched is checked against its signed statement as the CLI checks it, and
 `AllowedRuntimeVersions` limits which may run.
+
+### Update rings
+
+With `self`, [`UpdateRing`](policy.md) chooses when a computer takes a version:
+
+- `pilot`, the default, takes each version as soon as it is on its channel. Give it to a few
+  computers whose users tell you when something breaks.
+- `broad` takes a version once it has been out for 7 days, unless Qordia held it back in that time.
+  A version withdrawn is never offered again, and its computers leave it once the fix has been out
+  for 7 days. If that is too long for you, take the fix yourself: set `pilot` for a while, or
+  install its MSI.
+
+The heartbeat names each installation's channel, and its ring where it updates itself, so the
+[admin service](admin-service.md) shows how many run each version in each ring. With `managed`, rings do not apply: your own rings in
+Intune or Configuration Manager decide when each group of computers gets a version's MSI.
+
+### A mirror
+
+Where computers may not reach GitHub, or you want to choose what they take yourself, set
+[`UpdateMirrorUrl`](policy.md) in the computer's policy to a folder of your own, on a web server or
+a file share. Lay it out as Qordia's own:
+
+```text
+v0.4.1/                       the files of GitHub's release v0.4.1, as they are
+  qordia-runtime-0.4.1.json
+  qordia-runtime-0.4.1.json.jws
+  qordia-runtime-win32-x64-0.4.1.tgz
+stable.json                   {"channel": "stable", "version": "0.4.1"}
+stable-broad.json             {"channel": "stable", "version": "0.4.0"}
+```
+
+A desk's pinned versions and, with `self`, the updates come from there. You write the channel files,
+so you decide when each ring moves. A version from the mirror is checked against its signed
+statement as one from GitHub is, so a mirror cannot change what runs. The CLI takes a mirror from
+`QORDIA_RUNTIME_MIRROR` instead.
+
+## WebView2
+
+The runtime shows a desk's windows with WebView2, which needs to be
+[120.0.2210.55 or later](platforms.md#webview2). Leave it to update itself, as Microsoft
+recommends: the Evergreen WebView2 Runtime comes with Windows 11, and Edge's updater keeps it
+current, with its security fixes. These policies of Microsoft's change that:
+
+- **A time without updates.** `UpdatesSuppressed`, in Microsoft Edge Update's own
+  [policies](https://learn.microsoft.com/deployedge/microsoft-edge-update-policies), names a time
+  of each day, up to 16 hours, when neither Edge nor WebView2 updates on the computer: such as the
+  hours your users trade.
+- **Roll WebView2 back.** `DowngradeVersion`, under "Loader Override Settings" in WebView2's
+  [policies](https://learn.microsoft.com/deployedge/webview2-downgrade-runtime), gives one program
+  an older WebView2 while a new one breaks it. Set the value `qordia-shell.exe`, the runtime's
+  program, which every desk runs in, to the exact version to go back to, such as `151.0.2178.0`:
+  up to four versions back. Edge's updater
+  fetches it, which takes up to an hour, and desks use it once they start again. It works only
+  with the Evergreen runtime, and is not a way to stay on a version: it ends by itself once that
+  version is too old.
+- **A version of your own.** The MSI's [`WEBVIEW2FOLDER`](#install-silently) gives the runtime a
+  Fixed Version of WebView2. Nothing updates it, so you must install each of Microsoft's security
+  fixes yourself, and keep it at the runtime's minimum or later.
 
 ## Roll back
 

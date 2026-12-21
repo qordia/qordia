@@ -1,21 +1,23 @@
 // `node tools/release/publish.mjs <artifacts> [--dry-run]`: publishes the release of this commit's
-// version from the artifacts of the release workflow in `<artifacts>`: `packages/`, `signed/` and
-// `msis/` (docs/adr/0021-releases-and-updates.md). In this order, each step skipping what is done,
-// so that a failed run is run again: the GitHub release as a draft, with every file uploaded again
-// while it is one; the runtime's npm packages; the release published; then the other packages, the
-// CLI and create-qordia last. So no CLI is on npm before the runtime it fetches. Then the site's
-// workflow, which writes the channels' files, as a release a workflow publishes starts no other
-// workflow. A run of another build than npm has of this version ends before it changes anything.
+// version from the artifacts of the release workflow in `<artifacts>`: `packages/`, `signed/`,
+// `msis/`, `subjects/` and `attestations/` (docs/adr/0021-releases-and-updates.md). In this
+// order, each step skipping what is done, so that a failed run is run again: the GitHub release as
+// a draft, with every file uploaded again while it is one, `SHA256SUMS` and `attestations.jsonl`
+// too; the runtime's npm packages; the release published; then the other packages, the CLI and
+// create-qordia last. So no CLI is on npm before the runtime it fetches. Then the site's workflow,
+// which writes the channels' files, as a release a workflow publishes starts no other workflow. A
+// run of another build than npm has of this version ends before it changes anything.
 //
 // It needs only Node.js, npm and gh. `--dry-run`, as a pull request's run does, checks every file
 // is there, has npm check each package, and says what it would run on GitHub.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 
 import { run, systemTar } from '../runtime/programs.mjs';
 import { releaseVersion } from './build.mjs';
+import { listed, subjects } from './subjects.mjs';
 
 const [artifacts, flag, ...rest] = process.argv.slice(2);
 if (artifacts === undefined || rest.length > 0 || (flag !== undefined && flag !== '--dry-run')) {
@@ -27,23 +29,23 @@ const folder = resolve(artifacts);
 const version = releaseVersion();
 const tag = `v${version}`;
 const repository = process.env['GITHUB_REPOSITORY'] ?? 'qordia/qordia';
-// A pre-release, such as 0.1.0-rc.1, goes to npm's `next` and is a pre-release on GitHub.
+// A pre-release, such as 0.1.0-rc.1, is a pre-release on GitHub, and goes to npm's `next` (npmTag).
 const prerelease = version.includes('-');
 
-const runtimes = files('signed/packages', '.tgz');
-const others = files('packages/npm', '.tgz');
+const runtimes = listed(folder, 'signed/packages', '.tgz');
+const others = listed(folder, 'packages/npm', '.tgz');
 const last = ['qordia-cli', 'create-qordia'].map((name) => {
   const file = others.find((path) => basename(path) === `${name}-${version}.tgz`);
   if (file === undefined) throw new Error(`packages/npm holds no ${name}-${version}.tgz`);
   return file;
 });
-const assets = [
-  ...files(`signed/mirror/${tag}`, ''),
-  ...files('msis', '.msi'),
-  ...files('packages/sbom', '.cdx.json'),
-];
+const { assets, sums } = subjects(folder, version);
+const bundles = join(folder, 'attestations', 'attestations.jsonl');
 
-if (!dry) runtimes.forEach(onNpm);
+if (!dry) {
+  checkTrusted([...runtimes, ...others]);
+  runtimes.forEach(onNpm);
+}
 const release = dry ? undefined : releaseOf();
 if (release === undefined) {
   const kind = prerelease ? '--prerelease' : '--latest';
@@ -61,9 +63,7 @@ if (release === undefined) {
   ]);
 }
 if (release === undefined || release.isDraft) {
-  const sums = join(folder, 'SHA256SUMS');
-  writeFileSync(sums, assets.map((file) => `${sha256(file)}  ${basename(file)}\n`).join(''));
-  github(['release', 'upload', tag, ...assets, sums, '--clobber']);
+  github(['release', 'upload', tag, ...assets, sums, bundles, '--clobber']);
 }
 runtimes.forEach(publish);
 github(['release', 'edit', tag, '--draft=false']);
@@ -71,19 +71,6 @@ others.filter((file) => !last.includes(file)).forEach(publish);
 last.forEach(publish);
 github(['workflow', 'run', 'site.yml', '--ref', 'main']);
 console.log(`${dry ? 'Tried' : 'Published'} Qordia ${version}`);
-
-/**
- * The files in the artifacts' folder `at` whose names end in `ending`, which must hold some.
- * @param {string} at
- * @param {string} ending
- */
-function files(at, ending) {
-  const found = readdirSync(join(folder, at))
-    .filter((name) => name.endsWith(ending))
-    .map((name) => join(folder, at, name));
-  if (found.length === 0) throw new Error(`${at} holds no ${ending || 'files'}`);
-  return found;
-}
 
 /**
  * Publishes the npm package in the tarball `file` with the tag of the release, unless npm has its
@@ -95,8 +82,20 @@ function publish(file) {
     console.log(`${npmName(file)} is on npm already`);
     return;
   }
-  const tagged = ['--access', 'public', '--tag', prerelease ? 'next' : 'latest'];
+  const tagged = ['--access', 'public', '--tag', npmTag(file)];
   run('npm', ['publish', file, ...tagged, ...(dry ? ['--dry-run'] : [])], folder);
+}
+
+/**
+ * The npm tag to publish the package in the tarball `file` with: `latest`, which `npx` takes, or
+ * `next` for a pre-release once npm has a stable version of the package. Until then a pre-release
+ * is `latest` too, as npm made the first one, so that `npx` takes the newest.
+ * @param {string} file
+ */
+function npmTag(file) {
+  if (!prerelease) return 'latest';
+  const latest = npmView(packageName(file), 'dist-tags.latest')?.trim();
+  return latest !== undefined && !latest.includes('-') ? 'next' : 'latest';
 }
 
 /**
@@ -130,8 +129,8 @@ function releaseOf() {
     'tagName,isDraft',
   ];
   /** @type {unknown} */
-  const listed = JSON.parse(execFileSync('gh', args, { encoding: 'utf8' }));
-  const releases = /** @type {{ tagName: string, isDraft: boolean }[]} */ (listed);
+  const parsed = JSON.parse(execFileSync('gh', args, { encoding: 'utf8' }));
+  const releases = /** @type {{ tagName: string, isDraft: boolean }[]} */ (parsed);
   return releases.find(({ tagName }) => tagName === tag);
 }
 
@@ -142,17 +141,8 @@ function releaseOf() {
  */
 function onNpm(file) {
   const spec = npmName(file);
-  let held;
-  try {
-    held = execFileSync('npm', ['view', spec, 'dist.integrity'], {
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'pipe'],
-      shell: process.platform === 'win32',
-    });
-  } catch (error) {
-    if (String(/** @type {{ stderr?: unknown }} */ (error).stderr).includes('E404')) return false;
-    throw error;
-  }
+  const held = npmView(spec, 'dist.integrity');
+  if (held === undefined) return false;
   const integrity = `sha512-${createHash('sha512').update(readFileSync(file)).digest('base64')}`;
   if (held.trim() !== integrity) {
     throw new Error(
@@ -161,6 +151,41 @@ function onNpm(file) {
     );
   }
   return true;
+}
+
+/**
+ * Fails, before anything is published, if npm has not the package of one of the tarballs `files`:
+ * npm trusts the workflow only for a package it has, so a new one's first version is published by
+ * hand (docs/security/releases.md).
+ * @param {string[]} files
+ */
+function checkTrusted(files) {
+  const names = files.map(packageName);
+  const missing = names.filter((name) => npmView(name, 'name') === undefined);
+  if (missing.length === 0) return;
+  throw new Error(
+    `npm has no ${missing.join(', ')}: publish the first version of a new package by hand and ` +
+      'have it trust this workflow (docs/security/releases.md), then run this again',
+  );
+}
+
+/**
+ * What npm says of the `field` of `spec`, or undefined if it has no such package or version.
+ * @param {string} spec
+ * @param {string} field
+ */
+function npmView(spec, field) {
+  try {
+    return execFileSync('npm', ['view', spec, field], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+      shell: process.platform === 'win32',
+    });
+  } catch (error) {
+    if (String(/** @type {{ stderr?: unknown }} */ (error).stderr).includes('E404'))
+      return undefined;
+    throw error;
+  }
 }
 
 /**
@@ -178,9 +203,9 @@ function npmName(file) {
 }
 
 /**
- * The SHA-256 of the file `file`, in hex.
+ * The name of the npm package in the tarball `file`.
  * @param {string} file
  */
-function sha256(file) {
-  return createHash('sha256').update(readFileSync(file)).digest('hex');
+function packageName(file) {
+  return npmName(file).replace(/@[^@]+$/, '');
 }

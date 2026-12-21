@@ -9,7 +9,10 @@ mod policy;
 
 use qordia_core::Limit;
 use qordia_modules::tgz_files_within;
-use qordia_policy::{Check, FoundFile, RUNTIME_FOLDER, SIGNATURE_FILE, STATEMENT_FILE};
+use qordia_policy::{
+    Check, FoundFile, RUNTIME_FOLDER, SIGNATURE_FILE, STATEMENT_FILE, WEBVIEW2_MINIMUM,
+    check_webview2,
+};
 use url::Url;
 use wasm_bindgen::prelude::wasm_bindgen;
 
@@ -108,6 +111,18 @@ pub fn runtime_limits() -> RuntimeLimits {
         statement_bytes: Limit::RuntimeStatementBytes.max(),
         signature_bytes: Limit::SignatureBytes.max(),
     }
+}
+
+/// What the runtime says of WebView2 at `version`, or of none, if it cannot show the desk's windows.
+#[wasm_bindgen(js_name = webview2Problem)]
+#[must_use]
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "wasm-bindgen takes an optional string only as `Option<String>`"
+)]
+pub fn webview2_problem(version: Option<String>) -> Option<String> {
+    let checked = check_webview2(version.as_deref(), WEBVIEW2_MINIMUM);
+    checked.err().map(|refusal| refusal.to_string())
 }
 
 /// The names a kept runtime's folder holds: its statement, the statement's signature, and the

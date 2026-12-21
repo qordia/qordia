@@ -73,11 +73,17 @@
       <string id="UpdateChannel_Explain">Which versions count as the newest: for a desk that pins none, which opens with the newest version installed, and for the updates UpdateMode self fetches. stable: releases only. beta: releases and pre-releases. When the computer's policy and the user's set it differently, stable applies, so a computer's policy that sets stable keeps users from beta. Not set, as Disabled in the Group Policy editor leaves it: stable.</string>
       <string id="UpdateChannel_stable">stable</string>
       <string id="UpdateChannel_beta">beta</string>
+      <string id="UpdateMirrorUrl">Mirror Qordia updates from</string>
+      <string id="UpdateMirrorUrl_Explain">Where Qordia fetches its versions and its channels' files instead of from qordia.app and GitHub: https, http on localhost, or a file URL of a folder, such as https://qordia-mirror.acme.example/. It holds each version in v&lt;version&gt;/, as on GitHub's release, and the files &lt;channel&gt;.json and &lt;channel&gt;-broad.json, each such as {&quot;channel&quot;: &quot;stable&quot;, &quot;version&quot;: &quot;0.4.1&quot;}. A version from the mirror is verified as one from GitHub, so the mirror is trusted for nothing. Not set: Qordia's own. Computer policy only: a user's value is ignored.</string>
       <string id="UpdateMode">Versions Qordia fetches</string>
       <string id="UpdateMode_Explain">Which versions of Qordia are fetched for the user, beside the versions installed. self: the newest version on UpdateChannel, which a runtime the Qordia launcher started checks for, and each version a desk pins that is not installed, which the launcher fetches as it opens the desk. managed: only the versions desks pin, as IT installs the rest. off: none, so a desk that pins a version that is not installed opens with the newest one that is. Each version fetched is verified as the CLI verifies it. When the computer's policy and the user's both set it, the lower applies, in the order off, managed, self. Not set, as Disabled in the Group Policy editor leaves it: managed where the Qordia launcher was installed for the whole computer, else self.</string>
       <string id="UpdateMode_off">off</string>
       <string id="UpdateMode_managed">managed</string>
       <string id="UpdateMode_self">self</string>
+      <string id="UpdateRing">Ring Qordia updates in</string>
+      <string id="UpdateRing_Explain">When UpdateMode self takes a version its channel offers. pilot: as soon as it is released. broad: once it has been out for 7 days and Qordia has not held it back. When the computer's policy and the user's set it differently, broad applies. Not set, as Disabled in the Group Policy editor leaves it: pilot. On a mirror UpdateMirrorUrl names, the mirror's own channel files decide.</string>
+      <string id="UpdateRing_broad">broad</string>
+      <string id="UpdateRing_pilot">pilot</string>
       <string id="WebViewSingleSignOn">Sign pages in with the Windows account</string>
       <string id="WebViewSingleSignOn_Explain">When enabled, pages in desks sign in to Microsoft Entra ID and Microsoft accounts with the account the user is logged on to Windows with, as in Edge. Each app keeps its own cookies, so without it a user may have to sign in to each app. Any page a desk shows can use it. Windows only. Computer policy only: a user's value is ignored.</string>
     </stringTable>
@@ -102,7 +108,9 @@
       <presentation id="TelemetryEndpoint"><textBox refId="TelemetryEndpoint"><label>Telemetry collector</label></textBox></presentation>
       <presentation id="TelemetryMode"><dropdownList refId="TelemetryMode" noSort="true">Telemetry Qordia sends</dropdownList></presentation>
       <presentation id="UpdateChannel"><dropdownList refId="UpdateChannel" noSort="true">Channel Qordia updates from</dropdownList></presentation>
+      <presentation id="UpdateMirrorUrl"><textBox refId="UpdateMirrorUrl"><label>Mirror Qordia updates from</label></textBox></presentation>
       <presentation id="UpdateMode"><dropdownList refId="UpdateMode" noSort="true">Versions Qordia fetches</dropdownList></presentation>
+      <presentation id="UpdateRing"><dropdownList refId="UpdateRing" noSort="true">Ring Qordia updates in</dropdownList></presentation>
     </presentationTable>
   </resources>
 </policyDefinitionResources>

@@ -8,12 +8,13 @@ use qordia_adapter_http::{
     Exporting, Network, Readings, SystemClock, audit_sinks, metrics_exporter, telemetry_exporter,
 };
 use qordia_adapter_keyring::OsKeyring;
-use qordia_adapter_tauri::app_processes;
+use qordia_adapter_tauri::{app_processes, webview_version};
 use qordia_audit::{AuditSink, Auditor, Heartbeat, ROUND, Telemetry};
 use qordia_auth::SecretStore;
 use qordia_core::{IdGen, Timestamp};
 use qordia_policy::{Policies, TelemetryPolicy};
-use qordia_runtime::Runtime;
+use qordia_releases::checks_for_updates;
+use qordia_runtime::{Installed, Runtime};
 use tauri::AppHandle;
 
 /// The auditor of this run, which started at `start`. It writes the audit file, in the audit
@@ -51,18 +52,20 @@ pub(crate) fn spans(
 }
 
 /// Sends the heartbeat of the desk that `runtime` runs on this installation, whose id is `kept`, or
-/// made by `ids`, to the collector of `policy`, over `network`, with the token `secrets` keep for it.
-/// If `policy` wants metrics, it sends the desk's readings and its processes' too, and those of each
-/// app that `app` shows. It sends until the returned [`Exporting`] is dropped.
+/// made by `ids`, to the collector `policies` name, if they want telemetry, over `network`, with
+/// the token `secrets` keep for it, as [`heartbeat`] says with the launcher `installed` so, if one
+/// started it. If they want metrics, it sends the desk's readings and its processes' too, and those
+/// of each app that `app` shows. It sends until the returned [`Exporting`] is dropped.
 pub(crate) fn metrics(
     app: &AppHandle,
     runtime: &Arc<Runtime>,
-    policy: &TelemetryPolicy,
+    (policies, installed): (&Policies, Option<Installed>),
     kept: &LocalFolder,
     ids: &dyn IdGen,
     network: &Network,
     secrets: &Arc<OsKeyring>,
 ) -> Option<Exporting> {
+    let policy = policies.telemetry()?;
     let nameless = |error: &_| tracing::warn!(%error, "the heartbeat names no installation");
     let id = kept
         .installation()
@@ -72,7 +75,7 @@ pub(crate) fn metrics(
     let readings = Readings {
         desk: runtime.manifest().desk_id().to_owned(),
         installation: id,
-        heartbeat: heartbeat(&kept.version),
+        heartbeat: heartbeat(&kept.version, Some((policies, installed))),
         sample: Box::new(move |at| {
             let mut metrics = reading.gauges(at);
             if let Some(processes) = processes.as_mut() {
@@ -83,19 +86,26 @@ pub(crate) fn metrics(
         clock: Arc::new(SystemClock),
         every: ROUND,
     };
-    metrics_exporter(policy, network, store(Some(secrets)).as_ref(), readings)
+    metrics_exporter(&policy, network, store(Some(secrets)).as_ref(), readings)
 }
 
 /// The versions of the runtime at `version`, of the webview it runs pages in, and of the operating
-/// system.
-pub(crate) fn heartbeat(version: &str) -> Heartbeat {
-    let webview = tauri::webview_version()
-        .inspect_err(|error| tracing::warn!(%error, "cannot read the webview's version"))
-        .ok();
+/// system. With `updates`, the policies and who started it, `Some` launcher installed so or none:
+/// the channel, and the ring where it updates itself, as only a runtime the launcher started may.
+pub(crate) fn heartbeat(
+    version: &str,
+    updates: Option<(&Policies, Option<Installed>)>,
+) -> Heartbeat {
     Heartbeat {
         version: version.to_owned(),
-        webview,
+        webview: webview_version(),
         os: os(),
+        channel: updates.map(|(policies, _)| policies.update_channel().to_string()),
+        ring: updates.and_then(|(policies, installed)| {
+            let unset = installed?.unset_update_mode();
+            let updating = checks_for_updates(policies.update_mode(unset));
+            updating.then(|| policies.update_ring().to_string())
+        }),
     }
 }
 

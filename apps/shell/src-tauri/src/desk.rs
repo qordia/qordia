@@ -80,7 +80,8 @@ pub(crate) fn setup(app: &mut App, desk: Desk) -> Result<(), Box<dyn Error>> {
     });
     grant(app, &runtime.access(), &runtime.module_access())?;
     app.manage(Arc::clone(&runtime));
-    let watched = (&desk.policies, &desk.kept, &desk.network, &desk.secrets);
+    let policies = (&desk.policies, desk.from_launcher);
+    let watched = (policies, &desk.kept, &desk.network, &desk.secrets);
     let reports = report_health(app, &runtime, watched);
     let launched = desk.from_launcher.is_some();
     show_in_system(
@@ -122,18 +123,30 @@ pub(crate) fn setup(app: &mut App, desk: Desk) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-/// Has `app` export `runtime`'s metrics, and send its crash dumps, where `policies` say, from what
-/// the runtime `kept`, over `network`, with `keyring`. Gives the folder of its webviews' crash
-/// reports, if there is one.
+/// Has `app` export `runtime`'s metrics, and send its crash dumps, where `policies` say, with the
+/// launcher installed so that started it, if one did, from what the runtime `kept`, over `network`,
+/// with `keyring`. Gives the folder of its webviews' crash reports, if there is one.
 fn report_health(
     app: &mut App,
     runtime: &Arc<Runtime>,
-    (policies, kept, network, keyring): (&Policies, &LocalFolder, &Network, &Arc<OsKeyring>),
+    (launched, kept, network, keyring): (
+        (&Policies, Option<Installed>),
+        &LocalFolder,
+        &Network,
+        &Arc<OsKeyring>,
+    ),
 ) -> Option<PathBuf> {
     let random = OsRandom::default();
-    let metrics = policies
-        .telemetry()
-        .and_then(|it| audit::metrics(app.handle(), runtime, &it, kept, &random, network, keyring));
+    let policies = launched.0;
+    let metrics = audit::metrics(
+        app.handle(),
+        runtime,
+        launched,
+        kept,
+        &random,
+        network,
+        keyring,
+    );
     app.manage(metrics);
     let reports = webview_crash_reports(app.handle());
     if let Some(crashes) = kept.crashes() {

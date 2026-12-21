@@ -101,8 +101,9 @@ between groups has their new roles here with their next access token, so within 
 
 ### In Docker or Kubernetes
 
-The image has the server and the four providers above. Build it from the root of the repository, and
-give it the same settings. It listens on port 8787:
+The image has the server and the four providers above, with their dependencies at the versions
+`pnpm-lock.yaml` pins, as `packages/storage-server/image/package.json` names them. Build it from the
+root of the repository, and give it the same settings. It listens on port 8787:
 
 ```sh
 docker build -f packages/storage-server/Dockerfile -t qordia-storage-server .

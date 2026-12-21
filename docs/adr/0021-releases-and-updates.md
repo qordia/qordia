@@ -6,6 +6,8 @@
 - Changes: the build plan's M9 tasks (no Authenticode or notarisation for the first releases, our
   own updater instead of the Tauri updater plugin, Linux only if it builds, Fixed Version WebView2
   through Microsoft's policy) and E7's updater tasks, which this decision replaces
+- Amended: 2026-12-20, E7 (update rings and a mirror, under Updates); 2026-12-21, E7 (attestations
+  and trusted publishing, under Releases)
 
 ## Context
 
@@ -36,24 +38,34 @@ can pin one, and update it. Three things shape the design:
 - **Builds hold no secrets.** `release.yml` builds the runtime, the launcher and the installers for
   win32-x64 (`windows-latest`), win32-arm64 (`windows-11-arm`) and darwin-universal, and, while it
   builds, linux-x64 as the runtime and its npm package alone. A job packs our npm packages, writes
-  CycloneDX SBOMs (`pnpm sbom`, `cargo-cyclonedx`) and bundles `tools/release/sign.mjs`, with the
+  CycloneDX SBOMs of them (`pnpm sbom`) and of each platform's runtime and launcher
+  (`cargo-cyclonedx`), and bundles `tools/release/sign.mjs`, with the
   CLI's `runtimeStatement`, `signRuntime` and the check `tools/release/pack.mjs` makes of a package,
   into one file with esbuild (`bundle.mjs`). A run started by hand builds everything and publishes
   nothing.
-- **Approved jobs sign and publish, and install nothing.** They run in the GitHub environment
-  `release`, which holds `QORDIA_RELEASE_KEY` and `NPM_TOKEN` and needs a maintainer's approval,
-  from a checkout and the build jobs' artifacts. The signing job runs the bundle: one statement of
-  every platform's files, each platform's npm package and the files a launcher fetches. It refuses a
-  key that the commit's `runtime-keys.json` does not hold, and a tag's run never signs with a key
-  made for the run, as a pull request's does. The MSIs are built after it, as they hold the signed
+- **Approved jobs sign and publish, and install nothing.** They run in GitHub environments that need
+  a maintainer's approval, from a checkout and the build jobs' artifacts: signing in
+  `release-signing`, which alone reaches the release key (in KMS since E7, ADR 0022), and publishing
+  in `release`, which reaches npm. The signing job runs the bundle: one statement of every
+  platform's files, each platform's npm package and the files a launcher fetches. It refuses a key
+  that the commit's `runtime-keys.json` does not hold, and a tag's run never signs with a key made
+  for the run, as a pull request's does. The MSIs are built after it, as they hold the signed
   statement, so publishing is a second approved job, `publish.mjs`: in this order, it creates the
   GitHub release as a draft with every asset and `SHA256SUMS`, publishes the `@qordia/runtime-*`
   packages, publishes the release, and publishes the other packages, the CLI and `create-qordia`
   last. So no CLI is on npm before the runtime it fetches. Each step skips what is already done, so
   a failed run is run again. A pull request's run tries it with `--dry-run`, which checks every file
-  is there, has npm check each package and publishes nothing. npm packages carry provenance; a pre-
-  release goes to the `next` tag. After it, a job pushes the service images and the Helm chart to
-  GHCR, and another runs the quick start from npm on runners with no Rust.
+  is there, has npm check each package and publishes nothing. npm publishes with the job's identity,
+  which each package trusts (trusted publishing), adds provenance and takes no token; a pre-release
+  goes to the `next` tag once npm has a stable version of the package, and to `latest`, which `npx`
+  takes, until then. After it, jobs push the service images and the Helm chart to GHCR, and
+  another runs the quick start from npm on runners with no Rust.
+- **Every file is attested (E7).** Before publishing, jobs have GitHub attest, through Sigstore and
+  with the run's identity, the provenance of every file and npm package and each SBOM of the files
+  it describes, and check them all with `gh attestation verify`: a tag is published only if they
+  pass. A run started by hand on the default branch does the same; no other run attests anything.
+  The images and the chart are attested as they are pushed. [How releases are
+  signed](../security/releases.md#what-is-attested) says what each covers.
 - **Only the statement is signed, for now.** Windows binaries carry no Authenticode signature and
   macOS ones are not notarised. The CLI's download is checked by the statement, which is what
   protects it. Installers downloaded in a browser warn the user (SmartScreen on Windows; on macOS,
@@ -71,8 +83,8 @@ can pin one, and update it. Three things shape the design:
   holds no cryptography. The use cases are in `qordia-runtime::releases`, over the `Fetch` port and
   the `Runs` port, which starts a kept runtime's program and tells how it ended.
   `qordia-adapter-releases` keeps the folders and starts programs. The launcher's trusted keys are
-  `packages/cli/runtime-keys.json`, built in; only a debug build takes a test key, and test places
-  for releases, channels and the user's folder. The launcher reads machine policy as the runtime
+  `packages/cli/runtime-keys.json`, built in; only a debug build takes a test key, and a test place
+  for the user's folder. The launcher reads machine policy as the runtime
   does, and opens nothing while it cannot. It logs into the runtime's logs folder, which
   diagnostics collect.
 - **One layout, one check.** Every kept runtime has the CLI's layout: the folder `runtime/` beside
@@ -161,6 +173,7 @@ can pin one, and update it. Three things shape the design:
   key. `site.yml` writes the channel files from the published releases
   (`tools/release/channels.mjs`): `stable` takes no pre-release, and `beta` the newer of the newest
   pre-release and the newest stable. The release workflow starts it once it publishes a release.
+  E7 adds rings and a mirror, below.
 - **Downgrades.** The channel file is not signed, so a hostile or stale copy can hold updates back
   (not prevented here), offer something false (it fails verification) or offer an older version: one
   at or below the highest version on the channel this user ever verified is refused before anything
@@ -191,6 +204,29 @@ can pin one, and update it. Three things shape the design:
   machine policy at install, which would make the computer look managed, and which Group Policy
   deletes when IT clears the setting. `UpdateChannel`: `stable` or `beta`, unset `stable`. For both,
   the narrowest value any level sets wins.
+- **Rings (E7).** `UpdateRing`: `pilot`, unset, reads `<channel>.json` as above; `broad` reads
+  `<channel>-broad.json` instead, whose `channel` is still the channel's name, so every version
+  already shipped reads it too. `broad` wins over `pilot`, and a value that cannot be read counts
+  as `broad`. `channels.mjs` writes the broad files from the release dates GitHub gives
+  (`tools/release/offers.mjs`): the newest release on the channel that has been out for 7 days.
+  Neither ring is offered a version `tools/release/withdrawn.json` lists, and broad none that
+  `tools/release/held.json` lists, which holds a release back without withdrawing it. A withdrawn
+  version that broad took stays until the fix reaches broad, as its computers learn of the
+  withdrawal only from a newer release: moving broad early would need to know whether broad had
+  taken the version before it was withdrawn, which the releases do not record. `site.yml` also runs
+  each day, so that a release
+  reaches broad without a push. Rings matter with `self` only: with `managed`, IT's own deployment
+  rings in Intune or Configuration Manager do the same. The heartbeat names the channel and the
+  ring, and the admin service counts installations by them.
+- **A mirror (E7).** `UpdateMirrorUrl`, which only the computer's policy sets, names one folder,
+  https, http on localhost or a file URL, that holds each release in `v<version>/`, as GitHub's
+  release does, and the channels' files beside them; IT writes its own channel files there, so it
+  sets its own rings and delays. The launcher fetches pins from it and the runtime its updates.
+  Nothing from it is trusted: each version is verified as one from GitHub. One that cannot be read
+  turns `UpdateMode` off, so that nothing is fetched from anywhere else. It replaces the debug-only
+  `QORDIA_RUNTIME_MIRROR` and `QORDIA_TEST_CHANNELS` the runtime and the launcher read in M9;
+  `QORDIA_RUNTIME_MIRROR` is still the CLI's. A channel's file that offers a version at or below
+  the highest verified ends the check quietly, as it does after a move from pilot to broad.
 
 ### Installers
 

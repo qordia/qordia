@@ -29,25 +29,40 @@ impl Fleet for MemoryFleet {
         let mut groups = BTreeMap::new();
         for ((of, _), (seen, runs)) in installations.iter() {
             if of == desk && *seen >= since {
-                let runs = (&runs.version, &runs.webview, &runs.os);
                 let (installations, running) = groups.entry(runs).or_insert((0, 0));
                 *installations += 1;
                 *running += i64::from(*seen >= lately);
             }
         }
-        let group = |((version, webview, os), (installations, running))| FleetGroup {
-            version: String::clone(version),
-            webview: Option::clone(webview),
-            os: Option::clone(os),
-            installations,
-            running,
-        };
-        Ok(groups.into_iter().map(group).collect())
+        let groups = groups.into_iter();
+        let groups = groups
+            .map(|(runs, (installations, running))| group(runs.clone(), installations, running));
+        Ok(groups.collect())
     }
 
     fn forget(&self, since: Timestamp) -> Result<(), FleetError> {
         lock(&self.0).retain(|_, (seen, _)| *seen >= since);
         Ok(())
+    }
+}
+
+/// The group of `installations` that run as `runs` says, `running` of them now.
+fn group(runs: Heartbeat, installations: i64, running: i64) -> FleetGroup {
+    let Heartbeat {
+        version,
+        webview,
+        os,
+        channel,
+        ring,
+    } = runs;
+    FleetGroup {
+        version,
+        webview,
+        os,
+        channel,
+        ring,
+        installations,
+        running,
     }
 }
 
@@ -58,6 +73,8 @@ pub fn heartbeat(version: &str) -> Heartbeat {
         version: version.to_owned(),
         webview: Some("143.0.3650.75".to_owned()),
         os: None,
+        channel: Some("stable".to_owned()),
+        ring: Some("pilot".to_owned()),
     }
 }
 
@@ -94,9 +111,12 @@ pub fn check_fleet(fleet: &dyn Fleet) -> Result<(), FleetError> {
     assert_eq!(counted(first, third)?, both, "all of one desk");
     assert_eq!(counted(second, second)?, [(new, 2, 2)], "those heard since");
     let groups = fleet.groups("trading", first, third)?;
-    let heard = heartbeat("0.4.0");
-    let runs = groups.first().map(|it| (it.webview.clone(), it.os.clone()));
-    assert_eq!(runs, Some((heard.webview, heard.os)), "what they run");
+    let older = group(heartbeat("0.4.0"), 1, 0);
+    assert_eq!(
+        groups.first(),
+        Some(&older),
+        "what they run, and how they update"
+    );
 
     fleet.forget(second)?;
     assert_eq!(fleet.groups("sales", first, first)?, [], "those forgotten");

@@ -1,0 +1,38 @@
+name: Security
+
+# Each day, the advisories published since the last commit against what main holds: in its npm
+# packages, at high or worse, and in the Rust crates the runtime ships. A failure here is a
+# dependency to update, or an advisory to accept with its reason (docs/security/releases.md).
+on:
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  advisories:
+    name: Advisories
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - name: Install Rust
+        run: rustup toolchain install
+
+      - uses: Swatinem/rust-cache@v2
+
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny
+
+      - name: Advisories
+        run: cargo xtask check deny audit

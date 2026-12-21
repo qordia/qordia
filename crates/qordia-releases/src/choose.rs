@@ -1,6 +1,6 @@
 //! Which kept version of the runtime opens a desk.
 
-use qordia_types::policy_v1::{UpdateChannel, UpdateMode};
+use qordia_types::policy_v1::{UpdateChannel, UpdateMode, UpdateRing};
 use semver::Version;
 
 use crate::facts::{Facts, Kept, on_channel};
@@ -12,6 +12,8 @@ pub struct Rules<F> {
     pub mode: UpdateMode,
     /// `UpdateChannel`.
     pub channel: UpdateChannel,
+    /// `UpdateRing`.
+    pub ring: UpdateRing,
     /// Why `AllowedRuntimeVersions` refuses a version, if it does.
     pub allowed: F,
 }

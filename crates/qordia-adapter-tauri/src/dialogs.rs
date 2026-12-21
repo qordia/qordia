@@ -71,9 +71,10 @@ fn no_stderr() -> bool {
     }
 }
 
-/// Reports a failure to start: on stderr, and, unless the desk runs `headless` for a script, in a
-/// dialog in release builds, which have no console on Windows.
+/// Reports a failure to start: in the log, on stderr, and, unless the desk runs `headless` for a
+/// script, in a dialog in release builds, which have no console on Windows.
 pub fn report_failure(message: &str, headless: bool) {
+    tracing::error!("cannot start: {message}");
     eprintln!("qordia: {message}");
     if cfg!(not(debug_assertions)) && !headless {
         dialog(rfd::MessageLevel::Error, message);

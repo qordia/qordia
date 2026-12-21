@@ -69,6 +69,8 @@ only, so two ids that look the same are the same: no zero-width, bidi or look-al
 | clippy | clippy, `-D warnings` | pedantic plus the restriction lints: no `unwrap`, `expect`, `panic`, indexing, or functions over 60 lines; `disallowed-methods` bans unbounded channel constructors (resolved paths, so aliases cannot hide them) |
 | machete | cargo-machete | no unused dependencies |
 | deny | cargo-deny | advisories, licences, sources |
+| vet | cargo-vet | each crate audited, by us or an organisation we import the audits of, or exempted |
+| audit | pnpm audit | no high or critical advisory against an npm package in `pnpm-lock.yaml`, unless `pnpm-workspace.yaml` accepts it |
 | jscpd | jscpd | no clone of 60 tokens or more in Rust or TypeScript |
 | test | cargo-llvm-cov | all tests pass; core and domain crates have 90% or more line coverage |
 

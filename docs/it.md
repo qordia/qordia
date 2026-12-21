@@ -20,6 +20,7 @@ machine policy says where to send them. None of them come to us.
 | Audit records | Syslog, OpenTelemetry, Splunk or any HTTPS address in `AuditSinks` | They stay in a file on the computer |
 | Telemetry | Your OpenTelemetry collector, in `TelemetryEndpoint` | It is off |
 | Crash reports | The address in `CrashReportUrl` | They stay on the computer |
+| Updates of Qordia | `qordia.app/releases/`, which names the newest version, and GitHub, which serves its files, or, from 0.1.0-rc.1, your mirror in `UpdateMirrorUrl` | Installed for the whole computer, it fetches only the versions desks pin. Installed for one user, it also updates itself |
 | WebView2, Microsoft's browser engine | Microsoft, for its settings and updates: `config.edge.skype.com`, `edge.microsoft.com` and `*.dl.delivery.mp.microsoft.com` | It does this by itself, and sends Microsoft diagnostic data |
 
 Those addresses are what WebView2 asked for in five minutes on a desk whose only page was on the
@@ -27,6 +28,10 @@ computer, in December 2026. Some of its diagnostic data is always sent, and the 
 diagnostic data decides the rest: see [Microsoft's
 page](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/data-privacy). Qordia runs
 it with SmartScreen off, so it does not check the pages people open with Microsoft.
+
+From 0.1.0-rc.1, the runtime needs WebView2 120.0.2210.55 or later. On an older one it opens no
+desk and says why.
+[Supported platforms](platforms.md)
 
 Qordia calls no AI model. Developers who build a desk with an AI coding tool may let it run
 `qordia mcp`, on their own computer. That reads the desk's folder and the docs in the CLI's package,
@@ -36,8 +41,9 @@ and sends nothing anywhere. What the tool sends to its model is up to the tool a
 
 ## What you can set
 
-Use Group Policy or Intune. Machine policy comes first, then user policy, the desk's manifest, and
-the person at the desk. Each one can tighten what the one above it allows. None can loosen it.
+Use Group Policy, Intune or another MDM ([deploy with your tools](deploy-tools.md)). Machine policy
+comes first, then user policy, the desk's manifest, and the person at the desk. Each one can tighten
+what the one above it allows. None can loosen it.
 
 | Setting | What it does |
 |---|---|
@@ -52,6 +58,7 @@ the person at the desk. Each one can tighten what the one above it allows. None 
 | `DataProtectionPrint`, `DataProtectionDownload` | Whether people can print from the apps, or save files from them |
 | `OfflineGraceMinutes` | How long a desk keeps working when your sign-in provider is down, and how old the manifest may be that a signed desk opens from when its own server is |
 | `CustomCAs` | More certificate authorities for what the runtime itself fetches. Web apps trust the computer's only |
+| `UpdateMode`, and from 0.1.0-rc.1 `UpdateRing` and `UpdateMirrorUrl` | Whether Qordia updates itself or you install each version, how soon a computer takes one, and where it fetches them from |
 | `LockedSettings` | Settings that people cannot change for themselves |
 
 [Every setting, the ADMX template and a sample file](policy.md)
@@ -68,6 +75,22 @@ the person at the desk. Each one can tighten what the one above it allows. None 
 | Database credentials | Your storage service | The storage service. A desk never has one |
 
 [Sign-in and tokens](security/auth.md) lists the threats we thought of and how each one is tested.
+
+## How you know a release is ours
+
+Each release has a statement of its files, signed with our release key. The launcher, the runtime
+and the CLI check each version they fetch against it, and the launcher checks one again before it
+starts it, so a mirror or a proxy cannot change a version's files. The file that names a channel's
+newest version is not signed: a hostile one can hold updates back, but the runtime never takes an
+update at or below the newest version it has verified on its channel. A desk's own installer, from
+`qordia package --installer`, holds a copy of the runtime that its maker rebrands and signs, and
+nothing checks it against our statement.
+
+0.1.0-rc.0 and rc.1 are signed with a key kept as a CI secret, which rc.0 trusts for any version
+until it is updated. From rc.2, keys kept in AWS KMS sign, and never leave it. From rc.1, GitHub
+attests which workflow and commit built each file, with an SBOM of what it holds: check a download
+with `gh attestation verify` or `npx @qordia/cli verify`. The MSIs are not signed with Authenticode
+yet. [Releases and their keys](security/releases.md)
 
 ## What it writes down
 

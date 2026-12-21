@@ -18,7 +18,7 @@ pub enum Kind {
 }
 
 /// Every setting, by name.
-pub const SETTINGS: [(&str, Kind); 26] = [
+pub const SETTINGS: [(&str, Kind); 28] = [
     ("AllowedManifestUrls", Kind::List),
     ("AllowedModuleRegistries", Kind::List),
     ("AllowedModules", Kind::List),
@@ -43,12 +43,14 @@ pub const SETTINGS: [(&str, Kind); 26] = [
     ("TelemetryEndpoint", Kind::Text),
     ("TelemetryMode", Kind::Text),
     ("UpdateChannel", Kind::Text),
+    ("UpdateMirrorUrl", Kind::Text),
     ("UpdateMode", Kind::Text),
+    ("UpdateRing", Kind::Text),
     ("WebViewSingleSignOn", Kind::Flag),
 ];
 
 /// What each setting does, as the schema describes it.
-pub const DESCRIPTIONS: [(&str, &str); 26] = [
+pub const DESCRIPTIONS: [(&str, &str); 28] = [
     (
         "AllowedManifestUrls",
         "The URLs desk manifests may be loaded from: https, http on localhost, or file, such as file:///C:/Program%20Files/Acme/Desks/. One ending in / allows its whole folder. A desk from anywhere else opens only with a signature from a key in Keys that sign desks.",
@@ -146,8 +148,16 @@ pub const DESCRIPTIONS: [(&str, &str); 26] = [
         "Which versions count as the newest: for a desk that pins none, which opens with the newest version installed, and for the updates UpdateMode self fetches. stable: releases only. beta: releases and pre-releases. When the computer's policy and the user's set it differently, stable applies, so a computer's policy that sets stable keeps users from beta. Not set, as Disabled in the Group Policy editor leaves it: stable.",
     ),
     (
+        "UpdateMirrorUrl",
+        "Where Qordia fetches its versions and its channels' files instead of from qordia.app and GitHub: https, http on localhost, or a file URL of a folder, such as https://qordia-mirror.acme.example/. It holds each version in v<version>/, as on GitHub's release, and the files <channel>.json and <channel>-broad.json, each such as {\"channel\": \"stable\", \"version\": \"0.4.1\"}. A version from the mirror is verified as one from GitHub, so the mirror is trusted for nothing. Not set: Qordia's own. Computer policy only: a user's value is ignored.",
+    ),
+    (
         "UpdateMode",
         "Which versions of Qordia are fetched for the user, beside the versions installed. self: the newest version on UpdateChannel, which a runtime the Qordia launcher started checks for, and each version a desk pins that is not installed, which the launcher fetches as it opens the desk. managed: only the versions desks pin, as IT installs the rest. off: none, so a desk that pins a version that is not installed opens with the newest one that is. Each version fetched is verified as the CLI verifies it. When the computer's policy and the user's both set it, the lower applies, in the order off, managed, self. Not set, as Disabled in the Group Policy editor leaves it: managed where the Qordia launcher was installed for the whole computer, else self.",
+    ),
+    (
+        "UpdateRing",
+        "When UpdateMode self takes a version its channel offers. pilot: as soon as it is released. broad: once it has been out for 7 days and Qordia has not held it back. When the computer's policy and the user's set it differently, broad applies. Not set, as Disabled in the Group Policy editor leaves it: pilot. On a mirror UpdateMirrorUrl names, the mirror's own channel files decide.",
     ),
     (
         "WebViewSingleSignOn",
@@ -156,12 +166,13 @@ pub const DESCRIPTIONS: [(&str, &str); 26] = [
 ];
 
 /// The settings that grant trust, read from the computer's policy only.
-pub const MACHINE_ONLY: [&str; 6] = [
+pub const MACHINE_ONLY: [&str; 7] = [
     "AuditSinks",
     "ClientCertificateIssuers",
     "CrashReportUrl",
     "CustomCAs",
     "TelemetryEndpoint",
+    "UpdateMirrorUrl",
     "WebViewSingleSignOn",
 ];
 

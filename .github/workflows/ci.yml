@@ -103,7 +103,7 @@ jobs:
 
       - uses: taiki-e/install-action@v2
         with:
-          tool: cargo-deny,cargo-machete,cargo-llvm-cov,wasm-pack
+          tool: cargo-deny,cargo-machete,cargo-vet,cargo-llvm-cov,wasm-pack
 
       - name: Install JS dependencies
         run: pnpm install --frozen-lockfile
@@ -126,6 +126,11 @@ jobs:
       # docs/telemetry.md
       - name: Diagnostics
         run: pnpm test:diagnostics
+
+      # A WebView2 older than the minimum, or none, opens no desk. docs/platforms.md
+      - name: WebView2
+        if: runner.os == 'Windows'
+        run: pnpm test:webview2
 
       # Drives real windows over WebView2's DevTools protocol, so Windows only. docs/conformance.md
       - name: FDC3 conformance
@@ -315,11 +320,14 @@ jobs:
       - name: Install JS dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Build the storage server's image
+        run: docker build -f packages/storage-server/Dockerfile -t qordia-storage-server:test .
+
+      # The image too, as each release publishes it.
       - name: Conformance
         run: pnpm test:storage
-
-      - name: Build the storage server's image
-        run: docker build -f packages/storage-server/Dockerfile .
+        env:
+          QORDIA_TEST_STORAGE_IMAGE: qordia-storage-server:test
 
       - name: Check the Helm chart
         run: >-

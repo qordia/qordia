@@ -17,6 +17,7 @@ import { runCommands } from './commands/run';
 import { storageCommands } from './commands/storage';
 import { themeCommands } from './commands/theme';
 import { validateCommands } from './commands/validate';
+import { verifyCommands } from './commands/verify';
 
 /**
  * Runs `qordia` with `args`. Exits with 2 if they are no command, as commander says, and with 1 if
@@ -36,6 +37,7 @@ export async function main(args: readonly string[]): Promise<void> {
   diagnosticsCommands(root);
   manifestCommands(root);
   auditCommands(root);
+  verifyCommands(root);
   themeCommands(root);
   storageCommands(root);
   addCommands(root);

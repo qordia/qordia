@@ -39,9 +39,12 @@ export const SIDEBAR: Group[] = [
     title: 'Run it at work',
     pages: [
       page('Install Qordia', '/docs/deploy'),
+      page('Supported platforms', '/docs/platforms'),
+      page('Deploy with your tools', '/docs/deploy-tools'),
       page('Machine policy', '/docs/policy'),
       page('The network', '/docs/network'),
       page('Sign-in and tokens', '/docs/security/auth'),
+      page('How releases are signed', '/docs/security/releases'),
       page('Data protection', '/docs/data-protection'),
       page('Storage in your database', '/docs/storage-server'),
       page('The Rust state service', '/docs/state-service'),

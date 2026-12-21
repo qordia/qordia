@@ -5,7 +5,7 @@ use core::time::Duration;
 use qordia_core::{Limit, Timestamp};
 use qordia_types::fleet_v1::{FleetGroup, FleetReport};
 
-use crate::attribute::{DESK, INSTALLATION, OS, VERSION, WEBVIEW};
+use crate::attribute::{DESK, INSTALLATION, OS, UPDATE_CHANNEL, UPDATE_RING, VERSION, WEBVIEW};
 use crate::metrics::{HEARTBEAT_ROUNDS, Heartbeat, ROUND};
 
 /// How long an installation counts after its last heartbeat.
@@ -41,6 +41,8 @@ impl Installation {
                 version: said(VERSION)?,
                 webview: said(WEBVIEW),
                 os: said(OS),
+                channel: said(UPDATE_CHANNEL),
+                ring: said(UPDATE_RING),
             },
         })
     }

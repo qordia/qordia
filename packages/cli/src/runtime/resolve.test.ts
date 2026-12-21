@@ -16,7 +16,7 @@ import { pathToFileURL } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { systemTar } from '../files';
-import { publicJwk } from '../sign';
+import { keySigner, publicJwk } from '../sign';
 import { SIGNATURE, STATEMENT, runtimeStatement, signRuntime, statementName } from './release';
 import { resolveRuntime, type Wanted } from './resolve';
 
@@ -52,7 +52,7 @@ function runtimePackage(version = VERSION, change?: (folder: string) => void): s
   const built = { 'win32-x64': { program: PROGRAM, folder: files } };
   const statement = Buffer.from(JSON.stringify(runtimeStatement(version, built, 16)));
   writeFileSync(join(at, STATEMENT), statement);
-  writeFileSync(join(at, SIGNATURE), signRuntime(key, version, statement));
+  writeFileSync(join(at, SIGNATURE), signRuntime(keySigner(key), version, statement));
   change?.(at);
   return at;
 }

@@ -5,6 +5,7 @@
 
 use std::path::PathBuf;
 
+use qordia_policy::{WEBVIEW2_MINIMUM, WebView2Refusal, check_webview2};
 use qordia_windows::WindowSpec;
 use sha2::{Digest, Sha256};
 use tauri::{AppHandle, Manager, Runtime, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
@@ -174,6 +175,34 @@ pub fn webview_crash_reports<R: Runtime>(app: &AppHandle<R>) -> Option<PathBuf> 
     }
     let folder = webview_data(app).ok()?;
     Some(folder.join("EBWebView").join("Crashpad").join("reports"))
+}
+
+/// The version of the engine that shows the desk's windows, as it names itself: WebView2's on
+/// Windows, the system's own on macOS. `None`, logged, when it cannot be read, as when WebView2 is
+/// missing.
+#[must_use]
+pub fn webview_version() -> Option<String> {
+    tauri::webview_version()
+        .inspect_err(|error| tracing::warn!(%error, "cannot read the webview's version"))
+        .ok()
+}
+
+/// Checks that WebView2 can show the desk's windows, on Windows, unless the desk is `headless` and
+/// shows none: that it is there, and [`WEBVIEW2_MINIMUM`] or later. In a debug build,
+/// `QORDIA_TEST_WEBVIEW2_MINIMUM` may name a later minimum, so that a test sees the refusal.
+///
+/// # Errors
+///
+/// [`WebView2Refusal`] when none is found, or it is older.
+pub fn check_webview2_here(headless: bool) -> Result<(), WebView2Refusal> {
+    if headless || !cfg!(windows) {
+        return Ok(());
+    }
+    let test = cfg!(debug_assertions)
+        .then(|| std::env::var("QORDIA_TEST_WEBVIEW2_MINIMUM").ok())
+        .flatten();
+    let minimum = test.as_deref().unwrap_or(WEBVIEW2_MINIMUM);
+    check_webview2(webview_version().as_deref(), minimum)
 }
 
 /// Where Tauri keeps the webviews' data, which it would give wry.

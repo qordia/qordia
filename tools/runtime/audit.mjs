@@ -26,6 +26,16 @@ export function auditFiles(pid) {
 }
 
 /**
+ * The log files of the run of the runtime that was process `pid`.
+ * @param {number} pid
+ */
+export function logFiles(pid) {
+  const logs = join(KEPT, 'logs');
+  const named = readdirSync(logs).filter((file) => file.includes(`-${String(pid)}-`));
+  return named.map((file) => join(logs, file));
+}
+
+/**
  * Runs `qordia audit verify` on the audit files and folders `paths`: it throws if a chain is
  * broken.
  * @param {string[]} paths

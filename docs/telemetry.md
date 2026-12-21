@@ -160,7 +160,7 @@ what your desks run.
 
 | Metric | Unit | What it reads | Attributes |
 |---|---|---|---|
-| `qordia.heartbeat` | `1` | 1, as the desk starts and every 15 minutes | `qordia.version`, `qordia.webview.version`, `os.description`, `qordia.installation` |
+| `qordia.heartbeat` | `1` | 1, as the desk starts and every 15 minutes | `qordia.version`, `qordia.webview.version`, `os.description`, `qordia.update.channel`, `qordia.update.ring`, `qordia.installation` |
 | `qordia.windows` | `{window}` | The windows of an app, opening or open | `qordia.app` |
 | `qordia.queue.depth` | `{item}` | What waits in a queue | `qordia.queue` |
 | `qordia.queue.limit` | `{item}` | The most that queue holds | `qordia.queue` |

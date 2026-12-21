@@ -35,6 +35,7 @@ in its folder runs the CLI of its version.
 | `qordia theme validate\|new\|preview` | Checks, starts and shows a theme. See [themes](theming.md). |
 | `qordia manifest keygen\|sign` | Makes the key and the signature of a [signed desk](policy.md). |
 | `qordia audit verify` | Checks that nobody changed the runtime's audit files. See [audit](telemetry.md). |
+| `qordia verify <files...> [--source-ref <ref>] [--bundle <file>]` | Checks that Qordia's Release workflow built each file, such as an MSI, as its signed provenance says, and lists the SBOMs that describe it. See [checking a download](security/releases.md#checking-a-download). |
 | `qordia storage serve --provider <package> [--listen <host:port>]` | Runs the [storage service](storage-server.md) the desk installs, with a provider package's database. |
 | `qordia storage test <url> [options]` | Runs the [Storage Protocol tests](storage-server.md#option-b-your-own-service) against any storage service. |
 | `qordia extension pack` | Writes the npm packages of an extension's binaries. See [the bridge](bridge.md). |
@@ -99,7 +100,8 @@ what each setting it sets does, in the words of `schemas/policy.v1.json`.
   computer's certificate authorities: Node.js 22.21 or later, or 24.5 or later.
 - The proxy downloads go through, with any user and password in it left out, and how many
   certificate authorities they trust.
-- WebView2, on Windows, which shows the desk's windows.
+- WebView2, on Windows, which shows the desk's windows, and whether it is the
+  [minimum](platforms.md#webview2) or later, as the runtime checks it.
 - The runtime the desk names, which it takes from npm or downloads if the cache lacks it, checked
   as [below](#the-runtime).
 - The desk's manifest, if there is one, as `qordia validate` checks it.

@@ -75,6 +75,8 @@ fn versions() -> Heartbeat {
         version: "0.4.1".to_owned(),
         webview: Some("143.0.3650.80".to_owned()),
         os: None,
+        channel: None,
+        ring: None,
     }
 }
 

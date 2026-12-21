@@ -1,11 +1,10 @@
 // WiX 3.14.1, which makes Qordia's MSIs (docs/adr/0021-releases-and-updates.md): the release Tauri
 // uses, downloaded once into the target folder and checked by its SHA-256. Windows only.
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
-import { systemTar } from '../runtime/programs.mjs';
+import { downloadChecked, systemTar } from '../runtime/programs.mjs';
 import { TARGET } from './build.mjs';
 
 const WIX = {
@@ -22,13 +21,7 @@ export async function wix() {
   const whole = join(folder, 'whole');
   if (existsSync(whole)) return folder;
   console.error(`Downloading WiX ${WIX.version}, which makes the MSIs, from ${WIX.url}`);
-  const response = await fetch(WIX.url);
-  if (!response.ok) throw new Error(`${WIX.url}: ${String(response.status)}`);
-  const zip = Buffer.from(await response.arrayBuffer());
-  const hash = createHash('sha256').update(zip).digest('hex');
-  if (hash !== WIX.sha256) {
-    throw new Error(`${WIX.url} is not WiX ${WIX.version}, as its SHA-256 is ${hash}`);
-  }
+  const zip = await downloadChecked(WIX.url, WIX.sha256, `WiX ${WIX.version}`);
   rmSync(folder, { recursive: true, force: true });
   mkdirSync(folder, { recursive: true });
   writeFileSync(join(folder, 'wix.zip'), zip);

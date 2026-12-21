@@ -50,7 +50,7 @@ pub use capability::grant;
 pub use desk::while_responsive;
 pub use desk::{desk_ends, icon, keep_running_in_tray, tray, with_desk};
 pub use dialogs::{confirm_link, report_failure, tell, tell_once};
-pub use environment::webview_crash_reports;
+pub use environment::{check_webview2_here, webview_crash_reports, webview_version};
 pub use failures::watch_pages;
 pub use host::TauriWindowHost;
 pub use hotkeys::hotkeys;

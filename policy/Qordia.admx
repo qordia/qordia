@@ -345,6 +345,13 @@
         </enum>
       </elements>
     </policy>
+    <policy name="UpdateMirrorUrl" class="Machine" displayName="$(string.UpdateMirrorUrl)" explainText="$(string.UpdateMirrorUrl_Explain)" key="Software\Policies\Qordia" presentation="$(presentation.UpdateMirrorUrl)">
+      <parentCategory ref="Qordia" />
+      <supportedOn ref="SUPPORTED_Qordia" />
+      <elements>
+        <text id="UpdateMirrorUrl" valueName="UpdateMirrorUrl" required="true" />
+      </elements>
+    </policy>
     <policy name="UpdateMode" class="Both" displayName="$(string.UpdateMode)" explainText="$(string.UpdateMode_Explain)" key="Software\Policies\Qordia" presentation="$(presentation.UpdateMode)">
       <parentCategory ref="Qordia" />
       <supportedOn ref="SUPPORTED_Qordia" />
@@ -363,6 +370,24 @@
           <item displayName="$(string.UpdateMode_self)">
             <value>
               <string>self</string>
+            </value>
+          </item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="UpdateRing" class="Both" displayName="$(string.UpdateRing)" explainText="$(string.UpdateRing_Explain)" key="Software\Policies\Qordia" presentation="$(presentation.UpdateRing)">
+      <parentCategory ref="Qordia" />
+      <supportedOn ref="SUPPORTED_Qordia" />
+      <elements>
+        <enum id="UpdateRing" valueName="UpdateRing" required="true">
+          <item displayName="$(string.UpdateRing_broad)">
+            <value>
+              <string>broad</string>
+            </value>
+          </item>
+          <item displayName="$(string.UpdateRing_pilot)">
+            <value>
+              <string>pilot</string>
             </value>
           </item>
         </enum>
