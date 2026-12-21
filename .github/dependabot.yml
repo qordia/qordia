@@ -12,6 +12,12 @@ updates:
     groups:
       npm:
         update-types: [minor, patch]
+    # TypeScript stays on 5, and the site's VitePress 1 needs Vite 5.
+    ignore:
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
+      - dependency-name: vite
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: cargo
     directory: /
@@ -22,6 +28,14 @@ updates:
     groups:
       cargo:
         update-types: [minor, patch]
+    # syn and prettyplease move together, and windows with Tauri's.
+    ignore:
+      - dependency-name: syn
+        update-types: [version-update:semver-major]
+      - dependency-name: prettyplease
+        update-types: [version-update:semver-major]
+      - dependency-name: windows
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: github-actions
     directories: [/, /.github/actions/*]
@@ -42,3 +56,8 @@ updates:
     groups:
       images:
         update-types: [minor, patch]
+    # Rust moves with rust-toolchain.toml, and Node.js from one LTS line to the next.
+    ignore:
+      - dependency-name: rust
+      - dependency-name: node
+        update-types: [version-update:semver-major]
