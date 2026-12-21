@@ -1,6 +1,6 @@
 # The image of one of the services: docs/state-service.md and docs/admin-service.md. Build it from
 # the root of the repository, with the service's crate as `SERVICE`.
-FROM rust:1.99.0-trixie AS build
+FROM rust:1.100.0-trixie AS build
 WORKDIR /src
 COPY . .
 # Both at once, as they share most of what is slow to build.
