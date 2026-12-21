@@ -144,13 +144,18 @@ jobs:
 
   # Each platform's npm package and the release's files, with one statement of every platform's
   # files, signed by the bundle the packages job made, from a checkout with nothing installed. Only
-  # a tag's run reads the key, once someone the environment names approves it.
+  # a tag's run reaches the key, once someone the environment names approves it: it takes the role
+  # that may sign with the key in KMS, which trusts this job's environment alone
+  # (docs/security/releases.md).
   sign:
     name: Sign
     needs: [runtime, packages]
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    environment: ${{ github.ref_type == 'tag' && 'release' || '' }}
+    environment: ${{ github.ref_type == 'tag' && 'release-signing' || '' }}
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@v7
 
@@ -168,10 +173,29 @@ jobs:
           name: packages
           path: ${{ runner.temp }}/packages
 
+      # With a key in KMS, the runner's AWS CLI swaps the job's OpenID Connect token for the signing
+      # role's credentials, which only this step's processes get: no action runs beside the key.
+      # QORDIA_RELEASE_KEY signs 0.1.0-rc.1 alone, the last release of the key before KMS's (ADR
+      # 0022). Once it is out, delete the secret, its line here and the PEM branch of sign.mjs.
       - name: Sign the runtime
-        run: node "$RUNNER_TEMP/packages/signer/dist/sign.mjs" "$RUNNER_TEMP/artifacts" "$RUNNER_TEMP/signed"
+        run: |
+          if [ -n "$QORDIA_RELEASE_KMS_KEY" ]; then
+            token=$(curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+              "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" | jq -r .value)
+            role=$(aws sts assume-role-with-web-identity --role-arn "$AWS_ROLE_ARN" \
+              --role-session-name "release-$GITHUB_RUN_ID" --web-identity-token "$token" \
+              --region "$(cut -d: -f4 <<< "$QORDIA_RELEASE_KMS_KEY")" --output text \
+              --query 'Credentials.[AccessKeyId,SecretAccessKey,SessionToken]')
+            read -r AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN <<< "$role"
+            echo "::add-mask::$AWS_SECRET_ACCESS_KEY"
+            echo "::add-mask::$AWS_SESSION_TOKEN"
+            export AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN
+          fi
+          node "$RUNNER_TEMP/packages/signer/dist/sign.mjs" "$RUNNER_TEMP/artifacts" "$RUNNER_TEMP/signed"
         env:
           QORDIA_RELEASE_KEY: ${{ secrets.QORDIA_RELEASE_KEY }}
+          QORDIA_RELEASE_KMS_KEY: ${{ vars.QORDIA_RELEASE_KMS_KEY }}
+          AWS_ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
 
       - uses: actions/upload-artifact@v7
         with:

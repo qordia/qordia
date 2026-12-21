@@ -13,6 +13,16 @@ import {
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename } from 'node:path';
 
+/**
+ * What signs with a P-256 key: the `kid` of its public part, as {@link publicJwk} gives it, and the
+ * ES256 signature of the bytes it is given, 64 bytes, r then s. The key may be in a file, or in a
+ * key service that never gives it out.
+ */
+export interface Signer {
+  kid: string;
+  sign: (input: Uint8Array) => Uint8Array;
+}
+
 /** The header parameter that names where a signed desk may load from. */
 const PLACE = 'qordia.url';
 
@@ -52,27 +62,40 @@ export function signAgain(manifest: string): string[] {
  */
 export function signDesk(key: string, place: string, manifest: string): string {
   const where = checkPlace(place, basename(manifest));
-  const signed = signDetached(readKey(readFileSync(key)), PLACE, where, readFileSync(manifest));
+  const signed = signDetached(pemSigner(readFileSync(key)), PLACE, where, readFileSync(manifest));
   const jws = signatureOf(manifest);
   writeFileSync(jws, signed);
   return jws;
 }
 
+/** What signs with the P-256 private key in `pem`. */
+export function pemSigner(pem: string | Buffer): Signer {
+  return keySigner(readKey(pem));
+}
+
+/** What signs with `key`, a P-256 private key. */
+export function keySigner(key: KeyObject): Signer {
+  return {
+    kid: publicJwk(key).kid,
+    sign: (input) => sign('sha256', input, { key, dsaEncoding: 'ieee-p1363' }),
+  };
+}
+
 /**
- * The detached JSON Web Signature of `payload` by `key`, a P-256 private key, as one line: its
- * protected header names the key and gives `value` as the parameter `critical`, which it marks
- * critical, so that what checks a signature of another kind refuses it.
+ * The detached JSON Web Signature of `payload` by `signer`, as one line: its protected header names
+ * the key and gives `value` as the parameter `critical`, which it marks critical, so that what
+ * checks a signature of another kind refuses it.
  */
 export function signDetached(
-  key: KeyObject,
+  signer: Signer,
   critical: string,
   value: string,
   payload: Uint8Array,
 ): string {
-  const header = { alg: 'ES256', kid: publicJwk(key).kid, [critical]: value, crit: [critical] };
+  const header = { alg: 'ES256', kid: signer.kid, [critical]: value, crit: [critical] };
   const encoded = Buffer.from(JSON.stringify(header)).toString('base64url');
   const input = Buffer.from(`${encoded}.${Buffer.from(payload).toString('base64url')}`);
-  const signature = sign('sha256', input, { key, dsaEncoding: 'ieee-p1363' });
+  const signature = Buffer.from(signer.sign(input));
   if (signature.length !== 64) throw new Error('ES256 signatures are 64 bytes');
   return `${encoded}..${signature.toString('base64url')}\n`;
 }
@@ -108,7 +131,7 @@ function plain({ username, password, href, pathname }: URL): boolean {
 }
 
 /** The private key in `pem`, if it is one that signs desks: P-256. */
-function readKey(pem: Buffer): KeyObject {
+function readKey(pem: string | Buffer): KeyObject {
   const key = privateKey(pem);
   if (key?.asymmetricKeyDetails?.namedCurve !== 'prime256v1') {
     throw new Error(
@@ -118,7 +141,7 @@ function readKey(pem: Buffer): KeyObject {
   return key;
 }
 
-function privateKey(pem: Buffer): KeyObject | undefined {
+function privateKey(pem: string | Buffer): KeyObject | undefined {
   try {
     return createPrivateKey(pem);
   } catch {
@@ -126,9 +149,9 @@ function privateKey(pem: Buffer): KeyObject | undefined {
   }
 }
 
-/** The public JSON Web Key of `key`, its `kid` its thumbprint (RFC 7638). */
+/** The public JSON Web Key of `key`, or of its public part, its `kid` its thumbprint (RFC 7638). */
 export function publicJwk(key: KeyObject): Record<'kty' | 'crv' | 'kid' | 'x' | 'y', string> {
-  const { x, y } = createPublicKey(key).export({ format: 'jwk' });
+  const { x, y } = (key.type === 'public' ? key : createPublicKey(key)).export({ format: 'jwk' });
   if (x === undefined || y === undefined) throw new Error('the key is not an elliptic-curve key');
   const members = JSON.stringify({ crv: 'P-256', kty: 'EC', x, y });
   const kid = createHash('sha256').update(members).digest('base64url');

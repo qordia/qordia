@@ -3,14 +3,14 @@
  * the runtime for each platform, and its signature. Each platform's npm package holds both, as
  * `qordia-runtime.json` and `qordia-runtime.json.jws`, beside the runtime's folder `runtime/`.
  */
-import { createHash, type KeyObject } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { PlatformRuntime, RuntimeFile, RuntimeRelease } from '@qordia/protocol';
 
 import { filesBelow } from '../files';
-import { signDetached } from '../sign';
+import { signDetached, type Signer } from '../sign';
 import type { RuntimePlatform } from './platform';
 
 /** The protected header parameter that names the version a statement is of. */
@@ -54,9 +54,9 @@ export function runtimeStatement(
   return { version, platforms };
 }
 
-/** The signature of the statement `bytes` of the runtime `version` by `key`. */
-export function signRuntime(key: KeyObject, version: string, bytes: Uint8Array): string {
-  return signDetached(key, RELEASE_HEADER, version, bytes);
+/** The signature of the statement `bytes` of the runtime `version` by `signer`. */
+export function signRuntime(signer: Signer, version: string, bytes: Uint8Array): string {
+  return signDetached(signer, RELEASE_HEADER, version, bytes);
 }
 
 /**

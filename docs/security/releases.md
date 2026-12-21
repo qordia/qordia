@@ -1,0 +1,118 @@
+# How releases are signed
+
+Every computer that runs Qordia takes a runtime only if Qordia's release key signed it. This page
+says where that key is, who can use it, what a computer trusts, and how the key changes, as
+[ADR 0022](../adr/0022-release-key.md) decided.
+
+## What is signed
+
+A release of the runtime is one statement, `qordia-runtime-<version>.json`, of every file of the
+runtime for each platform, with its SHA-256 hash and size, and the earlier versions it withdraws.
+Its signature, `qordia-runtime-<version>.json.jws`, is an ES256 JSON Web Signature whose protected
+header names the version in `qordia.runtime`, so it cannot pass for another version's or for a
+signed desk's. The CLI checks it before it keeps or starts a runtime, the launcher before it keeps
+one, and a runtime before it takes an update ([ADR 0021](../adr/0021-releases-and-updates.md)).
+
+## Where the key is
+
+The key is an AWS KMS key of type `ECC_NIST_P256`, for signing only. It never leaves KMS, and no one
+holds a copy, maintainers included. The Release workflow's signing job asks KMS to sign:
+
+- It runs only for a tag, in the GitHub environment `release-signing`, after a maintainer approves
+  it. No other job runs in that environment.
+- It takes an IAM role through GitHub's OpenID Connect, with no stored AWS credential: the runner's
+  AWS CLI swaps the job's token for the role's credentials, with no action. The role trusts only
+  tokens for the `release-signing` environment of `qordia/qordia`, and may only sign with the active
+  key and read its public part.
+- It runs the release's signing bundle from a clean checkout, with no dependency installed, and
+  checks each signature against the key's public part before it uses it.
+
+AWS CloudTrail records every signature, with the role and the run that asked for it.
+
+## What a computer trusts
+
+The CLI, the launcher and the runtime are built with `packages/cli/runtime-keys.json`, a JSON Web
+Key Set of the keys they trust. It always holds two keys: the active key, which signs, and the
+next key, which nothing has signed with yet. A retired key carries `qordia.signed`, the versions it
+signed: it is trusted for those alone, so the releases it signed still check, and nothing else it
+signs does.
+
+```json
+{
+  "keys": [
+    { "kty": "EC", "crv": "P-256", "kid": "…", "x": "…", "y": "…", "qordia.signed": ["0.3.0"] },
+    { "kty": "EC", "crv": "P-256", "kid": "…", "x": "…", "y": "…" },
+    { "kty": "EC", "crv": "P-256", "kid": "…", "x": "…", "y": "…" }
+  ]
+}
+```
+
+The workflow refuses to sign a tag unless the file holds a key besides the one signing that is not
+retired. So every release ships the key that will sign after it.
+
+## Changing the key
+
+Every two years, the key changes in two releases:
+
+1. Create a new KMS key, as below, to follow the next key, and add its public part to
+   `runtime-keys.json`. Retire the active key with `"qordia.signed"`: every version it signed,
+   this one included. Release: the active key signs it one last time.
+2. Let the fleet take that release: the [admin service](../admin-service.md) shows how many run it.
+3. Give the role the right to sign with the key that was next, and take it away from the old one.
+   Set `QORDIA_RELEASE_KMS_KEY` to the key that was next. Release: that key signs it.
+4. Once every supported release lists the old key as retired, schedule its deletion, with KMS's
+   default waiting period of 30 days.
+
+A computer on a release from before the signing key was listed cannot take the newer releases, and
+a launcher that old fetches no version that they sign for a desk that pins it. Both need an
+installer of a newer release: launchers are updated only by installers.
+
+## If the key may have leaked
+
+KMS keys cannot be copied, so a leak means someone could have asked KMS to sign. CloudTrail shows
+every signature. If one was not a release's:
+
+1. Take the role's right to sign with the active key away at once.
+2. Give it the next key, which every computer already trusts, and set `QORDIA_RELEASE_KMS_KEY` to
+   it.
+3. In `runtime-keys.json`, retire the old key with `"qordia.signed"`, the versions it signed
+   before the leak, and add a new next key.
+4. Add any version signed since the leak to `tools/release/withdrawn.json`, and release. Computers
+   leave a withdrawn version once they take the release that withdraws it.
+5. Tell IT to block the withdrawn versions with the policy `AllowedRuntimeVersions` meanwhile,
+   and publish a security advisory.
+
+If the next key may have leaked, release with it dropped from `runtime-keys.json` and a new next
+key in its place. A key scheduled for deletion by mistake can be restored during its waiting period;
+once it is gone, act as if it leaked.
+
+## Setting it up
+
+For maintainers, once, and again for each new key. Nothing here goes in the repository but public
+keys.
+
+1. Add GitHub's OpenID Connect provider to the AWS account, `token.actions.githubusercontent.com`
+   with the audience `sts.amazonaws.com`.
+2. Create each key:
+
+   ```sh
+   aws kms create-key --key-spec ECC_NIST_P256 --key-usage SIGN_VERIFY \
+     --description "Qordia release key 1"
+   aws kms create-alias --alias-name alias/qordia-release-1 --target-key-id <key id>
+   ```
+
+3. Print each key's public part and add it to `packages/cli/runtime-keys.json`:
+
+   ```sh
+   pnpm build
+   node tools/release/kms-key.mjs <key ARN>
+   ```
+
+4. Create the IAM role that the signing job takes. Its trust policy allows
+   `sts:AssumeRoleWithWebIdentity` from the provider when the token's `aud` is `sts.amazonaws.com`
+   and its `sub` is `repo:qordia/qordia:environment:release-signing`. Its only permissions are
+   `kms:Sign` and `kms:GetPublicKey` on the active key's ARN.
+5. Create the repository's environment `release-signing`, with the maintainers who approve
+   releases as its required reviewers and only tags as its deployment branches. Set its variables
+   `AWS_ROLE_ARN`, the role's ARN, and `QORDIA_RELEASE_KMS_KEY`, the active key's ARN. Neither is
+   a secret.

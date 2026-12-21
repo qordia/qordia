@@ -42,6 +42,7 @@ export const SIDEBAR: Group[] = [
       page('Machine policy', '/docs/policy'),
       page('The network', '/docs/network'),
       page('Sign-in and tokens', '/docs/security/auth'),
+      page('How releases are signed', '/docs/security/releases'),
       page('Data protection', '/docs/data-protection'),
       page('Storage in your database', '/docs/storage-server'),
       page('The Rust state service', '/docs/state-service'),

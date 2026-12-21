@@ -41,20 +41,21 @@ can pin one, and update it. Three things shape the design:
   CLI's `runtimeStatement`, `signRuntime` and the check `tools/release/pack.mjs` makes of a package,
   into one file with esbuild (`bundle.mjs`). A run started by hand builds everything and publishes
   nothing.
-- **Approved jobs sign and publish, and install nothing.** They run in the GitHub environment
-  `release`, which holds `QORDIA_RELEASE_KEY` and `NPM_TOKEN` and needs a maintainer's approval,
-  from a checkout and the build jobs' artifacts. The signing job runs the bundle: one statement of
-  every platform's files, each platform's npm package and the files a launcher fetches. It refuses a
-  key that the commit's `runtime-keys.json` does not hold, and a tag's run never signs with a key
-  made for the run, as a pull request's does. The MSIs are built after it, as they hold the signed
+- **Approved jobs sign and publish, and install nothing.** They run in GitHub environments that need
+  a maintainer's approval, from a checkout and the build jobs' artifacts: signing in
+  `release-signing`, which alone reaches the release key (in KMS since E7, ADR 0022), and publishing
+  in `release`, which reaches npm. The signing job runs the bundle: one statement of every
+  platform's files, each platform's npm package and the files a launcher fetches. It refuses a key
+  that the commit's `runtime-keys.json` does not hold, and a tag's run never signs with a key made
+  for the run, as a pull request's does. The MSIs are built after it, as they hold the signed
   statement, so publishing is a second approved job, `publish.mjs`: in this order, it creates the
   GitHub release as a draft with every asset and `SHA256SUMS`, publishes the `@qordia/runtime-*`
   packages, publishes the release, and publishes the other packages, the CLI and `create-qordia`
   last. So no CLI is on npm before the runtime it fetches. Each step skips what is already done, so
   a failed run is run again. A pull request's run tries it with `--dry-run`, which checks every file
-  is there, has npm check each package and publishes nothing. npm packages carry provenance; a pre-
-  release goes to the `next` tag. After it, a job pushes the service images and the Helm chart to
-  GHCR, and another runs the quick start from npm on runners with no Rust.
+  is there, has npm check each package and publishes nothing. npm packages carry provenance; a
+  pre-release goes to the `next` tag. After it, a job pushes the service images and the Helm chart
+  to GHCR, and another runs the quick start from npm on runners with no Rust.
 - **Only the statement is signed, for now.** Windows binaries carry no Authenticode signature and
   macOS ones are not notarised. The CLI's download is checked by the statement, which is what
   protects it. Installers downloaded in a browser warn the user (SmartScreen on Windows; on macOS,

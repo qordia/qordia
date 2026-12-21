@@ -16,4 +16,4 @@ export {
   type BuiltRuntime,
 } from './runtime/release';
 export { resolveRuntime } from './runtime/resolve';
-export { publicJwk } from './sign';
+export { keySigner, pemSigner, publicJwk, type Signer } from './sign';

@@ -6,9 +6,9 @@
 use qordia_core::Limit;
 use qordia_types::runtime_release_v1::{PlatformRuntime, RuntimeRelease};
 use semver::Version;
-use serde_json::{Map, Value};
 
-use crate::jws::{Detached, SigningKey};
+use crate::jws::Detached;
+use crate::release_keys::key_set;
 use crate::runtime_files::check_listed;
 
 /// The header parameter that names the version of the runtime a statement is of.
@@ -49,8 +49,8 @@ pub struct VerifiedRelease {
 }
 
 /// What the release `statement` gives for `platform`, if `signature` is one of `keys`'s, a JSON Web
-/// Key Set, over exactly `statement`, signed as `version`'s, and the statement is `version`'s too:
-/// so an older release cannot pass for a newer one.
+/// Key Set, that has not retired from `version`, over exactly `statement`, signed as `version`'s,
+/// and the statement is `version`'s too: so an older release cannot pass for a newer one.
 ///
 /// # Errors
 ///
@@ -68,7 +68,7 @@ pub fn verify_release(
         let why = format!("its statement is over {} bytes", most.max());
         return Err(ReleaseRefusal::Unknown(why));
     }
-    let keys = key_set(keys).map_err(ReleaseRefusal::Unknown)?;
+    let keys = key_set(keys, version).map_err(ReleaseRefusal::Unknown)?;
     let signed = Detached::parse(signature, statement, RELEASE)
         .map_err(|why| ReleaseRefusal::Unknown(format!("its signature: {why}")))?;
     match signed.signed_by(&keys) {
@@ -128,23 +128,6 @@ fn withdrawn(listed: &[String], version: &Version) -> Result<Vec<Version>, Strin
     listed.iter().map(earlier).collect()
 }
 
-/// The keys of the JSON Web Key Set `raw`.
-fn key_set(raw: &str) -> Result<Vec<SigningKey>, String> {
-    let set: Option<Map<String, Value>> = serde_json::from_str(raw).ok();
-    let keys = set
-        .as_ref()
-        .and_then(|set| set.get("keys"))
-        .and_then(Value::as_array);
-    let keys = keys.ok_or("the keys trusted here are not a JSON Web Key Set")?;
-    Limit::PolicyEntries
-        .check(keys.len())
-        .map_err(|_| format!("over {} keys are trusted here", Limit::PolicyEntries.max()))?;
-    let parse = |key: &Value| {
-        SigningKey::parse(&key.to_string()).map_err(|why| format!("a key trusted here: {why}"))
-    };
-    keys.iter().map(parse).collect()
-}
-
 fn platform_of(release: RuntimeRelease, platform: &str) -> Option<PlatformRuntime> {
     let platforms = release.platforms;
     match platform {
@@ -158,7 +141,7 @@ fn platform_of(release: RuntimeRelease, platform: &str) -> Option<PlatformRuntim
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
+    use serde_json::{Value, json};
 
     use super::*;
     use crate::fakes::Signer;

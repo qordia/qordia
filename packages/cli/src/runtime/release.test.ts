@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { flattenedVerify, importJWK } from 'jose';
 import { afterAll, describe, expect, it } from 'vitest';
 
-import { publicJwk } from '../sign';
+import { keySigner, publicJwk } from '../sign';
 import { runtimePlatform } from './platform';
 import { engine } from '../engine';
 import {
@@ -116,7 +116,9 @@ describe("a release's signature", () => {
   it('signs the statement for its version, as a signature of no other kind', async () => {
     const key = generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey;
     const bytes = Buffer.from('{"version":"1.2.3"}');
-    const [encoded = '', , signature = ''] = signRuntime(key, '1.2.3', bytes).trim().split('.');
+    const [encoded = '', , signature = ''] = signRuntime(keySigner(key), '1.2.3', bytes)
+      .trim()
+      .split('.');
     const header: unknown = JSON.parse(Buffer.from(encoded, 'base64url').toString());
     const jwk = publicJwk(key);
     expect(header).toEqual({

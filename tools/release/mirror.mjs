@@ -12,22 +12,22 @@ import { DEBUG, copyRuntime } from './build.mjs';
 /** @typedef {import('@qordia/cli').RuntimePlatform} RuntimePlatform */
 
 /**
- * What signs a release: the CLI that is built, which knows how, the private key, the key set its
- * packages are checked against, as `runtime-keys.json` holds keys, and the folder that gets
- * `staging/`, `packages/` and `mirror/`.
- * @typedef {{ cli: Cli, key: import('node:crypto').KeyObject, keys: string, folder: string }} Signing
+ * What signs a release: the CLI that is built, which knows how, what signs with the release key,
+ * the key set its packages are checked against, as `runtime-keys.json` holds keys, and the folder
+ * that gets `staging/`, `packages/` and `mirror/`.
+ * @typedef {{ cli: Cli, signer: import('@qordia/cli').Signer, keys: string, folder: string }} Signing
  */
 
 /**
- * What signs a test's release into `folder`: the CLI built in this checkout, and a key made for the
- * test, which only the key set it gives trusts.
+ * What signs a release into `folder` that only the key set it gives trusts, as a test's or a pull
+ * request's: the CLI built in this checkout, and a key made for it.
  * @param {string} folder
  * @returns {Promise<Signing>}
  */
 export async function testSigning(folder) {
   const cli = await import('@qordia/cli');
   const key = generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey;
-  return { cli, key, keys: keysOf(cli, key), folder };
+  return { cli, signer: cli.keySigner(key), keys: keysOf(cli, key), folder };
 }
 
 /**
@@ -35,7 +35,7 @@ export async function testSigning(folder) {
  * @param {Cli} cli
  * @param {import('node:crypto').KeyObject} key
  */
-export function keysOf(cli, key) {
+function keysOf(cli, key) {
   return JSON.stringify({ keys: [cli.publicJwk(key)] });
 }
 
@@ -73,11 +73,11 @@ export async function packRuntime(signing, platform, version) {
  * @param {string[]} [withdrawn]
  */
 export async function releaseRuntime(signing, version, built, withdrawn = []) {
-  const { cli, key, folder } = signing;
+  const { cli, signer, folder } = signing;
   const listed = cli.runtimeStatement(version, built, (await cli.runtimeLimits()).files);
   const statement = withdrawn.length > 0 ? { ...listed, withdrawn } : listed;
   const bytes = Buffer.from(`${JSON.stringify(statement, null, 2)}\n`);
-  const jws = cli.signRuntime(key, version, bytes);
+  const jws = cli.signRuntime(signer, version, bytes);
   const mirror = join(folder, 'mirror', `v${version}`);
   mkdirSync(mirror, { recursive: true });
   const name = cli.statementName(version);
@@ -125,4 +125,22 @@ async function checkRuntime(signing, staging, platform, version) {
     say,
   });
   rmSync(cache, { recursive: true, force: true });
+}
+
+/**
+ * Fails unless the key set `keys` holds the next release key: one besides `kid`, which signs, that
+ * is not retired to the versions its `qordia.signed` lists (docs/adr/0022-release-key.md).
+ * @param {string} keys
+ * @param {string} kid
+ */
+export function checkNextKey(keys, kid) {
+  /** @type {unknown} */
+  const set = JSON.parse(keys);
+  const { keys: listed } = /** @type {{ keys: Record<string, unknown>[] }} */ (set);
+  if (!listed.some((key) => key['kid'] !== kid && !('qordia.signed' in key))) {
+    throw new Error(
+      `runtime-keys.json holds no key to sign with after ${kid}: add the public part of the next ` +
+        'release key first (docs/security/releases.md)',
+    );
+  }
 }

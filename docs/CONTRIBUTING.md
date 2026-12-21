@@ -130,18 +130,20 @@ For maintainers. A release is the version in `packages/cli/package.json`, which 
    after it, and run `pnpm changeset pre exit` before the release.
 2. Once CI passes on `main`, tag that commit `v<version>` and push the tag. The Release workflow
    builds the runtime, the launcher and the MSIs on each platform.
-3. Approve its two jobs in the `release` environment: one signs the runtime, and the other
-   publishes the GitHub release and the npm packages. Then it pushes the images and the chart to
-   GHCR, and runs the quick start from npm on runners with no Rust.
+3. Approve its two jobs: one signs the runtime, in the `release-signing` environment, and the other
+   publishes the GitHub release and the npm packages, in `release`. Then it pushes the images and
+   the chart to GHCR, and runs the quick start from npm on runners with no Rust.
 4. A pull request that changes `release.yml`, `tools/release` or the launcher builds and signs a
    release with a key made for the run, and tries publishing it with npm's dry run, which publishes
    nothing. So does running the workflow by hand.
 
-The `release` environment holds `QORDIA_RELEASE_KEY`, the P-256 key in PKCS #8 PEM that signs each
-release's statement, and `NPM_TOKEN`. The key's public half is in `packages/cli/runtime-keys.json`,
-which the CLI and the launcher trust, and the workflow refuses a key that file does not hold. To
-withdraw a version with a known hole, add it to `tools/release/withdrawn.json` before the next
-release: launchers that verify that release no longer choose it.
+The release key that signs each release's statement is in AWS KMS, and the signing job reaches it
+through the role and key that the variables `AWS_ROLE_ARN` and `QORDIA_RELEASE_KMS_KEY` of the
+environment `release-signing` name ([How releases are signed](security/releases.md)). Its public
+part, and the next key's, are in `packages/cli/runtime-keys.json`, which the CLI and the launcher
+trust, and the workflow refuses a key that file does not hold, and a tag unless it holds the next
+key. To withdraw a version with a known hole, add it to `tools/release/withdrawn.json` before the
+next release: launchers that verify that release no longer choose it.
 
 ## Found a security hole?
 

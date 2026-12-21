@@ -21,6 +21,7 @@ mod offline;
 mod prefix;
 mod reader;
 mod release;
+mod release_keys;
 mod runtime_files;
 mod settings;
 mod team;
