@@ -1053,10 +1053,12 @@ Tasks:
 - **From E4 (tracked TODO):** the heartbeat names the update ring, once `UpdateChannel` exists. It names the runtime's and WebView2's versions and the operating system now.
 
 Acceptance:
-- [ ] A crafted update manifest pointing at an older signed release is refused.
-- [ ] With `UpdateMode=managed`, the runtime never contacts the update endpoint.
+- [x] A crafted update manifest pointing at an older signed release is refused.
+- [x] With `UpdateMode=managed`, the runtime never contacts the update endpoint.
 - [ ] Every release artifact has a provenance attestation that `gh attestation verify` accepts.
-- [ ] A machine below the WebView2 minimum shows the clear error.
+- [x] A machine below the WebView2 minimum shows the clear error.
+
+Left open when E7 was done (21 Dec 2026): the third check, which needs the Release workflow's attest and verify jobs to run on GitHub, on `main` or a tag, once the maintainers have set up the KMS keys, the `release-signing` environment and npm's trusted publishing (docs/security/releases.md). The first two run as `pnpm test:launcher`: a channel that offers a version below one verified has nothing fetched, a newer version whose folder holds an older signed release is refused and not kept, and with `managed` the mirror is asked for nothing. The fourth runs as `pnpm test:webview2` in CI's Windows job, and weekly on Edge Beta and Dev. Changed from the design: the WebView2 minimum is 120.0.2210.55, from the SDK that brought the newest interfaces the runtime uses, not 121; a `--headless` desk needs no WebView2; a retired key lists the versions it signed (`qordia.signed`) rather than a bound; signing runs in its own environment, `release-signing`; `pnpm audit` covers the whole lockfile, as tsup bundles dev dependencies; and a pre-release goes to npm's `latest` until a package has a stable version.
 
 Prompt:
 ```
