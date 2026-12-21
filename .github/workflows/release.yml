@@ -165,12 +165,12 @@ jobs:
         with:
           node-version-file: .nvmrc
 
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           pattern: runtime-*
           path: ${{ runner.temp }}/artifacts
 
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           name: packages
           path: ${{ runner.temp }}/packages
@@ -220,12 +220,12 @@ jobs:
         with:
           node-version-file: .nvmrc
 
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           name: signed
           path: ${{ runner.temp }}/signed
 
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           pattern: runtime-win32-*
           path: ${{ runner.temp }}/artifacts
@@ -261,7 +261,7 @@ jobs:
         with:
           node-version-file: .nvmrc
 
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           path: ${{ runner.temp }}
           pattern: '{packages,signed,msis}'
@@ -294,7 +294,7 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           name: subjects
           path: ${{ runner.temp }}/subjects
@@ -333,7 +333,7 @@ jobs:
         with:
           node-version-file: .nvmrc
 
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           path: ${{ runner.temp }}
           pattern: '{packages,signed,msis,subjects,attestation-*}'
@@ -375,7 +375,7 @@ jobs:
           node-version: 24
           registry-url: https://registry.npmjs.org
 
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           path: ${{ runner.temp }}
           pattern: '{packages,signed,msis,subjects,attestations}'
@@ -398,7 +398,7 @@ jobs:
         with:
           node-version: 24
 
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           path: ${{ runner.temp }}
           pattern: '{packages,signed,msis,subjects}'
