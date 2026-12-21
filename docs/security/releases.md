@@ -190,12 +190,15 @@ keys.
 
 4. Create the IAM role that the signing job takes. Its trust policy allows
    `sts:AssumeRoleWithWebIdentity` from the provider when the token's `aud` is `sts.amazonaws.com`
-   and its `sub` is `repo:qordia/qordia:environment:release-signing`. Its only permissions are
-   `kms:Sign` and `kms:GetPublicKey` on the active key's ARN.
+   and its `sub` is `repo:qordia@365522168/qordia@1480372994:environment:release-signing`. GitHub
+   names the repository and its owner by their ids as well, which
+   `gh api repos/qordia/qordia/actions/oidc/customization/sub` gives as `sub_claim_prefix`. Its
+   only permissions are `kms:Sign` and `kms:GetPublicKey` on the active key's ARN.
 5. Create the repository's environment `release-signing`, with the maintainers who approve
    releases as its required reviewers and only tags as its deployment branches. Set its variables
    `AWS_ROLE_ARN`, the role's ARN, and `QORDIA_RELEASE_KMS_KEY`, the active key's ARN. Neither is
-   a secret.
+   a secret. Until `0.1.0-rc.1` is out, it also holds the secret `QORDIA_RELEASE_KEY`, moved from
+   the environment `release`.
 6. For npm: have each of our packages trust the publishing job, with npm 11.15 or later and an
    account with two-factor authentication that may publish it. Then delete the token that
    published them before, `NPM_TOKEN`. npm trusts the job only for a package it has, so before the
