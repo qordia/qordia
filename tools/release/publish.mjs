@@ -29,7 +29,7 @@ const folder = resolve(artifacts);
 const version = releaseVersion();
 const tag = `v${version}`;
 const repository = process.env['GITHUB_REPOSITORY'] ?? 'qordia/qordia';
-// A pre-release, such as 0.1.0-rc.1, goes to npm's `next` and is a pre-release on GitHub.
+// A pre-release, such as 0.1.0-rc.1, is a pre-release on GitHub, and goes to npm's `next` (npmTag).
 const prerelease = version.includes('-');
 
 const runtimes = listed(folder, 'signed/packages', '.tgz');
@@ -82,8 +82,20 @@ function publish(file) {
     console.log(`${npmName(file)} is on npm already`);
     return;
   }
-  const tagged = ['--access', 'public', '--tag', prerelease ? 'next' : 'latest'];
+  const tagged = ['--access', 'public', '--tag', npmTag(file)];
   run('npm', ['publish', file, ...tagged, ...(dry ? ['--dry-run'] : [])], folder);
+}
+
+/**
+ * The npm tag to publish the package in the tarball `file` with: `latest`, which `npx` takes, or
+ * `next` for a pre-release once npm has a stable version of the package. Until then a pre-release
+ * is `latest` too, as npm made the first one, so that `npx` takes the newest.
+ * @param {string} file
+ */
+function npmTag(file) {
+  if (!prerelease) return 'latest';
+  const latest = npmView(packageName(file), 'dist-tags.latest')?.trim();
+  return latest !== undefined && !latest.includes('-') ? 'next' : 'latest';
 }
 
 /**
@@ -148,7 +160,7 @@ function onNpm(file) {
  * @param {string[]} files
  */
 function checkTrusted(files) {
-  const names = files.map((file) => npmName(file).replace(/@[^@]+$/, ''));
+  const names = files.map(packageName);
   const missing = names.filter((name) => npmView(name, 'name') === undefined);
   if (missing.length === 0) return;
   throw new Error(
@@ -188,4 +200,12 @@ function npmName(file) {
   const parsed = JSON.parse(tar);
   const { name, version: own } = /** @type {{ name: string, version: string }} */ (parsed);
   return `${name}@${own}`;
+}
+
+/**
+ * The name of the npm package in the tarball `file`.
+ * @param {string} file
+ */
+function packageName(file) {
+  return npmName(file).replace(/@[^@]+$/, '');
 }

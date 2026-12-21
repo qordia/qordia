@@ -16,8 +16,8 @@ supported, and not tested, is one we fix when it breaks; tell us on
 ### WebView2
 
 The runtime shows a desk's windows with WebView2, the engine of Microsoft Edge, which Windows 11
-has and keeps up to date. It needs **WebView2 120.0.2210.55 or later**, the first with every part of
-WebView2 that the runtime uses. Where WebView2 is older, or not there, the runtime opens no desk
+has and keeps up to date. From 0.1.0-rc.1 it needs **WebView2 120.0.2210.55 or later**, the first
+with every part of WebView2 that the runtime uses. Where WebView2 is older, or not there, the runtime opens no desk
 and says why, with where to get WebView2: in a dialog, on its error output, and in its log, so
 that it is in the [diagnostics](telemetry.md#diagnostics) too. A desk started with `--headless`
 shows no window, and needs no WebView2. `qordia doctor` checks the same minimum.

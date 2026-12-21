@@ -30,6 +30,7 @@ own.
 
 ## What is not here yet
 
-Qordia has not had its first release. There is no installer and nothing on npm, so for now you build
-it from source, with Rust. Once there is a release, making a desk will need only Node.js. It is
-tested on Windows 11. The macOS version builds, and has not been tested.
+Qordia is at its first release candidate, 0.1.0-rc.0, on npm and GitHub. Making a desk needs only
+Node.js: `npx create-qordia my-desk` ([build and run a desk](start.md)). Its MSIs are not signed
+with Authenticode yet, so SmartScreen warns a user who downloads one. It is tested on Windows 11.
+The macOS version builds and passes its tests on CI, and nobody has used a desk on a Mac yet.

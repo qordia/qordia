@@ -47,7 +47,9 @@ const NAMES = [OPENING, ...DESKS.flatMap(({ rows }) => rows.map(({ id }) => id))
               <a class="button" href="/docs/">Read the docs</a>
               <a class="plain" :href="REPOSITORY">See the source</a>
             </p>
-            <p class="small">There is no installer yet. For now you build it from source.</p>
+            <p class="small">
+              A release candidate is out: <code>npx create-qordia my-desk</code> needs only Node.js.
+            </p>
           </div>
         </div>
       </div>
@@ -271,7 +273,9 @@ const NAMES = [OPENING, ...DESKS.flatMap(({ rows }) => rows.map(({ id }) => id))
     <div style="background: var(--pale)">
       <section id="status" class="band wrap">
         <h2 style="max-width: 18em">What you would otherwise find out in week two of the pilot.</h2>
-        <p>Qordia has not had its first release. This is where each part stood in December 2026.</p>
+        <p>
+          Qordia is at its first release candidate. This is where each part stood in December 2026.
+        </p>
         <div class="scroll" tabindex="0">
           <table aria-label="What works today" style="min-width: 720px">
             <thead>
@@ -339,9 +343,14 @@ const NAMES = [OPENING, ...DESKS.flatMap(({ rows }) => rows.map(({ id }) => id))
                 <td>Designed, not started</td>
               </tr>
               <tr>
-                <th scope="row">One-line install, signed installers, updates</th>
-                <td><StateMark done="none">First release</StateMark></td>
-                <td>Until this is done you need Rust to build Qordia</td>
+                <th scope="row">One-line install, signed releases, updates</th>
+                <td><StateMark done="half">Release candidate</StateMark></td>
+                <td>
+                  0.1.0-rc.0 is out, and the CLI fetches the runtime, so nobody needs Rust. Each
+                  version the launcher or the CLI fetches is checked against its release's signed
+                  statement. The MSIs are not signed with Authenticode yet.
+                  <a href="/docs/security/releases">How</a>
+                </td>
               </tr>
             </tbody>
           </table>

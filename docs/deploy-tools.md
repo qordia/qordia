@@ -6,7 +6,7 @@ How to put Qordia's MSIs and machine policy on your computers with the tools you
 
 ## What to download
 
-Each [release](https://github.com/qordia/qordia/releases) has, beside its four MSIs,
+From 0.1.0-rc.1, each [release](https://github.com/qordia/qordia/releases) has, beside its four MSIs,
 `qordia-policy-<version>.zip` with the templates for that version's settings:
 
 | File | For |

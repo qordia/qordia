@@ -7,8 +7,8 @@ configuration profile on macOS. The runtime reads it each time it starts, so a c
 the next start. ADR 0011 records the design.
 
 `schemas/policy.v1.json` defines every setting. `policy/` holds the templates made from it: an
-ADMX file with its en-US ADML, a macOS configuration profile, and a sample `policy.json`. Each
-release has them as `qordia-policy-<version>.zip`, and [deploy with your tools](deploy-tools.md)
+ADMX file with its en-US ADML, a macOS configuration profile, and a sample `policy.json`. From
+0.1.0-rc.1, each release has them as `qordia-policy-<version>.zip`, and [deploy with your tools](deploy-tools.md)
 says how to use them with Intune, Configuration Manager, Group Policy and Jamf.
 
 ## Where policy lives

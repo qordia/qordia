@@ -57,7 +57,8 @@ can pin one, and update it. Three things shape the design:
   a failed run is run again. A pull request's run tries it with `--dry-run`, which checks every file
   is there, has npm check each package and publishes nothing. npm publishes with the job's identity,
   which each package trusts (trusted publishing), adds provenance and takes no token; a pre-release
-  goes to the `next` tag. After it, jobs push the service images and the Helm chart to GHCR, and
+  goes to the `next` tag once npm has a stable version of the package, and to `latest`, which `npx`
+  takes, until then. After it, jobs push the service images and the Helm chart to GHCR, and
   another runs the quick start from npm on runners with no Rust.
 - **Every file is attested (E7).** Before publishing, jobs have GitHub attest, through Sigstore and
   with the run's identity, the provenance of every file and npm package and each SBOM of the files
