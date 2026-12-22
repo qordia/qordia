@@ -36,7 +36,8 @@ can pin one, and update it. Three things shape the design:
   also gives each one's `qordia-module.json` its package's version and an `engine` of the
   runtime's minor version, such as `~0.1.0`, and bundles them again.
 - **Builds hold no secrets.** `release.yml` builds the runtime, the launcher and the installers for
-  win32-x64 (`windows-latest`), win32-arm64 (`windows-11-arm`) and darwin-universal, and, while it
+  win32-x64 (`windows-latest`), win32-arm64 (`windows-11-arm`) and darwin-universal
+  (`macos-26-intel`, while GitHub's Apple silicon runners are scarce), and, while it
   builds, linux-x64 as the runtime and its npm package alone. A job packs our npm packages, writes
   CycloneDX SBOMs of them (`pnpm sbom`) and of each platform's runtime and launcher
   (`cargo-cyclonedx`), and bundles `tools/release/sign.mjs`, with the
