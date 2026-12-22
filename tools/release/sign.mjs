@@ -4,14 +4,12 @@
 // `mirror/v<version>/` (docs/adr/0021-releases-and-updates.md). The statement lists the versions in
 // `withdrawn.json`, which every release since one was withdrawn lists again.
 //
-// It signs with the release key in AWS KMS whose ARN `QORDIA_RELEASE_KMS_KEY` holds, or, while the
-// key before it signs a last release, with the P-256 key in PKCS #8 PEM that `QORDIA_RELEASE_KEY`
-// holds (docs/adr/0022-release-key.md). It checks each package against
-// `packages/cli/runtime-keys.json`, which the CLI and launcher of this commit trust, so that it
-// refuses a key they do not, and a tag unless that file holds the next key, which signs after it. A
-// run with neither, as for a pull request, signs with a key made for the run instead, and checks
-// against that; a tag's run never does. `bundle.mjs` bundles it for the release, as the CLI is
-// built first.
+// It signs with the release key in AWS KMS whose ARN `QORDIA_RELEASE_KMS_KEY` holds
+// (docs/adr/0022-release-key.md). It checks each package against `packages/cli/runtime-keys.json`,
+// which the CLI and launcher of this commit trust, so that it refuses a key they do not, and a tag
+// unless that file holds the next key, which signs after it. A run without the key, as for a pull
+// request, signs with a key made for the run instead, and checks against that; a tag's run never
+// does. `bundle.mjs` bundles it for the release, as the CLI is built first.
 import { mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 
@@ -66,16 +64,13 @@ console.log(`Signed the runtime ${version} for ${Object.keys(built).join(', ')}`
  * @returns {Promise<import('./mirror.mjs').Signing>}
  */
 async function signingOf(folder) {
-  // GitHub gives a secret or variable that it does not have as ''.
-  const pem = process.env['QORDIA_RELEASE_KEY'] ?? '';
-  const kms = process.env['QORDIA_RELEASE_KMS_KEY'] ?? '';
-  if (pem === '' && kms === '') {
+  const kms = process.env['QORDIA_RELEASE_KMS_KEY'];
+  if (!kms) {
     if (tag) {
       throw new Error('A tag is signed with QORDIA_RELEASE_KMS_KEY, which this run does not have');
     }
     console.log('Signing with a key made for this run, which no CLI on npm trusts.');
     return testSigning(folder);
   }
-  const signer = pem === '' ? kmsSigner(kms) : cli.pemSigner(pem);
-  return { cli, signer, keys: readFileSync(KEYS, 'utf8'), folder };
+  return { cli, signer: kmsSigner(kms), keys: readFileSync(KEYS, 'utf8'), folder };
 }

@@ -3,18 +3,20 @@
 // `msis/`, `subjects/` and `attestations/` (docs/adr/0021-releases-and-updates.md). In this
 // order, each step skipping what is done, so that a failed run is run again: the GitHub release as
 // a draft, with every file uploaded again while it is one, `SHA256SUMS` and `attestations.jsonl`
-// too; the runtime's npm packages; the release published; then the other packages, the CLI and
-// create-qordia last. So no CLI is on npm before the runtime it fetches. Then the site's workflow,
-// which writes the channels' files, as a release a workflow publishes starts no other workflow. A
-// run of another build than npm has of this version ends before it changes anything.
+// too, and `notes.md` above GitHub's notes; the runtime's npm packages; the release published; then
+// the other packages, the CLI and create-qordia last, once npm serves every package before them, so
+// no CLI is on npm before what it needs. Then, once npm serves those too, the site's workflow, which
+// writes the channels' files, as a release a workflow publishes starts no other workflow. A run of
+// another build than npm has of this version ends before it changes anything.
 //
 // It needs only Node.js, npm and gh. `--dry-run`, as a pull request's run does, checks every file
 // is there, has npm check each package, and says what it would run on GitHub.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 
+import { poll } from '../runtime/devtools.mjs';
 import { run, systemTar } from '../runtime/programs.mjs';
 import { releaseVersion } from './build.mjs';
 import { listed, subjects } from './subjects.mjs';
@@ -50,6 +52,9 @@ const release = dry ? undefined : releaseOf();
 if (release === undefined) {
   const kind = prerelease ? '--prerelease' : '--latest';
   const title = `Qordia ${version}`;
+  const notes = join(folder, 'notes.md');
+  const template = readFileSync(new URL('notes.md', import.meta.url), 'utf8');
+  writeFileSync(notes, template.replaceAll('<version>', version));
   github([
     'release',
     'create',
@@ -57,6 +62,8 @@ if (release === undefined) {
     '--draft',
     '--verify-tag',
     kind,
+    '--notes-file',
+    notes,
     '--generate-notes',
     '--title',
     title,
@@ -67,10 +74,27 @@ if (release === undefined || release.isDraft) {
 }
 runtimes.forEach(publish);
 github(['release', 'edit', tag, '--draft=false']);
-others.filter((file) => !last.includes(file)).forEach(publish);
+const libraries = others.filter((file) => !last.includes(file));
+libraries.forEach(publish);
+await served([...runtimes, ...libraries]);
 last.forEach(publish);
+await served(last);
 github(['workflow', 'run', 'site.yml', '--ref', 'main']);
 console.log(`${dry ? 'Tried' : 'Published'} Qordia ${version}`);
+
+/**
+ * Waits until npm serves the packages in the tarballs `files`: npm adds a version a minute or more
+ * after `npm publish` returns, and not in the order they were published.
+ * @param {string[]} files
+ */
+async function served(files) {
+  if (dry) return;
+  for (const spec of files.map(npmName)) {
+    const own = spec.slice(spec.lastIndexOf('@') + 1);
+    const check = () => Promise.resolve(npmView(spec, 'version')?.trim() === own || undefined);
+    await poll(check, 10 * 60_000, `npm did not serve ${spec}`, 15_000);
+  }
+}
 
 /**
  * Publishes the npm package in the tarball `file` with the tag of the release, unless npm has its
