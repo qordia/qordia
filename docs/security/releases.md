@@ -200,8 +200,7 @@ keys.
 5. Create the repository's environment `release-signing`, with the maintainers who approve
    releases as its required reviewers and only tags as its deployment branches. Set its variables
    `AWS_ROLE_ARN`, the role's ARN, and `QORDIA_RELEASE_KMS_KEY`, the active key's ARN. Neither is
-   a secret. Until `0.1.0-rc.1` is out, it also holds the secret `QORDIA_RELEASE_KEY`, moved from
-   the environment `release`.
+   a secret.
 6. For npm: have each of our packages trust the publishing job, with npm 11.15 or later and an
    account with two-factor authentication that may publish it. Then delete the token that
    published them before, `NPM_TOKEN`. npm trusts the job only for a package it has, so before the

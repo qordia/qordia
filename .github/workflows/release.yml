@@ -180,8 +180,6 @@ jobs:
 
       # With a key in KMS, the runner's AWS CLI swaps the job's OpenID Connect token for the signing
       # role's credentials, which only this step's processes get: no action runs beside the key.
-      # QORDIA_RELEASE_KEY signs 0.1.0-rc.1 alone, the last release of the key before KMS's (ADR
-      # 0022). Once it is out, delete the secret, its line here and the PEM branch of sign.mjs.
       - name: Sign the runtime
         run: |
           if [ -n "$QORDIA_RELEASE_KMS_KEY" ]; then
@@ -198,7 +196,6 @@ jobs:
           fi
           node "$RUNNER_TEMP/packages/signer/dist/sign.mjs" "$RUNNER_TEMP/artifacts" "$RUNNER_TEMP/signed"
         env:
-          QORDIA_RELEASE_KEY: ${{ secrets.QORDIA_RELEASE_KEY }}
           QORDIA_RELEASE_KMS_KEY: ${{ vars.QORDIA_RELEASE_KMS_KEY }}
           AWS_ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
 
@@ -362,7 +359,8 @@ jobs:
     if: github.ref_type == 'tag'
     needs: verify
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # publish.mjs waits for npm to serve what it published, up to 10 minutes a package.
+    timeout-minutes: 45
     environment: release
     permissions:
       actions: write
@@ -451,6 +449,7 @@ jobs:
 
       - name: Push it to GHCR
         id: push
+        shell: bash
         env:
           IMAGE: ${{ matrix.image }}
           DOCKERFILE: ${{ matrix.dockerfile }}
@@ -462,8 +461,7 @@ jobs:
             helm package packages/storage-server/chart --version "$version" --app-version "$version" \
               -d "$RUNNER_TEMP/chart"
             echo "$GH_TOKEN" | helm registry login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-            pushed=$(helm push "$RUNNER_TEMP"/chart/*.tgz "oci://${name%/*}" 2>&1)
-            echo "$pushed"
+            pushed=$(helm push "$RUNNER_TEMP"/chart/*.tgz "oci://${name%/*}" 2>&1 | tee /dev/stderr)
             digest=$(sed -n 's/^Digest: //p' <<< "$pushed")
           else
             docker build -f "$DOCKERFILE" ${SERVICE:+--build-arg "SERVICE=$SERVICE"} -t "$name:$version" .
@@ -516,19 +514,6 @@ jobs:
             done
           fi
           if command -v cargo > /dev/null; then echo "cargo is still here" && exit 1; fi
-
-      # For a while after it publishes them, npm may answer that there are no such versions.
-      - name: Wait for npm
-        shell: bash
-        run: |
-          version=${GITHUB_REF_NAME#v}
-          for package in create-qordia @qordia/cli; do
-            for try in $(seq 30); do
-              npm view "$package@$version" version > /dev/null 2>&1 && break
-              if [ "$try" = 30 ]; then echo "npm does not serve $package@$version" && exit 1; fi
-              sleep 10
-            done
-          done
 
       # docs/start.md
       - name: npx create-qordia

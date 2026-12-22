@@ -346,9 +346,9 @@ const NAMES = [OPENING, ...DESKS.flatMap(({ rows }) => rows.map(({ id }) => id))
                 <th scope="row">One-line install, signed releases, updates</th>
                 <td><StateMark done="half">Release candidate</StateMark></td>
                 <td>
-                  0.1.0-rc.0 is out, and the CLI fetches the runtime, so nobody needs Rust. Each
-                  version the launcher or the CLI fetches is checked against its release's signed
-                  statement. The MSIs are not signed with Authenticode yet.
+                  Release candidates of 0.1.0 are out, and the CLI fetches the runtime, so nobody
+                  needs Rust. Each version the launcher or the CLI fetches is checked against its
+                  release's signed statement. The MSIs are not signed with Authenticode yet.
                   <a href="/docs/security/releases">How</a>
                 </td>
               </tr>
