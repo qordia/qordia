@@ -1,6 +1,6 @@
 {
   "name": "create-qordia",
-  "version": "0.1.0-rc.1",
+  "version": "0.1.0-rc.2",
   "description": "Makes a Qordia desk with two linked apps: npx create-qordia my-desk. It is qordia create, from @qordia/cli.",
   "license": "MIT OR Apache-2.0",
   "repository": {
