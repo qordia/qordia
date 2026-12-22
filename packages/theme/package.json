@@ -1,6 +1,6 @@
 {
   "name": "@qordia/theme",
-  "version": "0.1.0-rc.0",
+  "version": "0.1.0-rc.1",
   "description": "Qordia's theme contract for apps: the default theme as CSS, Tailwind v4 theme variables, each token's CSS name, and the theme checker.",
   "license": "MIT OR Apache-2.0",
   "repository": {
