@@ -44,7 +44,7 @@ const bundles = join(folder, 'attestations', 'attestations.jsonl');
 
 if (!dry) {
   checkTrusted([...runtimes, ...others]);
-  runtimes.forEach(onNpm);
+  [...runtimes, ...others].forEach(onNpm);
 }
 const release = dry ? undefined : releaseOf();
 if (release === undefined) {
@@ -136,13 +136,17 @@ function releaseOf() {
 
 /**
  * Whether npm has the package in the tarball `file` at its version. Fails if npm's is not this
- * file but another build's, which what this run publishes must not stand beside.
+ * file but another build's of this release's version, which what this run publishes must not stand
+ * beside.
  * @param {string} file
  */
 function onNpm(file) {
   const spec = npmName(file);
   const held = npmView(spec, 'dist.integrity');
   if (held === undefined) return false;
+  // A package with no changeset since an earlier release keeps that release's version, and npm has
+  // that release's build: packed again, its `workspace:` dependencies name newer versions.
+  if (!spec.endsWith(`@${version}`)) return true;
   const integrity = `sha512-${createHash('sha512').update(readFileSync(file)).digest('base64')}`;
   if (held.trim() !== integrity) {
     throw new Error(
