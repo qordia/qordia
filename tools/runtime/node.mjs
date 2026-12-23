@@ -55,7 +55,8 @@ export function npmInstall(folder, tarballs, overrides) {
 }
 
 /**
- * Packs the packages in `folders` into `packs` with npm.
+ * Packs the packages in `folders` into `packs` with npm, which prints them by name since npm 12,
+ * and as a list before it.
  * @param {string[]} folders
  * @param {string} packs
  * @returns {{ name: string, tarball: string }[]}
@@ -65,6 +66,9 @@ export function npmPack(folders, packs) {
   const json = execFileSync('npm', args, { encoding: 'utf8', shell: true });
   /** @type {unknown} */
   const packed = JSON.parse(json);
-  const each = /** @type {{ name: string, filename: string }[]} */ (packed);
-  return each.map(({ name, filename }) => ({ name, tarball: join(packs, filename) }));
+  const each = /** @type {Record<string, { name: string, filename: string }>} */ (packed);
+  return Object.values(each).map(({ name, filename }) => ({
+    name,
+    tarball: join(packs, filename),
+  }));
 }

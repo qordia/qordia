@@ -21,7 +21,7 @@ export function lightColors(
   writeFileSync(path, JSON.stringify(tokens));
 }
 
-/** An npm that says it packs `files` of a package, as `npm pack --dry-run --json` does. */
+/** An npm that says it packs `files` of a package, as `npm pack --dry-run --json` did before npm 12. */
 export function packs(files: string[]): () => string {
   return () => JSON.stringify([{ files: files.map((path) => ({ path })) }]);
 }

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 
 import { newFolders } from './desk.fixture';
-import { npm, npmShown } from './npm';
+import { npm, npmShown, packedFiles } from './npm';
 
 const newFolder = newFolders('npm');
 
@@ -25,6 +25,16 @@ describe('npm', () => {
       expect(existsSync(join(folder, 'ran.txt'))).toBe(false);
     } finally {
       vi.unstubAllEnvs();
+    }
+  });
+});
+
+describe('the files npm packs', () => {
+  it('are read as npm 12 prints them, and as npm before it did', () => {
+    const packed = { name: '@acme/theme', files: [{ path: 'package.json' }, { path: 'a/b.json' }] };
+    for (const printed of [{ '@acme/theme': packed }, [packed]]) {
+      const files = packedFiles('.', () => JSON.stringify(printed));
+      expect(files).toEqual(['package.json', 'a/b.json']);
     }
   });
 });

@@ -49,9 +49,13 @@ function how(cwd: string, env?: Record<string, string>) {
   };
 }
 
-/** The files npm packs of the package in `folder`, by their paths with `/` between folders. */
+/**
+ * The files npm packs of the package in `folder`, by their paths with `/` between folders. npm 12
+ * prints the package under its name, and npm before it prints a list.
+ */
 export function packedFiles(folder: string, run: Npm): string[] {
   const printed = run(['pack', '--dry-run', '--json', '--ignore-scripts'], folder);
-  const [packed] = JSON.parse(printed) as { files: { path: string }[] }[];
+  const each = JSON.parse(printed) as Record<string, { files: { path: string }[] }>;
+  const [packed] = Object.values(each);
   return packed?.files.map((file) => file.path) ?? [];
 }

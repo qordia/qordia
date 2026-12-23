@@ -58,6 +58,8 @@ interface Fake {
   change?: (files: Files) => void;
   /** More of what the registry lists. */
   listed?: object;
+  /** Whether `npm view` prints a list even of one version, as npm 12 does. */
+  lists?: boolean;
   /** Where npm keeps the desk's packages, if not the desk's folder. */
   prefix?: string;
   /** What `npm install --dry-run` prints. */
@@ -92,7 +94,8 @@ function fakeNpm(fake: Fake = {}) {
     if (args[0] === 'prefix') {
       return `${at}\n`;
     } else if (args[0] === 'view') {
-      return JSON.stringify({ name: NAME, version, dist: { integrity }, ...fake.listed });
+      const one = { name: NAME, version, dist: { integrity }, ...fake.listed };
+      return JSON.stringify(fake.lists ? [one] : one);
     } else if (args[0] === 'pack') {
       writeFileSync(join(String(env?.['npm_config_pack_destination']), 'theme.tgz'), packed);
     } else if (args.includes('--dry-run')) {
@@ -185,13 +188,15 @@ describe('qordia add theme, refusing a theme', () => {
   });
 
   it('refuses what the registry lists that its own package.json does not', async () => {
-    const npm = fakeNpm({ listed: { dependencies: { x: '1.0.0' } } });
-    const { text, added } = await addTheme(NAME, desk(), npm.run);
-    expect(added).toBe(false);
-    expect(text).toMatch(
-      /^Error: the registry's package\.json#dependencies: .* no other package\n/,
-    );
-    expect(verbs(npm.calls)).toEqual(['prefix', 'view', 'pack']);
+    for (const lists of [false, true]) {
+      const npm = fakeNpm({ lists, listed: { dependencies: { x: '1.0.0' } } });
+      const { text, added } = await addTheme(NAME, desk(), npm.run);
+      expect(added).toBe(false);
+      expect(text).toMatch(
+        /^Error: the registry's package\.json#dependencies: .* no other package\n/,
+      );
+      expect(verbs(npm.calls)).toEqual(['prefix', 'view', 'pack']);
+    }
   });
 
   it('refuses a package whose own package.json names another version, or none', async () => {
