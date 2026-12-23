@@ -11,7 +11,7 @@ use semver::Version;
 use serde_json::{Value, json};
 use url::Url;
 
-use crate::support::{MANIFEST, ca, levels, module, url};
+use crate::support::{MANIFEST, app, ca, levels, module, url};
 
 const DESKS: [&str; 3] = [
     "https://desks.acme.example/trading/qordia.json",
@@ -25,6 +25,7 @@ const PLACES: [&str; 3] = [
 ];
 const MODULES: [&str; 3] = ["qordia.*", "acme.audit", "acme.*"];
 const MODULE_IDS: [&str; 3] = ["qordia.dock", "acme.audit", "acme.blotter"];
+const AGENTS: [&str; 2] = ["assistant", "prices"];
 const SOURCES: [&str; 2] = [
     "https://registry.npmjs.org/@acme/",
     "https://modules.acme.example/audit.tgz",
@@ -66,6 +67,8 @@ fn level(keys: Vec<String>) -> impl Strategy<Value = Value> {
         ("AllowedModuleRegistries", list(owned(&SOURCES))),
         ("RequireModuleIntegrity", flag()),
         ("BridgeEnabled", flag()),
+        ("AgentsEnabled", flag()),
+        ("AllowedAgents", list(owned(&AGENTS))),
         ("StateLocalMode", one(&["cache", "memory"])),
         ("AllowedStateServices", list(owned(&SOURCES))),
     ]
@@ -120,6 +123,8 @@ fn decide(policies: &Policies, desk: &Url, signature: Option<&[u8]>, pick: usize
         policies.dev(true),
         policies.check_module(&id).is_ok(),
         policies.check_module_origin(origin).is_ok(),
+        policies.bridge(),
+        policies.check_agent(&app(AGENTS[pick % 2])).is_ok(),
         policies.check_state_service(&source).is_ok(),
         policies.local_mode(LocalMode::Cache) == LocalMode::Cache,
     ]

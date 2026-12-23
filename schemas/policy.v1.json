@@ -89,6 +89,18 @@
       "type": "boolean",
       "examples": [false]
     },
+    "AgentsEnabled": {
+      "description": "When disabled, desks have no agents: an app whose entry in the desk's manifest makes it an agent is left out of the desk, and does not open as an ordinary app.",
+      "x-display-name": "Allow agents on desks",
+      "type": "boolean",
+      "examples": [true]
+    },
+    "AllowedAgents": {
+      "description": "The ids of the apps that may be agents, as desks' manifests have them, such as acme-assistant. Any other agent is left out of its desk. It does not limit apps that are not agents.",
+      "x-display-name": "Agents desks may have",
+      "$ref": "#/definitions/Strings",
+      "examples": [["acme-assistant"]]
+    },
     "WebViewSingleSignOn": {
       "description": "When enabled, pages in desks sign in to Microsoft Entra ID and Microsoft accounts with the account the user is logged on to Windows with, as in Edge. Each app keeps its own cookies, so without it a user may have to sign in to each app. Any page a desk shows can use it. Windows only. Computer policy only: a user's value is ignored.",
       "x-display-name": "Sign pages in with the Windows account",

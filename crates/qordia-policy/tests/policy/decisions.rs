@@ -6,7 +6,7 @@ use qordia_policy::{Level, ModuleOrigin};
 use semver::Version;
 use serde_json::json;
 
-use crate::support::{MANIFEST, levels, machine, module, refusal, url};
+use crate::support::{MANIFEST, app, levels, machine, module, refusal, url};
 
 const TRADING: &str = "https://desks.acme.example/trading/";
 
@@ -210,6 +210,20 @@ fn modules_load_only_from_where_policy_allows() {
     }
     let refused = refusal(registries.check_module_origin(ModuleOrigin::Remote(&elsewhere)));
     assert_eq!(refused.key, "AllowedModuleRegistries");
+}
+
+#[test]
+fn an_agent_must_be_allowed() {
+    let policies = levels(
+        Some(json!({ "AgentsEnabled": true, "AllowedAgents": ["assistant", "prices"] })),
+        Some(json!({ "AllowedAgents": ["prices"] })),
+    );
+    assert!(policies.check_agent(&app("prices")).is_ok());
+    let refused = refusal(policies.check_agent(&app("assistant")));
+    assert_eq!((refused.level, refused.key), (Level::User, "AllowedAgents"));
+    let off = machine(json!({ "AgentsEnabled": false, "AllowedAgents": ["prices"] }));
+    let refused = refusal(off.check_agent(&app("prices")));
+    assert_eq!(refused.key, "AgentsEnabled");
 }
 
 #[test]

@@ -94,6 +94,14 @@ export interface Policy {
    */
   BridgeEnabled?: boolean;
   /**
+   * When disabled, desks have no agents: an app whose entry in the desk's manifest makes it an agent is left out of the desk, and does not open as an ordinary app.
+   */
+  AgentsEnabled?: boolean;
+  /**
+   * The ids of the apps that may be agents, as desks' manifests have them, such as acme-assistant. Any other agent is left out of its desk. It does not limit apps that are not agents.
+   */
+  AllowedAgents?: Strings;
+  /**
    * When enabled, pages in desks sign in to Microsoft Entra ID and Microsoft accounts with the account the user is logged on to Windows with, as in Edge. Each app keeps its own cookies, so without it a user may have to sign in to each app. Any page a desk shows can use it. Windows only. Computer policy only: a user's value is ignored.
    */
   WebViewSingleSignOn?: boolean;

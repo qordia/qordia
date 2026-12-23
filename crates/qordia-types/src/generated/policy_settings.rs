@@ -18,7 +18,9 @@ pub enum Kind {
 }
 
 /// Every setting, by name.
-pub const SETTINGS: [(&str, Kind); 28] = [
+pub const SETTINGS: [(&str, Kind); 30] = [
+    ("AgentsEnabled", Kind::Flag),
+    ("AllowedAgents", Kind::List),
     ("AllowedManifestUrls", Kind::List),
     ("AllowedModuleRegistries", Kind::List),
     ("AllowedModules", Kind::List),
@@ -50,7 +52,15 @@ pub const SETTINGS: [(&str, Kind); 28] = [
 ];
 
 /// What each setting does, as the schema describes it.
-pub const DESCRIPTIONS: [(&str, &str); 28] = [
+pub const DESCRIPTIONS: [(&str, &str); 30] = [
+    (
+        "AgentsEnabled",
+        "When disabled, desks have no agents: an app whose entry in the desk's manifest makes it an agent is left out of the desk, and does not open as an ordinary app.",
+    ),
+    (
+        "AllowedAgents",
+        "The ids of the apps that may be agents, as desks' manifests have them, such as acme-assistant. Any other agent is left out of its desk. It does not limit apps that are not agents.",
+    ),
     (
         "AllowedManifestUrls",
         "The URLs desk manifests may be loaded from: https, http on localhost, or file, such as file:///C:/Program%20Files/Acme/Desks/. One ending in / allows its whole folder. A desk from anywhere else opens only with a signature from a key in Keys that sign desks.",

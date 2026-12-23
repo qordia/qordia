@@ -12,7 +12,7 @@ use url::Url;
 
 use super::{Fetch, Fetched, LoadError, Oversight, load_bytes, parsed};
 use crate::kept::{KeptManifests, Signed};
-use crate::policy::{admit, local_url, signature};
+use crate::policy::{LeftOut, admit, local_url, signature};
 use crate::startup::ManifestSource;
 
 /// A manifest that policy lets open.
@@ -22,6 +22,7 @@ struct Opened {
     signed_by: Option<String>,
     /// When it loaded from its server, if this is the copy kept of it.
     kept_at: Option<Timestamp>,
+    left_out: LeftOut,
 }
 
 /// Loads and checks the manifest from `source`, as policy allows, and has the auditor record
@@ -29,7 +30,7 @@ struct Opened {
 /// desk could not open; its signature is fetched when policy wants one; and the desk is judged by
 /// the URL it loaded from, after any redirect. A local manifest is matched on its real path, with
 /// links followed, and its relative paths resolve against that. Encoding and content are checked
-/// by `qordia_manifest::parse`, and the desk is narrowed to what policy allows it to keep.
+/// by `qordia_manifest::parse`, and the desk is narrowed to what policy allows it.
 ///
 /// A manifest from a URL whose signature policy checked is kept in `copies`, and loads from there,
 /// checked again, while its server does not answer. With the manifest comes when the server last
@@ -60,6 +61,7 @@ pub async fn load_manifest(
         signed_by: opened.signed_by.as_deref(),
         kept_at: opened.kept_at,
     });
+    opened.left_out.record(audit);
     Ok((manifest, opened.kept_at))
 }
 
@@ -191,11 +193,12 @@ fn checked(
     } = loaded;
     let signed_by = policies.check_manifest(&manifest.url, &manifest.body, signature.as_deref())?;
     let mut manifest = parsed(manifest, qordia_manifest::parse)?;
-    admit(&mut manifest, policies)?;
+    let left_out = admit(&mut manifest, policies)?;
     Ok(Opened {
         manifest,
         signed_by,
         kept_at,
+        left_out,
     })
 }
 

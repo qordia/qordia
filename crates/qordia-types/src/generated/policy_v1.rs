@@ -4,6 +4,18 @@
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Default, Eq, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct Policy {
+    ///When disabled, desks have no agents: an app whose entry in the desk's manifest makes it an agent is left out of the desk, and does not open as an ordinary app.
+    #[serde(
+        rename = "AgentsEnabled",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub agents_enabled: ::std::option::Option<bool>,
+    ///The ids of the apps that may be agents, as desks' manifests have them, such as acme-assistant. Any other agent is left out of its desk. It does not limit apps that are not agents.
+    #[serde(
+        rename = "AllowedAgents",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub allowed_agents: ::std::option::Option<Strings>,
     ///The URLs desk manifests may be loaded from: https, http on localhost, or file, such as file:///C:/Program%20Files/Acme/Desks/. One ending in / allows its whole folder. A desk from anywhere else opens only with a signature from a key in Keys that sign desks.
     #[serde(
         rename = "AllowedManifestUrls",

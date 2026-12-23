@@ -14,6 +14,29 @@
     <category name="Qordia" displayName="$(string.Qordia)" />
   </categories>
   <policies>
+    <policy name="AgentsEnabled" class="Both" displayName="$(string.AgentsEnabled)" explainText="$(string.AgentsEnabled_Explain)" key="Software\Policies\Qordia" valueName="AgentsEnabled">
+      <parentCategory ref="Qordia" />
+      <supportedOn ref="SUPPORTED_Qordia" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+    <policy name="AllowedAgents" class="Both" displayName="$(string.AllowedAgents)" explainText="$(string.AllowedAgents_Explain)" key="Software\Policies\Qordia" valueName="AllowedAgents" presentation="$(presentation.AllowedAgents)">
+      <parentCategory ref="Qordia" />
+      <supportedOn ref="SUPPORTED_Qordia" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <delete />
+      </disabledValue>
+      <elements>
+        <list id="AllowedAgents" key="Software\Policies\Qordia\AllowedAgents" valuePrefix="" />
+      </elements>
+    </policy>
     <policy name="AllowedManifestUrls" class="Both" displayName="$(string.AllowedManifestUrls)" explainText="$(string.AllowedManifestUrls_Explain)" key="Software\Policies\Qordia" valueName="AllowedManifestUrls" presentation="$(presentation.AllowedManifestUrls)">
       <parentCategory ref="Qordia" />
       <supportedOn ref="SUPPORTED_Qordia" />

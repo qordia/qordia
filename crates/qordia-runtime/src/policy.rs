@@ -3,8 +3,8 @@
 use std::io::ErrorKind;
 use std::path::Path;
 
-use qordia_audit::{Auditor, Event, Failure};
-use qordia_core::{Classify, Limit};
+use qordia_audit::{AgentEvent, Auditor, Event, Failure};
+use qordia_core::{AppId, Classify, Limit};
 use qordia_manifest::{LocalMode, Manifest, ModuleSource};
 use qordia_policy::{ModuleOrigin, Policies, PolicyError, PolicySource};
 use qordia_types::audit_event_v1::AuditPolicy;
@@ -97,9 +97,26 @@ pub(crate) async fn signature(
     }
 }
 
-/// Narrows the desk of `manifest` to what policy allows it to keep, and where, and to what policy
-/// lets users take out of its windows.
-pub(crate) fn admit(manifest: &mut Manifest, policies: &Policies) -> Result<(), PolicyError> {
+/// Agents that policy leaves out of a desk, each with why.
+pub(crate) struct LeftOut(Vec<(AppId, PolicyError)>);
+
+impl LeftOut {
+    pub(crate) fn record(&self, audit: &Auditor) {
+        for (app, error) in &self.0 {
+            let reason = error.to_string();
+            tracing::warn!(%app, reason, "policy leaves an agent out of the desk");
+            let why = Failure {
+                code: error.code(),
+                reason: &reason,
+            };
+            audit.record(&Event::Agent(AgentEvent::Rejected { app, why }));
+        }
+    }
+}
+
+/// Narrows the desk of `manifest` to what policy allows it to keep, and where, to what policy
+/// lets users take out of its windows, and to the agents policy lets it have.
+pub(crate) fn admit(manifest: &mut Manifest, policies: &Policies) -> Result<LeftOut, PolicyError> {
     for remote in &manifest.state().remote {
         policies.check_state_service(&remote.url)?;
     }
@@ -110,7 +127,15 @@ pub(crate) fn admit(manifest: &mut Manifest, policies: &Policies) -> Result<(), 
         manifest.limit_offline(grace);
     }
     manifest.protect(policies.protection());
-    Ok(())
+    let agents = manifest
+        .apps()
+        .iter()
+        .filter(|app| app.record.agent.is_some());
+    let refused =
+        agents.filter_map(|app| Some((app.id.clone(), policies.check_agent(&app.id).err()?)));
+    let left_out: Vec<_> = refused.collect();
+    manifest.leave_out(|app| left_out.iter().any(|(id, _)| id == app));
+    Ok(LeftOut(left_out))
 }
 
 /// Where the module listed as `source`, found in `folder`, comes from: a folder among the

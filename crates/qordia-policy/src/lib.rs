@@ -10,6 +10,7 @@
 //! Domain crate: pure Rust with no I/O. A [`PolicySource`] adapter reads the policy.
 #![forbid(unsafe_code)]
 
+mod agents;
 mod decide;
 mod error;
 #[cfg(any(test, feature = "fakes"))]

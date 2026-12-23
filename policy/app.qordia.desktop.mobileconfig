@@ -15,6 +15,12 @@
 						<dict>
 							<key>mcx_preference_settings</key>
 							<dict>
+								<key>AgentsEnabled</key>
+								<true/>
+								<key>AllowedAgents</key>
+								<array>
+									<string>acme-assistant</string>
+								</array>
 								<key>AllowedManifestUrls</key>
 								<array>
 									<string>https://desks.acme.example/</string>

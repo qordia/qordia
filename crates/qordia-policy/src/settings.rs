@@ -12,6 +12,7 @@ use url::Url;
 use x509_cert::Certificate;
 use x509_cert::der::Decode;
 
+use crate::agents::Agents;
 use crate::error::{Level, PolicyError};
 use crate::jws::SigningKey;
 use crate::prefix::Prefix;
@@ -65,6 +66,7 @@ pub(crate) struct Settings {
     pub(crate) registries: Option<Vec<Prefix>>,
     pub(crate) require_integrity: bool,
     pub(crate) bridge: bool,
+    pub(crate) agents: Agents,
     /// Whether pages sign in with the Windows account. Only the computer's policy sets it.
     pub(crate) single_sign_on: bool,
     /// The most a desk may keep on disk.
@@ -104,7 +106,7 @@ impl Settings {
         let ca_fix = "paste the certificate's base64, the body of its PEM file, on one line";
         let issuer_fix = "give a part of the issuer's name, such as Acme Issuing CA";
         let sink_fix = "give a URL such as syslog+tls://siem.acme.example:6514";
-        let settings = Self {
+        Ok(Self {
             level,
             manifest_urls: reader.list("AllowedManifestUrls", Prefix::parse, URL_FIX),
             signing_keys: reader
@@ -117,6 +119,7 @@ impl Settings {
             registries: reader.list("AllowedModuleRegistries", Prefix::parse, URL_FIX),
             require_integrity: reader.flag("RequireModuleIntegrity", true),
             bridge: reader.flag("BridgeEnabled", false),
+            agents: Agents::read(&mut reader),
             single_sign_on: reader.flag("WebViewSingleSignOn", false),
             local_mode: reader
                 .choice(
@@ -152,8 +155,7 @@ impl Settings {
             audit_destinations: reader.destinations(sink_fix),
             crash_report_url: reader.web("CrashReportUrl"),
             locks: reader.locks(),
-        };
-        Ok(settings)
+        })
     }
 
     /// Reports the names `level` sets in `policy` that Qordia does not have, as many as there is
