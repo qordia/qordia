@@ -3,5 +3,6 @@
 !apps/launcher
 !apps/shell/src-tauri
 !crates
+!schemas
 !services
 **/target
