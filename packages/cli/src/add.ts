@@ -49,7 +49,7 @@ interface Listing {
   name: string;
   version: string;
   integrity: string;
-  /** All it lists, as npm prints it. */
+  /** All it lists, as JSON. */
   said: string;
 }
 
@@ -136,24 +136,33 @@ function npmFolder(folder: string, run: Npm): string {
   return real;
 }
 
-/** What npm's registry lists of the one version of the package `name` that `spec` names. */
-function listed(spec: string, name: string, folder: string, run: Npm): Listing {
-  const said = run(['view', spec, '--json'], folder);
-  const one = (said.trim() === '' ? [] : JSON.parse(said)) as {
+/**
+ * The one version npm's registry lists for `spec`, unless it lists none or several. npm 12 prints a
+ * list of the one, and npm before it prints it alone.
+ */
+function view(spec: string, folder: string, run: Npm) {
+  const printed = run(['view', spec, '--json'], folder);
+  const all = [JSON.parse(printed.trim() || '[]')].flat() as {
     name?: unknown;
     version?: unknown;
     dist?: { integrity?: unknown };
-  };
-  const { version, dist } = one;
-  const integrity = dist?.integrity;
+  }[];
+  return all.length === 1 ? all[0] : undefined;
+}
+
+/** What npm's registry lists of the one version of the package `name` that `spec` names. */
+function listed(spec: string, name: string, folder: string, run: Npm): Listing {
+  const one = view(spec, folder, run);
+  const version = one?.version;
+  const integrity = one?.dist?.integrity;
   const exact = typeof version === 'string' && EXACT.test(version);
-  if (Array.isArray(one) || one.name !== name || !exact || typeof integrity !== 'string') {
+  if (one?.name !== name || !exact || typeof integrity !== 'string') {
     throw new Error(
       `npm's registry lists no one version of ${name}, with its integrity, for ${spec}: name ` +
         'its version or a tag',
     );
   }
-  return { name, version, integrity, said };
+  return { name, version, integrity, said: JSON.stringify(one) };
 }
 
 /**
