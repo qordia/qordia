@@ -3,7 +3,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use qordia_core::{AppId, InstanceId, Limit};
+use qordia_core::{AppId, InstanceId};
 use qordia_fdc3::{Ask, Given, Input, Judge, Operation, Verdict};
 use serde_json::{Value, json};
 
@@ -314,7 +314,7 @@ fn a_result_the_raiser_may_not_have_is_no_result() {
     let read = json!({ "channelId": private["id"], "contextType": null });
     let error = desk.error(&chart, "getCurrentContextRequest", &read);
     assert_eq!(error, "AccessDenied", "it did not join the private channel");
-    assert!(Limit::PendingResults.max() > desk.agent.results_owed());
+    assert_eq!(desk.agent.results_owed(), 0);
 }
 
 #[test]
