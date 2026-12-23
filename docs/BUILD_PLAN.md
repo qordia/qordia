@@ -1253,11 +1253,18 @@ Tasks:
 - CLAUDE.md gains the rules above and the new crate. Docs: a new `docs/agents.md`, and updates to `docs/policy.md` and `docs/telemetry.md`.
 
 Acceptance:
-- [ ] An agent app reads a channel's context through `agent.call` and through `window.fdc3`; both give the context with its metadata and an `agent.called` record naming the agent and the user, and `qordia audit verify` passes.
-- [ ] An agent app that calls `fdc3.broadcast` or `raiseIntent` directly, from a page or over the bridge, is refused, with the same record as through `agent.call` (no `change` tools until AI2).
-- [ ] A context from a channel the agent does not declare, or from an app whose protection forbids copying out, never reaches the agent (test).
-- [ ] With `AgentsEnabled` set to 0 by machine policy, no agent joins, and nothing in the manifest turns them back on (property test on precedence).
-- [ ] An agent over its call limit is refused, and the log holds one collapsed record for the refusals, not one each.
+- [x] An agent app reads a channel's context through `agent.call` and through `window.fdc3`; both give the context with its metadata and an `agent.called` record naming the agent and the user, and `qordia audit verify` passes.
+- [x] An agent app that calls `fdc3.broadcast` or `raiseIntent` directly, from a page or over the bridge, is refused, with the same record as through `agent.call` (no `change` tools until AI2).
+- [x] A context from a channel the agent does not declare, or from an app whose protection forbids copying out, never reaches the agent (test).
+- [x] With `AgentsEnabled` set to 0 by machine policy, no agent joins, and nothing in the manifest turns them back on (property test on precedence).
+- [x] An agent over its call limit is refused, and the log holds one collapsed record for the refusals, not one each.
+
+The first, second and fourth run on the real runtime as `pnpm test:agents`, with an agent in a window and one that joins with `@qordia/node`. All five are tests of `qordia-runtime` (`agents.rs`, `agent_tools.rs` and `agent_policy.rs`).
+
+Decided while building it (23 Dec 2026):
+- Listening is no use of a tool. An agent that may read a channel may listen on it, with no `agent.called` record and nothing off its call limit, as each context that then reaches it has an `agent.received`. Otherwise a program that joined the desk again after using up its calls would lose its listeners for good.
+- An agent hears of other apps' windows only if it may use `list_windows`.
+- `get_context` on a declared channel that no app has opened yet answers that there is no context.
 
 Prompt:
 ```
