@@ -2,12 +2,13 @@
 //! clock.
 
 use core::time::Duration;
+use std::rc::Rc;
 use std::sync::Arc;
 
 use qordia_core::fakes::SequentialIdGen;
 use qordia_core::{AppId, InstanceId, Timestamp};
 use qordia_fdc3::fakes::RecordingTransport;
-use qordia_fdc3::{Agent, Directory, Input, Launch, Outbox, Rejection};
+use qordia_fdc3::{Agent, Ask, Directory, Given, Input, Judge, Launch, Outbox, Rejection, Verdict};
 use qordia_modules::Module;
 use serde_json::{Value, json};
 use url::Url;
@@ -54,8 +55,23 @@ pub(crate) fn apps(app_intent: &Value) -> Vec<String> {
 /// A message the agent sent: the instance it went to, and the message as JSON.
 pub(crate) type Sent = (String, Value);
 
+/// The rules of a desk that has none.
+pub(crate) struct NoRules;
+
+impl Judge for NoRules {
+    fn asks(&self, _: Ask<'_>) -> Verdict {
+        Verdict::Allow
+    }
+
+    fn gives(&self, _: &str, _: Given<'_>) -> bool {
+        true
+    }
+}
+
 pub(crate) struct Desk {
     pub(crate) agent: Agent,
+    /// The desk's rules, none at first.
+    pub(crate) judge: Rc<dyn Judge>,
     ids: SequentialIdGen,
 }
 
@@ -96,12 +112,13 @@ impl Desk {
         let manifest = qordia_manifest::parse(text.as_bytes(), &location).unwrap();
         Self {
             agent: Agent::new(Arc::new(Directory::new(manifest.apps(), modules))),
+            judge: Rc::new(NoRules),
             ids: SequentialIdGen::new(),
         }
     }
 
     pub(crate) fn handle(&mut self, input: Input<'_>) -> Result<Outbox, Rejection> {
-        self.agent.handle(NOW, &self.ids, input)
+        self.handle_at(Duration::ZERO, input)
     }
 
     /// Gives the agent `input` once `after` has passed since [`NOW`].
@@ -110,8 +127,8 @@ impl Desk {
         after: Duration,
         input: Input<'_>,
     ) -> Result<Outbox, Rejection> {
-        self.agent
-            .handle(NOW.saturating_add(after), &self.ids, input)
+        let now = NOW.saturating_add(after);
+        self.agent.handle(now, &self.ids, &*self.judge, input)
     }
 
     pub(crate) fn connect(&mut self, instance: &str, app: &str) -> InstanceId {

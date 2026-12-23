@@ -56,7 +56,7 @@ impl Agent {
             if new_instance == Some(true) {
                 return Err(ResolveError::TargetAppUnavailable);
             }
-            let (instance, connection) = self.unlaunched(intents, context_type, listing)?;
+            let (instance, connection) = self.first_running(intents, context_type, listing)?;
             let instance = instance.clone();
             return self.resolve_instance(intents, context_type, listing, instance, connection);
         }
@@ -74,9 +74,23 @@ impl Agent {
         Ok(choose(options))
     }
 
-    /// The running instance of `listing`'s app, which the desk never launches, that an intent
-    /// raised at the app goes to: the first that listens for one of `intents`, or else the first.
-    fn unlaunched(
+    /// The running instance of `app` to raise `intent` at with a context of `context_type`: the
+    /// first that listens for it, or else the first.
+    #[must_use]
+    pub fn running_handler(
+        &self,
+        app: &AppId,
+        intent: &str,
+        context_type: &str,
+    ) -> Option<&InstanceId> {
+        let listing = self.directory.find(app.as_str())?;
+        let first = self.first_running(&[intent], context_type, listing);
+        first.ok().map(|(instance, _)| instance)
+    }
+
+    /// The first running instance of `listing`'s app that listens for one of `intents`, or else its
+    /// first.
+    fn first_running(
         &self,
         intents: &[&str],
         context_type: &str,

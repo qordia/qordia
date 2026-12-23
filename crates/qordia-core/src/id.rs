@@ -1,5 +1,6 @@
 //! Typed ids: one generic, validated newtype instead of bare strings or macros.
 
+use core::borrow::Borrow;
 use core::cmp::Ordering;
 use core::fmt;
 use core::hash::{Hash, Hasher};
@@ -128,6 +129,13 @@ impl<K> Hash for Id<K> {
     }
 }
 
+/// An id orders and hashes as its text, so a map finds it by that.
+impl<K> Borrow<str> for Id<K> {
+    fn borrow(&self) -> &str {
+        &self.value
+    }
+}
+
 impl<K: IdKind> fmt::Debug for Id<K> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}({:?})", K::NAME, self.value)
@@ -212,6 +220,7 @@ mod tests {
         let id = TestId::parse("x").unwrap();
         let set: HashSet<TestId> = [id.clone(), id.clone()].into_iter().collect();
         assert_eq!(set.len(), 1);
+        assert_eq!(set.get("x"), Some(&id));
     }
 
     proptest! {

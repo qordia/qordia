@@ -98,30 +98,24 @@ impl Runtime {
 
     /// Whose the program that joins as `id` is, and how FDC3 describes it, without its instance.
     fn joining(&self, id: &AppId) -> Result<(AppMetadata, Principal<'_>), RuntimeError> {
-        if let Some(loaded) = self.module_by(id) {
-            if !self.admitted().has_module(loaded) {
-                return Err(RuntimeError::UnknownApp(id.clone()));
+        let who = self.member(id);
+        let who = who.ok_or_else(|| RuntimeError::UnknownApp(id.clone()))?;
+        let metadata = match who {
+            Principal::App(app) if app.source.has_windows() => {
+                return Err(RuntimeError::InWindows(app.id.clone()));
             }
-            let metadata = qordia_fdc3::module_metadata(&loaded.module);
-            return Ok((metadata, Principal::Module(loaded)));
-        }
-        let app = self.app(id)?;
-        if app.source.has_windows() {
-            return Err(RuntimeError::InWindows(app.id.clone()));
-        }
-        Ok((qordia_fdc3::app_metadata(app), Principal::App(app)))
+            Principal::App(app) => qordia_fdc3::app_metadata(app),
+            Principal::Module(loaded) => qordia_fdc3::module_metadata(&loaded.module),
+        };
+        Ok((metadata, who))
     }
 
     /// Whether the user has `id`, as the `member` it is.
     pub(super) fn admits(&self, id: &AppId, member: Member) -> Result<(), RuntimeError> {
-        if member == Member::App {
-            return self.app(id).map(drop);
-        }
-        let module = self.module_by(id);
-        if module.is_some_and(|loaded| self.admitted().has_module(loaded)) {
-            Ok(())
-        } else {
-            Err(RuntimeError::UnknownApp(id.clone()))
+        match (self.member(id), member) {
+            (Some(Principal::App(_)), Member::App)
+            | (Some(Principal::Module(_)), Member::Extension) => Ok(()),
+            _ => Err(RuntimeError::UnknownApp(id.clone())),
         }
     }
 

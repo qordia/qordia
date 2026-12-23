@@ -1,6 +1,7 @@
 //! One running desk and its use cases: what pages call, app and module windows, and the
 //! desktop agent.
 
+mod agents;
 mod answers;
 mod bridge;
 mod calls;
@@ -23,6 +24,7 @@ mod locales;
 mod modules;
 mod monitors;
 mod notifying;
+mod ports;
 mod protecting;
 mod publishing;
 mod recovering;
@@ -45,21 +47,21 @@ use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock};
 
 use core::time::Duration;
-use qordia_audit::{Auditor, Telemetry};
-use qordia_auth::{Broker, Browser, Entropy, IdpClient, Presence, SecretStore};
-use qordia_core::{AppId, AppKey, Clock, IdGen, InstanceId, Timestamp, lock};
-use qordia_fdc3::{Agent, Transport};
+use qordia_auth::Broker;
+use qordia_core::{AppId, AppKey, InstanceId, Timestamp, lock};
+use qordia_fdc3::Agent;
 use qordia_manifest::{App, Manifest};
 use qordia_modules::{Command, Contributed, Registry};
 use qordia_permissions::{Access, Principal};
 use qordia_strings::{Locale, Strings};
-use qordia_theme::{SystemAppearance, ThemeStack, default_theme};
-use qordia_windows::{DeskText, Kind, WindowError, WindowHost, WindowRegistry};
-use qordia_workspace::{Documents, StateStore};
+use qordia_theme::{ThemeStack, default_theme};
+use qordia_windows::{DeskText, Kind, WindowError, WindowRegistry};
+use qordia_workspace::Documents;
 
 pub use answers::{Answer, Reply};
 pub use calls::Caller;
 pub use choosing::Chosen;
+pub use ports::Ports;
 pub use roles::RoleDefaults;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use roles::with_tokens;
@@ -68,10 +70,7 @@ pub use theming::theme_app_icon;
 
 use crate::activity::Activity;
 use crate::error::RuntimeError;
-use crate::events::{Bridge, EventSink, Hotkeys, SystemNotifier};
-use crate::processes::Processes;
 use crate::reloading::Reloading;
-use crate::state::StateSync;
 use choosing::Choosing;
 use edges::Edges;
 use intercepting::Intercepting;
@@ -97,48 +96,6 @@ const LISTEN_WAIT: Duration = Duration::from_secs(10);
 /// How long a run that ends waits for its audit records to be written and sent.
 pub const AUDIT_WAIT: Duration = Duration::from_secs(2);
 
-/// The adapters the runtime drives. Shared, so the composition root can keep a handle.
-pub struct Ports {
-    /// Opens and closes windows.
-    pub host: Arc<dyn WindowHost>,
-    /// Source of instance ids.
-    pub ids: Arc<dyn IdGen>,
-    /// Where events go.
-    pub events: Arc<dyn EventSink>,
-    /// The operating system's notifications.
-    pub notifier: Arc<dyn SystemNotifier>,
-    /// The keys the operating system gives the desk.
-    pub hotkeys: Arc<dyn Hotkeys>,
-    /// Carries the desktop agent's messages to app instances.
-    pub transport: Arc<dyn Transport>,
-    /// The desk's local bridge, unless machine policy closes it.
-    pub bridge: Option<Arc<dyn Bridge>>,
-    /// Starts the programs of the desk's extensions, with its bridge.
-    pub processes: Option<Arc<dyn Processes>>,
-    /// The time.
-    pub clock: Arc<dyn Clock>,
-    /// Talks to the sign-in provider.
-    pub idp: Arc<dyn IdpClient>,
-    /// Where the user signs in.
-    pub browser: Arc<dyn Browser>,
-    /// Keeps the session between runs.
-    pub secrets: Arc<dyn SecretStore>,
-    /// Whether the user is there.
-    pub presence: Arc<dyn Presence>,
-    /// Randomness for sign-ins.
-    pub entropy: Arc<dyn Entropy>,
-    /// Keeps layouts and state on this computer.
-    pub state: Arc<dyn StateStore>,
-    /// Keeps them for the user's other computers, if the manifest names a state service.
-    pub sync: Option<StateSync>,
-    /// Records what IT may have to account for.
-    pub audit: Arc<Auditor>,
-    /// Where spans go, if policy wants traces.
-    pub telemetry: Option<Arc<dyn Telemetry>>,
-    /// How the operating system asks apps to look.
-    pub appearance: Arc<dyn SystemAppearance>,
-}
-
 /// One running desk: its manifest and modules, its windows, its FDC3 desktop agent and the ports
 /// it works through.
 pub struct Runtime {
@@ -156,6 +113,8 @@ pub struct Runtime {
     /// never taken while `module_windows` is held.
     edges: Mutex<Edges>,
     agent: Mutex<Agent>,
+    /// What the desk's agents have in hand. Taken after the agent, and held only to read or write it.
+    agents: Mutex<agents::AtWork>,
     /// The intent choices waiting for the user. Held only to read or write them.
     choosing: Mutex<Choosing>,
     /// The notifications waiting for the notification center. Held only to read or write them.
@@ -263,6 +222,7 @@ impl Runtime {
             module_windows: Mutex::default(),
             edges: Mutex::default(),
             agent: Mutex::new(agent),
+            agents: Mutex::default(),
             choosing: Mutex::default(),
             notifying: Mutex::default(),
             handling: Mutex::default(),
@@ -368,6 +328,15 @@ impl Runtime {
     fn app(&self, id: &AppId) -> Result<&App, RuntimeError> {
         let app = self.any_app(id).ok().filter(|app| self.admitted().has(app));
         app.ok_or_else(|| RuntimeError::UnknownApp(id.clone()))
+    }
+
+    /// The app or module `id`, if the desk has it for its user.
+    fn member(&self, id: &AppId) -> Option<Principal<'_>> {
+        if let Some(loaded) = self.module_by(id) {
+            let theirs = self.admitted().has_module(loaded);
+            return theirs.then_some(Principal::Module(loaded));
+        }
+        self.app(id).ok().map(Principal::App)
     }
 
     /// The app of `instance`, whose window is opening or open.

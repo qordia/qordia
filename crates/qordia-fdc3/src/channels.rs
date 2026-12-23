@@ -43,12 +43,6 @@ impl Channels {
         self.channels.get_mut(id)
     }
 
-    /// Whether `id` is a user channel.
-    pub(crate) fn is_user(&self, id: &str) -> bool {
-        self.get(id)
-            .is_some_and(|channel| matches!(channel.kind, Kind::User))
-    }
-
     /// Every channel, by id.
     pub(crate) fn all(&self) -> impl Iterator<Item = (&str, &Channel)> {
         let channels = self.channels.iter();
@@ -187,6 +181,12 @@ pub(crate) fn describe(id: &str, kind: &Kind) -> fdc3::Channel {
         type_,
         display_metadata,
     }
+}
+
+/// Whether `id` is a user channel's, which no app or private channel has.
+#[must_use]
+pub fn is_user_channel(id: &str) -> bool {
+    USER_CHANNELS.iter().any(|(user, ..)| *user == id)
 }
 
 fn user_display(id: &str) -> Option<DisplayMetadata> {

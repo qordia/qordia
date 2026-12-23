@@ -12,6 +12,7 @@ use qordia_types::fdc3::{
 
 use crate::agent::Agent;
 use crate::codec::{self, empty};
+use crate::judge::Given;
 use crate::turn::Turn;
 use crate::waiting::Asker;
 
@@ -51,7 +52,8 @@ impl Agent {
     }
 
     /// `intentResult`: passes the result on when `from` owes it, then acknowledges it. A
-    /// private channel in the result admits the raiser when the handler is a member.
+    /// private channel in the result admits the raiser when the handler is a member. A raiser that
+    /// may not have the result gets `NoResultReturned`.
     pub(crate) fn take_result(
         &mut self,
         turn: &mut Turn<'_>,
@@ -66,19 +68,7 @@ impl Agent {
             .is_some_and(|owed| owed.handler == *from);
         let owed = if due { self.results.remove(key) } else { None };
         if let Some(owed) = owed {
-            if let IntentResult::Channel { channel } = &payload.intent_result
-                && channel.type_ == ChannelType::Private
-                && self.channels.usable(&channel.id, from).is_ok()
-            {
-                self.channels.admit(&channel.id, owed.raiser.clone());
-            }
-            let handler = self.identify(from);
-            let said = payload.metadata;
-            let result = RaiseIntentResultSuccessResponsePayload {
-                intent_result: payload.intent_result,
-                result_metadata: handler.map(|from| codec::context_metadata(turn, from, said)),
-            };
-            self.pay(turn, &owed, result.into());
+            self.pass_on(turn, from, &owed, payload);
         }
         let meta = self.reply(turn, from, request);
         let response = AgentResponse::IntentResultResponse {
@@ -86,6 +76,39 @@ impl Agent {
             payload: empty(),
         };
         turn.send_response(from, response);
+    }
+
+    /// Gives the raiser the result that `from` returned.
+    fn pass_on(
+        &mut self,
+        turn: &mut Turn<'_>,
+        from: &InstanceId,
+        owed: &Owed,
+        payload: IntentResultRequestPayload,
+    ) {
+        let app_of = |instance| self.connections.get(instance).map(|c| &c.metadata.app_id);
+        let given = app_of(from).map(|source| Given::Result {
+            source,
+            result: &payload.intent_result,
+        });
+        let raiser = app_of(&owed.raiser);
+        let allowed = (raiser.zip(given)).is_some_and(|(to, given)| turn.judge().gives(to, given));
+        if !allowed {
+            return self.pay(turn, owed, no_result());
+        }
+        if let IntentResult::Channel { channel } = &payload.intent_result
+            && channel.type_ == ChannelType::Private
+            && self.channels.usable(&channel.id, from).is_ok()
+        {
+            self.channels.admit(&channel.id, owed.raiser.clone());
+        }
+        let handler = self.identify(from);
+        let said = payload.metadata;
+        let result = RaiseIntentResultSuccessResponsePayload {
+            intent_result: payload.intent_result,
+            result_metadata: handler.map(|from| codec::context_metadata(turn, from, said)),
+        };
+        self.pay(turn, owed, result.into());
     }
 
     /// The intent results owed to apps that raised intents, which [`Limit::PendingResults`] caps.
@@ -119,9 +142,7 @@ impl Agent {
         let failed = self.results.extract_if(.., |_, owed| picked(owed));
         let failed: Vec<Owed> = failed.map(|(_, owed)| owed).collect();
         for owed in failed {
-            let error = ResultError::NoResultReturned.into();
-            let failure = RaiseIntentResultErrorResponsePayload { error };
-            self.pay(turn, &owed, failure.into());
+            self.pay(turn, &owed, no_result());
         }
     }
 
@@ -130,4 +151,9 @@ impl Agent {
         let response = |meta| AgentResponse::RaiseIntentResultResponse { meta, payload };
         self.answer_later(turn, &owed.raiser, &owed.request, response);
     }
+}
+
+fn no_result() -> RaiseIntentResultResponsePayload {
+    let error = ResultError::NoResultReturned.into();
+    RaiseIntentResultErrorResponsePayload { error }.into()
 }

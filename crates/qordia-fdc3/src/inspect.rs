@@ -1,6 +1,8 @@
 //! What the agent holds, for a developer: its channels with their contexts, and each connected
 //! instance with its listeners.
 
+use std::collections::BTreeSet;
+
 use qordia_core::{InstanceId, Limit};
 use qordia_types::desk_snapshot_v1::{
     InspectedChannel, InspectedChannelType, InspectedContext, InspectedInstance, InspectedListener,
@@ -42,6 +44,19 @@ impl Agent {
                 listeners: connection.listeners().map(inspect_listener).collect(),
             })
             .collect()
+    }
+
+    /// The ids of the apps with a connected instance.
+    #[must_use]
+    pub fn running_apps(&self) -> BTreeSet<String> {
+        let connections = self.connections.values();
+        connections.map(|it| it.metadata.app_id.clone()).collect()
+    }
+
+    /// Whether there is a channel `id`.
+    #[must_use]
+    pub fn has_channel(&self, id: &str) -> bool {
+        self.channels.get(id).is_some()
     }
 
     /// Whether `instance` is connected.

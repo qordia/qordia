@@ -93,6 +93,9 @@ pub enum Denied {
     /// Only modules may call the command.
     #[error("`{}` is for modules, not apps", .0.name())]
     ModulesOnly(Command),
+    /// Only an agent has tools.
+    #[error("`{}` is for agents: apps with an `agent` section in the desk's manifest", .0.name())]
+    AgentsOnly(Command),
     /// The runtime's sign-in page only signs the user in or out.
     #[error("the sign-in page cannot call `{}`", .0.name())]
     NotForSignIn(Command),
@@ -127,6 +130,8 @@ pub fn check_command(who: Principal<'_>, command: Command) -> Result<(), Denied>
         (Grant::Everyone, _)
         | (Grant::Apps, Principal::App(_))
         | (Grant::Modules, Principal::Module(_)) => Ok(()),
+        (Grant::Agents, Principal::App(app)) if app.record.agent.is_some() => Ok(()),
+        (Grant::Agents, _) => Err(Denied::AgentsOnly(command)),
         (Grant::Apps, Principal::Module(_)) => Err(Denied::AppsOnly(command)),
         (Grant::Modules, Principal::App(_)) => Err(Denied::ModulesOnly(command)),
         (Grant::Listed(permission), Principal::App(_)) if for_modules_only(permission) => {
@@ -211,8 +216,8 @@ pub const fn check_sign_in(command: Command) -> Result<(), Denied> {
 }
 
 /// Whether a program on the local bridge may call `command`, before its permissions are checked:
-/// state, events, access tokens and the user, and intent choices. It has no window,
-/// so nothing about windows, the screen or the desk's look.
+/// state, events, access tokens and the user, intent choices, and an agent's tools. It has no
+/// window, so nothing about windows, the screen or the desk's look.
 ///
 /// # Errors
 ///
@@ -225,6 +230,8 @@ pub const fn check_bridge(command: Command) -> Result<(), Denied> {
         | Command::WatchEvents
         | Command::GetToken
         | Command::GetUser
+        | Command::ListTools
+        | Command::CallTool
         | Command::Fdc3ChooseIntent => Ok(()),
         _ => Err(Denied::NotOverBridge(command)),
     }

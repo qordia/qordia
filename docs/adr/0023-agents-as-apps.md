@@ -26,8 +26,8 @@ the agent uses: a list of tools that `window.fdc3.broadcast` gets round protects
   context types it gets, on the only channels.
 - **Rules follow the app, not the API.** `qordia-agents`, a pure crate, says what each platform
   command and each FDC3 request asks for: the app's own business, a tool, or something no agent may
-  do. Both matches name every command and request, so a new one has to be placed before the code
-  compiles.
+  do. What it does not name is refused, so a new command or request stays closed to agents until
+  someone places it.
 - **Two entrances, one set of rules.** Platform calls are judged at the start of `Runtime::call`.
   FDC3 messages are judged inside the FDC3 agent, which asks a port, `Judge`, before it answers a
   request and before it gives anyone a context. `Agent::handle` takes the `Judge` as an argument, so
@@ -37,6 +37,8 @@ the agent uses: a list of tools that `window.fdc3.broadcast` gets round protects
 - **A context reaches an agent only if its user could paste a copy into any program.** An app whose
   clipboard setting is `desk`, `app` or `block`, in the manifest or by policy, gives an agent
   nothing. `desk` counts too, as an agent sends what it reads to a model outside the desk.
+- **What the desk tells an agent unasked follows its tools.** An agent hears of other apps' windows
+  only if it may use `list_windows`, as the events tell the same.
 - **Agents only read, until a person can approve.** AI1 runs tools whose risk is `read`. The rest
   are refused with the same record, whichever way they are called.
 - **A refused agent is off the desk.** Where machine policy does not allow an agent, the desk is as
@@ -44,7 +46,9 @@ the agent uses: a list of tools that `window.fdc3.broadcast` gets round protects
   app, which may do more.
 - **Every use of a tool has a record, and the records are bounded.** `agent.called` is never
   collapsed. The call limit bounds it instead, at 60 a minute for each agent: at that rate an agent
-  writes about 43 MB in a day, and the audit folder keeps 64 MiB.
+  writes about 43 MB in a day, and the audit folder keeps 64 MiB. Listening is no use of a tool: an
+  agent that may read may listen, and each context that then reaches it has a record. So a program
+  that joins the desk again gets its listeners back whatever calls it has left.
 
 ## Consequences
 

@@ -4,8 +4,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
+use qordia_agents::{Catalogue, Grant};
 use qordia_auth::Broker;
-use qordia_core::lock;
+use qordia_core::{AppId, lock};
 use qordia_fdc3::Directory;
 use qordia_manifest::{App, Manifest, TeamDefaults};
 use qordia_modules::{Loaded, Registry};
@@ -26,6 +27,9 @@ pub(super) struct Admitted {
     pub(super) modules: Registry,
     /// What the desktop agent knows.
     pub(super) directory: Arc<Directory>,
+    /// What each agent in the manifest may do, by its id, with the tools that those apps give: also
+    /// one the user does not have, whose windows may yet close.
+    pub(super) agents: BTreeMap<AppId, Grant>,
     /// The desk's theme with the tokens of the user's roles, if any has some.
     pub(super) theme: Option<ThemeStack>,
 }
@@ -42,6 +46,11 @@ impl Admitted {
         let modules = modules.only(|loaded| Principal::Module(loaded).is_for(&roles));
         let apps = manifest.apps().iter();
         let apps = apps.filter(|app| Principal::App(app).is_for(&roles));
+        let catalogue = Arc::new(Catalogue::new(apps.clone()));
+        let agents = manifest
+            .apps()
+            .iter()
+            .filter_map(|app| Some((app.id.clone(), Grant::of(app, &catalogue)?)));
         let listed = modules.modules().iter().map(|loaded| &loaded.module);
         let directory = Directory::new(apps, listed);
         // A headless desk starts no app, so the agent offers only those that run.
@@ -52,6 +61,7 @@ impl Admitted {
         };
         Self {
             directory: Arc::new(directory),
+            agents: agents.collect(),
             roles,
             modules,
             theme: None,

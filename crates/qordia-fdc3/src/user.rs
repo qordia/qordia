@@ -16,7 +16,7 @@ use qordia_types::fdc3::{
 
 use crate::agent::{Agent, Rejection};
 use crate::channel::Kind;
-use crate::channels::{self, Channels};
+use crate::channels::{self, Channels, is_user_channel};
 use crate::codec::empty;
 use crate::connection::Listener;
 use crate::holding::Behind;
@@ -88,7 +88,7 @@ impl Agent {
         instance: &InstanceId,
         id: Option<&str>,
     ) -> Result<(), Rejection> {
-        if let Some(id) = id.filter(|id| !self.channels.is_user(id)) {
+        if let Some(id) = id.filter(|id| !is_user_channel(id)) {
             return Err(Rejection::UnknownChannel(id.to_owned()));
         }
         let id = id.map(str::to_owned);
@@ -120,7 +120,7 @@ impl Agent {
         from: &InstanceId,
         id: String,
     ) -> JoinUserChannelResponsePayload {
-        if self.channels.is_user(&id) {
+        if is_user_channel(&id) {
             self.switch(turn, from, Some(id));
             JoinUserChannelSuccessResponsePayload {}.into()
         } else {

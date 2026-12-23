@@ -1,6 +1,8 @@
 //! The use cases against fake ports.
 #![cfg(test)]
 
+mod agent_tools;
+mod agents;
 mod auditing;
 mod bridge;
 mod calls;

@@ -16,6 +16,7 @@ use qordia_types::fdc3::{
 use crate::agent::Agent;
 use crate::connection::Connection;
 use crate::delivery::Delivery;
+use crate::judge::Operation;
 use crate::resolve::Resolution;
 use crate::turn::Turn;
 use crate::waiting::{Asker, Awaits};
@@ -25,6 +26,16 @@ use crate::waiting::{Asker, Awaits};
 pub(crate) enum RaiseKind {
     Intent,
     ForContext,
+}
+
+impl RaiseKind {
+    /// The type of the request that makes the call.
+    const fn request(self) -> &'static str {
+        match self {
+            Self::Intent => "raiseIntentRequest",
+            Self::ForContext => "raiseIntentForContextRequest",
+        }
+    }
 }
 
 /// An intent on its way to its handler.
@@ -98,6 +109,7 @@ impl Agent {
         Break(None)
     }
 
+    /// Resolves a raise, then does what comes of it, if the desk's rules let `from`.
     fn raise(&mut self, turn: &mut Turn<'_>, from: &InstanceId, call: Asked) {
         let delivery = self.delivery(turn, from, call.context, call.metadata);
         let delivery = delivery.map_err(|_| ResolveError::MalformedContext);
@@ -111,13 +123,23 @@ impl Agent {
             let resolution = self.resolve(&intents, context_type, target, call.new_instance)?;
             Ok((resolution, delivery))
         });
+        let to = match &resolved {
+            Ok((Resolution::Use { app, intent, .. }, _)) => Some((app, intent.as_str())),
+            _ => None,
+        };
         let kind = call.kind;
+        let raise = Operation::Raise { to };
+        let refused = self.refuses(turn, from, kind.request(), &call.request, raise);
         let asker = Asker {
             from: from.clone(),
             request: call.request,
             gone: false,
         };
         match resolved {
+            _ if refused => {
+                let refusal = Err(ResolveError::ResolverUnavailable);
+                self.answer_raise(turn, &asker, kind, refusal);
+            }
             Ok((resolution, delivery)) => self.act(turn, asker, kind, resolution, delivery),
             Err(error) => self.answer_raise(turn, &asker, kind, Err(error)),
         }

@@ -85,12 +85,15 @@ impl Channel {
         &self.kept
     }
 
-    /// The latest context of `context_type`, or the latest of any type when it is `None`.
-    pub(crate) fn current(&self, context_type: Option<&str>) -> Option<&Delivery> {
-        match context_type {
-            None => self.kept.first(),
-            Some(wanted) => self.kept.iter().find(|k| k.context_type == wanted),
-        }
+    /// The latest context of `context_type`, or the latest of any type when it is `None`, among
+    /// those that `may_read` allows.
+    pub(crate) fn current(
+        &self,
+        context_type: Option<&str>,
+        may_read: impl Fn(&Delivery) -> bool,
+    ) -> Option<&Delivery> {
+        let wanted = |k: &&Delivery| context_type.is_none_or(|wanted| k.context_type == wanted);
+        self.kept.iter().filter(wanted).find(|k| may_read(k))
     }
 }
 
@@ -118,10 +121,12 @@ mod tests {
         channel.keep(context("a", 1));
         channel.keep(context("b", 2));
         channel.keep(context("a", 3));
-        let bytes = |wanted| channel.current(wanted).map(|kept| kept.bytes);
+        let bytes = |wanted| channel.current(wanted, |_| true).map(|kept| kept.bytes);
         assert_eq!(bytes(None), Some(3));
         assert_eq!(bytes(Some("b")), Some(2));
         assert_eq!(bytes(Some("c")), None);
+        let not_a = channel.current(None, |kept| kept.context_type != "a");
+        assert_eq!(not_a.map(|kept| kept.bytes), Some(2));
         assert_eq!(channel.kept.len(), 2);
     }
 
@@ -143,10 +148,13 @@ mod tests {
         let mut channel = Channel::new(Kind::App);
         channel.keep(context("old", 100));
         channel.keep(context("new", max - 100));
-        assert!(channel.current(Some("old")).is_some(), "at the cap");
+        assert!(
+            channel.current(Some("old"), |_| true).is_some(),
+            "at the cap"
+        );
         channel.keep(context("newer", 1));
-        assert!(channel.current(Some("old")).is_none());
-        assert!(channel.current(Some("new")).is_some());
+        assert!(channel.current(Some("old"), |_| true).is_none());
+        assert!(channel.current(Some("new"), |_| true).is_some());
         channel.keep(context("full", max));
         assert_eq!(channel.kept.len(), 1);
     }
@@ -158,10 +166,13 @@ mod tests {
         for n in 0..max {
             channel.keep(context(&format!("t{n}"), 0));
         }
-        assert!(channel.current(Some("t0")).is_some(), "at the cap");
+        assert!(
+            channel.current(Some("t0"), |_| true).is_some(),
+            "at the cap"
+        );
         channel.keep(context("one-more", 0));
         assert_eq!(channel.kept.len(), max);
-        assert!(channel.current(Some("t0")).is_none());
-        assert!(channel.current(Some("t1")).is_some());
+        assert!(channel.current(Some("t0"), |_| true).is_none());
+        assert!(channel.current(Some("t1"), |_| true).is_some());
     }
 }

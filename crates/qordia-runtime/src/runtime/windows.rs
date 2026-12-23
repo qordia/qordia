@@ -339,7 +339,9 @@ impl Runtime {
             type_: what,
             window: self.info(window, channel)?,
         });
-        let audience = self.audience(|who| check_window(who, &window.app).is_ok());
+        let audience = self.audience(|who| {
+            check_window(who, &window.app).is_ok() && self.may_hear_of(who, &window.app)
+        });
         self.announce(&event, &audience);
         Ok(())
     }

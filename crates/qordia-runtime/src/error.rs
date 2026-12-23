@@ -73,6 +73,12 @@ pub enum RuntimeError {
         /// The permission.
         permission: Permission,
     },
+    /// The app whose intent an agent's tool raises does not run.
+    #[error("app `{0}` does not run now")]
+    NotRunning(AppId),
+    /// The agent left the desk before a tool it called answered.
+    #[error("the agent left the desk before the tool answered")]
+    AgentLeft,
     /// Only a desk started with `--dev` may be inspected.
     #[error("`desk.inspect` works only on a desk started with `--dev`")]
     NotDev,
@@ -175,6 +181,8 @@ impl Classify for RuntimeError {
             | Self::Headless
             | Self::Starting
             | Self::NeverOpened
+            | Self::NotRunning(_)
+            | Self::AgentLeft
             | Self::NotHandled { .. } => ErrorCode::Unavailable,
             Self::Agent(rejection) => rejection.code(),
             Self::Denied(denied) => denied.code(),

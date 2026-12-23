@@ -76,6 +76,16 @@ impl Runtime {
         )
     }
 
+    /// Gives the desktop agent a message from `instance`, a program on the bridge or a page.
+    pub(super) fn post(&self, instance: &InstanceId, json: &str) -> Result<(), RuntimeError> {
+        let is_program = self.clients().contains_key(instance);
+        if is_program {
+            self.bridge_post(instance, json)
+        } else {
+            self.fdc3_post(instance, json)
+        }
+    }
+
     /// `bridge_left`: the connection of the program `instance` has ended. It leaves the agent, and
     /// what it waited on ends.
     pub fn bridge_left(&self, instance: &InstanceId) {
