@@ -106,7 +106,9 @@ impl Auditor {
         let now = self.clock.now();
         let due = state.repeats.due(now);
         let made = record(&self.origin, &state.context, now, event);
-        let admitted = state.repeats.admit(now, event.sameness(), made);
+        let admitted = state
+            .repeats
+            .admit(now, event.sameness(), event.most(), made);
         self.send(state, due.into_iter().chain(admitted));
     }
 

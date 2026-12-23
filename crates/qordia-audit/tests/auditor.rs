@@ -6,7 +6,9 @@ use core::time::Duration;
 use std::sync::{Arc, Mutex};
 
 use qordia_audit::fakes::{RecordedAudit, app, origin};
-use qordia_audit::{AuditSink, Auditor, Caller, Event, FIRST, Failure, Identity, Sealed};
+use qordia_audit::{
+    AgentEvent, AuditSink, Auditor, Caller, Event, FIRST, Failure, Identity, Sealed, ToolUse,
+};
 use qordia_core::fakes::FakeClock;
 use qordia_core::{AppId, ErrorCode, InstanceId, Limit, Timestamp, lock};
 use qordia_manifest::ModuleSource;
@@ -210,6 +212,47 @@ fn a_call_refused_again_and_again_is_counted_at_the_end_of_the_minute() {
 }
 
 #[test]
+fn each_use_of_a_tool_has_a_record_and_those_over_the_limit_have_one() {
+    let run = run();
+    let (app, instance) = app().unwrap();
+    let agent = Caller::App(&app, &instance);
+    let tool = ToolUse {
+        name: "get_context",
+        input_bytes: 40,
+        output_bytes: 0,
+        took: Duration::ZERO,
+    };
+    let why = Failure {
+        code: ErrorCode::LimitExceeded,
+        reason: "an agent makes at most 60 calls a minute",
+    };
+    for _ in 0..60 {
+        run.auditor.record(&Event::Agent(AgentEvent::Called {
+            agent,
+            tool,
+            failed: None,
+        }));
+    }
+    for name in ["get_context", "find_apps", "list_windows"] {
+        run.auditor.record(&Event::Agent(AgentEvent::OverLimit {
+            agent,
+            tool: ToolUse { name, ..tool },
+            why,
+        }));
+    }
+    let [sink, _] = &run.sinks;
+    assert_eq!(sink.lines().len(), 60);
+    run.clock.advance(Duration::from_secs(60));
+    run.auditor.tick();
+    let records = sink.records();
+    assert_eq!(records.len(), 61);
+    let refused = &records[60];
+    assert_eq!(refused.type_, AuditType::AgentCalled);
+    assert_eq!(refused.count, NonZeroU64::new(3));
+    assert_eq!(refused.code, Some(ErrorCode::LimitExceeded));
+}
+
+#[test]
 fn a_call_refused_amid_repeats_of_another_is_never_held_back() {
     let run = run();
     let (app, instance) = app().unwrap();
@@ -233,14 +276,14 @@ fn a_call_refused_amid_repeats_of_another_is_never_held_back() {
 fn flushing_records_what_was_held_back() {
     let run = run();
     let (app, instance) = app().unwrap();
-    for _ in 0..11 {
+    for _ in 0..12 {
         run.auditor.record(&denied(&app, &instance));
     }
     run.auditor.flush(Duration::from_secs(1));
     let [sink, _] = &run.sinks;
     let records = sink.records();
     assert_eq!(records.len(), 11);
-    assert_eq!(records[10].count, NonZeroU64::new(1));
+    assert_eq!(records[10].count, NonZeroU64::new(2));
 }
 
 /// A sink that notes in `calls` when the run ends at it, and when it is waited for.

@@ -7,6 +7,7 @@
 //! Domain crate: pure Rust with no I/O. Sinks are adapters.
 #![forbid(unsafe_code)]
 
+mod agents;
 mod attribute;
 mod auditor;
 mod chain;
@@ -22,6 +23,7 @@ mod telemetry;
 #[cfg(any(test, feature = "fakes"))]
 pub mod fakes;
 
+pub use agents::{AgentEvent, Received, ToolUse};
 pub use attribute::Attribute;
 pub use auditor::{AuditSink, Auditor};
 pub use chain::{FIRST, Sealed};
