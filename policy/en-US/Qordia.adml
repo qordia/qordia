@@ -7,6 +7,12 @@
     <stringTable>
       <string id="Qordia">Qordia</string>
       <string id="SUPPORTED_Qordia">Qordia</string>
+      <string id="AgentApprovals">What agents need approval for</string>
+      <string id="AgentApprovals_Explain">What agents ask the person at the desk about before the desk does it. change: whatever changes something, such as opening an app. read: that, and each read too. When the computer's policy and the user's set it differently, read applies. Not set, as Disabled in the Group Policy editor leaves it: change.</string>
+      <string id="AgentApprovals_read">read</string>
+      <string id="AgentApprovals_change">change</string>
+      <string id="AgentStandingGrants">Let people allow an agent until they sign out</string>
+      <string id="AgentStandingGrants_Explain">When disabled, a person approves what an agent asks for one time only: the approval window does not offer to allow the same until they sign out.</string>
       <string id="AgentsEnabled">Allow agents on desks</string>
       <string id="AgentsEnabled_Explain">When disabled, desks have no agents: an app whose entry in the desk's manifest makes it an agent is left out of the desk, and does not open as an ordinary app.</string>
       <string id="AllowedAgents">Agents desks may have</string>
@@ -92,6 +98,7 @@
       <string id="WebViewSingleSignOn_Explain">When enabled, pages in desks sign in to Microsoft Entra ID and Microsoft accounts with the account the user is logged on to Windows with, as in Edge. Each app keeps its own cookies, so without it a user may have to sign in to each app. Any page a desk shows can use it. Windows only. Computer policy only: a user's value is ignored.</string>
     </stringTable>
     <presentationTable>
+      <presentation id="AgentApprovals"><dropdownList refId="AgentApprovals" noSort="true">What agents need approval for</dropdownList></presentation>
       <presentation id="AllowedAgents"><listBox refId="AllowedAgents">Agents desks may have</listBox></presentation>
       <presentation id="AllowedManifestUrls"><listBox refId="AllowedManifestUrls">Desks Qordia may open</listBox></presentation>
       <presentation id="AllowedModuleRegistries"><listBox refId="AllowedModuleRegistries">Where modules may download from</listBox></presentation>

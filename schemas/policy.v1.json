@@ -101,6 +101,18 @@
       "$ref": "#/definitions/Strings",
       "examples": [["acme-assistant"]]
     },
+    "AgentApprovals": {
+      "description": "What agents ask the person at the desk about before the desk does it. change: whatever changes something, such as opening an app. read: that, and each read too. When the computer's policy and the user's set it differently, read applies. Not set, as Disabled in the Group Policy editor leaves it: change.",
+      "x-display-name": "What agents need approval for",
+      "$ref": "#/definitions/AgentApprovals",
+      "examples": ["change"]
+    },
+    "AgentStandingGrants": {
+      "description": "When disabled, a person approves what an agent asks for one time only: the approval window does not offer to allow the same until they sign out.",
+      "x-display-name": "Let people allow an agent until they sign out",
+      "type": "boolean",
+      "examples": [true]
+    },
     "WebViewSingleSignOn": {
       "description": "When enabled, pages in desks sign in to Microsoft Entra ID and Microsoft accounts with the account the user is logged on to Windows with, as in Edge. Each app keeps its own cookies, so without it a user may have to sign in to each app. Any page a desk shows can use it. Windows only. Computer policy only: a user's value is ignored.",
       "x-display-name": "Sign pages in with the Windows account",
@@ -214,6 +226,12 @@
       "description": "Which versions of Qordia are fetched for the user, from none to the most.",
       "type": "string",
       "enum": ["off", "managed", "self"]
+    },
+    "AgentApprovals": {
+      "title": "AgentApprovals",
+      "description": "What agents need approval for, from everything to changes only.",
+      "type": "string",
+      "enum": ["read", "change"]
     },
     "UpdateChannel": {
       "title": "UpdateChannel",

@@ -32,6 +32,7 @@ mod webview;
 
 use serde_json::Value;
 
+pub use agents::AgentApprovals;
 pub use decide::{ModuleOrigin, Policies};
 pub use error::{Level, PolicyError, Refusal};
 pub use file::machine_file;

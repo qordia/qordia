@@ -1,4 +1,6 @@
 {
+  "AgentApprovals": "change",
+  "AgentStandingGrants": true,
   "AgentsEnabled": true,
   "AllowedAgents": [
     "acme-assistant"

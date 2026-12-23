@@ -14,6 +14,34 @@
     <category name="Qordia" displayName="$(string.Qordia)" />
   </categories>
   <policies>
+    <policy name="AgentApprovals" class="Both" displayName="$(string.AgentApprovals)" explainText="$(string.AgentApprovals_Explain)" key="Software\Policies\Qordia" presentation="$(presentation.AgentApprovals)">
+      <parentCategory ref="Qordia" />
+      <supportedOn ref="SUPPORTED_Qordia" />
+      <elements>
+        <enum id="AgentApprovals" valueName="AgentApprovals" required="true">
+          <item displayName="$(string.AgentApprovals_read)">
+            <value>
+              <string>read</string>
+            </value>
+          </item>
+          <item displayName="$(string.AgentApprovals_change)">
+            <value>
+              <string>change</string>
+            </value>
+          </item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="AgentStandingGrants" class="Both" displayName="$(string.AgentStandingGrants)" explainText="$(string.AgentStandingGrants_Explain)" key="Software\Policies\Qordia" valueName="AgentStandingGrants">
+      <parentCategory ref="Qordia" />
+      <supportedOn ref="SUPPORTED_Qordia" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
     <policy name="AgentsEnabled" class="Both" displayName="$(string.AgentsEnabled)" explainText="$(string.AgentsEnabled_Explain)" key="Software\Policies\Qordia" valueName="AgentsEnabled">
       <parentCategory ref="Qordia" />
       <supportedOn ref="SUPPORTED_Qordia" />

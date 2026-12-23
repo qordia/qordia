@@ -2,7 +2,7 @@
 
 use qordia_manifest::LocalMode;
 use qordia_policy::fakes::Signer;
-use qordia_policy::{Level, ModuleOrigin};
+use qordia_policy::{AgentApprovals, Level, ModuleOrigin, Policies};
 use semver::Version;
 use serde_json::json;
 
@@ -224,6 +224,28 @@ fn an_agent_must_be_allowed() {
     let off = machine(json!({ "AgentsEnabled": false, "AllowedAgents": ["prices"] }));
     let refused = refusal(off.check_agent(&app("prices")));
     assert_eq!(refused.key, "AgentsEnabled");
+}
+
+#[test]
+fn what_agents_need_approval_for_is_the_strictest_a_level_says() {
+    let decided = |policies: &Policies| {
+        let approvals = policies.agent_approvals();
+        (approvals, policies.agent_standing_grants())
+    };
+    assert_eq!(decided(&machine(json!({}))), (AgentApprovals::Change, true));
+    let strict = json!({ "AgentApprovals": "read", "AgentStandingGrants": false });
+    let loose = json!({ "AgentApprovals": "change", "AgentStandingGrants": true });
+    assert_eq!(
+        decided(&machine(loose.clone())),
+        (AgentApprovals::Change, true)
+    );
+    for policies in [
+        levels(Some(strict.clone()), Some(loose.clone())),
+        levels(Some(loose), Some(strict)),
+        machine(json!({ "AgentApprovals": "irreversible", "AgentStandingGrants": "yes" })),
+    ] {
+        assert_eq!(decided(&policies), (AgentApprovals::Read, false));
+    }
 }
 
 #[test]
