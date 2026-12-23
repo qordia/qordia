@@ -279,7 +279,7 @@ fn of_an_agent<'a>(
     app: &'a AppId,
     instance: &'a InstanceId,
     refused: Failure<'a>,
-) -> [AgentEvent<'a>; 6] {
+) -> [AgentEvent<'a>; 5] {
     let tool = ToolUse {
         name: "get_context",
         input_bytes: 40,
@@ -299,11 +299,6 @@ fn of_an_agent<'a>(
             agent,
             tool,
             failed: None,
-        },
-        AgentEvent::OverLimit {
-            agent,
-            tool,
-            why: refused,
         },
         AgentEvent::Received { agent, context },
         AgentEvent::Rejected { app, why: refused },
