@@ -1223,21 +1223,29 @@ Do AI milestone AI0. Its design was approved on 20 Dec 2026 and is written above
 
 **Goal:** the runtime knows which apps are agents and what each may do, on every path it can call by, and records every action. In this milestone agents may use `read` tools only, so nothing needs a person yet; AI2 adds approvals.
 
-Design (a new ADR):
-- **Manifest.** An app entry (a web app or `type: "other"`) gains an `agent` section: the tools it may use and the gateway endpoints it may call (AI4). It reads only on the channels its `interop` entry already declares (`userChannels`, `appChannels`), so there is no second list. An intent in `interop.intents.listensFor` may carry an `agent` block (a plain-text description for models, capped in length, and a risk), which makes it a tool named `<appId>.<intent>`. Schema first, in `schemas/platform-manifest.v1.json`.
-- **New domain crate `qordia-agents`** (pure) owns:
-  - the tool catalogue: each tool maps to a `qordia_permissions::Command` or to an FDC3 operation (broadcast, current context, raise an intent);
-  - each tool's risk: `read`, `change` or `irreversible`;
-  - the input schema of an intent's tool, from the FDC3 context schemas. Only `context.schema.json` is vendored today, so the others are vendored from `@finos/fdc3-schema` 3.0 in the same way;
-  - an agent's grant: its manifest section, narrowed by its roles and by machine policy;
-  - the hash of each tool's description, so a changed description counts as a new tool (AI2 asks again for it);
-  - its limits: calls a minute for each agent.
-- **One point of enforcement.** Every message and call from an app with an `agent` section passes the agent's grant at one point on its input path: page calls through `Runtime::call` (FDC3 arrives there as `Command::Fdc3Post`) and programs' DACP through `bridge_post`, which today goes straight to the FDC3 agent. The FDC3 agent holds a message until the decision, as `qordia-fdc3`'s `holding.rs` holds broadcasts. So `window.fdc3.broadcast` from an agent page and `share_context` from an MCP client get the same check and the same record.
-- **Data boundary.** An agent gets a context only from its declared channels, always with the context's FDC3 metadata, and never one that came from an app whose E6 `protection` forbids copying out. That last check is new: protection is per app today and covers capture, print, download and the clipboard.
-- **Audit.** New events: `agent.connected`, `agent.stopped` and `agent.called` (tool, outcome, duration, sizes). Records name the agent and the user it acts for. `repeats.rs` does not collapse `agent.called`; an agent over its call limit is refused, and those refusals do collapse, so a looping agent cannot flood the log.
-- **Policy.** Ordinary narrowing settings, not machine-only, so a computer with no policy runs what its manifest asks for:
-  - `AgentsEnabled`: when 0, no agent joins and every agent is stopped.
-  - `AllowedAgents`: the app ids that may act as agents.
+Design (approved 23 Dec 2026, ADR 0023):
+- **Manifest.** An app entry, a web app or `type: "other"`, gains `agent: { "tools": [...] }`, and an intent in `interop.intents.listensFor` may carry `agent: { "description", "risk" }`, both required, which makes it a tool. The description is plain text for models, of at most 1,024 characters, with no control or invisible characters. Only apps mark intents, not modules. The endpoints an agent may call wait for AI4.
+
+  ```json
+  { "appId": "assistant", "title": "Assistant", "type": "web", "details": { "url": "assistant/index.html" },
+    "permissions": ["windows.manage"],
+    "interop": {
+      "userChannels": { "listensFor": ["fdc3.instrument"] },
+      "appChannels": [{ "id": "acme.orders", "listensFor": ["fdc3.order"] }] },
+    "agent": { "tools": ["find_apps", "get_context", "list_windows", "prices__GetPrice"] } }
+  ```
+
+  What an app declares in `interop` describes it, but for an agent it is also the limit of what it reads. An intent's tool is named `<app key>__<intent>`, of at most 64 letters, digits, `_` and `-`: Anthropic's API and OpenAI's `FunctionDefinition` refuse a dot, and 64 is OpenAI's cap. Problems, each with a fix: a tool the desk does not have; a tool without the permission it needs; a permission no agent may use (`state.shared`, `settings.manage`, `channels.manage`, `workspaces.publish`, `auth.signOut`); a `session` on an agent, as an app that shares it could act for the agent with no record; an intent that an agent would handle; a marked intent whose tool's name is not allowed.
+- **Tools.** `read`: `find_apps`, `get_context`, `list_windows` and the intents marked so. `change`: `share_context`, `raise_intent`, `open_app`, `arrange_windows`, `save_workspace`, `restore_workspace`, `notify` and the intents marked so. `irreversible`: only intents marked so. AI1 runs `read` tools only. The others have a name and a risk, so that a direct call gets the same refusal and record, and `agent.tools()` lists none of them. An intent marked `read` goes only to a running instance of its app: it starts none, and asks nobody to choose.
+- **`qordia-agents`** (pure) owns the catalogue of tools, each agent's grant (its manifest section, narrowed to the apps its user's roles give), what each platform command and FDC3 request asks for (the app's own business, a tool, or nothing an agent may do), and the calls a minute. A tool's input is described in JSON Schema: the desk's own from `schemas/`, and an intent's as `{ "context": ... }` from FDC3's context schemas, which are vendored from `@finos/fdc3-context` and made to refer to no other. A tool does not describe its answer yet: AI3 adds that for MCP, the only one that reads it.
+- **One set of rules at the two places every request passes.** Platform calls, from pages and from programs on the bridge, are judged in `Runtime::call` before anything else. FDC3 messages are judged in the FDC3 agent, through a port, `Judge`, that `Agent::handle` requires, so no path skips it: requests as they are answered, and a raise once it is known which app would handle it. `agent.call` on an intent raises it through the FDC3 agent, which gives the result back to the runtime. A refused FDC3 request gets `AccessDenied` for channels and `ResolverUnavailable` for the rest, since FDC3 names no error for policy. Nothing is held in AI1, as every decision is made at once.
+- **Data boundary.** The FDC3 agent asks the `Judge` before a context goes to anyone. An agent gets the types it declares, on the channels it declares (a type in `userChannels` counts on every user channel), and the results of the intents it raised, always with their FDC3 metadata. It gets nothing from an app whose clipboard setting, with policy, is other than `allow`, nor from an app the desk no longer has. It gets no raised intent, no `open` with a context, no private channel, no channel as a result and no copy kept for the desk, and hears that a context was cleared only where it could read it.
+- **Limits.** 60 calls a minute for each agent, refused ones included, and 8 of its intents waiting for a result.
+- **Audit.** `agent.connected` and `agent.stopped`: an instance joined or left. `agent.called`: a use of a tool on any path, with its outcome, its duration and its sizes, written as its answer leaves and never collapsed; refusals over the call limit make one counted record a minute. `agent.received`: a context reached the agent by itself, such as a broadcast; it collapses past ten a minute. `agent.rejected`: policy kept an agent off the desk. What no tool covers is `permission.denied`.
+- **Policy.** Ordinary narrowing settings, not machine-only: `AgentsEnabled` (0 leaves every agent out, as does a value that cannot be read) and `AllowedAgents` (the app ids that may be agents). An agent that policy refuses is off the desk: it does not become an ordinary app, which could do more. Policy is read at start; AI8 adds the switch while a desk runs.
+- **Left for later, and why:** the hash of each tool's description, which nothing uses until a grant is kept (AI2); holding a message for a person (AI2), which cannot reuse `holding.rs`, as that delivers what waits too long, and which needs a longer wait than `window.fdc3`'s 10 seconds; intents raised at an agent ("ask the assistant"), which is a decision of its own.
+
+Validated on 23 Dec 2026 by Fable agents against the MCP, FDC3 and model providers' documents and against the code; what they changed is in the text above.
 
 Tasks:
 - Schemas and codegen, the vendored FDC3 context schemas, `qordia-agents` with property tests (a grant never exceeds manifest, role and policy; no path into the FDC3 agent skips the check), the use cases in `qordia-runtime`, the audit events and the policy keys (ADMX, ADML and mobileconfig by codegen).
