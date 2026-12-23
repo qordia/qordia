@@ -1,8 +1,9 @@
 // `node tools/release/subjects.mjs <release>`: what the attestations of the release of this
 // commit's version are of, from the release workflow's artifacts in `<release>`: `packages/`,
 // `signed/` and `msis/` (docs/security/releases.md). It writes into `<release>/subjects/`
-// `SHA256SUMS`, `all.sha256`, and each SBOM with `<kind>.sha256`, as sha256sum lists files, and
-// prints, for $GITHUB_OUTPUT, `kinds=` and the kinds to attest as JSON.
+// `SHA256SUMS`, `all.sha256`, each SBOM in `sboms/` with `<kind>.sha256`, as sha256sum lists
+// files, and the release's one archive of `sboms/`, and prints, for $GITHUB_OUTPUT, `kinds=` and
+// the kinds to attest as JSON.
 import { createHash } from 'node:crypto';
 import {
   copyFileSync,
@@ -15,15 +16,17 @@ import {
 import { basename, dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+import { tar } from '../runtime/programs.mjs';
 import { releaseVersion } from './build.mjs';
 import { SCOPES, msiName } from './msi.mjs';
 import { NPM_SBOM, PLATFORMS, launcherSbom, runtimeSbom } from './sboms.mjs';
 
 /**
- * The files of the release of `version` in `release`: `assets`, those of the GitHub release;
- * `sums`, where `SHA256SUMS` of them is; `attested`, those, `SHA256SUMS` and every npm package of
- * ours but the runtime's, which are assets; and `sboms`, each SBOM with the files it describes. A
- * platform whose runtime was not built, as Linux while it fails, has no SBOM in the release.
+ * The files of the release of `version` in `release`: `assets`, those of the GitHub release, which
+ * hold the SBOMs in one file, `archive`, so that people choosing a file see one; `sums`, where
+ * `SHA256SUMS` of them is; `attested`, those, `SHA256SUMS` and every npm package of ours but the
+ * runtime's, which are assets; and `sboms`, each SBOM with the files it describes. A platform whose
+ * runtime was not built, as Linux while it fails, has no SBOM in the release.
  * @param {string} release
  * @param {string} version
  */
@@ -48,9 +51,10 @@ export function subjects(release, version) {
     .filter((file) => !existsSync(file))
     .map((file) => basename(file));
   if (missing.length > 0) throw new Error(`packages/sbom holds no ${missing.join(', ')}`);
-  const assets = [...published, policy, ...msis, ...sboms.keys()];
+  const archive = join(release, 'subjects', `qordia-sboms-${version}.tar.gz`);
+  const assets = [...published, policy, ...msis, archive];
   const sums = join(release, 'subjects', 'SHA256SUMS');
-  return { assets, sums, attested: [...assets, sums, ...npm], sboms };
+  return { assets, sums, attested: [...assets, sums, ...npm], sboms, archive };
 }
 
 /**
@@ -111,17 +115,19 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     console.error('Usage: node tools/release/subjects.mjs <release>');
     process.exit(2);
   }
-  const { assets, sums, attested, sboms } = subjects(resolve(release), releaseVersion());
+  const { assets, sums, attested, sboms, archive } = subjects(resolve(release), releaseVersion());
   const out = dirname(sums);
-  mkdirSync(out, { recursive: true });
-  writeFileSync(sums, checksums(assets));
-  writeFileSync(join(out, 'all.sha256'), checksums(attested));
+  const kept = join(out, 'sboms');
+  mkdirSync(kept, { recursive: true });
   const kinds = ['all'];
   for (const [sbom, files] of sboms) {
     const kind = basename(sbom, '.cdx.json');
-    copyFileSync(sbom, join(out, basename(sbom)));
+    copyFileSync(sbom, join(kept, basename(sbom)));
     writeFileSync(join(out, `${kind}.sha256`), checksums(files));
     kinds.push(kind);
   }
+  tar(out, 'sboms', archive);
+  writeFileSync(sums, checksums(assets));
+  writeFileSync(join(out, 'all.sha256'), checksums(attested));
   console.log(`kinds=${JSON.stringify(kinds)}`);
 }
