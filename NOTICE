@@ -12,7 +12,7 @@ The Qordia runtime embeds the window.fdc3 preload
   MIT license.
 - uuid (https://github.com/uuidjs/uuid), under the MIT license.
 
-schemas/ipc/fdc3/ holds copies of the FDC3 3.0 message schemas from FDC3, under the Apache License
-2.0.
+schemas/ipc/fdc3/ holds copies of the FDC3 3.0 message and context schemas from FDC3, under the
+Apache License 2.0. The Qordia runtime embeds the context schemas.
 
 The text of both licenses is in LICENSE-APACHE and LICENSE-MIT.

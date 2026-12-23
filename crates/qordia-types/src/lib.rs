@@ -11,6 +11,7 @@ pub use generated::bridge_v1::{BridgeDesk, BridgeFile};
 pub use generated::catalog_v1;
 pub use generated::error_v1::{ErrorCode, PlatformError};
 pub use generated::fdc3;
+pub use generated::fdc3_contexts;
 pub use generated::fleet_v1;
 pub use generated::ipc_qordia_choice_cancelled_v1 as choice_cancelled_v1;
 pub use generated::ipc_qordia_choice_requested_v1 as choice_requested_v1;
