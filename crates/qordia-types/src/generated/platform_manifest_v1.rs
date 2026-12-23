@@ -60,6 +60,8 @@ impl ::std::default::Default for Allowance {
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct App {
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub agent: ::std::option::Option<AppAgent>,
     ///Unique id of the app in this desk.
     #[serde(rename = "appId")]
     pub app_id: ::std::string::String,
@@ -159,6 +161,13 @@ pub struct App {
     pub version: ::std::option::Option<::std::string::String>,
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub window: ::std::option::Option<WindowOptions>,
+}
+///Makes the app an agent: a program that a language model drives. Whichever API it uses, it does only what its `tools` allow, and each use of one has an audit record. It reads only the context types, and only on the channels, that its `interop` lists under `listensFor`, and never what comes from an app whose `protection.clipboard` is not `allow`. It handles no intents, has no `session`, and may not have the permissions `auth.signOut`, `channels.manage`, `settings.manage`, `state.shared` or `workspaces.publish`.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct AppAgent {
+    ///The tools it may use: the desk's own (see `DeskTool`), such as `get_context`, and the intents that apps mark with `agent`. An intent's tool is named `<app>__<intent>`, such as `prices__GetPrice`, where `<app>` is the `appId` in lowercase with a hyphen for each character that is not a letter or digit.
+    pub tools: ::std::vec::Vec<::std::string::String>,
 }
 ///What the app may ask the sign-in broker for.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Default, Eq, PartialEq)]
@@ -465,6 +474,99 @@ pub struct DeskTheme {
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub source: ::std::option::Option<::std::string::String>,
 }
+///A tool of the desk's own that an agent may use.
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd,
+)]
+pub enum DeskTool {
+    ///Reads: the desk's apps, what they do and which of them run.
+    #[serde(rename = "find_apps")]
+    FindApps,
+    ///Reads: the latest context on a channel, of a type and on a channel the agent's `interop` lists.
+    #[serde(rename = "get_context")]
+    GetContext,
+    ///Reads: the open windows. Needs the `windows.manage` permission.
+    #[serde(rename = "list_windows")]
+    ListWindows,
+    ///Changes: broadcasts a context on a channel, or clears one.
+    #[serde(rename = "share_context")]
+    ShareContext,
+    ///Changes: raises an intent that its app does not mark for agents, or that needs an app started or chosen.
+    #[serde(rename = "raise_intent")]
+    RaiseIntent,
+    ///Changes: opens an app. Needs the `apps.launch` permission.
+    #[serde(rename = "open_app")]
+    OpenApp,
+    ///Changes: moves, resizes, focuses and closes the windows of other apps. Needs the `windows.manage` permission.
+    #[serde(rename = "arrange_windows")]
+    ArrangeWindows,
+    ///Changes: saves the desk as a workspace. Needs the `workspaces.manage` permission.
+    #[serde(rename = "save_workspace")]
+    SaveWorkspace,
+    ///Changes: closes every window and opens a workspace. Needs the `workspaces.manage` permission.
+    #[serde(rename = "restore_workspace")]
+    RestoreWorkspace,
+    ///Changes: shows the user a notification.
+    #[serde(rename = "notify")]
+    Notify,
+}
+impl ::std::fmt::Display for DeskTool {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::FindApps => f.write_str("find_apps"),
+            Self::GetContext => f.write_str("get_context"),
+            Self::ListWindows => f.write_str("list_windows"),
+            Self::ShareContext => f.write_str("share_context"),
+            Self::RaiseIntent => f.write_str("raise_intent"),
+            Self::OpenApp => f.write_str("open_app"),
+            Self::ArrangeWindows => f.write_str("arrange_windows"),
+            Self::SaveWorkspace => f.write_str("save_workspace"),
+            Self::RestoreWorkspace => f.write_str("restore_workspace"),
+            Self::Notify => f.write_str("notify"),
+        }
+    }
+}
+impl ::std::str::FromStr for DeskTool {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "find_apps" => Ok(Self::FindApps),
+            "get_context" => Ok(Self::GetContext),
+            "list_windows" => Ok(Self::ListWindows),
+            "share_context" => Ok(Self::ShareContext),
+            "raise_intent" => Ok(Self::RaiseIntent),
+            "open_app" => Ok(Self::OpenApp),
+            "arrange_windows" => Ok(Self::ArrangeWindows),
+            "save_workspace" => Ok(Self::SaveWorkspace),
+            "restore_workspace" => Ok(Self::RestoreWorkspace),
+            "notify" => Ok(Self::Notify),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str> for DeskTool {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for DeskTool {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
 ///An image for the app.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]
 #[serde(deny_unknown_fields)]
@@ -485,6 +587,8 @@ pub struct Icon {
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct IntentHandler {
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub agent: ::std::option::Option<IntentTool>,
     ///Context types the app accepts for this intent.
     pub contexts: ::std::vec::Vec<::std::string::String>,
     ///Deprecated in FDC3 2.0. Accepted and ignored.
@@ -506,6 +610,14 @@ pub struct IntentHandler {
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub result_type: ::std::option::Option<::std::string::String>,
+}
+///Apps only: makes the intent a tool that agents may use, once their own `tools` list it.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct IntentTool {
+    ///What the intent does and when to use it, in plain text for a language model. At most 1024 characters, in one line.
+    pub description: ::std::string::String,
+    pub risk: ToolRisk,
 }
 ///The intents and channels the app uses, as in the FDC3 App Directory.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Default, Eq, PartialEq)]
@@ -1045,6 +1157,64 @@ pub struct TeamFile {
     pub integrity: ::std::option::Option<::std::string::String>,
     ///Where the file is, as in `team.source`.
     pub source: ::std::string::String,
+}
+///What a use of a tool may do. For now agents use only tools that read: the desk refuses the others, as it cannot yet ask a person to approve them.
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd,
+)]
+pub enum ToolRisk {
+    ///It only reads. Agents use it freely, and an intent goes only to an instance of its app that runs already.
+    #[serde(rename = "read")]
+    Read,
+    ///It changes something that can be changed back.
+    #[serde(rename = "change")]
+    Change,
+    ///It does what cannot be undone, such as sending an order.
+    #[serde(rename = "irreversible")]
+    Irreversible,
+}
+impl ::std::fmt::Display for ToolRisk {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Read => f.write_str("read"),
+            Self::Change => f.write_str("change"),
+            Self::Irreversible => f.write_str("irreversible"),
+        }
+    }
+}
+impl ::std::str::FromStr for ToolRisk {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "read" => Ok(Self::Read),
+            "change" => Ok(Self::Change),
+            "irreversible" => Ok(Self::Irreversible),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str> for ToolRisk {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for ToolRisk {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
 }
 ///How the app's windows open.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Default, Eq, PartialEq)]

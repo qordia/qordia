@@ -33,10 +33,16 @@ impl Limit {
             Self::ProviderBytes => 256 * 1024,
             Self::SignatureBytes | Self::ProxyHeadBytes => 16 * 1024,
             Self::PolicyEntryBytes | Self::RuntimeChannelBytes => 4096,
-            Self::BundlePathBytes | Self::ErrorMessageChars | Self::IconSide => 1024,
+            Self::BundlePathBytes
+            | Self::ErrorMessageChars
+            | Self::IconSide
+            | Self::ToolDescriptionChars => 1024,
             Self::IdLength | Self::DocumentKeyBytes => 256,
             Self::DeskIdLength => 100,
-            Self::SettingNameLength | Self::StringNameLength | Self::GivenNameLength => 64,
+            Self::SettingNameLength
+            | Self::StringNameLength
+            | Self::GivenNameLength
+            | Self::ToolNameLength => 64,
             Self::AppKeyLength => 59,
             Self::ModuleIdLength => 56,
             _ => 0,
@@ -83,6 +89,7 @@ impl Limit {
             | Self::PendingTokens
             | Self::ResolverEntries
             | Self::BridgeClients => 64,
+            Self::AgentCallsPerMinute => 60,
             _ => self.small_count(),
         }
     }
@@ -111,7 +118,8 @@ impl Limit {
             Self::InterceptorsPerChain
             | Self::ProxiesPerAnswer
             | Self::AuditDestinations
-            | Self::ThemeFonts => 8,
+            | Self::ThemeFonts
+            | Self::AgentIntentsWaiting => 8,
             Self::AuditRepeats => 10,
             Self::Redirects
             | Self::SystemNotifications
@@ -170,7 +178,7 @@ mod tests {
 
     #[test]
     fn each_limit_is_in_one_table() {
-        for limit in Limit::ALL {
+        for &limit in Limit::ALL {
             assert!((limit.size() == 0) != (limit.count() == 0), "{limit}");
         }
     }

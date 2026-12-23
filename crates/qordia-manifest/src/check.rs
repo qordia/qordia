@@ -10,7 +10,7 @@ use qordia_workspace::PlatformId;
 use crate::error::{Issue, Issues, ManifestError};
 use crate::location::Base;
 use crate::model::{Manifest, Platform, Source, Workspace, WorkspaceId};
-use crate::{apps, auth, modules, state, strings, team, theme};
+use crate::{agents, apps, auth, modules, state, strings, team, theme};
 use qordia_windows::Protection;
 
 pub(crate) const SPLIT: &str = "split the desk into several manifests";
@@ -27,6 +27,7 @@ pub(crate) fn check(
     let auth = manifest.auth.as_ref();
     let granted = auth.and_then(|auth| auth.roles.as_ref());
     let apps = apps::apps(&manifest.apps, &scopes, granted, base, &mut issues);
+    agents::check(&manifest.apps, &mut issues);
     let state = state::check(manifest, &scopes, &mut issues);
     let auth = auth.and_then(|record| auth::check(record, scopes, &mut issues));
     // Only web apps have windows to open.

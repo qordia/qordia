@@ -8,7 +8,7 @@ use qordia_types::manifest_v1::{self as record, AppThemeInject, Permission};
 
 use crate::check::{SPLIT, not_blank, within};
 use crate::error::{Issue, Issues};
-use crate::intents::check_intents;
+use crate::intents::{check_intents, handled};
 use crate::location::{self, Base};
 use crate::model::App;
 use crate::window::{clash_in_session, protection, windows};
@@ -78,10 +78,9 @@ fn app(
     let source = location::source_of(record, base, &at, issues);
     let size = windows(record, source.as_ref(), &at, issues);
     let listing = listing::check(record, &at, base, issues);
-    let handled = record.interop.as_ref().and_then(|i| i.intents.as_ref());
     let path = at("interop.intents.listensFor");
-    let intents = handled.map_or_else(Default::default, |intents| {
-        check_intents(&intents.listens_for, Limit::IntentsPerApp, &path, issues)
+    let intents = handled(record).map_or_else(Default::default, |handled| {
+        check_intents(handled, Limit::IntentsPerApp, &path, issues)
     });
     for (j, permission) in record.permissions.iter().enumerate() {
         if for_modules_only(*permission) {

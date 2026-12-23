@@ -6,6 +6,7 @@
 //! passes the text with the location it came from.
 #![forbid(unsafe_code)]
 
+mod agents;
 mod apps;
 mod auth;
 mod check;
@@ -33,6 +34,7 @@ use qordia_workspace::PlatformId;
 use serde::Deserialize;
 use url::Url;
 
+pub use agents::{check_unmarked, intent_tool, is_tool_name};
 pub use apps::for_modules_only;
 pub use check::{
     is_exact_version, is_identifier, is_module_id, is_platform_id, key_path, not_blank, short_name,

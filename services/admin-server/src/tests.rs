@@ -49,6 +49,9 @@ fn manifest(issuer: &str) -> String {
         app
     };
     let icons = json!([{ "src": "apps/chart.png" }]);
+    let price = json!({ "description": "Gives a price.", "risk": "read" });
+    let price = json!({ "GetPrice": { "contexts": ["fdc3.instrument"], "agent": price } });
+    let price = json!({ "intents": { "listensFor": price } });
     let manifest = json!({
         "$schema": "https://qordia.app/schemas/platform-manifest.v1.json",
         "platform": { "id": "trading", "name": "Trading" },
@@ -61,7 +64,7 @@ fn manifest(issuer: &str) -> String {
             },
         },
         "apps": [
-            app("chart", json!({ "icons": icons, "window": { "width": 800 } })),
+            app("chart", json!({ "icons": icons, "window": { "width": 800 }, "interop": price })),
             app("limits", json!({ "roles": ["risk"] })),
         ],
     });
@@ -257,6 +260,9 @@ async fn the_directory_says_what_fdc3_knows_of_an_app() {
         "type": "web",
         "details": { "url": format!("{PLACE}trading/apps/chart/") },
         "icons": [{ "src": format!("{PLACE}trading/apps/chart.png") }],
+        "interop": {
+            "intents": { "listensFor": { "GetPrice": { "contexts": ["fdc3.instrument"] } } },
+        },
     });
     assert_eq!(chart, known);
 }

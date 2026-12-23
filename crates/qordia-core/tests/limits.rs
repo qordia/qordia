@@ -5,7 +5,7 @@ use qordia_core::{CoreError, Limit};
 
 #[test]
 fn every_limit_allows_its_max_and_rejects_one_more() {
-    for limit in Limit::ALL {
+    for &limit in Limit::ALL {
         let max = limit.max();
         assert_eq!(limit.check(max), Ok(()), "{limit} at max");
         assert_eq!(
@@ -22,7 +22,7 @@ fn every_limit_allows_its_max_and_rejects_one_more() {
 
 #[test]
 fn every_limit_has_a_cap() {
-    for limit in Limit::ALL {
+    for &limit in Limit::ALL {
         assert!(limit.max() > 0, "{limit}");
     }
 }

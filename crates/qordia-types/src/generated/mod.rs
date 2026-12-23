@@ -14,6 +14,7 @@ pub mod error_v1;
 pub mod fdc3;
 pub mod fdc3_contexts;
 pub mod fleet_v1;
+pub mod ipc_qordia_agent_tool_v1;
 pub mod ipc_qordia_choice_cancelled_v1;
 pub mod ipc_qordia_choice_requested_v1;
 pub mod ipc_qordia_command_info_v1;

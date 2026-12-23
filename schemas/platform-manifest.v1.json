@@ -216,8 +216,73 @@
         },
         "theme": {
           "$ref": "#/definitions/AppTheme"
+        },
+        "agent": {
+          "$ref": "#/definitions/AppAgent"
         }
       }
+    },
+    "AppAgent": {
+      "title": "AppAgent",
+      "description": "Makes the app an agent: a program that a language model drives. Whichever API it uses, it does only what its `tools` allow, and each use of one has an audit record. It reads only the context types, and only on the channels, that its `interop` lists under `listensFor`, and never what comes from an app whose `protection.clipboard` is not `allow`. It handles no intents, has no `session`, and may not have the permissions `auth.signOut`, `channels.manage`, `settings.manage`, `state.shared` or `workspaces.publish`.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tools"],
+      "properties": {
+        "tools": {
+          "description": "The tools it may use: the desk's own (see `DeskTool`), such as `get_context`, and the intents that apps mark with `agent`. An intent's tool is named `<app>__<intent>`, such as `prices__GetPrice`, where `<app>` is the `appId` in lowercase with a hyphen for each character that is not a letter or digit.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "DeskTool": {
+      "title": "DeskTool",
+      "description": "A tool of the desk's own that an agent may use.",
+      "oneOf": [
+        {
+          "description": "Reads: the desk's apps, what they do and which of them run.",
+          "const": "find_apps"
+        },
+        {
+          "description": "Reads: the latest context on a channel, of a type and on a channel the agent's `interop` lists.",
+          "const": "get_context"
+        },
+        {
+          "description": "Reads: the open windows. Needs the `windows.manage` permission.",
+          "const": "list_windows"
+        },
+        {
+          "description": "Changes: broadcasts a context on a channel, or clears one.",
+          "const": "share_context"
+        },
+        {
+          "description": "Changes: raises an intent that its app does not mark for agents, or that needs an app started or chosen.",
+          "const": "raise_intent"
+        },
+        {
+          "description": "Changes: opens an app. Needs the `apps.launch` permission.",
+          "const": "open_app"
+        },
+        {
+          "description": "Changes: moves, resizes, focuses and closes the windows of other apps. Needs the `windows.manage` permission.",
+          "const": "arrange_windows"
+        },
+        {
+          "description": "Changes: saves the desk as a workspace. Needs the `workspaces.manage` permission.",
+          "const": "save_workspace"
+        },
+        {
+          "description": "Changes: closes every window and opens a workspace. Needs the `workspaces.manage` permission.",
+          "const": "restore_workspace"
+        },
+        {
+          "description": "Changes: shows the user a notification.",
+          "const": "notify"
+        }
+      ]
     },
     "AppProtection": {
       "title": "AppProtection",
@@ -417,8 +482,46 @@
         "customConfig": {
           "description": "Deprecated in FDC3 2.0. Accepted and ignored.",
           "type": "object"
+        },
+        "agent": {
+          "$ref": "#/definitions/IntentTool"
         }
       }
+    },
+    "IntentTool": {
+      "title": "IntentTool",
+      "description": "Apps only: makes the intent a tool that agents may use, once their own `tools` list it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["description", "risk"],
+      "properties": {
+        "description": {
+          "description": "What the intent does and when to use it, in plain text for a language model. At most 1024 characters, in one line.",
+          "type": "string"
+        },
+        "risk": {
+          "$ref": "#/definitions/ToolRisk"
+        }
+      }
+    },
+    "ToolRisk": {
+      "title": "ToolRisk",
+      "description": "What a use of a tool may do. For now agents use only tools that read: the desk refuses the others, as it cannot yet ask a person to approve them.",
+      "$comment": "From the least risk to the most.",
+      "oneOf": [
+        {
+          "description": "It only reads. Agents use it freely, and an intent goes only to an instance of its app that runs already.",
+          "const": "read"
+        },
+        {
+          "description": "It changes something that can be changed back.",
+          "const": "change"
+        },
+        {
+          "description": "It does what cannot be undone, such as sending an order.",
+          "const": "irreversible"
+        }
+      ]
     },
     "ChannelUse": {
       "title": "ChannelUse",
