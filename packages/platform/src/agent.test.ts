@@ -1,0 +1,47 @@
+import type { Connection } from '@qordia/protocol';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { createAgent } from './agent';
+
+/** An agent's calls, over a connection that answers each with `answer`. */
+function page(answer: unknown = null) {
+  const invoke = vi.fn(() => Promise.resolve(answer));
+  return { agent: createAgent({ invoke } as unknown as Connection), invoke };
+}
+
+afterEach(() => {
+  Reflect.deleteProperty(globalThis, 'fdc3');
+});
+
+describe('agent.call', () => {
+  it('waits until the page has joined the desktop agent', async () => {
+    let answer!: () => void;
+    const getInfo = vi.fn(() => new Promise<void>((resolve) => (answer = resolve)));
+    Object.assign(globalThis, { fdc3: { getInfo } });
+    const { agent, invoke } = page([]);
+
+    const first = agent.call('find_apps');
+    const second = agent.call('get_context', { contextType: 'fdc3.instrument' });
+    await vi.waitFor(() => {
+      expect(answer).toBeDefined();
+    });
+    expect(invoke).not.toHaveBeenCalled();
+    answer();
+    await Promise.all([first, second]);
+
+    expect(getInfo).toHaveBeenCalledTimes(1);
+    expect(invoke.mock.calls).toEqual([
+      ['call_tool', { name: 'find_apps', input: {} }],
+      ['call_tool', { name: 'get_context', input: { contextType: 'fdc3.instrument' } }],
+    ]);
+  });
+
+  it('leaves it to the desk to refuse a page that cannot join', async () => {
+    Object.assign(globalThis, { fdc3: { getInfo: () => Promise.reject(new Error('timeout')) } });
+    const { agent, invoke } = page('answered');
+
+    await expect(agent.call('list_windows')).resolves.toBe('answered');
+
+    expect(invoke).toHaveBeenCalledTimes(1);
+  });
+});

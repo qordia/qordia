@@ -1,5 +1,5 @@
 import type { AppIdentifier, DesktopAgent } from '@finos/fdc3-standard';
-import { type Auth, type State, createPlatform } from '@qordia/platform';
+import { type Auth, type State, type ThisAgent, createPlatform } from '@qordia/platform';
 import { QordiaError, createConnection } from '@qordia/protocol';
 import {
   type AgentMessage,
@@ -36,6 +36,8 @@ export interface Desk {
   readonly state: State;
   /** The user who signed in to the desk, as in `@qordia/platform`. */
   readonly auth: Pick<Auth, 'getToken' | 'getUser' | 'onSignOut' | 'onSessionChange'>;
+  /** What the program may do as one of the desk's agents, as in `@qordia/platform`. */
+  readonly agent: ThisAgent;
   /** Calls `handler` each time the connection to the desk drops, comes back or closes. */
   onConnectionChange(handler: (state: ConnectionState) => void): { unsubscribe(): void };
   /** Leaves the desk. */
@@ -76,6 +78,7 @@ export async function connectTo(options: ConnectOptions, place: Place, open: Ope
       fdc3: agent.fdc3,
       state: state.state,
       auth: platform.auth,
+      agent: platform.agent,
       onConnectionChange: (handler) => link.onChange(handler),
       close: () => link.close(),
     };

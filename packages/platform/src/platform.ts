@@ -1,5 +1,6 @@
 import type { Connection } from '@qordia/protocol';
 
+import { type ThisAgent, createAgent } from './agent';
 import { type ThisApp, createApp } from './app';
 import { type Auth, createAuth } from './auth';
 import { type UserChannels, createChannels } from './channels';
@@ -23,6 +24,7 @@ export interface Platform {
   channels: UserChannels;
   theme: Theme;
   settings: DeskSettings;
+  agent: ThisAgent;
 }
 
 /** The platform over `connection`, for tests. Apps use their page's, which this package exports. */
@@ -45,5 +47,6 @@ export function createPlatform(connection: Connection): Platform {
     channels: createChannels(connection),
     theme: createTheme(connection),
     settings: createDeskSettings(connection),
+    agent: createAgent(connection),
   };
 }
