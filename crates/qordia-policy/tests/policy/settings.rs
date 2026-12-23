@@ -11,7 +11,7 @@ use qordia_windows::Protection;
 use semver::Version;
 use serde_json::{Map, Value, json};
 
-use crate::support::{ca, ca_der, levels, machine, module, url};
+use crate::support::{app, ca, ca_der, levels, machine, module, url};
 
 #[test]
 fn a_setting_that_cannot_be_read_counts_as_its_strictest() {
@@ -33,6 +33,7 @@ fn a_setting_that_cannot_be_read_counts_as_its_strictest() {
     assert!(policies.check_runtime(&Version::new(0, 4, 0)).is_err());
     assert!(!policies.dev(true));
     assert!(policies.check_module(&module("qordia.dock")).is_err());
+    assert!(policies.check_agent(&app("assistant")).is_err());
     assert!(policies.locked_settings().locks("qordia.desk.themeMode"));
     assert!(policies.check_module_origin(ModuleOrigin::Package).is_err());
     let tarball = url("https://registry.npmjs.org/@acme/audit/-/audit-1.0.0.tgz");
@@ -79,6 +80,7 @@ fn nothing_set_allows_everything() {
         assert!(policies.check_runtime(&Version::new(9, 0, 0)).is_ok());
         assert!(policies.dev(true));
         assert!(policies.check_module(&module("acme.audit")).is_ok());
+        assert!(policies.check_agent(&app("assistant")).is_ok());
         assert!(policies.check_module_origin(ModuleOrigin::Folder).is_ok());
         assert_eq!(policies.local_mode(LocalMode::Cache), LocalMode::Cache);
         assert_eq!(policies.custom_cas(), Vec::<&[u8]>::new());

@@ -1,7 +1,7 @@
 # The platform SDK
 
 `@qordia/platform` adds to FDC3 what it leaves out: the desk's windows, its user, state that apps keep,
-workspaces, notifications, its look and its settings. `@qordia/react` has hooks for FDC3, windows and the look. Every call is async, and needs only the
+workspaces, notifications, its look, its settings and the tools of its agents. `@qordia/react` has hooks for FDC3, windows and the look. Every call is async, and needs only the
 runtime and npm. `pnpm reference` builds the full reference into `docs/api`.
 
 ```ts
@@ -208,6 +208,17 @@ policy locks it. The user's keys follow them to their other computers. `setShort
 `conflict` when another command has the key the command would have, naming that command in
 `details.command`, and with `permission_denied` when policy locks the command's key. No event tells
 of a key that changes: list the shortcuts again.
+
+## Agents
+
+An app that the desk's manifest makes an [agent](agents.md) lists and uses its tools with `agent`:
+
+```ts
+import { agent } from '@qordia/platform';
+
+const tools = await agent.tools();
+const windows = await agent.call('list_windows');
+```
 
 ## Errors
 

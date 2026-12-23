@@ -5,6 +5,7 @@
 //! message is read by its tag, not by trying every variant. Contexts, and what apps say about them
 //! in their metadata, become `serde_json::Value`, so the agent passes them on untouched.
 
+pub(crate) mod contexts;
 mod copies;
 mod refs;
 
@@ -36,7 +37,7 @@ const SUFFIX: &str = ".schema.json";
 
 /// The bundled schema, from the copies among `files` (repo-relative paths).
 pub(crate) fn bundle(root: &Path, files: &[String]) -> Result<Value> {
-    let mut docs = load(root, files)?;
+    let mut docs = load(root, files, &format!("{DIR}/api/"))?;
     let mut definitions = Map::new();
     for (file, doc) in &docs {
         for section in ["$defs", "definitions"] {
@@ -82,12 +83,11 @@ pub(crate) fn bundle(root: &Path, files: &[String]) -> Result<Value> {
     Ok(schema)
 }
 
-/// The message schemas among `files`, by file name.
-fn load(root: &Path, files: &[String]) -> Result<BTreeMap<String, Value>> {
-    let prefix = format!("{DIR}/api/");
+/// The FDC3 schemas among `files` whose paths start with `prefix`, by the rest of the path.
+fn load(root: &Path, files: &[String], prefix: &str) -> Result<BTreeMap<String, Value>> {
     let mut docs = BTreeMap::new();
     for path in files {
-        let Some(name) = path.strip_prefix(&prefix).filter(|n| n.ends_with(SUFFIX)) else {
+        let Some(name) = path.strip_prefix(prefix).filter(|n| n.ends_with(SUFFIX)) else {
             continue;
         };
         let doc = repo::json(root, path)?;

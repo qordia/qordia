@@ -48,7 +48,7 @@ pub(super) fn rewrite(schema: &mut Value) -> Result {
 }
 
 /// Adds the schemas inside a schema to the work-list.
-fn children<'a>(map: &'a mut Map<String, Value>, work: &mut Vec<(&'a mut Value, bool)>) {
+pub(super) fn children<'a>(map: &'a mut Map<String, Value>, work: &mut Vec<(&'a mut Value, bool)>) {
     for (key, child) in map.iter_mut() {
         match (key.as_str(), child) {
             ("definitions" | "$defs", Value::Object(schemas)) => {

@@ -5,7 +5,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use qordia_core::Limit;
 use qordia_manifest::{
-    Base, Hotkey, Issue, Issues, check_contexts, check_intents, not_blank, short_name, within,
+    Base, Hotkey, Issue, Issues, check_contexts, check_intents, check_unmarked, not_blank,
+    short_name, within,
 };
 use qordia_types::manifest_v1::IntentHandler;
 use qordia_types::module_manifest_v1::{
@@ -75,6 +76,13 @@ pub(crate) fn check(
         return Contributions::default();
     };
     let at = |field: &str| format!("contributes.{field}");
+    let (handled, limit, path) = (
+        &record.intents,
+        Limit::ContributionsPerModule,
+        at("intents"),
+    );
+    let intents = check_intents(handled, limit, &path, issues);
+    check_unmarked(&intents, &path, issues);
     let interceptors = &record.interceptors;
     // Only their ids need checking: `on` is one of the points, and any order is fine.
     ids(
@@ -87,12 +95,7 @@ pub(crate) fn check(
         commands: commands(&record.commands, &at("commands"), module, issues),
         dock_items: dock_items(&record.dock_items, &at("dockItems"), module, base, issues),
         settings: settings::declared(&record.settings, &at("settings"), issues),
-        intents: check_intents(
-            &record.intents,
-            Limit::ContributionsPerModule,
-            &at("intents"),
-            issues,
-        ),
+        intents,
         notification_actions: actions(
             &record.notification_actions,
             &at("notificationActions"),

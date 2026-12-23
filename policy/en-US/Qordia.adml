@@ -7,6 +7,10 @@
     <stringTable>
       <string id="Qordia">Qordia</string>
       <string id="SUPPORTED_Qordia">Qordia</string>
+      <string id="AgentsEnabled">Allow agents on desks</string>
+      <string id="AgentsEnabled_Explain">When disabled, desks have no agents: an app whose entry in the desk's manifest makes it an agent is left out of the desk, and does not open as an ordinary app.</string>
+      <string id="AllowedAgents">Agents desks may have</string>
+      <string id="AllowedAgents_Explain">The ids of the apps that may be agents, as desks' manifests have them, such as acme-assistant. Any other agent is left out of its desk. It does not limit apps that are not agents.</string>
       <string id="AllowedManifestUrls">Desks Qordia may open</string>
       <string id="AllowedManifestUrls_Explain">The URLs desk manifests may be loaded from: https, http on localhost, or file, such as file:///C:/Program%20Files/Acme/Desks/. One ending in / allows its whole folder. A desk from anywhere else opens only with a signature from a key in Keys that sign desks.</string>
       <string id="AllowedModuleRegistries">Where modules may download from</string>
@@ -88,6 +92,7 @@
       <string id="WebViewSingleSignOn_Explain">When enabled, pages in desks sign in to Microsoft Entra ID and Microsoft accounts with the account the user is logged on to Windows with, as in Edge. Each app keeps its own cookies, so without it a user may have to sign in to each app. Any page a desk shows can use it. Windows only. Computer policy only: a user's value is ignored.</string>
     </stringTable>
     <presentationTable>
+      <presentation id="AllowedAgents"><listBox refId="AllowedAgents">Agents desks may have</listBox></presentation>
       <presentation id="AllowedManifestUrls"><listBox refId="AllowedManifestUrls">Desks Qordia may open</listBox></presentation>
       <presentation id="AllowedModuleRegistries"><listBox refId="AllowedModuleRegistries">Where modules may download from</listBox></presentation>
       <presentation id="AllowedModules"><listBox refId="AllowedModules">Modules desks may run</listBox></presentation>

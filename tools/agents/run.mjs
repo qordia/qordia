@@ -1,0 +1,205 @@
+// `pnpm test:agents`: runs a desk on the real runtime, whose user signs in, with an agent in a
+// window and one outside the desk, which joins with `@qordia/node`. Each reads a channel through
+// FDC3 and through its tool, and is refused what changes something, whichever way it asks. The
+// audit file, which `qordia audit verify` checks, names the agent and the user for each use of a
+// tool. Then machine policy keeps both agents off the desk. Windows only for now. See
+// docs/agents.md.
+import { deepEqual, equal, ok, rejects } from 'node:assert/strict';
+
+import { connect } from '@qordia/node';
+
+import { auditRecords } from '../runtime/audit.mjs';
+import { call, evaluate, invoke, openApp, page, pages } from '../runtime/devtools.mjs';
+import { build, drive, forget, testApp, testPolicy, writeDesk } from '../runtime/launch.mjs';
+import { SIGN_IN_PAGE, clickSignIn, serveSignIn } from '../sign-in/serve.mjs';
+import { signIn } from '../sign-in/user.mjs';
+
+/** @typedef {import('../runtime/devtools.mjs').Page} Page */
+/** @typedef {import('../runtime/audit.mjs').AuditRecord} AuditRecord */
+
+const ID = 'agents-test';
+const DIR = 'target/agents';
+const CHANNEL = 'fdc3.channel.1';
+const INSTRUMENT = { type: 'fdc3.instrument', id: { ticker: 'AAPL' } };
+/** The tools of what each agent tries to change, through FDC3 and by their names. */
+const CHANGES = ['share_context', 'raise_intent'];
+
+build();
+const signing = await serveSignIn((url) => signIn(url, 'dana'));
+const desk = writeDesk(DIR, manifest(signing.issuer));
+try {
+  await run('allowed', {}, readAndRefuse);
+  await run('refused', { AgentsEnabled: false }, keepOff);
+  console.log('Agents: all checks passed.');
+} finally {
+  signing.close();
+  forget(ID);
+}
+
+/**
+ * Runs `test` on the desk under the machine policy `policy`, once its user has signed in and the
+ * window of `blotter` is open.
+ * @param {string} name
+ * @param {object} policy
+ * @param {(port: number, pid: number, blotter: Page) => Promise<void>} test
+ */
+async function run(name, policy, test) {
+  forget(ID);
+  const env = { ...signing.env, ...testPolicy(DIR, name, policy) };
+  const signedIn = async (/** @type {number} */ port, /** @type {number} */ pid) => {
+    await clickSignIn(await page(port, SIGN_IN_PAGE, 60_000));
+    await test(port, pid, await openApp(port, 'app-blotter.'));
+  };
+  await drive(desk, `${DIR}/${name}.log`, signedIn, env);
+}
+
+/**
+ * Has both agents read and try to change something, and checks what they got and the records of it.
+ * @param {number} port
+ * @param {number} pid
+ * @param {Page} blotter
+ */
+async function readAndRefuse(port, pid, blotter) {
+  const assistant = await openApp(port, 'app-assistant.');
+  const instrument = JSON.stringify(INSTRUMENT);
+  const channel = `fdc3.getOrCreateChannel('${CHANNEL}')`;
+  await evaluate(blotter, `${channel}.then((it) => it.broadcast(${instrument}))`);
+  checkRead(
+    await evaluate(assistant, `${channel}.then((it) => it.getCurrentContextWithMetadata())`),
+  );
+  const input = { channelId: CHANNEL };
+  checkRead(await call(assistant, 'call_tool', { name: 'get_context', input }));
+
+  const refused = (/** @type {string} */ change, /** @type {string} */ why) =>
+    evaluate(assistant, `${change}.then(() => 'done', (error) => ${why})`);
+  const broadcast = `${channel}.then((it) => it.broadcast(${instrument}))`;
+  equal(await refused(broadcast, 'error.message'), 'AccessDenied');
+  const raise = `fdc3.raiseIntent('ViewOrders', ${instrument})`;
+  equal(await refused(raise, 'error.message'), 'ResolverUnavailable');
+  for (const tool of CHANGES) {
+    const code = await refused(invoke('call_tool', { name: tool }), 'error.code');
+    equal(code, 'permission_denied', tool);
+  }
+  await outside();
+  checkRecords(pid);
+}
+
+/** What the agent outside the desk does: the same as the one in a window. */
+async function outside() {
+  const program = await connect({ appId: 'prices', timeout: 60_000 });
+  try {
+    const { agent, fdc3 } = program;
+    deepEqual(
+      (await agent.tools()).map(({ name }) => name),
+      ['find_apps', 'get_context'],
+    );
+    const channel = await fdc3.getOrCreateChannel(CHANNEL);
+    checkRead(await channel.getCurrentContextWithMetadata());
+    checkRead(await agent.call('get_context', { channelId: CHANNEL }));
+    await rejects(channel.broadcast(INSTRUMENT), { message: 'AccessDenied' });
+    await rejects(fdc3.raiseIntent('ViewOrders', INSTRUMENT), { message: 'ResolverUnavailable' });
+    for (const tool of CHANGES) {
+      await rejects(agent.call(tool), { code: 'permission_denied' });
+    }
+  } finally {
+    await program.close();
+  }
+}
+
+/**
+ * Checks that a tool gave the blotter's context with its metadata.
+ * @param {unknown} answer
+ */
+function checkRead(answer) {
+  const { context, metadata } =
+    /** @type {{ context: unknown, metadata: { source: { appId: string }, traceId: string } }} */ (
+      answer
+    );
+  deepEqual(context, INSTRUMENT);
+  equal(metadata.source.appId, 'blotter');
+  ok(metadata.traceId);
+}
+
+/**
+ * Checks the records of what both agents did on the runtime `pid`.
+ * @param {number} pid
+ */
+function checkRecords(pid) {
+  const records = auditRecords(pid);
+  for (const id of ['assistant', 'prices']) {
+    const its = records.filter((record) => appOf(record) === id);
+    equal(its.filter(({ type }) => type === 'agent.connected').length, 1, `${id} joined once`);
+    const used = its.filter(({ type }) => type === 'agent.called');
+    ok(
+      used.every(({ user }) => user !== undefined),
+      'each names the user',
+    );
+    const read = used.filter((record) => record.code === undefined);
+    ok(read.filter((record) => toolOf(record) === 'get_context').length >= 2, `${id} read twice`);
+    for (const tool of CHANGES) {
+      const refused = used.filter((record) => toolOf(record) === tool);
+      const why = refused.map(({ outcome, code, reason }) => ({ outcome, code, reason }));
+      equal(why.length, 2, `${id} tried ${tool} through FDC3 and by its name`);
+      deepEqual(why[0], why[1], 'the records are the same');
+      equal(why[0]?.code, 'permission_denied');
+    }
+  }
+}
+
+/** @param {AuditRecord} record */
+function appOf(record) {
+  return /** @type {{ id?: string } | undefined} */ (record['app'])?.id;
+}
+
+/** @param {AuditRecord} record */
+function toolOf(record) {
+  return /** @type {{ name?: string } | undefined} */ (record['tool'])?.name;
+}
+
+/**
+ * Checks that neither agent is on a desk whose machine policy allows none.
+ * @param {number} port
+ * @param {number} pid
+ * @param {Page} blotter
+ */
+async function keepOff(port, pid, blotter) {
+  const apps = /** @type {{ appId: string }[]} */ (await call(blotter, 'list_apps'));
+  deepEqual(
+    apps.map(({ appId }) => appId),
+    ['blotter'],
+  );
+  await rejects(connect({ appId: 'prices', timeout: 5_000 }));
+  ok(!(await pages(port)).some(({ url }) => url.includes('app-assistant.')), 'it has no window');
+  const records = auditRecords(pid).filter(({ type }) => type.startsWith('agent.'));
+  deepEqual(
+    records.map((record) => [record.type, appOf(record)]),
+    [
+      ['agent.rejected', 'assistant'],
+      ['agent.rejected', 'prices'],
+    ],
+  );
+}
+
+/**
+ * A desk with an agent in a window and one outside it, whose users sign in at `issuer`.
+ * @param {string} issuer
+ */
+function manifest(issuer) {
+  const agent = {
+    interop: { userChannels: { listensFor: ['fdc3.instrument'] } },
+    agent: { tools: ['find_apps', 'get_context'] },
+  };
+  const intents = { listensFor: { ViewOrders: { contexts: ['fdc3.instrument'] } } };
+  const started = ['blotter', 'assistant'].map((appId) => ({ appId }));
+  return {
+    platform: { id: ID, name: 'Agents test', startWorkspace: 'all' },
+    auth: { issuer, clientId: 'desk', scopes: ['profile'] },
+    apps: [
+      { ...testApp('blotter'), permissions: ['apps.launch'], interop: { intents } },
+      { ...testApp('assistant'), ...agent },
+      { appId: 'prices', title: 'Prices', type: 'other', details: {}, ...agent },
+    ],
+    modules: [],
+    workspaces: [{ id: 'all', title: 'All', apps: started }],
+  };
+}

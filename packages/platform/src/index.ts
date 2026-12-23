@@ -1,7 +1,7 @@
 /**
  * What Qordia adds to FDC3: the desk's windows, its events, its user's sign-in, state that apps keep,
  * workspaces, notifications, putting windows on user channels, the app's own manifest entry, the
- * desk's look, and its settings.
+ * desk's look, its settings, and the tools of its agents.
  *
  * @packageDocumentation
  */
@@ -10,6 +10,7 @@ import { connection } from '@qordia/protocol';
 import { createPlatform } from './platform';
 
 export {
+  type AgentTool,
   type App,
   type ErrorCode,
   type ModeChoice,
@@ -28,6 +29,7 @@ export {
   type WindowInfo,
   type WorkspaceInfo,
 } from '@qordia/protocol';
+export type { ThisAgent } from './agent';
 export type { ThisApp } from './app';
 export type { Auth } from './auth';
 export type { UserChannels } from './channels';
@@ -51,4 +53,5 @@ export const {
   channels,
   theme,
   settings,
+  agent,
 } = createPlatform(connection);

@@ -15,7 +15,8 @@ pub(crate) enum Layer {
     Tooling,
 }
 
-const DOMAIN: [&str; 12] = [
+const DOMAIN: [&str; 13] = [
+    "qordia-agents",
     "qordia-audit",
     "qordia-manifest",
     "qordia-fdc3",

@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use qordia_core::Limit;
-use qordia_types::manifest_v1::IntentHandler;
+use qordia_types::manifest_v1::{App, IntentHandler};
 
 use crate::check::{key_path, short_name, within};
 use crate::error::Issues;
@@ -11,6 +11,11 @@ use crate::error::Issues;
 const INTENT_FIX: &str = "name it as apps raise it, such as `ViewChart`";
 const CONTEXT_FIX: &str = "name a context type, such as `fdc3.instrument`";
 const RESULT_FIX: &str = "name the result type, such as `fdc3.order` or `channel<fdc3.order>`";
+
+/// The intents that `app` lists, by name, if it has such a list.
+pub(crate) fn handled(app: &App) -> Option<&BTreeMap<String, IntentHandler>> {
+    Some(&app.interop.as_ref()?.intents.as_ref()?.listens_for)
+}
 
 /// The intents `handled` lists, by name, if each passes and there are at most `limit` of them.
 /// `path` names the field that lists them.

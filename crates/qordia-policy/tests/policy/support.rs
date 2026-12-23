@@ -2,6 +2,7 @@
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
+use qordia_core::AppId;
 use qordia_modules::ModuleId;
 use qordia_policy::{Policies, PolicyError, Read, Refusal};
 use serde_json::Value;
@@ -71,6 +72,10 @@ pub(crate) fn machine(policy: Value) -> Policies {
 
 pub(crate) fn url(text: &str) -> Url {
     Url::parse(text).unwrap()
+}
+
+pub(crate) fn app(id: &str) -> AppId {
+    AppId::parse(id).unwrap()
 }
 
 pub(crate) fn module(id: &str) -> ModuleId {

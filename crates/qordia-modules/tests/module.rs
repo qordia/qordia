@@ -194,11 +194,16 @@ fn contributions_are_the_modules_own_and_well_formed() {
     contributes["dockItems"][0]["command"] = json!("Not A Command");
     contributes["dockItems"][0]["icon"] = json!("file:///C:/elsewhere/icon.svg");
     contributes["notificationActions"][0]["contexts"] = json!([]);
-    contributes["intents"] = json!({" ": {"contexts": ["fdc3.instrument"]}});
+    contributes["intents"] = json!({
+        " ": {"contexts": ["fdc3.instrument"]},
+        "ViewAudit": {"contexts": [], "agent": {"description": "Shows it.", "risk": "read"}}
+    });
     contributes["settings"]["level"]["default"] = json!("none");
     assert_eq!(
         issues(&bad),
         [
+            "contributes.intents[\" \"]: it is empty",
+            "contributes.intents[\"ViewAudit\"].agent: only an app's intent may be a tool for agents",
             "contributes.commands[1].id: `acme.audit.show` is already the id of another in this list",
             "contributes.commands[2].id: `other.show` is not the module's id, a `.` and a lowercase name",
             "contributes.commands[0].hotkey: `K` is a key people type: add Ctrl, Alt or Meta, such as `Ctrl+K`",
@@ -206,7 +211,6 @@ fn contributions_are_the_modules_own_and_well_formed() {
             "contributes.dockItems[0].command: `Not A Command` is not the id of a command",
             "contributes.dockItems[0].icon: `file:///C:/elsewhere/icon.svg` is outside the manifest's folder",
             "contributes.settings[\"level\"].default: the value is not one of those the setting allows",
-            "contributes.intents[\" \"]: it is empty",
             "contributes.notificationActions[0].contexts: it is empty",
         ]
     );

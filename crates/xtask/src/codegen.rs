@@ -1,7 +1,7 @@
 //! `codegen`: JSON Schemas in `schemas/` become Rust types in `qordia-types` (typify) and
 //! TypeScript types in `@qordia/protocol` (json-schema-to-typescript). The FDC3 message
-//! schemas in `schemas/ipc/fdc3/` become one Rust module (see `dacp`); TypeScript gets the same
-//! types from `@finos/fdc3-schema`. `@qordia/protocol` also gets the Storage Protocol's limits and
+//! schemas in `schemas/ipc/fdc3/` become one Rust module, and its context schemas a table (see
+//! `dacp`); TypeScript gets the same types from `@finos/fdc3-schema`. `@qordia/protocol` also gets the Storage Protocol's limits and
 //! standalone checks for its documents. It also bundles the `window.fdc3` preload from
 //! `@qordia/sdk-fdc3` into the Tauri adapter, and each first-party module in `modules/` into its
 //! `dist/`, so building the runtime needs no Node. `qordia-theme` makes `@qordia/theme`'s CSS and
@@ -179,7 +179,7 @@ fn render(root: &Path, files: &[String]) -> Result<Vec<Output>> {
 type Table = (&'static str, String);
 
 /// The Rust modules not made from one schema each, and policy's templates.
-fn tables(root: &Path, files: &[String]) -> Result<([Table; 3], Vec<Output>)> {
+fn tables(root: &Path, files: &[String]) -> Result<([Table; 4], Vec<Output>)> {
     // TypeScript takes the FDC3 types from `@finos/fdc3-schema`, so they are Rust only.
     let bundle = serde_json::from_value(dacp::bundle(root, files)?)
         .context("the bundled FDC3 schema is not a valid JSON Schema")?;
@@ -187,6 +187,7 @@ fn tables(root: &Path, files: &[String]) -> Result<([Table; 3], Vec<Output>)> {
     let (templates, settings) = policy::render(root)?;
     let tables = [
         (dacp::MODULE, fdc3),
+        (dacp::contexts::MODULE, dacp::contexts::rust(root, files)?),
         (policy::MODULE, settings),
         (theme::MODULE, theme::rust(root)?),
     ];

@@ -167,6 +167,7 @@ impl Runtime {
         if !lock(&self.leaving).over {
             self.leave_now();
         }
+        self.end_agents();
         let (telemetry, clock) = (self.ports.telemetry.as_deref(), &self.ports.clock);
         if let Some(telemetry) = telemetry {
             telemetry.end();

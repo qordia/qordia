@@ -84,6 +84,24 @@ fn a_denied_command_names_the_permission_it_needs() {
 }
 
 #[test]
+fn only_an_agent_has_tools() {
+    let record = |section: &str| {
+        parsed(&format!(
+            r#"{{"appId": "assistant", "title": "Assistant", "type": "web",
+                "details": {{"url": "a/index.html"}}{section}}}"#
+        ))
+    };
+    let agent = record(r#", "agent": {"tools": ["get_context"]}"#);
+    let app = record("");
+    for command in [Command::ListTools, Command::CallTool] {
+        assert_eq!(check_command((&agent).into(), command), Ok(()));
+        let refused = check_command((&app).into(), command);
+        assert_eq!(refused, Err(Denied::AgentsOnly(command)));
+        assert_eq!(check_bridge(command), Ok(()));
+    }
+}
+
+#[test]
 fn an_app_manages_its_own_windows_and_others_only_with_permission() {
     let (own, other) = (
         AppId::parse("Chart.App").unwrap(),

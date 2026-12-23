@@ -14,8 +14,8 @@ use qordia_types::state_v1::{DocumentKind, DocumentScope};
 use url::Url;
 
 use crate::{
-    AuditSink, Auditor, Caller, Context, Event, Failure, Origin, Place, RuntimeFailure, Sealed,
-    Span, Telemetry, record,
+    AgentEvent, AuditSink, Auditor, Caller, Context, Event, Failure, Origin, Place, Received,
+    RuntimeFailure, Sealed, Span, Telemetry, ToolUse, record,
 };
 
 pub use fleet::{MemoryFleet, check_fleet, heartbeat};
@@ -271,7 +271,38 @@ fn the_rest<'a>(app: &'a AppId, instance: &'a InstanceId, refused: Failure<'a>) 
         },
     ];
     rest.extend(over_the_bridge(app, instance));
+    rest.extend(of_an_agent(app, instance, refused).map(Event::Agent));
     rest
+}
+
+fn of_an_agent<'a>(
+    app: &'a AppId,
+    instance: &'a InstanceId,
+    refused: Failure<'a>,
+) -> [AgentEvent<'a>; 5] {
+    let tool = ToolUse {
+        name: "get_context",
+        input_bytes: 40,
+        output_bytes: 300,
+        took: Duration::from_millis(12),
+    };
+    let context = Received {
+        context_type: "fdc3.instrument",
+        channel: Some("fdc3.channel.1"),
+        from: "blotter",
+    };
+    let agent = Caller::App(app, instance);
+    [
+        AgentEvent::Connected(agent),
+        AgentEvent::Stopped(agent),
+        AgentEvent::Called {
+            agent,
+            tool,
+            failed: None,
+        },
+        AgentEvent::Received { agent, context },
+        AgentEvent::Rejected { app, why: refused },
+    ]
 }
 
 fn over_the_bridge<'a>(app: &'a AppId, instance: &'a InstanceId) -> [Event<'a>; 4] {

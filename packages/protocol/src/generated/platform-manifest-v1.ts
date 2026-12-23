@@ -8,6 +8,13 @@
  */
 export type AppType = 'web' | 'other';
 /**
+ * What a use of a tool may do. For now agents use only tools that read: the desk refuses the others, as it cannot yet ask a person to approve them.
+ *
+ * This interface was referenced by `PlatformManifest`'s JSON-Schema
+ * via the `definition` "ToolRisk".
+ */
+export type ToolRisk = 'read' | 'change' | 'irreversible';
+/**
  * Where the user may paste what they copy in a window. `allow`: anywhere. `desk`: in the windows of the desk. `app`: in the app's own windows. `block`: nowhere, as they cannot copy.
  *
  * This interface was referenced by `PlatformManifest`'s JSON-Schema
@@ -70,6 +77,23 @@ export type LocalMode = 'cache' | 'memory';
  * via the `definition` "ModeChoice".
  */
 export type ModeChoice = 'system' | 'light' | 'dark';
+/**
+ * A tool of the desk's own that an agent may use.
+ *
+ * This interface was referenced by `PlatformManifest`'s JSON-Schema
+ * via the `definition` "DeskTool".
+ */
+export type DeskTool =
+  | 'find_apps'
+  | 'get_context'
+  | 'list_windows'
+  | 'share_context'
+  | 'raise_intent'
+  | 'open_app'
+  | 'arrange_windows'
+  | 'save_workspace'
+  | 'restore_workspace'
+  | 'notify';
 /**
  * Whether the user may do it.
  *
@@ -235,6 +259,7 @@ export interface App {
   permissions?: Permission[];
   auth?: AppAuth;
   theme?: AppTheme;
+  agent?: AppAgent;
 }
 /**
  * Where the app comes from: a web app gives the `url` it loads from, and an app of `type` `other` gives nothing, as `{}`.
@@ -351,6 +376,20 @@ export interface IntentHandler {
   customConfig?: {
     [k: string]: unknown;
   };
+  agent?: IntentTool;
+}
+/**
+ * Apps only: makes the intent a tool that agents may use, once their own `tools` list it.
+ *
+ * This interface was referenced by `PlatformManifest`'s JSON-Schema
+ * via the `definition` "IntentTool".
+ */
+export interface IntentTool {
+  /**
+   * What the intent does and when to use it, in plain text for a language model. At most 1024 characters, in one line.
+   */
+  description: string;
+  risk: ToolRisk;
 }
 /**
  * Context types the app broadcasts and listens for on user channels.
@@ -456,6 +495,18 @@ export interface AppTheme {
    * `vars`, the default: the app's own pages get every token of the desk's theme as a CSS custom property, such as `--q-color-surface`, which follows the mode the desk shows. `off`: nothing is injected, and `prefers-color-scheme` is the system's, so the pages look as they would anywhere else.
    */
   inject?: 'vars' | 'off';
+}
+/**
+ * Makes the app an agent: a program that a language model drives. Whichever API it uses, it does only what its `tools` allow, and each use of one has an audit record. It reads only the context types, and only on the channels, that its `interop` lists under `listensFor`, and never what comes from an app whose `protection.clipboard` is not `allow`. It handles no intents, has no `session`, and may not have the permissions `auth.signOut`, `channels.manage`, `settings.manage`, `state.shared` or `workspaces.publish`.
+ *
+ * This interface was referenced by `PlatformManifest`'s JSON-Schema
+ * via the `definition` "AppAgent".
+ */
+export interface AppAgent {
+  /**
+   * The tools it may use: the desk's own (see `DeskTool`), such as `get_context`, and the intents that apps mark with `agent`. An intent's tool is named `<app>__<intent>`, such as `prices__GetPrice`, where `<app>` is the `appId` in lowercase with a hyphen for each character that is not a letter or digit.
+   */
+  tools: string[];
 }
 /**
  * A named set of apps to open together.

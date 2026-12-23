@@ -10,6 +10,19 @@ pub struct AuditApp {
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub instance: ::std::option::Option<::std::string::String>,
 }
+///What kind of context it was and where it came from: never the context.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct AuditContext {
+    ///The channel it came on.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub channel: ::std::option::Option<::std::string::String>,
+    ///The `appId` of the app that sent it.
+    pub from: ::std::string::String,
+    ///Its type, such as `fdc3.instrument`.
+    #[serde(rename = "type")]
+    pub type_: ::std::string::String,
+}
 ///The desk, once its manifest is known.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]
 #[serde(deny_unknown_fields)]
@@ -148,6 +161,9 @@ pub struct AuditRecord {
     ///On a failure: what kind, from a closed set that SIEM rules can match.
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub code: ::std::option::Option<super::error_v1::ErrorCode>,
+    ///The context an agent received.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub context: ::std::option::Option<AuditContext>,
     ///How many times it happened, when more than once: the same thing, for the same app or module, more often than a desk records it in a minute. Left out, it happened once.
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub count: ::std::option::Option<::std::num::NonZeroU64>,
@@ -198,6 +214,9 @@ pub struct AuditRecord {
     pub theme: ::std::option::Option<AuditModule>,
     ///When it happened, in UTC to the millisecond, such as 2026-12-10T09:30:00.123Z. For a record with `count`, when the last of them happened.
     pub time: ::std::string::String,
+    ///The tool an agent used, or was refused.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub tool: ::std::option::Option<AuditTool>,
     ///What happened.
     #[serde(rename = "type")]
     pub type_: AuditType,
@@ -300,6 +319,22 @@ pub struct AuditTeam {
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub url: ::std::option::Option<::std::string::String>,
 }
+///One use of a tool by an agent: never what the agent gave or got.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct AuditTool {
+    ///How long the agent waited for it, in milliseconds.
+    #[serde(rename = "durationMs")]
+    pub duration_ms: u64,
+    ///The size of what the agent gave, as JSON.
+    #[serde(rename = "inputBytes")]
+    pub input_bytes: u64,
+    ///The tool, such as `get_context`, or `prices__GetPrice` for the intent of an app.
+    pub name: ::std::string::String,
+    ///The size of what the agent got, as JSON: 0 when it was refused or failed.
+    #[serde(rename = "outputBytes")]
+    pub output_bytes: u64,
+}
 ///What happened. `update.*` come with updates (M9 and E7); until then nothing records them.
 #[derive(
     ::serde::Deserialize,
@@ -346,6 +381,16 @@ pub enum AuditType {
     AuthSessionExpired,
     #[serde(rename = "permission.denied")]
     PermissionDenied,
+    #[serde(rename = "agent.connected")]
+    AgentConnected,
+    #[serde(rename = "agent.stopped")]
+    AgentStopped,
+    #[serde(rename = "agent.called")]
+    AgentCalled,
+    #[serde(rename = "agent.received")]
+    AgentReceived,
+    #[serde(rename = "agent.rejected")]
+    AgentRejected,
     #[serde(rename = "app.launched")]
     AppLaunched,
     #[serde(rename = "app.closed")]
@@ -396,6 +441,11 @@ impl ::std::fmt::Display for AuditType {
             Self::AuthSessionLocked => f.write_str("auth.sessionLocked"),
             Self::AuthSessionExpired => f.write_str("auth.sessionExpired"),
             Self::PermissionDenied => f.write_str("permission.denied"),
+            Self::AgentConnected => f.write_str("agent.connected"),
+            Self::AgentStopped => f.write_str("agent.stopped"),
+            Self::AgentCalled => f.write_str("agent.called"),
+            Self::AgentReceived => f.write_str("agent.received"),
+            Self::AgentRejected => f.write_str("agent.rejected"),
             Self::AppLaunched => f.write_str("app.launched"),
             Self::AppClosed => f.write_str("app.closed"),
             Self::WindowUnprotected => f.write_str("window.unprotected"),
@@ -434,6 +484,11 @@ impl ::std::str::FromStr for AuditType {
             "auth.sessionLocked" => Ok(Self::AuthSessionLocked),
             "auth.sessionExpired" => Ok(Self::AuthSessionExpired),
             "permission.denied" => Ok(Self::PermissionDenied),
+            "agent.connected" => Ok(Self::AgentConnected),
+            "agent.stopped" => Ok(Self::AgentStopped),
+            "agent.called" => Ok(Self::AgentCalled),
+            "agent.received" => Ok(Self::AgentReceived),
+            "agent.rejected" => Ok(Self::AgentRejected),
             "app.launched" => Ok(Self::AppLaunched),
             "app.closed" => Ok(Self::AppClosed),
             "window.unprotected" => Ok(Self::WindowUnprotected),

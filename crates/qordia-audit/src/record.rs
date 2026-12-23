@@ -5,11 +5,13 @@
 use qordia_core::{AppId, InstanceId, Limit, Timestamp, redact};
 use qordia_manifest::ModuleSource;
 use qordia_types::audit_event_v1::{
-    AuditApp, AuditDesk, AuditMachine, AuditManifest, AuditModule, AuditOutcome, AuditPermission,
-    AuditRecord, AuditService, AuditStorage, AuditTeam, AuditUpdate, AuditUser, AuditWorkspace,
+    AuditApp, AuditContext, AuditDesk, AuditMachine, AuditManifest, AuditModule, AuditOutcome,
+    AuditPermission, AuditRecord, AuditService, AuditStorage, AuditTeam, AuditTool, AuditUpdate,
+    AuditUser, AuditWorkspace,
 };
 use url::Url;
 
+use crate::agents::{AgentEvent, Received, ToolUse};
 use crate::event::{Caller, Event, Place};
 
 /// The program that records, and the computer and account it runs on.
@@ -67,6 +69,8 @@ pub fn record(
         team: None,
         manifest: None,
         permission: None,
+        tool: None,
+        context: None,
         policy: None,
         workspace: None,
         update: None,
@@ -140,10 +144,10 @@ fn fill(record: &mut AuditRecord, event: &Event<'_>) {
         Event::AppLaunched(app, instance) | Event::AppClosed(app, instance) => {
             record.app = Some(app_of(app, Some(instance)));
         }
+        Event::Agent(event) => agent(record, event),
         Event::BridgeRejected { app, .. } => record.app = app.map(|app| app_of(app, None)),
         Event::WorkspacePublished { name, role } => {
-            let (name, role) = (name.to_owned(), role.map(str::to_owned));
-            record.workspace = Some(AuditWorkspace { name, role });
+            record.workspace = Some(workspace(name, role));
         }
         Event::UpdateApplied { from, to } | Event::UpdateRejected { from, to, .. } => {
             let (from, to) = (Some(from.to_owned()), Some(to.to_owned()));
@@ -158,6 +162,21 @@ fn fill(record: &mut AuditRecord, event: &Event<'_>) {
         | Event::SessionLocked
         | Event::SessionExpired
         | Event::RuntimeRestarted(_) => {}
+    }
+}
+
+fn agent(record: &mut AuditRecord, event: AgentEvent<'_>) {
+    match event {
+        AgentEvent::Connected(agent) | AgentEvent::Stopped(agent) => caller(record, agent),
+        AgentEvent::Called { agent, tool, .. } | AgentEvent::OverLimit { agent, tool, .. } => {
+            caller(record, agent);
+            record.tool = Some(tool_use(tool));
+        }
+        AgentEvent::Received { agent, context } => {
+            caller(record, agent);
+            record.context = Some(received(context));
+        }
+        AgentEvent::Rejected { app, .. } => record.app = Some(app_of(app, None)),
     }
 }
 
@@ -210,6 +229,34 @@ fn app_of(app: &AppId, instance: Option<&InstanceId>) -> AuditApp {
     AuditApp {
         id: app.to_string(),
         instance: instance.map(ToString::to_string),
+    }
+}
+
+fn tool_use(tool: ToolUse<'_>) -> AuditTool {
+    AuditTool {
+        name: tool.name.to_owned(),
+        input_bytes: whole(tool.input_bytes),
+        output_bytes: whole(tool.output_bytes),
+        duration_ms: whole(tool.took.as_millis()),
+    }
+}
+
+fn whole(number: impl TryInto<u64>) -> u64 {
+    number.try_into().unwrap_or(u64::MAX)
+}
+
+fn received(context: Received<'_>) -> AuditContext {
+    AuditContext {
+        type_: context.context_type.to_owned(),
+        channel: context.channel.map(str::to_owned),
+        from: context.from.to_owned(),
+    }
+}
+
+fn workspace(name: &str, role: Option<&str>) -> AuditWorkspace {
+    AuditWorkspace {
+        name: name.to_owned(),
+        role: role.map(str::to_owned),
     }
 }
 

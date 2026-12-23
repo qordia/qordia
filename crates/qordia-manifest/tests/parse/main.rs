@@ -1,6 +1,7 @@
 //! `parse` end to end: whole manifests in, a checked `Manifest` or a list of issues out.
 #![cfg(test)]
 
+mod agents;
 mod extensions;
 mod modules;
 mod other;

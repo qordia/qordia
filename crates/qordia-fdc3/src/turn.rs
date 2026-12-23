@@ -11,6 +11,7 @@ use qordia_types::fdc3::{
 
 use crate::codec::AgentMessage;
 use crate::holding::Held;
+use crate::judge::Judge;
 use crate::outbox::{Close, Launch, Outbox};
 
 /// Marker for the UUIDs the agent creates.
@@ -19,10 +20,12 @@ impl IdKind for Uuid {
     const NAME: &'static str = "uuid";
 }
 
-/// One call of the agent: when it happens, where new ids come from, and what it sends.
+/// One call of the agent: when it happens, where new ids come from, the desk's rules, and what it
+/// sends.
 pub(crate) struct Turn<'a> {
     now: Timestamp,
     ids: &'a dyn IdGen,
+    judge: &'a dyn Judge,
     outbox: Outbox,
     /// Messages that must follow the response to the request being answered.
     after_response: Vec<(InstanceId, AgentMessage)>,
@@ -31,10 +34,11 @@ pub(crate) struct Turn<'a> {
 }
 
 impl<'a> Turn<'a> {
-    pub(crate) fn new(now: Timestamp, ids: &'a dyn IdGen) -> Self {
+    pub(crate) fn new(now: Timestamp, ids: &'a dyn IdGen, judge: &'a dyn Judge) -> Self {
         Self {
             now,
             ids,
+            judge,
             outbox: Outbox::default(),
             after_response: Vec::new(),
             traced: OnceCell::new(),
@@ -43,6 +47,11 @@ impl<'a> Turn<'a> {
 
     pub(crate) const fn now(&self) -> Timestamp {
         self.now
+    }
+
+    /// The desk's rules.
+    pub(crate) const fn judge(&self) -> &'a dyn Judge {
+        self.judge
     }
 
     /// Has the runtime start an instance of `app`, and returns the id the agent picked for it.

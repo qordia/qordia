@@ -1,7 +1,7 @@
 //! What one input makes the agent do, and the port its messages go through.
 
 use qordia_core::{AppId, InstanceId};
-use qordia_types::fdc3::{AgentEvent, AppRequestMeta, ContextMetadata};
+use qordia_types::fdc3::{AgentEvent, AgentResponse, AppRequestMeta, ContextMetadata};
 
 use crate::codec::AgentMessage;
 use crate::delivery::context_type;
@@ -118,6 +118,15 @@ impl Outbox {
                 _ => None,
             }
         })
+    }
+
+    /// Leaves out each response that `keep` says no to, as one to a request the runtime made for an
+    /// instance.
+    pub fn keep_responses(&mut self, mut keep: impl FnMut(&InstanceId, &AgentResponse) -> bool) {
+        self.messages.retain(|(to, message)| match message {
+            AgentMessage::Response(response) => keep(to, response),
+            AgentMessage::Event(_) => true,
+        });
     }
 
     /// Sends every message through `transport`, in order.

@@ -14,6 +14,7 @@ use qordia_types::fdc3::{
 };
 
 use crate::agent::Agent;
+use crate::judge::Given;
 use crate::outbox::Close;
 use crate::turn::Turn;
 use crate::waiting::{Asker, Awaits};
@@ -95,7 +96,7 @@ impl Agent {
 
     /// `open`: launches a new instance of the app, which may not be a module. It is answered
     /// once the instance connects and, when there is a context, once the instance listens for
-    /// it.
+    /// it. An app that may not have a context from another is not opened with one.
     fn open(
         &mut self,
         turn: &mut Turn<'_>,
@@ -111,6 +112,9 @@ impl Agent {
         let delivery = context.map(|context| self.delivery(turn, from, context, said));
         let delivery = delivery.transpose();
         let delivery = delivery.map_err(|_| OpenError::MalformedContext)?;
+        if delivery.is_some() && !turn.judge().gives(app.as_str(), Given::Opening) {
+            return Err(OpenError::ResolverUnavailable);
+        }
         if !self.room_to_wait(true) {
             return Err(OpenError::ErrorOnLaunch);
         }

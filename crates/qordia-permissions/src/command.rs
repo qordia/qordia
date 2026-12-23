@@ -42,6 +42,10 @@ pub enum Command {
     AnswerInterceptor,
     /// Read the calling app's entry in the desk's manifest.
     GetManifest,
+    /// List the tools that the calling agent may use.
+    ListTools,
+    /// Use a tool, as an agent.
+    CallTool,
     /// Describe the calling window.
     CurrentWindow,
     /// List the open windows the app may control.
@@ -167,6 +171,8 @@ pub(crate) enum Grant {
     /// app's state, the user and access tokens. Modules keep only their settings, and learn
     /// nothing of the user.
     Apps,
+    /// Every app whose manifest entry has an `agent` section: the tools of agents.
+    Agents,
     /// Every module, but no app: what concerns a module's own window and settings, the session,
     /// and the commands and dock items the desk's modules contribute.
     Modules,
@@ -177,31 +183,28 @@ pub(crate) enum Grant {
 impl Command {
     /// Who may call it.
     pub(crate) const fn grant(self) -> Grant {
+        use Grant::Listed;
+        use Permission as Needs;
         match self {
-            Self::ListApps | Self::LaunchApp => Grant::Listed(Permission::AppsLaunch),
-            Self::SignOut => Grant::Listed(Permission::AuthSignOut),
-            Self::JoinChannel => Grant::Listed(Permission::ChannelsManage),
+            Self::ListApps | Self::LaunchApp => Listed(Needs::AppsLaunch),
+            Self::SignOut => Listed(Needs::AuthSignOut),
+            Self::JoinChannel => Listed(Needs::ChannelsManage),
             Self::SaveWorkspace
             | Self::RestoreWorkspace
             | Self::ListWorkspaces
             | Self::DeleteWorkspace
-            | Self::SetDefaultWorkspace => Grant::Listed(Permission::WorkspacesManage),
-            Self::PublishWorkspace | Self::UnpublishWorkspace => {
-                Grant::Listed(Permission::WorkspacesPublish)
-            }
-            Self::AnswerChoice | Self::ListenChoices => Grant::Listed(Permission::IntentsResolve),
-            Self::ListenInterceptor | Self::AnswerInterceptor => {
-                Grant::Listed(Permission::BroadcastsIntercept)
-            }
-            Self::ListenNotifications | Self::ShowOnSystem => {
-                Grant::Listed(Permission::NotificationsManage)
-            }
-            Self::InspectDesk => Grant::Listed(Permission::DeskInspect),
-            Self::ReserveEdge => Grant::Listed(Permission::ScreenReserve),
+            | Self::SetDefaultWorkspace => Listed(Needs::WorkspacesManage),
+            Self::PublishWorkspace | Self::UnpublishWorkspace => Listed(Needs::WorkspacesPublish),
+            Self::AnswerChoice | Self::ListenChoices => Listed(Needs::IntentsResolve),
+            Self::ListenInterceptor | Self::AnswerInterceptor => Listed(Needs::BroadcastsIntercept),
+            Self::ListenNotifications | Self::ShowOnSystem => Listed(Needs::NotificationsManage),
+            Self::InspectDesk => Listed(Needs::DeskInspect),
+            Self::ReserveEdge => Listed(Needs::ScreenReserve),
             Self::ListSettings | Self::SetAnySetting | Self::ListShortcuts | Self::SetShortcut => {
-                Grant::Listed(Permission::SettingsManage)
+                Listed(Needs::SettingsManage)
             }
-            Self::SignIn | Self::CancelSignIn => Grant::Listed(Permission::AuthSignIn),
+            Self::SignIn | Self::CancelSignIn => Listed(Needs::AuthSignIn),
+            Self::CallTool | Self::ListTools => Grant::Agents,
             Self::CurrentWindow
             | Self::DeleteState
             | Self::GetManifest

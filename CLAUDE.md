@@ -35,13 +35,14 @@ Rust (`crates/`):
 - `qordia-types`: types generated from `schemas/`. It holds no hand-written logic.
 - Domain crates. Each is pure, synchronous where possible, and defines its own ports as traits:
   - `qordia-manifest`: the platform manifest (`qordia.json`): parsing, checks with a JSON path and a fix for every problem, and the typed apps, workspaces, branding, theme, strings and team file (`schemas/team.v1.json`)
-  - `qordia-fdc3`: desktop agent (channels, intents, routing, resolution), with a `Transport` port
+  - `qordia-fdc3`: desktop agent (channels, intents, routing, resolution), with a `Transport` port, and a `Judge` port that holds the desk's rules for its apps
   - `qordia-windows`: window registry, geometry, monitor clamping, snapping maths, with a `WindowHost` port
   - `qordia-permissions`: manifest permissions to capability decisions, and what the user may take out of each window
+  - `qordia-agents`: what agents may do (ADR 0023). An agent is an app whose manifest entry has an `agent` section. It has the catalogue of tools, each agent's grant, what each platform command and FDC3 request asks for, and the calls an agent has left in a minute
   - `qordia-auth`: token broker logic, scope checks, session policy, with `SecretStore` and `IdpClient` ports
   - `qordia-workspace`: snapshots, schema migrations, conflict policy, with a `StateStore` port
   - `qordia-modules`: module manifests (`qordia-module.json`), the module registry, contribution resolution, interceptor chain, settings and their scopes, slots, and the `.tgz` reader (feature `tgz`) that pinned modules, themes and string packages share
-  - `qordia-policy`: machine policy (`schemas/policy.v1.json`): the levels and their precedence, the decisions they make (which desks open, signed desks, which modules run, what a desk keeps on disk, which CAs and client certificates the runtime trusts and presents, how long a desk works offline, what users may take out of windows, which settings are locked, which versions of Qordia run and are fetched), with a `PolicySource` port; and what a release of the runtime is: its signed statement (`schemas/runtime-release.v1.json`), the files its folder holds, and the oldest WebView2 it runs on
+  - `qordia-policy`: machine policy (`schemas/policy.v1.json`): the levels and their precedence, the decisions they make (which desks open, signed desks, which modules run, what a desk keeps on disk, which CAs and client certificates the runtime trusts and presents, how long a desk works offline, whether desks have agents and which, what users may take out of windows, which settings are locked, which versions of Qordia run and are fetched), with a `PolicySource` port; and what a release of the runtime is: its signed statement (`schemas/runtime-release.v1.json`), the files its folder holds, and the oldest WebView2 it runs on
   - `qordia-releases`: which of the runtime versions a computer keeps side by side opens a desk (its pin, the channel, versions withdrawn or that crashed), when to check for an update and what to fetch, and which versions to remove, with a `RuntimeStore` port (ADR 0021)
   - `qordia-theme`: themes (`qordia-theme.json`, `schemas/theme.v1.json`) in the W3C design tokens format 2025.10: reading a package, resolving it by mode over the default theme, the manifest's overrides and the team's tokens, the token contract (`schemas/theme-tokens.v1.json`), checks with a fix for every problem, WCAG 2.2 contrast, and the system's look, with `ThemeSource` and `SystemAppearance` ports
   - `qordia-strings`: strings for people by locale: the catalogs of modules, themes and string packages (`schemas/strings.v1.json`, `schemas/catalog.v1.json`), locale chains and fallback, read through `ThemeSource`
@@ -75,14 +76,14 @@ Apps and services:
 TypeScript (`packages/`):
 - `protocol`: types generated from `schemas/`, plus the single IPC client (request/response, events, errors). Every other package uses it, and none talks to Tauri directly.
 - `sdk-fdc3`: the preload script that injects `window.fdc3`. It is a thin mapping onto `protocol`. Also the guard script of windows that the user may not print or save from.
-- `platform`: the `@qordia/platform` API (windows, workspaces, state, notifications, auth, events).
+- `platform`: the `@qordia/platform` API (windows, workspaces, state, notifications, auth, events, an agent's tools).
 - `module`: `defineModule()` plus the contribution-point types.
 - `react`: hooks over `platform`.
 - `ui-kit`: `@qordia/ui-kit`, the look and controls of Qordia's own modules, from the desk's theme tokens. Any module or app may use it.
 - `theme`: `@qordia/theme`, generated from the token contract: the default theme as CSS, Tailwind v4 utilities over it and each token's CSS name, for apps; and `@qordia/theme/engine`, the theme engine in WebAssembly, for Node.js.
 - `i18n`: `@qordia/i18n`, string catalogs by locale with fallback, placeholders, plurals and text direction, which Qordia's own modules use.
 - `testing`: an in-memory transport, so the SDK runs in Vitest without the shell. Prefer running the real `qordia-fdc3` compiled to WASM behind it, so there is no second agent implementation.
-- `node`: `@qordia/node`, a standalone Node.js SDK for headless and backend services. It joins the desktop's FDC3 bus over the local bridge (broadcast, listen, raise and handle intents), and calls the state service and auth broker. It has the same API shape as the browser SDK and is built on `@qordia/protocol`.
+- `node`: `@qordia/node`, a standalone Node.js SDK for headless and backend services. It joins the desktop's FDC3 bus over the local bridge (broadcast, listen, raise and handle intents), and calls the state service, the auth broker and an agent's tools. It has the same API shape as the browser SDK and is built on `@qordia/protocol`.
 - `cli`: the `qordia` CLI. It downloads, verifies and caches the prebuilt runtime, and never requires Rust. `create` and `add app|module|extension` write desks and their parts from `templates/`, `dev` and `run` open a desk, `validate` checks a desk or a policy file as the runtime does, `package` writes a desk for a web server or an installer of it with its runtime, `doctor` and `diagnostics` check a computer and collect a desk's diagnostics, its theme commands check, start, preview and add themes, `storage serve` and `storage test` run the storage service a desk installs and the protocol tests against any service, `verify` checks a file of a Qordia release by its attestations, and `qordia extension pack` writes the npm packages of an extension's binaries.
 - `create-qordia`: `npx create-qordia`, which runs `qordia create`.
 - `runtime-<os>-<arch>`: platform packages (`@qordia/runtime-win32-x64`, `-win32-arm64`, `-darwin-universal`, `-linux-x64`) that carry the signed runtime binary as optional dependencies of the CLI, the same pattern esbuild uses. A direct download from release assets is the fallback.
@@ -137,6 +138,21 @@ Other:
 - Once an E milestone is done, its acceptance checks stay part of the definition of done for every later milestone.
 - Machine policy beats the manifest once E2 is done. Any new setting is checked against policy before use.
 - E milestones add new crates (`qordia-policy`, `qordia-audit`, `qordia-theme`) and packages. Add each one to the Architecture section above when its milestone is done.
+
+## AI milestones
+The AI milestones (AI0 to AI9 in docs/BUILD_PLAN.md) put agents on the desk. Each follows these rules; "Rules for every AI milestone" there has them in full.
+- **Agents are apps**: a manifest entry with an `agent` section. There is no second identity system.
+- **The rules follow the app, not the API.** Pages, the bridge, platform calls and MCP tools all pass one check. A new platform command or FDC3 request is closed to agents until `qordia-agents` places it.
+- **Standards first.** MCP, MCP Apps, FDC3 3.0 and each model provider's own API. Qordia adds no agent protocol of its own.
+- **No model in the kernel.** The runtime never calls a model. It holds credentials, applies rules and keeps records.
+- **Approvals fail closed.** A timeout, a closed window, a locked session, a sign-out or a headless desk means no.
+- **Policy narrows** what desks may do. A setting that is not set allows what the manifest asks for.
+- **Model keys stay out of pages and programs**, like refresh tokens.
+- **What the desk gives an agent is labelled** with its FDC3 metadata, so the agent can treat it as data.
+- **Records, not contents.** Audit records never hold arguments, contexts, prompts or answers.
+- **Few tools, at the level of a task.** An app adds a tool only for an intent it marks for agents.
+- **Bounded.** Each limit is in `qordia-core`'s `limits.rs`, with a boundary test.
+- **Zero compile.** Agents run in pages or on Node.js.
 
 ## FDC3 3.0 in later milestones
 - All FDC3 wire mapping goes through the one shared codec, for every transport.

@@ -126,6 +126,20 @@ describe('a program on the desk', () => {
     expect(call['payload']).toEqual({ command: 'get_state', args: { key: 'limit' } });
   });
 
+  it("uses the desk's tools as an agent", async () => {
+    const desk = await trial.desk();
+    desk.calls['call_tool'] = { result: [{ appId: 'blotter' }] };
+    const { agent } = await trial.join(desk);
+
+    expect(await agent.call('find_apps')).toEqual([{ appId: 'blotter' }]);
+
+    const call = await desk.heard(desk.program(0), 'qordiaCallRequest');
+    expect(call['payload']).toEqual({
+      command: 'call_tool',
+      args: { name: 'find_apps', input: {} },
+    });
+  });
+
   it('learns who signed in, and hears when they sign out', async () => {
     const desk = await trial.desk();
     desk.calls['get_user'] = { result: { name: 'Ana' } };

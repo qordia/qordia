@@ -177,8 +177,9 @@ impl Runtime {
     }
 
     /// Gives the held agent one input, runs `attach`, then delivers what the agent sends. The agent
-    /// holds broadcasts while an interceptor listens. Once it lets the agent go, it keeps the spans
-    /// of what the agent took and sent, and tells of the windows now on another user channel.
+    /// holds broadcasts while an interceptor listens, and asks the rules of the desk's agents. Once
+    /// it lets the agent go, it keeps the spans of what the agent took and sent, and tells of what
+    /// the desk's agents did and of the windows now on another user channel.
     /// Returns what the agent asks for.
     fn feed(
         &self,
@@ -189,13 +190,16 @@ impl Runtime {
         let (noted, traced) = (self.noted_input(&agent, &input), self.traced(&input));
         agent.hold_broadcasts(self.holds_broadcasts());
         let start = self.ports.clock.now();
-        let handled = agent.handle(start, &*self.ports.ids, input);
+        let rules = self.agent_rules(start, &input);
+        let handled = agent.handle(start, &*self.ports.ids, &rules, input);
         self.record_input(noted, handled.as_ref().err());
-        let outbox = handled?;
+        let mut outbox = handled?;
+        let happened = rules.settle(&mut outbox);
         attach();
         self.deliver(&outbox);
         drop(agent);
         self.trace(traced, start, &outbox);
+        self.tell_of_agents(happened);
         self.channels_changed(outbox.channels_changed());
         Ok(outbox)
     }

@@ -27,6 +27,7 @@ qordia-adapter-releases = { path = "crates/qordia-adapter-releases" }
 qordia-adapter-postgres = { path = "crates/qordia-adapter-postgres" }
 qordia-adapter-sqlite = { path = "crates/qordia-adapter-sqlite" }
 qordia-adapter-tauri = { path = "crates/qordia-adapter-tauri" }
+qordia-agents = { path = "crates/qordia-agents" }
 qordia-audit = { path = "crates/qordia-audit" }
 qordia-auth = { path = "crates/qordia-auth" }
 qordia-core = { path = "crates/qordia-core" }

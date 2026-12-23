@@ -1,4 +1,8 @@
 {
+  "AgentsEnabled": true,
+  "AllowedAgents": [
+    "acme-assistant"
+  ],
   "AllowedManifestUrls": [
     "https://desks.acme.example/"
   ],

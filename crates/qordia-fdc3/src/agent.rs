@@ -16,6 +16,7 @@ use crate::codec;
 use crate::connection::{Connection, Listener};
 use crate::directory::{self, Directory};
 use crate::holding::{Behind, Holding, Ticket};
+use crate::judge::{Judge, Operation};
 use crate::outbox::{Close, Outbox};
 use crate::results::Owed;
 use crate::turn::Turn;
@@ -163,7 +164,8 @@ impl Agent {
         self.directory = directory;
     }
 
-    /// Takes one input at time `now`, with new ids from `ids`.
+    /// Takes one input at time `now`, with new ids from `ids`. `judge` holds the desk's rules, so
+    /// that nothing reaches the agent without them.
     ///
     /// # Errors
     ///
@@ -172,9 +174,10 @@ impl Agent {
         &mut self,
         now: Timestamp,
         ids: &dyn IdGen,
+        judge: &dyn Judge,
         input: Input<'_>,
     ) -> Result<Outbox, Rejection> {
-        let mut turn = Turn::new(now, ids);
+        let mut turn = Turn::new(now, ids, judge);
         match input {
             Input::Connected { instance, app } => self.connect(&mut turn, instance, app)?,
             Input::Message { from, json } => self.receive(&mut turn, from, json)?,
@@ -265,8 +268,9 @@ impl Agent {
         }
     }
 
-    /// Answers `request`, which `from` sent at `arrived`. False when the agent does not handle
-    /// it: FDC3 3.0 has no such request, though later versions of the schemas may.
+    /// Answers `request`, which `from` sent at `arrived`, or refuses it by the desk's rules. A
+    /// raise is judged once it is resolved. False when the agent does not handle it: FDC3 3.0 has
+    /// no such request, though later versions of the schemas may.
     pub(crate) fn respond(
         &mut self,
         turn: &mut Turn<'_>,
@@ -274,6 +278,18 @@ impl Agent {
         request: AppRequest,
         arrived: Timestamp,
     ) -> bool {
+        let is_raise = matches!(
+            request,
+            AppRequest::RaiseIntentRequest { .. } | AppRequest::RaiseIntentForContextRequest { .. }
+        );
+        let (kind, asked) = codec::envelope(&request);
+        if !is_raise && self.refuses(turn, from, kind, asked, Operation::Request(&request)) {
+            let meta = self.reply(turn, from, asked);
+            if let Some(response) = codec::refusal(&request, &meta) {
+                turn.send_response(from, response);
+            }
+            return true;
+        }
         let response = match request {
             AppRequest::GetInfoRequest { meta, .. } => {
                 let caller = self.connections.get(from);

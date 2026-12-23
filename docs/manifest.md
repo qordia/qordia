@@ -107,7 +107,7 @@ are optional; apps that look for handlers see the `displayName`. An app handles 
 intents. Apps raise intents and send context types by exact name, so names must not be blank
 or have spaces at either end.
 
-Qordia adds seven fields:
+Qordia adds eight fields:
 - `window`: `width` and `height` in logical pixels (200 to 16384 wide, 150 to 16384 high;
   1024 by 768 by default), and `resizable` (default `true`).
 - `session`: shares cookies, storage and sign-ins with the other apps that name the same session.
@@ -131,6 +131,9 @@ Qordia adds seven fields:
   - `settings.manage`: see every setting of the desk and the key of each command, and give the
     user's own values and keys or take them back, as a settings page does. What machine policy
     locks stays as it is.
+- `agent`: makes the app an [agent](agents.md), which a language model drives, and lists the `tools`
+  it may use. What its `interop` declares is then all it hears. An intent with an `agent` of its own,
+  a `description` and a `risk`, is a tool for agents.
 - `auth.scopes`: the OAuth scopes the app may get access tokens for. `openid`, `profile` and `email`
   also let it know the user's id, name and email address.
 - `theme.inject`: `vars`, the default, gives the app's own pages every token of the desk's

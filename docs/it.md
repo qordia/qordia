@@ -52,6 +52,7 @@ what the one above it allows. None can loosen it.
 | `AllowedModules` | Which modules may run, by name or prefix |
 | `RequireModuleIntegrity` | A module has to match its hash in the manifest, unless it is one of ours |
 | `BridgeEnabled` | When 0, programs outside a desk, such as Node.js services and extensions, cannot join it |
+| `AgentsEnabled`, `AllowedAgents` | Whether desks may have [agents](agents.md), and which apps may be one. An agent you do not allow is left out of its desk |
 | `StateLocalMode` | With `memory`, a desk keeps its layouts, its state and what web pages store off the disk. What is there already stays |
 | `DataProtectionCapture` | With `block`, screenshots, recordings and shared screens show the apps' windows black |
 | `DataProtectionClipboard` | Where people may paste what they copy in an app: anywhere, in the same desk, in that app, or nowhere |

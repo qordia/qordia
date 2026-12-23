@@ -5,13 +5,14 @@ use std::sync::Arc;
 
 use qordia_core::Limit;
 use qordia_types::fdc3::{
-    AddContextListenerRequestPayload, AgentEvent, AgentResponse, AgentResponsePayload, AntiReplay,
-    AppIdentifier, AppProvidableContextMetadata, AppRequest, ChannelError, ContextMetadata,
-    DetachedSignature, PrivateChannelOnAddContextListenerEventPayload,
-    PrivateChannelOnUnsubscribeEventPayload,
+    AddContextListenerRequestPayload, AgentEvent, AgentResponse, AgentResponseMeta,
+    AgentResponsePayload, AntiReplay, AppIdentifier, AppProvidableContextMetadata, AppRequest,
+    AppRequestMeta, ChannelError, ContextMetadata, DetachedSignature,
+    PrivateChannelOnAddContextListenerEventPayload, PrivateChannelOnUnsubscribeEventPayload,
+    ResolveError,
 };
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use crate::agent::Rejection;
 use crate::context_types::ContextTypes;
@@ -211,10 +212,95 @@ pub(crate) fn empty() -> AgentResponsePayload {
     AgentResponsePayload::Variant0(serde_json::Map::new())
 }
 
+/// The type of `request`, such as `broadcastRequest`, and its metadata.
+#[must_use]
+pub const fn envelope(request: &AppRequest) -> (&'static str, &AppRequestMeta) {
+    match request {
+        AppRequest::AddContextListenerRequest { meta, .. } => ("addContextListenerRequest", meta),
+        AppRequest::AddEventListenerRequest { meta, .. } => ("addEventListenerRequest", meta),
+        AppRequest::AddIntentListenerRequest { meta, .. } => ("addIntentListenerRequest", meta),
+        AppRequest::BroadcastRequest { meta, .. } => ("broadcastRequest", meta),
+        AppRequest::ClearContextRequest { meta, .. } => ("clearContextRequest", meta),
+        AppRequest::CloseRequest { meta, .. } => ("closeRequest", meta),
+        AppRequest::ContextListenerUnsubscribeRequest { meta, .. } => {
+            ("contextListenerUnsubscribeRequest", meta)
+        }
+        AppRequest::CreatePrivateChannelRequest { meta, .. } => {
+            ("createPrivateChannelRequest", meta)
+        }
+        AppRequest::EventListenerUnsubscribeRequest { meta, .. } => {
+            ("eventListenerUnsubscribeRequest", meta)
+        }
+        AppRequest::FindInstancesRequest { meta, .. } => ("findInstancesRequest", meta),
+        AppRequest::FindIntentRequest { meta, .. } => ("findIntentRequest", meta),
+        AppRequest::FindIntentsByContextRequest { meta, .. } => {
+            ("findIntentsByContextRequest", meta)
+        }
+        AppRequest::GetAppMetadataRequest { meta, .. } => ("getAppMetadataRequest", meta),
+        AppRequest::GetCurrentChannelRequest { meta, .. } => ("getCurrentChannelRequest", meta),
+        AppRequest::GetCurrentContextRequest { meta, .. } => ("getCurrentContextRequest", meta),
+        AppRequest::GetInfoRequest { meta, .. } => ("getInfoRequest", meta),
+        AppRequest::GetOrCreateChannelRequest { meta, .. } => ("getOrCreateChannelRequest", meta),
+        AppRequest::GetUserChannelsRequest { meta, .. } => ("getUserChannelsRequest", meta),
+        AppRequest::HeartbeatAcknowledgementRequest { meta, .. } => {
+            ("heartbeatAcknowledgementRequest", meta)
+        }
+        AppRequest::IntentListenerUnsubscribeRequest { meta, .. } => {
+            ("intentListenerUnsubscribeRequest", meta)
+        }
+        AppRequest::IntentResultRequest { meta, .. } => ("intentResultRequest", meta),
+        AppRequest::JoinUserChannelRequest { meta, .. } => ("joinUserChannelRequest", meta),
+        AppRequest::LeaveCurrentChannelRequest { meta, .. } => ("leaveCurrentChannelRequest", meta),
+        AppRequest::OpenRequest { meta, .. } => ("openRequest", meta),
+        AppRequest::PrivateChannelAddEventListenerRequest { meta, .. } => {
+            ("privateChannelAddEventListenerRequest", meta)
+        }
+        AppRequest::PrivateChannelDisconnectRequest { meta, .. } => {
+            ("privateChannelDisconnectRequest", meta)
+        }
+        AppRequest::PrivateChannelUnsubscribeEventListenerRequest { meta, .. } => {
+            ("privateChannelUnsubscribeEventListenerRequest", meta)
+        }
+        AppRequest::RaiseIntentForContextRequest { meta, .. } => {
+            ("raiseIntentForContextRequest", meta)
+        }
+        AppRequest::RaiseIntentRequest { meta, .. } => ("raiseIntentRequest", meta),
+    }
+}
+
+/// The type of the response to a request of the type `request`.
+#[must_use]
+pub fn response_type(request: &str) -> String {
+    request.replace("Request", "Response")
+}
+
+/// The response, with `meta`, that refuses `request`: `AccessDenied` for a request about channels,
+/// and `ResolverUnavailable` for one about apps and intents, since FDC3 has no error of its own
+/// for this. `None` for `close` and a heartbeat's acknowledgement, which have no such error. A
+/// refused raise is answered as any that fails.
+pub(crate) fn refusal(request: &AppRequest, meta: &AgentResponseMeta) -> Option<AgentResponse> {
+    let error = match request {
+        AppRequest::AddIntentListenerRequest { .. }
+        | AppRequest::FindInstancesRequest { .. }
+        | AppRequest::FindIntentRequest { .. }
+        | AppRequest::FindIntentsByContextRequest { .. }
+        | AppRequest::GetAppMetadataRequest { .. }
+        | AppRequest::IntentListenerUnsubscribeRequest { .. }
+        | AppRequest::IntentResultRequest { .. }
+        | AppRequest::OpenRequest { .. } => ResolveError::ResolverUnavailable.to_string(),
+        _ => ChannelError::AccessDenied.to_string(),
+    };
+    let (kind, _) = envelope(request);
+    let response = json!({
+        "type": response_type(kind),
+        "meta": meta,
+        "payload": { "error": error },
+    });
+    serde_json::from_value(response).ok()
+}
+
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
-
     use super::*;
 
     #[test]

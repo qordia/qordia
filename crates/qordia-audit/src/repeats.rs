@@ -10,7 +10,22 @@ use core::time::Duration;
 use qordia_core::{Limit, Timestamp};
 use qordia_types::audit_event_v1::{AuditRecord, AuditType};
 
+use crate::agents::AgentEvent;
+use crate::event::Event;
+
 const MINUTE: Duration = Duration::from_secs(60);
+
+impl Event<'_> {
+    /// How many of the same go out in a minute as they happen, or `None` for each of them.
+    pub(crate) const fn most(&self) -> Option<usize> {
+        match self {
+            // The agent's calls a minute bound these.
+            Self::Agent(AgentEvent::Called { .. }) => None,
+            Self::Agent(AgentEvent::OverLimit { .. }) => Some(0),
+            _ => Some(Limit::AuditRepeats.max()),
+        }
+    }
+}
 
 /// The same records in the minute from the first of them.
 #[derive(Debug)]
@@ -30,36 +45,42 @@ pub(crate) struct Repeats {
 }
 
 impl Repeats {
-    /// `record`, which `same` tells apart from others of its type, if it goes out at `now`;
-    /// otherwise it is held back and counted.
+    /// `record`, which `same` tells apart from others of its type, if it goes out at `now`, as
+    /// `most` of them do in a minute, or all; otherwise it is held back and counted.
     pub(crate) fn admit(
         &mut self,
         now: Timestamp,
-        (who, what): (&str, &str),
+        mut same: (&str, &str),
+        most: Option<usize>,
         record: AuditRecord,
     ) -> Option<AuditRecord> {
+        let Some(most) = most else {
+            return Some(record);
+        };
         let kind = record.type_;
         let tracked = |minutes: &[Minute], (who, what): (&str, &str)| {
             (minutes.iter()).position(|m| m.kind == kind && m.same.0 == who && m.same.1 == what)
         };
-        let mut same = (who, what);
         let mut at = tracked(&self.minutes, same);
         if at.is_none() && self.minutes.len() >= Limit::AuditSubjects.max() {
             same = ("", "");
             at = tracked(&self.minutes, same);
         }
-        let Some(minute) = at.and_then(|at| self.minutes.get_mut(at)) else {
+        let at = at.unwrap_or_else(|| {
             // At most one more than the limit for each type.
             self.minutes.push(Minute {
                 kind,
                 same: (same.0.to_owned(), same.1.to_owned()),
                 ends: now.saturating_add(MINUTE),
-                sent: 1,
+                sent: 0,
                 held: None,
             });
+            self.minutes.len() - 1
+        });
+        let Some(minute) = self.minutes.get_mut(at) else {
             return Some(record);
         };
-        if minute.sent < Limit::AuditRepeats.max() {
+        if minute.sent < most {
             minute.sent += 1;
             return Some(record);
         }
@@ -79,7 +100,7 @@ impl Repeats {
                 return true;
             }
             if let Some((mut record, count)) = minute.held.take() {
-                record.count = Some(count);
+                record.count = Some(count).filter(|count| count.get() > 1);
                 due.push(record);
             }
             false
@@ -105,7 +126,7 @@ mod tests {
             .filter_map(|i| {
                 let millis = u64::try_from(i).unwrap();
                 let at = Timestamp::from_millis(millis);
-                repeats.admit(at, (subject, ""), record_at(millis))
+                repeats.admit(at, (subject, ""), Some(LIMIT), record_at(millis))
             })
             .count()
     }
@@ -136,6 +157,14 @@ mod tests {
     }
 
     #[test]
+    fn one_held_back_alone_has_no_count() {
+        let mut repeats = Repeats::default();
+        admit_many(&mut repeats, "blotter", LIMIT + 1);
+        let held = repeats.all();
+        assert_eq!((held.len(), held[0].count), (1, None));
+    }
+
+    #[test]
     fn each_subject_is_counted_apart() {
         let mut repeats = Repeats::default();
         assert_eq!(admit_many(&mut repeats, "blotter", LIMIT + 1), LIMIT);
@@ -154,7 +183,12 @@ mod tests {
         let admitted = new.filter(|subject| {
             let record = record_at(0);
             repeats
-                .admit(Timestamp::from_millis(0), (subject, ""), record)
+                .admit(
+                    Timestamp::from_millis(0),
+                    (subject, ""),
+                    Some(LIMIT),
+                    record,
+                )
                 .is_some()
         });
         assert_eq!(admitted.count(), LIMIT);

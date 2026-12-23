@@ -89,6 +89,14 @@
       "description": "What was refused.",
       "$ref": "#/definitions/AuditPermission"
     },
+    "tool": {
+      "description": "The tool an agent used, or was refused.",
+      "$ref": "#/definitions/AuditTool"
+    },
+    "context": {
+      "description": "The context an agent received.",
+      "$ref": "#/definitions/AuditContext"
+    },
     "policy": {
       "description": "What machine policy sets.",
       "$ref": "#/definitions/AuditPolicy"
@@ -128,6 +136,11 @@
         "auth.sessionLocked",
         "auth.sessionExpired",
         "permission.denied",
+        "agent.connected",
+        "agent.stopped",
+        "agent.called",
+        "agent.received",
+        "agent.rejected",
         "app.launched",
         "app.closed",
         "window.unprotected",
@@ -304,6 +317,55 @@
         },
         "needs": {
           "description": "The permission it needs, which the app or module was not granted.",
+          "type": "string"
+        }
+      }
+    },
+    "AuditTool": {
+      "title": "AuditTool",
+      "description": "One use of a tool by an agent: never what the agent gave or got.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "inputBytes", "outputBytes", "durationMs"],
+      "properties": {
+        "name": {
+          "description": "The tool, such as `get_context`, or `prices__GetPrice` for the intent of an app.",
+          "type": "string"
+        },
+        "inputBytes": {
+          "description": "The size of what the agent gave, as JSON.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "outputBytes": {
+          "description": "The size of what the agent got, as JSON: 0 when it was refused or failed.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "durationMs": {
+          "description": "How long the agent waited for it, in milliseconds.",
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "AuditContext": {
+      "title": "AuditContext",
+      "description": "What kind of context it was and where it came from: never the context.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "from"],
+      "properties": {
+        "type": {
+          "description": "Its type, such as `fdc3.instrument`.",
+          "type": "string"
+        },
+        "channel": {
+          "description": "The channel it came on.",
+          "type": "string"
+        },
+        "from": {
+          "description": "The `appId` of the app that sent it.",
           "type": "string"
         }
       }

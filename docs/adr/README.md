@@ -28,3 +28,4 @@ to the crates, to which may depend on which, or to the engineering standards nee
 | [0020](0020-zero-compile-cli.md) | The zero-compile CLI, the signed runtime and packaging |
 | [0021](0021-releases-and-updates.md) | Releases, installers, side-by-side runtimes and updates |
 | [0022](0022-release-key.md) | The release key in a key service, and how keys retire |
+| [0023](0023-agents-as-apps.md) | Agents are apps, judged where every request passes |

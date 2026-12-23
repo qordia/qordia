@@ -107,6 +107,15 @@ impl Manifest {
         self.workspaces.iter().find(|w| w.id == *id)
     }
 
+    /// Leaves the apps `refused` names off the desk and out of its workspaces, as machine policy may
+    /// require.
+    pub fn leave_out(&mut self, refused: impl Fn(&AppId) -> bool) {
+        self.apps.retain(|app| !refused(&app.id));
+        for workspace in &mut self.workspaces {
+            workspace.apps.retain(|app| !refused(app));
+        }
+    }
+
     /// How the desk's user signs in, if they do.
     #[must_use]
     pub const fn auth(&self) -> Option<&Auth> {

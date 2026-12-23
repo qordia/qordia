@@ -1,6 +1,7 @@
 //! What calls answer with.
 
 use qordia_auth::AccessToken;
+use qordia_types::agent_tool_v1::{AgentTool, FoundApp, ToolContext};
 use qordia_types::desk_setting_changed_v1::SettingInfo;
 use qordia_types::desk_snapshot_v1::DeskSnapshot;
 use qordia_types::fdc3::AppMetadata;
@@ -69,6 +70,12 @@ pub enum Answer {
     Shortcuts(Vec<ShortcutInfo>),
     /// `get_strings`.
     Strings(Box<StringsInfo>),
+    /// `list_tools`.
+    Tools(Vec<AgentTool>),
+    /// `call_tool` for `find_apps`.
+    Found(Vec<FoundApp>),
+    /// `call_tool` for `get_context` and for an intent.
+    Context(ToolContext),
 }
 
 /// Writes a token, for the app that asked for it.

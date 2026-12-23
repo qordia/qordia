@@ -25,6 +25,11 @@ export type AuditType =
   | 'auth.sessionLocked'
   | 'auth.sessionExpired'
   | 'permission.denied'
+  | 'agent.connected'
+  | 'agent.stopped'
+  | 'agent.called'
+  | 'agent.received'
+  | 'agent.rejected'
   | 'app.launched'
   | 'app.closed'
   | 'window.unprotected'
@@ -139,6 +144,14 @@ export interface AuditRecord {
    * What was refused.
    */
   permission?: AuditPermission;
+  /**
+   * The tool an agent used, or was refused.
+   */
+  tool?: AuditTool;
+  /**
+   * The context an agent received.
+   */
+  context?: AuditContext;
   /**
    * What machine policy sets.
    */
@@ -307,6 +320,50 @@ export interface AuditPermission {
    * The permission it needs, which the app or module was not granted.
    */
   needs?: string;
+}
+/**
+ * One use of a tool by an agent: never what the agent gave or got.
+ *
+ * This interface was referenced by `AuditRecord`'s JSON-Schema
+ * via the `definition` "AuditTool".
+ */
+export interface AuditTool {
+  /**
+   * The tool, such as `get_context`, or `prices__GetPrice` for the intent of an app.
+   */
+  name: string;
+  /**
+   * The size of what the agent gave, as JSON.
+   */
+  inputBytes: number;
+  /**
+   * The size of what the agent got, as JSON: 0 when it was refused or failed.
+   */
+  outputBytes: number;
+  /**
+   * How long the agent waited for it, in milliseconds.
+   */
+  durationMs: number;
+}
+/**
+ * What kind of context it was and where it came from: never the context.
+ *
+ * This interface was referenced by `AuditRecord`'s JSON-Schema
+ * via the `definition` "AuditContext".
+ */
+export interface AuditContext {
+  /**
+   * Its type, such as `fdc3.instrument`.
+   */
+  type: string;
+  /**
+   * The channel it came on.
+   */
+  channel?: string;
+  /**
+   * The `appId` of the app that sent it.
+   */
+  from: string;
 }
 /**
  * The machine policy the runtime started with.

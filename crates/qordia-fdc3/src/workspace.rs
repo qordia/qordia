@@ -8,6 +8,7 @@ use qordia_types::workspace_v1::{SavedChannel, SavedContext, SavedWindow};
 use serde_json::Value;
 
 use crate::agent::Agent;
+use crate::channels::is_user_channel;
 use crate::delivery::{Delivery, objects};
 
 impl Agent {
@@ -37,7 +38,7 @@ impl Agent {
     pub fn restore(&mut self, channels: Vec<SavedChannel>, windows: &[(SavedWindow, InstanceId)]) {
         for (window, instance) in windows {
             let channel = window.channel.as_deref();
-            if let Some(id) = channel.filter(|id| self.channels.is_user(id)) {
+            if let Some(id) = channel.filter(|id| is_user_channel(id)) {
                 self.starts_on.insert(instance.clone(), id.to_owned());
             }
         }

@@ -7,6 +7,7 @@ use qordia_types::state_v1::{DocumentKind, DocumentScope};
 use url::Url;
 
 use crate::RuntimeFailure;
+use crate::agents::AgentEvent;
 
 /// Why a window that should stay out of captures does not.
 const UNPROTECTED: &str = "this system cannot keep the window out of screenshots and recordings";
@@ -168,6 +169,8 @@ pub enum Event<'a> {
         /// Why.
         reason: &'a str,
     },
+    /// An agent did something, or policy left it out.
+    Agent(AgentEvent<'a>),
     /// An app's instance started.
     AppLaunched(&'a AppId, &'a InstanceId),
     /// An app's instance closed.
@@ -259,6 +262,7 @@ impl Event<'_> {
             Self::SessionLocked => AuditType::AuthSessionLocked,
             Self::SessionExpired => AuditType::AuthSessionExpired,
             Self::PermissionDenied { .. } => AuditType::PermissionDenied,
+            Self::Agent(event) => event.kind(),
             Self::AppLaunched(..) => AuditType::AppLaunched,
             Self::AppClosed(..) => AuditType::AppClosed,
             Self::WindowUnprotected(_) => AuditType::WindowUnprotected,
@@ -301,6 +305,7 @@ impl Event<'_> {
             }
             Self::RuntimeRestarted(after) => Some((ErrorCode::Unavailable, Some(after.reason()))),
             Self::StorageRefused { code, .. } => Some((code, None)),
+            Self::Agent(event) => event.failure(),
             Self::PolicyApplied { refused: None, .. }
             | Self::ManifestLoaded { .. }
             | Self::ModuleLoaded { .. }
@@ -332,6 +337,7 @@ impl Event<'_> {
             | Self::PageFailed { whose, .. }
             | Self::BridgeConnected(whose) => (whose.id(), ""),
             Self::AppLaunched(app, _) | Self::AppClosed(app, _) => (app.as_str(), ""),
+            Self::Agent(event) => event.sameness(),
             Self::ModuleLoaded { id, .. }
             | Self::ExtensionFailed { id, .. }
             | Self::ExtensionStopped(id)
