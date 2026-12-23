@@ -1,6 +1,6 @@
 # Which file to download
 
-Each [release](https://github.com/qordia/qordia/releases) on GitHub has about twenty files. Most
+Each [release](https://github.com/qordia/qordia/releases) on GitHub has about fifteen files. Most
 people need none of them, and nobody needs them all.
 
 ## Start here
@@ -34,7 +34,7 @@ Group Policy shows no such warning.
 | `qordia-runtime-<version>.json` and `.json.jws` | The release's statement of the runtime's files, and its signature, which the CLI and the launcher check. See [what is signed](security/releases.md#what-is-signed). |
 | `SHA256SUMS` | The SHA-256 hash of every other file |
 | `attestations.jsonl` | GitHub's signed record of how each file was built. See [what is attested](security/releases.md#what-is-attested). |
-| `*.cdx.json` | SBOMs, which say what each file holds, for security scanners |
+| `qordia-sboms-<version>.tar.gz` | The SBOMs, which say what each file holds, for security scanners. See [what is attested](security/releases.md#what-is-attested). Releases up to `0.1.0-rc.2` have them as separate `*.cdx.json` files. |
 | Source code (zip and tar.gz) | GitHub adds these to every release: the repository at the release's tag. Nothing installs from them, and neither `SHA256SUMS` nor the attestations cover them. |
 
 ## Check a file

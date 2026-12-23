@@ -246,7 +246,8 @@ jobs:
           path: ${{ runner.temp }}/msis/*.msi
           if-no-files-found: error
 
-  # What each attestation is of, and SHA256SUMS of the GitHub release's files.
+  # What each attestation is of, SHA256SUMS of the GitHub release's files, and the one archive of the
+  # SBOMs that the release holds.
   subjects:
     name: Subjects
     needs: msi
@@ -305,7 +306,7 @@ jobs:
           subject-checksums: ${{ runner.temp }}/subjects/${{ matrix.kind }}.sha256
           # None for `all`, which attests provenance.
           sbom-path: >-
-            ${{ matrix.kind != 'all' && format('{0}/subjects/{1}.cdx.json', runner.temp, matrix.kind) || '' }}
+            ${{ matrix.kind != 'all' && format('{0}/subjects/sboms/{1}.cdx.json', runner.temp, matrix.kind) || '' }}
           create-storage-record: false
 
       - uses: actions/upload-artifact@v7

@@ -23,7 +23,8 @@ GitHub keeps it:
 - Provenance ([SLSA](https://slsa.dev/spec/v1.1/provenance) v1) of every file of the GitHub
   release, of `SHA256SUMS` and of every npm package: the repository, workflow, tag, commit and run
   that built it, on GitHub's runners.
-- A [CycloneDX](https://cyclonedx.org) SBOM of what each file holds. `npm.cdx.json` describes our
+- A [CycloneDX](https://cyclonedx.org) SBOM of what each file holds, all of them in the release's
+  `qordia-sboms-<version>.tar.gz`. `npm.cdx.json` describes our
   npm packages; `qordia-runtime-<platform>.cdx.json` each platform's runtime, of the crates built
   for it; and `qordia-launcher-win32-<arch>.cdx.json` each Windows launcher. The MSIs hold a runtime
   and a launcher, so both describe them. The crates' SBOMs list build dependencies too, as some of
