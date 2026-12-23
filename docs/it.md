@@ -95,8 +95,8 @@ yet. [Releases and their keys](security/releases.md)
 
 ## What it writes down
 
-One line for each desk, module and app that starts or is turned away, each sign-in, and each call an
-app had no permission to make. Every line carries the hash of the one before, so
+One line for each desk, module and app that starts or is turned away, each sign-in, each call an app
+had no permission to make and, after 0.1.0-rc.2, each tool an [agent](agents.md) used. Every line carries the hash of the one before, so
 `qordia audit verify` finds a line that was changed, added or taken out.
 
 ```json

@@ -1,133 +1,118 @@
 <script setup lang="ts">
-import { OPENING, createDemo } from '../../src/demo/demo';
-import { DESKS } from '../../src/demo/desks';
-import { BROADCAST, LISTEN, MANIFEST, MODULE, REFUSED } from '../../src/figures';
+import { createDemo } from '../../src/demo/demo';
+import { MANIFEST, MODULE, REFUSED } from '../../src/figures';
 import { REPOSITORY } from '../../src/links';
+import AgentDesk from './AgentDesk.vue';
+import ChannelRing from './ChannelRing.vue';
 import CodeFigure from './CodeFigure.vue';
 import DemoDesk from './DemoDesk.vue';
+import OneClick from './OneClick.vue';
 import SiteHeader from './SiteHeader.vue';
 import StateMark from './StateMark.vue';
 
 const controls = createDemo();
-const { demo } = controls;
+const { demo, warm } = controls;
 
-/** Every name the headline can have, each of which fits on one line. */
-const NAMES = [OPENING, ...DESKS.flatMap(({ rows }) => rows.map(({ id }) => id))].map((name) =>
-  name.replaceAll(' ', '\u00a0'),
-);
+/** The runtime is big, so it loads once somebody is about to press something. */
+function onReach({ target }: Event): void {
+  if (target instanceof Element && target.closest('button') !== null) warm();
+}
 </script>
 
 <template>
-  <div class="sky">
+  <div class="dark" @pointerover="onReach" @focusin="onReach">
     <SiteHeader />
-    <div class="hero wrap stack">
-      <div class="open stack">
-        <h1>
-          <span>
-            Nobody should have to type <span class="name">{{ demo.shown.headline }}</span> into six
-            windows.
-          </span>
-          <!-- Room for each name, so that a click never moves the page. -->
-          <span
-            v-for="name in NAMES"
-            :key="name"
-            class="room"
-            aria-hidden="true"
-            :data-text="`Nobody should have to type ${name} into six windows.`"
-          />
-        </h1>
-        <div class="pitch columns">
-          <p class="lead">
-            Qordia is a free, open-source program for Windows. It runs your company's web apps side
-            by side, each in its own window, and links them, so that when you pick a customer in
-            one, the others turn to it.
-          </p>
-          <div class="start stack">
-            <p class="actions">
-              <a class="button" href="/docs/">Read the docs</a>
-              <a class="plain" :href="REPOSITORY">See the source</a>
-            </p>
-            <p class="small">
-              A release candidate is out: <code>npx create-qordia my-desk</code> needs only Node.js.
-            </p>
-          </div>
-        </div>
+    <div class="hero wrap">
+      <div class="open">
+        <h1>Get your web apps on speaking terms.</h1>
+        <p class="lead">
+          Qordia is a free, open-source program for Windows. It opens the web apps your company
+          already has, each in its own window, and links them. Pick a customer in one, and the
+          others turn to it.
+        </p>
+        <p class="actions">
+          <a class="button" href="/docs/start">Build a desk</a>
+          <a class="plain" :href="REPOSITORY">See the source</a>
+        </p>
+        <p class="small">
+          <code>npx create-qordia my-desk</code><br />
+          A release candidate is out. It needs only Node.js.
+        </p>
       </div>
       <DemoDesk :controls="controls" />
     </div>
   </div>
 
   <main id="content">
-    <section class="band wrap columns">
-      <div class="stack narrow">
-        <h2>Your web apps have never met.</h2>
+    <!-- What the page's own cord reaches: the parts that hear the desk above. -->
+    <div class="live" @pointerover="onReach" @focusin="onReach">
+      <section class="band wrap">
+        <ChannelRing class="tap" :channel="1" on aria-hidden="true" />
+        <h2>What one click does</h2>
         <p>
-          Watch somebody in support, sales or trading for an hour and you'll see them copy a name
-          out of one browser tab and paste it into the next. There's nothing wrong with the apps.
-          They just don't know about each other.
+          The red line is channel 1. This page is a window on it too, so what's beside the line
+          changes when you click.
         </p>
-        <p>
-          Qordia is the program that introduces them. It opens the web apps you already have in
-          proper windows, and passes along whatever somebody is working on. Next morning, the
-          windows are back where they were.
+        <div class="columns story">
+          <p>
+            Watch somebody in support, sales or trading for an hour and you'll see them copy a name
+            out of one browser tab and paste it into the next. There's nothing wrong with the apps.
+            They've just never met.
+          </p>
+          <p>
+            Qordia introduces them, and we didn't invent the wiring. It's
+            <a href="/docs/fdc3">FDC3 3.0</a>, an open standard looked after by FINOS. An app
+            written for another FDC3 3.0 desktop runs here as it is. So does one written for 2.x,
+            unless it makes a call that 3.0 dropped.
+          </p>
+        </div>
+        <OneClick :controls="controls" />
+        <p class="small aside">
+          The three apps are made up. The program passing the messages is the one inside Qordia,
+          compiled to WebAssembly. Its ids count up here, and on a real desk they're random.
         </p>
-        <p>
-          It runs on your own computers, and what it saves stays there or goes to your own servers.
-          There's no account to set up and nothing to pay.
-        </p>
-      </div>
-      <div class="scroll wide">
-        <table aria-label="Who Qordia is for">
-          <thead>
-            <tr>
-              <th scope="col" style="width: 32%">If you</th>
-              <th scope="col">Qordia gives you</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <th scope="row">Work in the apps</th>
-              <td>
-                The whole job on screen at once, and one click where there used to be a copy and six
-                pastes
-              </td>
-            </tr>
-            <tr>
-              <th scope="row">Run a small company</th>
-              <td>A shared desk for the team, described in one file. It needs no server</td>
-            </tr>
-            <tr>
-              <th scope="row">Look after IT</th>
-              <td>
-                A say in which desks open, how people sign in and what gets written down.
-                <a href="/it">For IT</a>
-              </td>
-            </tr>
-            <tr>
-              <th scope="row">Build web apps</th>
-              <td>
-                An FDC3 3.0 desktop agent. Your app joins in with a few lines, in whatever framework
-                it uses. <a href="/docs/">Docs</a>
-              </td>
-            </tr>
-            <tr>
-              <th scope="row">Want to change it</th>
-              <td>
-                A small core in Rust, with the rest in modules you can replace.
-                <a href="#contribute">Contribute</a>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
+      </section>
 
-    <section class="band wrap after">
+      <div class="panel">
+        <section id="agents" class="band wrap">
+          <ChannelRing class="tap" :channel="1" on aria-hidden="true" />
+          <h2>An AI agent is one more app, on a shorter leash.</h2>
+          <div class="columns">
+            <div class="stack beside">
+              <p>
+                Give an agent a place on the desk and it can read what the person is looking at,
+                which is the message the windows just got. The desk's file lists the tools it may
+                use and the kinds of message it may see. Nothing else reaches it.
+              </p>
+              <p>
+                For now an agent only reads. Anything that would change the desk is refused until
+                Qordia can ask the person first, which is what we're building next. Agents come with
+                the release after 0.1.0-rc.2.
+              </p>
+              <p>
+                You bring the model. Qordia never calls one, and every tool an agent uses is written
+                down for IT.
+              </p>
+              <p><a href="/docs/agents">Put an agent on a desk</a></p>
+            </div>
+            <AgentDesk class="tools" :controls="controls" />
+          </div>
+        </section>
+      </div>
+      <i
+        v-if="demo.flash > 0 && demo.on.one === 1"
+        :key="demo.flash"
+        class="pulse"
+        aria-hidden="true"
+      />
+    </div>
+
+    <section class="band wrap">
       <h2 style="max-width: 20em">The whole desk fits in a file you could email to somebody.</h2>
       <div class="columns">
-        <CodeFigure class="manifest" :number="1" caption="A complete support desk.">
+        <CodeFigure class="manifest" caption="A complete support desk, qordia.json">
           <div class="sheet">
-            <div v-for="{ code, note } in MANIFEST" :key="note" class="part columns">
+            <div v-for="{ code, note } in MANIFEST" :key="note" class="part">
               <pre tabindex="0"><code>{{ code }}</code></pre>
               <p>{{ note }}</p>
             </div>
@@ -135,17 +120,17 @@ const NAMES = [OPENING, ...DESKS.flatMap(({ rows }) => rows.map(({ id }) => id))
         </CodeFigure>
         <div class="stack beside">
           <p>
-            The file is called <code>qordia.json</code>, and Fig. 1 is all of one. It says which web
-            apps are on the desk, where each of them lives, and which ones open together.
+            It says which web apps are on the desk, where each of them lives, and which ones open
+            together. Put it on your web server, and everybody who opens it gets the same desk. Edit
+            it, and they have the new one the next time they start.
           </p>
           <p>
-            Put it on your web server and everybody who opens it gets the same desk. Edit it, and
-            they have the new desk the next time they start Qordia. There is one Qordia program for
-            everybody, so nothing has to be built or packaged in between.
+            There is one Qordia program for everybody, so nothing has to be built or packaged in
+            between. Next morning, the windows are back where each person left them.
           </p>
           <p>
-            A team of five can keep the file in a shared folder and stop there, with no sign-in and
-            no database. Both are there later, if somebody asks for them.
+            A team of five can keep the file in a shared folder and stop there, with no server, no
+            sign-in and nothing to pay. The rest is there later, if somebody asks for it.
           </p>
           <p><a href="/docs/manifest">Every field of the manifest</a></p>
         </div>
@@ -153,225 +138,300 @@ const NAMES = [OPENING, ...DESKS.flatMap(({ rows }) => rows.map(({ id }) => id))
     </section>
 
     <section class="band wrap after">
-      <h2>We didn't invent the wiring.</h2>
+      <h2>You need Node.js. That's the list.</h2>
       <div class="columns">
         <div class="stack beside">
           <p>
-            Apps on the desk talk over FDC3 3.0, an open standard that came out of finance and is
-            looked after by FINOS. We implement it and add nothing: <code>window.fdc3</code> is only
-            what the standard says.
+            Nobody who builds a desk compiles Qordia, or installs Rust. The command line fetches the
+            same signed program your users run, checks it, and opens your desk in it.
           </p>
           <p>
-            An app written for another FDC3 3.0 desktop runs here as it is. So does one written for
-            2.x, unless it makes a call that 3.0 dropped.
+            A new desk also knows how to brief Claude Code, Codex, Cursor and Copilot. It holds its
+            own rules for them, and <code>qordia mcp</code> lets them check their work the way
+            Qordia would. <a href="/docs/ai-coding-tools">How that works</a>
           </p>
-          <p>If your app has never heard of FDC3, these two figures are the job.</p>
+          <p><a href="/docs/cli">Every command</a></p>
         </div>
-        <CodeFigure
-          class="third"
-          :number="2"
-          caption="What the customer list had to add."
-          :code="BROADCAST"
-        />
-        <CodeFigure
-          class="third"
-          :number="3"
-          caption="What the orders app had to add, in React."
-          :code="LISTEN"
-        />
+        <div class="wide">
+          <table aria-label="Commands" class="commands">
+            <tbody>
+              <tr>
+                <th scope="row"><code>npx create-qordia my-desk</code></th>
+                <td>Two linked apps, in React, Vue, Svelte or plain JavaScript</td>
+              </tr>
+              <tr>
+                <th scope="row"><code>npm run dev</code></th>
+                <td>Opens the desk. Change an app's code, and its window reloads</td>
+              </tr>
+              <tr>
+                <th scope="row"><code>npx qordia add app blotter</code></th>
+                <td>One more app</td>
+              </tr>
+              <tr>
+                <th scope="row"><code>npx qordia add module channel-log</code></th>
+                <td>Something of your own around the apps, as the dock is</td>
+              </tr>
+              <tr>
+                <th scope="row"><code>npx qordia add extension pricer --node</code></th>
+                <td>
+                  A program with no window that joins in. Also <code>--rust</code> and
+                  <code>--dotnet</code>, which need their own tools
+                </td>
+              </tr>
+              <tr>
+                <th scope="row"><code>npx qordia validate</code></th>
+                <td>What's wrong with the desk, on which line, and how to fix it</td>
+              </tr>
+              <tr>
+                <th scope="row"><code>npm run package</code></th>
+                <td>The desk for a web server. Add <code>-- --installer</code> for an installer</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </div>
     </section>
 
-    <div style="background: var(--mint)">
+    <div class="dark">
       <section class="band wrap">
-        <h2 style="max-width: 17em">Then somebody from IT asks what it's allowed to do.</h2>
+        <h2>If you don't like our dock, take it off.</h2>
         <div class="columns">
           <div class="stack beside">
             <p>
-              They decide that, in Group Policy or Intune, and what they decide beats both the
-              manifest and the person at the desk.
+              The dock is a module. So are the launcher, the box that asks which app should open
+              something, the notifications, the settings and the inspector. All of them are built on
+              the public module API and nothing else, so whatever ours can do, yours can.
             </p>
             <p>
-              When policy stops something, the message names the setting that did it and says what
-              would let it through. Whoever picks up the phone has something to go on.
+              Colours, type and sounds live apart from that, in a theme: a package with no code in
+              it that restyles the lot.
             </p>
+            <p><a href="/docs/modules">Write a module</a></p>
           </div>
           <CodeFigure
-            class="wide message"
-            :number="4"
-            caption="A desk from an address that IT has not allowed."
-            :code="REFUSED"
+            class="wide"
+            caption="All the code of a module that writes down whatever is said on channel 1"
+            :code="MODULE"
           />
         </div>
-        <div class="scroll" tabindex="0">
-          <table aria-label="What IT can control" style="min-width: 620px">
-            <thead>
-              <tr>
-                <th scope="col" style="width: 30%">They ask</th>
-                <th scope="col">You say</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <th scope="row">Can people open any desk they like?</th>
-                <td>Only from addresses on your list, or signed with your key</td>
-              </tr>
-              <tr>
-                <th scope="row">Whose login is it?</th>
-                <td>
-                  Yours, over OpenID Connect, in the person's own browser. The refresh token never
-                  reaches a web page
-                </td>
-              </tr>
-              <tr>
-                <th scope="row">Where does the data sit?</th>
-                <td>On the computer, or in your own Postgres, SQL Server, MongoDB or S3</td>
-              </tr>
-              <tr>
-                <th scope="row">Can we see what happened?</th>
-                <td>
-                  Every start, sign-in and refusal is in an audit file that shows tampering. Copies
-                  can go to your SIEM
-                </td>
-              </tr>
-              <tr>
-                <th scope="row">Will it get through our proxy?</th>
-                <td>
-                  It uses the computer's proxy settings, signs in as the Windows user, and copes
-                  with TLS inspection
-                </td>
-              </tr>
-            </tbody>
-          </table>
+        <div class="photos">
+          <figure>
+            <img src="/photos/dock.png" width="52" height="1392" alt="" loading="lazy" />
+            <figcaption>The dock</figcaption>
+          </figure>
+          <figure>
+            <img
+              src="/photos/launcher.png"
+              width="560"
+              height="400"
+              alt="A search box over a list of the desk's apps, workspaces and commands."
+              loading="lazy"
+            />
+            <figcaption>The launcher, on Ctrl+Space</figcaption>
+          </figure>
+          <figure>
+            <img
+              src="/photos/inspector.png"
+              width="620"
+              height="400"
+              alt="Tables of the desk's windows, its modules with their permissions, and its channels."
+              loading="lazy"
+            />
+            <figcaption>The inspector, for developers</figcaption>
+          </figure>
         </div>
-        <p><a href="/it">The page to take to the security review</a></p>
       </section>
     </div>
 
-    <section class="band wrap columns">
-      <div class="stack half">
-        <h2>If you don't like our dock, take it off.</h2>
-        <p>
-          The dock is a module. So is the launcher, the box that asks which app should open
-          something, the notifications, the settings page and the inspector. All of them are built
-          on the public module API and nothing else, so whatever ours can do, yours can.
-        </p>
-        <p>
-          Colours, type and sounds live apart from all that, in a theme: a package with no code in
-          it that restyles the lot.
-        </p>
-        <p><a href="/docs/modules">Write a module</a></p>
+    <section class="band wrap">
+      <h2 style="max-width: 17em">Then somebody from IT asks what it's allowed to do.</h2>
+      <div class="columns">
+        <div class="stack beside">
+          <p>
+            They decide that, in Group Policy or Intune, and what they decide beats both the desk's
+            file and the person sitting at it.
+          </p>
+          <p>
+            When policy stops something, the message names the setting that did it and says what
+            would let it through. Whoever picks up the phone has something to go on.
+          </p>
+          <p><a href="/it">The page to take to the security review</a></p>
+        </div>
+        <CodeFigure
+          class="wide message"
+          caption="A desk from an address that IT has not allowed"
+          :code="REFUSED"
+        />
       </div>
-      <CodeFigure
-        class="module"
-        :number="5"
-        caption="All the code in a module that writes down whatever is said on channel 1."
-        :code="MODULE"
-      />
+      <table aria-label="What IT can control">
+        <thead>
+          <tr>
+            <th scope="col" style="width: 34%">They ask</th>
+            <th scope="col">You say</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">Can people open any desk they like?</th>
+            <td>Only from addresses on your list, or signed with your key</td>
+          </tr>
+          <tr>
+            <th scope="row">Whose login is it?</th>
+            <td>
+              Yours, over OpenID Connect, in the person's own browser. The refresh token never
+              reaches a web page
+            </td>
+          </tr>
+          <tr>
+            <th scope="row">Where does the data sit?</th>
+            <td>On the computer, or in your own Postgres, SQL Server, MongoDB or S3</td>
+          </tr>
+          <tr>
+            <th scope="row">Can people take it out of the apps?</th>
+            <td>
+              You say where they may paste, whether they may print or save files, and whether
+              screenshots come out black
+            </td>
+          </tr>
+          <tr>
+            <th scope="row">Can we keep AI agents off it?</th>
+            <td>All of them, or all but the ones you name</td>
+          </tr>
+          <tr>
+            <th scope="row">Can we see what happened?</th>
+            <td>
+              Starts, sign-ins, refusals and each tool an agent used go in an audit file. Its lines
+              are chained, so a changed one shows. Copies can go to your SIEM
+            </td>
+          </tr>
+          <tr>
+            <th scope="row">Will it get through our proxy?</th>
+            <td>
+              It uses the computer's proxy settings, signs in as the Windows user, and copes with
+              TLS inspection
+            </td>
+          </tr>
+        </tbody>
+      </table>
     </section>
 
-    <div style="background: var(--pale)">
+    <div class="panel">
       <section id="status" class="band wrap">
-        <h2 style="max-width: 18em">What you would otherwise find out in week two of the pilot.</h2>
+        <h2>What works today, and what nobody has tried</h2>
         <p>
-          Qordia is at its first release candidate. This is where each part stood in December 2026.
+          Qordia is at its release candidates for 0.1.0. This is where each part stood in December
+          2026, on Windows 11. For the Mac, read the last row.
         </p>
-        <div class="scroll" tabindex="0">
-          <table aria-label="What works today" style="min-width: 720px">
-            <thead>
-              <tr>
-                <th scope="col" style="width: 36%">Part</th>
-                <th scope="col" style="width: 20%">State</th>
-                <th scope="col">What we have to show for it</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <th scope="row">The FDC3 3.0 agent</th>
-                <td><StateMark done="all">Works</StateMark></td>
-                <td>
-                  It passes all 137 tests of the FINOS conformance suite, on Windows 11.
-                  <a href="/docs/conformance">The run</a>
-                </td>
-              </tr>
-              <tr>
-                <th scope="row">Layouts and state in your database</th>
-                <td><StateMark done="all">Works</StateMark></td>
-                <td>
-                  Our services for four databases pass one test suite. You can run it against your
-                  own service
-                </td>
-              </tr>
-              <tr>
-                <th scope="row">Modules, themes and translations</th>
-                <td><StateMark done="all">Works</StateMark></td>
-                <td>Our own dock is one of the modules</td>
-              </tr>
-              <tr>
-                <th scope="row">Policy, audit and corporate proxies</th>
-                <td><StateMark done="half">Windows only</StateMark></td>
-                <td>
-                  Tested with the real program on Windows. Written for macOS and never run there
-                </td>
-              </tr>
-              <tr>
-                <th scope="row">Cookies kept apart by app, copy protection, and roles</th>
-                <td><StateMark done="half">Windows only</StateMark></td>
-                <td>
-                  Tested with the real program on Windows. Nobody has tried roles with Entra ID or
-                  Okta yet
-                </td>
-              </tr>
-              <tr>
-                <th scope="row">Building a desk with an AI coding tool</th>
-                <td><StateMark done="half">Works</StateMark></td>
-                <td>
-                  A new desk tells the tool its rules, and <code>qordia mcp</code> checks its
-                  changes as the runtime would. Tested in Claude Code and with the MCP Inspector,
-                  not yet in Cursor or Copilot.
-                  <a href="/docs/ai-coding-tools">How</a>
-                </td>
-              </tr>
-              <tr>
-                <th scope="row">AI agents as apps on the desk</th>
-                <td><StateMark done="half">Read only</StateMark></td>
-                <td>
-                  An agent uses only the tools its desk lists, and each use has an audit record. It
-                  changes nothing yet: that waits for a way to ask the user.
-                  <a href="/docs/agents">What it may do</a>
-                </td>
-              </tr>
-              <tr>
-                <th scope="row">Citrix, Azure Virtual Desktop, accessibility</th>
-                <td><StateMark done="none">Next</StateMark></td>
-                <td>Nobody has tested these yet</td>
-              </tr>
-              <tr>
-                <th scope="row">Node.js services that join the desk</th>
-                <td><StateMark done="none">After that</StateMark></td>
-                <td>Designed, not started</td>
-              </tr>
-              <tr>
-                <th scope="row">One-line install, signed releases, updates</th>
-                <td><StateMark done="half">Release candidate</StateMark></td>
-                <td>
-                  Release candidates of 0.1.0 are out, and the CLI fetches the runtime, so nobody
-                  needs Rust. Each version the launcher or the CLI fetches is checked against its
-                  release's signed statement. The MSIs are not signed with Authenticode yet.
-                  <a href="/docs/security/releases">How</a>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+        <table aria-label="What works today">
+          <thead>
+            <tr>
+              <th scope="col" style="width: 34%">Part</th>
+              <th scope="col" style="width: 20%">State</th>
+              <th scope="col">What we have to show for it</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">The FDC3 3.0 agent</th>
+              <td><StateMark done="all">Works</StateMark></td>
+              <td>
+                It passes all 137 tests of the FINOS conformance suite, on Windows 11.
+                <a href="/docs/conformance">The run</a>
+              </td>
+            </tr>
+            <tr>
+              <th scope="row">Layouts and state in your database</th>
+              <td><StateMark done="all">Works</StateMark></td>
+              <td>
+                Our services for Postgres, SQL Server, MongoDB and S3 pass one test suite. You can
+                run it against your own service
+              </td>
+            </tr>
+            <tr>
+              <th scope="row">Modules, themes and translations</th>
+              <td><StateMark done="all">Works</StateMark></td>
+              <td>Our own dock, launcher, settings and inspector are built with them</td>
+            </tr>
+            <tr>
+              <th scope="row">Programs with no window, in Node.js, Rust or .NET</th>
+              <td><StateMark done="half">Windows only</StateMark></td>
+              <td>
+                The conformance suite passes from Node.js too, but for the one test that needs a
+                window. <a href="/docs/node">How they join</a>
+              </td>
+            </tr>
+            <tr>
+              <th scope="row">Policy, audit and corporate proxies</th>
+              <td><StateMark done="half">Windows only</StateMark></td>
+              <td>
+                Tested with the real program on Windows. Written for macOS and never run there
+              </td>
+            </tr>
+            <tr>
+              <th scope="row">Cookies kept apart by app, copy protection, and roles</th>
+              <td><StateMark done="half">Windows only</StateMark></td>
+              <td>
+                Tested with the real program on Windows. Nobody has tried roles with Entra ID or
+                Okta yet
+              </td>
+            </tr>
+            <tr>
+              <th scope="row">Coming back after a crash, and opening while your server is down</th>
+              <td><StateMark done="half">Windows only</StateMark></td>
+              <td>
+                Our tests crash the pages, hang an app and take the server away. Only a signed desk
+                opens without its server. <a href="/docs/resilience">What happens when</a>
+              </td>
+            </tr>
+            <tr>
+              <th scope="row">Building a desk with an AI coding tool</th>
+              <td><StateMark done="half">Tried in one</StateMark></td>
+              <td>
+                Tested in Claude Code and with the MCP Inspector, not yet in Codex, Cursor or
+                Copilot
+              </td>
+            </tr>
+            <tr>
+              <th scope="row">AI agents as apps on the desk</th>
+              <td><StateMark done="half">Read only</StateMark></td>
+              <td>
+                Comes with the release after 0.1.0-rc.2. An agent changes nothing yet: that waits
+                for a way to ask the person
+              </td>
+            </tr>
+            <tr>
+              <th scope="row">One-line install, signed releases, updates</th>
+              <td><StateMark done="half">Release candidate</StateMark></td>
+              <td>
+                Each version is checked against its release's signed statement. The MSIs are not
+                signed with Authenticode yet, so Windows may warn about one you download.
+                <a href="/docs/security/releases">How</a>
+              </td>
+            </tr>
+            <tr>
+              <th scope="row">Citrix, Azure Virtual Desktop and screen readers</th>
+              <td><StateMark done="none">Not tried</StateMark></td>
+              <td>
+                There's a guide to each, and axe finds no accessibility problem in Qordia's own
+                windows. Nobody has yet run a desk there, or listened to one
+              </td>
+            </tr>
+            <tr>
+              <th scope="row">macOS</th>
+              <td><StateMark done="none">Not tried</StateMark></td>
+              <td>
+                It builds and passes its tests on a Mac in CI. Nobody has used a desk on one yet.
+                <a href="/docs/platforms">Supported platforms</a>
+              </td>
+            </tr>
+          </tbody>
+        </table>
       </section>
     </div>
 
-    <div class="dark" style="background: var(--blue)">
+    <div class="dark">
       <section id="contribute" class="band wrap">
-        <h2 style="max-width: 19em">
-          We keep functions under sixty lines, and we are not flexible about it.
-        </h2>
+        <h2>Working on Qordia itself</h2>
         <div class="columns">
           <div class="stack beside">
             <p>
@@ -389,7 +449,7 @@ const NAMES = [OPENING, ...DESKS.flatMap(({ rows }) => rows.map(({ id }) => id))
               <a class="plain" href="/docs/adr/">Read the decisions</a>
             </p>
           </div>
-          <div class="scroll wide">
+          <div class="wide">
             <table aria-label="House rules">
               <thead>
                 <tr>
@@ -433,57 +493,26 @@ const NAMES = [OPENING, ...DESKS.flatMap(({ rows }) => rows.map(({ id }) => id))
 
 <style scoped>
 .hero {
-  gap: clamp(22px, 2.2vw, 32px);
-  padding-top: clamp(18px, 2.2vw, 34px);
-  padding-bottom: clamp(44px, 4vw, 60px);
+  --end: 28px;
+  --reach: calc(var(--edge) / 2);
+
+  display: grid;
+  gap: 40px 56px;
+  padding-top: clamp(20px, 3.4vw, 52px);
+  padding-bottom: var(--end);
 }
 
 .open {
-  gap: clamp(16px, 1.6vw, 22px);
-  container-type: inline-size;
-}
-
-h1 {
-  display: grid;
-  text-wrap: wrap;
-}
-
-h1 > * {
-  grid-area: 1 / 1;
-}
-
-.room::before {
-  visibility: hidden;
-  content: attr(data-text);
-}
-
-@container (max-width: 420px) {
-  h1 {
-    text-wrap: balance;
-  }
-}
-
-h1 .name {
-  text-decoration: underline 0.07em;
-  text-underline-offset: 0.12em;
-  white-space: nowrap;
-}
-
-.pitch {
-  gap: 18px 64px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
 }
 
 .lead {
-  flex: 2 1 480px;
-  min-width: 0;
-  max-width: 46em;
-  font-size: clamp(20px, 17px + 0.5vw, 24px);
-  line-height: 1.45;
-}
-
-.start {
-  flex: 1 1 340px;
-  gap: 8px;
+  max-width: 34em;
+  color: #d5e2e2;
+  font-size: clamp(19px, 17px + 0.35vw, 21px);
+  line-height: 1.5;
 }
 
 .actions {
@@ -499,38 +528,146 @@ h1 .name {
   font-weight: 600;
 }
 
+.open .small code {
+  color: #fff;
+  font-size: 17px;
+  line-height: 1.8;
+}
+
+@media (min-width: 1080px) {
+  .hero {
+    /* The page's cord crosses the first column and the gap, to the middle of the margin. */
+    --reach: calc(62.5% + 56px + var(--edge) / 2);
+
+    grid-template-columns: minmax(0, 5fr) minmax(0, 8fr);
+  }
+
+  .open {
+    padding-top: 30px;
+  }
+}
+
+.live {
+  position: relative;
+}
+
+/* The page's cord, down the margin from the desk to the last part that listens. */
+.live .band {
+  position: relative;
+}
+
+.live .band::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--edge) / 2 - 2px);
+  width: 4px;
+  background: #ff3b25;
+  content: '';
+}
+
+.live .panel .band::before {
+  bottom: auto;
+  height: calc(var(--space) + 20px);
+}
+
+.tap {
+  position: absolute;
+  top: calc(var(--space) + 0.5 * var(--h2) - 13px);
+  left: calc(var(--edge) / 2 - 13px);
+  background: var(--paper);
+}
+
+/* What the desk says, on its way down the cord. */
+.pulse {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--edge);
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.pulse::before {
+  position: absolute;
+  left: calc(50% - 2px);
+  width: 4px;
+  height: 160px;
+  background: #fff;
+  content: '';
+  animation: down 1.1s ease-in both;
+}
+
+@keyframes down {
+  from {
+    top: -160px;
+  }
+
+  to {
+    top: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pulse {
+    display: none;
+  }
+}
+
+.panel .tap {
+  background: var(--panel);
+}
+
+/* Where the margin is narrower than the ring. */
+@media (max-width: 560px) {
+  .tap {
+    left: 1px;
+    transform: scale(0.65);
+    transform-origin: left;
+  }
+}
+
 .band {
-  padding-top: clamp(56px, 6.5vw, 92px);
-  padding-bottom: clamp(56px, 6.5vw, 92px);
+  --space: clamp(56px, 6.5vw, 96px);
+  --h2: clamp(30px, 20px + 2vw, 48px);
+
+  padding-top: var(--space);
+  padding-bottom: var(--space);
 }
 
 .band:not(.columns) {
   display: flex;
   flex-direction: column;
-  gap: clamp(26px, 3vw, 42px);
+  gap: clamp(26px, 3vw, 40px);
 }
 
-/* A white section after another white one. */
+/* A section on the same ground as the one before it. */
 .after {
   padding-top: 0;
 }
 
-h2 {
-  font-size: clamp(30px, 18px + 2.3vw, 52px);
-  line-height: 1.08;
-  letter-spacing: -0.025em;
+.panel {
+  background: var(--panel);
 }
 
-.narrow {
-  flex: 5 1 360px;
+h2 {
+  font-size: var(--h2);
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+}
+
+.story > p {
+  flex: 1 1 380px;
+}
+
+.aside {
+  max-width: 62ch;
+  color: var(--muted);
 }
 
 .beside {
   flex: 4 1 320px;
-}
-
-.half {
-  flex: 6 1 380px;
 }
 
 .wide {
@@ -541,20 +678,18 @@ h2 {
   flex: 7 1 520px;
 }
 
-.module {
-  flex: 7 1 460px;
-}
-
-.third {
-  flex: 4 1 340px;
+.tools {
+  flex: 12 1 560px;
 }
 
 .part {
+  display: flex;
+  flex-wrap: wrap;
   gap: 2px 28px;
 }
 
 .part pre {
-  flex: 3 1 440px;
+  flex: 3 1 420px;
   min-width: 0;
   overflow-x: auto;
 }
@@ -562,14 +697,92 @@ h2 {
 .part p {
   flex: 1 1 190px;
   padding: 1px 0 8px;
-  color: var(--blue);
-  font: italic 16px/1.4 var(--serif);
+  color: var(--teal);
+  font: 500 16px/1.4 var(--sans);
+}
+
+@media (min-width: 641px) {
+  .commands th {
+    width: 52%;
+  }
+}
+
+.commands code {
+  font-size: 15px;
+}
+
+.commands td code {
+  white-space: nowrap;
+}
+
+/* On a phone each row is a paragraph under its name, for a table would not fit. */
+@media (max-width: 640px) {
+  table,
+  tbody,
+  tr,
+  :is(th, td) {
+    display: block;
+  }
+
+  thead {
+    display: none;
+  }
+
+  tr {
+    padding: 14px 0;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .dark tr {
+    border-color: rgb(255 255 255 / 28%);
+  }
+
+  :is(th, td) {
+    width: auto;
+    padding: 0 0 4px;
+    border: 0;
+  }
 }
 
 .message :deep(code) {
-  font-size: 18px;
-  font-weight: 400;
+  font-size: 17px;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
+}
+
+.photos {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 24px;
+}
+
+.photos figure:last-child {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 1080px) {
+  .photos {
+    grid-template-columns: auto minmax(0, 560fr) minmax(0, 621fr);
+  }
+
+  .photos figure:last-child {
+    grid-column: auto;
+  }
+}
+
+.photos img {
+  display: block;
+  box-sizing: border-box;
+  max-width: 100%;
+  height: 400px;
+  object-fit: cover;
+  object-position: top left;
+  border: 1px solid rgb(255 255 255 / 25%);
+}
+
+.photos figcaption {
+  margin-top: 8px;
+  color: var(--soft);
+  font-size: 16px;
 }
 </style>

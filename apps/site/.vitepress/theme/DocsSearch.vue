@@ -129,11 +129,16 @@ dialog {
   padding: 0;
   border: 0;
   border-radius: 8px;
+  background: #fff;
   color: var(--ink);
 }
 
+dialog :focus-visible {
+  outline-color: var(--ink);
+}
+
 dialog::backdrop {
-  background: rgb(8 22 43 / 60%);
+  background: rgb(7 30 38 / 70%);
 }
 
 form {
@@ -162,12 +167,13 @@ li a {
   display: block;
   padding: 9px 10px;
   border-radius: 4px;
+  color: inherit;
   line-height: 1.4;
   text-decoration: none;
 }
 
 li a:is(:hover, :focus-visible) {
-  background: var(--pale);
+  background: var(--panel);
   color: inherit;
 }
 

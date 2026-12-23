@@ -71,7 +71,7 @@ export default defineConfig({
   },
   head: [
     ['link', { rel: 'icon', href: '/icon.svg', type: 'image/svg+xml' }],
-    ['meta', { name: 'theme-color', content: '#4db2ff' }],
+    ['meta', { name: 'theme-color', content: '#0b2a34' }],
     ['meta', { property: 'og:type', content: 'website' }],
     ['meta', { property: 'og:image', content: `${HOST}/card.png` }],
     ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
@@ -84,7 +84,7 @@ export default defineConfig({
     ['meta', { property: 'og:title', content: title }],
     ['meta', { property: 'og:description', content: description }],
     ...assets
-      .filter((file) => /(roboto-serif-latin-opsz|libre-franklin-latin-wght)-normal/.test(file))
+      .filter((file) => /radio-canada(-big)?-latin-wght-normal/.test(file))
       .map((href): HeadConfig => {
         return ['link', { rel: 'preload', href, as: 'font', type: 'font/woff2', crossorigin: '' }];
       }),

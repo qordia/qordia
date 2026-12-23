@@ -1,6 +1,6 @@
 /** The made-up desks of the home page's demo. */
 import type { Context } from '@finos/fdc3-context';
-import type { PlatformManifest } from '@qordia/protocol';
+import type { App, PlatformManifest } from '@qordia/protocol';
 
 /** The demo's windows, from left to right. The first is the list people click in. */
 export const WINDOWS = ['one', 'two', 'three'] as const;
@@ -161,21 +161,45 @@ const trading: DemoDesk = {
 
 export const DESKS = [support, trading] as const;
 
-/**
- * The desk's manifest, with an app for each window, and one for the page's headline, which hears
- * the desk as a window does.
- */
-export function manifest({ titles }: DemoDesk): PlatformManifest {
-  const apps = { ...titles, headline: 'Headline' };
+/** The desk's agent, and the page itself, which hears the desk as a window does. */
+export const AGENT = 'assistant';
+export const PAGE = 'page';
+
+/** The app in `window`. */
+export const appIn = ({ titles }: DemoDesk, window: Window): string => titles[window].toLowerCase();
+
+/** The tools the desk's manifest lists for its agent. */
+export const LISTED = ['get_context', 'find_apps', 'open_app'];
+
+/** The tools a visitor may try as the agent, and what each does. */
+export const TOOLS = [
+  { name: 'get_context', does: 'Reads what the person picked' },
+  { name: 'find_apps', does: 'Lists the apps on the desk' },
+  { name: 'open_app', does: 'Would open an app, which is a change' },
+  { name: 'list_windows', does: "Only reads, but isn't on its list" },
+];
+
+/** The desk's manifest. */
+export function manifest(desk: DemoDesk): PlatformManifest {
+  const app = (appId: string, title: string, more: Partial<App>): App => ({
+    appId,
+    title,
+    type: 'web',
+    details: { url: `${appId}.html` },
+    ...more,
+  });
+  // What the dock has, to put windows on channels.
+  const moves: Partial<App> = { permissions: ['channels.manage'] };
   return {
     platform: { id: 'demo', name: 'Demo' },
-    apps: Object.entries(apps).map(([appId, title]) => ({
-      appId,
-      title,
-      type: 'web',
-      details: { url: `${appId}.html` },
-      // What the dock has, to put windows on channels.
-      permissions: ['channels.manage'],
-    })),
+    apps: [
+      ...WINDOWS.map((window) => app(appIn(desk, window), desk.titles[window], moves)),
+      app(PAGE, 'This page', moves),
+      app(AGENT, 'Assistant', {
+        permissions: ['apps.launch'],
+        interop: { userChannels: { listensFor: [desk.context(desk.first).type] } },
+        agent: { tools: LISTED },
+      }),
+    ],
   };
 }

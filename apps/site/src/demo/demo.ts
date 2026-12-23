@@ -2,19 +2,21 @@
 import { reactive } from 'vue';
 
 import { DESKS, type DemoDesk, type Window } from './desks';
-import { type Listener, type LiveDesk, startDesk } from './live';
+import { type Answer, type Listener, type LiveDesk, type Message, startDesk } from './live';
 
-const HEARERS = ['two', 'three'] as const;
-
-/** The headline's name before anybody has picked one. */
-export const OPENING = 'the same name';
+const HEARERS = ['two', 'three', 'page'] as const;
+const LIST = new Intl.ListFormat('en-GB');
 
 interface Demo {
   desk: DemoDesk;
   /** The row picked in the first window. */
   picked: string;
-  /** The row each listener shows. */
-  shown: Record<Listener, string>;
+  /** The row each window that listens shows. */
+  shown: Record<Exclude<Window, 'one'>, string>;
+  /** What the page last heard, if it has heard anything. */
+  heard: Message | undefined;
+  /** What the runtime last answered the agent. */
+  answer: Answer | undefined;
   /** The user channel each window is on. */
   on: Record<Window, number>;
   /** What just happened, in words. */
@@ -31,6 +33,8 @@ export interface DemoControls {
   open: (desk: DemoDesk) => Promise<void>;
   pick: (row: string) => Promise<void>;
   join: (window: Window, channel: number) => Promise<void>;
+  /** Uses a tool as the desk's agent. */
+  ask: (tool: string) => Promise<void>;
 }
 
 /** The desk as it opens: every window on channel 1, showing the first row. */
@@ -39,27 +43,35 @@ function opened(desk: DemoDesk): Demo {
   return {
     desk,
     picked: first,
-    shown: { two: first, three: first, headline: OPENING },
+    shown: { two: first, three: first },
+    heard: undefined,
+    answer: undefined,
     on: { one: 1, two: 1, three: 1 },
-    said: `All three windows are on channel 1. Click a ${row}, then put ${titles.two} on channel 2 and click another.`,
+    said: `Every window is on channel 1. Click a ${row}, then put ${titles.two} on channel 2 and click another.`,
     flash: 0,
   };
 }
 
 /** What happened when the first window said `row`. */
 function afterSaying({ desk: { titles }, on }: Demo, row: string, heard: Set<Listener>): string {
-  const names = (windows: Window[]): string =>
-    windows.map((window) => titles[window]).join(' and ');
-  const got = HEARERS.filter((window) => heard.has(window));
-  const missed = HEARERS.filter((window) => !heard.has(window));
+  const names = { ...titles, page: 'this page' };
+  const did = (listeners: Listener[], what: string): string[] => {
+    const all = LIST.format(listeners.map((listener) => names[listener]));
+    return listeners.length > 0
+      ? [`${all.charAt(0).toUpperCase()}${all.slice(1)} ${what} it.`]
+      : [];
+  };
   return [
     `${titles.one} said ${row} on channel ${String(on.one)}.`,
-    got.length > 0 ? `${names(got)} heard it.` : '',
-    missed.length > 0 ? `${names(missed)} missed it.` : '',
-    heard.has('headline') ? '' : 'The headline is on channel 1, so it stayed.',
-  ]
-    .filter((sentence) => sentence !== '')
-    .join(' ');
+    ...did(
+      HEARERS.filter((listener) => heard.has(listener)),
+      'heard',
+    ),
+    ...did(
+      HEARERS.filter((listener) => !heard.has(listener)),
+      'missed',
+    ),
+  ].join(' ');
 }
 
 /** What happened when `window` moved to another channel. */
@@ -86,9 +98,10 @@ export function createDemo(start: typeof startDesk = startDesk): DemoControls {
   let live: Promise<LiveDesk> | undefined;
 
   function running(): Promise<LiveDesk> {
-    live ??= start(demo.desk, (listener, row) => {
+    live ??= start(demo.desk, (listener, message) => {
       heard.add(listener);
-      demo.shown[listener] = row;
+      if (listener === 'page') demo.heard = message;
+      else demo.shown[listener] = message.context.name ?? '';
     });
     return live;
   }
@@ -133,6 +146,11 @@ export function createDemo(start: typeof startDesk = startDesk): DemoControls {
         demo.on[window] = channel;
         demo.flash = 0;
         demo.said = afterJoining(demo, window);
+      }),
+    ask: (tool) =>
+      turn(async () => {
+        const desk = await running();
+        demo.answer = await desk.ask(tool);
       }),
   };
 }

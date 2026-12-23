@@ -22,7 +22,7 @@ const next = computed(() => {
 </script>
 
 <template>
-  <div class="sky">
+  <div class="dark">
     <SiteHeader><DocsSearch /></SiteHeader>
   </div>
   <div class="docs wrap">
@@ -81,7 +81,7 @@ main {
 
 .here p {
   margin-bottom: 4px;
-  font: 600 17px/1.4 var(--serif);
+  font: 600 17px/1.4 var(--big);
 }
 
 .here :deep(a) {

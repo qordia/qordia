@@ -35,7 +35,7 @@ nav {
 
 p {
   margin-bottom: 2px;
-  font: 600 17px/1.4 var(--serif);
+  font: 600 17px/1.4 var(--big);
 }
 
 a {

@@ -3,7 +3,7 @@ import SiteHeader from './SiteHeader.vue';
 </script>
 
 <template>
-  <div class="sky">
+  <div class="dark">
     <SiteHeader />
     <main id="content" class="wrap stack">
       <h1>There is no page here.</h1>

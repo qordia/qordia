@@ -49,12 +49,12 @@
 
 .prose blockquote {
   padding-left: 18px;
-  border-left: 3px solid var(--sky);
+  border-left: 3px solid var(--tail);
 }
 
 .header-anchor {
   margin-left: 0.3em;
-  color: var(--link);
+  color: var(--tail);
   text-decoration: none;
 }
 
@@ -69,7 +69,7 @@
 .prose [class*='language-'] {
   position: relative;
   border: 1px solid var(--line);
-  background: var(--paper);
+  background: #fff;
 }
 
 .prose [class*='language-'] pre {
@@ -91,7 +91,7 @@
   padding: 0 12px;
   border: 1px solid var(--line);
   border-radius: 4px;
-  background: #fff;
+  background: var(--paper);
   color: inherit;
   font: 600 15px var(--sans);
   cursor: pointer;
