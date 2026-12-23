@@ -9,7 +9,7 @@ context or a document. See [ADR 0013](adr/0013-audit-and-telemetry.md) for why i
 
 An audit record says what the runtime did that IT may have to account for: the policy it started
 with, the desk and modules it loaded or refused, who signed in and out, the apps that started and
-closed, and the calls it refused. Storage services record the documents they wrote and deleted,
+closed, what [agents](agents.md) did, and the calls it refused. Storage services record the documents they wrote and deleted,
 and the requests they refused, by place but never by content.
 [`schemas/audit-event.v1.json`](../schemas/audit-event.v1.json) is the record.
 
@@ -23,6 +23,10 @@ and the requests they refused, by place but never by content.
 | `team.loaded`, `team.rejected` | The team's defaults the desk's manifest names loaded, or were refused and the desk does without them. |
 | `auth.signIn`, `auth.signOut`, `auth.sessionLocked`, `auth.sessionExpired` | The user's session changed. |
 | `permission.denied` | An app or a module made a call it has no permission for. |
+| `agent.connected`, `agent.stopped` | An instance of an [agent](agents.md) joined the desk, or left it. |
+| `agent.called` | An agent used a tool, whichever API it called, or was refused it: the tool, how long it took and the sizes of what it gave and got, never what they were. |
+| `agent.received` | A context reached an agent that listens for it: its type, channel and sender. |
+| `agent.rejected` | Machine policy left an agent out of the desk. |
 | `app.launched`, `app.closed` | An app's instance started or closed. |
 | `window.unprotected` | A window opened that should stay out of screenshots and recordings, on a system that cannot keep it out. |
 | `page.failed` | The page of an app or a module crashed or hung, with how. See [when things fail](resilience.md). |
@@ -43,7 +47,8 @@ of its query and its fragment, is replaced by `[redacted]`. Of the records of on
 or module, and for a refused call the same call, ten a minute go out as they happen; one record at
 the end of the minute counts the rest in `count`. Refused bridge clients, which may claim any name,
 count as one, and so do subjects past the first 256 in a minute, so that new names cannot get round
-the limit.
+the limit. Every `agent.called` goes out, since an agent makes at most 60 calls a minute; those it is
+refused past that make one record at the end of the minute.
 
 ### The audit file and its chain
 

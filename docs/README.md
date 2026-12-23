@@ -24,6 +24,7 @@ own.
 | Build a desk with Claude Code, Codex, Copilot or Cursor | [Build with an AI coding tool](ai-coding-tools.md) |
 | Put your web apps on a desk | [The desk manifest](manifest.md) |
 | Have an app tell the others what is picked | [FDC3 3.0 in Qordia](fdc3.md) |
+| Put an AI agent on a desk | [Agents](agents.md) |
 | Add to the desk itself | [Writing a module](modules.md) and [themes](theming.md) |
 | Decide whether it may run at work | [The page for IT](it.md) and [supported platforms](platforms.md) |
 | Pick a file from a release | [Which file to download](downloads.md) |

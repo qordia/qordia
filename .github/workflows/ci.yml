@@ -181,6 +181,11 @@ jobs:
         if: runner.os == 'Windows'
         run: pnpm test:bridge
 
+      # An agent in a window and one outside the desk, which read and change nothing. docs/agents.md
+      - name: Agents
+        if: runner.os == 'Windows'
+        run: pnpm test:agents
+
       # Extensions installed with npm, prebuilt binaries among them, which the desk starts and
       # starts again. docs/manifest.md
       - name: Extensions

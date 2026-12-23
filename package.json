@@ -18,6 +18,7 @@
     "reference": "typedoc",
     "site": "pnpm -r --if-present run build:wasm && pnpm reference && pnpm --filter @qordia/site run build:site",
     "conformance": "node tools/conformance/run.mjs",
+    "test:agents": "pnpm --filter @qordia/cli... --filter @qordia/node... build && node tools/agents/run.mjs",
     "test:audit": "pnpm --filter @qordia/cli... build && node tools/audit/run.mjs",
     "test:telemetry": "pnpm --filter @qordia/cli... build && node tools/telemetry/run.mjs",
     "test:crashes": "node tools/crashes/run.mjs",

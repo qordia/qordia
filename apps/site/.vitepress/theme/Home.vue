@@ -333,6 +333,15 @@ const NAMES = [OPENING, ...DESKS.flatMap(({ rows }) => rows.map(({ id }) => id))
                 </td>
               </tr>
               <tr>
+                <th scope="row">AI agents as apps on the desk</th>
+                <td><StateMark done="half">Read only</StateMark></td>
+                <td>
+                  An agent uses only the tools its desk lists, and each use has an audit record. It
+                  changes nothing yet: that waits for a way to ask the user.
+                  <a href="/docs/agents">What it may do</a>
+                </td>
+              </tr>
+              <tr>
                 <th scope="row">Citrix, Azure Virtual Desktop, accessibility</th>
                 <td><StateMark done="none">Next</StateMark></td>
                 <td>Nobody has tested these yet</td>

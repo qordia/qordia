@@ -161,6 +161,7 @@ which need no window:
 | `get_token` | Get an access token for a service, as the [token broker](security/auth.md) gives a window. |
 | `get_user` | Learn who is signed in. |
 | `fdc3_choose_intent` | Ask the user which app should handle a raised intent. |
+| `list_tools`, `call_tool` | List and use the tools of an [agent](agents.md), for an app that the manifest makes one. `call_tool` takes the tool's `name` and `input`. |
 
 Any other command is refused with `permission_denied`.
 

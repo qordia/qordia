@@ -73,6 +73,7 @@ program may check its `code`:
 | `fdc3` | Standard FDC3 3.0, the same `DesktopAgent` as `window.fdc3` in the desk's windows. |
 | `state` | `get`, `set`, `delete` and `subscribe`, as in the [platform SDK](platform.md). |
 | `auth` | `getToken(scopes)`, `getUser()`, `onSignOut(handler)` and `onSessionChange(handler)`, as in the platform SDK. |
+| `agent` | `tools()` and `call(tool, input)`, for an app that the desk's manifest makes an [agent](agents.md). |
 | `onConnectionChange(handler)` | Calls `handler` with `'reconnecting'`, `'connected'` or `'closed'` as the connection drops, comes back or ends. |
 | `close()` | Leaves the desk. The program exits once nothing else keeps it running. |
 
@@ -87,8 +88,8 @@ program then tries to join again, after half a second, then after twice as long 
 desk that starts again listens at a new port with new secrets.
 
 While it is away, FDC3 calls wait for the desk and time out as they would in a window: a call that
-waits for more than 10 seconds is dropped. The platform calls, `state` and `auth`, reject at once
-with `unavailable`.
+waits for more than 10 seconds is dropped. The platform calls, `state`, `auth` and `agent`, reject at
+once with `unavailable`.
 
 Once it is back, the program is a new instance of its app, with a new `instanceId`. It is on its
 user channel and app channels again, and each of its listeners, for contexts, intents, events, the
