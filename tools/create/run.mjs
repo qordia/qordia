@@ -191,7 +191,7 @@ async function addExtension(desk) {
  */
 async function activated(port, name) {
   const module = await page(port, `-${name}.localhost`, 60_000);
-  const shows = `/Waiting for an instrument|Shared:/.test(document.body.textContent)`;
+  const shows = `/Waiting for an instrument|Shared:/.test(document.body?.textContent)`;
   await until(module, shows, 60_000);
 }
 
