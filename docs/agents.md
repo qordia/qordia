@@ -6,8 +6,8 @@ desk. What sets it apart is that the desk's manifest says what it may do, and th
 records what it does. Whatever API it calls, the same rules hold. [ADR 0023](adr/0023-agents-as-apps.md)
 has the reasons.
 
-For now an agent only reads. The tools that change something on the desk are refused until the desk
-can ask its user to approve them.
+An agent may read by itself. Before it changes something on the desk, such as opening an app, the
+desk [asks its user](#approvals), who can also [stop the agent](#see-and-stop-an-agent) at any time.
 
 ## Make an app an agent
 
@@ -44,14 +44,14 @@ tools that need them, and no others.
 | `list_windows` | Lists the open windows. Needs `windows.manage` | `read` |
 | `<app>__<intent>` | Raises an intent that its app marks for agents | The app says |
 | `share_context` | Broadcasts a context on a channel, or clears one | `change` |
-| `raise_intent` | Raises any other intent | `change` |
+| `raise_intent` | Raises any other intent, or lists the apps that could handle it if there are several | `change` |
 | `open_app` | Opens an app. Needs `apps.launch` | `change` |
 | `arrange_windows` | Moves, resizes, focuses and closes other apps' windows. Needs `windows.manage` | `change` |
 | `save_workspace`, `restore_workspace` | Saves or opens a workspace. Needs `workspaces.manage` | `change` |
-| `notify` | Shows the user a notification | `change` |
+| `notify` | Shows the user a notification: a title and a text, with no buttons | `change` |
 
-An agent uses tools whose risk is `read`. The desk refuses the others, `change` and `irreversible`,
-even if the agent lists them.
+The desk does at once what a tool of the risk `read` is asked for. For `change` and `irreversible`,
+it asks its user first.
 
 ### Make an intent a tool
 
@@ -70,8 +70,10 @@ underscores and the intent: `prices__GetPrice`. An agent uses it once its own `t
 Write the `description` for the model that chooses among tools: what the intent does and when to use
 it, on one line of at most 1,024 characters.
 
-Mark an intent `read` only if handling it changes nothing. It goes only to an instance of the app
-that runs already: it starts none, and asks nobody to choose.
+Mark an intent `read` only if handling it changes nothing, `change` if it changes something that its
+user can put back, and `irreversible` if they cannot, such as an order they send. A tool goes to an
+instance of the app that runs already, and asks nobody to choose. If none runs, a `read` tool is
+refused, and another starts the app once the user allows it.
 
 ## Use the tools
 
@@ -104,11 +106,57 @@ Two things to keep in mind:
 - Keep the key of a model's API out of the page and the program. Call a service of your own that
   holds it, with the user's token from [`auth.getToken`](platform.md#who-signed-in).
 
-An agent may use `window.fdc3` as well. `getCurrentContext` is a use of `get_context`, `findIntent`
-and the other look-ups are uses of `find_apps`, and `raiseIntent` is a use of the intent's own tool.
-`broadcast`, `open` and any other `raiseIntent` are uses of the tools that change something, so they
-are refused. An agent that may use `get_context` may also listen with `addContextListener`, on the
+An agent may use `window.fdc3` as well. `getCurrentContext` is a use of `get_context`, and
+`findIntent` and the other look-ups are uses of `find_apps`. `raiseIntent` is a use of the intent's
+own tool, or of `raise_intent` if it has none. So it is for an intent marked `read` whose app does
+not run, as starting an app changes the desk. `broadcast` is a use of `share_context`, and `open` of
+`open_app`. An agent that may use `get_context` may also listen with `addContextListener`, on the
 channels it declares.
+
+## Approvals
+
+When an agent wants to change something, the desk opens a window that says what: for an agent called
+Assistant, "Assistant wants to open Chart". It names the app that this concerns, and shows the first
+six fields of what the agent wrote, `name` and `id` before the others and the metadata after them,
+marked as the agent's words. The user answers:
+
+- **Deny.**
+- **Allow once.**
+- **Allow until sign-out**, or **until the desk closes** where users do not sign in. The agent may
+  do the same again without asking: open that app, share on that channel, or raise that intent at
+  that app. It ends as the user signs out, stops the agent or quits the desk. The window does not
+  offer it for an `irreversible` tool, for a new workspace, as saving that again replaces it, nor
+  where [policy](policy.md#settings) does not let it.
+
+Anything but a yes is a no: no answer in 60 seconds, a window that is closed, and a user who signs out
+or whose session locks. A [headless desk](bridge.md) has nobody to ask, so it refuses at once.
+
+The window opens on top of the others and leaves the keyboard where it is, so what the user types
+elsewhere answers nothing. A click counts only once a second has passed in which nobody clicked in
+an approval and none opened or closed. No app, module or program can answer for the user: the window
+is the runtime's own, and nothing else has a way to answer it.
+
+An agent has one approval waiting at a time, and a desk eight. A call that would need another
+meanwhile is refused, and one that needs none goes on as ever.
+
+`agent.call` waits for the answer, and so do `window.fdc3` in an agent's window and `@qordia/node`,
+for a minute longer than for other apps. An agent that speaks to the [bridge](bridge.md) with an FDC3
+library of its own may stop waiting before then. If the user allows its request after that, the desk
+still does what it asked.
+
+Test an agent with [`@qordia/testing`](fdc3.md#testing-apps-without-the-runtime), whose `approve`
+answers as the user would.
+
+## See and stop an agent
+
+- A window that an agent opened, changed or sent a context to has the agent's name in its title, such
+  as "Chart (changed by Assistant)", until the user next works in it. On Windows 11 its title bar has
+  the [theme's](theming.md#tokens-and-modes) colours for agents too. A window that an agent opens does
+  not take the keyboard.
+- The desk's tray icon has a menu, **Agents**, with the last three things that each agent did or was
+  refused, and **Stop**. A stopped agent is off the desk: its windows close, its programs are
+  disconnected and what it waits for is refused. It cannot come back until the desk starts again, even
+  if the user signs out and in.
 
 ## What an agent does not get
 
@@ -126,8 +174,14 @@ A refused call rejects with a `QordiaError`. Its `details.reason` says why:
 | `code` | `details.reason` | Why |
 |---|---|---|
 | `permission_denied` | `notListed` | The tool is not in the agent's `tools` |
-| `permission_denied` | `needsApproval` | The tool changes something |
+| `permission_denied` | `denied` | The user said no |
+| `permission_denied` | `noAnswer` | The user did not answer in 60 seconds |
+| `permission_denied` | `closed` | The user closed the approval's window |
+| `permission_denied` | `sessionEnded` | The user signed out, or their session locked or expired |
+| `permission_denied` | `stopped` | The user stopped the agent |
+| `permission_denied` | `needsApproval` | The user has to approve this and cannot be asked: the desk is headless, or could not open the window |
 | `permission_denied` | `notForAgents` | There is no such tool, or no agent may do this, such as read a channel it does not declare |
+| `limit_exceeded` | `approvalPending` | Another approval of the agent waits, or eight of the desk's |
 | `limit_exceeded` | `tooManyCalls` | The agent made 60 calls in the last minute, counting those refused for the reasons above |
 | `limit_exceeded` | `tooManyWaiting` | 8 of its intents wait for a result |
 
@@ -139,14 +193,23 @@ A refused call rejects with a `QordiaError`. Its `details.reason` says why:
 
 Each use of a tool, by any API, is an `agent.called` [audit record](telemetry.md#audit-records):
 the agent, its user, the tool, how long it took, the sizes of what it gave and got, and why it was
-refused if it was. The records never hold what those were. An agent that joins or leaves the desk,
-and each context that reaches one that listens, have records too.
+refused if it was. The records never hold what those were. What the user is asked and what they answer
+are records as well, `approval.asked` and `approval.answered`, whose id is also in the `agent.called`
+that the user allowed. An agent that joins or leaves the desk, one that the user stops, and each context
+that reaches one that listens, have records too.
 
 ## For IT
 
 `AgentsEnabled` set to 0 keeps every agent off the desks of a computer, and `AllowedAgents` lists the
 apps that may be one. An agent that [policy](policy.md) does not allow is not on its desk at all, and
 an `agent.rejected` record says so. Nothing in a manifest turns it back on.
+
+`AgentApprovals` set to `read` has the desk ask its user before an agent reads something too, and
+`AgentStandingGrants` set to 0 takes "Allow until sign-out" away. No setting lets an agent change
+something without asking.
+
+A program that runs as the user can move the mouse, or use the window as a screen reader would, and
+so answer an approval. The desk cannot tell it from the user.
 
 An app that uses a model but has no `agent` section is an ordinary app to the desk.
 [Sign your desks](policy.md#signed-desks) so that nobody else decides which apps those are.

@@ -73,7 +73,7 @@ program may check its `code`:
 | `fdc3` | Standard FDC3 3.0, the same `DesktopAgent` as `window.fdc3` in the desk's windows. |
 | `state` | `get`, `set`, `delete` and `subscribe`, as in the [platform SDK](platform.md). |
 | `auth` | `getToken(scopes)`, `getUser()`, `onSignOut(handler)` and `onSessionChange(handler)`, as in the platform SDK. |
-| `agent` | `tools()` and `call(tool, input)`, for an app that the desk's manifest makes an [agent](agents.md). |
+| `agent` | `tools()` and `call(tool, input)`, for an app that the desk's manifest makes an [agent](agents.md). The desk asks its user to approve what changes something, so its calls, and those of `fdc3`, may take a minute more. |
 | `onConnectionChange(handler)` | Calls `handler` with `'reconnecting'`, `'connected'` or `'closed'` as the connection drops, comes back or ends. |
 | `close()` | Leaves the desk. The program exits once nothing else keeps it running. |
 

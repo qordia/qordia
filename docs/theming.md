@@ -53,7 +53,8 @@ acme-theme/
 - `accent`: `theme`, the default, keeps the theme's `color.accent`; `system` takes the system's
   accent colour, or the first of its shades with a contrast of 4.5:1 on `color.surface`.
 - `chrome.backdrop`: `none`, the default, colours title bars from the `chrome.titleBar` tokens;
-  `mica` and `acrylic` show Windows 11's backdrops behind module windows.
+  `mica` and `acrylic` show Windows 11's backdrops behind module windows. The title bar of a window
+  that an [agent](agents.md#see-and-stop-an-agent) changed takes the `chrome.agent` tokens.
 - `assets`: the logo, on the splash, the About box and the settings page, and `logoDark` on dark
   backgrounds; the PNG icon of the desk's windows, taskbar buttons and system notifications; the
   tray's icon for a light and a dark taskbar, by default the app icon; the image the splash shows

@@ -175,7 +175,7 @@ export const LISTED = ['get_context', 'find_apps', 'open_app'];
 export const TOOLS = [
   { name: 'get_context', does: 'Reads what the person picked' },
   { name: 'find_apps', does: 'Lists the apps on the desk' },
-  { name: 'open_app', does: 'Would open an app, which is a change' },
+  { name: 'open_app', does: 'Opens an app, if the person agrees' },
   { name: 'list_windows', does: "Only reads, but isn't on its list" },
 ];
 

@@ -1297,11 +1297,11 @@ A Fable agent checked the design on 23 Dec 2026 against the code, the MCP specif
 Tasks: the flow in `qordia-runtime`, the seven `change` tools with their input schemas, the window, the window mark and the tray entries in `qordia-adapter-tauri`, the events and keys, and longer waits for agents in `window.fdc3` and `@qordia/node`. `@qordia/testing`'s `createDesk` takes an `approve` function, so approvals run in Vitest on the real runtime in WebAssembly.
 
 Acceptance:
-- [ ] An agent app calls `open_app` and `share_context`. The approval window shows the summary; Allow opens the app, and Deny returns `permission_denied` with the reason. Both are audit records.
-- [ ] A timeout, closing the window, locking the session, signing out and a headless desk each refuse a pending call (tests).
-- [ ] Pressing Enter in another window does not answer the approval (test).
-- [ ] A module cannot answer an approval (test).
-- [ ] Stopping an agent from the tray ends its connection and refuses it until the desk restarts, even after a new sign-in.
+- [x] An agent app calls `open_app` and `share_context`. The approval window shows the summary; Allow opens the app, and Deny returns `permission_denied` with the reason. Both are audit records.
+- [x] A timeout, closing the window, locking the session, signing out and a headless desk each refuse a pending call (tests).
+- [x] Pressing Enter in another window does not answer the approval (test).
+- [x] A module cannot answer an approval (test).
+- [x] Stopping an agent from the tray ends its connection and refuses it until the desk restarts, even after a new sign-in.
 
 Prompt:
 ```

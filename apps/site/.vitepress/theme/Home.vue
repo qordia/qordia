@@ -85,9 +85,9 @@ function onReach({ target }: Event): void {
                 use and the kinds of message it may see. Nothing else reaches it.
               </p>
               <p>
-                For now an agent only reads. Anything that would change the desk is refused until
-                Qordia can ask the person first, which is what we're building next. Agents come with
-                the release after 0.1.0-rc.2.
+                Before an agent changes anything, such as opening an app, Qordia asks the person in
+                a window that no app can answer. Unless they say yes, it doesn't happen, and they
+                can stop the agent from the tray. Agents come with the release after 0.1.0-rc.2.
               </p>
               <p>
                 You bring the model. Qordia never calls one, and every tool an agent uses is written
@@ -300,8 +300,9 @@ function onReach({ target }: Event): void {
           <tr>
             <th scope="row">Can we see what happened?</th>
             <td>
-              Starts, sign-ins, refusals and each tool an agent used go in an audit file. Its lines
-              are chained, so a changed one shows. Copies can go to your SIEM
+              Starts, sign-ins, refusals, each tool an agent used and what the person answered go in
+              an audit file. Its lines are chained, so a changed one shows. Copies can go to your
+              SIEM
             </td>
           </tr>
           <tr>
@@ -393,10 +394,10 @@ function onReach({ target }: Event): void {
             </tr>
             <tr>
               <th scope="row">AI agents as apps on the desk</th>
-              <td><StateMark done="half">Read only</StateMark></td>
+              <td><StateMark done="half">In the next release</StateMark></td>
               <td>
-                Comes with the release after 0.1.0-rc.2. An agent changes nothing yet: that waits
-                for a way to ask the person
+                Comes with the release after 0.1.0-rc.2. An agent reads by itself, and asks the
+                person before it changes anything. MCP clients cannot join yet
               </td>
             </tr>
             <tr>

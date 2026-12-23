@@ -36,9 +36,9 @@ Rust (`crates/`):
 - Domain crates. Each is pure, synchronous where possible, and defines its own ports as traits:
   - `qordia-manifest`: the platform manifest (`qordia.json`): parsing, checks with a JSON path and a fix for every problem, and the typed apps, workspaces, branding, theme, strings and team file (`schemas/team.v1.json`)
   - `qordia-fdc3`: desktop agent (channels, intents, routing, resolution), with a `Transport` port, and a `Judge` port that holds the desk's rules for its apps
-  - `qordia-windows`: window registry, geometry, monitor clamping, snapping maths, with a `WindowHost` port
+  - `qordia-windows`: window registry, geometry, monitor clamping, snapping maths, with a `WindowHost` port, and an `Approver` port, whose windows ask the user to approve what agents do
   - `qordia-permissions`: manifest permissions to capability decisions, and what the user may take out of each window
-  - `qordia-agents`: what agents may do (ADR 0023). An agent is an app whose manifest entry has an `agent` section. It has the catalogue of tools, each agent's grant, what each platform command and FDC3 request asks for, and the calls an agent has left in a minute
+  - `qordia-agents`: what agents may do (ADR 0023). An agent is an app whose manifest entry has an `agent` section. It has the catalogue of tools, each agent's grant, what each platform command and FDC3 request asks for, which of them the user approves (ADR 0024), and the calls an agent has left in a minute
   - `qordia-auth`: token broker logic, scope checks, session policy, with `SecretStore` and `IdpClient` ports
   - `qordia-workspace`: snapshots, schema migrations, conflict policy, with a `StateStore` port
   - `qordia-modules`: module manifests (`qordia-module.json`), the module registry, contribution resolution, interceptor chain, settings and their scopes, slots, and the `.tgz` reader (feature `tgz`) that pinned modules, themes and string packages share
@@ -49,7 +49,7 @@ Rust (`crates/`):
   - `qordia-audit`: audit records (`schemas/audit-event.v1.json`): the events and what a record says of each, the hash chain that seals them, holding back repeats, and what records, telemetry and diagnostics may show, with `AuditSink` and `Telemetry` ports; and the installations that heartbeats tell of (`schemas/fleet.v1.json`), with a `Fleet` port
 - `qordia-runtime`: the application layer. It holds use cases (launch app, save workspace, sign in) and the internal event bus. It depends only on domain crates and their ports.
 - Adapters. Each implements ports and holds no business rules:
-  - `qordia-adapter-tauri`: `WindowHost` and `Transport` over Tauri IPC, and `SystemAppearance` from WinRT and from AppKit on macOS; it draws the desk's frame, title bars and tray, and serves the theme's assets and the runtime's own pages (splash, About)
+  - `qordia-adapter-tauri`: `WindowHost`, `Approver` and `Transport` over Tauri IPC, and `SystemAppearance` from WinRT and from AppKit on macOS; it draws the desk's frame, title bars and tray, and serves the theme's assets and the runtime's own pages (splash, About, approvals)
   - `qordia-adapter-sqlite`: `StateStore`, in a file that SQLCipher encrypts
   - `qordia-adapter-http`: remote `StateStore` and `IdpClient`, and `Network`, which makes every HTTP client of the runtime so each follows the computer's certificates and proxies (ADR 0012); `AuditSink` to syslog, OTLP, Splunk and HTTP, `Telemetry` and metrics over OTLP, and the crash upload; and what Qordia's own services share: how they run, who sends a request, by their access token, and how it is refused
   - `qordia-adapter-postgres`: `StateStore` for the state service, and `Fleet` for the admin service

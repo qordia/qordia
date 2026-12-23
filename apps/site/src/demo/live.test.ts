@@ -44,7 +44,7 @@ it('answers the agent as a desk does: what it may read, and why not the rest', a
   ]);
   const [context, , change, unlisted] = answers.map(({ text }) => text);
   expect(context).toContain('Mill Vets');
-  expect(change).toContain('the tool changes something');
+  expect(change).toContain("the tool needs the user's approval");
   expect(unlisted).toContain('`agent.tools`');
   expect(LISTED).not.toContain('list_windows');
 });

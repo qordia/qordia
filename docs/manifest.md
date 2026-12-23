@@ -343,6 +343,16 @@ and `qordia.desk.locale`, with their values), the title of their group, `qordia.
 | `aboutDesk`, `aboutRuntime`, `aboutTheme` | Desk, Runtime, Theme (the About page) |
 | `notified`, `newNotification` | {app}: {title}, New notification (system notifications) |
 | `copyStays` | What you copied in {desk} cannot be pasted here. (what is pasted where a [copy may not go](data-protection.md#what-leaves-a-window)) |
+| `approvalTitle` | {agent} asks for your approval (the window of an [approval](agents.md#approvals), as are the rows up to `approvalWait`) |
+| `wantsApps`, `wantsWindows`, `wantsToRead`, `wantsToListen`, `wantsToShare`, `wantsToClear`, `wantsToRaise`, `wantsToOpen`, `wantsToMove`, `wantsToResize`, `wantsToFocus`, `wantsToClose`, `wantsToSave`, `wantsToReplace`, `wantsToRestore`, `wantsToNotify` | What the agent wants to do, such as {agent} wants to open {app}. The others fill {channel}, {intent} or {workspace} |
+| `anyUserChannel` | every user channel it joins (the `{channel}` of an agent that listens on the one it is on) |
+| `approvalAgent`, `approvalApp`, `approvalContext` | Agent, App, Type of data |
+| `approvalWritten`, `approvalMore` | Written by {agent}:, and {count} more |
+| `deny`, `allowOnce`, `allowUntilSignOut`, `allowUntilQuit` | Deny, Allow once, Allow until sign-out, Allow until the desk closes (on a desk without sign-in) |
+| `allowsAgain`, `allowsAnyContent`, `allowsAnyWindow` | Until then, {agent} could do this again without asking., Until then, {agent} could do this again with anything it writes, without asking., Until then, {agent} could do this to any window of the desk, without asking. |
+| `approvalWait` | No answer in {seconds} seconds means no. |
+| `changedByAgent` | {title} (changed by {agent}) (the title of a window) |
+| `agents`, `agentStopped`, `stopAgent`, `agentAllowed`, `agentRefused` | Agents, {agent} (stopped), Stop {agent}, {tool}: allowed, {tool}: refused (the tray) |
 | `didNotRun` | It did not run: {error} (a command of the tray) |
 | `diagnosticsAt` | Diagnostics are in {file}. They name you and this computer, and hold no token, context or document. |
 | `stopped`, `stoppedWhy`, `loadAgain` | {app} stopped working, It failed several times, so the desk no longer loads it by itself., Load it again (the page in place of [an app that failed](resilience.md)) |
