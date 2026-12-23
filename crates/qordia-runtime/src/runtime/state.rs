@@ -50,7 +50,7 @@ impl Runtime {
             Command::DeleteState => self.delete_state(me, app, args),
             Command::SaveAppState => self.save_app_state(me, read::<Kept>(args)?.state),
             Command::GetSavedState => Ok(self.saved_state(me)),
-            other => self.run_workspaces(other, name),
+            other => self.run_workspaces(me, other, name),
         }
     }
 

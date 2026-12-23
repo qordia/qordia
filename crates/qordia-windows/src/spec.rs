@@ -1,5 +1,7 @@
 //! What a window of an app or a module is, as the runtime asks the host for it.
 
+use core::time::Duration;
+
 use std::collections::BTreeMap;
 
 use qordia_core::{AppId, AppKey, InstanceId};
@@ -16,6 +18,9 @@ pub struct WindowSpec {
     pub kind: Kind,
     /// The app, as the manifest names it, or the module, by the id FDC3 knows it by.
     pub app: AppId,
+    /// How long its requests may wait for the user's approval: none, unless it is one of the desk's
+    /// agents.
+    pub approval_wait: Duration,
     /// The new instance. The host derives the window's label from it, `kind` and `key`.
     pub instance: InstanceId,
     /// The key of the app or module, which ties the window to its capability and origin.
@@ -37,8 +42,8 @@ pub struct WindowSpec {
     pub size: Size,
     /// Whether the user can resize the window.
     pub resizable: bool,
-    /// Whether it takes the keyboard when the user clicks it.
-    pub focusable: bool,
+    /// When it takes the keyboard.
+    pub keyboard: Keyboard,
     /// How it looks.
     pub style: Style,
     /// The desk's theme for its pages, or `None` when they get none.
@@ -46,6 +51,17 @@ pub struct WindowSpec {
     /// Whether it is built see-through where the system can draw a backdrop, for the frame's to
     /// show behind its page. Only a module's window may be.
     pub translucent: bool,
+}
+
+/// When a window takes the keyboard.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Keyboard {
+    /// As it opens, and when the user goes to it.
+    AtOnce,
+    /// When the user goes to it.
+    Later,
+    /// Never, even when the user clicks it.
+    Never,
 }
 
 /// Where the pages of a window keep their cookies and storage.

@@ -36,6 +36,8 @@ export type Heard = { type: string } & Record<string, unknown>;
 export interface Joined {
   /** The app instance that the desk made this program. */
   readonly identity: AppIdentifier;
+  /** How much longer its requests may wait, for the user's approval: 0, unless it is an agent. */
+  readonly approvalWaitMs: number;
   /** Sends `json` to the desk, unless the connection has closed. */
   send(json: string): void;
   /** Says goodbye and closes the connection. */
@@ -72,7 +74,7 @@ export function join(found: Found, open: Open): Promise<Joined> {
       if (message?.type === 'WSCPDesktopAgentConnect') {
         clearTimeout(waited);
         const { payload } = message as unknown as WscpDesktopAgentConnect;
-        resolve(joined(socket, identity(payload.implementationMetadata)));
+        resolve(joined(socket, payload.implementationMetadata['appMetadata'] as Welcomed));
       } else if (message?.type === 'WSCPConnectFailed') {
         refusal = (message as unknown as WscpConnectFailed).payload.message;
       }
@@ -98,10 +100,16 @@ function hello(secret: string): WscpApplicationConnect {
   };
 }
 
-/** The connection over `socket`, once the desk welcomed the program as `identity`. */
-function joined(socket: WebSocket, identity: AppIdentifier): Joined {
+/** The program's own app, as the desk's welcome describes it. */
+interface Welcomed extends Required<AppIdentifier> {
+  instanceMetadata?: { approvalWaitMs?: number };
+}
+
+/** The connection over `socket`, once the desk welcomed the program as `app`. */
+function joined(socket: WebSocket, app: Welcomed): Joined {
   const connection: Joined = {
-    identity,
+    identity: { appId: app.appId, instanceId: app.instanceId },
+    approvalWaitMs: app.instanceMetadata?.approvalWaitMs ?? 0,
     send: (json) => {
       if (socket.readyState === WebSocket.OPEN) {
         socket.send(json);
@@ -130,12 +138,6 @@ function joined(socket: WebSocket, identity: AppIdentifier): Joined {
     connection.onClose(closeError(event.code, event.reason));
   };
   return connection;
-}
-
-/** The app instance that the desk's welcome names, from its `implementationMetadata`. */
-function identity(metadata: Record<string, unknown>): AppIdentifier {
-  const app = metadata['appMetadata'] as Partial<AppIdentifier> | undefined;
-  return { appId: app?.appId ?? '', instanceId: app?.instanceId ?? '' };
 }
 
 /** The message in `data`, if it is JSON with a `type`. */

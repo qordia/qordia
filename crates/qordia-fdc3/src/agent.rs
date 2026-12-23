@@ -16,7 +16,7 @@ use crate::codec;
 use crate::connection::{Connection, Listener};
 use crate::directory::{self, Directory};
 use crate::holding::{Behind, Holding, Ticket};
-use crate::judge::{Judge, Operation};
+use crate::judge::Judge;
 use crate::outbox::{Close, Outbox};
 use crate::results::Owed;
 use crate::turn::Turn;
@@ -282,12 +282,7 @@ impl Agent {
             request,
             AppRequest::RaiseIntentRequest { .. } | AppRequest::RaiseIntentForContextRequest { .. }
         );
-        let (kind, asked) = codec::envelope(&request);
-        if !is_raise && self.refuses(turn, from, kind, asked, Operation::Request(&request)) {
-            let meta = self.reply(turn, from, asked);
-            if let Some(response) = codec::refusal(&request, &meta) {
-                turn.send_response(from, response);
-            }
+        if !is_raise && !self.may_answer(turn, from, &request, None) {
             return true;
         }
         let response = match request {

@@ -1,11 +1,10 @@
 //! A desk that runs headless, for scripts and services: its agent, its bridge and its extensions
 //! run, and it opens no window, no screen and no layout (docs/bridge.md).
 
-use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};
 
 use super::Runtime;
-use super::roles::Admitted;
+use super::roles::Has;
 use crate::error::RuntimeError;
 
 impl Runtime {
@@ -15,8 +14,8 @@ impl Runtime {
     #[must_use]
     pub fn with_headless(mut self, headless: bool) -> Self {
         self.headless = headless;
-        let admitted = Admitted::new(&self.manifest, &self.all_modules, BTreeSet::new(), headless);
-        self.admitted = Mutex::new(Arc::new(admitted));
+        self.approving.person &= !headless;
+        self.admitted = Mutex::new(Arc::new(self.with_has(Has::default())));
         self
     }
 

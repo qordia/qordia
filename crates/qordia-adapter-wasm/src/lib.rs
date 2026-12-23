@@ -3,6 +3,7 @@
 //! cross the boundary, so the same code runs in native tests.
 #![forbid(unsafe_code)]
 
+mod approvals;
 mod done;
 mod modules;
 mod monitors;
@@ -10,6 +11,7 @@ mod sign_in;
 mod strings;
 
 use std::cell::Cell;
+use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
 use qordia_audit::Auditor;
@@ -23,14 +25,15 @@ use qordia_runtime::fakes::{RecordingEvents, RecordingNotifier};
 use qordia_runtime::{Caller, Hotkeys, Ports, Runtime};
 use qordia_theme::SystemLook;
 use qordia_theme::fakes::SetLook;
-use qordia_windows::fakes::{FakeWindowHost, Request};
-use qordia_windows::{HostEvent, Kind};
+use qordia_windows::fakes::{FakeApprover, FakeWindowHost, Request};
+use qordia_windows::{Approver, HostEvent, Kind};
 use qordia_workspace::fakes::MemoryStore;
+use serde::Deserialize;
 use serde_json::{Value, json};
 use url::Url;
 use wasm_bindgen::prelude::wasm_bindgen;
 
-use done::{Answered, Delivery, Done, Happened, Started};
+use done::{Answered, Asked, Delivery, Done, Happened, Started};
 use modules::{locks, registry};
 use sign_in::Provider;
 use strings::{desk_strings, system_locale};
@@ -47,12 +50,29 @@ pub struct Desk {
     sent: Arc<RecordingTransport>,
     events: Arc<RecordingEvents>,
     notifier: Arc<RecordingNotifier>,
+    approver: Arc<FakeApprover>,
     clock: Arc<FakeClock>,
     appearance: Arc<SetLook>,
     provider: Provider,
     answers: Arc<Mutex<Vec<Answered>>>,
     /// The window with the keyboard.
     focused: Cell<Option<InstanceId>>,
+}
+
+/// What a test may choose of its desk.
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct Options {
+    /// What machine policy locks, as `LockedSettings` lists it.
+    locked: Vec<String>,
+    /// The desk's strings: catalogs by locale.
+    strings: BTreeMap<String, Value>,
+    /// The system's locale.
+    locale: Option<String>,
+    /// Whether it starts as `--dev` starts one.
+    dev: bool,
+    /// Whether anyone is there to approve what agents do.
+    approves: bool,
 }
 
 /// A test desk has no hotkeys: a test runs a command itself.
@@ -65,44 +85,39 @@ impl Hotkeys for NoHotkeys {
 #[wasm_bindgen]
 impl Desk {
     /// A desk for `manifest`, a platform manifest (`qordia.json`) as JSON, with the modules of
-    /// `modules`, a JSON array of module manifests (`qordia-module.json`), what machine policy
-    /// locks of `locked`, a JSON array of `LockedSettings` entries, the strings of `strings`, a
-    /// JSON object of catalogs by locale, on a system whose locale is `locale`, at `now`, and with
-    /// `dev` as `--dev` starts one. [`start`] starts it.
+    /// `modules`, a JSON array of module manifests (`qordia-module.json`), as `options` has it, a
+    /// JSON object of [`Options`], at `now`. [`start`] starts it.
     ///
     /// [`start`]: Desk::start
     ///
     /// # Errors
     ///
     /// The manifests' problems, each with its fix, the problems of the modules when the desk
-    /// would leave one out, an entry of `locked` that names no setting or command, or a problem
-    /// of `strings` or `locale`.
+    /// would leave one out, or a problem of `options`, such as an entry of `locked` that names no
+    /// setting or command.
     #[wasm_bindgen(constructor)]
-    pub fn new(
-        manifest: &str,
-        modules: &str,
-        locked: &str,
-        strings: &str,
-        locale: Option<String>,
-        now: u64,
-        dev: bool,
-    ) -> Result<Desk, String> {
+    pub fn new(manifest: &str, modules: &str, options: &str, now: u64) -> Result<Desk, String> {
+        let options: Options = serde_json::from_str(options).map_err(|e| e.to_string())?;
         let location = Url::parse(LOCATION).map_err(|e| e.to_string())?;
         let manifest =
             qordia_manifest::parse(manifest.as_bytes(), &location).map_err(|e| e.to_string())?;
         let mut modules = registry(&manifest, modules, &location)?;
-        modules.set_locks(locks(locked)?);
-        let strings = desk_strings(strings, &mut modules)?;
-        let locale = system_locale(locale)?;
+        modules.set_locks(locks(&options.locked)?);
+        let strings = desk_strings(options.strings, &mut modules)?;
+        let locale = system_locale(options.locale)?;
         let host = Arc::new(FakeWindowHost::new());
         let sent = Arc::new(RecordingTransport::new());
         let events = Arc::new(RecordingEvents::default());
         let notifier = Arc::new(RecordingNotifier::default());
+        let approver = Arc::new(FakeApprover::default());
         let clock = Arc::new(FakeClock::new(Timestamp::from_millis(now)));
         let provider = Provider::default();
         let appearance = Arc::new(SetLook::default());
         let ports = Ports {
             host: host.clone(),
+            approver: options
+                .approves
+                .then(|| approver.clone() as Arc<dyn Approver>),
             ids: Arc::new(SequentialIdGen::new()),
             events: events.clone(),
             transport: sent.clone(),
@@ -129,12 +144,13 @@ impl Desk {
         };
         let desk = Self {
             runtime: Runtime::new(manifest, modules, ports)
-                .with_dev(dev)
+                .with_dev(options.dev)
                 .with_strings(strings, locale),
             host,
             sent,
             events,
             notifier,
+            approver,
             clock,
             appearance,
             provider,
@@ -301,6 +317,7 @@ impl Desk {
             reloads,
             answers: std::mem::take(&mut *lock(&self.answers)),
             notifications: self.notifier.take(),
+            approvals: self.approver.take().into_iter().map(Asked::from).collect(),
         };
         serde_json::to_string(&done).map_err(|e| e.to_string())
     }

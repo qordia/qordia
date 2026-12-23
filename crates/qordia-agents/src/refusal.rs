@@ -12,9 +12,27 @@ pub enum Refusal {
     /// The agent's manifest entry does not list the tool.
     #[error("the agent needs the tool in `agent.tools` in the desk's manifest")]
     NotListed,
-    /// The tool changes something, and nobody can approve it.
-    #[error("the tool changes something, and agents may only use tools that read")]
+    /// The tool needs approval, and the desk cannot ask anyone for it.
+    #[error("the tool needs the user's approval, and the desk cannot ask for it")]
     NeedsApproval,
+    /// The agent waits for another approval, or [`Limit::PendingApprovals`] of them wait.
+    #[error("another approval has yet to be answered")]
+    ApprovalPending,
+    /// The person said no.
+    #[error("the user did not allow it")]
+    Denied,
+    /// The person did not answer within [`APPROVAL_WAIT`](crate::APPROVAL_WAIT).
+    #[error("the user did not answer in time")]
+    NoAnswer,
+    /// The person closed the approval's window.
+    #[error("the user closed the approval's window")]
+    Closed,
+    /// Nobody is signed in who could answer.
+    #[error("the user's session is locked or over")]
+    SessionEnded,
+    /// The person stopped the agent.
+    #[error("the user stopped the agent")]
+    Stopped,
     /// The agent made [`Limit::AgentCallsPerMinute`] calls in the last minute.
     #[error("an agent makes at most {} calls a minute", Limit::AgentCallsPerMinute.max())]
     TooManyCalls,
@@ -30,6 +48,12 @@ impl Refusal {
             Self::NotForAgents => "notForAgents",
             Self::NotListed => "notListed",
             Self::NeedsApproval => "needsApproval",
+            Self::ApprovalPending => "approvalPending",
+            Self::Denied => "denied",
+            Self::NoAnswer => "noAnswer",
+            Self::Closed => "closed",
+            Self::SessionEnded => "sessionEnded",
+            Self::Stopped => "stopped",
             Self::TooManyCalls => "tooManyCalls",
             Self::TooManyWaiting => "tooManyWaiting",
         }
@@ -39,10 +63,10 @@ impl Refusal {
 impl Classify for Refusal {
     fn code(&self) -> ErrorCode {
         match self {
-            Self::NotForAgents | Self::NotListed | Self::NeedsApproval => {
-                ErrorCode::PermissionDenied
+            Self::ApprovalPending | Self::TooManyCalls | Self::TooManyWaiting => {
+                ErrorCode::LimitExceeded
             }
-            Self::TooManyCalls | Self::TooManyWaiting => ErrorCode::LimitExceeded,
+            _ => ErrorCode::PermissionDenied,
         }
     }
 

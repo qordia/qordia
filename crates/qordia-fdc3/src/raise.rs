@@ -6,8 +6,8 @@ use std::sync::Arc;
 
 use qordia_core::InstanceId;
 use qordia_types::fdc3::{
-    AgentEvent, AgentResponse, AppIdentifier, AppIntent, AppProvidableContextMetadata, AppRequest,
-    AppRequestMeta, Context, IntentEventPayload, IntentResolution, RaiseIntentErrorResponsePayload,
+    AgentEvent, AgentResponse, AppIdentifier, AppIntent, AppRequest, Context, IntentEventPayload,
+    IntentResolution, RaiseIntentErrorResponsePayload,
     RaiseIntentForContextNeedsResolutionResponsePayload, RaiseIntentForContextResponsePayload,
     RaiseIntentNeedsResolutionResponsePayload, RaiseIntentResponsePayload,
     RaiseIntentSuccessResponsePayload, ResolveError,
@@ -15,8 +15,7 @@ use qordia_types::fdc3::{
 
 use crate::agent::Agent;
 use crate::connection::Connection;
-use crate::delivery::Delivery;
-use crate::judge::Operation;
+use crate::delivery::{Delivery, context_type};
 use crate::resolve::Resolution;
 use crate::turn::Turn;
 use crate::waiting::{Asker, Awaits};
@@ -26,16 +25,6 @@ use crate::waiting::{Asker, Awaits};
 pub(crate) enum RaiseKind {
     Intent,
     ForContext,
-}
-
-impl RaiseKind {
-    /// The type of the request that makes the call.
-    const fn request(self) -> &'static str {
-        match self {
-            Self::Intent => "raiseIntentRequest",
-            Self::ForContext => "raiseIntentForContextRequest",
-        }
-    }
 }
 
 /// An intent on its way to its handler.
@@ -53,22 +42,20 @@ impl Raised {
     }
 }
 
+/// What decides where a raise goes.
+#[derive(Clone, Copy)]
+struct Raise<'a> {
+    /// The intent, or `None` for any the manifest declares for the context.
+    intent: Option<&'a str>,
+    context: &'a Context,
+    target: Option<&'a AppIdentifier>,
+    new_instance: Option<bool>,
+}
+
 /// What a raise is answered with: where the intent went, or the options to choose from.
 pub(crate) enum Answer {
     Resolved(IntentResolution),
     Choose(Vec<AppIntent>),
-}
-
-/// A raise as the app asked for it.
-struct Asked {
-    request: AppRequestMeta,
-    kind: RaiseKind,
-    /// The intent, or `None` for any the manifest declares for the context.
-    intent: Option<String>,
-    context: Context,
-    metadata: Option<AppProvidableContextMetadata>,
-    target: Option<AppIdentifier>,
-    new_instance: Option<bool>,
 }
 
 impl Agent {
@@ -80,66 +67,72 @@ impl Agent {
         from: &InstanceId,
         request: AppRequest,
     ) -> ControlFlow<Option<AgentResponse>, AppRequest> {
-        let asked = match request {
-            AppRequest::RaiseIntentRequest { meta, payload } => Asked {
-                request: meta,
-                kind: RaiseKind::Intent,
-                intent: Some(payload.intent),
-                context: payload.context,
-                metadata: payload.metadata,
-                target: payload.app,
+        if let AppRequest::IntentResultRequest { meta, payload } = request {
+            self.take_result(turn, from, &meta, payload);
+            return Break(None);
+        }
+        let raise = match &request {
+            AppRequest::RaiseIntentRequest { payload, .. } => Raise {
+                intent: Some(&payload.intent),
+                context: &payload.context,
+                target: payload.app.as_ref(),
                 new_instance: payload.new_instance,
             },
-            AppRequest::RaiseIntentForContextRequest { meta, payload } => Asked {
-                request: meta,
-                kind: RaiseKind::ForContext,
+            AppRequest::RaiseIntentForContextRequest { payload, .. } => Raise {
                 intent: None,
-                context: payload.context,
-                metadata: payload.metadata,
-                target: payload.app,
+                context: &payload.context,
+                target: payload.app.as_ref(),
                 new_instance: payload.new_instance,
             },
-            AppRequest::IntentResultRequest { meta, payload } => {
-                self.take_result(turn, from, &meta, payload);
-                return Break(None);
-            }
-            other => return Continue(other),
+            _ => return Continue(request),
         };
-        self.raise(turn, from, asked);
+        let resolved = self.resolve_raise(raise);
+        let to = resolved.as_ref().ok().and_then(Resolution::handler);
+        if self.may_answer(turn, from, &request, to) {
+            self.raise(turn, from, request, resolved);
+        }
         Break(None)
     }
 
-    /// Resolves a raise, then does what comes of it, if the desk's rules let `from`.
-    fn raise(&mut self, turn: &mut Turn<'_>, from: &InstanceId, call: Asked) {
-        let delivery = self.delivery(turn, from, call.context, call.metadata);
-        let delivery = delivery.map_err(|_| ResolveError::MalformedContext);
-        let resolved = delivery.and_then(|delivery| {
-            let context_type = delivery.context_type.as_str();
-            let intents = match &call.intent {
-                Some(intent) => vec![intent.as_str()],
-                None => self.declared_for(context_type, None),
-            };
-            let target = call.target.as_ref();
-            let resolution = self.resolve(&intents, context_type, target, call.new_instance)?;
-            Ok((resolution, delivery))
-        });
-        let to = match &resolved {
-            Ok((Resolution::Use { app, intent, .. }, _)) => Some((app, intent.as_str())),
-            _ => None,
+    /// Where `raise` would go.
+    fn resolve_raise(&self, raise: Raise<'_>) -> Result<Resolution, ResolveError> {
+        let context_type = context_type(raise.context);
+        let context_type = context_type.map_err(|_| ResolveError::MalformedContext)?;
+        let intents = match raise.intent {
+            Some(intent) => vec![intent],
+            None => self.declared_for(context_type, None),
         };
-        let kind = call.kind;
-        let raise = Operation::Raise { to };
-        let refused = self.refuses(turn, from, kind.request(), &call.request, raise);
+        self.resolve(&intents, context_type, raise.target, raise.new_instance)
+    }
+
+    /// Does what comes of the raise that `request` of `from` is, which `resolved` tells.
+    fn raise(
+        &mut self,
+        turn: &mut Turn<'_>,
+        from: &InstanceId,
+        request: AppRequest,
+        resolved: Result<Resolution, ResolveError>,
+    ) {
+        let (kind, request, context, said) = match request {
+            AppRequest::RaiseIntentRequest { meta, payload } => {
+                (RaiseKind::Intent, meta, payload.context, payload.metadata)
+            }
+            AppRequest::RaiseIntentForContextRequest { meta, payload } => (
+                RaiseKind::ForContext,
+                meta,
+                payload.context,
+                payload.metadata,
+            ),
+            _ => return,
+        };
         let asker = Asker {
             from: from.clone(),
-            request: call.request,
+            request,
             gone: false,
         };
-        match resolved {
-            _ if refused => {
-                let refusal = Err(ResolveError::ResolverUnavailable);
-                self.answer_raise(turn, &asker, kind, refusal);
-            }
+        let delivery = self.delivery(turn, from, context, said);
+        let delivery = delivery.map_err(|_| ResolveError::MalformedContext);
+        match delivery.and_then(|delivery| Ok((resolved?, delivery))) {
             Ok((resolution, delivery)) => self.act(turn, asker, kind, resolution, delivery),
             Err(error) => self.answer_raise(turn, &asker, kind, Err(error)),
         }
@@ -181,7 +174,7 @@ impl Agent {
             let failed = Err(ResolveError::IntentDeliveryFailed);
             return self.answer_raise(turn, &asker, kind, failed);
         }
-        let instance = instance.unwrap_or_else(|| turn.launch(app.clone()));
+        let instance = instance.unwrap_or_else(|| turn.launch(app.clone(), &asker.from));
         self.wait(turn, asker, instance, app, Awaits::Intent(raised));
     }
 

@@ -8,7 +8,7 @@
  */
 export type AppType = 'web' | 'other';
 /**
- * What a use of a tool may do. For now agents use only tools that read: the desk refuses the others, as it cannot yet ask a person to approve them.
+ * What a use of a tool may do. The desk asks its user to approve each use of a tool that changes something, and refuses it where it cannot ask, as when it runs headless.
  *
  * This interface was referenced by `PlatformManifest`'s JSON-Schema
  * via the `definition` "ToolRisk".

@@ -26,7 +26,17 @@ pub struct ContrastPair {
 }
 
 /// Every token of the contract, by path.
-pub const TOKENS: [ContractToken; 38] = [
+pub const TOKENS: [ContractToken; 40] = [
+    ContractToken {
+        path: "chrome.agent.background",
+        kind: "color",
+        forced: Some("Canvas"),
+    },
+    ContractToken {
+        path: "chrome.agent.text",
+        kind: "color",
+        forced: Some("CanvasText"),
+    },
     ContractToken {
         path: "chrome.titleBar.background",
         kind: "color",
@@ -220,7 +230,7 @@ pub const TOKENS: [ContractToken; 38] = [
 ];
 
 /// The pairs whose contrast is checked.
-pub const PAIRS: [ContrastPair; 16] = [
+pub const PAIRS: [ContrastPair; 17] = [
     ContrastPair {
         text: "color.text",
         on: "color.surface",
@@ -279,6 +289,11 @@ pub const PAIRS: [ContrastPair; 16] = [
     ContrastPair {
         text: "chrome.titleBar.text",
         on: "chrome.titleBar.background",
+        ratio: 4.5,
+    },
+    ContrastPair {
+        text: "chrome.agent.text",
+        on: "chrome.agent.background",
         ratio: 4.5,
     },
     ContrastPair {

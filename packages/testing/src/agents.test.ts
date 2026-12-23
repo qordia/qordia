@@ -1,7 +1,14 @@
 import type { PlatformManifest } from '@qordia/protocol';
 import { describe, expect, it } from 'vitest';
 
-import { type TestApp, type TestDesk, createDesk } from './index';
+import {
+  type Approval,
+  type ApprovalAnswer,
+  type DeskOptions,
+  type TestApp,
+  type TestDesk,
+  createDesk,
+} from './index';
 import { instrument, manifest } from './manifest.fixture';
 
 const price = { type: 'fdc3.valuation', value: 412 };
@@ -38,8 +45,8 @@ const withAgent: PlatformManifest = {
   ],
 };
 
-async function joined(): Promise<{ desk: TestDesk; assistant: TestApp }> {
-  const desk = await createDesk(withAgent);
+async function joined(options?: DeskOptions): Promise<{ desk: TestDesk; assistant: TestApp }> {
+  const desk = await createDesk(withAgent, options);
   return { desk, assistant: await desk.connect('assistant') };
 }
 
@@ -75,8 +82,10 @@ describe('agent', () => {
       metadata: { source: { appId: 'prices' } },
     });
   });
+});
 
-  it('may change nothing on the desk yet, on any path', async () => {
+describe('what an agent changes', () => {
+  it('is refused on a desk where nobody approves it, on any path', async () => {
     const { desk, assistant } = await joined();
     const blotter = await desk.connect('blotter');
     await assistant.fdc3.joinUserChannel('fdc3.channel.1');
@@ -88,5 +97,28 @@ describe('agent', () => {
     await expect(assistant.fdc3.raiseIntent('ViewChart', context)).rejects.toThrow();
     await expect(assistant.fdc3.broadcast(context)).rejects.toThrow('AccessDenied');
     await expect(blotter.agent.tools()).rejects.toMatchObject({ code: 'permission_denied' });
+  });
+
+  it('happens as the user allows it, and not as they deny it', async () => {
+    const asked: Approval[] = [];
+    const answers: ApprovalAnswer[] = ['deny', 'allowUntilSignOut'];
+    const approve = (approval: Approval): ApprovalAnswer => {
+      asked.push(approval);
+      return answers.shift() ?? 'deny';
+    };
+    const { desk, assistant } = await joined({ approve });
+    const raise = { intent: 'ViewChart', appId: 'chart', context: instrument('MSFT') };
+
+    await expect(assistant.agent.call('raise_intent', raise)).rejects.toMatchObject({
+      code: 'permission_denied',
+      details: { reason: 'denied' },
+    });
+    await desk.connect('chart').then(({ fdc3 }) => fdc3.addIntentListener('ViewChart', () => {}));
+    await assistant.agent.call('raise_intent', raise);
+    await assistant.agent.call('raise_intent', raise);
+
+    expect(asked).toHaveLength(2);
+    expect(asked[0]).toMatchObject({ title: 'Assistant asks for your approval', lasting: true });
+    expect(asked[0]?.details).toContainEqual(['Type of data', 'fdc3.instrument']);
   });
 });

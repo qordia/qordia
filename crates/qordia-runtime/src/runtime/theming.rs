@@ -239,8 +239,9 @@ const fn wire_mode(mode: Mode) -> ThemeMode {
     }
 }
 
-/// The frame of the desk's windows in `mode`, coloured as `resolved`'s `chrome.titleBar.*`, with
-/// `backdrop` behind module windows, but the system's under high contrast.
+/// The frame of the desk's windows in `mode`, coloured as `resolved`'s `chrome.titleBar.*`, or as its
+/// `chrome.agent.*` where an agent changed one, with `backdrop` behind module windows, but the
+/// system's under high contrast.
 fn frame_of(mode: Mode, resolved: &Resolved, backdrop: Backdrop) -> Frame {
     let scheme = match mode {
         Mode::Light => Scheme::Light,
@@ -249,16 +250,18 @@ fn frame_of(mode: Mode, resolved: &Resolved, backdrop: Backdrop) -> Frame {
     };
     Frame {
         scheme,
-        colors: title_bar(resolved),
+        colors: title_bar(resolved, "titleBar"),
+        agent_colors: title_bar(resolved, "agent"),
         backdrop,
     }
 }
 
-/// The colours of the title bars, as `resolved`'s `chrome.titleBar.*`.
-fn title_bar(resolved: &Resolved) -> Option<FrameColors> {
+/// The colours of the title bars, as `resolved`'s `chrome.*` tokens of `group`.
+fn title_bar(resolved: &Resolved, group: &str) -> Option<FrameColors> {
+    let color = |name| resolved.srgb(&format!("chrome.{group}.{name}"));
     Some(FrameColors {
-        background: resolved.srgb("chrome.titleBar.background")?,
-        text: resolved.srgb("chrome.titleBar.text")?,
+        background: color("background")?,
+        text: color("text")?,
         border: resolved.srgb("chrome.titleBar.border")?,
     })
 }

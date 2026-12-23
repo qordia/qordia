@@ -1,7 +1,9 @@
 //! What agents may do, from whole manifests.
 #![cfg(test)]
 
+mod acts;
 mod given;
+mod requests;
 mod support;
 
 use std::collections::BTreeSet;
@@ -9,40 +11,105 @@ use std::sync::Arc;
 
 use proptest::prelude::*;
 use proptest::sample::subsequence;
-use qordia_agents::{Asked, Catalogue, Grant, Refusal};
-use qordia_core::{AppId, Classify, ErrorCode, Limit};
-use qordia_fdc3::Operation;
+use qordia_agents::{Approving, Asked, Catalogue, Grant, Permit, Refusal};
+use qordia_core::{Classify, ErrorCode, InstanceId, Limit};
+use qordia_fdc3::Given;
 use qordia_permissions::Command;
 use qordia_types::fdc3_contexts;
+use qordia_types::manifest_v1::ClipboardReach;
 use serde_json::{Map, Value, json};
-use support::{CHANGE, READ, desk, grant, grant_for, named, refusal, request, usable};
+use support::{
+    ASKS, CHANGE, READ, asks, desk, grant, grant_for, grant_when, named, permit, permit_of, usable,
+};
 
 #[test]
 fn an_app_without_an_agent_section_has_no_grant() {
     let desk = desk(&[]);
     let catalogue = Arc::new(Catalogue::new(desk.apps()));
-    assert!(Grant::of(&desk.apps()[1], &catalogue).is_none());
+    assert!(Grant::of(&desk.apps()[1], &catalogue, ASKS).is_none());
+}
+
+/// What a person must approve, and may allow until they sign out unless it cannot be undone.
+fn assert_asks(grant: &Grant, name: &str) {
+    let lasting = name != "orders__SendOrder";
+    assert_eq!(
+        permit_of(grant, name),
+        Ok(Permit::Ask { lasting }),
+        "{name}"
+    );
 }
 
 #[test]
-fn an_agent_uses_the_tools_it_lists_that_read() {
+fn an_agent_uses_the_tools_it_lists_and_a_person_approves_those_that_change_something() {
     let all = [&READ[..], &CHANGE[..]].concat();
-    assert_eq!(usable(&grant(&all)), READ);
-    assert_eq!(usable(&grant(&[])), [] as [&str; 0]);
-    let none = grant(&["find_apps"]);
-    let check = |grant: &Grant, name: &str| match grant.call(name, &Map::new()) {
-        Asked::Tool(tool) => refusal(grant, tool, 0),
-        _ => Some(Refusal::NotForAgents),
-    };
-    assert_eq!(check(&none, "find_apps"), None);
-    assert_eq!(check(&none, "get_context"), Some(Refusal::NotListed));
-    assert_eq!(check(&none, "format_disk"), Some(Refusal::NotForAgents));
     let lists_all = grant(&all);
+    assert_eq!(usable(&lists_all).len(), all.len());
+    for name in READ {
+        assert_eq!(permit_of(&lists_all, name), Ok(Permit::Go), "{name}");
+    }
     for name in CHANGE {
-        assert_eq!(check(&none, name), Some(Refusal::NotListed), "{name}");
+        assert_asks(&lists_all, name);
+    }
+    assert_eq!(usable(&grant(&[])), [] as [&str; 0]);
+    let finds = grant(&["find_apps"]);
+    assert_eq!(permit_of(&finds, "find_apps"), Ok(Permit::Go));
+    for name in ["get_context", "open_app"] {
+        assert_eq!(permit_of(&finds, name), Err(Refusal::NotListed), "{name}");
+    }
+    let unknown = permit_of(&finds, "format_disk");
+    assert_eq!(unknown, Err(Refusal::NotForAgents));
+}
+
+#[test]
+fn a_stopped_agent_uses_no_tool_and_is_given_nothing() {
+    let all = [&READ[..], &CHANGE[..]].concat();
+    let stopped = grant(&all).stopped();
+    assert_eq!(usable(&stopped), [] as [&str; 0]);
+    for name in all {
+        assert_eq!(permit_of(&stopped, name), Err(Refusal::Stopped), "{name}");
+        assert!(stopped.usable(name).is_none(), "{name}");
+    }
+    let given = Given::Context {
+        channel: "fdc3.channel.1",
+        context_type: Some("fdc3.instrument"),
+        source: "prices",
+    };
+    let allow = |_: &str| Some(ClipboardReach::Allow);
+    assert!(grant(&[]).may_have(given, allow));
+    assert!(!stopped.may_have(given, allow));
+}
+
+#[test]
+fn policy_may_have_reads_ask_and_each_use_ask_anew() {
+    let reads = Approving {
+        reads: true,
+        ..ASKS
+    };
+    let all = [&READ[..], &CHANGE[..]].concat();
+    for name in &all {
+        assert_asks(&grant_when(reads, &all), name);
+    }
+    let each = Approving {
+        lasting: false,
+        ..ASKS
+    };
+    let once = permit_of(&grant_when(each, &all), "open_app");
+    assert_eq!(once, Ok(Permit::Ask { lasting: false }));
+}
+
+#[test]
+fn a_desk_that_cannot_ask_refuses_what_needs_approval() {
+    let nobody = Approving {
+        person: false,
+        ..ASKS
+    };
+    let all = [&READ[..], &CHANGE[..]].concat();
+    let grant = grant_when(nobody, &all);
+    assert_eq!(usable(&grant), READ);
+    for name in CHANGE {
         assert_eq!(
-            check(&lists_all, name),
-            Some(Refusal::NeedsApproval),
+            permit_of(&grant, name),
+            Err(Refusal::NeedsApproval),
             "{name}"
         );
     }
@@ -50,12 +117,13 @@ fn an_agent_uses_the_tools_it_lists_that_read() {
 
 #[test]
 fn only_a_few_of_an_agents_intents_wait_for_a_result() {
-    let grant = grant(&READ);
+    let grant = grant(&[&READ[..], &["raise_intent"]].concat());
     let most = Limit::AgentIntentsWaiting.max();
     let check = |name, waiting| match grant.call(name, &Map::new()) {
-        Asked::Tool(tool) => refusal(&grant, tool, waiting),
+        Asked::Tool(tool) => permit(&grant, tool, waiting).err(),
         asked => panic!("{asked:?}"),
     };
+    assert_eq!(check("raise_intent", most), Some(Refusal::TooManyWaiting));
     assert_eq!(check("prices__GetPrice", most - 1), None);
     assert_eq!(
         check("prices__GetPrice", most),
@@ -67,7 +135,7 @@ fn only_a_few_of_an_agents_intents_wait_for_a_result() {
 #[test]
 fn an_intent_of_an_app_the_users_roles_leave_out_is_no_tool() {
     let desk = desk(&["find_apps", "risk__GetLimits"]);
-    let grant = grant_for(&desk, &BTreeSet::new());
+    let grant = grant_for(&desk, &BTreeSet::new(), ASKS);
     assert_eq!(usable(&grant), ["find_apps"]);
     assert!(matches!(
         grant.call("risk__GetLimits", &Map::new()),
@@ -114,7 +182,11 @@ fn a_tool_says_what_it_takes() {
 #[test]
 fn each_command_is_the_agents_own_business_or_a_tool_or_refused() {
     let grant = grant(&[]);
-    let asks = |command: Command, others| named(grant.command(command, others)).to_owned();
+    let asks = |command: Command, others| {
+        let another = json!({ "instanceId": "other", "scope": "user" });
+        let own = json!({ "instanceId": "me", "scope": "app" });
+        asks(&grant, command, if others { &another } else { &own })
+    };
     for (command, tool) in [
         (Command::ListApps, "find_apps"),
         (Command::ListWindows, "list_windows"),
@@ -172,136 +244,22 @@ fn a_tool_reads_only_the_channels_that_the_agent_declares() {
     assert_eq!(reads(json!({ "channelId": "acme.other" })), "never");
 }
 
-/// Checks which tool each of `cases`, FDC3 requests and their payloads, is for an agent.
-fn assert_requests(cases: impl IntoIterator<Item = (&'static str, Value, &'static str)>) {
-    let grant = grant(&[]);
-    for (kind, payload, expected) in cases {
-        let request = request(kind, &payload);
-        let asked = grant.operation(Operation::Request(&request));
-        assert_eq!(named(asked), expected, "{kind} {payload}");
-    }
-}
-
 #[test]
-fn an_fdc3_request_that_reads_is_a_tool_on_the_channels_the_agent_declares() {
-    let of =
-        |channel, context_type: Value| json!({ "channelId": channel, "contextType": context_type });
-    let created = |channel| json!({ "channelId": channel });
-    let cleared = |channel: Value| json!({ "channelId": channel, "type": "CONTEXT_CLEARED" });
-    let current = json!({ "channelId": null, "contextTypes": ["fdc3.instrument", "fdc3.order"] });
-    let context = json!({ "type": "fdc3.instrument", "id": { "ticker": "AAPL" } });
-    let app = json!({ "app": { "appId": "prices" } });
-    let (orders, other) = ("acme.orders", "acme.other");
-    let order = json!("fdc3.order");
-    assert_requests([
-        (
-            "getCurrentContext",
-            of("fdc3.channel.1", Value::Null),
-            "get_context",
-        ),
-        (
-            "getCurrentContext",
-            of(orders, order.clone()),
-            "get_context",
-        ),
-        ("getCurrentContext", of(other, Value::Null), "never"),
-        (
-            "addContextListener",
-            of("fdc3.channel.1", Value::Null),
-            "get_context",
-        ),
-        ("addContextListener", of(orders, order), "get_context"),
-        ("addContextListener", current, "get_context"),
-        ("addContextListener", of(other, Value::Null), "never"),
-        ("getOrCreateChannel", created("acme.alerts"), "get_context"),
-        ("getOrCreateChannel", created(other), "never"),
-        ("addEventListener", cleared(Value::Null), "get_context"),
-        ("addEventListener", cleared(json!(other)), "never"),
-        ("findIntent", json!({ "intent": "GetPrice" }), "find_apps"),
-        (
-            "findIntentsByContext",
-            json!({ "context": context }),
-            "find_apps",
-        ),
-        ("findInstances", app.clone(), "find_apps"),
-        ("getAppMetadata", app, "find_apps"),
-    ]);
-}
-
-#[test]
-fn listening_is_the_agents_own_business_where_it_may_read() {
-    let grant = grant(&["get_context"]);
-    let asked = |kind: &str, payload: Value| {
-        let request = request(kind, &payload);
-        named(grant.operation(Operation::Request(&request))).to_owned()
+fn an_agents_notification_has_no_buttons() {
+    let grant = grant(&["notify"]);
+    let notify = |notification: Value| {
+        let args = json!({ "notification": notification });
+        asks(&grant, Command::CreateNotification, &args)
     };
-    for (channel, expected) in [("acme.orders", "own"), ("acme.other", "never")] {
-        let listens = json!({ "channelId": channel, "contextType": null });
-        assert_eq!(asked("addContextListener", listens.clone()), expected);
-        let cleared = json!({ "channelId": channel, "type": "CONTEXT_CLEARED" });
-        assert_eq!(asked("addEventListener", cleared), expected);
-        let created = json!({ "channelId": channel });
-        assert_eq!(asked("getOrCreateChannel", created), expected);
-    }
-    let read = json!({ "channelId": "acme.orders", "contextType": null });
-    assert_eq!(asked("getCurrentContext", read), "get_context");
-}
-
-#[test]
-fn any_other_fdc3_request_is_the_agents_own_business_or_a_change_or_refused() {
-    let context = json!({ "type": "fdc3.instrument" });
-    let shared = json!({ "channelId": "acme.alerts", "context": context });
-    let cleared = json!({ "channelId": "acme.other", "contextType": null });
-    let app = json!({ "app": { "appId": "prices" } });
-    let changed = json!({ "channelId": null, "type": "USER_CHANNEL_CHANGED" });
-    let listener = json!({ "listenerUUID": "l1" });
-    assert_requests([
-        ("broadcast", shared, "share_context"),
-        ("clearContext", cleared, "share_context"),
-        ("open", app, "open_app"),
-        ("getInfo", json!({}), "own"),
-        ("getUserChannels", json!({}), "own"),
-        ("getCurrentChannel", json!({}), "own"),
-        (
-            "joinUserChannel",
-            json!({ "channelId": "fdc3.channel.1" }),
-            "own",
-        ),
-        ("leaveCurrentChannel", json!({}), "own"),
-        ("addEventListener", changed, "own"),
-        ("contextListenerUnsubscribe", listener.clone(), "own"),
-        ("eventListenerUnsubscribe", listener, "own"),
-        ("close", json!({}), "own"),
-        ("addIntentListener", json!({ "intent": "Ask" }), "never"),
-        ("createPrivateChannel", json!({}), "never"),
-        (
-            "privateChannelDisconnect",
-            json!({ "channelId": "c" }),
-            "never",
-        ),
-    ]);
-}
-
-#[test]
-fn a_raise_is_the_tool_that_the_app_it_goes_to_marks() {
-    let grant = grant(&[]);
-    let raise = |app: &str, intent| {
-        let app = AppId::parse(app).unwrap();
-        named(grant.operation(Operation::Raise {
-            to: Some((&app, intent)),
-        }))
-        .to_owned()
-    };
-    assert_eq!(raise("prices", "GetPrice"), "prices__GetPrice");
     assert_eq!(
-        raise("prices", "ViewPrice"),
-        "raise_intent",
-        "it is not marked"
+        notify(json!({ "title": "Done", "body": "All of it" })),
+        "notify"
     );
-    // A module's id, which reads like the app's once in a tool's name.
-    assert_eq!(raise("Prices", "GetPrice"), "raise_intent");
-    let nowhere = Operation::Raise { to: None };
-    assert_eq!(named(grant.operation(nowhere)), "raise_intent");
+    let button = json!({ "title": "Go", "intent": "SendOrder" });
+    let raises = json!({ "title": "Done", "actions": [button] });
+    assert_eq!(notify(raises), "never");
+    let about = json!({ "title": "Done", "context": { "type": "fdc3.order" } });
+    assert_eq!(notify(about), "never", "modules give buttons for a context");
 }
 
 #[test]
@@ -318,6 +276,20 @@ fn a_refusal_says_why_and_is_an_error_apps_know() {
             ErrorCode::PermissionDenied,
             "needsApproval",
         ),
+        (
+            Refusal::ApprovalPending,
+            ErrorCode::LimitExceeded,
+            "approvalPending",
+        ),
+        (Refusal::Denied, ErrorCode::PermissionDenied, "denied"),
+        (Refusal::NoAnswer, ErrorCode::PermissionDenied, "noAnswer"),
+        (Refusal::Closed, ErrorCode::PermissionDenied, "closed"),
+        (
+            Refusal::SessionEnded,
+            ErrorCode::PermissionDenied,
+            "sessionEnded",
+        ),
+        (Refusal::Stopped, ErrorCode::PermissionDenied, "stopped"),
         (
             Refusal::TooManyCalls,
             ErrorCode::LimitExceeded,
@@ -339,8 +311,8 @@ fn a_refusal_says_why_and_is_an_error_apps_know() {
 }
 
 proptest! {
-    /// Whatever an agent asks for, it does only what reads, that its entry lists, and that the
-    /// apps its user's roles give have.
+    /// Whatever an agent asks for, it does at once only what reads, that its entry lists, and that
+    /// the apps its user's roles give have.
     #[test]
     fn a_grant_never_exceeds_the_manifest_and_the_roles(
         mut reads in subsequence(READ.to_vec(), 0..=READ.len()),
@@ -351,12 +323,16 @@ proptest! {
     ) {
         let listed = [reads.clone(), changes].concat();
         let roles = trader.then(|| "trader".to_owned()).into_iter().collect();
-        let grant = grant_for(&desk(&listed), &roles);
+        let grant = grant_for(&desk(&listed), &roles, ASKS);
         let theirs = |name: &str| trader || name != "risk__GetLimits";
         reads.retain(|name| theirs(name));
-        prop_assert_eq!(usable(&grant), reads.clone());
-        if let Asked::Tool(tool) = grant.command(command, others) {
-            prop_assert_eq!(refusal(&grant, tool, 0).is_none(), reads.contains(&tool.name.as_str()));
+        let usable = usable(&grant);
+        prop_assert!(usable.iter().all(|name| listed.contains(&name.as_str()) && theirs(name)));
+        let me = InstanceId::parse("me").unwrap();
+        let args = json!({ "instanceId": if others { "other" } else { "me" } });
+        if let Asked::Tool(tool) = grant.command(command, &args, &me) {
+            let goes = permit(&grant, tool, 0) == Ok(Permit::Go);
+            prop_assert_eq!(goes, reads.contains(&tool.name.as_str()));
         }
     }
 }

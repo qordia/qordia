@@ -189,6 +189,13 @@ pub fn is_user_channel(id: &str) -> bool {
     USER_CHANNELS.iter().any(|(user, ..)| *user == id)
 }
 
+/// The name for people of the user channel `id`, such as `Channel 1`. `None` for any other channel.
+#[must_use]
+pub fn user_channel_name(id: &str) -> Option<&'static str> {
+    let (_, name, ..) = USER_CHANNELS.iter().find(|(user, ..)| *user == id)?;
+    Some(name)
+}
+
 fn user_display(id: &str) -> Option<DisplayMetadata> {
     let (_, name, color, glyph) = USER_CHANNELS.iter().find(|(user, ..)| *user == id)?;
     Some(DisplayMetadata {

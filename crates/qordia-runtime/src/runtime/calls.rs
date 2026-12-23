@@ -1,11 +1,11 @@
 //! Calls from pages: one decoder and one set of rules, whichever adapter carries the call.
 
+use qordia_agents::Act;
 use qordia_auth::{AppScopes, check_scopes};
 use qordia_core::{AppId, InstanceId};
+use qordia_manifest::App;
 use qordia_permissions::{Command, Denied, Principal, check_command, check_sign_in, check_window};
-use qordia_types::NotificationRequest;
 use qordia_types::fdc3::AppIntent;
-use qordia_types::notification_created_v1::Notification;
 use qordia_types::reserved_edge_v1::ReservedEdge;
 use qordia_types::windows_v1 as wire;
 use qordia_windows::{Kind, Position, Size, Spot, WindowError};
@@ -61,18 +61,10 @@ struct Args {
     app_intents: Option<Vec<AppIntent>>,
     context: Option<Map<String, Value>>,
     listening: Option<bool>,
-    notification: Option<NotificationRequest>,
     command: Option<String>,
     id: Option<u64>,
-    index: Option<usize>,
     interceptor: Option<String>,
     block: Option<String>,
-}
-
-/// The argument of `show_on_system`: the notification to show, in the shape the center is given.
-#[derive(Deserialize)]
-struct Created {
-    created: Notification,
 }
 
 /// Reads what a call has in `args`.
@@ -108,7 +100,40 @@ impl Runtime {
         let Some(reply) = self.judged(caller, command, args, reply) else {
             return;
         };
-        match self.run(caller, command, args) {
+        let next = self.run(caller, command, args);
+        self.follow(caller.instance(), command, next, reply);
+    }
+
+    /// Runs `command` with `args` for the agent `app`, whichever program its instance `me` is, and
+    /// marks the app window that this changes.
+    pub(super) fn run_for_agent(
+        &self,
+        me: &InstanceId,
+        app: &App,
+        command: Command,
+        args: &Value,
+        reply: Reply,
+    ) {
+        let next = self.run_by(me, app.into(), command, args);
+        if next.is_ok()
+            && let Some(Act::Arrange { window, .. }) = Act::of_command(command, args)
+            && let Ok(window) = InstanceId::parse(&window)
+        {
+            self.mark_window(&window, &app.id);
+        }
+        self.follow(Some(me), command, next, reply);
+    }
+
+    /// Gives `reply` what comes of `command` of `caller`, which has run: at once, or once `next` is
+    /// done.
+    fn follow(
+        &self,
+        caller: Option<&InstanceId>,
+        command: Command,
+        next: Result<Next, RuntimeError>,
+        reply: Reply,
+    ) {
+        match next {
             Ok(Next::Answer(answer)) => reply(Ok(answer)),
             Ok(Next::Describe(instance)) => self.describe(instance, reply),
             Ok(Next::Token(scopes)) => {
@@ -137,6 +162,17 @@ impl Runtime {
             Caller::Bridge(me) => (me, self.bridge_caller(me, command)?),
             Caller::SignIn => return self.run_session(command),
         };
+        self.run_by(me, who, command, args)
+    }
+
+    /// Runs `command` for `me`, an instance of `who`.
+    fn run_by(
+        &self,
+        me: &InstanceId,
+        who: Principal<'_>,
+        command: Command,
+        args: &Value,
+    ) -> Result<Next, RuntimeError> {
         check_command(who, command)?;
         self.check_role(who, command)?;
         let all = args;
@@ -154,7 +190,8 @@ impl Runtime {
                 let start = Start {
                     spot: position.map(Spot::Position),
                     size: args.size.map(Size::try_from).transpose()?,
-                    state: None,
+                    by: self.agent_of(me),
+                    ..Start::default()
                 };
                 Ok(Next::Describe(self.launch(&app, start)?))
             }
@@ -170,6 +207,15 @@ impl Runtime {
                 Ok(Next::Answer(Answer::Passed))
             }
             Command::KeptCopy => Ok(Next::Answer(Answer::Copy(self.kept_copy(me, who)?))),
+            Command::InspectDesk => {
+                let desk = Box::new(self.inspect_desk()?);
+                Ok(Next::Answer(Answer::Desk(desk)))
+            }
+            Command::Fdc3ChooseIntent => {
+                let options = need(args.app_intents, "appIntents")?;
+                let context = args.context.unwrap_or_default();
+                Ok(Next::Choose(me.clone(), options, context))
+            }
             Command::SaveWorkspace => Ok(Next::Save(need(args.name, "name")?)),
             Command::WatchEvents => self.bridge_watch(me).map(Next::Answer),
             Command::PublishWorkspace | Command::UnpublishWorkspace => {
@@ -233,13 +279,16 @@ impl Runtime {
                 self.show_window(me, shown, focus)?;
                 Ok(Next::Answer(Answer::Passed))
             }
-            (Command::Fdc3ChooseIntent | Command::ListenChoices | Command::AnswerChoice, _) => {
-                self.run_choices(me, who, command, args)
+            (Command::ListenChoices | Command::AnswerChoice, Principal::Module(_)) => {
+                self.run_choices(me, command, all)?;
+                Ok(Next::Answer(Answer::Passed))
             }
             (
                 Command::CreateNotification | Command::ListenNotifications | Command::ShowOnSystem,
                 _,
-            ) => self.run_notifications(me, who, command, args, all),
+            ) => self
+                .run_notifications(me, who, command, all)
+                .map(Next::Answer),
             (
                 Command::ListCommands
                 | Command::ListenCommand
@@ -261,64 +310,8 @@ impl Runtime {
                 self.answer_interceptor(me, need(args.id, "id")?, args.block);
                 Ok(Next::Answer(Answer::Passed))
             }
-            (Command::InspectDesk, _) => {
-                Ok(Next::Answer(Answer::Desk(Box::new(self.inspect_desk()?))))
-            }
             _ => self.run_for(me, who, command, args, all).map(Next::Answer),
         }
-    }
-
-    /// The calls about the user's intent choices: raising one, and asking the user as the desk's
-    /// resolver module.
-    fn run_choices(
-        &self,
-        me: &InstanceId,
-        who: Principal<'_>,
-        command: Command,
-        args: Args,
-    ) -> Result<Next, RuntimeError> {
-        match (command, who) {
-            (Command::Fdc3ChooseIntent, _) => {
-                let options = need(args.app_intents, "appIntents")?;
-                let context = args.context.unwrap_or_default();
-                return Ok(Next::Choose(me.clone(), options, context));
-            }
-            (Command::ListenChoices, Principal::Module(_)) => {
-                self.listen_choices(me, need(args.listening, "listening")?);
-            }
-            (Command::AnswerChoice, Principal::Module(_)) => {
-                self.answer_choice(me, need(args.id, "id")?, args.index);
-            }
-            (other, _) => return Err(RuntimeError::NotAnApp(other)),
-        }
-        Ok(Next::Answer(Answer::Passed))
-    }
-
-    /// The calls about notifications: creating one, and hearing of them as the desk's
-    /// notification center.
-    fn run_notifications(
-        &self,
-        me: &InstanceId,
-        who: Principal<'_>,
-        command: Command,
-        args: Args,
-        all: &Value,
-    ) -> Result<Next, RuntimeError> {
-        match (command, who) {
-            (Command::CreateNotification, _) => {
-                let id = self.notify(who, need(args.notification, "notification")?)?;
-                return Ok(Next::Answer(Answer::Notification(id)));
-            }
-            (Command::ShowOnSystem, Principal::Module(_)) => {
-                let shown = self.show_created(&read::<Created>(all)?.created)?;
-                return Ok(Next::Answer(Answer::Whether(shown)));
-            }
-            (Command::ListenNotifications, Principal::Module(_)) => {
-                self.listen_notifications(me, need(args.listening, "listening")?);
-            }
-            (other, _) => return Err(RuntimeError::NotAnApp(other)),
-        }
-        Ok(Next::Answer(Answer::Passed))
     }
 
     /// The calls of `me`, a window of `who`, about app windows, FDC3, workspaces and what apps
@@ -367,7 +360,7 @@ impl Runtime {
             other => {
                 return match who {
                     Principal::App(app) => self.run_kept(me, app, other, args.name, all),
-                    Principal::Module(_) => self.run_workspaces(other, args.name),
+                    Principal::Module(_) => self.run_workspaces(me, other, args.name),
                 };
             }
         }

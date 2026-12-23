@@ -2,10 +2,10 @@
 
 use qordia_audit::Event;
 use qordia_auth::AuthError;
+use qordia_core::InstanceId;
 use qordia_permissions::{Command, Denied, Principal, listed_permission};
 
 use super::Runtime;
-use super::calls::Caller;
 use super::protecting::audited_as;
 use crate::error::RuntimeError;
 
@@ -33,7 +33,12 @@ impl Runtime {
     /// Has the auditor record that the call of `command` by `caller` was refused, if `error` is
     /// the desk refusing what the caller may not do, with the permission that would have let it.
     /// The runtime's own sign-in page calls only what it is for, so it is not recorded.
-    pub(super) fn audit_refusal(&self, caller: &Caller, command: Command, error: &RuntimeError) {
+    pub(super) fn audit_refusal(
+        &self,
+        caller: Option<&InstanceId>,
+        command: Command,
+        error: &RuntimeError,
+    ) {
         let needs = match error {
             RuntimeError::Denied(
                 Denied::Permission { needs, .. }
@@ -51,7 +56,7 @@ impl Runtime {
             | RuntimeError::Auth(AuthError::Undeclared { .. }) => None,
             _ => return,
         };
-        let Some(instance) = caller.instance() else {
+        let Some(instance) = caller else {
             return;
         };
         let Ok(who) = self.whose(instance) else {

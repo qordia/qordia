@@ -3,9 +3,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use qordia_fdc3::{Given, Operation, is_user_channel};
+use qordia_core::InstanceId;
+use qordia_fdc3::{Given, Handler, is_user_channel};
 use qordia_manifest::App;
 use qordia_permissions::Command;
+use qordia_types::NotificationRequest;
 use qordia_types::agent_tool_v1::AgentTool;
 use qordia_types::fdc3::{
     AddContextListenerRequestPayload, AppRequest, Fdc3EventType, IntentResult,
@@ -27,11 +29,49 @@ pub enum Asked<'a> {
     Never,
 }
 
+/// When the person at the desk approves what agents do.
+#[derive(Clone, Copy, Debug)]
+pub struct Approving {
+    /// Whether the desk has anyone to ask. If not, it refuses what needs approval.
+    pub person: bool,
+    /// Whether tools that read need approval, as those that change something do.
+    pub reads: bool,
+    /// Whether they may allow an agent the same until they sign out.
+    pub lasting: bool,
+}
+
+impl Approving {
+    /// What a desk does that has a `person` to ask, or none, unless machine policy says otherwise.
+    #[must_use]
+    pub const fn by(person: bool) -> Self {
+        Self {
+            person,
+            reads: false,
+            lasting: true,
+        }
+    }
+}
+
+/// How an agent may use a tool.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Permit {
+    /// At once.
+    Go,
+    /// Once the person at the desk approves.
+    Ask {
+        /// Whether they may allow it until they sign out.
+        lasting: bool,
+    },
+}
+
 /// What an agent may do: the tools its manifest entry lists, and the context types it declares, on
 /// the channels it declares them for.
 #[derive(Clone, Debug)]
 pub struct Grant {
     catalogue: Arc<Catalogue>,
+    approving: Approving,
+    /// Whether the person at the desk stopped the agent, so that it may use nothing any more.
+    stopped: bool,
     tools: BTreeSet<String>,
     /// The context types it listens for on the user channels.
     on_user_channels: BTreeSet<String>,
@@ -40,10 +80,10 @@ pub struct Grant {
 }
 
 impl Grant {
-    /// What `app` may do with the tools in `catalogue`. `None` for an app that is no agent, which
-    /// has no such rules.
+    /// What `app` may do with the tools in `catalogue`, on a desk whose user approves as `approving`
+    /// says. `None` for an app that is no agent, which has no such rules.
     #[must_use]
-    pub fn of(app: &App, catalogue: &Arc<Catalogue>) -> Option<Self> {
+    pub fn of(app: &App, catalogue: &Arc<Catalogue>, approving: Approving) -> Option<Self> {
         let tools = &app.record.agent.as_ref()?.tools;
         let interop = app.record.interop.clone().unwrap_or_default();
         let on_user_channels = interop.user_channels.unwrap_or_default().listens_for;
@@ -54,10 +94,22 @@ impl Grant {
         }
         Some(Self {
             catalogue: Arc::clone(catalogue),
+            approving,
+            stopped: false,
             tools: tools.iter().cloned().collect(),
             on_user_channels: on_user_channels.into_iter().collect(),
             on_app_channels,
         })
+    }
+
+    /// The same for an agent that the person at the desk stopped: it may use no tool, and is given
+    /// nothing.
+    #[must_use]
+    pub fn stopped(self) -> Self {
+        Self {
+            stopped: true,
+            ..self
+        }
     }
 
     /// The tools it may use now, by name.
@@ -67,25 +119,44 @@ impl Grant {
             .tools
             .iter()
             .filter_map(|name| self.catalogue.tool(name));
-        let usable = tools.filter(|tool| self.check(tool).is_ok());
+        let usable = tools.filter(|tool| self.may_use(tool));
         usable.filter_map(Tool::describe).collect()
     }
 
-    /// Whether it may use `tool`: one it lists, that only reads.
-    pub(crate) fn check(&self, tool: &Tool) -> Result<(), Refusal> {
+    /// The tool `name`, if it may still use that, perhaps once a person approves.
+    #[must_use]
+    pub fn usable(&self, name: &str) -> Option<&Tool> {
+        self.catalogue.tool(name).filter(|tool| self.may_use(tool))
+    }
+
+    /// How it may use `tool`, which it must list.
+    pub(crate) fn check(&self, tool: &Tool) -> Result<Permit, Refusal> {
+        if self.stopped {
+            return Err(Refusal::Stopped);
+        }
         if !self.tools.contains(&tool.name) {
             return Err(Refusal::NotListed);
         }
         match tool.risk {
-            ToolRisk::Read => Ok(()),
-            ToolRisk::Change | ToolRisk::Irreversible => Err(Refusal::NeedsApproval),
+            ToolRisk::Read if !self.approving.reads => Ok(Permit::Go),
+            _ if !self.approving.person => Err(Refusal::NeedsApproval),
+            risk => Ok(Permit::Ask {
+                lasting: self.approving.lasting && risk != ToolRisk::Irreversible,
+            }),
         }
     }
 
-    /// Whether it may know of other apps' windows, which `list_windows` gives.
+    /// Whether it may know of other apps' windows at any time, which `list_windows` gives.
     #[must_use]
     pub fn may_see_windows(&self) -> bool {
-        matches!(self.desk(DeskTool::ListWindows), Asked::Tool(tool) if self.check(tool).is_ok())
+        matches!(self.desk(DeskTool::ListWindows), Asked::Tool(tool)
+            if self.check(tool) == Ok(Permit::Go))
+    }
+
+    /// Whether a person approves what it reads too.
+    #[must_use]
+    pub const fn asks_to_read(&self) -> bool {
+        self.approving.reads
     }
 
     /// What `call_tool` asks for with the tool `name` and `input`.
@@ -102,17 +173,20 @@ impl Grant {
         self.catalogue.tool(name).map_or(Asked::Never, Asked::Tool)
     }
 
-    /// What the platform command `command` asks for: nothing an agent may do, unless it is named
-    /// here. `others` tells whether it is about more than the agent's own windows or state.
+    /// What the platform command `command` with `args` asks for, from the agent's instance `me`:
+    /// nothing an agent may do, unless it is named here.
     #[must_use]
-    pub fn command(&self, command: Command, others: bool) -> Asked<'_> {
+    pub fn command(&self, command: Command, args: &Value, me: &InstanceId) -> Asked<'_> {
+        let others = is_about_others(args, me);
         match command {
             Command::ListApps => self.desk(DeskTool::FindApps),
             Command::ListWindows => self.desk(DeskTool::ListWindows),
             Command::LaunchApp => self.desk(DeskTool::OpenApp),
-            Command::Fdc3ChooseIntent => self.desk(DeskTool::RaiseIntent),
+            Command::Fdc3ChooseIntent => self.choosing(),
             Command::SaveWorkspace => self.desk(DeskTool::SaveWorkspace),
             Command::RestoreWorkspace => self.desk(DeskTool::RestoreWorkspace),
+            // The notification center raises the intent of a button in its own name.
+            Command::CreateNotification if has_buttons(args) => Asked::Never,
             Command::CreateNotification => self.desk(DeskTool::Notify),
             Command::CloseWindow
             | Command::FocusWindow
@@ -151,21 +225,13 @@ impl Grant {
         }
     }
 
-    /// What `operation` asks the desktop agent for.
+    /// What an FDC3 request asks for: nothing an agent may do, unless it is named here. Its intent, if
+    /// it raises one, goes `to` there.
     #[must_use]
-    pub fn operation(&self, operation: Operation<'_>) -> Asked<'_> {
-        match operation {
-            Operation::Raise { to } => {
-                let marked = to.and_then(|(app, intent)| self.catalogue.intent(app, intent));
-                marked.map_or_else(|| self.desk(DeskTool::RaiseIntent), Asked::Tool)
-            }
-            Operation::Request(request) => self.request(request),
-        }
-    }
-
-    /// What an FDC3 request asks for: nothing an agent may do, unless it is named here.
-    fn request(&self, request: &AppRequest) -> Asked<'_> {
+    pub fn request(&self, request: &AppRequest, to: Option<Handler<'_>>) -> Asked<'_> {
         match request {
+            AppRequest::RaiseIntentRequest { .. }
+            | AppRequest::RaiseIntentForContextRequest { .. } => self.raising(to),
             AppRequest::AddContextListenerRequest { payload, .. } => {
                 let (AddContextListenerRequestPayload::Variant0 { channel_id, .. }
                 | AddContextListenerRequestPayload::Variant1 { channel_id, .. }) = payload;
@@ -179,7 +245,7 @@ impl Grant {
                 self.reading(Some(&payload.channel_id))
             }
             AppRequest::GetOrCreateChannelRequest { payload, .. } => {
-                self.listening(Some(&payload.channel_id))
+                self.opening(&payload.channel_id)
             }
             AppRequest::FindInstancesRequest { .. }
             | AppRequest::FindIntentRequest { .. }
@@ -223,7 +289,7 @@ impl Grant {
             }
             Given::Opening => return false,
         };
-        wanted && reach(source) == Some(ClipboardReach::Allow)
+        wanted && !self.stopped && reach(source) == Some(ClipboardReach::Allow)
     }
 
     /// Whether it declares `context_type`, or any type when `None`, for `channel`.
@@ -248,16 +314,74 @@ impl Grant {
         }
     }
 
-    /// Listening on `channel`, or getting it to do so: the agent's own business where it may read,
-    /// as each context that then reaches it is judged and has a record of its own.
+    /// Listening on `channel`: the agent's own business where it may read at any time, as each context
+    /// that then reaches it is judged and has a record of its own.
     fn listening(&self, channel: Option<&str>) -> Asked<'_> {
         match self.reading(channel) {
-            Asked::Tool(tool) if self.check(tool).is_ok() => Asked::Own,
+            Asked::Tool(tool) if self.check(tool) == Ok(Permit::Go) => Asked::Own,
             asked => asked,
         }
+    }
+
+    /// Getting the app channel `channel`, which gives the agent nothing on it: its own business where
+    /// it may read or share.
+    fn opening(&self, channel: &str) -> Asked<'_> {
+        match self.reading(Some(channel)) {
+            Asked::Tool(tool) if self.may_use(tool) || self.may(DeskTool::ShareContext) => {
+                Asked::Own
+            }
+            asked => asked,
+        }
+    }
+
+    /// Raising an intent that goes `to` there: a use of the tool that its app marks it as, unless that
+    /// only reads and the raise would start the app.
+    fn raising(&self, to: Option<Handler<'_>>) -> Asked<'_> {
+        let Some(Handler { app, intent, runs }) = to else {
+            // Its answer tells the agent which apps handle the intent.
+            return if self.asks_to_read() {
+                self.desk(DeskTool::RaiseIntent)
+            } else {
+                self.choosing()
+            };
+        };
+        let marked = self.catalogue.intent(app, intent);
+        let marked = marked.filter(|tool| runs || tool.may_start_its_app());
+        marked.map_or_else(|| self.desk(DeskTool::RaiseIntent), Asked::Tool)
+    }
+
+    /// A raise that leaves the user a choice of apps, or having them choose: the agent's own business
+    /// where it may raise any intent, as the raise that follows is judged.
+    fn choosing(&self) -> Asked<'_> {
+        match self.desk(DeskTool::RaiseIntent) {
+            Asked::Tool(tool) if self.may_use(tool) => Asked::Own,
+            asked => asked,
+        }
+    }
+
+    /// Whether it may use `tool`, perhaps once a person approves.
+    fn may_use(&self, tool: &Tool) -> bool {
+        self.check(tool).is_ok()
+    }
+
+    fn may(&self, tool: DeskTool) -> bool {
+        matches!(self.desk(tool), Asked::Tool(tool) if self.may_use(tool))
     }
 
     fn desk(&self, tool: DeskTool) -> Asked<'_> {
         self.named(&tool.to_string())
     }
+}
+
+/// Whether `args` are about another window than `me`, or about state that apps share.
+fn is_about_others(args: &Value, me: &InstanceId) -> bool {
+    let is_other = |field, own| args.get(field).is_some_and(|it| !it.is_null() && it != own);
+    is_other("instanceId", me.as_str()) || is_other("scope", "app")
+}
+
+/// Whether the notification in `args` has buttons, or a context that modules may give it some for.
+fn has_buttons(args: &Value) -> bool {
+    let request = args.get("notification").cloned().unwrap_or_default();
+    let request = serde_json::from_value::<NotificationRequest>(request);
+    request.is_ok_and(|it| !(it.actions.is_empty() && it.context.is_empty()))
 }

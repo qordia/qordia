@@ -9,6 +9,8 @@
 #![forbid(unsafe_code)]
 
 mod appearance;
+mod approval_page;
+mod approving;
 mod brand;
 mod bundle;
 mod calls;
@@ -33,6 +35,7 @@ mod reports;
 mod sign_in;
 mod system;
 mod theme;
+mod tray;
 mod usage;
 mod webview;
 
@@ -44,11 +47,12 @@ use qordia_windows::Kind;
 use tauri::{AppHandle, Manager, Runtime, WebviewWindow};
 
 pub use appearance::SystemLookReader;
+pub use approving::ApprovalWindows;
 pub use bundle::{serve_bundles, serve_modules};
 pub use capability::grant;
 #[cfg(windows)]
 pub use desk::while_responsive;
-pub use desk::{desk_ends, icon, keep_running_in_tray, tray, with_desk};
+pub use desk::{desk_ends, icon, keep_running_in_tray, with_desk};
 pub use dialogs::{confirm_link, report_failure, tell, tell_once};
 pub use environment::{check_webview2_here, webview_crash_reports, webview_version};
 pub use failures::watch_pages;
@@ -61,6 +65,7 @@ pub use plugin::plugin;
 pub use sign_in::SIGN_IN;
 pub use system::{OsPresence, OsRandom};
 pub use theme::serve_theme;
+pub use tray::tray;
 pub use usage::app_processes;
 
 /// What the labels, schemes and capabilities of windows of `kind` start with. An app and a module

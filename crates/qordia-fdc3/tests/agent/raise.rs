@@ -226,6 +226,7 @@ fn a_result_fails_when_its_handler_goes_or_takes_too_long() {
         let gone = if reload {
             let app = AppId::parse("chart").unwrap();
             desk.start(&Launch {
+                by: chart.clone(),
                 instance: chart,
                 app,
             })

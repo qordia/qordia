@@ -3,11 +3,14 @@
 
 use std::sync::Arc;
 
+use qordia_types::audit_event_v1::ApprovalAnswer;
 use qordia_windows::PageFailure;
 use tauri::{AppHandle, Builder, Manager, Runtime};
 #[cfg(windows)]
 use {qordia_sys_windows::ProcessFailure, tauri::WebviewWindow};
 
+use crate::approval_page::approval_of;
+use crate::approving::give;
 use crate::reports::{News, Reports};
 use crate::sign_in::SIGN_IN;
 use crate::{desk, instance_of};
@@ -63,6 +66,10 @@ fn failed<R: Runtime>(app: &AppHandle<R>, label: &str, how: PageFailure) {
     tracing::warn!(label, ?how, "a page of the desk's own failed");
     let (app, label) = (app.clone(), label.to_owned());
     tauri::async_runtime::spawn_blocking(move || {
+        // Before its window closes, which would say that the user closed it.
+        if let Some(id) = approval_of(&label) {
+            give(&app, &id, ApprovalAnswer::Failed);
+        }
         if let Some(window) = app.get_webview_window(&label) {
             window.destroy().ok();
         }

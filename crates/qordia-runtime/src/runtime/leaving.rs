@@ -56,6 +56,7 @@ impl Runtime {
         }
         lock(&self.leaving).quits = true;
         self.hide_desk();
+        self.check_approvals();
     }
 
     /// The user starts the desk that they just quit, so it stays.
@@ -86,6 +87,7 @@ impl Runtime {
             self.clear(broker.entry());
         }
         self.hide_desk();
+        self.check_approvals();
     }
 
     /// `sign_out`: signs the user out, and gives `reply` an answer once that is done.

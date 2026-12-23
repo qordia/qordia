@@ -97,7 +97,10 @@ impl Runtime {
         match event {
             HostEvent::PageFailed { instance, how } => self.page_failed(instance, *how),
             HostEvent::Answered { instance, yes } => self.answered(instance, *yes),
-            HostEvent::Rebuilt(instance) => self.rebuilt(instance),
+            HostEvent::Rebuilt(instance) => {
+                self.rebuilt(instance);
+                self.show_mark(instance);
+            }
             HostEvent::Closed(instance) | HostEvent::OpenFailed { instance, .. } => {
                 lock(&self.recovering).pages.remove(instance);
             }
@@ -282,7 +285,7 @@ impl Runtime {
         let start = Start {
             spot: Some(Spot::Corner(window.state.corner)),
             size: Some(window.state.size),
-            state: None,
+            ..Start::default()
         };
         let spec = self.app_spec(app, instance, &start)?;
         let stopped = (again == Again::Stop).then(|| {

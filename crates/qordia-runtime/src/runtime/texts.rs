@@ -12,6 +12,9 @@ use serde_json::Value;
 use super::Runtime;
 use super::locales::strings_info;
 
+/// A text's name in the desk's strings, under `qordia.desk.`, and its English.
+pub(super) type Phrase = (&'static str, &'static str);
+
 /// Text the runtime shows itself. The desk's strings give each under `qordia.desk.` and its name,
 /// such as `qordia.desk.quit`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -70,7 +73,7 @@ pub enum OwnText {
 
 impl OwnText {
     /// Its name in the desk's strings, and its English.
-    const fn parts(self) -> (&'static str, &'static str) {
+    const fn parts(self) -> Phrase {
         match self {
             Self::CollectDiagnostics => ("collectDiagnostics", "Collect diagnostics"),
             Self::About => ("about", "About {product}"),
@@ -179,10 +182,14 @@ impl Texts<'_> {
         setting.enum_.iter().map(label).collect()
     }
 
-    /// `text`, with each `{name}` of `values` filled. None of it may be blank, so where the desk's
-    /// own is, it is in English.
+    /// `text`, with each `{name}` of `values` filled.
     pub(super) fn own(&self, text: OwnText, values: &[(&str, &str)]) -> String {
-        let (name, english) = text.parts();
+        self.phrase(text.parts(), values)
+    }
+
+    /// The phrase, with each `{name}` of `values` filled. None may be blank, so where the desk's own
+    /// is, it is in English.
+    pub(super) fn phrase(&self, (name, english): Phrase, values: &[(&str, &str)]) -> String {
         let own = self.strings.string(DESK_ID, name, &self.chain);
         let own = own.filter(|own| !own.trim().is_empty());
         fill(own.unwrap_or(english), values)
@@ -266,6 +273,7 @@ impl Runtime {
                 desk.to_owned()
             },
             commands: self.tray_commands(texts),
+            agents: self.agents_text(texts),
             collect_diagnostics: own(OwnText::CollectDiagnostics),
             about: product.map(|product| texts.own(OwnText::About, &[("product", product)])),
             sign_out: self.manifest.auth().map(|_| own(OwnText::SignOut)),

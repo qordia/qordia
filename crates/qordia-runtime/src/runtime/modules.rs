@@ -14,7 +14,9 @@ use qordia_types::ModuleInfo;
 use qordia_types::choice_requested_v1::ChoiceApp;
 use qordia_types::monitor_v1 as wire;
 use qordia_types::windows_v1::WindowEventType;
-use qordia_windows::{Change, Content, HostEvent, Kind, Size, Style, WindowRegistry, WindowSpec};
+use qordia_windows::{
+    Change, Content, HostEvent, Keyboard, Kind, Size, Style, WindowRegistry, WindowSpec,
+};
 
 use super::Runtime;
 use super::slots::{SlotWindow, slot_of};
@@ -81,6 +83,7 @@ impl Runtime {
         WindowSpec {
             kind: Kind::Module,
             app: module.id.app_id().clone(),
+            approval_wait: core::time::Duration::ZERO,
             instance,
             key: module.id.key().clone(),
             title: self.texts().module_title(loaded),
@@ -93,7 +96,10 @@ impl Runtime {
             spot: None,
             size: window.map_or(Size::DEFAULT, |window| window.size),
             resizable: window.is_none_or(|window| window.resizable),
-            focusable: window.is_none_or(|window| window.focusable),
+            keyboard: match window {
+                Some(window) if !window.focusable => Keyboard::Never,
+                _ => Keyboard::AtOnce,
+            },
             style: window.map_or(Style::NORMAL, |window| window.style),
             theme: self.page_theme(),
             translucent: self.translucent(),

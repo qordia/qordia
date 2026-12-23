@@ -110,7 +110,8 @@ fn described(text: &str, at: &str, issues: &mut Issues) {
 
 /// Whether `c` shows nothing, so text may hide in it: Unicode's `Default_Ignorable_Code_Point`,
 /// and its line and paragraph separators.
-const fn is_unseen(c: char) -> bool {
+#[must_use]
+pub const fn is_unseen(c: char) -> bool {
     matches!(
         c,
         '\u{ad}'

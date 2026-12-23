@@ -7,11 +7,12 @@ use core::fmt::Write as _;
 use std::collections::BTreeMap;
 use std::sync::Mutex;
 
-use qordia_core::{InstanceId, lock};
+use qordia_core::{ApprovalId, InstanceId, lock};
 use qordia_theme::{Assets, ThemeStack, css_string, stylesheet};
-use qordia_windows::{DeskText, StoppedText};
+use qordia_windows::{ApprovalText, DeskText, StoppedText};
 use url::Url;
 
+use crate::approval_page;
 use crate::brand::{ABOUT, SPLASH};
 use crate::bundle::html_escaped;
 use crate::scheme_origin;
@@ -21,7 +22,8 @@ use crate::theme::{THEME_SCHEME, theme_file_path};
 const STOPPED: &str = "stopped/";
 
 /// The desk's own pages: the splash, made once as the desk starts, the About page, made again in
-/// each locale the runtime gives the desk's text in, and one for each window whose app stopped.
+/// each locale the runtime gives the desk's text in, one for each window whose app stopped, and one
+/// for each approval that waits.
 #[derive(Debug)]
 pub(crate) struct OwnPages {
     splash: String,
@@ -35,11 +37,18 @@ pub(crate) struct OwnPages {
     about: Mutex<Option<(String, String)>>,
     /// The documents in place of apps, by the window they are in. Held only to read or write it.
     stopped: Mutex<BTreeMap<InstanceId, String>>,
+    /// The documents of the approvals that wait. Held only to read or write it.
+    approvals: Mutex<BTreeMap<ApprovalId, String>>,
 }
 
 impl OwnPages {
-    /// The page at `path` on the theme's scheme, if one is there.
-    pub(crate) fn at(&self, path: &str) -> Option<String> {
+    /// The page at `path` on the theme's scheme, if one is there for the webview labelled `label`:
+    /// that of an approval is for its own window alone.
+    pub(crate) fn at(&self, label: &str, path: &str) -> Option<String> {
+        if let Some(id) = approval_page::approval_of(label) {
+            let its = path == approval_page::path(&id);
+            return lock(&self.approvals).get(&id).filter(|_| its).cloned();
+        }
         match path.strip_prefix('/') {
             Some(SPLASH) => Some(self.splash.clone()),
             Some(ABOUT) => lock(&self.about).as_ref().map(|(_, page)| page.clone()),
@@ -67,6 +76,24 @@ impl OwnPages {
         let page = document(&text.lang, &title, &self.style, &body);
         lock(&self.stopped).insert(instance.clone(), page);
         format!("{}{instance}", stopped_pages())
+    }
+
+    /// Makes the page of the approval `id`, which says `text`.
+    pub(crate) fn ask(&self, id: &ApprovalId, text: &ApprovalText) {
+        let title = html_escaped(&text.title);
+        let body = approval_page::body(id, text);
+        let page = document(&text.lang, &title, &self.style, &body);
+        lock(&self.approvals).insert(id.clone(), page);
+    }
+
+    /// Whether the approval `id` still has a page.
+    pub(crate) fn asks(&self, id: &ApprovalId) -> bool {
+        lock(&self.approvals).contains_key(id)
+    }
+
+    /// The approval `id` waits no more, so its page goes.
+    pub(crate) fn forget_approval(&self, id: &ApprovalId) {
+        lock(&self.approvals).remove(id);
     }
 
     /// The window of `instance` is gone, and its page with it.
@@ -147,6 +174,7 @@ pub(crate) fn own_pages(theme: &ThemeStack, desk: &str, version: &str) -> OwnPag
         heading,
         about: Mutex::default(),
         stopped: Mutex::default(),
+        approvals: Mutex::default(),
     }
 }
 
@@ -175,7 +203,8 @@ fn style(theme: &ThemeStack) -> String {
         ))
     });
     let faces: String = faces.collect();
-    format!("{}{faces}{LAYOUT}", tokens.unwrap_or_default())
+    let approvals = approval_page::LAYOUT;
+    format!("{}{faces}{LAYOUT}{approvals}", tokens.unwrap_or_default())
 }
 
 /// The theme's logo, its dark one on dark and high-contrast pages, or nothing.
@@ -237,7 +266,7 @@ mod tests {
     fn a_themes_pages_show_its_brand_and_nothing_in_them_can_end_where_it_is() {
         let pages = own_pages(&acme(), "Desk \"<b>\"", "1.2.3");
         assert_eq!(
-            pages.at("/about"),
+            pages.at("", "/about"),
             None,
             "none before the runtime gives its text"
         );
@@ -246,7 +275,7 @@ mod tests {
             "About </title><b>",
             ["Desk", "Runtime", "<b>"],
         ));
-        let about = pages.at("/about").unwrap();
+        let about = pages.at("", "/about").unwrap();
         for page in [&pages.splash, &about] {
             assert!(!page.contains("<script") && !page.contains("<b>"), "{page}");
             assert_eq!(page.matches("</style>").count(), 1, "{page}");
@@ -263,8 +292,8 @@ mod tests {
         for row in ["<dd>Desk &quot;&lt;b>&quot;</dd>", "<dd>Qordia 1.2.3</dd>"] {
             assert!(about.contains(row), "{row} in {about}");
         }
-        assert_eq!(pages.at("/splash"), Some(pages.splash.clone()));
-        assert_eq!(pages.at("/assets/logo.svg"), None);
+        assert_eq!(pages.at("", "/splash"), Some(pages.splash.clone()));
+        assert_eq!(pages.at("", "/assets/logo.svg"), None);
     }
 
     #[test]
@@ -278,7 +307,7 @@ mod tests {
             ["سطح المكتب", "وقت التشغيل", "السمة"],
         ));
         assert_eq!(pages.about().as_deref(), Some("حول Qordia"));
-        let about = pages.at("/about").unwrap();
+        let about = pages.at("", "/about").unwrap();
         for part in [
             "<html lang=\"ar\">",
             "<title>حول Qordia</title>",
@@ -291,7 +320,7 @@ mod tests {
             about: None,
             ..about_text("en", "About Qordia", ["Desk", "Runtime", "Theme"])
         });
-        assert_eq!((pages.about(), pages.at("/about")), (None, None));
+        assert_eq!((pages.about(), pages.at("", "/about")), (None, None));
     }
 
     #[test]
@@ -309,7 +338,7 @@ mod tests {
         let app = Url::parse("https://apps.acme.example/blotter?a=1&b=\"2").unwrap();
         let at = Url::parse(&pages.stopped(&blotter, &text, &app)).unwrap();
         assert!(says_stopped(&at) && !says_stopped(&app));
-        let page = pages.at(at.path()).unwrap();
+        let page = pages.at("", at.path()).unwrap();
         for part in [
             "<html lang=\"fr\">",
             "<title>&lt;b> s'est arrêtée</title>",
@@ -318,10 +347,10 @@ mod tests {
         ] {
             assert!(page.contains(part), "{part} in {page}");
         }
-        assert_eq!(pages.at(&format!("/stopped/{chart}")), None);
-        assert_eq!(pages.at("/stopped/"), None);
+        assert_eq!(pages.at("", &format!("/stopped/{chart}")), None);
+        assert_eq!(pages.at("", "/stopped/"), None);
         pages.forget_stopped(&blotter);
-        assert_eq!(pages.at(at.path()), None);
+        assert_eq!(pages.at("", at.path()), None);
     }
 
     #[test]
@@ -333,7 +362,7 @@ mod tests {
             "About Qordia",
             ["Desk", "Runtime", "Theme"],
         ));
-        let about = pages.at("/about").unwrap();
+        let about = pages.at("", "/about").unwrap();
         assert!(
             pages.splash.contains("<main><h1>Qordia</h1></main>"),
             "{}",

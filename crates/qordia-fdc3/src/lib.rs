@@ -36,9 +36,9 @@ pub mod wscp;
 
 pub use agent::{Agent, Input, Rejection};
 pub use answered::{Answered, Brought, Failed};
-pub use channels::is_user_channel;
+pub use channels::{is_user_channel, user_channel_name};
 pub use codec::{AgentMessage, envelope, request_type, response_type, summary};
 pub use directory::{Directory, app_metadata, module_metadata};
 pub use holding::{Held, Ticket};
-pub use judge::{Ask, Given, Judge, Operation, Verdict};
+pub use judge::{Ask, Given, Handler, Judge, Verdict};
 pub use outbox::{Close, Delivered, Launch, Outbox, Transport};

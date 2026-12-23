@@ -65,6 +65,13 @@ impl Directory {
         self
     }
 
+    /// The id of the app or module that FDC3 requests name `app_id`, which may have its directory or
+    /// not. `None` when the desk has none.
+    #[must_use]
+    pub fn named(&self, app_id: &str) -> Option<&AppId> {
+        Some(&self.find(app_id)?.id)
+    }
+
     /// Every app and module, in the manifest's order.
     pub(crate) fn apps(&self) -> &[Listing] {
         &self.apps

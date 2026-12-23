@@ -1,10 +1,10 @@
 //! The desk's rules: what they refuse is not done, and what they keep from an app never reaches it.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use qordia_core::{AppId, InstanceId};
-use qordia_fdc3::{Ask, Given, Input, Judge, Operation, Verdict};
+use qordia_fdc3::{Ask, Given, Handler, Input, Judge, Verdict, envelope};
 use serde_json::{Value, json};
 
 use crate::support::{Desk, instrument, kinds, listen_for, request, sent};
@@ -16,6 +16,8 @@ const CHANNEL: &str = "fdc3.channel.1";
 struct Rules {
     /// The app that is refused whatever it asks.
     refused: &'static str,
+    /// The app whose requests are held.
+    held: Cell<&'static str>,
     /// The app that is given nothing from `source`.
     kept_from: &'static str,
     source: &'static str,
@@ -24,16 +26,19 @@ struct Rules {
 
 impl Judge for Rules {
     fn asks(&self, ask: Ask<'_>) -> Verdict {
-        let operation = match ask.operation {
-            Operation::Request(_) | Operation::Raise { to: None } => String::new(),
-            Operation::Raise {
-                to: Some((app, intent)),
-            } => format!(" {intent} at {app}"),
+        let to = match ask.to {
+            None => String::new(),
+            Some(Handler { app, intent, runs }) => {
+                format!(" {intent} at {}{app}", if runs { "" } else { "a new " })
+            }
         };
-        let asked = format!("{}/{} {}{operation}", ask.app, ask.instance, ask.kind);
+        let (kind, _) = envelope(ask.request);
+        let asked = format!("{}/{} {kind}{to}", ask.app, ask.instance);
         self.asked.borrow_mut().push(asked);
         if ask.app == self.refused {
             Verdict::Refuse
+        } else if ask.app == self.held.get() {
+            Verdict::Hold
         } else {
             Verdict::Allow
         }
@@ -178,7 +183,7 @@ fn a_raise_is_judged_once_by_where_it_goes() {
     let raised = |to: &str| vec![format!("blotter/b1 raiseIntentRequest{to}")];
     let analysis = Some("ViewAnalysis");
     let launches = asked(&mut desk, analysis, &Value::Null);
-    assert_eq!(launches, raised(""));
+    assert_eq!(launches, raised(" ViewAnalysis at a new chart"));
     assert_eq!(
         asked(&mut desk, Some("ViewChart"), &Value::Null),
         raised("")
@@ -211,6 +216,34 @@ fn a_refused_raise_starts_no_app_and_reaches_no_handler() {
         };
         assert_eq!(to, "b1");
         assert_eq!(answer["payload"], json!({ "error": "ResolverUnavailable" }));
+    }
+}
+
+#[test]
+fn a_held_request_does_nothing_until_it_is_given_again() {
+    let mut desk = Desk::new();
+    let rules = Rc::new(Rules::default());
+    desk.judge = rules.clone();
+    let (blotter, chart) = desk.blotter_and_chart();
+    listen_for(&mut desk, &chart, "ViewAnalysis");
+    desk.ask(&chart, "addContextListenerRequest", &every_type());
+    let context = instrument("AAPL");
+    let at_heatmap = json!({ "app": { "appId": "heatmap" } });
+    let raise = json!({ "intent": "ViewAnalysis", "context": context });
+    let share = json!({ "channelId": CHANNEL, "context": context });
+    for (kind, payload, answers, launches) in [
+        ("openRequest", at_heatmap, 0, 1),
+        ("broadcastRequest", share, 2, 0),
+        ("raiseIntentRequest", raise, 2, 0),
+    ] {
+        let request = request(kind, &payload).to_string();
+        rules.held.set("blotter");
+        let held = desk.send(&blotter, &request).unwrap();
+        assert_eq!((sent(&held).len(), held.launches().len()), (0, 0), "{kind}");
+        rules.held.set("");
+        let given = desk.send(&blotter, &request).unwrap();
+        let did = (sent(&given).len(), given.launches().len());
+        assert_eq!(did, (answers, launches), "{kind}");
     }
 }
 

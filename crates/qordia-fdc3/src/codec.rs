@@ -276,8 +276,7 @@ pub fn response_type(request: &str) -> String {
 
 /// The response, with `meta`, that refuses `request`: `AccessDenied` for a request about channels,
 /// and `ResolverUnavailable` for one about apps and intents, since FDC3 has no error of its own
-/// for this. `None` for `close` and a heartbeat's acknowledgement, which have no such error. A
-/// refused raise is answered as any that fails.
+/// for this. `None` for `close` and a heartbeat's acknowledgement, which have no such error.
 pub(crate) fn refusal(request: &AppRequest, meta: &AgentResponseMeta) -> Option<AgentResponse> {
     let error = match request {
         AppRequest::AddIntentListenerRequest { .. }
@@ -287,7 +286,9 @@ pub(crate) fn refusal(request: &AppRequest, meta: &AgentResponseMeta) -> Option<
         | AppRequest::GetAppMetadataRequest { .. }
         | AppRequest::IntentListenerUnsubscribeRequest { .. }
         | AppRequest::IntentResultRequest { .. }
-        | AppRequest::OpenRequest { .. } => ResolveError::ResolverUnavailable.to_string(),
+        | AppRequest::OpenRequest { .. }
+        | AppRequest::RaiseIntentForContextRequest { .. }
+        | AppRequest::RaiseIntentRequest { .. } => ResolveError::ResolverUnavailable.to_string(),
         _ => ChannelError::AccessDenied.to_string(),
     };
     let (kind, _) = envelope(request);

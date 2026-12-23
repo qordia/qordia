@@ -102,7 +102,7 @@ async function desktopAgent(link: Link): Promise<{ fdc3: DesktopAgent; restore()
     noteAppChannel(message, appChannels);
     messaging.receive(message as unknown as AgentMessage);
   };
-  const fdc3 = createDesktopAgent(messaging, askUser(link.ipc));
+  const fdc3 = createDesktopAgent(messaging, askUser(link.ipc), link.approvalWaitMs);
   const restore = async () => {
     const channel = await fdc3.getCurrentChannel();
     const channels = settle([

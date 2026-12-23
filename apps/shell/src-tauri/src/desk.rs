@@ -13,8 +13,8 @@ use qordia_adapter_http::{HttpIdp, HttpStateService, Network, SystemBrowser, Sys
 use qordia_adapter_keyring::OsKeyring;
 use qordia_adapter_sqlite::SqliteStore;
 use qordia_adapter_tauri::{
-    LoggedNotifier, OsNotifier, OsPresence, OsRandom, SystemLookReader, TauriWindowHost, grant,
-    hotkeys, manage_pages, system_locale, tray, webview_crash_reports,
+    ApprovalWindows, LoggedNotifier, OsNotifier, OsPresence, OsRandom, SystemLookReader,
+    TauriWindowHost, grant, hotkeys, manage_pages, system_locale, tray, webview_crash_reports,
 };
 use qordia_audit::Auditor;
 use qordia_auth::Report;
@@ -70,6 +70,7 @@ pub(crate) fn setup(app: &mut App, desk: Desk) -> Result<(), Box<dyn Error>> {
     let runtime = Runtime::new(desk.manifest, desk.modules, ports)
         .with_dev(desk.dev)
         .with_headless(desk.headless)
+        .with_approvals(&desk.policies)
         .with_own_icon(desk.icon.is_some())
         .with_unmanaged(!desk.policies.is_managed())
         .with_team(desk.team)
@@ -232,6 +233,7 @@ fn ports(app: &mut App, desk: &Desk) -> Result<Wired, Box<dyn Error>> {
     }
     let ports = Ports {
         host: Arc::new(TauriWindowHost::new(app.handle().clone())),
+        approver: Some(Arc::new(ApprovalWindows::new(app.handle().clone()))),
         ids: random.clone(),
         events: pages.clone(),
         notifier: notifier(app, desk.headless),

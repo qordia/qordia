@@ -81,6 +81,9 @@ impl Runtime {
                 *holder = None;
             }
         });
+        if focused {
+            self.seen(instance);
+        }
     }
 
     /// Whether the window of `instance` has the keyboard.

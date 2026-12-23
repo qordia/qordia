@@ -7,15 +7,17 @@ use std::sync::MutexGuard;
 
 use core::num::NonZeroU64;
 use qordia_core::{InstanceId, Limit, Timestamp, lock};
+use qordia_permissions::Command;
 use qordia_types::choice_cancelled_v1::{ChoiceCancelled, ChoiceCancelledType};
 use qordia_types::choice_requested_v1::{
     Choice, ChoiceApp, ChoiceRequested, ChoiceRequestedType, ChoiceWindow,
 };
 use qordia_types::fdc3::{AppIdentifier, AppIntent};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use super::answers::{Answer, Reply};
+use super::calls::{need, read};
 use super::choices::IntentChoice;
 use super::modules::known_as;
 use super::{LISTEN_WAIT, Runtime};
@@ -46,6 +48,14 @@ impl From<&Choice> for Chosen {
             },
         }
     }
+}
+
+/// The arguments of the resolver's calls.
+#[derive(Deserialize)]
+struct Args {
+    listening: Option<bool>,
+    id: Option<u64>,
+    index: Option<usize>,
 }
 
 /// The choices waiting for the user, and the resolver's page that asks for them. While a page
@@ -128,9 +138,29 @@ impl Runtime {
         }
     }
 
+    /// The calls of the resolver's page `me`: `listen_choices` and `answer_choice`.
+    pub(super) fn run_choices(
+        &self,
+        me: &InstanceId,
+        command: Command,
+        args: &Value,
+    ) -> Result<(), RuntimeError> {
+        let Args {
+            listening,
+            id,
+            index,
+        } = read(args)?;
+        if command == Command::ListenChoices {
+            self.listen_choices(me, need(listening, "listening")?);
+        } else {
+            self.answer_choice(me, need(id, "id")?, index);
+        }
+        Ok(())
+    }
+
     /// `listen_choices`: the resolver's page `me` starts or stops asking the user. Once it
     /// starts, it is asked every choice waiting; once it stops, those are cancelled.
-    pub(super) fn listen_choices(&self, me: &InstanceId, listening: bool) {
+    fn listen_choices(&self, me: &InstanceId, listening: bool) {
         let mut choosing = self.choosing();
         if !listening {
             let asked = choosing.asked_by(me, true);
@@ -155,7 +185,7 @@ impl Runtime {
     /// `answer_choice`: the resolver's page `me` gives the user's answer to choice `id`: the
     /// index of their pick among its choices, or `None` when they cancelled. An answer to a
     /// choice no longer waiting, or from a page that does not listen, is dropped.
-    pub(super) fn answer_choice(&self, me: &InstanceId, id: u64, index: Option<usize>) {
+    fn answer_choice(&self, me: &InstanceId, id: u64, index: Option<usize>) {
         let mut choosing = self.choosing();
         if choosing.listener.as_ref() != Some(me) {
             return;

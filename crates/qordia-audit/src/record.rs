@@ -2,16 +2,16 @@
 //! is a name, an id or a URL without its secrets, so a record cannot carry a token, a context or
 //! a document.
 
-use qordia_core::{AppId, InstanceId, Limit, Timestamp, redact};
+use qordia_core::{AppId, ApprovalId, InstanceId, Limit, Timestamp, redact};
 use qordia_manifest::ModuleSource;
 use qordia_types::audit_event_v1::{
-    AuditApp, AuditContext, AuditDesk, AuditMachine, AuditManifest, AuditModule, AuditOutcome,
-    AuditPermission, AuditRecord, AuditService, AuditStorage, AuditTeam, AuditTool, AuditUpdate,
-    AuditUser, AuditWorkspace,
+    ApprovalAnswer, AuditApp, AuditApproval, AuditContext, AuditDesk, AuditMachine, AuditManifest,
+    AuditModule, AuditOutcome, AuditPermission, AuditRecord, AuditService, AuditStorage, AuditTeam,
+    AuditTool, AuditUpdate, AuditUser, AuditWorkspace,
 };
 use url::Url;
 
-use crate::agents::{AgentEvent, Received, ToolUse};
+use crate::agents::{AgentEvent, Asking, Received, ToolUse};
 use crate::event::{Caller, Event, Place};
 
 /// The program that records, and the computer and account it runs on.
@@ -70,6 +70,7 @@ pub fn record(
         manifest: None,
         permission: None,
         tool: None,
+        approval: None,
         context: None,
         policy: None,
         workspace: None,
@@ -171,12 +172,35 @@ fn agent(record: &mut AuditRecord, event: AgentEvent<'_>) {
         AgentEvent::Called { agent, tool, .. } | AgentEvent::OverLimit { agent, tool, .. } => {
             caller(record, agent);
             record.tool = Some(tool_use(tool));
+            record.approval = tool.approval.map(|id| approval(id, None));
         }
         AgentEvent::Received { agent, context } => {
             caller(record, agent);
             record.context = Some(received(context));
         }
-        AgentEvent::Rejected { app, .. } => record.app = Some(app_of(app, None)),
+        AgentEvent::Rejected { app, .. } | AgentEvent::Interrupted(app) => {
+            record.app = Some(app_of(app, None));
+        }
+        AgentEvent::Asked(asking) => asked(record, asking, None),
+        AgentEvent::Answered(asking, answer) => asked(record, asking, Some(answer)),
+    }
+}
+
+fn asked(record: &mut AuditRecord, asking: Asking<'_>, answer: Option<ApprovalAnswer>) {
+    caller(record, asking.agent);
+    record.tool = Some(AuditTool {
+        name: asking.tool.to_owned(),
+        input_bytes: None,
+        output_bytes: None,
+        duration_ms: None,
+    });
+    record.approval = Some(approval(asking.id, answer));
+}
+
+fn approval(id: &ApprovalId, answer: Option<ApprovalAnswer>) -> AuditApproval {
+    AuditApproval {
+        id: id.to_string(),
+        answer,
     }
 }
 
@@ -235,9 +259,9 @@ fn app_of(app: &AppId, instance: Option<&InstanceId>) -> AuditApp {
 fn tool_use(tool: ToolUse<'_>) -> AuditTool {
     AuditTool {
         name: tool.name.to_owned(),
-        input_bytes: whole(tool.input_bytes),
-        output_bytes: whole(tool.output_bytes),
-        duration_ms: whole(tool.took.as_millis()),
+        input_bytes: Some(whole(tool.input_bytes)),
+        output_bytes: Some(whole(tool.output_bytes)),
+        duration_ms: Some(whole(tool.took.as_millis())),
     }
 }
 

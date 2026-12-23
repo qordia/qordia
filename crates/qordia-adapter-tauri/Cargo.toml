@@ -43,8 +43,9 @@ notify-rust = { workspace = true }
 [target.'cfg(windows)'.dependencies]
 qordia-sys-windows = { workspace = true }
 tauri-winrt-notification = { workspace = true }
-# WinRT's UI and accessibility settings, which tell the desk how Windows asks apps to look.
-windows = { workspace = true, features = ["Foundation", "UI_ViewManagement"] }
+# WinRT's UI and accessibility settings, which tell the desk how Windows asks apps to look, and
+# how it writes the time.
+windows = { workspace = true, features = ["Foundation", "Globalization_DateTimeFormatting", "UI_ViewManagement"] }
 winsafe = { workspace = true }
 windows-version = { workspace = true }
 
@@ -56,7 +57,7 @@ rfd = { workspace = true, features = ["gtk3"] }
 objc2 = { workspace = true }
 objc2-app-kit = { workspace = true }
 objc2-core-graphics = { workspace = true }
-objc2-foundation = { workspace = true }
+objc2-foundation = { workspace = true, features = ["NSDate", "NSDateFormatter", "NSFormatter"] }
 
 [dev-dependencies]
 qordia-core = { workspace = true, features = ["fakes"] }

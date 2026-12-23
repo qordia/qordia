@@ -5,6 +5,7 @@
 //! for windows.
 #![forbid(unsafe_code)]
 
+mod approving;
 mod edge;
 mod geometry;
 mod host;
@@ -19,6 +20,7 @@ pub mod fakes;
 
 use qordia_core::{Classify, CoreError, ErrorCode, InstanceId};
 
+pub use approving::{ApprovalText, Approver, Clicks, Written};
 pub use edge::{Strip, along};
 pub use geometry::{Corner, Position, Size};
 pub use host::{
@@ -27,8 +29,8 @@ pub use host::{
 pub use monitor::{Area, Monitor, bring_back, fitted, locate, restore};
 pub use protection::Protection;
 pub use registry::{Change, Window, WindowRegistry};
-pub use spec::{Content, Kind, PageFont, PageTheme, Storage, Style, WindowSpec};
-pub use text::{DeskText, Question, StoppedText};
+pub use spec::{Content, Keyboard, Kind, PageFont, PageTheme, Storage, Style, WindowSpec};
+pub use text::{AgentAction, AgentText, AgentsText, DeskText, Question, StoppedText};
 
 /// Errors from the window registry and window geometry.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]

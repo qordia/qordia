@@ -5,17 +5,18 @@ mod fleet;
 use core::time::Duration;
 use std::sync::{Arc, Mutex};
 
-use qordia_core::{AppId, Clock, ErrorCode, InstanceId, Timestamp, lock};
+use qordia_core::{AppId, ApprovalId, Clock, ErrorCode, InstanceId, Timestamp, lock};
 use qordia_manifest::ModuleSource;
 use qordia_types::audit_event_v1::{
-    AuditMachine, AuditPolicy, AuditRecord, AuditService, AuditServiceName, AuditType, PolicyLevel,
+    ApprovalAnswer, AuditMachine, AuditPolicy, AuditRecord, AuditService, AuditServiceName,
+    AuditType, PolicyLevel,
 };
 use qordia_types::state_v1::{DocumentKind, DocumentScope};
 use url::Url;
 
 use crate::{
-    AgentEvent, AuditSink, Auditor, Caller, Context, Event, Failure, Origin, Place, Received,
-    RuntimeFailure, Sealed, Span, Telemetry, ToolUse, record,
+    AgentEvent, Asking, AuditSink, Auditor, Caller, Context, Event, Failure, Origin, Place,
+    Received, RuntimeFailure, Sealed, Span, Telemetry, ToolUse, record,
 };
 
 pub use fleet::{MemoryFleet, check_fleet, heartbeat};
@@ -130,6 +131,7 @@ pub struct About {
     folder: ModuleSource,
     app: AppId,
     instance: InstanceId,
+    approval: ApprovalId,
 }
 
 /// The blotter, and an instance of it.
@@ -156,19 +158,14 @@ pub fn about() -> Option<About> {
         folder: ModuleSource::Folder(Url::parse("file:///C:/mods/x/").ok()?),
         app,
         instance,
+        approval: ApprovalId::parse("0b8f7a52-3c44-4f0e-8a51-1d2e3f405162").ok()?,
     })
 }
 
 /// One event of each type, failures refused or not allowed.
 #[must_use]
 pub fn one_of_each(about: &About) -> Vec<Event<'_>> {
-    let About {
-        url,
-        policy,
-        app,
-        instance,
-        ..
-    } = about;
+    let About { url, policy, .. } = about;
     let refused = Failure {
         code: ErrorCode::PermissionDenied,
         reason: "not allowed",
@@ -220,11 +217,13 @@ pub fn one_of_each(about: &About) -> Vec<Event<'_>> {
         Event::TeamLoaded { url },
         Event::TeamRejected { url, why: refused },
     ];
-    events.extend(the_rest(app, instance, refused));
+    events.extend(the_rest(about, refused));
+    events.extend(of_an_approval(about).map(Event::Agent));
     events
 }
 
-fn the_rest<'a>(app: &'a AppId, instance: &'a InstanceId, refused: Failure<'a>) -> Vec<Event<'a>> {
+fn the_rest<'a>(about: &'a About, refused: Failure<'a>) -> Vec<Event<'a>> {
+    let (app, instance) = (&about.app, &about.instance);
     let place = Place {
         scope: DocumentScope::Team,
         kind: DocumentKind::Workspace,
@@ -285,6 +284,7 @@ fn of_an_agent<'a>(
         input_bytes: 40,
         output_bytes: 300,
         took: Duration::from_millis(12),
+        approval: None,
     };
     let context = Received {
         context_type: "fdc3.instrument",
@@ -302,6 +302,20 @@ fn of_an_agent<'a>(
         },
         AgentEvent::Received { agent, context },
         AgentEvent::Rejected { app, why: refused },
+    ]
+}
+
+fn of_an_approval(about: &About) -> [AgentEvent<'_>; 3] {
+    let app = &about.app;
+    let asking = Asking {
+        id: &about.approval,
+        agent: Caller::App(app, &about.instance),
+        tool: "open_app",
+    };
+    [
+        AgentEvent::Interrupted(app),
+        AgentEvent::Asked(asking),
+        AgentEvent::Answered(asking, ApprovalAnswer::AllowedOnce),
     ]
 }
 

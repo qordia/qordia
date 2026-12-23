@@ -63,7 +63,7 @@ pub fn serve_bundles<R: Runtime>(
         };
         let root = bundle_root(&app.id, root)?;
         let scheme = bundle_scheme(Kind::App, &app.key);
-        builder = register(builder, scheme, move |method, path| {
+        builder = register(builder, scheme, move |_, method, path| {
             serve(&root, method, path)
         });
     }
@@ -88,8 +88,9 @@ pub fn serve_modules<R: Runtime>(
         };
         let (root, script) = source(module, main)?;
         let page = page(&script);
-        let respond =
-            move |method: &Method, path: &str| serve_module(&page, root.as_deref(), method, path);
+        let respond = move |_: &str, method: &Method, path: &str| {
+            serve_module(&page, root.as_deref(), method, path)
+        };
         builder = register(
             builder,
             bundle_scheme(Kind::Module, module.id.key()),
@@ -136,26 +137,25 @@ fn serve_module(page: &str, root: Option<&Path>, method: &Method, path: &str) ->
     }
 }
 
-/// Registers `scheme`, whose requests `respond` answers off the event loop.
+/// Registers `scheme`, whose requests `respond` answers off the event loop, given the label of the
+/// webview that asks, the method and the path.
 pub(crate) fn register<R: Runtime>(
     builder: Builder<R>,
     scheme: String,
-    respond: impl Fn(&Method, &str) -> Served + Clone + Send + Sync + 'static,
+    respond: impl Fn(&str, &Method, &str) -> Served + Clone + Send + Sync + 'static,
 ) -> Builder<R> {
     let logged = scheme.clone();
-    builder.register_asynchronous_uri_scheme_protocol(
-        scheme,
-        move |_context, request, responder| {
-            let (respond, scheme) = (respond.clone(), logged.clone());
-            let (method, path) = (request.method().clone(), request.uri().path().to_owned());
-            tauri::async_runtime::spawn_blocking(move || {
-                let response = respond(&method, &path);
-                let status = response.status();
-                tracing::debug!(scheme, %method, path, %status, "request");
-                responder.respond(response);
-            });
-        },
-    )
+    builder.register_asynchronous_uri_scheme_protocol(scheme, move |context, request, responder| {
+        let (respond, scheme) = (respond.clone(), logged.clone());
+        let (method, path) = (request.method().clone(), request.uri().path().to_owned());
+        let label = context.webview_label().to_owned();
+        tauri::async_runtime::spawn_blocking(move || {
+            let response = respond(&label, &method, &path);
+            let status = response.status();
+            tracing::debug!(scheme, %method, path, %status, "request");
+            responder.respond(response);
+        });
+    })
 }
 
 fn bundle_root(id: &AppId, root: &url::Url) -> Result<PathBuf, AdapterError> {

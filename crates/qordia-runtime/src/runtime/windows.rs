@@ -1,28 +1,22 @@
-//! App windows: opening them, the calls that wait for one to open, and what the host reports,
-//! for the apps that may hear of it.
+//! App windows: opening them, and what the host reports of them, for the apps that may hear of it.
 
-use core::time::Duration;
 use std::collections::BTreeSet;
-use std::sync::MutexGuard;
 
 use qordia_audit::Event as Audited;
-use qordia_core::{AppId, InstanceId, Limit, Timestamp, lock};
+use qordia_core::{AppId, InstanceId, Timestamp, lock};
 use qordia_manifest::{App, AppSource, LocalMode};
 use qordia_permissions::{Principal, check_window};
 use qordia_types::windows_v1::{WindowEvent, WindowEventType, WindowInfo};
 use qordia_windows::{
-    Change, Content, HostEvent, Kind, Size, Spot, Storage, Style, Window, WindowError, WindowSpec,
+    Change, Content, HostEvent, Keyboard, Kind, Size, Spot, Storage, Style, Window, WindowSpec,
 };
 use qordia_workspace::UserKey;
 use serde_json::Value;
 
 use super::Runtime;
-use super::answers::{Answer, Reply};
-use crate::error::{RuntimeError, to_platform_error};
+use super::agents::approval_wait;
+use crate::error::RuntimeError;
 use crate::events::Event;
-
-/// How long a call waits for a window to open.
-const OPEN_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// What a new window starts with. What is missing comes from the window system and the manifest.
 #[derive(Debug, Default)]
@@ -31,6 +25,8 @@ pub(super) struct Start {
     pub(super) size: Option<Size>,
     /// What its app kept when it was saved.
     pub(super) state: Option<Value>,
+    /// The agent that opens it, if one does.
+    pub(super) by: Option<AppId>,
 }
 
 /// What belongs to an app window.
@@ -41,13 +37,6 @@ pub(super) struct Owned {
     pub(super) state: Option<Value>,
     /// When the desk asked for it, until its page first joins the agent.
     pub(super) asked: Option<Timestamp>,
-}
-
-/// A call to describe a window that is still opening.
-pub(super) struct Waiting {
-    instance: InstanceId,
-    reply: Reply,
-    since: Timestamp,
 }
 
 impl Runtime {
@@ -87,11 +76,15 @@ impl Runtime {
                 asked: Some(self.ports.clock.now()),
             };
             lock(&self.owned).insert(instance.clone(), owned);
+            if let Some(by) = &start.by {
+                self.mark_window(instance, by);
+            }
             Ok(self.ports.host.open(spec)?)
         });
         if asked.is_err() {
             // A refused request gets no report from the host, so free the slot here.
             lock(&self.owned).remove(instance);
+            lock(&self.marks).remove(instance);
             self.registry().release(instance)?;
         }
         asked
@@ -113,6 +106,7 @@ impl Runtime {
         Ok(WindowSpec {
             kind: Kind::App,
             app: app.id.clone(),
+            approval_wait: approval_wait(app),
             instance: instance.clone(),
             key: app.key.clone(),
             title: app.title.clone(),
@@ -123,7 +117,12 @@ impl Runtime {
             spot: start.spot,
             size: start.size.unwrap_or(app.size),
             resizable: app.resizable,
-            focusable: true,
+            keyboard: if start.by.is_none() {
+                Keyboard::AtOnce
+            } else {
+                // The user is at work in another.
+                Keyboard::Later
+            },
             style: Style::NORMAL,
             theme: if app.themed { self.page_theme() } else { None },
             // Apps paint their own pages, as they do anywhere else.
@@ -167,7 +166,11 @@ impl Runtime {
 
     /// The window as apps see it. `channel` is its app's user channel, which the caller reads
     /// first, with [`Runtime::channel_of`].
-    fn info(&self, window: &Window, channel: Option<String>) -> Result<WindowInfo, RuntimeError> {
+    pub(super) fn info(
+        &self,
+        window: &Window,
+        channel: Option<String>,
+    ) -> Result<WindowInfo, RuntimeError> {
         Ok(WindowInfo {
             instance_id: window.instance.to_string(),
             app_id: window.app.to_string(),
@@ -196,57 +199,6 @@ impl Runtime {
                 tracing::warn!(%instance, %error, "cannot tell of a window's channel");
             }
         }
-    }
-
-    /// Gives `reply` the window of `instance`, once it is open.
-    pub(super) fn describe(&self, instance: InstanceId, reply: Reply) {
-        let since = self.ports.clock.now();
-        let call = Waiting {
-            instance,
-            reply,
-            since,
-        };
-        let mut waiting = self.waiting();
-        // Read with the waiting calls held, so a window that opens meanwhile is seen here or
-        // finds the call waiting.
-        let window = match self.registry().window(&call.instance) {
-            Err(WindowError::StillOpening(_)) => {
-                let others = waiting.iter().filter(|w| w.instance == call.instance);
-                match Limit::CallsPerOpeningWindow.check(others.count() + 1) {
-                    Ok(()) => return waiting.push(call),
-                    Err(full) => Err(full.into()),
-                }
-            }
-            known => known.map_err(RuntimeError::from),
-        };
-        drop(waiting);
-        self.answer(call, window);
-    }
-
-    /// Answers the waiting calls that are `done`, with their window or why there is none.
-    fn resume(&self, done: impl Fn(&Waiting) -> bool, window: &Result<Window, RuntimeError>) {
-        let done: Vec<Waiting> = self.waiting().extract_if(.., |call| done(call)).collect();
-        for call in done {
-            self.answer(call, window.clone());
-        }
-    }
-
-    fn answer(&self, call: Waiting, window: Result<Window, RuntimeError>) {
-        let info = window.and_then(|window| {
-            let channel = self.channel_of(&window.instance);
-            self.info(&window, channel)
-        });
-        let answer = info.map(Answer::Window);
-        (call.reply)(answer.map_err(|error| to_platform_error(&error)));
-    }
-
-    /// Fails the calls that have waited too long for their window to open.
-    pub(super) fn expire_waiting(&self) {
-        let now = self.ports.clock.now();
-        self.resume(
-            |call| now.saturating_since(call.since) >= OPEN_TIMEOUT,
-            &Err(RuntimeError::OpenTimeout),
-        );
     }
 
     /// Applies a host report. The apps that may control the window hear of it, calls that
@@ -293,6 +245,7 @@ impl Runtime {
                             .audit
                             .record(&Audited::AppLaunched(app, instance));
                         self.check_capture(instance);
+                        self.show_mark(instance);
                     }
                     WindowEventType::AppClosed => {
                         self.ports.audit.record(&Audited::AppClosed(app, instance));
@@ -329,6 +282,7 @@ impl Runtime {
     /// The window of `instance` has closed, or never opened.
     fn gone(&self, instance: &InstanceId) {
         lock(&self.owned).remove(instance);
+        lock(&self.marks).remove(instance);
         self.fdc3_gone(instance);
     }
 
@@ -372,13 +326,6 @@ impl Runtime {
         let owned = lock(&self.owned);
         instances.retain(|instance| owned.get(instance).is_some_and(|o| o.user == *user));
         instances
-    }
-
-    /// The calls waiting for a window to open. The registry may be read while they are held,
-    /// but they are never taken while the registry is, nor held across a call to a port or a
-    /// reply.
-    fn waiting(&self) -> MutexGuard<'_, Vec<Waiting>> {
-        lock(&self.waiting)
     }
 }
 

@@ -20,7 +20,9 @@ impl Event<'_> {
     pub(crate) const fn most(&self) -> Option<usize> {
         match self {
             // The agent's calls a minute bound these.
-            Self::Agent(AgentEvent::Called { .. }) => None,
+            Self::Agent(
+                AgentEvent::Called { .. } | AgentEvent::Asked(_) | AgentEvent::Answered(..),
+            ) => None,
             Self::Agent(AgentEvent::OverLimit { .. }) => Some(0),
             _ => Some(Limit::AuditRepeats.max()),
         }

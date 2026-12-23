@@ -4,8 +4,8 @@ use std::sync::{Arc, Mutex};
 
 use qordia_core::{InstanceId, lock};
 use qordia_windows::{
-    Area, Corner, DeskText, Frame, HostError, Kind, Monitor, Position, Question, Size, Spot,
-    StoppedText, Strip, WindowHost, WindowSpec,
+    Area, Corner, DeskText, Frame, HostError, Keyboard, Kind, Monitor, Position, Question, Size,
+    Spot, StoppedText, Strip, WindowHost, WindowSpec,
 };
 use tauri::{
     AppHandle, LogicalPosition, LogicalSize, Manager, PhysicalPosition, PhysicalSize, Runtime,
@@ -70,7 +70,7 @@ impl<R: Runtime> WindowHost for TauriWindowHost<R> {
         // Building a webview inside an event handler deadlocks on Windows, and the build
         // blocks until the event loop has made the window: build on a blocking worker.
         tauri::async_runtime::spawn_blocking(move || {
-            let built = build(&app, &spec, page, true);
+            let built = build(&app, &spec, page, spec.keyboard == Keyboard::AtOnce);
             let label = window_label(spec.kind, &spec.key, &spec.instance);
             let reports = app.state::<Arc<Reports>>();
             let Err(reason) = built else {
@@ -180,6 +180,13 @@ impl<R: Runtime> WindowHost for TauriWindowHost<R> {
         self.tell(instance, |window| window.set_title(title))
     }
 
+    fn mark(&self, instance: &InstanceId, title: &str, by_agent: bool) -> Result<(), HostError> {
+        self.tell(instance, |window| {
+            frame::mark(window, by_agent)?;
+            window.set_title(title)
+        })
+    }
+
     fn show_apps(&self, shown: bool) {
         let hidden = self.app.state::<Hidden>();
         let mut hidden = lock(&hidden.0);
@@ -225,11 +232,11 @@ impl<R: Runtime> WindowHost for TauriWindowHost<R> {
     }
 
     fn set_tray_icon(&self, png: Option<Vec<u8>>) {
-        crate::desk::set_tray_icon(&self.app, png);
+        crate::tray::set_tray_icon(&self.app, png);
     }
 
     fn set_text(&self, text: DeskText) {
-        crate::desk::set_text(&self.app, text);
+        crate::tray::set_text(&self.app, text);
     }
 
     fn theme_file_url(&self, file: &str) -> Option<String> {

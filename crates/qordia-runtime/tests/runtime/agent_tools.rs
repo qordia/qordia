@@ -12,7 +12,7 @@ use crate::bridge::joined as join_bridge;
 use crate::support::{Answered, Desk};
 
 /// Has `agent` call `tool` with `input`.
-fn call(desk: &Desk, agent: &InstanceId, tool: &str, input: &Value) -> Answered {
+pub(crate) fn call(desk: &Desk, agent: &InstanceId, tool: &str, input: &Value) -> Answered {
     let args = json!({ "name": tool, "input": input });
     desk.call(agent, Command::CallTool, &args)
 }

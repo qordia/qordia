@@ -120,6 +120,22 @@
           "hex": "#d0d7de"
         }
       }
+    },
+    "agent": {
+      "background": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [1.0, 0.9098, 0.702],
+          "hex": "#ffe8b3"
+        }
+      },
+      "text": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.2392, 0.1569, 0.0],
+          "hex": "#3d2800"
+        }
+      }
     }
   },
   "elevation": {

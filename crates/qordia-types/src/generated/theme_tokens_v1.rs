@@ -3,6 +3,12 @@
 ///The desk's theme as pages get it: each token by its path, as a CSS value. Every token of Qordia's contract is here, which first-party modules use and every theme fills, and so are the theme's own. A token's CSS variable is `--q-` and its path, with `.` as `-` and camelCase as kebab case, such as `--q-color-text-muted`; two tokens with one name refuse the theme. `x-token-type` is the token's type in the W3C design tokens format, `x-forced-color` the CSS system colour it takes in high contrast, and `x-contrast` the pairs whose contrast must meet WCAG 2.2 AA in every mode.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]
 pub struct ThemeTokens {
+    ///The background of the title bar of a window that an agent changed, until its user goes to it.
+    #[serde(rename = "chrome.agent.background")]
+    pub chrome_agent_background: ::std::string::String,
+    ///The title in the title bar of a window that an agent changed.
+    #[serde(rename = "chrome.agent.text")]
+    pub chrome_agent_text: ::std::string::String,
     ///The background of the system's title bar, where the system lets the desk colour it.
     #[serde(rename = "chrome.titleBar.background")]
     pub chrome_title_bar_background: ::std::string::String,

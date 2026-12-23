@@ -4,6 +4,7 @@
 //! whose webviews are clear only while it shows. All are drawn on the event loop, so whoever sets
 //! the frame never waits for it.
 
+use std::collections::BTreeSet;
 use std::sync::Mutex;
 
 use qordia_core::lock;
@@ -12,20 +13,45 @@ use qordia_windows::{Frame, FrameColors, Kind, Scheme};
 use tauri::window::Color;
 use tauri::{AppHandle, Manager, Runtime, Theme, Webview, WebviewWindow, Window};
 
-/// The frame the desk's windows draw.
+/// The frame the desk's windows draw, and the labels of those that an agent changed.
 #[derive(Default)]
-pub(crate) struct DeskFrame(Mutex<Frame>);
+pub(crate) struct DeskFrame(Mutex<(Frame, BTreeSet<String>)>);
+
+impl DeskFrame {
+    /// The frame that the window labelled `label` draws: in the colours for agents if one changed it,
+    /// where the theme gives those.
+    fn of(&self, label: &str) -> Frame {
+        let (frame, changed) = &*lock(&self.0);
+        let agents = frame.agent_colors.filter(|_| changed.contains(label));
+        Frame {
+            colors: agents.or(frame.colors),
+            ..*frame
+        }
+    }
+
+    /// Whether an agent changed the window labelled `label`. The lock ends here, as the event loop
+    /// may draw the window at once.
+    fn set_changed(&self, label: &str, by_agent: bool) {
+        let changed = &mut lock(&self.0).1;
+        if by_agent {
+            changed.insert(label.to_owned());
+        } else {
+            changed.remove(label);
+        }
+    }
+}
 
 /// Draws every window of `app`, and every window it builds from now on, as `frame`.
 pub(crate) fn set_frame<R: Runtime>(app: &AppHandle<R>, frame: Frame) {
     let desk = app.state::<DeskFrame>();
-    if core::mem::replace(&mut *lock(&desk.0), frame) == frame {
+    if core::mem::replace(&mut lock(&desk.0).0, frame) == frame {
         return;
     }
     let handle = app.clone();
     let drawn = app.run_on_main_thread(move || {
         // As it is now: a later call may have changed it since.
-        let frame = *lock(&handle.state::<DeskFrame>().0);
+        let desk = handle.state::<DeskFrame>();
+        let frame = lock(&desk.0).0;
         handle.set_theme(match frame.scheme {
             Scheme::System => None,
             Scheme::Light => Some(Theme::Light),
@@ -33,7 +59,7 @@ pub(crate) fn set_frame<R: Runtime>(app: &AppHandle<R>, frame: Frame) {
         });
         for window in handle.webview_windows().values() {
             let webview: &Webview<R> = window.as_ref();
-            draw(&webview.window(), frame);
+            draw(&webview.window(), desk.of(window.label()));
             if is_module(window.label()) {
                 clear(webview, frame.backdrop);
             }
@@ -46,14 +72,32 @@ pub(crate) fn set_frame<R: Runtime>(app: &AppHandle<R>, frame: Frame) {
 
 /// Draws `window`, which the event loop has just built, as the desk's frame is.
 pub(crate) fn window_ready<R: Runtime>(window: &Window<R>) {
-    let frame = *lock(&window.state::<DeskFrame>().0);
+    let frame = window.state::<DeskFrame>().of(window.label());
     draw(window, frame);
+}
+
+/// Draws `window` as one that an agent changed, or as the desk's others.
+pub(crate) fn mark<R: Runtime>(window: &WebviewWindow<R>, by_agent: bool) -> tauri::Result<()> {
+    window
+        .state::<DeskFrame>()
+        .set_changed(window.label(), by_agent);
+    let webview: &Webview<R> = window.as_ref();
+    let window = webview.window();
+    window
+        .app_handle()
+        .clone()
+        .run_on_main_thread(move || window_ready(&window))
+}
+
+/// The window labelled `label` is gone.
+pub(crate) fn gone<R: Runtime>(app: &AppHandle<R>, label: &str) {
+    app.state::<DeskFrame>().set_changed(label, false);
 }
 
 /// Clears the webview of `window`, a module's that the host has just built, as the desk's frame
 /// asks.
 pub(crate) fn module_ready<R: Runtime>(window: &WebviewWindow<R>) {
-    let backdrop = lock(&window.state::<DeskFrame>().0).backdrop;
+    let backdrop = lock(&window.state::<DeskFrame>().0).0.backdrop;
     clear(window.as_ref(), backdrop);
 }
 

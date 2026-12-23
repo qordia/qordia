@@ -57,18 +57,18 @@ fn served_here(url: &Url) -> bool {
 /// The preload for the window of `spec`. It runs before the page's own scripts, on every page
 /// the window loads, but installs `window.fdc3`, and the desk's theme, only on the app's own
 /// origin: not on a sign-in page or a site the app links to. It finds the window's app instance
-/// as `QORDIA_IDENTITY` in the function around it, and the desk's theme as `QORDIA_THEME`, null
-/// when its pages get none, so it leaves no globals behind but `window.fdc3` and the page's
-/// connection, `window.__QORDIA__`.
+/// as `QORDIA_IDENTITY` in the function around it, how many milliseconds its requests may wait for
+/// the user's approval as `QORDIA_APPROVAL_WAIT_MS`, and the desk's theme as `QORDIA_THEME`, null when its pages get none, so it leaves no globals behind
+/// but `window.fdc3` and the page's connection, `window.__QORDIA__`.
 pub(crate) fn preload(spec: &WindowSpec) -> String {
     let origin = Value::String(origin(spec));
     let identity = json!({
         "appId": spec.app.as_str(),
         "instanceId": spec.instance.to_string(),
     });
-    let theme = page_theme(spec);
+    let (wait, theme) = (spec.approval_wait.as_millis(), page_theme(spec));
     scoped(&format!(
-        "if (location.origin !== {origin}) return;\nconst QORDIA_IDENTITY = {identity};\nconst QORDIA_THEME = {theme};\n{PRELOAD}"
+        "if (location.origin !== {origin}) return;\nconst QORDIA_IDENTITY = {identity};\nconst QORDIA_APPROVAL_WAIT_MS = {wait};\nconst QORDIA_THEME = {theme};\n{PRELOAD}"
     ))
 }
 
@@ -105,9 +105,10 @@ pub(crate) fn origin(spec: &WindowSpec) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use core::time::Duration;
     use qordia_core::fakes::SequentialIdGen;
     use qordia_core::{AppId, AppKey, InstanceId};
-    use qordia_windows::{PageFont, PageTheme, Protection, Size, Storage, Style};
+    use qordia_windows::{Keyboard, PageFont, PageTheme, Protection, Size, Storage, Style};
 
     fn spec(content: Content) -> WindowSpec {
         let app = AppId::parse("Blotter").unwrap();
@@ -115,6 +116,7 @@ mod tests {
             kind: Kind::App,
             key: AppKey::of(&app).unwrap(),
             app,
+            approval_wait: Duration::ZERO,
             instance: InstanceId::generate(&SequentialIdGen::new()),
             title: "Blotter".to_owned(),
             content,
@@ -124,7 +126,7 @@ mod tests {
             spot: None,
             size: Size::DEFAULT,
             resizable: true,
-            focusable: true,
+            keyboard: Keyboard::AtOnce,
             style: Style::NORMAL,
             theme: None,
             translucent: false,
