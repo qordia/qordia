@@ -23,7 +23,7 @@ export interface Section {
 }
 
 /** A section a search found: its id, its title, the page and sections it is in, and its text. */
-export interface Found {
+interface Found {
   id: string;
   title: string;
   page: string;

@@ -119,12 +119,12 @@ importers:
       '@fontsource-variable/cascadia-mono':
         specifier: 5.3.1
         version: 5.3.1
-      '@fontsource-variable/libre-franklin':
+      '@fontsource-variable/radio-canada':
         specifier: 5.3.1
         version: 5.3.1
-      '@fontsource-variable/roboto-serif':
-        specifier: 5.3.2
-        version: 5.3.2
+      '@fontsource-variable/radio-canada-big':
+        specifier: 5.3.1
+        version: 5.3.1
       '@qordia/module':
         specifier: workspace:*
         version: link:../../packages/module
@@ -139,10 +139,10 @@ importers:
         version: 7.2.0
       vite:
         specifier: 5.4.21
-        version: 5.4.21(@types/node@22.20.7)(lightningcss@1.33.0)
+        version: 5.4.21(@types/node@22.20.8)(lightningcss@1.33.0)
       vitepress:
         specifier: 1.6.4
-        version: 1.6.4(@algolia/client-search@5.67.0)(@types/node@22.20.7)(@types/react@19.3.4)(lightningcss@1.33.0)(postcss@8.5.34)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(search-insights@2.17.3)(typescript@5.9.3)
+        version: 1.6.4(@algolia/client-search@5.67.0)(@types/node@22.20.8)(lightningcss@1.33.0)(postcss@8.5.34)(search-insights@2.17.3)(typescript@5.9.3)
       vue:
         specifier: ^3.5.13
         version: 3.5.47(typescript@5.9.3)
@@ -1324,11 +1324,11 @@ packages:
   '@fontsource-variable/cascadia-mono@5.3.1':
     resolution: {integrity: sha512-vSYGD/rRn06f+eoQQFlfmYsG55fd3T7/LMU44Y+dvP0Xu5QJ0s/6X0WPizR0A35XrllyxH5PtxdWVnw9pO296Q==}
 
-  '@fontsource-variable/libre-franklin@5.3.1':
-    resolution: {integrity: sha512-pjWTrc/QID+z7QxHO8mwSiOnRJyu1fPNm85fOQjbtOQjPRl5keeoHryOqu5zeeUx8pf45FfaImVsBzJNgvAQJg==}
+  '@fontsource-variable/radio-canada-big@5.3.1':
+    resolution: {integrity: sha512-ZpC4kRItDRku4rgEtyNj86zRcHmFoS12SQyYVw0N/9tueVOgzccmlEk0O3aMNXleakNqsOwXDcpPp9FS7Bzexg==}
 
-  '@fontsource-variable/roboto-serif@5.3.2':
-    resolution: {integrity: sha512-ux0nLa1bSGwcZBq2aKUHsYu40HynMHiWtPHoS87vNd9A/tgi1L4soa2Ua7FyyqHzY3XfkNSyZjgvzv8LTW/e7w==}
+  '@fontsource-variable/radio-canada@5.3.1':
+    resolution: {integrity: sha512-TxgOjudEWTIM4fzCJBiwg4OwGgX5URcmA+sbumwumvjnN88YCAgEkf4CgsDHT9joK1HsarxhrBTwMFK2Vr6ooA==}
 
   '@gar/promise-retry@1.0.3':
     resolution: {integrity: sha512-GmzA9ckNokPypTg10pgpeHNQe7ph+iIKKmhKu3Ob9ANkswreCx7R3cKmY781K8QK3AqVL3xVh9A42JvIAbkkSA==}
@@ -5001,9 +5001,9 @@ snapshots:
 
   '@docsearch/css@3.8.2': {}
 
-  '@docsearch/js@3.8.2(@algolia/client-search@5.67.0)(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(search-insights@2.17.3)':
+  '@docsearch/js@3.8.2(@algolia/client-search@5.67.0)(search-insights@2.17.3)':
     dependencies:
-      '@docsearch/react': 3.8.2(@algolia/client-search@5.67.0)(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(search-insights@2.17.3)
+      '@docsearch/react': 3.8.2(@algolia/client-search@5.67.0)(search-insights@2.17.3)
       preact: 10.29.8
     transitivePeerDependencies:
       - '@algolia/client-search'
@@ -5013,16 +5013,13 @@ snapshots:
       - react-dom
       - search-insights
 
-  '@docsearch/react@3.8.2(@algolia/client-search@5.67.0)(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(search-insights@2.17.3)':
+  '@docsearch/react@3.8.2(@algolia/client-search@5.67.0)(search-insights@2.17.3)':
     dependencies:
       '@algolia/autocomplete-core': 1.17.7(@algolia/client-search@5.67.0)(algoliasearch@5.67.0)(search-insights@2.17.3)
       '@algolia/autocomplete-preset-algolia': 1.17.7(@algolia/client-search@5.67.0)(algoliasearch@5.67.0)
       '@docsearch/css': 3.8.2
       algoliasearch: 5.67.0
     optionalDependencies:
-      '@types/react': 19.3.4
-      react: 19.3.1
-      react-dom: 19.3.1(react@19.3.1)
       search-insights: 2.17.3
     transitivePeerDependencies:
       - '@algolia/client-search'
@@ -5226,9 +5223,9 @@ snapshots:
 
   '@fontsource-variable/cascadia-mono@5.3.1': {}
 
-  '@fontsource-variable/libre-franklin@5.3.1': {}
+  '@fontsource-variable/radio-canada-big@5.3.1': {}
 
-  '@fontsource-variable/roboto-serif@5.3.2': {}
+  '@fontsource-variable/radio-canada@5.3.1': {}
 
   '@gar/promise-retry@1.0.3': {}
 
@@ -6075,9 +6072,9 @@ snapshots:
       '@rolldown/pluginutils': 1.1.1
       vite: 8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(yaml@2.9.1)
 
-  '@vitejs/plugin-vue@5.2.4(vite@5.4.21(@types/node@22.20.7)(lightningcss@1.33.0))(vue@3.5.47(typescript@5.9.3))':
+  '@vitejs/plugin-vue@5.2.4(vite@5.4.21(@types/node@22.20.8)(lightningcss@1.33.0))(vue@3.5.47(typescript@5.9.3))':
     dependencies:
-      vite: 5.4.21(@types/node@22.20.7)(lightningcss@1.33.0)
+      vite: 5.4.21(@types/node@22.20.8)(lightningcss@1.33.0)
       vue: 3.5.47(typescript@5.9.3)
 
   '@vitest/coverage-v8@5.1.2(vitest@5.1.2)':
@@ -8051,13 +8048,13 @@ snapshots:
       '@types/unist': 3.0.3
       vfile-message: 4.0.4
 
-  vite@5.4.21(@types/node@22.20.7)(lightningcss@1.33.0):
+  vite@5.4.21(@types/node@22.20.8)(lightningcss@1.33.0):
     dependencies:
       esbuild: 0.21.5
       postcss: 8.5.34
       rollup: 4.69.1
     optionalDependencies:
-      '@types/node': 22.20.7
+      '@types/node': 22.20.8
       fsevents: 2.3.3
       lightningcss: 1.33.0
 
@@ -8075,16 +8072,16 @@ snapshots:
       napi-windows-process-start-time: 0.1.0
       yaml: 2.9.1
 
-  vitepress@1.6.4(@algolia/client-search@5.67.0)(@types/node@22.20.7)(@types/react@19.3.4)(lightningcss@1.33.0)(postcss@8.5.34)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(search-insights@2.17.3)(typescript@5.9.3):
+  vitepress@1.6.4(@algolia/client-search@5.67.0)(@types/node@22.20.8)(lightningcss@1.33.0)(postcss@8.5.34)(search-insights@2.17.3)(typescript@5.9.3):
     dependencies:
       '@docsearch/css': 3.8.2
-      '@docsearch/js': 3.8.2(@algolia/client-search@5.67.0)(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(search-insights@2.17.3)
+      '@docsearch/js': 3.8.2(@algolia/client-search@5.67.0)(search-insights@2.17.3)
       '@iconify-json/simple-icons': 1.2.106
       '@shikijs/core': 2.5.0
       '@shikijs/transformers': 2.5.0
       '@shikijs/types': 2.5.0
       '@types/markdown-it': 14.2.0
-      '@vitejs/plugin-vue': 5.2.4(vite@5.4.21(@types/node@22.20.7)(lightningcss@1.33.0))(vue@3.5.47(typescript@5.9.3))
+      '@vitejs/plugin-vue': 5.2.4(vite@5.4.21(@types/node@22.20.8)(lightningcss@1.33.0))(vue@3.5.47(typescript@5.9.3))
       '@vue/devtools-api': 7.7.10
       '@vue/shared': 3.5.47
       '@vueuse/core': 12.8.2(typescript@5.9.3)
@@ -8093,7 +8090,7 @@ snapshots:
       mark.js: 8.11.1
       minisearch: 7.2.0
       shiki: 2.5.0
-      vite: 5.4.21(@types/node@22.20.7)(lightningcss@1.33.0)
+      vite: 5.4.21(@types/node@22.20.8)(lightningcss@1.33.0)
       vue: 3.5.47(typescript@5.9.3)
     optionalDependencies:
       postcss: 8.5.34

@@ -1,11 +1,25 @@
-# Qordia
+# <picture><source media="(prefers-color-scheme: dark)" srcset="apps/site/public/brand/qordia-wordmark-dark.svg"><img src="apps/site/public/brand/qordia-wordmark-light.svg" alt="Qordia" height="64"></picture>
 
-An open-source desktop interop platform built on Tauri 2. It runs many web apps in native windows
-and shares context and intents between them through FDC3 3.0. The docs start at
-[docs/README.md](docs/README.md).
+Qordia is a free, open-source program for Windows. It runs your company's web apps side by side, each
+in its own window, and links them through [FDC3 3.0](docs/fdc3.md), so that when you pick a customer
+in one, the others turn to it. It is built on Tauri 2.
 
-> Status: no release yet, so you build it from source: see [Build and run a desk](docs/start.md).
-> [docs/BUILD_PLAN.md](docs/BUILD_PLAN.md) says what is done and what is next.
+With [Node.js](https://nodejs.org) 22.21 or later, or 24.5 or later, and nothing to compile:
+
+```
+npx create-qordia my-desk
+cd my-desk
+npm run dev
+```
+
+[Build and run a desk](docs/start.md) goes on from there, and [the docs](docs/README.md) have the
+rest.
+
+> Status: release candidates of 0.1.0 are out, on npm and as
+> [installers for Windows](docs/downloads.md). macOS builds and passes its tests, but nobody has used
+> a desk there yet. [docs/BUILD_PLAN.md](docs/BUILD_PLAN.md) says what is done and what is next.
+
+The rest of this page is for working on Qordia itself.
 
 ## Prerequisites
 
@@ -37,15 +51,17 @@ and shares context and intents between them through FDC3 3.0. The docs start at
 ## Layout
 
 ```
-crates/      Rust: core, generated types, domain crates, runtime, adapters, xtask
-apps/shell   The Tauri 2 shell (composition root only)
-apps/site    The website, qordia.app
-services/    The reference state server
-packages/    TypeScript: protocol, sdk-fdc3, platform, module, react, testing, cli
-modules/     First-party web modules (dock, launcher, ...)
-schemas/     JSON Schemas: the single source of truth for types
-examples/    Sample apps used by tests and templates
-docs/        Build plan, engineering standards, ADRs
+crates/        Rust: core, generated types, domain crates, runtime, adapters, xtask
+apps/shell     The Tauri 2 shell (composition root only)
+apps/launcher  Opens each desk on the version of the runtime it asks for
+apps/site      The website, qordia.app
+services/      The reference state server and the admin server
+packages/      TypeScript: the SDKs, the CLI, create-qordia and the storage service
+templates/     What `qordia create` and `qordia add` write
+modules/       First-party web modules (dock, launcher, ...)
+schemas/       JSON Schemas: the single source of truth for types
+examples/      Sample apps used by tests and templates
+docs/          Build plan, engineering standards, ADRs
 ```
 
 Read [CLAUDE.md](CLAUDE.md), [docs/ENGINEERING_STANDARDS.md](docs/ENGINEERING_STANDARDS.md) and

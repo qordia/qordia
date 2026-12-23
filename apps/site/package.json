@@ -17,8 +17,8 @@
   "devDependencies": {
     "@finos/fdc3-context": "3.0.1",
     "@fontsource-variable/cascadia-mono": "5.3.1",
-    "@fontsource-variable/libre-franklin": "5.3.1",
-    "@fontsource-variable/roboto-serif": "5.3.2",
+    "@fontsource-variable/radio-canada": "5.3.1",
+    "@fontsource-variable/radio-canada-big": "5.3.1",
     "@qordia/module": "workspace:*",
     "@qordia/protocol": "workspace:*",
     "@qordia/testing": "workspace:*",

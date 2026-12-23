@@ -8,7 +8,7 @@ const { frontmatter } = useData();
 </script>
 
 <template>
-  <div class="sky">
+  <div class="dark">
     <SiteHeader />
     <div class="top wrap columns">
       <h1>{{ frontmatter['heading'] }}</h1>

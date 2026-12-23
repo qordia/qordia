@@ -3,6 +3,7 @@ import { useData } from 'vitepress';
 import { computed } from 'vue';
 
 import { REPOSITORY, address } from '../../src/links';
+import QordiaMark from './QordiaMark.vue';
 
 const LINKS = [
   { title: 'Docs', href: '/docs/' },
@@ -22,10 +23,7 @@ const current = computed(() => {
 <template>
   <header class="header wrap">
     <a class="name" href="/" aria-label="Qordia home">
-      <svg width="30" height="30" viewBox="170 170 700 700" aria-hidden="true">
-        <circle cx="480" cy="480" r="250" fill="none" stroke="currentColor" stroke-width="96" />
-        <path d="M640 640L800 800" stroke="#fff" stroke-width="112" stroke-linecap="round" />
-      </svg>
+      <QordiaMark class="mark" />
       Qordia
     </a>
     <slot />
@@ -55,11 +53,20 @@ const current = computed(() => {
 .name {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 10px;
   min-height: 44px;
-  font: 600 25px/1 var(--serif);
+  font: 600 25px/1 var(--big);
   letter-spacing: -0.02em;
   text-decoration: none;
+}
+
+.name:hover {
+  color: inherit;
+}
+
+.mark {
+  width: 30px;
+  height: 30px;
 }
 
 nav {

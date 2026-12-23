@@ -21,7 +21,7 @@ import { REPOSITORY } from '../../src/links';
 
 <style scoped>
 footer {
-  background: var(--ink);
+  background: var(--deep);
   font-size: 16px;
   line-height: 1.5;
 }

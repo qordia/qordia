@@ -1,24 +1,22 @@
-@import '@fontsource-variable/roboto-serif/opsz.css';
-@import '@fontsource-variable/roboto-serif/wght-italic.css';
-@import '@fontsource-variable/libre-franklin/wght.css';
+@import '@fontsource-variable/radio-canada-big/wght.css';
+@import '@fontsource-variable/radio-canada/wght.css';
 @import '@fontsource-variable/cascadia-mono/wght.css';
 
 :root {
-  --ink: #08162b;
-  --sky: #4db2ff;
-  --on-sky-soft: #0b2c4d;
-  --on-sky-hover: #00347f;
-  --mint: #a6f0db;
-  --pale: #e6f4ff;
-  --paper: #f5f8fb;
-  --blue: #0b3fc4;
-  --link: #0a6cff;
-  --hover: #0052cc;
-  --line: #cfdbe6;
-  --rule: rgb(8 22 43 / 20%);
-  --muted: #445266;
-  --serif: 'Roboto Serif Variable', Georgia, serif;
-  --sans: 'Libre Franklin Variable', 'Franklin Gothic Book', Arial, sans-serif;
+  /* Petrol is the ground of every dark part, and ink what is written on a light one. */
+  --petrol: #0b2a34;
+  --deep: #071e26;
+  --ink: #0c222b;
+  --paper: #f5f6f4;
+  --panel: #d6ebe5;
+  --teal: #0b7265;
+  --tail: #0f8b7b;
+  --soft: #a9c4c6;
+  --line: #c6d3cf;
+  --rule: rgb(12 34 43 / 20%);
+  --muted: #4a5e65;
+  --big: 'Radio Canada Big Variable', 'Segoe UI', sans-serif;
+  --sans: 'Radio Canada Variable', 'Segoe UI', sans-serif;
   --mono: 'Cascadia Mono Variable', Consolas, monospace;
   --edge: clamp(20px, 5vw, 72px);
 
@@ -28,7 +26,7 @@
 body {
   margin: 0;
   overflow-x: clip;
-  background: #fff;
+  background: var(--paper);
   color: var(--ink);
   font: 18px/1.6 var(--sans);
 }
@@ -37,16 +35,28 @@ h1,
 h2,
 h3 {
   margin: 0;
-  font-family: var(--serif);
+  font-family: var(--big);
   font-weight: 600;
-  font-variant-numeric: lining-nums;
   text-wrap: balance;
 }
 
 h1 {
-  font-size: clamp(36px, 20px + 3.1vw, 64px);
-  line-height: 1.04;
-  letter-spacing: -0.03em;
+  font-size: clamp(38px, 24px + 2.6vw, 62px);
+  line-height: 1.02;
+  letter-spacing: -0.025em;
+}
+
+/* The colours these channels have in Qordia's dock. No other part of the site is as bright. */
+[data-channel='1'] {
+  --channel: #ff3b25;
+}
+
+[data-channel='2'] {
+  --channel: #ff9626;
+}
+
+[data-channel='3'] {
+  --channel: #ffd22e;
 }
 
 p,
@@ -64,13 +74,13 @@ ul:where(:not(.prose *)) {
 
 a {
   color: inherit;
-  text-decoration-color: var(--link);
+  text-decoration-color: var(--tail);
   text-decoration-thickness: 2px;
   text-underline-offset: 4px;
 }
 
 a:hover {
-  color: var(--hover);
+  color: var(--teal);
 }
 
 code {
@@ -123,42 +133,31 @@ pre code {
   line-height: 1.45;
 }
 
-/* The blue at the top of every page, where a link is marked in ink. */
-.sky {
-  background: var(--sky);
-}
-
-.sky a {
-  text-decoration-color: currentcolor;
-}
-
-.sky a:hover {
-  color: var(--on-sky-hover);
-}
-
-.sky .small {
-  color: var(--on-sky-soft);
-}
-
+/* The petrol ground at the top of every page, and wherever the desk itself shows. */
 .dark {
-  color: #e8eef8;
+  --tail: #4fd0bb;
+
+  background: var(--petrol);
+  color: #eaf1f0;
 }
 
 .dark a {
   color: #fff;
-  text-decoration-color: var(--mint);
 }
 
 .dark a:hover {
-  color: var(--mint);
+  color: var(--tail);
+}
+
+.dark .small {
+  color: var(--soft);
 }
 
 .dark :focus-visible {
-  outline-color: var(--mint);
+  outline-color: var(--tail);
 }
 
 a.button,
-.sky a.button,
 .dark a.button {
   display: inline-flex;
   align-items: center;
@@ -172,8 +171,16 @@ a.button,
 }
 
 .dark a.button {
-  background: var(--mint);
+  background: var(--paper);
   color: var(--ink);
+}
+
+a.button:hover {
+  background: var(--teal);
+}
+
+.dark a.button:hover {
+  background: #fff;
 }
 
 .skip {
@@ -241,6 +248,7 @@ tbody :first-child:is(th, td) code {
   overflow-x: auto;
   border: 1px solid var(--line);
   background: #fff;
+  color: var(--ink);
   font-size: clamp(14px, 12.5px + 0.4vw, 16px);
   line-height: 1.5;
 }

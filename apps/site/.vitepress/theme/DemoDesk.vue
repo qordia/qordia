@@ -3,9 +3,10 @@ import { computed } from 'vue';
 
 import type { DemoControls } from '../../src/demo/demo';
 import { DESKS, WINDOWS } from '../../src/demo/desks';
+import ChannelRing from './ChannelRing.vue';
 
 const { controls } = defineProps<{ controls: DemoControls }>();
-const { demo, warm, open, pick, join } = controls;
+const { demo, open, pick, join } = controls;
 
 const CHANNELS = [1, 2, 3];
 const ROWS = DESKS.flatMap(({ rows, chart }) => rows.map((row) => ({ ...row, chart })));
@@ -18,11 +19,6 @@ function line(past: number[]): string {
   return past
     .map((value, at) => `${String(at * step)},${String(74 - ((value - low) / height) * 70)}`)
     .join(' ');
-}
-
-/** The runtime is big, so it loads once somebody is about to press something. */
-function onPointer({ target }: PointerEvent): void {
-  if (target instanceof Element && target.closest('button') !== null) warm();
 }
 
 /** A cord from each window to the next one on the same channel. */
@@ -39,7 +35,7 @@ const cords = computed(() => {
 </script>
 
 <template>
-  <section class="desk" aria-label="A desk to try" @pointerover="onPointer" @focusin="warm">
+  <section class="desk" aria-label="A desk to try">
     <div class="choice">
       <span class="soft">Try it as</span>
       <button
@@ -118,59 +114,75 @@ const cords = computed(() => {
       </div>
     </div>
 
-    <div class="channels">
-      <div
-        v-for="window in WINDOWS"
-        :key="window"
-        role="group"
-        :aria-label="`${demo.desk.titles[window]}, channel`"
-      >
-        <span class="owner" aria-hidden="true">{{ demo.desk.titles[window] }}</span>
-        <span class="label soft" aria-hidden="true">Channel</span>
-        <button
-          v-for="channel in CHANNELS"
-          :key="channel"
-          type="button"
-          :data-channel="channel"
-          :aria-label="`Channel ${String(channel)}`"
-          :aria-pressed="demo.on[window] === channel"
-          @click="join(window, channel)"
-        >
-          <span>{{ channel }}</span>
-        </button>
+    <p class="status" role="status">{{ demo.said }}</p>
+
+    <div class="dock">
+      <div class="here">
+        <span class="owner">This page</span>
+        <ChannelRing :channel="1" on />
       </div>
+      <div class="channels">
+        <div
+          v-for="window in WINDOWS"
+          :key="window"
+          class="entry"
+          role="group"
+          :aria-label="`${demo.desk.titles[window]}, channel`"
+        >
+          <span class="owner" aria-hidden="true">{{ demo.desk.titles[window] }}</span>
+          <button
+            v-for="channel in CHANNELS"
+            :key="channel"
+            type="button"
+            :aria-label="`Channel ${String(channel)}`"
+            :aria-pressed="demo.on[window] === channel"
+            @click="join(window, channel)"
+          >
+            <ChannelRing :channel="channel" :on="demo.on[window] === channel" />
+          </button>
+        </div>
+        <svg
+          v-for="{ from, span, channel } in cords"
+          :key="`${String(from)} ${String(span)}`"
+          class="cord"
+          viewBox="0 0 100 40"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+          :data-channel="channel"
+          :style="{ '--from': from, '--span': span, '--at': channel }"
+        >
+          <path d="M0 0C0 46 100 46 100 0" />
+          <path
+            v-if="demo.flash > 0 && demo.on.one === channel"
+            :key="demo.flash"
+            class="said"
+            d="M0 0C0 46 100 46 100 0"
+          />
+        </svg>
+      </div>
+      <!-- The page's own cord, which goes on down its margin to what listens there. -->
       <svg
-        v-for="{ from, span, channel } in cords"
-        :key="`${String(from)} ${String(span)}`"
-        class="cord"
-        viewBox="0 0 100 40"
+        class="cord leaving"
+        viewBox="0 0 100 100"
         preserveAspectRatio="none"
         aria-hidden="true"
-        :data-channel="channel"
-        :style="{ '--from': from, '--span': span, '--channel': channel }"
+        data-channel="1"
       >
-        <path class="edge" d="M0 0C0 46 100 46 100 0" />
-        <path d="M0 0C0 46 100 46 100 0" />
+        <path d="M100 0C100 80 0 20 0 100" />
         <path
-          v-if="demo.flash > 0 && demo.on.one === channel"
+          v-if="demo.flash > 0 && demo.on.one === 1"
           :key="demo.flash"
           class="said"
-          d="M0 0C0 46 100 46 100 0"
+          d="M100 0C100 80 0 20 0 100"
         />
       </svg>
     </div>
-
-    <p class="status" role="status">{{ demo.said }}</p>
-    <p class="small">
-      The three apps are made up. The program passing the messages is the one inside Qordia,
-      compiled to WebAssembly. On a real desk, the channels are in the dock.
-    </p>
   </section>
 </template>
 
 <style scoped>
 .desk {
-  --dot: 38px;
+  --dot: 36px;
 
   container-type: inline-size;
 }
@@ -184,7 +196,7 @@ button {
 }
 
 .soft {
-  color: var(--on-sky-soft);
+  color: var(--soft);
 }
 
 .choice {
@@ -215,7 +227,6 @@ button {
 .window {
   display: flex;
   flex-direction: column;
-  border: 1px solid #0b4e8c;
   border-radius: 8px;
   overflow: hidden;
   background: #fff;
@@ -237,8 +248,8 @@ button {
   justify-content: space-between;
   height: 33px;
   padding: 0 12px;
-  border-bottom: 1px solid #dce6ef;
-  background: #f4f8fc;
+  border-bottom: 1px solid #dfe5e6;
+  background: #eef2f2;
   font-size: 13px;
 }
 
@@ -253,22 +264,20 @@ table {
   font-variant-numeric: tabular-nums;
 }
 
-th,
-td {
+.window :is(th, td) {
   padding: 0 12px;
   border-bottom: 1px solid #e3e8ee;
   vertical-align: middle;
   white-space: nowrap;
 }
 
-th,
-thead th:last-child {
+.window thead th {
   padding: 8px 12px;
   border-bottom: 1px solid #d0d7de;
   font-weight: 600;
 }
 
-td {
+.window td {
   height: 45px;
 }
 
@@ -277,7 +286,7 @@ tbody tr {
 }
 
 tbody tr:has([aria-pressed='true']) {
-  background: #bfe3ff;
+  background: #d8e7fb;
 }
 
 td button {
@@ -324,7 +333,7 @@ td button::after {
 
 polyline {
   fill: none;
-  stroke: var(--link);
+  stroke: #2f7de1;
   stroke-width: 2;
   vector-effect: non-scaling-stroke;
 }
@@ -363,15 +372,42 @@ li {
   color: #1a6b34;
 }
 
+.status {
+  /* Room for the longest of what is said, so that a click never moves the page. */
+  min-height: 3.2em;
+  margin-top: 16px;
+  line-height: 1.5;
+}
+
+/* Qordia's dock, at the bottom edge, with a ring for each window's channel. */
+.dock {
+  position: relative;
+  display: flex;
+  margin-top: 10px;
+  margin-bottom: 34px;
+  padding: 10px 0 8px;
+  border-radius: 6px;
+  background: var(--deep);
+}
+
+.here {
+  display: grid;
+  flex: none;
+  justify-items: center;
+  align-content: space-between;
+  width: 92px;
+  padding-bottom: 9px;
+  border-right: 1px solid rgb(255 255 255 / 22%);
+}
+
 .channels {
   position: relative;
   display: grid;
+  flex: 1;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  padding: 6px 0 30px;
 }
 
-.channels > div {
-  position: relative;
+.entry {
   display: grid;
   grid-template-columns: repeat(3, var(--dot));
   justify-content: center;
@@ -386,78 +422,45 @@ li {
   white-space: nowrap;
 }
 
-.label {
-  position: absolute;
-  right: calc(50% + 1.5 * var(--dot) + 6px);
-  display: none;
-  font-size: 15px;
-  line-height: 44px;
-}
-
-.channels button {
+.entry button {
   display: grid;
   place-items: center;
   height: 44px;
 }
 
-.channels button span {
-  box-sizing: border-box;
-  width: 26px;
-  height: 26px;
-  border: 2px solid #0b3f70;
-  border-radius: 50%;
-  color: var(--on-sky-soft);
-  font: 700 14px/22px var(--sans);
-  text-align: center;
-}
-
-.channels button:hover span {
-  box-shadow: 0 0 0 2px var(--ink);
-}
-
-.channels [aria-pressed='true'] span {
-  border-color: var(--ink);
-  background: var(--fill);
-  color: var(--digit);
-}
-
-/* The colours these channels have in Qordia's dock. */
-[data-channel='1'] {
-  --fill: #d62b18;
-  --digit: #fff;
-}
-
-[data-channel='2'] {
-  --fill: #ff8a1f;
-  --digit: var(--ink);
-}
-
-[data-channel='3'] {
-  --fill: #ffd02e;
-  --digit: var(--ink);
+.entry button:not([aria-pressed='true'], :hover) {
+  color: var(--soft);
 }
 
 .cord {
   position: absolute;
-  bottom: 0;
-  left: calc(100% / 6 + var(--from) * 100% / 3 + (var(--channel) - 2) * var(--dot));
+  top: calc(100% - 9px);
+  left: calc(100% / 6 + var(--from) * 100% / 3 + (var(--at) - 2) * var(--dot));
   width: calc(var(--span) * 100% / 3);
   height: 40px;
   overflow: visible;
   pointer-events: none;
 }
 
-.cord path {
-  fill: none;
-  stroke: var(--fill);
-  stroke-linecap: round;
-  stroke-width: 3;
-  vector-effect: non-scaling-stroke;
+.channels .cord {
+  top: calc(100% - 9px);
 }
 
-.cord .edge {
-  stroke: var(--ink);
-  stroke-width: 6;
+/* `--reach` is how far left of the desk the page's cord goes, and `--end` how far below it. */
+.leaving {
+  top: calc(100% - 17px);
+  right: calc(100% - 46px);
+  left: auto;
+  width: calc(46px + var(--reach));
+  height: calc(17px + 34px + var(--end));
+}
+
+.cord path {
+  fill: none;
+  stroke: var(--channel);
+  stroke-linecap: round;
+  stroke-width: 4;
+  vector-effect: non-scaling-stroke;
 }
 
 .cord .said {
@@ -483,56 +486,32 @@ li {
   }
 }
 
-/* Room for the longest of what is said, so that a click never moves the page. */
-.status {
-  min-height: 3.2em;
-  margin-top: 10px;
-  font-weight: 600;
+@container (max-width: 700px) {
+  .status {
+    min-height: 4.5em;
+  }
 }
 
-.small {
-  margin-top: 6px;
-}
-
-@container (min-width: 1000px) {
-  .windows {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+@container (max-width: 460px) {
+  .desk > * {
+    --dot: 29px;
   }
 
-  .window:first-child {
-    grid-column: auto;
+  .here {
+    width: 66px;
+  }
+
+  .leaving {
+    right: calc(100% - 33px);
+    width: calc(33px + var(--reach));
   }
 
   .owner {
-    display: none;
-  }
-
-  .label {
-    display: block;
+    font-size: 13px;
   }
 
   .status {
-    min-height: 1.6em;
-  }
-}
-
-@container (max-width: 560px) {
-  .status {
-    min-height: 4.8em;
-  }
-}
-
-@container (max-width: 345px) {
-  .channels {
-    --dot: 34px;
-  }
-
-  .name {
-    font-size: 19px;
-  }
-
-  .status {
-    min-height: 6.4em;
+    min-height: 6em;
   }
 }
 </style>

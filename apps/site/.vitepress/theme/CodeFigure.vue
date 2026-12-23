@@ -1,30 +1,25 @@
 <script setup lang="ts">
-defineProps<{ number: number; caption: string; code?: string }>();
+defineProps<{ caption: string; code?: string }>();
 </script>
 
 <template>
-  <figure class="stack">
+  <figure>
+    <figcaption>{{ caption }}</figcaption>
     <slot>
       <pre class="sheet" tabindex="0"><code>{{ code }}</code></pre>
     </slot>
-    <figcaption>
-      <strong>Fig. {{ number }}</strong> {{ caption }}
-    </figcaption>
   </figure>
 </template>
 
 <style scoped>
 figure {
+  display: flex;
+  flex-direction: column;
   gap: 10px;
 }
 
 figcaption {
-  color: var(--muted);
-  font-size: 16px;
-  line-height: 1.45;
-}
-
-strong {
-  color: var(--ink);
+  font-weight: 600;
+  line-height: 1.35;
 }
 </style>
