@@ -4,7 +4,8 @@
 // lets the one outside in first, in a window that names its program, and so does its record. The
 // audit file, which `qordia audit verify` checks, names the agent and the user for each use of a
 // tool. A third agent changes things, as the user allows and denies it. Then machine policy keeps
-// the agents off the desk. Windows only for now. See docs/agents.md.
+// the agents off the desk. An MCP client uses the desk through `@qordia/mcp-server` as well. Windows
+// only for now. See docs/agents.md and docs/mcp.md.
 import { deepEqual, equal, ok, rejects } from 'node:assert/strict';
 
 import { connect } from '@qordia/node';
@@ -15,6 +16,7 @@ import { build, drive, forget, testApp, testPolicy, writeDesk } from '../runtime
 import { SIGN_IN_PAGE, clickSignIn, serveSignIn } from '../sign-in/serve.mjs';
 import { signIn } from '../sign-in/user.mjs';
 import { APPROVAL, answer, approvals } from './approvals.mjs';
+import { headless, installServer, mcp } from './mcp.mjs';
 
 /** @typedef {import('../runtime/devtools.mjs').Page} Page */
 /** @typedef {import('../runtime/audit.mjs').AuditRecord} AuditRecord */
@@ -32,6 +34,9 @@ const desk = writeDesk(DIR, manifest(signing.issuer));
 try {
   await run('allowed', {}, readAndRefuse);
   await run('approved', {}, approvals);
+  installServer();
+  await run('mcp', {}, (port, pid, blotter) => mcp(desk, ID, port, pid, blotter));
+  await runHeadless();
   await run('refused', { AgentsEnabled: false }, keepOff);
   console.log('Agents: all checks passed.');
 } finally {
@@ -54,6 +59,21 @@ async function run(name, policy, test) {
     await test(port, pid, await openApp(port, 'app-blotter.'));
   };
   await drive(desk, `${DIR}/${name}.log`, signedIn, env);
+}
+
+/** Runs a desk without windows, which nobody signs in to, with an app and an MCP client's agent. */
+async function runHeadless() {
+  const id = `${ID}-headless`;
+  const apps = manifest('').apps.filter(({ appId }) => ['chart', 'claude'].includes(appId));
+  const plain = { platform: { id, name: 'Headless agents test' }, apps, modules: [] };
+  const without = writeDesk(`${DIR}/headless`, plain);
+  const test = (/** @type {number} */ _, /** @type {number} */ pid) => headless(without, id, pid);
+  forget(id);
+  try {
+    await drive(without, `${DIR}/headless.log`, test, {}, ['--headless']);
+  } finally {
+    forget(id);
+  }
 }
 
 /**
@@ -181,7 +201,7 @@ async function keepOff(port, pid, blotter) {
   const apps = /** @type {{ appId: string }[]} */ (await call(blotter, 'list_apps'));
   deepEqual(
     apps.map(({ appId }) => appId),
-    ['blotter', 'orders'],
+    ['blotter', 'orders', 'chart'],
   );
   await rejects(connect({ appId: 'prices', desk: ID, timeout: 5_000 }));
   ok(!(await pages(port)).some(({ url }) => url.includes('app-assistant.')), 'it has no window');
@@ -192,13 +212,14 @@ async function keepOff(port, pid, blotter) {
       ['agent.rejected', 'assistant'],
       ['agent.rejected', 'helper'],
       ['agent.rejected', 'prices'],
+      ['agent.rejected', 'claude'],
     ],
   );
 }
 
 /**
- * A desk with two agents in windows, of which `helper` may change things, and one outside it, whose
- * users sign in at `issuer`.
+ * A desk with two agents in windows, of which `helper` may change things, and two outside it, of which
+ * `claude` is an MCP client's. Its users sign in at `issuer`.
  * @param {string} issuer
  */
 function manifest(issuer) {
@@ -213,6 +234,12 @@ function manifest(issuer) {
     interop: { userChannels: { broadcasts: ['fdc3.instrument'] } },
     agent: { tools: ['open_app', 'share_context', 'arrange_windows'] },
   };
+  const viewChart = { listensFor: { ViewChart: { contexts: ['fdc3.instrument'] } } };
+  const claude = {
+    permissions: ['apps.launch', 'windows.manage'],
+    interop: agent.interop,
+    agent: { tools: ['find_apps', 'get_context', 'raise_intent'] },
+  };
   return {
     platform: { id: ID, name: 'Agents test', startWorkspace: 'all' },
     auth: { issuer, clientId: 'desk', scopes: ['profile'] },
@@ -221,7 +248,10 @@ function manifest(issuer) {
       testApp('orders'),
       { ...testApp('assistant'), ...agent },
       { ...testApp('helper'), ...helper },
+      { ...testApp('chart'), interop: { intents: viewChart } },
       { appId: 'prices', title: 'Prices', type: 'other', details: {}, ...agent },
+      { appId: 'claude', title: 'Claude', type: 'other', details: {}, ...claude },
+      { appId: 'feed', title: 'Feed', type: 'other', details: {} },
     ],
     modules: [],
     workspaces: [{ id: 'all', title: 'All', apps: started }],

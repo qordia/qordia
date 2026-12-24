@@ -11,11 +11,11 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
+import { ERAS, inspect } from './inspector.mjs';
 import { serverOf } from './server.mjs';
 
 const ROOT = resolve(import.meta.dirname, '../..');
 const CLI = join(ROOT, 'packages/cli');
-const INSPECTOR = join(ROOT, 'node_modules/@modelcontextprotocol/inspector');
 const TOOLS = ['add', 'read_doc', 'schema', 'search_docs', 'validate'];
 
 const work = mkdtempSync(join(tmpdir(), 'qordia-mcp-'));
@@ -24,17 +24,17 @@ try {
   const printed = qordiaValidate(desk);
   const server = serverOf(desk);
   const validate = ['--method', 'tools/call', '--tool-name', 'validate'];
-  for (const era of ['legacy', 'modern']) {
+  for (const era of ERAS) {
     const { tools } = /** @type {{ tools: { name: string }[] }} */ (
-      inspect(server, desk, era, ['--strict', '--method', 'tools/list'])
+      await inspect(server, desk, era, ['--strict', '--method', 'tools/list'])
     );
     deepEqual(tools.map(({ name }) => name).sort(), TOOLS);
-    const checked = /** @type {Checked} */ (inspect(server, desk, era, validate));
+    const checked = /** @type {Checked} */ (await inspect(server, desk, era, validate));
     equal(checked.content[0]?.text, printed);
     equal(checked.structuredContent.ok, false);
     const docs = /see (https:\/\/qordia\.app\/\S+)/.exec(printed)?.[1] ?? '';
     const page = /** @type {{ content: { text: string }[] }} */ (
-      inspect(server, desk, era, [
+      await inspect(server, desk, era, [
         '--method',
         'tools/call',
         '--tool-name',
@@ -49,7 +49,7 @@ try {
     );
   }
   const cursor = serverOf(desk, '.cursor/mcp.json');
-  const elsewhere = /** @type {Checked} */ (inspect(cursor, work, 'modern', validate));
+  const elsewhere = /** @type {Checked} */ (await inspect(cursor, work, 'modern', validate));
   equal(elsewhere.content[0]?.text, printed);
   console.log("Started as Cursor's file says, in another folder, qordia mcp checked the desk.");
 } finally {
@@ -94,31 +94,3 @@ function qordiaValidate(desk) {
 }
 
 /** @typedef {{ content: { text: string }[], structuredContent: { ok: boolean } }} Checked */
-
-/**
- * Runs the Inspector in `era` with `args` against `server`, started in `cwd`, and gives its result.
- * @param {import('./server.mjs').McpServer} server
- * @param {string} cwd
- * @param {string} era
- * @param {string[]} args
- * @returns {unknown}
- */
-function inspect({ command, args: serverArgs }, cwd, era, args) {
-  const launcher = join(INSPECTOR, 'clients/launcher/build/index.js');
-  const cli = ['--cli', '--protocol-era', era, '--format', 'json', '--cwd', cwd, ...args];
-  const run = spawnSync(process.execPath, [launcher, ...cli, '--', command, ...serverArgs], {
-    encoding: 'utf8',
-  });
-  if (run.status !== 0) {
-    /** @type {unknown} */
-    const parsed = JSON.parse(readFileSync(join(INSPECTOR, 'package.json'), 'utf8'));
-    const { engines } = /** @type {{ engines: { node: string } }} */ (parsed);
-    throw new Error(
-      `the Inspector failed in the ${era} era (${run.stderr.trim()}). It needs Node.js ` +
-        `${engines.node}, and this is ${process.version}.`,
-    );
-  }
-  /** @type {unknown} */
-  const parsed = JSON.parse(run.stdout);
-  return /** @type {{ result: unknown }} */ (parsed).result;
-}

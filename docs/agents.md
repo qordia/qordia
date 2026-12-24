@@ -6,6 +6,9 @@ desk. What sets it apart is that the desk's manifest says what it may do, and th
 records what it does. Whatever API it calls, the same rules hold. [ADR 0023](adr/0023-agents-as-apps.md)
 has the reasons.
 
+Claude Desktop, VS Code, Cursor and other MCP clients can be agents too, with no code: see
+[use the desk from an MCP client](mcp.md).
+
 An agent may read by itself. Before it changes something on the desk, such as opening an app, the
 desk [asks its user](#approvals), who can also [stop the agent](#see-and-stop-an-agent) at any time.
 

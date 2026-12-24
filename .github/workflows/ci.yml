@@ -181,7 +181,8 @@ jobs:
         if: runner.os == 'Windows'
         run: pnpm test:bridge
 
-      # An agent in a window and one outside the desk, which read and change nothing. docs/agents.md
+      # Agents in windows and outside the desk, what the user is asked, and an MCP client.
+      # docs/agents.md, docs/mcp.md
       - name: Agents
         if: runner.os == 'Windows'
         run: pnpm test:agents

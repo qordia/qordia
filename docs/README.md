@@ -25,6 +25,7 @@ own.
 | Put your web apps on a desk | [The desk manifest](manifest.md) |
 | Have an app tell the others what is picked | [FDC3 3.0 in Qordia](fdc3.md) |
 | Put an AI agent on a desk | [Agents](agents.md) |
+| Use a desk from Claude Desktop, VS Code or Cursor | [The desk as an MCP server](mcp.md) |
 | Add to the desk itself | [Writing a module](modules.md) and [themes](theming.md) |
 | Decide whether it may run at work | [The page for IT](it.md) and [supported platforms](platforms.md) |
 | Pick a file from a release | [Which file to download](downloads.md) |
