@@ -8,7 +8,7 @@ use std::thread::{self, JoinHandle};
 
 use qordia_core::{AppId, ErrorCode, InstanceId, Limit};
 use qordia_permissions::Command;
-use qordia_runtime::{Answer, Reply, RuntimeError, to_platform_error};
+use qordia_runtime::{Answer, Joining, Reply, RuntimeError, to_platform_error};
 use qordia_types::PlatformError;
 use qordia_types::fdc3::AppMetadata;
 use qordia_types::qordia_call_v1::{
@@ -19,6 +19,7 @@ use serde_json::Value;
 use tokio::sync::{mpsc, oneshot};
 use tokio_tungstenite::tungstenite::Utf8Bytes;
 
+use crate::arrival::Arrival;
 use crate::clients::{Clients, Connection};
 use crate::desk::Desk;
 
@@ -30,6 +31,7 @@ pub(crate) enum Work {
     /// A program that gave the secret of `app` joins over `connection`.
     Join {
         app: AppId,
+        arrival: Arrival,
         connection: Connection,
         answer: oneshot::Sender<JoinAnswer>,
     },
@@ -78,9 +80,10 @@ impl Worker {
         match work {
             Work::Join {
                 app,
+                arrival,
                 connection,
                 answer,
-            } => self.join(&app, connection, answer),
+            } => self.join(&app, &arrival, connection, answer),
             Work::Refused { code, reason } => self.desk.refused(code, &reason),
             Work::Post { instance, text } => self.desk.post(&instance, text.as_str()),
             Work::Call { instance, request } => self.call(&instance, request),
@@ -97,13 +100,23 @@ impl Worker {
     }
 
     /// The program joins, and its connection hears how it went. One that ended meanwhile leaves.
-    fn join(&self, app: &AppId, connection: Connection, answer: oneshot::Sender<JoinAnswer>) {
+    fn join(
+        &self,
+        app: &AppId,
+        arrival: &Arrival,
+        connection: Connection,
+        answer: oneshot::Sender<JoinAnswer>,
+    ) {
         let mut attached = None;
         let attach = |instance: &InstanceId| {
             self.clients.attach(instance, connection);
             attached = Some(instance.clone());
         };
-        match self.desk.join(app, Box::new(attach)) {
+        let joining = Joining {
+            as_agent: arrival.as_agent,
+            chain: &|| arrival.chain(),
+        };
+        match self.desk.join(app, joining, Box::new(attach)) {
             Ok((instance, metadata)) => {
                 if answer.send(Ok((instance.clone(), metadata))).is_err() {
                     self.clients.forget(&instance);

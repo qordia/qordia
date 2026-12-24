@@ -5,18 +5,21 @@
 
 mod approving;
 mod at_work;
+mod cancelling;
+mod entering;
 mod phrases;
 mod planning;
 mod rules;
 mod stopping;
 mod tool_calls;
+mod uses;
 mod wording;
 
 use core::time::Duration;
 use std::mem;
 
 use qordia_agents::{APPROVAL_WAIT, Asked, Grant, Permit, Refusal, Tool};
-use qordia_audit::{AgentEvent, Caller as Audited, Event, Received};
+use qordia_audit::{AgentEvent, Caller as Audited, Event, Received, TraceId};
 use qordia_core::{AppId, InstanceId, json_length, lock};
 use qordia_manifest::App;
 use qordia_permissions::{Command, Principal, check_bridge, check_command};
@@ -24,12 +27,14 @@ use qordia_types::audit_event_v1::ApprovalAnswer;
 use serde_json::Value;
 
 pub(super) use self::at_work::AtWork;
-use self::at_work::{Happened, Use};
+use self::at_work::Happened;
+pub(super) use self::entering::Sent;
 pub(super) use self::phrases::CHANGED;
 use self::planning::Plan;
+use self::uses::Use;
 use super::Runtime;
 use super::answers::{Answer, Reply};
-use super::calls::Caller;
+use super::caller::Caller;
 use super::roles::Admitted;
 use crate::error::{RuntimeError, to_platform_error};
 
@@ -56,9 +61,12 @@ impl Runtime {
         let audit = &self.ports.audit;
         for what in happened {
             match what {
-                Happened::Joined(agent, instance) => {
-                    let agent = Audited::App(&agent, &instance);
-                    audit.record(&Event::Agent(AgentEvent::Connected(agent)));
+                Happened::Joined(agent, instance, program) => {
+                    let program = program.as_ref().and_then(approving::audited);
+                    audit.record(&Event::Agent(AgentEvent::Connected {
+                        agent: Audited::App(&agent, &instance),
+                        program: program.as_ref(),
+                    }));
                 }
                 Happened::Left(agent, instance) => {
                     let agent = Audited::App(&agent, &instance);
@@ -139,6 +147,11 @@ impl Runtime {
                 self.call_tool(by, args, reply);
                 return None;
             }
+            Command::CancelTool => {
+                let cancelled = self.cancel_tool(me, args).map(|()| Answer::Passed);
+                reply(cancelled.map_err(|error| to_platform_error(&error)));
+                return None;
+            }
             command => grant.command(command, args, me),
         };
         let tool = match asked {
@@ -149,7 +162,7 @@ impl Runtime {
             }
             Asked::Tool(tool) => tool,
         };
-        let (used, permit, reply) = self.admit(by, tool, json_length(args), reply)?;
+        let (used, permit, reply) = self.admit(by, tool, json_length(args), None, reply)?;
         let Permit::Ask { lasting } = permit else {
             return Some(used.recorded(&self.ports, reply));
         };
@@ -164,7 +177,7 @@ impl Runtime {
             }
         });
         match may {
-            Ok(()) => self.ask_for(used, Plan::Run(command, args.clone()), lasting, reply),
+            Ok(()) => self.ask_for(used, Plan::Own(command, args.clone()), lasting, reply),
             Err(denied) => {
                 let denied = to_platform_error(&denied);
                 used.recorded(&self.ports, reply)(Err(denied));
@@ -191,13 +204,14 @@ impl Runtime {
         self.asker(me, &admitted).map(|by| by.app.id.clone())
     }
 
-    /// Has `asker` use `tool` with `input_bytes` of input, if it may, or may once the user approves:
-    /// gives back `reply`. Otherwise it answers.
+    /// Has `asker` use `tool`, if it may, or may once the user approves: gives back `reply`. Otherwise
+    /// it answers. It gave `input_bytes`, and the call the id `trace` if it gave one.
     fn admit(
         &self,
         asker: Asker<'_>,
         tool: &Tool,
         input_bytes: usize,
+        trace: Option<TraceId>,
         reply: Reply,
     ) -> Option<(Use, Permit, Reply)> {
         let mut used = Use {
@@ -205,7 +219,9 @@ impl Runtime {
             instance: asker.me.clone(),
             tool: tool.name.clone(),
             input_bytes,
+            trace,
             since: self.ports.clock.now(),
+            call: None,
             visit: None,
             approval: None,
         };

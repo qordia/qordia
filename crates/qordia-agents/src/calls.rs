@@ -5,8 +5,9 @@ use std::collections::BTreeMap;
 
 use qordia_core::{AppId, Limit, Timestamp};
 
+use crate::approvals::Permit;
 use crate::catalogue::Tool;
-use crate::grant::{Grant, Permit};
+use crate::grant::Grant;
 use crate::refusal::Refusal;
 
 /// How long a call counts.

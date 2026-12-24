@@ -21,7 +21,7 @@ import { SIGN_IN_PAGE, clickSignIn } from '../sign-in/serve.mjs';
 /** @typedef {import('../runtime/devtools.mjs').Page} Page */
 
 /** The part of the address that only the page of an approval has. */
-const APPROVAL = '/approval/';
+export const APPROVAL = '/approval/';
 const TITLE = 'helper asks for your approval';
 const INSTRUMENT = { type: 'fdc3.instrument', id: { ticker: 'AAPL' } };
 
@@ -128,7 +128,7 @@ async function onlyItAnswers(asked, port, blotter) {
  * @param {Page} asked
  * @param {string} answer
  */
-async function answer(asked, answer) {
+export async function answer(asked, answer) {
   await sleep(1_500);
   await evaluate(asked, `void document.querySelector('a[href$="/${answer}"]').click()`);
 }

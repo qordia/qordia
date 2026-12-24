@@ -1,23 +1,25 @@
-// `@qordia/node` and the packages of ours it needs, packed as npm would fetch them once they are
-// published, for the tests that install it with plain npm.
+// `@qordia/node`, or a package on it, and the packages of ours it needs, packed as npm would fetch
+// them once they are published, for the tests that install it with plain npm.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { basename, join, relative } from 'node:path';
 
 import { run } from './programs.mjs';
 
+/** What a program on the bridge needs of ours. */
 const PACKAGES = ['@qordia/node', '@qordia/protocol', '@qordia/sdk-fdc3', '@qordia/platform'];
 
 /**
- * Builds and packs `@qordia/node` and the packages it needs into the folder `packs`. Returns the
- * tarball of each, by package name.
+ * Builds and packs `root`, a package that needs only `@qordia/node` of ours, and the packages it needs
+ * into the folder `packs`. Returns the tarball of each, by package name.
  * @param {string} packs
+ * @param {string} [root]
  * @returns {Record<string, string>}
  */
-export function packNode(packs) {
-  run('pnpm', ['--filter', '@qordia/node...', 'build'], '.');
+export function packNode(packs, root = '@qordia/node') {
+  run('pnpm', ['--filter-prod', `${root}...`, 'build'], '.');
   mkdirSync(packs, { recursive: true });
-  run('pnpm', ['--filter', '@qordia/node...', 'pack', '--pack-destination', packs], '.');
+  run('pnpm', ['--filter-prod', `${root}...`, 'pack', '--pack-destination', packs], '.');
   const files = readdirSync(packs);
   const tarball = (/** @type {string} */ name) => {
     const prefix = `${name.slice(1).replace('/', '-')}-`;
@@ -27,7 +29,7 @@ export function packNode(packs) {
     if (file === undefined) throw new Error(`pnpm packed no ${name} in ${packs}`);
     return join(packs, file);
   };
-  return Object.fromEntries(PACKAGES.map((name) => [name, tarball(name)]));
+  return Object.fromEntries([root, ...PACKAGES].map((name) => [name, tarball(name)]));
 }
 
 /**

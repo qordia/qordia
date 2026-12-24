@@ -2,19 +2,18 @@
 //! desktop agent's answer or the user's, and what they did last.
 
 use std::collections::{BTreeMap, VecDeque};
-use std::sync::Arc;
 
-use qordia_agents::{Act, Approvals, Calls, Grant, Permit, Refusal, Tool, Waiting, Wish};
-use qordia_audit::{AgentEvent, Auditor, Caller, Event, Failure, ToolUse};
-use qordia_core::{AppId, ApprovalId, InstanceId, Limit, Timestamp, json_length};
+use qordia_agents::{Approvals, Calls, Grant, Permit, Program, Refusal, Tool, Waiting, Wish};
+use qordia_core::{AppId, InstanceId, Limit, Timestamp};
 use qordia_fdc3::{Answered, Delivered, Input, envelope, response_type};
+use qordia_types::PlatformError;
 use qordia_types::agent_tool_v1::ToolContext;
 use qordia_types::fdc3::{AgentResponse, AppRequest};
-use qordia_types::{ErrorCode, PlatformError};
 
 use super::approving::{Decided, Held};
+use super::entering::Door;
+use super::uses::Use;
 use crate::error::{RuntimeError, to_platform_error};
-use crate::runtime::Ports;
 use crate::runtime::answers::{Answer, Reply};
 
 /// What the desk's agents have in hand.
@@ -26,6 +25,8 @@ pub(in crate::runtime) struct AtWork {
     joined: BTreeMap<InstanceId, (AppId, u64)>,
     /// How many visits there were.
     visits: u64,
+    /// The agents' programs that the user has yet to let in.
+    pub(super) doors: BTreeMap<InstanceId, Door>,
     /// The tools in use through the desktop agent, which has yet to answer.
     pub(super) waiting: Vec<InUse>,
     /// The approvals that wait for the user, and what they allowed until they sign out.
@@ -91,7 +92,8 @@ impl InUse {
 
 /// What one of the desk's agents did.
 pub(in crate::runtime) enum Happened {
-    Joined(AppId, InstanceId),
+    /// It joined, from this program if it came by the door.
+    Joined(AppId, InstanceId, Option<Program>),
     Left(AppId, InstanceId),
     /// It made an FDC3 request of this type, which no agent may.
     Denied(AppId, InstanceId, &'static str),
@@ -113,19 +115,6 @@ pub(in crate::runtime) enum Happened {
     },
 }
 
-/// One use of a tool by an agent.
-pub(in crate::runtime) struct Use {
-    pub(super) agent: AppId,
-    pub(super) instance: InstanceId,
-    pub(super) tool: String,
-    pub(super) input_bytes: usize,
-    pub(super) since: Timestamp,
-    /// The visit of the instance that it is part of, or `None` if it had yet to join.
-    pub(super) visit: Option<u64>,
-    /// The approval that allowed it, or was asked for.
-    pub(super) approval: Option<ApprovalId>,
-}
-
 /// An instance that one input to the desktop agent has join the desk or leave it.
 pub(super) enum Moved {
     Joins(InstanceId, AppId),
@@ -141,74 +130,6 @@ impl Moved {
             }
             _ => None,
         }
-    }
-}
-
-impl Use {
-    /// What it wants to do, which is `act`.
-    pub(super) fn wish(&self, act: Act) -> Wish {
-        Wish {
-            agent: self.agent.clone(),
-            tool: self.tool.clone(),
-            act,
-        }
-    }
-
-    /// Has the auditor record that the desk refused it.
-    pub(super) fn refused(&self, audit: &Auditor, refusal: Refusal) {
-        let error = to_platform_error(&refusal);
-        let (agent, tool) = (self.agent(), self.tool(0, self.since));
-        let why = failure(&error);
-        audit.record(&Event::Agent(match refusal {
-            Refusal::TooManyCalls => AgentEvent::OverLimit { agent, tool, why },
-            _ => AgentEvent::Called {
-                agent,
-                tool,
-                failed: Some(why),
-            },
-        }));
-    }
-
-    /// `reply`, which also has the auditor record the use.
-    pub(super) fn recorded(self, ports: &Ports, reply: Reply) -> Reply {
-        let (audit, clock) = (Arc::clone(&ports.audit), Arc::clone(&ports.clock));
-        Box::new(move |answer| {
-            let output_bytes = answer.as_ref().map_or(0, json_length);
-            audit.record(&Event::Agent(AgentEvent::Called {
-                agent: self.agent(),
-                tool: self.tool(output_bytes, clock.now()),
-                failed: answer.as_ref().err().map(failure),
-            }));
-            reply(answer);
-        })
-    }
-
-    fn agent(&self) -> Caller<'_> {
-        Caller::App(&self.agent, &self.instance)
-    }
-
-    fn tool(&self, output_bytes: usize, end: Timestamp) -> ToolUse<'_> {
-        ToolUse {
-            name: &self.tool,
-            input_bytes: self.input_bytes,
-            output_bytes,
-            took: end.saturating_since(self.since),
-            approval: self.approval.as_ref(),
-        }
-    }
-}
-
-/// Why the use of a tool failed, for its record, which never holds what the agent gave the tool: the
-/// errors that are about that quote it.
-fn failure(error: &PlatformError) -> Failure<'_> {
-    let reason = match error.code {
-        ErrorCode::InvalidInput => "the tool cannot take what the agent gave it",
-        ErrorCode::NotFound => "the desk has nothing of the name that the agent gave the tool",
-        _ => &error.message,
-    };
-    Failure {
-        code: error.code,
-        reason,
     }
 }
 
@@ -239,14 +160,20 @@ impl AtWork {
         self.joined.get(instance).map(|(_, visit)| *visit)
     }
 
-    /// Whether the instance that `used` a tool left the desk since, or loaded its page again.
-    pub(super) fn has_left(&self, used: &Use) -> bool {
-        self.visit(&used.instance) != used.visit
+    /// Whether what `held` is about has gone: the instance that uses a tool left the desk since, or
+    /// loaded its page again, or the program left the door or asks for nothing any more.
+    pub(super) fn has_left(&self, held: &Held) -> bool {
+        match held {
+            Held::Use(used, _) => self.visit(&used.instance) != used.visit,
+            Held::Entry(me) => self.doors.get(me).is_none_or(Door::is_idle),
+        }
     }
 
-    /// Whether an instance of `agent` is on the desk.
+    /// Whether an instance of `agent` is on the desk or at its door.
     pub(super) fn has(&self, agent: &AppId) -> bool {
-        self.joined.values().any(|(joined, _)| joined == agent)
+        let mut at_door = self.doors.values().map(|door| &door.agent);
+        let mut joined = self.joined.values().map(|(joined, _)| joined);
+        joined.any(|joined| joined == agent) || at_door.any(|waits| waits == agent)
     }
 
     /// Notes for the tray that an agent `used` a tool, or was refused.
@@ -326,14 +253,14 @@ impl AtWork {
     pub(super) fn moved(&mut self, moved: Moved) {
         let (Moved::Joins(instance, _) | Moved::Leaves(instance)) = &moved;
         let left = to_platform_error(&RuntimeError::AgentLeft);
-        let ended = self.waiting.extract_if(.., |u| u.instance == *instance);
-        let ended = ended.map(|used| Happened::Answered(used.reply, Err(left.clone())));
+        let ended = |reply| Happened::Answered(reply, Err(left.clone()));
+        let used = self.waiting.extract_if(.., |u| u.instance == *instance);
         let decided = self.decided.extract_if(.., |d| d.instance == *instance);
-        let decided = decided.map(|it| Happened::Answered(it.reply, Err(left.clone())));
-        self.happened.extend(ended.chain(decided));
+        let replies = used.map(|it| it.reply).chain(decided.map(|it| it.reply));
+        self.happened.extend(replies.map(ended));
         let unanswered = self
             .approvals
-            .take_those(|waiting| waiting.held.used.instance == *instance);
+            .take_those(|waiting| waiting.held.instance() == instance);
         let unanswered = unanswered.into_iter().map(Box::new);
         self.happened.extend(unanswered.map(Happened::Unanswered));
         match moved {
@@ -343,10 +270,17 @@ impl AtWork {
                 let known = self.joined.insert(instance.clone(), visit);
                 if known.is_none() {
                     self.changed = true;
-                    self.happened.push(Happened::Joined(agent, instance));
+                    let door = self.doors.get(&instance);
+                    let program = door.map(|door| door.program.clone());
+                    self.happened
+                        .push(Happened::Joined(agent, instance, program));
                 }
             }
             Moved::Leaves(instance) => {
+                if let Some(door) = self.doors.remove(&instance) {
+                    self.changed = true;
+                    self.happened.extend(door.unanswered().map(ended));
+                }
                 if let Some((agent, _)) = self.joined.remove(&instance) {
                     self.changed = true;
                     self.happened.push(Happened::Left(agent, instance));

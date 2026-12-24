@@ -1312,23 +1312,30 @@ Do AI milestone AI2. First show me the approval window (its text, its answers an
 
 **Goal:** any MCP client on the computer (Claude Desktop, VS Code, Cursor or a company's own agent) drives the desk through AI1's tools, with no new open port.
 
-Design:
-- `@qordia/mcp-server`: a stdio MCP server for Node.js on the official MCP TypeScript SDK (v2). It speaks MCP 2026-07-28 and accepts the handshakes of 2025-06-18 and 2025-11-25. It joins the running desk over the bridge as the agent's app, with that app's secret for the run (ADR 0019), and turns `tools/list`, `tools/call`, `resources/list`, `resources/read` and `subscriptions/listen` into AI1's calls. There is no MCP code in Rust: the runtime keeps the catalogue, the checks, the approvals and the records.
-- Tools: `find_apps`, `open_app`, `get_context`, `share_context`, `raise_intent`, `list_windows`, `arrange_windows`, `save_workspace`, `restore_workspace` and `notify`, plus the intents that apps mark for agents. Their annotations (`readOnlyHint`, `destructiveHint`) follow each tool's risk, but approvals never depend on them.
-- Resources: each channel the agent may read, as its current context with FDC3 metadata, updated through `subscriptions/listen`.
-- The FDC3 `traceId` of a call goes into the MCP result's `_meta` and into the audit record.
-- **Each connection asks the person**, through AI2's window, naming the program that connected (its path), since one file holds the secrets of every `type: "other"` app for the run. Finding the program behind a loopback connection needs a new call in `qordia-sys-windows`; the design step settles macOS. The ADR states that another program running as the same user is out of scope, and that approvals on `change` tools are the control.
-- `qordia add agent --client claude|vscode|cursor|other` writes the manifest entry and prints the client's MCP settings, with the exact command they run, as MCP's security guidance asks. With `--install` it writes them into the client's settings file after showing them. `qordia remove agent` undoes both.
-- A call that waits for an approval stays open until the approval ends. No Tasks extension yet.
+Design (approved 24 Dec 2026, ADR 0025):
+- **`@qordia/mcp-server`** is a stdio MCP server for Node.js on the official MCP TypeScript SDK (v2). It speaks MCP 2026-07-28 and accepts the handshakes of 2025-06-18 and 2025-11-25. It joins the running desk over the bridge as the agent's app, with that app's secret for the run (ADR 0019), and turns MCP's requests into AI1's calls. There is no MCP code in Rust: the runtime keeps the catalogue, the checks, the approvals and the records.
+- **Tools** are those the agent may use, by the names and inputs of AI1 and AI2, plus the intents that apps mark. Each says what it answers (`outputSchema`), always an object, as MCP's revisions of 2025 take nothing else: `find_apps` gives `{ apps }`, `list_windows` `{ windows }`, `get_context` and an intent `{ context, metadata }`, `raise_intent` the same or the `apps` to choose from, and `open_app` `{ appIdentifier }`. The annotations `readOnlyHint` and `destructiveHint` follow the risk, but approvals never depend on them. A refusal is an `isError` result with the code and the reason.
+- **Resources:** each channel the agent may read, `desk://channels/<id>`, as its latest context with its FDC3 metadata. `get_context`'s own input names those channels, so there is no second list. Reading one is a use of `get_context`. The server listens only on the channels that its client follows.
+- **Trace id:** the client's `traceparent`, or one the server makes, is in the MCP result's `_meta` as `app.qordia/traceId`, in the call's audit record, and in the FDC3 metadata of the context that the call sends.
+- **Joining asks nothing, and the first use asks the person.** An agent's program waits at the door: it may list its tools, and the first other thing it does has the desk ask whether to let it in, in AI2's window. What it sends meanwhile waits, in order. Clients start their servers as they open, so asking at once would show windows nobody asked for. A no ends the connection, and a program that comes back and does something is asked about again. The tray lists agents at the door too, so the person can stop one.
+- **The window names the program**: the one that started the server, as through `npx` the one that connects is always `node.exe`, and the one that connected. `qordia-sys-windows` finds the process behind the connection (`GetExtendedTcpTable`), and its parents follow, past shells and interpreters. "Allow until sign-out" covers the agent and that program. Where nothing but the system or a terminal started it, the window says that it cannot tell, and offers no "until sign-out". So it does on macOS until macOS parity.
+- **A headless desk lets agents in without asking,** for tools that read, as nobody is there to ask. It still refuses whatever needs an approval.
+- **Policy:** no new key. `AgentStandingGrants` set to 0 covers the door as well.
+- **Audit:** `approval.asked`, `approval.answered` and `agent.connected` have the program. `agent.connected` is recorded as the agent is let in.
+- **A client that gives up** on a call withdraws its approval, so a late yes does nothing.
+- **`qordia add agent <name> --client claude|vscode|cursor|other`** writes the manifest entry and prints the client's MCP settings, with the exact command they run, as MCP's security guidance asks. With `--install` it writes them into the client's settings file after showing them. `qordia remove agent` undoes both. VS Code's settings are the Copilot file, `~/.copilot/mcp-config.json`, as its own format goes in February 2027.
+- A call that waits for an approval stays open until the approval ends, with progress for clients that ask for it. No Tasks extension yet.
+
+A Fable agent checked the design on 24 Dec 2026 against the code and the MCP SDK; what it changed is in the text above.
 
 Tasks: the package, `qordia add agent --client` and `qordia remove agent`, `docs/mcp.md`, and a changeset. Tests: on a headless desk for `read` tools and refusals (a headless desk starts no app and asks nobody), on `@qordia/testing` with scripted approvals, and one run on a desk with windows, as `pnpm test:bridge` does.
 
 Acceptance:
-- [ ] With only `npx`, Claude Desktop (or the MCP Inspector) lists the desk's tools, raises an intent that opens an app after an approval, and reads a channel's context with its metadata.
-- [ ] A client on the 2025-06-18 handshake works as well as one on 2026-07-28.
-- [ ] Without the app's secret, or for an app with no `agent` section, the server cannot join: a typed error and a `bridge.rejected` record.
-- [ ] Each tool call is an `agent.called` record with the trace id that the MCP result carries.
-- [ ] The desk opens no port beyond the bridge's loopback one (test).
+- [x] With only `npx`, Claude Desktop (or the MCP Inspector) lists the desk's tools, raises an intent that opens an app after an approval, and reads a channel's context with its metadata.
+- [x] A client on the 2025-06-18 handshake works as well as one on 2026-07-28.
+- [x] Without the app's secret, or for an app with no `agent` section, the server cannot join: a typed error and a `bridge.rejected` record.
+- [x] Each tool call is an `agent.called` record with the trace id that the MCP result carries.
+- [x] The desk opens no port beyond the bridge's loopback one (test).
 
 Prompt:
 ```

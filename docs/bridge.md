@@ -109,6 +109,12 @@ Or it answers with a `WSCPConnectFailed`, whose `payload.message` says why, and 
 connection with one of the [close codes](#leaving). A desk with sign-in lets programs join only
 while someone is signed in. Signing out ends their connections.
 
+The program of an [agent](agents.md) joins the same way, and then the desk asks its user to [let it
+in](agents.md#let-an-agent-in), at the first message or call that is not `list_tools` or `cancel_tool`.
+That and what follows it, up to 64 in all, is answered once they agree, and the connection closes with
+4403 if they do not. A program that is only ever an agent connects to the path `/agent` of `url`, where
+the desk refuses any other app with 4403.
+
 ## FDC3 messages
 
 After the welcome, the program and the desk exchange DACP messages as text frames, each of at most
@@ -161,7 +167,7 @@ which need no window:
 | `get_token` | Get an access token for a service, as the [token broker](security/auth.md) gives a window. |
 | `get_user` | Learn who is signed in. |
 | `fdc3_choose_intent` | Ask the user which app should handle a raised intent. |
-| `list_tools`, `call_tool` | List and use the tools of an [agent](agents.md), for an app that the manifest makes one. `call_tool` takes the tool's `name` and `input`. |
+| `list_tools`, `call_tool`, `cancel_tool` | List and use the tools of an [agent](agents.md), for an app that the manifest makes one. `call_tool` takes the tool's `name` and `input`, and may take a `traceId` for its audit record and a `callId`, by which `cancel_tool` gives up on it while it waits for the user. |
 
 Any other command is refused with `permission_denied`.
 

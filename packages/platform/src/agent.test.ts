@@ -36,6 +36,36 @@ describe('agent.call', () => {
     ]);
   });
 
+  it('gives the call the trace id that it was given', async () => {
+    const { agent, invoke } = page([]);
+    await agent.call('find_apps', {}, { traceId: 'a'.repeat(32) });
+    const args = { name: 'find_apps', input: {}, traceId: 'a'.repeat(32) };
+    expect(invoke).toHaveBeenCalledWith('call_tool', args);
+  });
+
+  it('cancels a call whose signal aborts, by the id that it gave the call', async () => {
+    const invoke = vi.fn((command: string) =>
+      command === 'call_tool' ? new Promise(() => undefined) : Promise.resolve(null),
+    );
+    const agent = createAgent({ invoke } as unknown as Connection);
+    const gaveUp = new AbortController();
+    const call = agent.call('open_app', { appId: 'chart' }, { signal: gaveUp.signal });
+    await vi.waitFor(() => {
+      expect(invoke).toHaveBeenCalledOnce();
+    });
+    gaveUp.abort(new Error('the user went on'));
+
+    await expect(call).rejects.toThrow('the user went on');
+    const [[, made], cancelled] = invoke.mock.calls as unknown as [
+      [string, { callId: string }],
+      unknown,
+    ];
+    expect(cancelled).toEqual(['cancel_tool', { callId: made.callId }]);
+    const late = agent.call('open_app', {}, { signal: gaveUp.signal });
+    await expect(late).rejects.toThrow('the user went on');
+    expect(invoke).toHaveBeenCalledTimes(2);
+  });
+
   it('leaves it to the desk to refuse a page that cannot join', async () => {
     Object.assign(globalThis, { fdc3: { getInfo: () => Promise.reject(new Error('timeout')) } });
     const { agent, invoke } = page('answered');

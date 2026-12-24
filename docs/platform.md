@@ -217,10 +217,11 @@ An app that the desk's manifest makes an [agent](agents.md) lists and uses its t
 import { agent } from '@qordia/platform';
 
 const tools = await agent.tools();
-const windows = await agent.call('list_windows');
+const { windows } = await agent.call('list_windows');
 ```
 
-`call` waits while the desk [asks its user](agents.md#approvals) to approve what the tool does.
+`call` waits while the desk [asks its user](agents.md#approvals) to approve what the tool does. Its
+third argument takes a `traceId` for the call's audit record, and a `signal` that gives up on the call.
 
 ## Errors
 

@@ -91,9 +91,13 @@ function onReach({ target }: Event): void {
               </p>
               <p>
                 You bring the model. Qordia never calls one, and every tool an agent uses is written
-                down for IT.
+                down for IT. Claude Desktop, VS Code and Cursor can be that agent, with one command
+                and no code. The person at the desk is asked before one comes in.
               </p>
-              <p><a href="/docs/agents">Put an agent on a desk</a></p>
+              <p>
+                <a href="/docs/agents">Put an agent on a desk</a>, or
+                <a href="/docs/mcp">use the desk from Claude</a>
+              </p>
             </div>
             <AgentDesk class="tools" :controls="controls" />
           </div>
@@ -397,7 +401,8 @@ function onReach({ target }: Event): void {
               <td><StateMark done="half">In the next release</StateMark></td>
               <td>
                 Comes with the release after 0.1.0-rc.2. An agent reads by itself, and asks the
-                person before it changes anything. MCP clients cannot join yet
+                person before it changes anything. MCP clients, such as Claude Desktop, join as
+                agents: <a href="/docs/mcp">tested</a> with the MCP Inspector so far
               </td>
             </tr>
             <tr>

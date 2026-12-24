@@ -4,6 +4,7 @@
 import { Command, CommanderError } from 'commander';
 
 import { addCommands } from './commands/add';
+import { removeCommands } from './commands/agent';
 import { auditCommands } from './commands/audit';
 import { createCommands } from './commands/create';
 import { devCommands } from './commands/dev';
@@ -41,6 +42,7 @@ export async function main(args: readonly string[]): Promise<void> {
   themeCommands(root);
   storageCommands(root);
   addCommands(root);
+  removeCommands(root);
   extensionCommands(root);
   mcpCommands(root);
   let running = root;

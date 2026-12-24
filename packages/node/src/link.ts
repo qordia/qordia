@@ -19,12 +19,8 @@ export type ConnectionState = 'connected' | 'reconnecting' | 'closed';
 /** The wait before the first try to join the desk again, in ms, which doubles up to the last. */
 const FIRST_WAIT_MS = 500;
 const LAST_WAIT_MS = 30_000;
-/**
- * How many FDC3 messages wait while the desk is away, and how long each may, in ms: no longer than
- * the program waits for an answer.
- */
+/** How many FDC3 messages wait while the desk is away. */
 const QUEUE_DEPTH = 1024;
-const QUEUE_WAIT_MS = EXCHANGE_TIMEOUT_MS;
 
 /** How a link finds and joins the desk. */
 export interface Linking {
@@ -109,6 +105,23 @@ export class Link {
     }
   }
 
+  /** `work`, or why the connection closed for good, if that comes first. */
+  orClosed<T>(work: Promise<T>): Promise<T> {
+    const { signal } = this.#stop;
+    return new Promise((resolve, reject) => {
+      const closed = () => {
+        reject(signal.reason as QordiaError);
+      };
+      if (signal.aborted) {
+        closed();
+      }
+      signal.addEventListener('abort', closed, { once: true });
+      work.then(resolve, reject).finally(() => {
+        signal.removeEventListener('abort', closed);
+      });
+    });
+  }
+
   /** Sends the FDC3 message `json`, or keeps it while the desk is away. */
   post(json: string): void {
     if (this.#state === 'connected' || this.#restoring.getStore() === true) {
@@ -134,7 +147,8 @@ export class Link {
   /** Leaves the desk for good. */
   close(): Promise<void> {
     this.#joined?.close();
-    this.#end('the program closed its connection to the desk');
+    const message = 'the program closed its connection to the desk';
+    this.#end(new QordiaError({ code: 'unavailable', message }));
     return Promise.resolve();
   }
 
@@ -182,12 +196,15 @@ export class Link {
     });
   }
 
-  /** The connection dropped because of `error`: the program joins the desk again, if it may. */
+  /**
+   * The connection dropped because of `error`: the program joins the desk again, if it may. It does
+   * not once the user refused it, as that would have them asked again.
+   */
   #dropped(error: QordiaError): void {
     this.#joined = undefined;
     this.#refuseCalls(error.message);
-    if (!this.#linking.reconnect) {
-      this.#end(error.message);
+    if (!this.#linking.reconnect || error.code === 'permission_denied') {
+      this.#end(error);
     } else {
       this.#set('reconnecting');
       void this.#rejoin();
@@ -229,7 +246,8 @@ export class Link {
       await this.restore().catch(warn);
     });
     if (this.#joined === joined) {
-      const since = Date.now() - QUEUE_WAIT_MS;
+      // Those that the program still waits for an answer to.
+      const since = Date.now() - EXCHANGE_TIMEOUT_MS - this.approvalWaitMs;
       for (const { json, at } of this.#queue.splice(0)) {
         if (at > since) {
           joined.send(json);
@@ -239,11 +257,11 @@ export class Link {
     }
   }
 
-  #end(why: string): void {
+  #end(why: QordiaError): void {
     this.#joined = undefined;
-    this.#stop.abort();
+    this.#stop.abort(why);
     this.#queue.length = 0;
-    this.#refuseCalls(why);
+    this.#refuseCalls(why.message);
     this.#set('closed');
   }
 

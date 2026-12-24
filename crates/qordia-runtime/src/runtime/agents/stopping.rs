@@ -30,10 +30,10 @@ impl Runtime {
         self.retext();
     }
 
-    /// Gives the desktop agent the requests that the user answered about, and has the tray say what
-    /// agents did lately, if that has changed.
+    /// Follows the answers that nothing has followed yet, and has the tray say what agents did lately, if
+    /// that has changed.
     pub(in crate::runtime) fn agents_tick(&self) {
-        self.give_again();
+        self.follow_answers();
         let changed = mem::take(&mut lock(&self.agents).changed);
         if changed {
             self.retext();

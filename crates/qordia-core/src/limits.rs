@@ -275,6 +275,8 @@ pub enum Limit {
     AgentCallsPerMinute,
     /// Most intents one agent has raised that wait for their result.
     AgentIntentsWaiting,
+    /// Most messages and calls that an agent's program sends before the user lets it in.
+    SentAtDoor,
     /// Most approvals of what agents do that wait for the user at once.
     PendingApprovals,
     /// Most things the user allows agents until they sign out.

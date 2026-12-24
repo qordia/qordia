@@ -20,7 +20,7 @@ import {
   validateTarball,
 } from '@qordia/theme/engine';
 
-import { above, editedJson, installedFolder } from './files';
+import { above, editedJson, installedFolder, isObject } from './files';
 import { type Npm, npm } from './npm';
 import { signAgain } from './sign';
 import { issueLines } from './theme';
@@ -98,10 +98,6 @@ function deskAt(path: string): Desk {
     );
   }
   return desk;
-}
-
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 /** The name of the package `spec` names, if it is one `addTheme` takes. */

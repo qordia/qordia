@@ -36,7 +36,7 @@ pub mod wscp;
 
 pub use agent::{Agent, Input, Rejection};
 pub use answered::{Answered, Brought, Failed};
-pub use channels::{is_user_channel, user_channel_name};
+pub use channels::{is_user_channel, user_channel_ids, user_channel_name};
 pub use codec::{AgentMessage, envelope, request_type, response_type, summary};
 pub use directory::{Directory, app_metadata, module_metadata};
 pub use holding::{Held, Ticket};

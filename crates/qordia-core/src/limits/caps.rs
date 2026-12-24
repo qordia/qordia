@@ -90,6 +90,7 @@ impl Limit {
             | Self::CachedTokens
             | Self::PendingTokens
             | Self::ResolverEntries
+            | Self::SentAtDoor
             | Self::BridgeClients => 64,
             Self::AgentCallsPerMinute => 60,
             _ => self.small_count(),

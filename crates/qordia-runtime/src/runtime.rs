@@ -4,6 +4,7 @@
 mod agents;
 mod answers;
 mod bridge;
+mod caller;
 mod calls;
 mod choices;
 mod choosing;
@@ -62,7 +63,8 @@ use qordia_windows::{DeskText, Kind, WindowError, WindowRegistry};
 use qordia_workspace::Documents;
 
 pub use answers::{Answer, Reply};
-pub use calls::Caller;
+pub use bridge::Joining;
+pub use caller::Caller;
 pub use choosing::Chosen;
 pub use ports::Ports;
 pub use roles::RoleDefaults;

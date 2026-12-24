@@ -6,9 +6,13 @@ use qordia_audit::{Attribute, Span, SpanKind, TraceId};
 use qordia_core::Clock as _;
 use qordia_permissions::Command;
 use qordia_types::ErrorCode;
+use qordia_types::audit_event_v1::{ApprovalAnswer, AuditType};
 use qordia_windows::fakes::Request;
 use serde_json::json;
 
+use crate::agent_tools::call;
+use crate::agents::{instrument, records};
+use crate::approvals;
 use crate::support::{Desk, app, desk};
 
 /// The spans kept since the desk opened, from the first whose name is `first`.
@@ -138,4 +142,32 @@ fn a_platform_call_ends_its_span_as_it_is_answered() {
     );
     assert_eq!(launched.name, "launch_app");
     assert_eq!(code, ErrorCode::PermissionDenied);
+}
+
+/// So that an answer, its record and what the call sent can be told to belong together.
+#[test]
+fn the_trace_id_of_a_call_is_in_its_record_and_on_the_context_it_sends() {
+    let desk = approvals::desk();
+    let agent = desk.joined("assistant");
+    let trace = "0af7651916cd43dd8448eb211c80319c";
+    let share = json!({ "channelId": "fdc3.channel.1", "context": instrument() });
+    let args = json!({ "name": "share_context", "input": share, "traceId": trace });
+    assert!(desk.call(&agent, Command::CallTool, &args).is_waiting());
+    approvals::answer(&desk, ApprovalAnswer::AllowedOnce);
+    let read = call(
+        &desk,
+        &agent,
+        "get_context",
+        &json!({ "channelId": "fdc3.channel.1" }),
+    );
+    assert_eq!(read.ok()["metadata"]["traceId"], trace);
+    let called = records(&desk, AuditType::AgentCalled);
+    let traces: Vec<_> = called
+        .into_iter()
+        .map(|it| it.tool.unwrap().trace_id)
+        .collect();
+    assert_eq!(traces, [Some(trace.to_owned()), None]);
+    let secret = json!({ "name": "find_apps", "traceId": "what the user said" });
+    let (code, _) = desk.call(&agent, Command::CallTool, &secret).error();
+    assert_eq!(code, ErrorCode::InvalidInput);
 }

@@ -9,6 +9,7 @@
 //! it do. Qordia's own calls go to the runtime with the same checks as a page's.
 #![forbid(unsafe_code)]
 
+mod arrival;
 mod clients;
 mod close;
 mod connection;

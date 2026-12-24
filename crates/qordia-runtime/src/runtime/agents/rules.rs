@@ -9,7 +9,8 @@ use qordia_fdc3::{Ask, Given, Input, Judge, Outbox, Verdict, envelope};
 use qordia_types::manifest_v1::ClipboardReach;
 
 use super::approving::{Decided, Held, Next};
-use super::at_work::{AtWork, Happened, InUse, Moved, Use};
+use super::at_work::{AtWork, Happened, InUse, Moved};
+use super::uses::Use;
 use crate::error::to_platform_error;
 use crate::runtime::Runtime;
 use crate::runtime::roles::Admitted;
@@ -71,7 +72,9 @@ impl Judge for Rules<'_> {
                     instance: ask.instance.clone(),
                     tool: tool.name.clone(),
                     input_bytes: self.message_bytes,
+                    trace: None,
                     since: self.now,
+                    call: None,
                     visit: None,
                     approval: None,
                 };
@@ -125,7 +128,7 @@ impl Rules<'_> {
             }
             Ok(None) => {
                 let next = Next::Request(Box::new(ask.request.clone()));
-                let held = Box::new(Held { used, next });
+                let held = Box::new(Held::Use(Box::new(used), next));
                 work.happened.push(Happened::Asks(held, wish, lasting));
                 Verdict::Hold
             }

@@ -46,6 +46,8 @@ pub enum Command {
     ListTools,
     /// Use a tool, as an agent.
     CallTool,
+    /// Give up on a use of a tool that waits for the user.
+    CancelTool,
     /// Describe the calling window.
     CurrentWindow,
     /// List the open windows the app may control.
@@ -204,7 +206,7 @@ impl Command {
                 Listed(Needs::SettingsManage)
             }
             Self::SignIn | Self::CancelSignIn => Listed(Needs::AuthSignIn),
-            Self::CallTool | Self::ListTools => Grant::Agents,
+            Self::CallTool | Self::CancelTool | Self::ListTools => Grant::Agents,
             Self::CurrentWindow
             | Self::DeleteState
             | Self::GetManifest

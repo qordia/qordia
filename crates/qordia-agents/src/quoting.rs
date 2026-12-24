@@ -19,6 +19,17 @@ pub fn quoted(text: &str) -> String {
     shown
 }
 
+/// The same for a path, which says most at its end: where it is longer, `…` stands for its start.
+#[must_use]
+pub fn quoted_end(path: &str) -> String {
+    let over = path
+        .chars()
+        .count()
+        .saturating_sub(Limit::ApprovalTextChars.max());
+    let end: String = path.chars().skip(over).map(seen).collect();
+    if over > 0 { format!("…{end}") } else { end }
+}
+
 const fn seen(c: char) -> char {
     match c {
         '\n' | '\r' | '\t' => ' ',

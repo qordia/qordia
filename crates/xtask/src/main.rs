@@ -23,6 +23,7 @@ mod purity;
 mod repo;
 mod shared;
 mod theme;
+mod tools;
 
 use std::process::ExitCode;
 

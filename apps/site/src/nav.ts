@@ -26,6 +26,7 @@ export const SIDEBAR: Group[] = [
       page('Node.js programs', '/docs/node'),
       page('Programs outside the desk', '/docs/bridge'),
       page('Agents', '/docs/agents'),
+      page('Claude and other MCP clients', '/docs/mcp'),
       page('Test without the runtime', '/docs/fdc3#testing-apps-without-the-runtime'),
     ],
   },

@@ -2,6 +2,7 @@
 //! set of attributes, and the port they go through. They name apps and instances, never the user,
 //! and hold no context, token or document.
 
+use core::fmt;
 use core::time::Duration;
 
 use qordia_core::{AppId, ErrorCode, Timestamp};
@@ -29,16 +30,27 @@ impl TraceId {
     /// bytes of its SHA-256.
     #[must_use]
     pub fn of_fdc3(trace_id: &str) -> Self {
-        Self(match id_bytes(trace_id) {
-            Some(bytes) => nonzero(bytes),
-            None => nonzero(Sha256::digest(trace_id.as_bytes())),
-        })
+        let hashed = || Self(nonzero(Sha256::digest(trace_id.as_bytes())));
+        Self::parse(trace_id).unwrap_or_else(hashed)
+    }
+
+    /// The trace whose id `text` is: a UUID, or 32 hex digits. `None` for anything else.
+    #[must_use]
+    pub fn parse(text: &str) -> Option<Self> {
+        id_bytes(text).map(|bytes| Self(nonzero(bytes)))
     }
 
     /// Its bytes.
     #[must_use]
     pub const fn bytes(self) -> [u8; 16] {
         self.0
+    }
+}
+
+/// Its 32 hex digits, as a collector shows it.
+impl fmt::Display for TraceId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{:032x}", u128::from_be_bytes(self.0))
     }
 }
 
@@ -162,7 +174,8 @@ mod tests {
         let uuid = TraceId::of_fdc3("5B8EFFF7-9803-8103-D269-B633813FC60C");
         let hex = TraceId::of_fdc3("5b8efff798038103d269b633813fc60c");
         assert_eq!(uuid, hex);
-        assert_eq!(uuid.bytes()[..4], [0x5b, 0x8e, 0xff, 0xf7]);
+        assert_eq!(uuid.to_string(), "5b8efff798038103d269b633813fc60c");
+        assert_eq!(TraceId::parse("order-42"), None);
         let other = TraceId::of_fdc3("order-42");
         assert_ne!(other, TraceId::of_fdc3("order-43"));
         assert_eq!(other, TraceId::of_fdc3("order-42"), "the same each time");

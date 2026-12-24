@@ -10,13 +10,48 @@ use crate::refusal::Refusal;
 /// How long the person at the desk has to answer. After that, the answer is no.
 pub const APPROVAL_WAIT: Duration = Duration::from_secs(60);
 
+/// When the person at the desk approves what agents do.
+#[derive(Clone, Copy, Debug)]
+pub struct Approving {
+    /// Whether the desk has anyone to ask. If not, it refuses what needs approval.
+    pub person: bool,
+    /// Whether tools that read need approval, as those that change something do.
+    pub reads: bool,
+    /// Whether they may allow an agent the same until they sign out.
+    pub lasting: bool,
+}
+
+impl Approving {
+    /// What a desk does that has a `person` to ask, or none, unless machine policy says otherwise.
+    #[must_use]
+    pub const fn by(person: bool) -> Self {
+        Self {
+            person,
+            reads: false,
+            lasting: true,
+        }
+    }
+}
+
+/// How an agent may use a tool, or come to the desk.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Permit {
+    /// At once.
+    Go,
+    /// Once the person at the desk approves.
+    Ask {
+        /// Whether they may allow it until they sign out.
+        lasting: bool,
+    },
+}
+
 /// What an agent wants to do that needs approval.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Wish {
     /// The agent.
     pub agent: AppId,
-    /// The tool it uses.
-    pub tool: String,
+    /// The tool it uses, if it uses one.
+    pub tool: Option<String>,
     /// What that would do.
     pub act: Act,
 }

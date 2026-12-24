@@ -69,6 +69,7 @@ export type ApprovalAnswer =
   | 'closed'
   | 'sessionEnded'
   | 'agentLeft'
+  | 'withdrawn'
   | 'agentStopped'
   | 'failed';
 /**
@@ -167,6 +168,10 @@ export interface AuditRecord {
    * The tool an agent used, asked to use, or was refused.
    */
   tool?: AuditTool;
+  /**
+   * The program that an agent runs in, outside the desk: `approval.asked` and `approval.answered` about letting it in, and `agent.connected`.
+   */
+  program?: AuditProgram;
   /**
    * The approval it is about, or that allowed an agent's use of a tool.
    */
@@ -345,7 +350,7 @@ export interface AuditPermission {
   needs?: string;
 }
 /**
- * One use of a tool by an agent: never what the agent gave or got. `approval.asked` and `approval.answered` hold only its name.
+ * One use of a tool by an agent: never what the agent gave or got. `approval.asked` and `approval.answered` hold only its name, and those about letting an agent in have no tool.
  *
  * This interface was referenced by `AuditRecord`'s JSON-Schema
  * via the `definition` "AuditTool".
@@ -367,6 +372,26 @@ export interface AuditTool {
    * How long the agent waited for it, in milliseconds.
    */
   durationMs?: number;
+  /**
+   * The trace id that the agent gave the call, if it gave one, which the FDC3 metadata of what the call sent has too.
+   */
+  traceId?: string;
+}
+/**
+ * The program behind an agent's connection, as far as the desk can tell.
+ *
+ * This interface was referenced by `AuditRecord`'s JSON-Schema
+ * via the `definition` "AuditProgram".
+ */
+export interface AuditProgram {
+  /**
+   * Its path. Missing where the desk cannot tell, as when the desktop or a terminal started it.
+   */
+  path?: string;
+  /**
+   * The path of the program that connected, where that only runs what it is given, such as Node.js.
+   */
+  through?: string;
 }
 /**
  * What an agent asked the person at the desk: never what the approval window showed.

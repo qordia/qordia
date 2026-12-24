@@ -7,7 +7,7 @@
 mod desk;
 mod policy;
 
-use qordia_core::Limit;
+use qordia_core::{AppId, AppKey, Limit};
 use qordia_modules::tgz_files_within;
 use qordia_policy::{
     Check, FoundFile, RUNTIME_FOLDER, SIGNATURE_FILE, STATEMENT_FILE, WEBVIEW2_MINIMUM,
@@ -58,6 +58,14 @@ pub fn own_modules() -> Vec<String> {
 #[must_use]
 pub fn is_exact_version(raw: &str) -> bool {
     qordia_manifest::is_exact_version(raw)
+}
+
+/// The name of the tool that `intent` of the app `app_id` is, for agents, if `app_id` may be an app's.
+#[wasm_bindgen(js_name = intentTool)]
+#[must_use]
+pub fn intent_tool(app_id: &str, intent: &str) -> Option<String> {
+    let key = AppId::parse(app_id).and_then(|id| AppKey::of(&id)).ok()?;
+    Some(qordia_manifest::intent_tool(&key, intent))
 }
 
 /// JSON: the desk's manifest `bytes`, read as the runtime reads it from `location`:

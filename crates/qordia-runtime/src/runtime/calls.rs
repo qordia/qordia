@@ -1,6 +1,6 @@
 //! Calls from pages: one decoder and one set of rules, whichever adapter carries the call.
 
-use qordia_agents::Act;
+use qordia_agents::{Act, Grant};
 use qordia_auth::{AppScopes, check_scopes};
 use qordia_core::{AppId, InstanceId};
 use qordia_manifest::App;
@@ -14,33 +14,12 @@ use serde::Deserialize;
 use serde_json::{Map, Value};
 
 use super::Runtime;
+use super::agents::Sent;
 use super::answers::{Answer, Reply};
+use super::caller::Caller;
 use super::publishing::TeamChange;
 use super::windows::Start;
 use crate::error::{RuntimeError, to_platform_error};
-
-/// The page that makes a call. The adapter knows which window it is in; nothing in the call says.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Caller {
-    /// The page of an app instance.
-    App(InstanceId),
-    /// The page of a module.
-    Module(InstanceId),
-    /// The runtime's own sign-in page, which only signs the user in or out.
-    SignIn,
-    /// A program on the desk's local bridge, as an instance of its app of `type` `other`.
-    Bridge(InstanceId),
-}
-
-impl Caller {
-    /// The instance that calls: none for the sign-in page.
-    pub(super) const fn instance(&self) -> Option<&InstanceId> {
-        match self {
-            Self::App(me) | Self::Module(me) | Self::Bridge(me) => Some(me),
-            Self::SignIn => None,
-        }
-    }
-}
 
 /// The arguments of every call, except what apps keep. Each command needs some of them.
 #[derive(Deserialize)]
@@ -94,9 +73,26 @@ enum Next {
 
 impl Runtime {
     /// Runs `command` with `args` for `caller`, and gives `reply` the answer: at once, or when
-    /// the window it describes has opened.
+    /// the window it describes has opened. An agent's program that the user has yet to let in may only
+    /// list its tools and cancel calls: anything else waits for them.
     pub fn call(&self, caller: &Caller, command: Command, args: &Value, reply: Reply) {
         let reply = self.traced_reply(caller, command, reply);
+        match caller {
+            Caller::Bridge(me) if !Grant::at_door(command) && self.at_door(me) => {
+                self.knock(me, Sent::Call(command, args.clone(), reply));
+            }
+            _ => self.answer_call(caller, command, args, reply),
+        }
+    }
+
+    /// As [`Self::call`], for a caller that is on the desk.
+    pub(super) fn answer_call(
+        &self,
+        caller: &Caller,
+        command: Command,
+        args: &Value,
+        reply: Reply,
+    ) {
         let Some(reply) = self.judged(caller, command, args, reply) else {
             return;
         };

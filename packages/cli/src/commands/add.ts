@@ -9,14 +9,15 @@ import type { Added } from '../adding';
 import { DEFAULT_FRAMEWORK, FRAMEWORKS, type Framework } from '../create';
 import { deskFile } from '../desk';
 import { npmShown } from '../npm';
+import { MANIFEST, addAgentCommand } from './agent';
 import { report } from './report';
 
-const MANIFEST = ['--manifest <qordia.json>', "the desk's manifest", 'qordia.json'] as const;
 const NO_INSTALL = ['--no-install', "do not install the desk's packages with npm"] as const;
 
 export function addCommands(program: Command): void {
   const add = program.command('add').description('Add to a desk.');
   addWebCommands(add);
+  addAgentCommand(add);
   add
     .command('extension')
     .argument('<name>', "the extension's name, such as pricer")

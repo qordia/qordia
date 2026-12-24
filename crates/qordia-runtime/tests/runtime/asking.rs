@@ -18,7 +18,7 @@ use crate::agents::{instrument, join_red, records, sent_to, uses};
 use crate::approvals::{
     answer, desk, is_asked, open_ladder, opens, push_doers, reason, shown, signed_in,
 };
-use crate::bridge::joined as join_bridge;
+use crate::entering::let_in;
 use crate::layouts::{SAVED, saved};
 use crate::support::{desk_for, fixture_with, sign_in, sign_out};
 
@@ -122,7 +122,7 @@ fn an_intent_of_several_apps_is_asked_about_where_reads_are() {
     let asked = call(&desk, &agent, "raise_intent", &raise);
     assert_eq!(shown(&desk).1.wants, looks);
     answer(&desk, ApprovalAnswer::AllowedOnce);
-    assert_eq!(asked.ok().as_array().unwrap().len(), 2);
+    assert_eq!(asked.ok()["apps"].as_array().unwrap().len(), 2);
 
     desk.post(&agent, "raiseIntentRequest", &raise);
     sent_to(&desk, &agent);
@@ -212,7 +212,8 @@ fn an_agents_own_calls_wait_as_its_tools_do() {
         answer(&desk, ApprovalAnswer::AllowedOnce);
         desk.serve();
         desk.wait(Duration::from_secs(1));
-        asked.ok();
+        let id = asked.ok().is_string();
+        assert_eq!(id, tool == "notify", "the answer any app gets");
         assert_eq!(uses(&desk).pop(), Some((tool.to_owned(), None)));
     }
     let own = json!({ "instanceId": agent.as_str(), "position": { "x": 5, "y": 5 } });
@@ -224,7 +225,7 @@ fn an_agents_own_calls_wait_as_its_tools_do() {
 fn a_program_is_not_asked_about_what_it_may_not_call() {
     let desk = desk();
     let blotter = desk.open("blotter");
-    let program = Caller::Bridge(join_bridge(&desk));
+    let program = Caller::Bridge(let_in(&desk));
     let close = json!({ "instanceId": blotter.as_str() });
     let refused = desk
         .call_as(&program, Command::CloseWindow, &close)
@@ -337,7 +338,7 @@ fn an_intent_of_several_apps_goes_to_the_one_the_agent_names() {
     let agent = desk.joined("assistant");
     let mut raise = json!({ "intent": "ViewChart", "context": instrument() });
     let choices = call(&desk, &agent, "raise_intent", &raise).ok();
-    let ids: Vec<_> = choices
+    let ids: Vec<_> = choices["apps"]
         .as_array()
         .unwrap()
         .iter()

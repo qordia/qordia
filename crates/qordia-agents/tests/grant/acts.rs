@@ -20,7 +20,7 @@ fn id(raw: &str) -> ApprovalId {
 fn wish(agent: &str, tool: &str, act: Act) -> Wish {
     Wish {
         agent: app(agent),
-        tool: tool.to_owned(),
+        tool: Some(tool.to_owned()),
         act,
     }
 }

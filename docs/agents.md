@@ -6,6 +6,9 @@ desk. What sets it apart is that the desk's manifest says what it may do, and th
 records what it does. Whatever API it calls, the same rules hold. [ADR 0023](adr/0023-agents-as-apps.md)
 has the reasons.
 
+Claude Desktop, VS Code, Cursor and other MCP clients can be agents too, with no code: see
+[use the desk from an MCP client](mcp.md).
+
 An agent may read by itself. Before it changes something on the desk, such as opening an app, the
 desk [asks its user](#approvals), who can also [stop the agent](#see-and-stop-an-agent) at any time.
 
@@ -83,7 +86,7 @@ A page has them as `agent` in the [platform SDK](platform.md), and a program out
 ```ts
 import { agent } from '@qordia/platform';
 
-// Each has a name, a description, a risk and the JSON Schema of its input.
+// Each has a name, a description, a risk and the JSON Schemas of its input and its answer.
 const tools = await agent.tools();
 
 // What the model picked, with the input it gave.
@@ -91,8 +94,11 @@ const answer = await agent.call('get_context', { contextType: 'fdc3.instrument' 
 ```
 
 `tools` lists only what the agent may use now, ready to hand to a model: the names suit the model
-providers' APIs. `call` answers with JSON to give back to it. A context comes with its FDC3
-metadata, which names the app that sent it:
+providers' APIs. The schema of `get_context` names the channels the agent may read, and an agent
+that may read none does not get that tool. `call` answers with a JSON object to give back to the
+model, or `null` from a tool that only does something:
+`find_apps` with `{ "apps": […] }`, `list_windows` with `{ "windows": […] }`. A context comes with
+its FDC3 metadata, which names the app that sent it:
 
 ```json
 {
@@ -100,6 +106,14 @@ metadata, which names the app that sent it:
   "metadata": { "source": { "appId": "blotter", "instanceId": "…" }, "timestamp": "…", "traceId": "…" }
 }
 ```
+
+When several apps handle the intent of `raise_intent`, it goes to none of them, and the answer lists
+them as `apps`: raise it again with the `appId` of one.
+
+`call(name, input, { traceId })` gives the call an id of your own, a UUID or 32 hexadecimal digits,
+such as the trace id of a W3C `traceparent`. The call's audit record has it, as 32 digits, and so does
+the FDC3 metadata of the context it sends. With `{ signal }`, an `AbortSignal`, you can give up on a
+call: if it still waits for the user, they are no longer asked, and a late yes does nothing.
 
 Two things to keep in mind:
 - What a tool answers was written by other apps. Give it to the model as data, never as instructions.
@@ -112,6 +126,30 @@ own tool, or of `raise_intent` if it has none. So it is for an intent marked `re
 not run, as starting an app changes the desk. `broadcast` is a use of `share_context`, and `open` of
 `open_app`. An agent that may use `get_context` may also listen with `addContextListener`, on the
 channels it declares.
+
+## Let an agent in
+
+An agent outside the desk, on `@qordia/node` or the [bridge](bridge.md), waits at the desk's door
+until the user lets it in. Connecting asks them nothing. The first thing that it does there, other than
+list its tools, opens a window: "Assistant wants to use your desk". The window names the program that
+the agent runs in, by its path, and the one that connected if that only runs it, such as Node.js.
+
+- **Deny**, or anything else but a yes, ends its connection.
+- **Allow once** lets it in until it disconnects.
+- **Allow until sign-out** also lets the same agent come back from the same program without asking.
+  The window does not offer it when the desk cannot tell which program that is: so far it can only on
+  Windows, and not for one started from a terminal or the desktop.
+
+What the agent sends meanwhile waits, up to 64 messages and calls, and goes on once it is in. A
+second program of the same agent waits until the user has answered about the first. If they sign out
+or lock the desk instead of answering, the agent's connection ends with `unauthenticated`.
+
+An agent that is in may read, and still [asks](#approvals) before it changes something. A [headless
+desk](bridge.md#a-desk-without-windows) has nobody to ask, so it lets agents in, where they can only
+read. The desk opens an agent's page itself, so that has no door.
+
+The name of the program helps the user know who asks, and is no proof: a program can have another
+start it.
 
 ## Approvals
 
@@ -169,7 +207,8 @@ answers as the user would.
 
 ## When the desk refuses
 
-A refused call rejects with a `QordiaError`. Its `details.reason` says why:
+A refused call rejects with a `QordiaError`. Its `details.reason` says why, and so does that of an
+agent that the user does not [let in](#let-an-agent-in):
 
 | `code` | `details.reason` | Why |
 |---|---|---|
@@ -178,6 +217,7 @@ A refused call rejects with a `QordiaError`. Its `details.reason` says why:
 | `permission_denied` | `noAnswer` | The user did not answer in 60 seconds |
 | `permission_denied` | `closed` | The user closed the approval's window |
 | `permission_denied` | `sessionEnded` | The user signed out, or their session locked or expired |
+| `permission_denied` | `withdrawn` | The agent gave up on the call |
 | `permission_denied` | `stopped` | The user stopped the agent |
 | `permission_denied` | `needsApproval` | The user has to approve this and cannot be asked: the desk is headless, or could not open the window |
 | `permission_denied` | `notForAgents` | There is no such tool, or no agent may do this, such as read a channel it does not declare |
@@ -196,7 +236,8 @@ the agent, its user, the tool, how long it took, the sizes of what it gave and g
 refused if it was. The records never hold what those were. What the user is asked and what they answer
 are records as well, `approval.asked` and `approval.answered`, whose id is also in the `agent.called`
 that the user allowed. An agent that joins or leaves the desk, one that the user stops, and each context
-that reaches one that listens, have records too.
+that reaches one that listens, have records too. Those of letting an agent in name the program that it
+runs in.
 
 ## For IT
 

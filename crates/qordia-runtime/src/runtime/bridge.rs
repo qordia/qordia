@@ -18,6 +18,7 @@ use qordia_types::choice_requested_v1::ChoiceProgram;
 use qordia_windows::WindowError;
 use qordia_workspace::UserKey;
 
+use super::agents::Sent;
 use super::choices::IntentChoice;
 use super::{Answer, Runtime};
 use crate::error::{RuntimeError, to_platform_error};
@@ -25,9 +26,11 @@ use crate::events::{Bridge, Event};
 
 mod joining;
 
+pub use self::joining::Joining;
+
 /// What a program on the bridge is on the desk.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Member {
+pub(super) enum Member {
     /// An instance of an app of `type` `other`.
     App,
     /// The program of an extension.
@@ -55,13 +58,27 @@ pub(super) type Clients = BTreeMap<InstanceId, Client>;
 
 impl Runtime {
     /// `bridge_post`: one FDC3 message, as JSON, from the program `instance`. Once the program is
-    /// gone from the desk, the agent takes no more from it.
+    /// gone from the desk, the agent takes no more from it. One from an agent's program that the user
+    /// has yet to let in waits for them.
     ///
     /// # Errors
     ///
     /// [`RuntimeError::Window`] for a program gone from the desk, and [`RuntimeError::Agent`] for a
     /// message the agent cannot take. Nothing is sent back for it.
     pub fn bridge_post(&self, instance: &InstanceId, json: &str) -> Result<(), RuntimeError> {
+        if self.at_door(instance) {
+            self.knock(instance, Sent::Message(json.to_owned()));
+            return Ok(());
+        }
+        self.program_message(instance, json)
+    }
+
+    /// As [`Self::bridge_post`], for a program that is on the desk.
+    pub(super) fn program_message(
+        &self,
+        instance: &InstanceId,
+        json: &str,
+    ) -> Result<(), RuntimeError> {
         let agent = self.agent();
         if !self.here(instance) {
             return Err(WindowError::UnknownInstance(instance.clone()).into());
@@ -76,11 +93,12 @@ impl Runtime {
         )
     }
 
-    /// Gives the desktop agent a message from `instance`, a program on the bridge or a page.
+    /// Gives the desktop agent a message that the desk made for `instance`, a program on the bridge or a
+    /// page. It does not wait at the door, as what the program asked for has had its turn there.
     pub(super) fn post(&self, instance: &InstanceId, json: &str) -> Result<(), RuntimeError> {
         let is_program = self.clients().contains_key(instance);
         if is_program {
-            self.bridge_post(instance, json)
+            self.program_message(instance, json)
         } else {
             self.fdc3_post(instance, json)
         }
@@ -133,6 +151,13 @@ impl Runtime {
         for (instance, error) in gone {
             bridge.disconnect(&instance, &to_platform_error(&error));
         }
+    }
+
+    /// The program `instance` is gone from the desk from now on. Whether it was there.
+    pub(super) fn dismiss(&self, instance: &InstanceId) -> bool {
+        let mut clients = self.clients();
+        let client = clients.get_mut(instance).filter(|client| !client.gone);
+        client.map(|client| client.gone = true).is_some()
     }
 
     /// Publishes `event` to `audience`: through the bridge to the programs among it, and to the

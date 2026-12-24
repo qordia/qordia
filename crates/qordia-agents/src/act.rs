@@ -7,10 +7,14 @@ use qordia_types::agent_tool_v1::ArrangeWindowsAction;
 use qordia_types::fdc3::{AddContextListenerRequestPayload, AppRequest};
 use serde_json::Value;
 
-/// What a use of a tool would do. What it names is as the agent gave it, so there may be no such
-/// thing on the desk.
+use crate::program::Program;
+
+/// What an agent would do, most of it with a tool. What it names is as the agent gave it, so there may
+/// be no such thing on the desk.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Act {
+    /// Come to the desk, in this program.
+    Enter(Program),
     /// Look up the desk's apps.
     FindApps,
     /// Look up the open windows.
@@ -58,6 +62,8 @@ pub enum Scope {
     AnyContent,
     /// The same done to any window.
     AnyWindow,
+    /// The same from the same program.
+    SameProgram,
 }
 
 impl Act {
@@ -125,11 +131,13 @@ impl Act {
     }
 
     /// What a person who allows it until they sign out allows with it. `None` for what they allow
-    /// once only: to save a workspace again is to replace it.
+    /// once only: to save a workspace again is to replace it, and a program that the desk cannot name
+    /// could be any.
     #[must_use]
     pub const fn scope(&self) -> Option<Scope> {
         Some(match self {
-            Self::Save(_) => return None,
+            Self::Save(_) | Self::Enter(Program { path: None, .. }) => return None,
+            Self::Enter(_) => Scope::SameProgram,
             Self::FindApps
             | Self::ListWindows
             | Self::Read(_)
@@ -142,10 +150,20 @@ impl Act {
         })
     }
 
+    /// The program that comes to the desk, if one does.
+    #[must_use]
+    pub const fn program(&self) -> Option<&Program> {
+        match self {
+            Self::Enter(program) => Some(program),
+            _ => None,
+        }
+    }
+
     /// Whether a person who allows `self` until they sign out allows `other` too, as its scope says.
     pub(crate) fn covers(&self, other: &Self) -> bool {
         match (self, other) {
             (Self::Arrange { how: allowed, .. }, Self::Arrange { how, .. }) => allowed == how,
+            (Self::Enter(allowed), Self::Enter(program)) => allowed.path == program.path,
             (allowed, asked) => allowed == asked,
         }
     }

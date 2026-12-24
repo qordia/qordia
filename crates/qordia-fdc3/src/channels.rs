@@ -189,6 +189,11 @@ pub fn is_user_channel(id: &str) -> bool {
     USER_CHANNELS.iter().any(|(user, ..)| *user == id)
 }
 
+/// The ids of the user channels, in order.
+pub fn user_channel_ids() -> impl Iterator<Item = &'static str> {
+    USER_CHANNELS.iter().map(|(id, ..)| *id)
+}
+
 /// The name for people of the user channel `id`, such as `Channel 1`. `None` for any other channel.
 #[must_use]
 pub fn user_channel_name(id: &str) -> Option<&'static str> {

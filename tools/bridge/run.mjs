@@ -14,9 +14,9 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 
+import { bridgeFile, bridgeOf } from '../runtime/bridge.mjs';
 import { evaluate, openApp, poll } from '../runtime/devtools.mjs';
 import {
-  KEPT,
   build,
   drive,
   ended,
@@ -31,7 +31,7 @@ import { logOff } from '../runtime/window.mjs';
 
 const DIR = resolve('target/bridge');
 const ID = 'bridge-test';
-const FILE = join(KEPT, 'bridge', `${ID}.json`);
+const FILE = bridgeFile(ID);
 const HEADLESS = 'bridge-headless';
 const QUOTES = { appId: 'quotes', title: 'Quotes', type: 'other', details: {} };
 const PRICES = {
@@ -82,7 +82,7 @@ console.log('A desk without windows ran its programs and its extension, and open
  * @param {number} pid
  */
 async function check(port, pid) {
-  const bridge = await bridgeFile(FILE, pid);
+  const bridge = await bridgeOf(ID, pid);
   ok(bridge.url.startsWith('ws://127.0.0.1:'), `the bridge listens at ${bridge.url}`);
   deepEqual(Object.keys(bridge.apps), ['prices']);
   const chart = await openApp(port, 'app-chart.');
@@ -117,25 +117,6 @@ async function check(port, pid) {
   await once(intruder.child, 'close');
   deepEqual(intruder.lines, ['refused: QordiaError unauthenticated']);
   return program;
-}
-
-/**
- * The bridge `file` of the runtime `pid`, once it has written it. A file that a desk left as it was
- * stopped stays until this desk replaces it.
- * @param {string} file
- * @param {number} pid
- */
-function bridgeFile(file, pid) {
-  const written = () => {
-    const text = existsSync(file) ? readFileSync(file, 'utf8') : '{}';
-    /** @type {unknown} */
-    const parsed = JSON.parse(text);
-    const bridge = /** @type {{ pid?: number, url: string, apps: Record<string, string> }} */ (
-      parsed
-    );
-    return Promise.resolve(bridge.pid === pid ? bridge : undefined);
-  };
-  return poll(written, 60_000, 'the desk wrote no bridge file of its own');
 }
 
 /**
@@ -176,7 +157,7 @@ async function runHeadless() {
  * @param {Program[]} programs
  */
 async function checkHeadless(pid, programs) {
-  await bridgeFile(join(KEPT, 'bridge', `${HEADLESS}.json`), pid);
+  await bridgeOf(HEADLESS, pid);
   const prices = start('prices.mjs', {});
   programs.push(prices);
   await prices.said('ready');

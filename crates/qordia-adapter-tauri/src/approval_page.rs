@@ -85,8 +85,9 @@ pub(crate) fn body(id: &ApprovalId, text: &ApprovalText) -> String {
     let links: String = links.collect();
     let covers = lasting.map(|(_, covers)| paragraph(covers));
     format!(
-        "<section><h1 dir=\"auto\">{}</h1>{}{}</section><nav><div>{links}</div>{}{}</nav>",
+        "<section><h1 dir=\"auto\">{}</h1>{}{}{}</section><nav><div>{links}</div>{}{}</nav>",
         html_escaped(&text.wants),
+        text.then.as_deref().map(paragraph).unwrap_or_default(),
         rows(&text.about),
         written.unwrap_or_default(),
         covers.unwrap_or_default(),
@@ -119,6 +120,7 @@ pub(crate) mod tests {
             lang: "en".to_owned(),
             title: "Assistant asks for your approval".to_owned(),
             wants: "Assistant wants to open Chart".to_owned(),
+            then: None,
             about: vec![("App".to_owned(), "Chart (chart)".to_owned())],
             written: Some(Written {
                 by: "Written by Assistant:".to_owned(),

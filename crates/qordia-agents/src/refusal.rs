@@ -30,6 +30,9 @@ pub enum Refusal {
     /// Nobody is signed in who could answer.
     #[error("the user's session is locked or over")]
     SessionEnded,
+    /// The agent gave up on its call.
+    #[error("the agent cancelled the call")]
+    Withdrawn,
     /// The person stopped the agent.
     #[error("the user stopped the agent")]
     Stopped,
@@ -53,6 +56,7 @@ impl Refusal {
             Self::NoAnswer => "noAnswer",
             Self::Closed => "closed",
             Self::SessionEnded => "sessionEnded",
+            Self::Withdrawn => "withdrawn",
             Self::Stopped => "stopped",
             Self::TooManyCalls => "tooManyCalls",
             Self::TooManyWaiting => "tooManyWaiting",

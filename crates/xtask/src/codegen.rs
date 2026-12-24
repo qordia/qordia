@@ -17,7 +17,7 @@ use typespace::settings::ContainerType;
 
 use crate::failure::{self, Context, Failure, Result};
 use crate::repo::{self, extension};
-use crate::{dacp, policy, postgres, process, protocol, shared, theme};
+use crate::{dacp, policy, postgres, process, protocol, shared, theme, tools};
 
 const RUST_DIR: &str = "crates/qordia-types/src/generated";
 const TS_DIR: &str = "packages/protocol/src/generated";
@@ -179,7 +179,7 @@ fn render(root: &Path, files: &[String]) -> Result<Vec<Output>> {
 type Table = (&'static str, String);
 
 /// The Rust modules not made from one schema each, and policy's templates.
-fn tables(root: &Path, files: &[String]) -> Result<([Table; 4], Vec<Output>)> {
+fn tables(root: &Path, files: &[String]) -> Result<([Table; 5], Vec<Output>)> {
     // TypeScript takes the FDC3 types from `@finos/fdc3-schema`, so they are Rust only.
     let bundle = serde_json::from_value(dacp::bundle(root, files)?)
         .context("the bundled FDC3 schema is not a valid JSON Schema")?;
@@ -188,6 +188,7 @@ fn tables(root: &Path, files: &[String]) -> Result<([Table; 4], Vec<Output>)> {
     let tables = [
         (dacp::MODULE, fdc3),
         (dacp::contexts::MODULE, dacp::contexts::rust(root, files)?),
+        (tools::MODULE, tools::rust(root)?),
         (policy::MODULE, settings),
         (theme::MODULE, theme::rust(root)?),
     ];

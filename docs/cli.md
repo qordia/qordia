@@ -31,6 +31,8 @@ in its folder runs the CLI of its version.
 | `qordia add app <name> [--template react\|vue\|svelte\|vanilla] [--no-install]` | Adds a web app, linked to the others over FDC3, from the template of its framework. |
 | `qordia add module <name> [--no-install]` | Adds a web [module](modules.md), code the desk runs in a window of its own. |
 | `qordia add extension <name> [--node\|--rust\|--dotnet] [--no-install]` | Adds an [extension](manifest.md#extensions), a program the desk starts, from a template. |
+| `qordia add agent <name> --client claude\|vscode\|cursor\|other [--install]` | Makes an MCP client, such as Claude Desktop, an [agent](agents.md) of the desk, and prints the settings that have it use the desk, or writes them. See [use the desk from an MCP client](mcp.md). |
+| `qordia remove agent <name>` | Takes that agent out of the desk, and out of the clients' settings. |
 | `qordia add theme <package>` | Checks a theme from npm, installs it and names it in the manifest. See [themes](theming.md). |
 | `qordia theme validate\|new\|preview` | Checks, starts and shows a theme. See [themes](theming.md). |
 | `qordia manifest keygen\|sign` | Makes the key and the signature of a [signed desk](policy.md). |
@@ -57,12 +59,15 @@ built again as it changes, and the desk, started with `--dev`, reloads it. Ctrl+
 desk, stops it all.
 
 `qordia add app blotter` writes `apps/blotter` from the template of its framework, React unless
-`--template` names another, and lists it in the manifest's `apps` with the page its build writes,
-`apps/blotter/dist/index.html`. `qordia add module channel-log` writes `modules/channel-log`, a web
-module that Vite builds into `dist/index.js`, with the id `<desk id>.channel-log`, and lists it in
-the manifest's `modules`. A manifest with no `modules` has Qordia's own, so the command lists those
-first, and the desk keeps its dock and launcher. Each then installs the desk's packages, and the
-desk's `npm run build` builds them with the rest.
+`--template` names another. It lists the app in the manifest's `apps`, with the page its build writes,
+`apps/blotter/dist/index.html`, and in its `interop` the context that the template shares,
+`fdc3.instrument`, which decides what the desk's [agents](agents.md) may read.
+
+`qordia add module channel-log` writes `modules/channel-log`, a web module that Vite builds into
+`dist/index.js`, with the id `<desk id>.channel-log`, and lists it in the manifest's `modules`. A
+manifest with no `modules` has Qordia's own, so the command lists those first, and the desk keeps its
+dock and launcher. Each command then installs the desk's packages, and the desk's `npm run build`
+builds them with the rest.
 
 `qordia add extension pricer --node` writes `extensions/pricer` from the template in Node.js: a
 program that answers the intent `GetPrice` with `@qordia/node`, with nothing to compile. Its

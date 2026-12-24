@@ -20,9 +20,15 @@ describe('qordia add app', () => {
     expect(read(join(folder, 'package.json'))).toMatchObject({ name: 'blotter' });
     expect(readFileSync(join(folder, 'index.html'), 'utf8')).toContain('<title>Blotter</title>');
     expect(existsSync(join(folder, 'src', 'App.vue'))).toBe(true);
+    const shared = ['fdc3.instrument'];
     expect(read(manifest)).toMatchObject({
       apps: [
-        { appId: 'blotter', title: 'Blotter', details: { url: 'apps/blotter/dist/index.html' } },
+        {
+          appId: 'blotter',
+          title: 'Blotter',
+          details: { url: 'apps/blotter/dist/index.html' },
+          interop: { userChannels: { broadcasts: shared, listensFor: shared } },
+        },
       ],
     });
   });

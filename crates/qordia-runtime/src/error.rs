@@ -2,6 +2,7 @@
 
 use core::fmt::Display;
 
+use qordia_agents::Refusal;
 use qordia_auth::AuthError;
 use qordia_core::{AppId, Classify, CoreError, ErrorCode, Limit};
 use qordia_fdc3::Rejection;
@@ -29,6 +30,9 @@ pub enum RuntimeError {
     /// The app opens in windows, so no program joins the desk as it.
     #[error("app `{0}` opens in windows, so no program joins the desk's local bridge as it")]
     InWindows(AppId),
+    /// The program says that it is an agent, and the desk's manifest does not make its app one.
+    #[error("app `{0}` is no agent: it needs an `agent` section in the desk's manifest")]
+    NotAnAgent(AppId),
     /// A malformed id, or a cap from [`Limit`].
     #[error(transparent)]
     Core(#[from] CoreError),
@@ -73,6 +77,9 @@ pub enum RuntimeError {
         /// The permission.
         permission: Permission,
     },
+    /// An agent may not do what it asked, or be on the desk.
+    #[error(transparent)]
+    Refused(#[from] Refusal),
     /// The app whose intent an agent's tool raises does not run.
     #[error("app `{0}` does not run now")]
     NotRunning(AppId),
@@ -186,10 +193,12 @@ impl Classify for RuntimeError {
             | Self::NotHandled { .. } => ErrorCode::Unavailable,
             Self::Agent(rejection) => rejection.code(),
             Self::Denied(denied) => denied.code(),
+            Self::Refused(refusal) => refusal.code(),
             Self::NotAnApp(_)
             | Self::NotTheHolder { .. }
             | Self::NotOwnCommand { .. }
             | Self::NotDev
+            | Self::NotAnAgent(_)
             | Self::Locked(_) => ErrorCode::PermissionDenied,
             Self::BadCall(_) | Self::NoWindows(_) | Self::InWindows(_) => ErrorCode::InvalidInput,
             Self::OpenTimeout => ErrorCode::Timeout,
@@ -200,6 +209,7 @@ impl Classify for RuntimeError {
     fn details(&self) -> serde_json::Map<String, serde_json::Value> {
         let mut details = serde_json::Map::new();
         match self {
+            Self::Refused(refusal) => details = refusal.details(),
             Self::Locked(_) => drop(details.insert("lockedBy".to_owned(), "policy".into())),
             Self::KeyTaken { holder, .. } => {
                 drop(details.insert("command".to_owned(), holder.as_str().into()));
