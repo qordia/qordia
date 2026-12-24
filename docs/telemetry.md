@@ -24,7 +24,7 @@ and the requests they refused, by place but never by content.
 | `auth.signIn`, `auth.signOut`, `auth.sessionLocked`, `auth.sessionExpired` | The user's session changed. |
 | `permission.denied` | An app or a module made a call it has no permission for. |
 | `agent.connected`, `agent.stopped` | An instance of an [agent](agents.md) joined the desk, or left it. |
-| `agent.called` | An agent used a tool, whichever API it called, or was refused it: the tool, how long it took and the sizes of what it gave and got, never what they were. |
+| `agent.called` | An agent used a tool, whichever API it called, or was refused it: the tool, how long it took, the sizes of what it gave and got, never what they were, and the trace id if the agent gave `call_tool` one. |
 | `agent.received` | A context reached an agent that listens for it: its type, channel and sender. |
 | `agent.rejected` | Machine policy left an agent out of the desk. |
 | `agent.interrupted` | The user stopped an agent. |

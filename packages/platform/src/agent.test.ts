@@ -36,6 +36,13 @@ describe('agent.call', () => {
     ]);
   });
 
+  it('gives the call the trace id that it was given', async () => {
+    const { agent, invoke } = page([]);
+    await agent.call('find_apps', {}, { traceId: 'a'.repeat(32) });
+    const args = { name: 'find_apps', input: {}, traceId: 'a'.repeat(32) };
+    expect(invoke).toHaveBeenCalledWith('call_tool', args);
+  });
+
   it('leaves it to the desk to refuse a page that cannot join', async () => {
     Object.assign(globalThis, { fdc3: { getInfo: () => Promise.reject(new Error('timeout')) } });
     const { agent, invoke } = page('answered');

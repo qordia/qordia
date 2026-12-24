@@ -16,7 +16,7 @@ use url::Url;
 
 use crate::{
     AgentEvent, Asking, AuditSink, Auditor, Caller, Context, Event, Failure, Origin, Place,
-    Received, RuntimeFailure, Sealed, Span, Telemetry, ToolUse, record,
+    Received, RuntimeFailure, Sealed, Span, Telemetry, ToolUse, TraceId, record,
 };
 
 pub use fleet::{MemoryFleet, check_fleet, heartbeat};
@@ -285,6 +285,7 @@ fn of_an_agent<'a>(
         output_bytes: 300,
         took: Duration::from_millis(12),
         approval: None,
+        trace: TraceId::parse("0af7651916cd43dd8448eb211c80319c"),
     };
     let context = Received {
         context_type: "fdc3.instrument",

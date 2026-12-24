@@ -193,6 +193,7 @@ fn asked(record: &mut AuditRecord, asking: Asking<'_>, answer: Option<ApprovalAn
         input_bytes: None,
         output_bytes: None,
         duration_ms: None,
+        trace_id: None,
     });
     record.approval = Some(approval(asking.id, answer));
 }
@@ -262,6 +263,7 @@ fn tool_use(tool: ToolUse<'_>) -> AuditTool {
         input_bytes: Some(whole(tool.input_bytes)),
         output_bytes: Some(whole(tool.output_bytes)),
         duration_ms: Some(whole(tool.took.as_millis())),
+        trace_id: tool.trace.map(|trace| trace.to_string()),
     }
 }
 

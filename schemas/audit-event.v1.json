@@ -353,6 +353,10 @@
           "description": "How long the agent waited for it, in milliseconds.",
           "type": "integer",
           "minimum": 0
+        },
+        "traceId": {
+          "description": "The trace id that the agent gave the call, if it gave one, which the FDC3 metadata of what the call sent has too.",
+          "type": "string"
         }
       }
     },

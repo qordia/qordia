@@ -222,6 +222,7 @@ fn each_use_of_a_tool_has_a_record_and_those_over_the_limit_have_one() {
         output_bytes: 0,
         took: Duration::ZERO,
         approval: None,
+        trace: None,
     };
     let why = Failure {
         code: ErrorCode::LimitExceeded,

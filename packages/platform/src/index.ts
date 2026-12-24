@@ -29,7 +29,7 @@ export {
   type WindowInfo,
   type WorkspaceInfo,
 } from '@qordia/protocol';
-export type { ThisAgent } from './agent';
+export type { CallOptions, ThisAgent } from './agent';
 export type { ThisApp } from './app';
 export type { Auth } from './auth';
 export type { UserChannels } from './channels';

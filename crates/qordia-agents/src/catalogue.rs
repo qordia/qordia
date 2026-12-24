@@ -1,20 +1,13 @@
 //! The tools there are: the desk's own, and the intents that its apps mark for agents.
 
-use std::collections::BTreeMap;
-use std::sync::LazyLock;
+use std::collections::{BTreeMap, BTreeSet};
 
 use qordia_core::AppId;
 use qordia_manifest::{App, intent_tool};
 use qordia_types::agent_tool_v1::AgentTool;
-use qordia_types::fdc3_contexts;
 use qordia_types::manifest_v1::{DeskTool, IntentTool, ToolRisk};
+use qordia_types::{fdc3_contexts, tool_shapes};
 use serde_json::{Map, Value, json};
-
-/// The schema whose definitions describe the input of the desk's own tools.
-static INPUTS: LazyLock<Value> = LazyLock::new(|| {
-    let schema = include_str!("../../../schemas/ipc/qordia/agent-tool.v1.json");
-    serde_json::from_str(schema).unwrap_or_default()
-});
 
 /// A tool that agents may use.
 #[derive(Clone, Debug)]
@@ -83,9 +76,10 @@ impl Tool {
         )
     }
 
-    /// The tool as a model takes it. `None` where the schemas have none, which tests rule out.
-    pub(crate) fn describe(&self) -> Option<AgentTool> {
-        let (description, input_schema) = match &self.does {
+    /// The tool as a model takes it, for an agent that may read the channels `reads`. `None` where the
+    /// schemas have none, which tests rule out.
+    pub(crate) fn describe(&self, reads: &BTreeSet<&str>) -> Option<AgentTool> {
+        let (description, mut input_schema) = match &self.does {
             Does::Desk(tool) => desk_input(*tool)?,
             Does::Intent {
                 contexts,
@@ -93,11 +87,47 @@ impl Tool {
                 ..
             } => (description.clone(), intent_input(contexts)?),
         };
+        if self.reads_context() {
+            let properties = input_schema.get_mut("properties")?;
+            let channel = properties.get_mut("channelId")?.as_object_mut()?;
+            channel.insert("enum".to_owned(), json!(reads));
+        }
         Some(AgentTool {
             name: self.name.clone(),
             description,
             risk: self.risk,
             input_schema,
+            // Empty for a tool that only does something.
+            output_schema: self.answer().map_or_else(|| Some(Map::new()), shape)?,
+        })
+    }
+
+    /// Whether it is `get_context`.
+    pub(crate) const fn reads_context(&self) -> bool {
+        matches!(self.does, Does::Desk(DeskTool::GetContext))
+    }
+
+    /// Whether it answers something. The others only do something.
+    #[must_use]
+    pub const fn answers(&self) -> bool {
+        self.answer().is_some()
+    }
+
+    /// The name of the shape of what it answers, if it answers something.
+    const fn answer(&self) -> Option<&'static str> {
+        Some(match self.does {
+            Does::Desk(DeskTool::FindApps) => "FoundApps",
+            Does::Desk(DeskTool::ListWindows) => "OpenWindows",
+            Does::Desk(DeskTool::RaiseIntent) => "RaisedIntent",
+            Does::Desk(DeskTool::OpenApp) => "OpenedApp",
+            Does::Desk(DeskTool::GetContext) | Does::Intent { .. } => "ToolContext",
+            Does::Desk(
+                DeskTool::ShareContext
+                | DeskTool::ArrangeWindows
+                | DeskTool::SaveWorkspace
+                | DeskTool::RestoreWorkspace
+                | DeskTool::Notify,
+            ) => return None,
         })
     }
 }
@@ -163,7 +193,17 @@ const fn risk(tool: DeskTool) -> ToolRisk {
     }
 }
 
-/// What `tool` does and the schema of its input, from [`INPUTS`].
+/// The shape `name` of what a tool takes or answers, without the name it gives its type.
+fn shape(name: &str) -> Option<Map<String, Value>> {
+    let (_, shape) = tool_shapes::SCHEMAS
+        .iter()
+        .find(|(named, _)| *named == name)?;
+    let mut shape: Map<String, Value> = serde_json::from_str(shape).ok()?;
+    shape.remove("title");
+    Some(shape)
+}
+
+/// What `tool` does and the schema of its input.
 fn desk_input(tool: DeskTool) -> Option<(String, Map<String, Value>)> {
     let name = match tool {
         DeskTool::FindApps => "FindApps",
@@ -177,9 +217,7 @@ fn desk_input(tool: DeskTool) -> Option<(String, Map<String, Value>)> {
         DeskTool::RestoreWorkspace => "RestoreWorkspace",
         DeskTool::Notify => "Notify",
     };
-    let input = INPUTS.pointer(&format!("/definitions/{name}"))?;
-    let mut input = input.as_object()?.clone();
-    input.remove("title");
+    let mut input = shape(name)?;
     let description = input.remove("description")?;
     Some((description.as_str()?.to_owned(), input))
 }

@@ -71,6 +71,7 @@ impl Judge for Rules<'_> {
                     instance: ask.instance.clone(),
                     tool: tool.name.clone(),
                     input_bytes: self.message_bytes,
+                    trace: None,
                     since: self.now,
                     visit: None,
                     approval: None,

@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, VecDeque};
 use std::sync::Arc;
 
 use qordia_agents::{Act, Approvals, Calls, Grant, Permit, Refusal, Tool, Waiting, Wish};
-use qordia_audit::{AgentEvent, Auditor, Caller, Event, Failure, ToolUse};
+use qordia_audit::{AgentEvent, Auditor, Caller, Event, Failure, ToolUse, TraceId};
 use qordia_core::{AppId, ApprovalId, InstanceId, Limit, Timestamp, json_length};
 use qordia_fdc3::{Answered, Delivered, Input, envelope, response_type};
 use qordia_types::agent_tool_v1::ToolContext;
@@ -119,6 +119,8 @@ pub(in crate::runtime) struct Use {
     pub(super) instance: InstanceId,
     pub(super) tool: String,
     pub(super) input_bytes: usize,
+    /// The trace id that the agent gave the call, if it gave one.
+    pub(super) trace: Option<TraceId>,
     pub(super) since: Timestamp,
     /// The visit of the instance that it is part of, or `None` if it had yet to join.
     pub(super) visit: Option<u64>,
@@ -194,6 +196,7 @@ impl Use {
             output_bytes,
             took: end.saturating_since(self.since),
             approval: self.approval.as_ref(),
+            trace: self.trace,
         }
     }
 }

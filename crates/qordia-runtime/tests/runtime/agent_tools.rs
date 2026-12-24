@@ -1,13 +1,16 @@
 //! `list_tools` and `call_tool`, which an agent uses in place of `window.fdc3`.
 
+use std::time::Duration;
+
 use qordia_core::{InstanceId, Limit};
 use qordia_permissions::Command;
 use qordia_runtime::Caller;
 use qordia_types::ErrorCode;
-use qordia_types::audit_event_v1::AuditType;
+use qordia_types::audit_event_v1::{ApprovalAnswer, AuditType};
 use serde_json::{Value, json};
 
 use crate::agents::{broadcast, desk, desk_with, instrument, join_red, records, sent_to, uses};
+use crate::approvals;
 use crate::bridge::joined as join_bridge;
 use crate::support::{Answered, Desk};
 
@@ -88,19 +91,18 @@ fn an_agent_finds_apps_and_windows() {
     let agent = desk.joined("assistant");
     let _risk = risk(&desk);
     let all = call(&desk, &agent, "find_apps", &json!({})).ok();
-    assert_eq!(all.as_array().unwrap().len(), 7);
+    assert_eq!(all["apps"].as_array().unwrap().len(), 7);
     let wanted = json!({ "intent": "GetLimits", "contextType": "fdc3.instrument" });
     let found = call(&desk, &agent, "find_apps", &wanted).ok();
     let risk = json!([{ "appId": "risk", "title": "Risk", "running": true,
         "description": "Limits by instrument.", "intents": ["GetLimits"] }]);
-    assert_eq!(found, risk);
+    assert_eq!(found, json!({ "apps": risk }));
     let other = json!({ "intent": "ViewChart", "contextType": "fdc3.order" });
-    assert_eq!(call(&desk, &agent, "find_apps", &other).ok(), json!([]));
+    let none = call(&desk, &agent, "find_apps", &other).ok();
+    assert_eq!(none, json!({ "apps": [] }));
     let windows = call(&desk, &agent, "list_windows", &json!({})).ok();
-    assert_eq!(
-        windows,
-        desk.call(&agent, Command::ListWindows, &json!({})).ok()
-    );
+    let as_command = desk.call(&agent, Command::ListWindows, &json!({})).ok();
+    assert_eq!(windows, json!({ "windows": as_command }));
     let (code, _) = call(&desk, &agent, "find_apps", &json!({ "app": "risk" })).error();
     assert_eq!(code, ErrorCode::InvalidInput);
     let used = uses(&desk);
@@ -150,6 +152,30 @@ fn an_intents_tool_answers_with_its_result() {
     let codes: Vec<_> = uses(&desk).into_iter().map(|(_, code)| code).collect();
     let (gone, wrong) = (ErrorCode::Unavailable, ErrorCode::InvalidInput);
     assert_eq!(codes, [Some(gone), Some(wrong), None, None, Some(gone)]);
+}
+
+#[test]
+fn a_tool_that_only_does_something_answers_null() {
+    let desk = approvals::desk();
+    let agent = desk.joined("assistant");
+    let blotter = desk.open("blotter");
+    desk.host.take();
+    let focus = json!({ "instanceId": blotter.as_str(), "action": "focus" });
+    for (tool, input) in [
+        ("notify", json!({ "title": "Hi", "body": "There" })),
+        (
+            "share_context",
+            json!({ "channelId": "fdc3.channel.1", "context": instrument() }),
+        ),
+        ("arrange_windows", focus),
+        ("save_workspace", json!({ "name": "mine" })),
+    ] {
+        let asked = call(&desk, &agent, tool, &input);
+        approvals::answer(&desk, ApprovalAnswer::AllowedOnce);
+        desk.serve();
+        desk.wait(Duration::from_secs(1));
+        assert_eq!(asked.ok(), Value::Null, "{tool}");
+    }
 }
 
 #[test]

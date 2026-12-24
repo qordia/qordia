@@ -128,10 +128,10 @@ describe('a program on the desk', () => {
 
   it("uses the desk's tools as an agent", async () => {
     const desk = await trial.desk();
-    desk.calls['call_tool'] = { result: [{ appId: 'blotter' }] };
+    desk.calls['call_tool'] = { result: { apps: [{ appId: 'blotter' }] } };
     const { agent } = await trial.join(desk);
 
-    expect(await agent.call('find_apps')).toEqual([{ appId: 'blotter' }]);
+    expect(await agent.call('find_apps')).toEqual({ apps: [{ appId: 'blotter' }] });
 
     const call = await desk.heard(desk.program(0), 'qordiaCallRequest');
     expect(call['payload']).toEqual({

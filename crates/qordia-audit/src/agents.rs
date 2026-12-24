@@ -6,6 +6,7 @@ use qordia_core::{AppId, ApprovalId, ErrorCode};
 use qordia_types::audit_event_v1::{ApprovalAnswer, AuditType};
 
 use crate::event::{Caller, Failure};
+use crate::telemetry::TraceId;
 
 /// One use of a tool by an agent.
 #[derive(Clone, Copy, Debug)]
@@ -20,6 +21,8 @@ pub struct ToolUse<'a> {
     pub took: Duration,
     /// The approval that allowed it, if it needed one.
     pub approval: Option<&'a ApprovalId>,
+    /// The trace id that the agent gave the call, if it gave one.
+    pub trace: Option<TraceId>,
 }
 
 /// A question to the person at the desk, whether an agent may use a tool.

@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use qordia_core::InstanceId;
-use qordia_fdc3::{Given, Handler, is_user_channel};
+use qordia_fdc3::{Given, Handler, is_user_channel, user_channel_ids};
 use qordia_manifest::App;
 use qordia_permissions::Command;
 use qordia_types::NotificationRequest;
@@ -112,15 +112,26 @@ impl Grant {
         }
     }
 
-    /// The tools it may use now, by name.
+    /// The tools it may use now, by name, without `get_context` if there is nothing it may read.
     #[must_use]
     pub fn tools(&self) -> Vec<AgentTool> {
-        let tools = self
-            .tools
+        let reads = self.readable();
+        self.tools
             .iter()
-            .filter_map(|name| self.catalogue.tool(name));
-        let usable = tools.filter(|tool| self.may_use(tool));
-        usable.filter_map(Tool::describe).collect()
+            .filter_map(|name| self.catalogue.tool(name))
+            .filter(|tool| self.may_use(tool))
+            .filter(|tool| !reads.is_empty() || !tool.reads_context())
+            .filter_map(|tool| tool.describe(&reads))
+            .collect()
+    }
+
+    /// The channels whose contexts it listens for.
+    fn readable(&self) -> BTreeSet<&str> {
+        let user = user_channel_ids().map(|id| id as &str);
+        let app = self.on_app_channels.keys().map(String::as_str);
+        user.chain(app)
+            .filter(|channel| self.listens(channel, None))
+            .collect()
     }
 
     /// The tool `name`, if it may still use that, perhaps once a person approves.

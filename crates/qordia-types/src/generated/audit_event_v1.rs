@@ -444,6 +444,12 @@ pub struct AuditTool {
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub output_bytes: ::std::option::Option<u64>,
+    ///The trace id that the agent gave the call, if it gave one, which the FDC3 metadata of what the call sent has too.
+    #[serde(
+        rename = "traceId",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub trace_id: ::std::option::Option<::std::string::String>,
 }
 ///What happened. `update.*` come with updates (M9 and E7); until then nothing records them.
 #[derive(

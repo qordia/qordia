@@ -367,6 +367,10 @@ export interface AuditTool {
    * How long the agent waited for it, in milliseconds.
    */
   durationMs?: number;
+  /**
+   * The trace id that the agent gave the call, if it gave one, which the FDC3 metadata of what the call sent has too.
+   */
+  traceId?: string;
 }
 /**
  * What an agent asked the person at the desk: never what the approval window showed.

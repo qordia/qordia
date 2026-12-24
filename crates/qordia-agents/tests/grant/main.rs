@@ -19,7 +19,8 @@ use qordia_types::fdc3_contexts;
 use qordia_types::manifest_v1::ClipboardReach;
 use serde_json::{Map, Value, json};
 use support::{
-    ASKS, CHANGE, READ, asks, desk, grant, grant_for, grant_when, named, permit, permit_of, usable,
+    ASKS, CHANGE, READ, asks, desk, desk_where, grant, grant_for, grant_when, named, permit,
+    permit_of, usable,
 };
 
 #[test]
@@ -177,6 +178,56 @@ fn a_tool_says_what_it_takes() {
         "properties": { "type": { "const": "acme.basket" } },
     });
     assert_eq!(basket, custom);
+}
+
+#[test]
+fn a_tool_says_which_channels_the_agent_may_read() {
+    let channels = |tools: &Grant| {
+        let tool = tools.tools().remove(0);
+        let input = Value::Object(tool.input_schema);
+        input["properties"]["channelId"]["enum"].clone()
+    };
+    let user: Vec<_> = (1..=8).map(|n| format!("fdc3.channel.{n}")).collect();
+    let expected = [&["acme.orders".to_owned()], &user[..]].concat();
+    assert_eq!(channels(&grant(&["get_context"])), json!(expected));
+
+    let twice = json!({
+        "userChannels": { "listensFor": ["fdc3.instrument"] },
+        "appChannels": [{ "id": "fdc3.channel.1", "listensFor": ["fdc3.order"] }],
+    });
+    let desk = desk_where(&twice, &["get_context"]);
+    let grant = grant_for(&desk, &BTreeSet::new(), ASKS);
+    assert_eq!(channels(&grant), json!(user), "each once");
+}
+
+#[test]
+fn an_agent_that_may_read_no_channel_has_no_tool_for_it() {
+    let writes = json!({ "userChannels": { "broadcasts": ["fdc3.instrument"] } });
+    let desk = desk_where(&writes, &["find_apps", "get_context"]);
+    let grant = grant_for(&desk, &BTreeSet::new(), ASKS);
+    assert_eq!(usable(&grant), ["find_apps"]);
+}
+
+/// MCP's revisions of 2025 take only an object as what a tool answers.
+#[test]
+fn a_tool_that_answers_says_with_what_and_refers_to_nothing_else() {
+    let all = [&READ[..], &CHANGE[..]].concat();
+    let silent = [
+        "arrange_windows",
+        "notify",
+        "restore_workspace",
+        "save_workspace",
+        "share_context",
+    ];
+    for tool in grant(&all).tools() {
+        let output = Value::Object(tool.output_schema);
+        if silent.contains(&tool.name.as_str()) {
+            assert_eq!(output, json!({}), "{}", tool.name);
+            continue;
+        }
+        assert_eq!(output["type"], "object", "{}", tool.name);
+        assert!(!output.to_string().contains("$ref"), "{}", tool.name);
+    }
 }
 
 #[test]

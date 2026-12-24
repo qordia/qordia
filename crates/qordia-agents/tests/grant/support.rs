@@ -35,6 +35,18 @@ pub(crate) const CHANGE: [&str; 9] = [
 /// A desk with an agent that lists `tools`, `prices` and `orders`, whose intents are tools, and
 /// `risk`, which is for one role.
 pub(crate) fn desk(tools: &[&str]) -> Manifest {
+    let interop = json!({
+        "userChannels": { "listensFor": ["fdc3.instrument"] },
+        "appChannels": [
+            { "id": "acme.orders", "listensFor": ["fdc3.order"] },
+            { "id": "acme.alerts", "broadcasts": ["acme.alert"] },
+        ],
+    });
+    desk_where(&interop, tools)
+}
+
+/// [`desk`], where the agent has `interop`.
+pub(crate) fn desk_where(interop: &Value, tools: &[&str]) -> Manifest {
     let intents = |marked: Value| json!({ "intents": { "listensFor": marked } });
     let marked = |context: &str, risk: &str| json!({ "contexts": [context], "agent": { "description": "Does it.", "risk": risk } });
     let app = |id: &str, interop: Value| json!({ "appId": id, "title": id, "type": "other", "details": {}, "interop": interop });
@@ -62,13 +74,7 @@ pub(crate) fn desk(tools: &[&str]) -> Manifest {
                 "appId": "assistant", "title": "Assistant", "type": "web",
                 "details": { "url": "assistant/index.html" },
                 "permissions": ["apps.launch", "windows.manage", "workspaces.manage"],
-                "interop": {
-                    "userChannels": { "listensFor": ["fdc3.instrument"] },
-                    "appChannels": [
-                        { "id": "acme.orders", "listensFor": ["fdc3.order"] },
-                        { "id": "acme.alerts", "broadcasts": ["acme.alert"] },
-                    ],
-                },
+                "interop": interop,
                 "agent": { "tools": tools },
             },
             app("prices", intents(prices)),

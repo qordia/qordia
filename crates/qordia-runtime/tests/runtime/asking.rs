@@ -122,7 +122,7 @@ fn an_intent_of_several_apps_is_asked_about_where_reads_are() {
     let asked = call(&desk, &agent, "raise_intent", &raise);
     assert_eq!(shown(&desk).1.wants, looks);
     answer(&desk, ApprovalAnswer::AllowedOnce);
-    assert_eq!(asked.ok().as_array().unwrap().len(), 2);
+    assert_eq!(asked.ok()["apps"].as_array().unwrap().len(), 2);
 
     desk.post(&agent, "raiseIntentRequest", &raise);
     sent_to(&desk, &agent);
@@ -212,7 +212,8 @@ fn an_agents_own_calls_wait_as_its_tools_do() {
         answer(&desk, ApprovalAnswer::AllowedOnce);
         desk.serve();
         desk.wait(Duration::from_secs(1));
-        asked.ok();
+        let id = asked.ok().is_string();
+        assert_eq!(id, tool == "notify", "the answer any app gets");
         assert_eq!(uses(&desk).pop(), Some((tool.to_owned(), None)));
     }
     let own = json!({ "instanceId": agent.as_str(), "position": { "x": 5, "y": 5 } });
@@ -337,7 +338,7 @@ fn an_intent_of_several_apps_goes_to_the_one_the_agent_names() {
     let agent = desk.joined("assistant");
     let mut raise = json!({ "intent": "ViewChart", "context": instrument() });
     let choices = call(&desk, &agent, "raise_intent", &raise).ok();
-    let ids: Vec<_> = choices
+    let ids: Vec<_> = choices["apps"]
         .as_array()
         .unwrap()
         .iter()

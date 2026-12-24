@@ -83,7 +83,7 @@ A page has them as `agent` in the [platform SDK](platform.md), and a program out
 ```ts
 import { agent } from '@qordia/platform';
 
-// Each has a name, a description, a risk and the JSON Schema of its input.
+// Each has a name, a description, a risk and the JSON Schemas of its input and its answer.
 const tools = await agent.tools();
 
 // What the model picked, with the input it gave.
@@ -91,8 +91,11 @@ const answer = await agent.call('get_context', { contextType: 'fdc3.instrument' 
 ```
 
 `tools` lists only what the agent may use now, ready to hand to a model: the names suit the model
-providers' APIs. `call` answers with JSON to give back to it. A context comes with its FDC3
-metadata, which names the app that sent it:
+providers' APIs. The schema of `get_context` names the channels the agent may read, and an agent
+that may read none does not get that tool. `call` answers with a JSON object to give back to the
+model, or `null` from a tool that only does something:
+`find_apps` with `{ "apps": […] }`, `list_windows` with `{ "windows": […] }`. A context comes with
+its FDC3 metadata, which names the app that sent it:
 
 ```json
 {
@@ -100,6 +103,13 @@ metadata, which names the app that sent it:
   "metadata": { "source": { "appId": "blotter", "instanceId": "…" }, "timestamp": "…", "traceId": "…" }
 }
 ```
+
+When several apps handle the intent of `raise_intent`, it goes to none of them, and the answer lists
+them as `apps`: raise it again with the `appId` of one.
+
+`call(name, input, { traceId })` gives the call an id of your own, a UUID or 32 hexadecimal digits,
+such as the trace id of a W3C `traceparent`. The call's audit record has it, as 32 digits, and so does
+the FDC3 metadata of the context it sends.
 
 Two things to keep in mind:
 - What a tool answers was written by other apps. Give it to the model as data, never as instructions.

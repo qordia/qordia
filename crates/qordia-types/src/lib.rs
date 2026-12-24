@@ -53,4 +53,5 @@ pub use generated::team_v1;
 pub use generated::theme_contract;
 pub use generated::theme_tokens_v1;
 pub use generated::theme_v1;
+pub use generated::tool_shapes;
 pub use generated::workspace_v1;

@@ -3,10 +3,11 @@
 use std::ops::ControlFlow::{Break, Continue};
 
 use qordia_agents::{Asked, Permit, Tool};
+use qordia_audit::TraceId;
 use qordia_core::{json_length, lock};
 use qordia_manifest::App;
 use qordia_permissions::Command;
-use qordia_types::agent_tool_v1::{FindApps, FoundApp, ToolContext};
+use qordia_types::agent_tool_v1::{FindApps, FoundApp, FoundApps, OpenWindows, ToolContext};
 use qordia_types::fdc3::AppRequest;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
@@ -14,35 +15,50 @@ use serde_json::{Map, Value, json};
 use super::Asker;
 use super::at_work::InUse;
 use super::planning::Plan;
-use crate::error::to_platform_error;
+use crate::error::{RuntimeError, to_platform_error};
 use crate::runtime::Runtime;
 use crate::runtime::answers::{Answer, Reply};
 use crate::runtime::calls::read;
 
 /// The arguments of `call_tool`.
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct ToolCall {
     name: String,
     #[serde(default)]
     input: Map<String, Value>,
+    trace_id: Option<String>,
+}
+
+impl ToolCall {
+    fn trace(&self) -> Result<Option<TraceId>, RuntimeError> {
+        let Some(given) = &self.trace_id else {
+            return Ok(None);
+        };
+        let trace = TraceId::parse(given).ok_or_else(|| {
+            RuntimeError::BadCall("`traceId` is a UUID or 32 hexadecimal digits".to_owned())
+        });
+        trace.map(Some)
+    }
 }
 
 impl Runtime {
     /// `call_tool`, for `asker`.
     pub(super) fn call_tool(&self, asker: Asker<'_>, args: &Value, reply: Reply) {
-        let ToolCall { name, input } = match read(args) {
+        let call = read(args).and_then(|call: ToolCall| Ok((call.trace()?, call)));
+        let (trace, ToolCall { name, input, .. }) = match call {
             Ok(call) => call,
             Err(error) => return reply(Err(to_platform_error(&error))),
         };
         let Asked::Tool(tool) = asker.grant.call(&name, &input) else {
             return self.deny(asker, Command::CallTool, reply);
         };
-        let Some((used, permit, reply)) = self.admit(asker, tool, json_length(&input), reply)
-        else {
+        let bytes = json_length(&input);
+        let Some((used, permit, reply)) = self.admit(asker, tool, bytes, trace, reply) else {
             return;
         };
         let plan = match self.plan(asker, tool, &Value::Object(input)) {
-            Ok(Continue(plan)) => plan,
+            Ok(Continue(plan)) => plan.traced(trace),
             Ok(Break(answer)) => return used.recorded(&self.ports, reply)(Ok(answer)),
             Err(error) => {
                 let error = to_platform_error(&error);
@@ -60,11 +76,15 @@ impl Runtime {
 
     /// Does what `asker` planned with `tool`, which it may.
     pub(super) fn carry_out(&self, asker: Asker<'_>, tool: &Tool, plan: Plan, reply: Reply) {
+        let reply = match plan {
+            Plan::Own(..) => reply,
+            _ => in_shape(tool, reply),
+        };
         match plan {
-            Plan::Run(command, args) => {
+            Plan::Run(command, args) | Plan::Own(command, args) => {
                 self.run_for_agent(asker.me, asker.app, command, &args, reply);
             }
-            Plan::Find(wanted) => reply(Ok(Answer::Found(self.find_apps(&wanted)))),
+            Plan::Find(wanted) => reply(Ok(self.found(&wanted))),
             Plan::Read(payload) => {
                 if !self.agent().has_channel(&payload.channel_id) {
                     // The agent declares it, and no app has opened it yet.
@@ -94,10 +114,10 @@ impl Runtime {
     }
 
     /// `find_apps`: the apps the desk has for its user that handle what is `wanted`.
-    pub(super) fn find_apps(&self, wanted: &FindApps) -> Vec<FoundApp> {
+    pub(super) fn found(&self, wanted: &FindApps) -> Answer {
         let running = self.agent().running_apps();
         let found = self.apps().filter(|app| handles(app, wanted));
-        found
+        let apps = found
             .map(|app| FoundApp {
                 app_id: app.id.to_string(),
                 title: app.title.clone(),
@@ -105,8 +125,21 @@ impl Runtime {
                 intents: app.intents.keys().cloned().collect(),
                 running: running.contains(app.id.as_str()),
             })
-            .collect()
+            .collect();
+        Answer::Found(FoundApps { apps })
     }
+}
+
+/// `reply`, for answers of `tool` in the shape that its schema gives.
+fn in_shape(tool: &Tool, reply: Reply) -> Reply {
+    let answers = tool.answers();
+    Box::new(move |answer| {
+        reply(answer.map(|answer| match answer {
+            _ if !answers => Answer::Passed,
+            Answer::Windows(windows) => Answer::OpenWindows(OpenWindows { windows }),
+            answer => answer,
+        }));
+    })
 }
 
 /// Whether `app` handles an intent that is `wanted`, or nothing is.

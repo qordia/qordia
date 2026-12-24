@@ -16,7 +16,7 @@ use core::time::Duration;
 use std::mem;
 
 use qordia_agents::{APPROVAL_WAIT, Asked, Grant, Permit, Refusal, Tool};
-use qordia_audit::{AgentEvent, Caller as Audited, Event, Received};
+use qordia_audit::{AgentEvent, Caller as Audited, Event, Received, TraceId};
 use qordia_core::{AppId, InstanceId, json_length, lock};
 use qordia_manifest::App;
 use qordia_permissions::{Command, Principal, check_bridge, check_command};
@@ -149,7 +149,7 @@ impl Runtime {
             }
             Asked::Tool(tool) => tool,
         };
-        let (used, permit, reply) = self.admit(by, tool, json_length(args), reply)?;
+        let (used, permit, reply) = self.admit(by, tool, json_length(args), None, reply)?;
         let Permit::Ask { lasting } = permit else {
             return Some(used.recorded(&self.ports, reply));
         };
@@ -164,7 +164,7 @@ impl Runtime {
             }
         });
         match may {
-            Ok(()) => self.ask_for(used, Plan::Run(command, args.clone()), lasting, reply),
+            Ok(()) => self.ask_for(used, Plan::Own(command, args.clone()), lasting, reply),
             Err(denied) => {
                 let denied = to_platform_error(&denied);
                 used.recorded(&self.ports, reply)(Err(denied));
@@ -191,13 +191,14 @@ impl Runtime {
         self.asker(me, &admitted).map(|by| by.app.id.clone())
     }
 
-    /// Has `asker` use `tool` with `input_bytes` of input, if it may, or may once the user approves:
-    /// gives back `reply`. Otherwise it answers.
+    /// Has `asker` use `tool`, if it may, or may once the user approves: gives back `reply`. Otherwise
+    /// it answers. It gave `input_bytes`, and the call the id `trace` if it gave one.
     fn admit(
         &self,
         asker: Asker<'_>,
         tool: &Tool,
         input_bytes: usize,
+        trace: Option<TraceId>,
         reply: Reply,
     ) -> Option<(Use, Permit, Reply)> {
         let mut used = Use {
@@ -205,6 +206,7 @@ impl Runtime {
             instance: asker.me.clone(),
             tool: tool.name.clone(),
             input_bytes,
+            trace,
             since: self.ports.clock.now(),
             visit: None,
             approval: None,

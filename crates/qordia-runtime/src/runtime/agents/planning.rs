@@ -5,6 +5,7 @@
 use std::ops::ControlFlow::{self, Break, Continue};
 
 use qordia_agents::{Act, Asked, Does, Tool};
+use qordia_audit::TraceId;
 use qordia_core::{AppId, InstanceId};
 use qordia_fdc3::Handler;
 use qordia_permissions::Command;
@@ -13,9 +14,9 @@ use qordia_types::agent_tool_v1::{
     RaiseIntent, RestoreWorkspace, SaveWorkspace, ShareContext,
 };
 use qordia_types::fdc3::{
-    AppIdentifier, AppRequest, AppRequestMeta, BroadcastRequestPayload, Context,
-    GetCurrentContextRequestPayload, OpenRequestPayload, RaiseIntentRequestPayload, RequestUuid,
-    Timestamp,
+    AppIdentifier, AppProvidableContextMetadata, AppRequest, AppRequestMeta,
+    BroadcastRequestPayload, Context, GetCurrentContextRequestPayload, OpenRequestPayload,
+    RaiseIntentRequestPayload, RequestUuid, Timestamp,
 };
 use qordia_types::manifest_v1::DeskTool;
 use serde::Deserialize;
@@ -39,6 +40,8 @@ struct IntentInput {
 pub(super) enum Plan {
     /// Runs this command with these arguments.
     Run(Command, Value),
+    /// The same for a command that the agent called itself, whose answer it gets as any app does.
+    Own(Command, Value),
     /// Looks up the apps that handle this.
     Find(FindApps),
     /// Reads what a channel holds.
@@ -51,11 +54,28 @@ impl Plan {
     /// What it does, for the user to approve.
     pub(super) fn act(&self) -> Option<Act> {
         match self {
-            Self::Run(command, args) => Act::of_command(*command, args),
+            Self::Run(command, args) | Self::Own(command, args) => Act::of_command(*command, args),
             Self::Find(_) => Some(Act::FindApps),
             Self::Read(payload) => Some(Act::Read(payload.channel_id.clone())),
             Self::Ask(_, act) => Some(act.clone()),
         }
+    }
+
+    /// The same, with the trace id `trace`, if any, on the context that it sends.
+    pub(super) fn traced(mut self, trace: Option<TraceId>) -> Self {
+        let (Self::Ask(request, _), Some(trace)) = (&mut self, trace) else {
+            return self;
+        };
+        let metadata = match &mut **request {
+            AppRequest::BroadcastRequest { payload, .. } => &mut payload.metadata,
+            AppRequest::OpenRequest { payload, .. } => &mut payload.metadata,
+            AppRequest::RaiseIntentRequest { payload, .. } => &mut payload.metadata,
+            _ => return self,
+        };
+        *metadata = Some(AppProvidableContextMetadata(
+            json!({ "traceId": trace.to_string() }),
+        ));
+        self
     }
 }
 
@@ -118,7 +138,7 @@ impl Runtime {
             (Some(_), Some(_)) if asker.grant.asks_to_read() => {
                 return Ok(Continue(Plan::Find(handled)));
             }
-            (Some(_), Some(_)) => return Ok(Break(Answer::Found(self.find_apps(&handled)))),
+            (Some(_), Some(_)) => return Ok(Break(self.found(&handled))),
             (None, _) => {
                 let error = format!("no such app handles `{intent}` with this context");
                 return Err(RuntimeError::BadCall(error));
