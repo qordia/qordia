@@ -7,6 +7,9 @@ import { newFolders } from './desk.fixture';
 import { npm, npmShown, packedFiles } from './npm';
 
 const newFolder = newFolders('npm');
+/** What Node.js warned of, which it does once a process: so from before any test runs npm. */
+const warned: string[] = [];
+process.on('warning', ({ message }) => warned.push(message));
 
 describe('npm', () => {
   it('runs nothing with an argument a shell may read more into', () => {
@@ -48,5 +51,7 @@ describe('npm, shown as it runs', () => {
         /npm qordia-no-such-command failed in/,
       ),
     ]);
+    // Node.js would show it to whoever runs `npx create-qordia`.
+    expect(warned).toEqual([]);
   });
 });

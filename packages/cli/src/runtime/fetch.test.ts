@@ -98,13 +98,16 @@ describe('a download from this computer', () => {
 });
 
 describe('a download through a proxy', () => {
-  it('says the proxy refused it, and leaves no connection to it open', async () => {
+  const REFUSAL = 'HTTP/1.1 407 Proxy Authentication Required\r\nContent-Length: 0\r\n\r\n';
+
+  it.each([
+    ['refused it', REFUSAL, /407 Proxy Authentication Required/],
+    ['never answered', undefined, /timed out after 500ms/],
+  ])('says the proxy %s, and leaves no connection to it open', async (_what, answer, says) => {
     const connections: Promise<unknown>[] = [];
     const proxy = createTcpServer((socket) => {
       connections.push(once(socket, 'close'));
-      socket.once('data', () => {
-        socket.write('HTTP/1.1 407 Proxy Authentication Required\r\nContent-Length: 0\r\n\r\n');
-      });
+      socket.once('data', () => answer !== undefined && socket.write(answer));
     });
     vi.stubEnv('HTTPS_PROXY', `http://127.0.0.1:${String(await listen(proxy, 0))}`);
     vi.stubEnv('NO_PROXY', undefined);
@@ -112,14 +115,26 @@ describe('a download through a proxy', () => {
     try {
       // A new agent, for the proxy now named.
       const { download: viaProxy } = await import('./fetch');
-      await expect(viaProxy(new URL('https://releases.example/'), 9)).rejects.toThrow(
-        /407 Proxy Authentication Required/,
-      );
+      const url = new URL('https://releases.example/');
+      await expect(viaProxy(url, 9, {}, 500)).rejects.toThrow(says);
       expect(connections).toHaveLength(1);
       await Promise.all(connections);
     } finally {
       vi.unstubAllEnvs();
       proxy.close();
+    }
+  });
+});
+
+describe('a download from a server that never answers', () => {
+  it('fails once it has waited', async () => {
+    const silent = createTcpServer((socket) => socket.resume());
+    const port = await listen(silent, 0);
+    try {
+      const url = new URL(`http://127.0.0.1:${String(port)}/`);
+      await expect(download(url, 9, {}, 500)).rejects.toThrow(/sent nothing for 0.5 s/);
+    } finally {
+      silent.close();
     }
   });
 });

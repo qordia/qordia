@@ -8,6 +8,7 @@ import { once } from 'node:events';
  */
 export type Npm = (args: readonly string[], cwd: string, env?: Record<string, string>) => string;
 
+const WINDOWS = process.platform === 'win32';
 /** The characters npm's arguments may hold: none a shell reads more into. */
 const PLAIN = /^[\w@./:=+~-]+$/;
 
@@ -17,7 +18,7 @@ const PLAIN = /^[\w@./:=+~-]+$/;
  * only on the path, never in the folder it runs in, such as a theme's being checked.
  */
 export const npm: Npm = (args, cwd, env) =>
-  execFileSync('npm', plain(args), {
+  execFileSync(...command(args), {
     ...how(cwd, env),
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -25,27 +26,30 @@ export const npm: Npm = (args, cwd, env) =>
 
 /** Runs npm with `args` in `cwd`, showing what it prints, as a terminal would. Fails if it does. */
 export async function npmShown(args: readonly string[], cwd: string): Promise<void> {
-  const child = spawn('npm', plain(args), { ...how(cwd), stdio: 'inherit' });
+  const child = spawn(...command(args), { ...how(cwd), stdio: 'inherit' });
   const [code] = (await once(child, 'exit')) as [number | null];
   if (code !== 0) throw new Error(`npm ${args.join(' ')} failed in ${cwd}`);
 }
 
-/** `args`, if none has a character a shell reads more into. */
-function plain(args: readonly string[]): string[] {
+/**
+ * The program and arguments that run npm with `args`, if none has a character a shell reads more
+ * into. For Windows' shell they are one line, as Node.js warns of arguments given beside a shell.
+ */
+function command(args: readonly string[]): [string, readonly string[]] {
   const unsafe = args.find((arg) => !PLAIN.test(arg));
   if (unsafe !== undefined) {
     throw new Error(
       `npm is not run with ${JSON.stringify(unsafe)}, which a shell may read more into`,
     );
   }
-  return [...args];
+  return WINDOWS ? [['npm', ...args].join(' '), []] : ['npm', args];
 }
 
 function how(cwd: string, env?: Record<string, string>) {
   return {
     cwd,
     env: { ...process.env, ...env, NoDefaultCurrentDirectoryInExePath: '1' },
-    shell: process.platform === 'win32',
+    shell: WINDOWS,
   };
 }
 

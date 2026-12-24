@@ -6,14 +6,18 @@
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { join } from 'node:path';
-import tls from 'node:tls';
 
 import type { ObjectIdentifierValuePair, Signer } from '@sigstore/verify';
 
 import { cacheFolder } from '../runtime/cache';
-import { trustedCertificates } from '../runtime/fetch';
+import { Refused, checkNode, download } from '../runtime/fetch';
 import { fromFile, fromGitHub } from './bundles';
 import { checkAttested, type Signed, type Verify } from './check';
+
+/** The most bytes of a file of Sigstore's TUF repository: tuf-js's own most of its largest. */
+const MOST = 5_000_000;
+/** How long each try waits for a byte of one: @sigstore/tuf's own most for a whole try. */
+const IDLE_MS = 5_000;
 
 export type Verified = ReturnType<typeof checkAttested> & { readonly digest: string };
 
@@ -49,24 +53,40 @@ async function sha256(file: string): Promise<string> {
   return hash.digest('hex');
 }
 
-/**
- * Sigstore's check of a bundle, with its trusted keys and logs, and the computer's certificate
- * authorities besides Node.js's own for reaching them.
- */
+/** Sigstore's check of a bundle, with its trusted keys and logs. */
 async function sigstore(): Promise<Verify> {
-  // Node.js 22.19 and 24.5: older ones trust their own alone.
-  if (typeof tls.setDefaultCACertificates === 'function') {
-    tls.setDefaultCACertificates(trustedCertificates());
-  }
+  // First, as tuf-js would say only that it could not refresh.
+  checkNode();
   const [{ getTrustedRoot }, { Verifier, toSignedEntity, toTrustMaterial }, { bundleFromJSON }] =
     await Promise.all([
       import('@sigstore/tuf'),
       import('@sigstore/verify'),
       import('@sigstore/bundle'),
     ]);
-  const root = await getTrustedRoot({ cachePath: join(cacheFolder(), 'sigstore') });
+  // Its only client is the global `fetch`, which uses the computer's proxy only if Node.js was
+  // started to.
+  const own = globalThis.fetch;
+  globalThis.fetch = (from) => downloaded(from);
+  const root = await getTrustedRoot({ cachePath: join(cacheFolder(), 'sigstore') }).finally(() => {
+    globalThis.fetch = own;
+  });
   const verifier = new Verifier(toTrustMaterial(root), { tlogThreshold: 1, ctlogThreshold: 1 });
   return (bundle) => signedBy(verifier.verify(toSignedEntity(bundleFromJSON(bundle))).identity);
+}
+
+/** What `fetch` gives for `from`, by {@link download}: through the computer's proxy. */
+export async function downloaded(
+  from: string | URL | Request,
+  get: typeof download = download,
+): Promise<Response> {
+  try {
+    const bytes = await get(new URL(new Request(from).url), MOST, {}, IDLE_MS);
+    return new Response(new Uint8Array(bytes));
+  } catch (error) {
+    // Such as the 404 that says no root is newer.
+    if (error instanceof Refused) return new Response(null, { status: error.status });
+    throw error;
+  }
 }
 
 /** What the certificate of a signer whose identity Sigstore gives as `identity` says. */

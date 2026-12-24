@@ -18,5 +18,10 @@
   },
   "devDependencies": {
     "@qordia/cli": "{{cli}}"
+  },
+  "overrides": {
+    "@finos/fdc3-get-agent": {
+      "@types/uuid": "10.0.0"
+    }
   }
 }
