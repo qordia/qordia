@@ -88,7 +88,7 @@ async function readAndRefuse(port, pid, blotter) {
 
 /** What the agent outside the desk does: the same as the one in a window. */
 async function outside() {
-  const program = await connect({ appId: 'prices', timeout: 60_000 });
+  const program = await connect({ appId: 'prices', desk: ID, timeout: 60_000 });
   try {
     const { agent, fdc3 } = program;
     deepEqual(
@@ -170,7 +170,7 @@ async function keepOff(port, pid, blotter) {
     apps.map(({ appId }) => appId),
     ['blotter', 'orders'],
   );
-  await rejects(connect({ appId: 'prices', timeout: 5_000 }));
+  await rejects(connect({ appId: 'prices', desk: ID, timeout: 5_000 }));
   ok(!(await pages(port)).some(({ url }) => url.includes('app-assistant.')), 'it has no window');
   const records = auditRecords(pid).filter(({ type }) => type.startsWith('agent.'));
   deepEqual(
