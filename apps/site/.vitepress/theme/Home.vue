@@ -127,6 +127,7 @@ function onReach({ target }: Event): void {
           <p>
             There is one Qordia program for everybody, so nothing has to be built or packaged in
             between. Next morning, the windows are back where each person left them.
+            <a href="/docs/save-state">What a desk keeps</a>
           </p>
           <p>
             A team of five can keep the file in a shared folder and stop there, with no server, no
@@ -345,7 +346,7 @@ function onReach({ target }: Event): void {
               <td><StateMark done="all">Works</StateMark></td>
               <td>
                 Our services for Postgres, SQL Server, MongoDB and S3 pass one test suite. You can
-                run it against your own service
+                run it against your own service. <a href="/docs/run-a-server">Run a server</a>
               </td>
             </tr>
             <tr>

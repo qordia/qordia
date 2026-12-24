@@ -16,7 +16,7 @@ machine policy says where to send them. None of them come to us.
 | What | Where it goes | If you set nothing |
 |---|---|---|
 | Sign-in | Your OpenID Connect provider, through the person's own browser | Nobody signs in |
-| Layouts and app state | Your storage service, over HTTPS | They stay on the computer |
+| Layouts and app state | [Your storage service](run-a-server.md), over HTTPS | They stay on the computer |
 | Audit records | Syslog, OpenTelemetry, Splunk or any HTTPS address in `AuditSinks` | They stay in a file on the computer |
 | Telemetry | Your OpenTelemetry collector, in `TelemetryEndpoint` | It is off |
 | Crash reports | The address in `CrashReportUrl` | They stay on the computer |

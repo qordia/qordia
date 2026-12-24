@@ -14,6 +14,9 @@ services:
       DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD:?}@database/postgres
       QORDIA_ISSUER: ${QORDIA_ISSUER:?}
       QORDIA_AUDIENCE: ${QORDIA_AUDIENCE:?}
+      QORDIA_DESKS: ${QORDIA_DESKS:+/desks}
+    # Without the folder, there is nothing at /desks, and the setting is empty.
+    volumes: ['${QORDIA_DESKS:-/dev/null}:/desks:ro']
     depends_on:
       database: { condition: service_healthy }
 

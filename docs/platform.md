@@ -78,9 +78,9 @@ The `scope` says who shares a key:
 | `team` | Everyone on the desk's state service. Read-only | yes |
 | `machine` | Everyone who signs in to the desk with this computer account. It never leaves the computer | yes |
 
-With a [state service](manifest.md#layouts-and-state), state in the `app` and `user` scopes follows the
-user to their other computers. If two of them change a key while apart, the later change wins. To keep
-a value on this computer, set it with `sensitive: true`.
+With a [server of your own](run-a-server.md), state in the `app` and `user` scopes follows the user
+to their other computers. If two of them change a key while apart, the later change wins. To keep a
+value on this computer, set it with `sensitive: true`.
 
 An app has at most 64 keys of its own, and a value is at most 64 KiB of JSON.
 
@@ -105,8 +105,13 @@ await workspaces.save('Morning');
 await workspaces.restore('Morning');
 ```
 
-That closes every window, and opens those of the workspace where they were, with their channels, what
-those held, and their state. No other app opens until then: `windows.open` fails with `conflict`.
+`list` gives the user's workspaces and the team's, `delete` removes one of the user's own, and
+`setDefault` names the one the desk opens with when it has no last session, or none with `null`.
+[Save layouts and state](save-state.md) has a module that saves one from the tray.
+
+`restore` closes every window, and opens those of the workspace where they were, with their
+channels, what those held, and their state. No other app opens until then: `windows.open` fails with
+`conflict`.
 
 With the `workspaces.publish` permission, an app gives the team a copy of one of the user's own
 workspaces, for everyone who uses the desk or for those with one of its [roles](manifest.md#roles):

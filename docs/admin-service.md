@@ -12,18 +12,26 @@ may do what: that is in its signed manifest. Users' documents and the team's lay
 
 ## Run it
 
-With Docker, from the root of the repository:
+Each release publishes an image, `ghcr.io/qordia/admin-server:<version>`. Put its settings in a
+file, `admin.env`:
 
-```sh
-docker build -f services/Dockerfile --build-arg SERVICE=qordia-admin-server -t qordia-admin .
-docker run --init -p 127.0.0.1:8787:8787 -v ./desks:/desks:ro -v ./signing-keys:/signing-keys:ro \
-  -e QORDIA_DESKS=/desks -e QORDIA_SIGNING_KEYS=/signing-keys \
-  -e QORDIA_PUBLIC_URL=https://desks.acme.example \
-  -e QORDIA_ISSUER=https://login.acme.example -e QORDIA_AUDIENCE=qordia-admin qordia-admin
+```ini
+QORDIA_DESKS=/desks
+QORDIA_SIGNING_KEYS=/signing-keys
+QORDIA_PUBLIC_URL=https://desks.acme.example
+QORDIA_ISSUER=https://login.acme.example
+QORDIA_AUDIENCE=qordia-admin
 ```
 
-Desks on other computers need HTTPS, so put a reverse proxy in front of it. Without Docker,
-`cargo run -p qordia-admin-server` takes the same settings from the environment:
+Then run it beside the folder of the desks and the file of the keys. It listens on port 8787, so
+give it another port of the computer than a storage service has, here 8788:
+
+```sh
+docker run --init -p 127.0.0.1:8788:8787 -v ./desks:/desks:ro -v ./signing-keys:/signing-keys:ro --env-file admin.env ghcr.io/qordia/admin-server:0.1.0-rc.2
+```
+
+Desks on other computers need HTTPS, so put a reverse proxy in front of it. From a clone of the
+repository, `cargo run -p qordia-admin-server` runs it without Docker. These are all its settings:
 
 | Setting | What it is |
 |---|---|

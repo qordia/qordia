@@ -41,5 +41,5 @@ and `npm run package` writes it for a web server or, with `-- --installer`, an i
 
 See [build with an AI coding tool](ai-coding-tools.md) for what the last four do.
 
-Next, read [the desk manifest](manifest.md) for every field, and [FDC3 3.0 in Qordia](fdc3.md) to
-have your apps talk.
+Next, read [the desk manifest](manifest.md) for every field, [FDC3 3.0 in Qordia](fdc3.md) to have
+your apps talk, and [Save layouts and state](save-state.md) to keep what users do in them.

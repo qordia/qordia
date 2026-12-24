@@ -1,8 +1,9 @@
 # @qordia/cli
 
-The `qordia` command. For now it makes the keys and signatures of signed desks, and checks the
-runtime's audit files; `dev`, `add`, `build`, `package` and `doctor` come in M8. It needs only
-Node.js 22 or later.
+The `qordia` command. It makes desks and their parts, opens, checks and packages them, runs the
+[storage server](../../docs/run-a-server.md) a desk installs, signs manifests, and checks the runtime's
+audit files. It needs only Node.js 22 or later. `npx create-qordia my-desk` starts a desk that has it,
+and [docs/cli.md](../../docs/cli.md) has every command.
 
 ```sh
 npx @qordia/cli manifest keygen key.pem

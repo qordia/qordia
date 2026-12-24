@@ -61,6 +61,26 @@ await fdc3.raiseIntent('ViewChart', { type: 'fdc3.instrument', id: { ticker: 'MS
 Use a standard context type, such as `fdc3.instrument`, `fdc3.contact` or `fdc3.order`, where one
 fits. Use FDC3 3.0's API: 3.0 removed `joinChannel` and `getSystemChannels`.
 
+## Keep state and layouts
+
+The desk saves its windows by itself. An app saves the rest with `@qordia/platform`:
+
+```js
+import { app, state } from '@qordia/platform';
+
+// What this window shows, kept with the layout.
+const saved = await app.getSavedState();
+await app.onSaveState(() => ({ customer: currentCustomer() }));
+
+// What the app keeps for the user, in every window.
+await state.subscribe('columns', (columns) => showColumns(columns ?? ['name']));
+// Call this when the user picks others, not as the page loads.
+const pickColumns = (columns) => state.set('columns', columns);
+```
+
+Do not use `localStorage` for what should follow the user to another computer. That takes a storage
+service, in the manifest's `state.remote`, and sign-in: read `/docs/run-a-server`.
+
 ## Change the manifest
 
 - Write only what its schema allows: the URL in its `$schema`, or the `schema` tool of
