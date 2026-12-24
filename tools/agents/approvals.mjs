@@ -183,10 +183,9 @@ function checkRecords(pid) {
  * @param {Page} helper
  */
 async function stops(port, pid, helper) {
+  // Without the time that an action's line starts with, which each computer writes its own way.
   const of = (/** @type {string[]} */ items) =>
-    items.flatMap(
-      (item) => item.split('Agents > helper > ')[1]?.replace(/^\S+( [AP]M)? {2}/, '') ?? [],
-    );
+    items.flatMap((item) => item.split('Agents > helper > ')[1]?.split('  ').at(-1) ?? []);
   const before = ['arrange_windows: allowed', 'arrange_windows: allowed', 'open_app: refused'];
   // An agent's third action makes the menu anew, which would close it.
   await sleep(1_000);
