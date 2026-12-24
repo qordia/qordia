@@ -17,14 +17,20 @@ nobody can name another's.
 
 The service keeps a user's documents until something deletes them. It also keeps the day each user
 last used each desk, so that you can delete what nobody comes back for. Two commands of
-`@qordia/storage-server` do that. They work in the database, with the same settings as the server, and
-on the Rust state service's database too, with `@qordia/storage-postgres`.
+`@qordia/storage-server` do that. They work in the database, with the same settings as the server,
+here [in `storage.env`](storage-server.md#option-a-the-storage-server), and on the Rust state
+service's database too, with `@qordia/storage-postgres`.
 
 `prune` deletes the documents of users who have not used a desk for a number of days, at least 7:
 
 ```sh
-QORDIA_STORAGE_PROVIDER=@qordia/storage-postgres QORDIA_POSTGRES_URL=postgres://... \
-  npx qordia-storage-server prune 400
+node --env-file=storage.env node_modules/@qordia/storage-server/dist/main.js prune 400
+```
+
+With the [compose file](run-a-server.md#2-start-it-with-a-database), run it in the server's container:
+
+```sh
+docker compose exec storage node node_modules/@qordia/storage-server/dist/main.js prune 400
 ```
 
 Run it on a schedule, such as daily, from a cron job or a Kubernetes `CronJob` with the server's
@@ -33,12 +39,13 @@ the service has not seen since it began to keep the day, the days start with the
 every server to a version that keeps it before that run: an older one does not say who was there, and
 `prune` would take its users for gone.
 
-`erase` deletes all that one user has, on every desk, for when they ask for it (GDPR, article 17). It
-takes their id at the sign-in provider, the `sub` of their tokens, which audit records have too:
+`erase` deletes all that one user has, on every desk, for when they ask for it (GDPR, article 17).
+It takes their id at the sign-in provider, the `sub` of their tokens. Take it from the service's
+[audit records](telemetry.md#the-records-of-storage-services): in Entra ID, it is not the user's
+object id, and each API has its own for the same user.
 
 ```sh
-QORDIA_STORAGE_PROVIDER=@qordia/storage-postgres QORDIA_POSTGRES_URL=postgres://... \
-  QORDIA_ISSUER=https://login.example.com npx qordia-storage-server erase 5f0c6a1e-...
+node --env-file=storage.env node_modules/@qordia/storage-server/dist/main.js erase 5f0c6a1e-...
 ```
 
 Disable the user's account first. If a desk of theirs goes on writing, `erase` fails and says so; run it
@@ -97,4 +104,6 @@ the services at the primary, never at a read replica. After a failover that lose
 asynchronous replication can, give the documents a new name in the same way. What desks have dropped by
 then is lost.
 
-A health check can only connect to the port, as every path needs a token.
+A health check can only connect to the port, as every path needs a token. The Node server also
+starts when the sign-in provider cannot be reached, and answers 503 until it can, so check a new
+deployment [with a desk](run-a-server.md#5-see-that-it-works).

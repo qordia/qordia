@@ -7,17 +7,32 @@ two ways (ADR 0008):
 - **Option A**: `@qordia/storage-server`, on Node.js, with a provider package for your database.
 - **Option B**: your own service, in any language, that passes `@qordia/storage-conformance`.
 
-Both follow the Storage Protocol v1, `schemas/state-api.yaml`. The service checks tokens and limits,
-and replaces a document only if it is the version the desk read. Desks decide which edit wins.
-[Why the desk never holds database credentials](security/storage.md) has the security model.
+[Run your own server](run-a-server.md) sets up the first, from sign-in to a desk that uses it. This
+page has every setting.
+
+Both follow the Storage Protocol v1, [`schemas/state-api.yaml`](../schemas/state-api.yaml). The
+service checks tokens and limits, and replaces a document only if it is the version the desk read.
+Desks decide which edit wins. [Why the desk never holds database credentials](security/storage.md)
+has the security model.
 
 ## Option A: the storage server
 
+Put its settings in a file, `storage.env`, and keep that out of any repository:
+
+```ini
+QORDIA_STORAGE_PROVIDER=<provider package>
+QORDIA_ISSUER=https://login.example.com
+QORDIA_AUDIENCE=qordia.state
+```
+
+Then install and start it, in any shell:
+
 ```sh
 npm install @qordia/storage-server <provider package>
-QORDIA_STORAGE_PROVIDER=<provider package> QORDIA_ISSUER=https://login.example.com \
-  QORDIA_AUDIENCE=qordia.state npx qordia-storage-server
+node --env-file=storage.env node_modules/@qordia/storage-server/dist/main.js
 ```
+
+With the settings in the environment already, `npx qordia-storage-server` starts it too.
 
 `QORDIA_STORAGE_PROVIDER=memory` keeps documents in memory until the server stops, to try it out.
 
@@ -33,7 +48,7 @@ In a desk's folder, with the server and the provider installed in it,
 | `QORDIA_DESKS` | The folder of the desks' manifests, for [team layouts by role](#team-layouts-by-role). Without it, the team's documents are read-only |
 | `QORDIA_JWKS_URL` | Where the issuer's keys are, if not where its discovery document says. Optional |
 | `QORDIA_LISTEN` | Where to listen. `127.0.0.1:8787` unless set |
-| `QORDIA_TLS_CERT`, `QORDIA_TLS_KEY` | Files of a certificate and its key, in PEM, to serve HTTPS. Without them, put a proxy with HTTPS in front |
+| `QORDIA_TLS_CERT`, `QORDIA_TLS_KEY` | Files of a certificate and its key, in PEM, to serve HTTPS. Read as it starts, so restart it when they are renewed. Without them, put [a proxy with HTTPS](run-a-server.md#3-put-https-in-front) in front |
 
 Each provider package takes its own settings, such as the address of its database, from the
 environment too:
@@ -56,7 +71,9 @@ A segment of a path can be 342 characters long, so a proxy on IIS or HTTP.sys ne
 `UrlSegmentMaxLength` raised from its default of 260.
 
 A desk uses a connection again only within a second of its last request, so a proxy or load
-balancer in front must keep an idle connection open for longer than that.
+balancer in front must keep an idle connection open for longer than that. It must also take bodies
+of 4 MiB, and pass on streams of changes as they come, as
+[this configuration of nginx](run-a-server.md#3-put-https-in-front) does.
 
 The server logs on standard error, one line for each request: the method, the path with desks and
 keys as `*`, the status and the time it took. When something goes wrong in the database, desks hear
@@ -101,33 +118,38 @@ between groups has their new roles here with their next access token, so within 
 
 ### In Docker or Kubernetes
 
-The image has the server and the four providers above, with their dependencies at the versions
-`pnpm-lock.yaml` pins, as `packages/storage-server/image/package.json` names them. Build it from the
-root of the repository, and give it the same settings. It listens on port 8787:
+Each release publishes an image, `ghcr.io/qordia/storage-server:<version>`, with the server and the
+four providers above. Give it the same settings. It listens on port 8787:
+
+```sh
+docker run -p 127.0.0.1:8787:8787 --env-file storage.env ghcr.io/qordia/storage-server:0.1.0-rc.2
+```
+
+[Run your own server](run-a-server.md#2-start-it-with-a-database) has a `compose.yaml` for it with
+Postgres. To build the image yourself, from the root of the repository, with dependencies at the
+versions `pnpm-lock.yaml` pins:
 
 ```sh
 docker build -f packages/storage-server/Dockerfile -t qordia-storage-server .
-docker run -p 127.0.0.1:8787:8787 --env-file storage.env qordia-storage-server
 ```
 
 For a provider of your own, install it in an image made from this one:
 
 ```dockerfile
-FROM qordia-storage-server
+FROM ghcr.io/qordia/storage-server:0.1.0-rc.2
 USER root
 RUN npm install my-provider
 USER node
 ```
 
-Each release publishes the image as `ghcr.io/qordia/storage-server:<version>`, and the Helm chart as
-`oci://ghcr.io/qordia/charts/qordia-storage-server`, which runs that image of its own version unless
-you set `image.repository` and `image.tag` to one you made. It takes the provider's secret
-settings, such as `QORDIA_POSTGRES_URL`, from a Secret that you make, and its `values.yaml` says
-what else it takes:
+Each release publishes a Helm chart too, as `oci://ghcr.io/qordia/charts/qordia-storage-server`,
+which runs the image of its own version unless you set `image.repository` and `image.tag` to one you
+made. It takes the provider's secret settings, such as `QORDIA_POSTGRES_URL`, from a Secret that you
+make, and its [`values.yaml`](../packages/storage-server/chart/values.yaml) says what else it takes:
 
 ```sh
 kubectl create secret generic qordia-storage --from-literal=QORDIA_POSTGRES_URL=postgres://...
-helm install storage oci://ghcr.io/qordia/charts/qordia-storage-server --version 0.1.0 \
+helm install storage oci://ghcr.io/qordia/charts/qordia-storage-server --version 0.1.0-rc.2 \
   --set provider=@qordia/storage-postgres --set secret=qordia-storage \
   --set issuer=https://login.example.com --set audience=qordia.state
 ```
@@ -137,7 +159,7 @@ in the chart's `desks`:
 
 ```sh
 kubectl create configmap qordia-desks --from-file=trading=desks/trading/qordia.json
-helm upgrade storage oci://ghcr.io/qordia/charts/qordia-storage-server --reuse-values \
+helm upgrade storage oci://ghcr.io/qordia/charts/qordia-storage-server --version 0.1.0-rc.2 --reuse-values \
   --set desks.configMap=qordia-desks --set 'desks.names={trading}'
 ```
 
@@ -176,8 +198,9 @@ test('keeps documents as the server needs', () => checkProvider(() => create(pro
 
 ## Option B: your own service
 
-A service of your own follows `schemas/state-api.yaml`. [`examples/storage-python`](../examples/storage-python)
-is one, in a file of Python, with what a real one adds. Check yours as two users:
+A service of your own follows [`schemas/state-api.yaml`](../schemas/state-api.yaml), an OpenAPI 3.1
+description. [`examples/storage-python`](../examples/storage-python) is one, in a file of Python,
+with what a real one adds. Check yours as two users:
 
 ```sh
 QORDIA_TOKEN=<a user's token> QORDIA_OTHER_TOKEN=<another user's token> \
@@ -194,9 +217,32 @@ QORDIA_MEMBER_TOKEN=<their token> QORDIA_ADMIN_TOKEN=<the admin's token> \
   --team-desk trading --team-role trader
 ```
 
-It checks documents, conditions, isolation, limits, streams of changes and roles, and removes what it
-writes. Each `--bad-token` is a token the service must refuse, such as an expired one. In a desk's
-folder with the package installed, `npx qordia storage test <url>` runs it too, with the same
-tokens and options.
+It checks documents, conditions, isolation, limits, streams of changes and roles, and removes what
+it writes. Each `--bad-token` is a token the service must refuse, such as an expired one. In a
+desk's folder with the package installed, `npx qordia storage test <url>` runs it too, with the same
+tokens and options. In PowerShell, set each token first, as in `$env:QORDIA_TOKEN = '...'`.
+
+Without a sign-in provider, the package's own test issuer signs the tokens. Run your service with
+the settings that this prints, then press Enter:
+
+```js
+import { createInterface } from 'node:readline/promises';
+import { checkService, testIssuer } from '@qordia/storage-conformance';
+
+const audience = 'qordia.state';
+const { issuer, token, badTokens, close } = await testIssuer();
+const terminal = createInterface({ input: process.stdin, output: process.stdout });
+await terminal.question(`QORDIA_ISSUER=${issuer} QORDIA_AUDIENCE=${audience} `);
+const results = await checkService({
+  url: 'http://127.0.0.1:8787',
+  token: await token('alice', audience),
+  otherToken: await token('bob', audience),
+  badTokens: await badTokens('alice', audience),
+});
+for (const { name, outcome, error = '' } of results) console.log(outcome, name, error);
+terminal.close();
+await close();
+```
+
 `pnpm test:storage` runs it against the services of this repository, on databases in Docker, and
 against the sample in Python, which needs Python 3.12 or later.
