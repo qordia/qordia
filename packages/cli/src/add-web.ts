@@ -27,6 +27,10 @@ export function addApp(name: string, framework: Framework, manifest: string): Ad
     title,
     type: 'web',
     details: { url: `apps/${name}/dist/index.html` },
+    // What the template's page shares.
+    interop: {
+      userChannels: { broadcasts: ['fdc3.instrument'], listensFor: ['fdc3.instrument'] },
+    },
     window: { width: 420, height: 320 },
   };
   // Before anything is written, so a manifest it cannot change leaves no folder behind.

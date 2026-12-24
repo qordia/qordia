@@ -36,17 +36,22 @@ export function readDesk(path: string): { text: string; desk: Desk; id: string }
   return { text, desk, id };
 }
 
-/**
- * The new folder of the part `name` of the desk of `manifest`, in its folder `list`, such as
- * `apps`. Fails if the name is not one, such as `example`, or the folder is there.
- */
-export function newFolder(manifest: string, list: string, name: string, example: string): string {
+/** Fails if `name` is not a part's name, such as `example`. */
+export function checkName(name: string, example: string): void {
   if (!NAME.test(name)) {
     throw new Error(
       `${JSON.stringify(name)} is not a name: up to 32 lowercase letters, digits and hyphens, ` +
         `starting and ending with a letter or a digit, such as ${example}`,
     );
   }
+}
+
+/**
+ * The new folder of the part `name` of the desk of `manifest`, in its folder `list`, such as
+ * `apps`. Fails if the name is not one, such as `example`, or the folder is there.
+ */
+export function newFolder(manifest: string, list: string, name: string, example: string): string {
+  checkName(name, example);
   const folder = join(dirname(manifest), list, name);
   if (existsSync(folder)) throw new Error(`${folder} is there already: give another name`);
   return folder;

@@ -13,6 +13,7 @@
       "type": "web",
       "description": "Instruments to pick. Picking one shows it in the other apps.",
       "details": { "url": "apps/watchlist/dist/index.html" },
+      "interop": { "userChannels": { "broadcasts": ["fdc3.instrument"] } },
       "window": { "width": 420, "height": 320 }
     },
     {
@@ -21,6 +22,7 @@
       "type": "web",
       "description": "The instrument picked in another app.",
       "details": { "url": "apps/details/dist/index.html" },
+      "interop": { "userChannels": { "listensFor": ["fdc3.instrument"] } },
       "window": { "width": 420, "height": 320 }
     }
   ],

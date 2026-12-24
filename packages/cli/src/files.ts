@@ -72,6 +72,11 @@ export function filesBelow(
   return files.sort();
 }
 
+/** Whether `value`, from JSON, is an object. */
+export function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
 /**
  * `text`, a JSON file, with `value` at `path`, the rest kept as it is written. With `insert`, the
  * last of `path` is an index of an array, `-1` for its end, to insert `value` at.
