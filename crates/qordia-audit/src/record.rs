@@ -70,6 +70,7 @@ pub fn record(
         manifest: None,
         permission: None,
         tool: None,
+        program: None,
         approval: None,
         context: None,
         policy: None,
@@ -168,7 +169,11 @@ fn fill(record: &mut AuditRecord, event: &Event<'_>) {
 
 fn agent(record: &mut AuditRecord, event: AgentEvent<'_>) {
     match event {
-        AgentEvent::Connected(agent) | AgentEvent::Stopped(agent) => caller(record, agent),
+        AgentEvent::Connected { agent, program } => {
+            caller(record, agent);
+            record.program = program.cloned();
+        }
+        AgentEvent::Stopped(agent) => caller(record, agent),
         AgentEvent::Called { agent, tool, .. } | AgentEvent::OverLimit { agent, tool, .. } => {
             caller(record, agent);
             record.tool = Some(tool_use(tool));
@@ -188,13 +193,14 @@ fn agent(record: &mut AuditRecord, event: AgentEvent<'_>) {
 
 fn asked(record: &mut AuditRecord, asking: Asking<'_>, answer: Option<ApprovalAnswer>) {
     caller(record, asking.agent);
-    record.tool = Some(AuditTool {
-        name: asking.tool.to_owned(),
+    record.tool = asking.tool.map(|name| AuditTool {
+        name: name.to_owned(),
         input_bytes: None,
         output_bytes: None,
         duration_ms: None,
         trace_id: None,
     });
+    record.program = asking.program.cloned();
     record.approval = Some(approval(asking.id, answer));
 }
 

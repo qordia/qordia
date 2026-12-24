@@ -254,11 +254,16 @@ impl Desk {
 
     /// Posts an FDC3 request from `from`, under a request id of its own.
     pub(crate) fn post(&self, from: &InstanceId, kind: &str, payload: &Value) {
+        let request = self.request(kind, payload);
+        self.runtime.fdc3_post(from, &request).unwrap();
+    }
+
+    /// An FDC3 request, as JSON, under a request id of its own.
+    pub(crate) fn request(&self, kind: &str, payload: &Value) -> String {
         self.posted.set(self.posted.get() + 1);
         let request = format!("r{}", self.posted.get());
         let meta = json!({ "requestUuid": request, "timestamp": "2026-12-02T11:30:00.000Z" });
-        let message = json!({ "type": kind, "meta": meta, "payload": payload });
-        self.runtime.fdc3_post(from, &message.to_string()).unwrap();
+        json!({ "type": kind, "meta": meta, "payload": payload }).to_string()
     }
 
     /// The one message sent since the last look, with its instance.

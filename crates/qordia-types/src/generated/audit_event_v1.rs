@@ -35,6 +35,9 @@ pub enum ApprovalAnswer {
     ///The agent left the desk.
     #[serde(rename = "agentLeft")]
     AgentLeft,
+    ///The agent gave up on its call.
+    #[serde(rename = "withdrawn")]
+    Withdrawn,
     ///The person stopped the agent.
     #[serde(rename = "agentStopped")]
     AgentStopped,
@@ -52,6 +55,7 @@ impl ::std::fmt::Display for ApprovalAnswer {
             Self::Closed => f.write_str("closed"),
             Self::SessionEnded => f.write_str("sessionEnded"),
             Self::AgentLeft => f.write_str("agentLeft"),
+            Self::Withdrawn => f.write_str("withdrawn"),
             Self::AgentStopped => f.write_str("agentStopped"),
             Self::Failed => f.write_str("failed"),
         }
@@ -68,6 +72,7 @@ impl ::std::str::FromStr for ApprovalAnswer {
             "closed" => Ok(Self::Closed),
             "sessionEnded" => Ok(Self::SessionEnded),
             "agentLeft" => Ok(Self::AgentLeft),
+            "withdrawn" => Ok(Self::Withdrawn),
             "agentStopped" => Ok(Self::AgentStopped),
             "failed" => Ok(Self::Failed),
             _ => Err("invalid value".into()),
@@ -249,6 +254,17 @@ pub struct AuditPolicy {
     ///The names of the settings set, never their values.
     pub settings: ::std::vec::Vec<::std::string::String>,
 }
+///The program behind an agent's connection, as far as the desk can tell.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Default, Eq, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct AuditProgram {
+    ///Its path. Missing where the desk cannot tell, as when the desktop or a terminal started it.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub path: ::std::option::Option<::std::string::String>,
+    ///The path of the program that connected, where that only runs what it is given, such as Node.js.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub through: ::std::option::Option<::std::string::String>,
+}
 ///Something Qordia did that IT may have to account for. A desk writes each record as one line of JSON that starts with {"hash":"<hash>", and gives every sink that same line. `hash` is the SHA-256, in lowercase hex, of the line's bytes after that prefix, up to and including its closing }, and `prev` is the hash of the record before it in the same run of the runtime, or 64 zeros for the run's first. A changed, removed or added line therefore breaks the chain where it is. A record never holds a token, a context, a document, a manifest or a policy value.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]
 #[serde(deny_unknown_fields)]
@@ -293,6 +309,9 @@ pub struct AuditRecord {
     ///Desks only: the hash of the record before it in the run, or 64 zeros for the run's first.
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub prev: ::std::option::Option<::std::string::String>,
+    ///The program that an agent runs in, outside the desk: `approval.asked` and `approval.answered` about letting it in, and `agent.connected`.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub program: ::std::option::Option<AuditProgram>,
     ///Why, as Qordia explains it, with anything that looks like a secret replaced by [redacted]. At most 1024 characters. A storage service gives only the code.
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub reason: ::std::option::Option<::std::string::String>,
@@ -420,7 +439,7 @@ pub struct AuditTeam {
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub url: ::std::option::Option<::std::string::String>,
 }
-///One use of a tool by an agent: never what the agent gave or got. `approval.asked` and `approval.answered` hold only its name.
+///One use of a tool by an agent: never what the agent gave or got. `approval.asked` and `approval.answered` hold only its name, and those about letting an agent in have no tool.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct AuditTool {

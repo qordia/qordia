@@ -15,6 +15,7 @@ use qordia_types::fdc3::{
 use qordia_types::manifest_v1::{ClipboardReach, DeskTool, ToolRisk};
 use serde_json::{Map, Value};
 
+use crate::approvals::{Approving, Permit};
 use crate::catalogue::{Catalogue, Tool};
 use crate::refusal::Refusal;
 
@@ -27,41 +28,6 @@ pub enum Asked<'a> {
     Tool(&'a Tool),
     /// Something that no tool covers, so no agent may do it.
     Never,
-}
-
-/// When the person at the desk approves what agents do.
-#[derive(Clone, Copy, Debug)]
-pub struct Approving {
-    /// Whether the desk has anyone to ask. If not, it refuses what needs approval.
-    pub person: bool,
-    /// Whether tools that read need approval, as those that change something do.
-    pub reads: bool,
-    /// Whether they may allow an agent the same until they sign out.
-    pub lasting: bool,
-}
-
-impl Approving {
-    /// What a desk does that has a `person` to ask, or none, unless machine policy says otherwise.
-    #[must_use]
-    pub const fn by(person: bool) -> Self {
-        Self {
-            person,
-            reads: false,
-            lasting: true,
-        }
-    }
-}
-
-/// How an agent may use a tool.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Permit {
-    /// At once.
-    Go,
-    /// Once the person at the desk approves.
-    Ask {
-        /// Whether they may allow it until they sign out.
-        lasting: bool,
-    },
 }
 
 /// What an agent may do: the tools its manifest entry lists, and the context types it declares, on
@@ -110,6 +76,26 @@ impl Grant {
             stopped: true,
             ..self
         }
+    }
+
+    /// How a program of the agent's may come to the desk. A desk with nobody to ask lets it in, where it
+    /// can only read, as what needs approval is refused.
+    #[must_use]
+    pub const fn entering(&self) -> Permit {
+        let Approving {
+            person, lasting, ..
+        } = self.approving;
+        if person {
+            Permit::Ask { lasting }
+        } else {
+            Permit::Go
+        }
+    }
+
+    /// Whether an agent's program may call `command` before the person has let it in.
+    #[must_use]
+    pub const fn at_door(command: Command) -> bool {
+        matches!(command, Command::ListTools | Command::CancelTool)
     }
 
     /// The tools it may use now, by name, without `get_context` if there is nothing it may read.
@@ -218,6 +204,7 @@ impl Grant {
             }
             // What it uses has rules of its own: see `call`.
             Command::CallTool
+            | Command::CancelTool
             | Command::ListTools
             | Command::CurrentModule
             | Command::CurrentWindow

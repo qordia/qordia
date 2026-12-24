@@ -23,12 +23,12 @@ and the requests they refused, by place but never by content.
 | `team.loaded`, `team.rejected` | The team's defaults the desk's manifest names loaded, or were refused and the desk does without them. |
 | `auth.signIn`, `auth.signOut`, `auth.sessionLocked`, `auth.sessionExpired` | The user's session changed. |
 | `permission.denied` | An app or a module made a call it has no permission for. |
-| `agent.connected`, `agent.stopped` | An instance of an [agent](agents.md) joined the desk, or left it. |
+| `agent.connected`, `agent.stopped` | An instance of an [agent](agents.md) joined the desk, or left it. One outside the desk joins once its user [lets it in](agents.md#let-an-agent-in), and the record has the paths of the program it runs in, as far as the desk can tell. |
 | `agent.called` | An agent used a tool, whichever API it called, or was refused it: the tool, how long it took, the sizes of what it gave and got, never what they were, and the trace id if the agent gave `call_tool` one. |
 | `agent.received` | A context reached an agent that listens for it: its type, channel and sender. |
 | `agent.rejected` | Machine policy left an agent out of the desk. |
 | `agent.interrupted` | The user stopped an agent. |
-| `approval.asked`, `approval.answered` | The desk asked its user to [approve](agents.md#approvals) what an agent wants to do, and how that ended: the agent, the tool and the approval's id, never what the window showed. The `agent.called` that an approval allowed has its id. |
+| `approval.asked`, `approval.answered` | The desk asked its user to [approve](agents.md#approvals) what an agent wants to do, or to let it in, and how that ended: the agent, the tool or the program it runs in, and the approval's id, never what the window showed. The `agent.called` that an approval allowed has its id. |
 | `app.launched`, `app.closed` | An app's instance started or closed. |
 | `window.unprotected` | A window opened that should stay out of screenshots and recordings, on a system that cannot keep it out. |
 | `page.failed` | The page of an app or a module crashed or hung, with how. See [when things fail](resilience.md). |

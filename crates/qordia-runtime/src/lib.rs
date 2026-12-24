@@ -68,8 +68,8 @@ pub use releases::{
     keep_updated, release_rules,
 };
 pub use runtime::{
-    AUDIT_WAIT, Answer, Caller, Chosen, OwnText, Ports, Reply, RoleDefaults, Runtime, TICK,
-    theme_app_icon,
+    AUDIT_WAIT, Answer, Caller, Chosen, Joining, OwnText, Ports, Reply, RoleDefaults, Runtime,
+    TICK, theme_app_icon,
 };
 #[cfg(not(target_arch = "wasm32"))]
 pub use startup::{

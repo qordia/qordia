@@ -5,11 +5,14 @@
 
 mod approving;
 mod at_work;
+mod cancelling;
+mod entering;
 mod phrases;
 mod planning;
 mod rules;
 mod stopping;
 mod tool_calls;
+mod uses;
 mod wording;
 
 use core::time::Duration;
@@ -24,12 +27,14 @@ use qordia_types::audit_event_v1::ApprovalAnswer;
 use serde_json::Value;
 
 pub(super) use self::at_work::AtWork;
-use self::at_work::{Happened, Use};
+use self::at_work::Happened;
+pub(super) use self::entering::Sent;
 pub(super) use self::phrases::CHANGED;
 use self::planning::Plan;
+use self::uses::Use;
 use super::Runtime;
 use super::answers::{Answer, Reply};
-use super::calls::Caller;
+use super::caller::Caller;
 use super::roles::Admitted;
 use crate::error::{RuntimeError, to_platform_error};
 
@@ -56,9 +61,12 @@ impl Runtime {
         let audit = &self.ports.audit;
         for what in happened {
             match what {
-                Happened::Joined(agent, instance) => {
-                    let agent = Audited::App(&agent, &instance);
-                    audit.record(&Event::Agent(AgentEvent::Connected(agent)));
+                Happened::Joined(agent, instance, program) => {
+                    let program = program.as_ref().and_then(approving::audited);
+                    audit.record(&Event::Agent(AgentEvent::Connected {
+                        agent: Audited::App(&agent, &instance),
+                        program: program.as_ref(),
+                    }));
                 }
                 Happened::Left(agent, instance) => {
                     let agent = Audited::App(&agent, &instance);
@@ -139,6 +147,11 @@ impl Runtime {
                 self.call_tool(by, args, reply);
                 return None;
             }
+            Command::CancelTool => {
+                let cancelled = self.cancel_tool(me, args).map(|()| Answer::Passed);
+                reply(cancelled.map_err(|error| to_platform_error(&error)));
+                return None;
+            }
             command => grant.command(command, args, me),
         };
         let tool = match asked {
@@ -208,6 +221,7 @@ impl Runtime {
             input_bytes,
             trace,
             since: self.ports.clock.now(),
+            call: None,
             visit: None,
             approval: None,
         };

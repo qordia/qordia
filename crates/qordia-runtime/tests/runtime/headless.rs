@@ -51,7 +51,7 @@ fn a_headless_desk_refuses_at_once_to_open_a_window() {
     assert_eq!(refused, RuntimeError::Headless);
     assert_eq!(refused.code(), ErrorCode::Unavailable);
 
-    let program = desk.runtime.bridge_join(&app("prices"), |_| {}).unwrap().0;
+    let program = joined(&desk);
     desk.post(
         &program,
         "openRequest",

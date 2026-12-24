@@ -3,7 +3,7 @@
 
 use qordia_core::{AppId, ErrorCode, InstanceId};
 use qordia_permissions::Command;
-use qordia_runtime::{Caller, Reply, Runtime, to_platform_error};
+use qordia_runtime::{Caller, Joining, Reply, Runtime, to_platform_error};
 use qordia_types::PlatformError;
 use qordia_types::fdc3::AppMetadata;
 use serde_json::Value;
@@ -13,7 +13,7 @@ pub type Attach<'a> = Box<dyn FnOnce(&InstanceId) + 'a>;
 
 /// The desk a bridge serves.
 pub trait Desk: Send + Sync {
-    /// A program joins as an instance of `app`; `attach` runs with the instance before anything is
+    /// A program joins as an instance of `app`, as `joining` says; `attach` runs with the instance before anything is
     /// sent to it. Returns the instance and its metadata.
     ///
     /// # Errors
@@ -22,6 +22,7 @@ pub trait Desk: Send + Sync {
     fn join(
         &self,
         app: &AppId,
+        joining: Joining<'_>,
         attach: Attach<'_>,
     ) -> Result<(InstanceId, AppMetadata), PlatformError>;
     /// The bridge refused a program before it said which app it is.
@@ -38,9 +39,10 @@ impl Desk for Runtime {
     fn join(
         &self,
         app: &AppId,
+        joining: Joining<'_>,
         attach: Attach<'_>,
     ) -> Result<(InstanceId, AppMetadata), PlatformError> {
-        self.bridge_join(app, attach)
+        self.bridge_join(app, joining, attach)
             .map_err(|error| to_platform_error(&error))
     }
 

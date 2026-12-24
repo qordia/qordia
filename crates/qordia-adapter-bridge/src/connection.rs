@@ -18,6 +18,7 @@ use tokio_tungstenite::tungstenite::handshake::server::{ErrorResponse, Request, 
 use tokio_tungstenite::tungstenite::http::{StatusCode, header};
 use tokio_tungstenite::tungstenite::protocol::WebSocketConfig;
 
+use crate::arrival::Arrival;
 use crate::clients::{Connection, Receivers};
 use crate::close::Close;
 use crate::relay::{goodbye, relay, send};
@@ -27,6 +28,9 @@ use crate::work::{JoinAnswer, Work};
 /// How long a program has to upgrade and say who it is.
 const HELLO_WAIT: Duration = Duration::from_secs(5);
 
+/// The path at which a program joins as an agent. A runtime from before there was one takes any path.
+const AGENT_PATH: &str = "/agent";
+
 pub(crate) type Socket = WebSocketStream<TcpStream>;
 
 /// Serves the connection `stream`, from its upgrade to its end.
@@ -35,7 +39,7 @@ pub(crate) async fn serve(stream: TcpStream, greeting: Greeting) {
     let shared = &*shared;
     let greeted = timeout(HELLO_WAIT, greet(stream, shared)).await;
     drop(greeting);
-    let Ok(Some((mut socket, hello))) = greeted else {
+    let Ok(Some((mut socket, hello, arrival))) = greeted else {
         return;
     };
     let attempt = Some(hello.attempt.as_str());
@@ -48,7 +52,7 @@ pub(crate) async fn serve(stream: TcpStream, greeting: Greeting) {
         return reject(&mut socket, shared, attempt, &close).await;
     };
     let (connection, receivers) = Connection::new();
-    match join(shared, app, connection).await {
+    match join(shared, app, arrival, connection).await {
         Some(Ok((instance, metadata))) => {
             // The desk lets an extension's program join once: a refused one may try again.
             shared.launcher.joined(&hello.secret);
@@ -61,15 +65,19 @@ pub(crate) async fn serve(stream: TcpStream, greeting: Greeting) {
 }
 
 /// Upgrades `stream`, unless a page in a browser asks or its `Host` is not the bridge's, then
-/// reads the program's hello. Each refusal is recorded.
-async fn greet(stream: TcpStream, shared: &Shared) -> Option<(Socket, Hello)> {
+/// reads the program's hello. Gives how it came too. Each refusal is recorded.
+async fn greet(stream: TcpStream, shared: &Shared) -> Option<(Socket, Hello, Arrival)> {
+    let mut arrival = Arrival::of(&stream);
     let (port, mut refusal) = (shared.port, None);
-    let check = |request: &Request, response: Response| match check(request, port) {
-        None => Ok(response),
-        Some(close) => {
-            let refused = refused_upgrade(&close);
-            refusal = Some(close);
-            Err(refused)
+    let check = |request: &Request, response: Response| {
+        arrival.as_agent = request.uri().path() == AGENT_PATH;
+        match check(request, port) {
+            None => Ok(response),
+            Some(close) => {
+                let refused = refused_upgrade(&close);
+                refusal = Some(close);
+                Err(refused)
+            }
         }
     };
     let most = Some(Limit::MessageBytes.max());
@@ -87,7 +95,7 @@ async fn greet(stream: TcpStream, shared: &Shared) -> Option<(Socket, Hello)> {
         return None;
     };
     match wscp::hello(first.as_str()) {
-        Ok(hello) => Some((socket, hello)),
+        Ok(hello) => Some((socket, hello, arrival)),
         Err(error) => {
             let close = Close::new(ErrorCode::InvalidInput, &error.to_string());
             reject(&mut socket, shared, None, &close).await;
@@ -121,10 +129,16 @@ fn refused_upgrade(close: &Close) -> ErrorResponse {
 
 /// Asks the desk to let the program of `app` join over `connection`, and waits for its answer.
 /// `None` once the desk has gone.
-async fn join(shared: &Shared, app: AppId, connection: Connection) -> Option<JoinAnswer> {
+async fn join(
+    shared: &Shared,
+    app: AppId,
+    arrival: Arrival,
+    connection: Connection,
+) -> Option<JoinAnswer> {
     let (answer, answered) = oneshot::channel();
     let join = Work::Join {
         app,
+        arrival,
         connection,
         answer,
     };

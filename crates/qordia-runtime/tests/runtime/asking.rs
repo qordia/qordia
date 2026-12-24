@@ -18,7 +18,7 @@ use crate::agents::{instrument, join_red, records, sent_to, uses};
 use crate::approvals::{
     answer, desk, is_asked, open_ladder, opens, push_doers, reason, shown, signed_in,
 };
-use crate::bridge::joined as join_bridge;
+use crate::entering::let_in;
 use crate::layouts::{SAVED, saved};
 use crate::support::{desk_for, fixture_with, sign_in, sign_out};
 
@@ -225,7 +225,7 @@ fn an_agents_own_calls_wait_as_its_tools_do() {
 fn a_program_is_not_asked_about_what_it_may_not_call() {
     let desk = desk();
     let blotter = desk.open("blotter");
-    let program = Caller::Bridge(join_bridge(&desk));
+    let program = Caller::Bridge(let_in(&desk));
     let close = json!({ "instanceId": blotter.as_str() });
     let refused = desk
         .call_as(&program, Command::CloseWindow, &close)

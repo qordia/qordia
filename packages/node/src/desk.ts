@@ -9,7 +9,7 @@ import {
   createDesktopAgent,
 } from '@qordia/sdk-fdc3';
 
-import { type Place, find } from './discovery';
+import { type Place, find as findDesk } from './discovery';
 import { type ConnectionState, Link } from './link';
 import { lasting, settle } from './restore';
 import type { Heard, Open } from './socket';
@@ -28,6 +28,11 @@ export interface ConnectOptions {
   reconnect?: boolean;
 }
 
+/** How an agent joins the desk: as `connect` does, once. */
+export interface AgentOptions extends Omit<ConnectOptions, 'reconnect'> {
+  appId: string;
+}
+
 /** A program's place on the desk. */
 export interface Desk {
   /** Standard FDC3 3.0, as `window.fdc3` is in the desk's windows. */
@@ -44,6 +49,15 @@ export interface Desk {
   close(): Promise<void>;
 }
 
+/** An agent's place on the desk, which ends with its connection. */
+export interface AgentDesk extends Pick<Desk, 'agent' | 'onConnectionChange' | 'close'> {
+  /**
+   * Standard FDC3 3.0, as in `Desk`, which starts the first time that the program asks for it. The
+   * desk asks its user to let the agent in for that, as for its first call of a tool.
+   */
+  fdc3(): Promise<DesktopAgent>;
+}
+
 /** The FDC3 proxy's messaging over `link`, as the app instance that the desk made it each time. */
 class BridgeMessaging extends QordiaMessaging {
   readonly #link: Link;
@@ -58,17 +72,18 @@ class BridgeMessaging extends QordiaMessaging {
   override getAppIdentifier(): AppIdentifier {
     return this.#link.identity;
   }
+
+  /** Whatever waits for the desk hears at once that the connection closed for good. */
+  override waitFor: QordiaMessaging['waitFor'] = (...wanted) =>
+    this.#link.orClosed(super.waitFor(...wanted));
 }
 
 /** `connect`, looking for the desk in `place` and opening its sockets with `open`. */
 export async function connectTo(options: ConnectOptions, place: Place, open: Open): Promise<Desk> {
-  const { appId, desk, timeout = 30_000, reconnect = true } = options;
-  const missing = `no running desk has the app ${String(appId)}`;
+  const { appId, reconnect = true } = options;
   // A program that the runtime started joins without an app, and ends with its connection, as the
   // runtime starts it again.
-  const again = reconnect && appId !== undefined;
-  const linking = { find: () => find({ appId, desk }, place), open, reconnect: again, missing };
-  const link = await Link.open(linking, timeout);
+  const link = await openLink(options, place, open, reconnect && appId !== undefined);
   try {
     const agent = await desktopAgent(link);
     const platform = createPlatform(createConnection(link.ipc));
@@ -84,9 +99,37 @@ export async function connectTo(options: ConnectOptions, place: Place, open: Ope
     };
   } catch (error) {
     await link.close();
-    const why = error instanceof Error ? error.message : String(error);
-    throw new QordiaError({ code: 'internal', message: `FDC3 could not start: ${why}` });
+    throw error;
   }
+}
+
+/** `connectAgent`, looking for the desk in `place` and opening its socket with `open`. */
+export async function connectAgentTo(
+  options: AgentOptions,
+  place: Place,
+  open: Open,
+): Promise<AgentDesk> {
+  const link = await openLink(options, place, (url) => open(`${url}/agent`), false);
+  const { agent } = createPlatform(createConnection(link.ipc));
+  let started: Promise<DesktopAgent> | undefined;
+  return {
+    agent,
+    fdc3: () => (started ??= desktopAgent(link).then(({ fdc3 }) => fdc3)),
+    onConnectionChange: (handler) => link.onChange(handler),
+    close: () => link.close(),
+  };
+}
+
+/** Joins the desk in `place` over a socket from `open`, and again after a drop with `reconnect`. */
+function openLink(
+  { appId, desk, timeout = 30_000 }: ConnectOptions,
+  place: Place,
+  open: Open,
+  reconnect: boolean,
+): Promise<Link> {
+  const find = () => findDesk({ appId, desk }, place);
+  const missing = `no running desk has the app ${String(appId)}`;
+  return Link.open({ find, open, reconnect, missing }, timeout);
 }
 
 /**
@@ -113,7 +156,15 @@ async function desktopAgent(link: Link): Promise<{ fdc3: DesktopAgent; restore()
     await messaging.resubscribe();
     await channels;
   };
-  await fdc3.connect();
+  try {
+    await fdc3.connect();
+  } catch (error) {
+    if (error instanceof QordiaError) {
+      throw error;
+    }
+    const why = error instanceof Error ? error.message : String(error);
+    throw new QordiaError({ code: 'internal', message: `FDC3 could not start: ${why}` });
+  }
   return { fdc3, restore };
 }
 

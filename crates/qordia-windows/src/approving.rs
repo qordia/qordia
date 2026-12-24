@@ -27,6 +27,8 @@ pub struct ApprovalText {
     pub title: String,
     /// What the agent wants to do.
     pub wants: String,
+    /// What comes of it, where that is more than what the agent wants.
+    pub then: Option<String>,
     /// What that is about: a label and its value each.
     pub about: Vec<(String, String)>,
     /// What the agent wrote.

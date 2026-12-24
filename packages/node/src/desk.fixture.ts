@@ -6,7 +6,7 @@ import type { BridgeFile, PlatformError } from '@qordia/protocol';
 import { vi } from 'vitest';
 import { type WebSocket as Socket, WebSocketServer } from 'ws';
 
-import { type ConnectOptions, type Desk, connectTo } from './desk';
+import { type AgentDesk, type ConnectOptions, type Desk, connectAgentTo, connectTo } from './desk';
 import { running } from './discovery';
 import type { ConnectionState } from './link';
 
@@ -17,6 +17,8 @@ type Message = { type: string; meta: Record<string, string> } & Record<string, u
 interface Program {
   socket: Socket;
   instanceId: string;
+  /** The path that it joined at. */
+  path: string;
   heard: Message[];
 }
 
@@ -60,8 +62,12 @@ export class FakeDesk {
   readonly unanswered = new Set<string>();
   /** The error that the desk answers an FDC3 request with, by its type. */
   readonly refusals: Record<string, string> = {};
+  /** Whether it leaves every FDC3 request unanswered, as while it asks its user about an agent. */
+  silent = false;
   /** The current context of every channel. */
   context: unknown = null;
+  /** How long the desk may ask its user about what a program does, in ms: for an agent only. */
+  approvalWaitMs = 0;
   apps: Record<string, string> = { prices: 'secret-1' };
   /** Where the bridge listens, once it is open. */
   url = '';
@@ -73,9 +79,10 @@ export class FakeDesk {
   async open(): Promise<this> {
     const server = new WebSocketServer({ host: '127.0.0.1', port: 0 });
     await new Promise((resolve) => server.once('listening', resolve));
-    server.on('connection', (socket) => {
+    server.on('connection', (socket, request) => {
+      const path = request.url ?? '/';
       socket.on('message', (data) => {
-        this.#hear(socket, JSON.parse((data as Buffer).toString('utf8')) as Message);
+        this.#hear(socket, path, JSON.parse((data as Buffer).toString('utf8')) as Message);
       });
     });
     this.#server = server;
@@ -136,9 +143,9 @@ export class FakeDesk {
     });
   }
 
-  #hear(socket: Socket, message: Message): void {
+  #hear(socket: Socket, path: string, message: Message): void {
     if (message.type === 'WSCPApplicationConnect') {
-      this.#greet(socket, message);
+      this.#greet(socket, path, message);
       return;
     }
     const program = this.programs.find((it) => it.socket === socket);
@@ -150,7 +157,7 @@ export class FakeDesk {
       if (!this.unanswered.has(command)) {
         socket.send(JSON.stringify({ type: 'qordiaCallResponse', meta, payload: answer }));
       }
-    } else if (message.type.endsWith('Request')) {
+    } else if (message.type.endsWith('Request') && !this.silent) {
       const type = message.type.replace(/Request$/, 'Response');
       const responseMeta = { ...meta, responseUuid: crypto.randomUUID() };
       const error = this.refusals[message.type];
@@ -159,7 +166,7 @@ export class FakeDesk {
     }
   }
 
-  #greet(socket: Socket, hello: Message): void {
+  #greet(socket: Socket, path: string, hello: Message): void {
     const { sharedSecret } = hello['payload'] as { sharedSecret: string };
     const appId = Object.keys(this.apps).find((app) => this.apps[app] === sharedSecret);
     const meta = { ...hello.meta, timestamp: new Date().toISOString() };
@@ -170,17 +177,26 @@ export class FakeDesk {
       return;
     }
     const instanceId = `${appId}-${String(this.programs.length + 1)}`;
-    this.programs.push({ socket, instanceId, heard: [] });
-    const implementationMetadata = { appMetadata: { appId, instanceId } };
+    this.programs.push({ socket, instanceId, path, heard: [] });
+    const { approvalWaitMs } = this;
+    const appMetadata = { appId, instanceId, instanceMetadata: { approvalWaitMs } };
+    const implementationMetadata = { appMetadata };
     const payload = { protocolVersion: '1.0', implementationMetadata };
     socket.send(JSON.stringify({ type: 'WSCPDesktopAgentConnect', meta, payload }));
   }
 }
 
+const openSocket = (url: string) => new WebSocket(url);
+
+/** Where a program with the environment `env` finds `desk`. */
+function placeOf(desk: FakeDesk, env: Record<string, string> = {}) {
+  return { folder: desk.folder, env, running };
+}
+
 /** The fake desks of a test file, and the programs that joined them, which `end` ends. */
 export class Trial {
   readonly #desks: FakeDesk[] = [];
-  readonly #programs: Desk[] = [];
+  readonly #programs: Pick<Desk, 'close'>[] = [];
 
   /** A fake desk, open unless `open` is false. */
   async desk(open = true): Promise<FakeDesk> {
@@ -195,8 +211,15 @@ export class Trial {
     options: ConnectOptions = { appId: 'prices' },
     env: Record<string, string> = {},
   ): Promise<Desk> {
-    const place = { folder: desk.folder, env, running };
-    const program = await connectTo(options, place, (url) => new WebSocket(url));
+    return this.#keep(await connectTo(options, placeOf(desk, env), openSocket));
+  }
+
+  /** An agent's program that joined `desk`. */
+  async joinAsAgent(desk: FakeDesk): Promise<AgentDesk> {
+    return this.#keep(await connectAgentTo({ appId: 'prices' }, placeOf(desk), openSocket));
+  }
+
+  #keep<T extends Pick<Desk, 'close'>>(program: T): T {
     this.#programs.push(program);
     return program;
   }
@@ -209,7 +232,7 @@ export class Trial {
 }
 
 /** The states that the connection of `program` goes through from now on. */
-export function states(program: Desk): ConnectionState[] {
+export function states(program: Pick<Desk, 'onConnectionChange'>): ConnectionState[] {
   const seen: ConnectionState[] = [];
   program.onConnectionChange((state) => seen.push(state));
   return seen;

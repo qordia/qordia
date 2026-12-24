@@ -60,7 +60,7 @@ program may check its `code`:
 |---|---|
 | `unavailable` | No desk with the app ran within `timeout`. |
 | `unauthenticated` | The desk does not know the program's secret, or, on a desk with sign-in, nobody is signed in. |
-| `permission_denied` | The user's roles leave the app out. |
+| `permission_denied` | The user's roles leave the app out, or the user did not let the [agent](#an-agent) in. |
 | `limit_exceeded` | The desk has as many programs as it takes. |
 | `invalid_input` | More than one running desk has the app, and `desk` does not say which. |
 
@@ -80,6 +80,30 @@ program may check its `code`:
 When the desk asks the user which app should handle an intent, the program's running copy is one
 of the choices, beside the desk's windows.
 
+## An agent
+
+The desk asks its user to [let an agent in](agents.md#let-an-agent-in), so for an app that is one,
+`connect` waits up to a minute more for them, and rejects with `permission_denied` if they do not. They
+are asked again when the agent joins again after a drop, unless they allowed it until they sign out. If
+they do not let it in then, or stop it, its connection closes for good.
+
+A program that acts only when its own user or a model says so, such as an MCP server, joins with
+`connectAgent` instead. That asks nobody until the program first uses a tool or FDC3:
+
+```js
+import { connectAgent } from '@qordia/node';
+
+const desk = await connectAgent({ appId: 'assistant' });
+const tools = await desk.agent.tools();
+
+const { apps } = await desk.agent.call('find_apps'); // Now the user is asked.
+const fdc3 = await desk.fdc3();
+```
+
+It takes the options of `connect` except `reconnect`, as its place on the desk ends with its connection:
+join again when the agent is next used. It resolves to `agent`, `fdc3()`, `onConnectionChange` and
+`close`. An app that is no agent is refused with `permission_denied`.
+
 ## When the desk goes away
 
 The connection drops when the desk quits, crashes or restarts, and when the user signs out. The
@@ -98,7 +122,10 @@ Each listener hears its channel's context once, and each state subscription hear
 has now, which may have changed while the program was away. Events that happened while it was
 away, such as a sign-out, are not replayed.
 A private channel ends with the connection, and the other side hears that the program
-disconnected. Pass `reconnect: false` to have the program end with the connection instead.
+disconnected.
+
+Once the connection has closed for good, whatever still waits for the desk rejects with the reason, and
+so does each later call. Pass `reconnect: false` to have the program end with the connection instead.
 
 ## A program that the desk starts
 

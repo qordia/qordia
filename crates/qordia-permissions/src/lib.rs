@@ -232,6 +232,7 @@ pub const fn check_bridge(command: Command) -> Result<(), Denied> {
         | Command::GetUser
         | Command::ListTools
         | Command::CallTool
+        | Command::CancelTool
         | Command::Fdc3ChooseIntent => Ok(()),
         _ => Err(Denied::NotOverBridge(command)),
     }

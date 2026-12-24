@@ -12,7 +12,7 @@ use qordia_types::ErrorCode;
 use qordia_types::audit_event_v1::{AuditRecord, AuditType};
 use serde_json::{Value, json};
 
-use crate::bridge::joined as join_bridge;
+use crate::entering::let_in;
 use crate::support::{Desk, desk_for, fixture_with, manifest_signing_in, signed_in_on};
 
 const TOOLS: [&str; 4] = [
@@ -155,7 +155,7 @@ fn an_agent_changes_nothing_whichever_way_it_asks() {
     desk.post(&chart, "addIntentListenerRequest", &hears);
     for caller in [
         Caller::App(desk.joined("assistant")),
-        Caller::Bridge(join_bridge(&desk)),
+        Caller::Bridge(let_in(&desk)),
     ] {
         let (Caller::App(agent) | Caller::Bridge(agent)) = &caller else {
             unreachable!("both are instances");
@@ -249,7 +249,7 @@ fn a_context_an_agent_may_not_read_never_reaches_it() {
 fn a_context_an_agent_declares_reaches_it_with_a_record() {
     let desk = desk();
     let blotter = desk.joined("blotter");
-    let agent = join_bridge(&desk);
+    let agent = let_in(&desk);
     join_red(&desk, &agent);
     let listen = json!({ "channelId": null, "contextType": "fdc3.instrument" });
     desk.post(&agent, "addContextListenerRequest", &listen);
@@ -315,7 +315,7 @@ fn an_agents_instances_come_and_go_with_a_record_each() {
     let desk = desk();
     let agent = desk.joined("assistant");
     desk.runtime.fdc3_connect(&agent, || {}).unwrap();
-    let program = join_bridge(&desk);
+    let program = let_in(&desk);
     desk.joined("blotter");
     desk.runtime.bridge_left(&program);
     let its = |kind| {

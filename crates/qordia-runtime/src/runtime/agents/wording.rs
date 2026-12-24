@@ -1,7 +1,7 @@
 //! What an approval's window says. The desk's own words say who asks and for what. What an agent
 //! wrote stands apart from them, as its own.
 
-use qordia_agents::{APPROVAL_WAIT, Act, Scope, Wish, fields, quoted};
+use qordia_agents::{APPROVAL_WAIT, Act, Program, Scope, Wish, fields, quoted, quoted_end};
 use qordia_core::{AppId, InstanceId};
 use qordia_fdc3::user_channel_name;
 use qordia_permissions::Command;
@@ -12,7 +12,7 @@ use qordia_windows::{ApprovalText, Written};
 use qordia_workspace::Key;
 use serde_json::{Map, Value};
 
-use super::approving::Next;
+use super::approving::{Held, Next};
 use super::phrases as says;
 use super::planning::Plan;
 use crate::error::RuntimeError;
@@ -24,8 +24,8 @@ use crate::runtime::texts::{Phrase, Texts};
 type Wants = (Phrase, Option<ChoiceApp>, Option<(&'static str, String)>);
 
 impl Runtime {
-    /// What the window says that asks the user for `wish`, which goes on with `next`. They may allow
-    /// it until they sign out if it is `lasting`.
+    /// What the window says that asks the user for `wish`, for which `held` waits. They may allow it
+    /// until they sign out if it is `lasting`.
     ///
     /// # Errors
     ///
@@ -33,13 +33,13 @@ impl Runtime {
     pub(super) fn approval_text(
         &self,
         wish: &Wish,
-        next: &Next,
+        held: &Held,
         lasting: bool,
     ) -> Result<ApprovalText, RuntimeError> {
         let texts = self.texts();
         let agent = known_as(self.any_app(&wish.agent)?.into(), &texts);
         let (wants, app, named) = self.wants(&wish.act, &texts)?;
-        let (context, metadata) = written(next).unzip();
+        let (context, metadata) = written(held).unzip();
         let metadata = metadata.flatten();
         let kind = context
             .and_then(|it| it.get("type"))
@@ -49,12 +49,15 @@ impl Runtime {
         let mut about = vec![(own(says::AGENT), known(&agent))];
         about.extend(app.iter().map(|app| (own(says::APP), known(app))));
         about.extend(kind.map(|kind| (own(says::CONTEXT), quoted(kind))));
+        let program = wish.act.program();
+        about.extend(program.into_iter().flat_map(|it| runs_in(it, own)));
         let seconds = APPROVAL_WAIT.as_secs().to_string();
         let by = [("agent", agent.title.as_str())];
         Ok(ApprovalText {
             lang: self.own_lang(&texts),
             title: texts.phrase(says::TITLE, &by),
             wants: sentence(wants, &agent, app.as_ref(), named.as_ref(), &texts),
+            then: program.map(|_| own(says::ENTERED)),
             about,
             written: context
                 .map(|context| fields(context, metadata))
@@ -87,6 +90,7 @@ impl Runtime {
         };
         let on = |channel: &str| Some(("channel", channel_name(channel)));
         Ok(match act {
+            Act::Enter(_) => (says::ENTER, None, None),
             Act::FindApps => (says::FIND_APPS, None, None),
             Act::ListWindows => (says::LIST_WINDOWS, None, None),
             Act::Read(channel) => (says::READ, None, on(channel)),
@@ -145,9 +149,24 @@ fn sentence(
     texts.phrase(wants, &values)
 }
 
-/// What an agent wrote for what goes on as `next`: a context, with the metadata that it gives with
-/// it, or a notification.
-fn written(next: &Next) -> Option<(&Map<String, Value>, Option<&Value>)> {
+/// The program that an agent runs in, and the one that connected, each with its label as `own` says it.
+fn runs_in(program: &Program, own: impl Fn(Phrase) -> String) -> Vec<(String, String)> {
+    let path = program.path.as_deref().map(quoted_end);
+    let path = path.unwrap_or_else(|| own(says::NO_PROGRAM));
+    let through = program.through.as_deref().map(quoted_end);
+    let through = through.map(|through| (own(says::THROUGH), through));
+    [(own(says::PROGRAM), path)]
+        .into_iter()
+        .chain(through)
+        .collect()
+}
+
+/// What an agent wrote for what `held` waits to do: a context, with the metadata that it gives with it,
+/// or a notification.
+fn written(held: &Held) -> Option<(&Map<String, Value>, Option<&Value>)> {
+    let Held::Use(_, next) = held else {
+        return None;
+    };
     let request = match next {
         Next::Request(request) => request,
         Next::Call { plan, .. } => match plan {
@@ -176,6 +195,7 @@ const fn covers(scope: Scope) -> Phrase {
         Scope::Same => says::COVERS_SAME,
         Scope::AnyContent => says::COVERS_CONTENT,
         Scope::AnyWindow => says::COVERS_WINDOWS,
+        Scope::SameProgram => says::COVERS_PROGRAM,
     }
 }
 

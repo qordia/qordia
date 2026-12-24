@@ -8,8 +8,8 @@ use std::sync::{Arc, Mutex};
 use qordia_core::{AppId, ApprovalId, Clock, ErrorCode, InstanceId, Timestamp, lock};
 use qordia_manifest::ModuleSource;
 use qordia_types::audit_event_v1::{
-    ApprovalAnswer, AuditMachine, AuditPolicy, AuditRecord, AuditService, AuditServiceName,
-    AuditType, PolicyLevel,
+    ApprovalAnswer, AuditMachine, AuditPolicy, AuditProgram, AuditRecord, AuditService,
+    AuditServiceName, AuditType, PolicyLevel,
 };
 use qordia_types::state_v1::{DocumentKind, DocumentScope};
 use url::Url;
@@ -132,6 +132,7 @@ pub struct About {
     app: AppId,
     instance: InstanceId,
     approval: ApprovalId,
+    program: AuditProgram,
 }
 
 /// The blotter, and an instance of it.
@@ -159,6 +160,10 @@ pub fn about() -> Option<About> {
         app,
         instance,
         approval: ApprovalId::parse("0b8f7a52-3c44-4f0e-8a51-1d2e3f405162").ok()?,
+        program: AuditProgram {
+            path: Some("C:/Program Files/Claude/claude.exe".to_owned()),
+            through: Some("C:/Program Files/nodejs/node.exe".to_owned()),
+        },
     })
 }
 
@@ -270,15 +275,17 @@ fn the_rest<'a>(about: &'a About, refused: Failure<'a>) -> Vec<Event<'a>> {
         },
     ];
     rest.extend(over_the_bridge(app, instance));
-    rest.extend(of_an_agent(app, instance, refused).map(Event::Agent));
+    rest.extend(of_an_agent(about, refused).map(Event::Agent));
     rest
 }
 
-fn of_an_agent<'a>(
-    app: &'a AppId,
-    instance: &'a InstanceId,
-    refused: Failure<'a>,
-) -> [AgentEvent<'a>; 5] {
+fn of_an_agent<'a>(about: &'a About, refused: Failure<'a>) -> [AgentEvent<'a>; 5] {
+    let About {
+        app,
+        instance,
+        program,
+        ..
+    } = about;
     let tool = ToolUse {
         name: "get_context",
         input_bytes: 40,
@@ -294,7 +301,10 @@ fn of_an_agent<'a>(
     };
     let agent = Caller::App(app, instance);
     [
-        AgentEvent::Connected(agent),
+        AgentEvent::Connected {
+            agent,
+            program: Some(program),
+        },
         AgentEvent::Stopped(agent),
         AgentEvent::Called {
             agent,
@@ -311,7 +321,8 @@ fn of_an_approval(about: &About) -> [AgentEvent<'_>; 3] {
     let asking = Asking {
         id: &about.approval,
         agent: Caller::App(app, &about.instance),
-        tool: "open_app",
+        tool: Some("open_app"),
+        program: None,
     };
     [
         AgentEvent::Interrupted(app),

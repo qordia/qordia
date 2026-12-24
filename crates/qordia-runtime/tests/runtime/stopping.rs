@@ -9,7 +9,7 @@ use serde_json::json;
 use crate::agent_tools::call;
 use crate::agents::records;
 use crate::approvals::{answer, desk, open_ladder, shown, signed_in};
-use crate::bridge::joined as join_bridge;
+use crate::bridge::{AS_APP, joined as join_bridge};
 use crate::support::{Desk, app, sign_in, sign_out};
 
 /// What the tray says of the agents, once it was told.
@@ -37,7 +37,7 @@ fn a_stopped_agent_is_off_the_desk_until_it_ends() {
     let stopped = |desk: &Desk| {
         desk.runtime.launch_app(&app("assistant")).unwrap_err();
         desk.runtime
-            .bridge_join(&app("prices"), |_| {})
+            .bridge_join(&app("prices"), AS_APP, |_| {})
             .unwrap_err();
     };
     stopped(&desk);

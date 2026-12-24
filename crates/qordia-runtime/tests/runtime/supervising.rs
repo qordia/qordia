@@ -16,6 +16,7 @@ use serde_json::json;
 use tempfile::TempDir;
 use url::Url;
 
+use crate::bridge::AS_APP;
 use crate::choosing::registry_from;
 use crate::signing::{manifest_with_sign_in, sign_in, sign_out, signed_in_on};
 use crate::support::{Desk, desk_with};
@@ -120,7 +121,7 @@ fn an_extension_that_does_not_join_or_outlives_its_connection_is_ended() {
     assert_eq!(failed, ["it did not join the desk within 15 seconds"]);
 
     desk.wait(Duration::from_secs(1));
-    let (program, _) = desk.runtime.bridge_join(&pricer(), |_| {}).unwrap();
+    let (program, _) = desk.runtime.bridge_join(&pricer(), AS_APP, |_| {}).unwrap();
     desk.wait(Duration::from_secs(20));
     assert_eq!(desk.processes.stopped(), [1001], "it joined in time");
     desk.runtime.bridge_left(&program);
@@ -137,7 +138,10 @@ fn an_extension_that_does_not_join_or_outlives_its_connection_is_ended() {
 #[test]
 fn an_extension_joins_once_as_itself_with_what_a_module_may_do() {
     let (desk, _folder) = closed();
-    let early = desk.runtime.bridge_join(&pricer(), |_| {}).unwrap_err();
+    let early = desk
+        .runtime
+        .bridge_join(&pricer(), AS_APP, |_| {})
+        .unwrap_err();
     assert_eq!(
         early.code(),
         ErrorCode::NotFound,
@@ -145,13 +149,16 @@ fn an_extension_joins_once_as_itself_with_what_a_module_may_do() {
     );
     desk.processes.open();
     desk.wait(TICK);
-    let (program, metadata) = desk.runtime.bridge_join(&pricer(), |_| {}).unwrap();
+    let (program, metadata) = desk.runtime.bridge_join(&pricer(), AS_APP, |_| {}).unwrap();
     assert_eq!(metadata.app_id, PRICER);
     assert_eq!(metadata.title.as_deref(), Some("Pricer"));
     let record = desk.audited.records().pop().unwrap();
     assert_eq!(record.type_, AuditType::BridgeConnected);
     assert_eq!(record.module.unwrap().id.as_deref(), Some(PRICER));
-    let again = desk.runtime.bridge_join(&pricer(), |_| {}).unwrap_err();
+    let again = desk
+        .runtime
+        .bridge_join(&pricer(), AS_APP, |_| {})
+        .unwrap_err();
     assert_eq!(again.code(), ErrorCode::NotFound, "once");
 
     let caller = Caller::Bridge(program.clone());
@@ -176,7 +183,7 @@ fn an_extension_joins_once_as_itself_with_what_a_module_may_do() {
 #[test]
 fn an_extension_runs_on_while_the_desk_is_locked_and_its_old_connection_cannot_end_the_next() {
     let (desk, _folder) = running();
-    let (old, _) = desk.runtime.bridge_join(&pricer(), |_| {}).unwrap();
+    let (old, _) = desk.runtime.bridge_join(&pricer(), AS_APP, |_| {}).unwrap();
     desk.idle();
     desk.come_back();
     assert_eq!(desk.processes.stopped(), Vec::<u32>::new(), "locking it");
@@ -185,7 +192,7 @@ fn an_extension_runs_on_while_the_desk_is_locked_and_its_old_connection_cannot_e
     sign_in(&desk);
     desk.wait(TICK);
     assert_eq!(pids(&desk), [1001, 1002]);
-    desk.runtime.bridge_join(&pricer(), |_| {}).unwrap();
+    desk.runtime.bridge_join(&pricer(), AS_APP, |_| {}).unwrap();
     // The bridge tells of the end of the first program's connection after the next joined.
     desk.runtime.bridge_left(&old);
     desk.wait(Duration::from_secs(10));
@@ -212,7 +219,10 @@ fn the_program_of_a_user_who_signed_out_ends_before_the_next_users_starts() {
     desk.serve();
     desk.user.set("bob");
     sign_in(&desk);
-    let late = desk.runtime.bridge_join(&pricer(), |_| {}).unwrap_err();
+    let late = desk
+        .runtime
+        .bridge_join(&pricer(), AS_APP, |_| {})
+        .unwrap_err();
     assert_eq!(late.code(), ErrorCode::NotFound, "it is alice's");
     desk.wait(TICK);
     assert_eq!(desk.processes.stopped(), [1001]);

@@ -15,6 +15,7 @@ use serde_json::{Value, json};
 use crate::agent_tools::call;
 use crate::agents::{broadcast, desk_with, instrument, push_agents, records, sent_to, uses};
 use crate::bridge::joined as join_bridge;
+use crate::entering::let_in;
 use crate::layouts::opened;
 use crate::support::{
     Answered, Desk, app, desk_for, fixture_with, manifest_signing_in, sign_out, signed_in_on,
@@ -204,7 +205,7 @@ fn an_fdc3_request_waits_as_the_tool_does() {
     let blotter = desk.joined("blotter");
     let listen = json!({ "channelId": "fdc3.channel.1", "contextType": null });
     desk.post(&blotter, "addContextListenerRequest", &listen);
-    for caller in [desk.joined("assistant"), join_bridge(&desk)] {
+    for caller in [desk.joined("assistant"), let_in(&desk)] {
         for given in [ApprovalAnswer::AllowedOnce, ApprovalAnswer::Denied] {
             sent_to(&desk, &caller);
             broadcast(&desk, &caller, "fdc3.channel.1", &instrument());
@@ -322,14 +323,15 @@ fn an_agent_that_leaves_waits_for_nothing() {
     // Its page loads again.
     desk.runtime.fdc3_connect(&page, || {}).unwrap();
     assert_eq!(asked.error().0, ErrorCode::Unavailable);
-    let program = join_bridge(&desk);
+    let program = let_in(&desk);
     broadcast(&desk, &program, "fdc3.channel.1", &instrument());
     shown(&desk);
     desk.runtime.bridge_left(&program);
     assert!(!is_asked(&desk));
     let answers = records(&desk, AuditType::ApprovalAnswered).into_iter();
     let answers: Vec<_> = answers.map(|it| it.approval.unwrap().answer).collect();
-    assert_eq!(answers, [Some(ApprovalAnswer::AgentLeft); 2]);
+    let (left, entered) = (ApprovalAnswer::AgentLeft, ApprovalAnswer::AllowedOnce);
+    assert_eq!(answers, [left, entered, left].map(Some));
     desk.wait(Duration::from_secs(1));
     assert_eq!(records(&desk, AuditType::AgentCalled).len(), 2);
 }

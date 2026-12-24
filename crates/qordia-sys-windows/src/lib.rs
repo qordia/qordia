@@ -2,6 +2,8 @@
 
 #[cfg(windows)]
 mod app_bar;
+#[cfg(windows)]
+mod connections;
 #[cfg(all(windows, debug_assertions))]
 mod crash;
 #[cfg(windows)]
@@ -21,6 +23,8 @@ mod wide;
 
 #[cfg(windows)]
 pub use app_bar::{AppBar, Edge, Rect};
+#[cfg(windows)]
+pub use connections::process_of;
 #[cfg(all(windows, debug_assertions))]
 pub use crash::crash;
 #[cfg(windows)]

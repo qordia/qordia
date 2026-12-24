@@ -3,7 +3,7 @@
 use core::time::Duration;
 
 use qordia_core::{AppId, ApprovalId, ErrorCode};
-use qordia_types::audit_event_v1::{ApprovalAnswer, AuditType};
+use qordia_types::audit_event_v1::{ApprovalAnswer, AuditProgram, AuditType};
 
 use crate::event::{Caller, Failure};
 use crate::telemetry::TraceId;
@@ -25,15 +25,17 @@ pub struct ToolUse<'a> {
     pub trace: Option<TraceId>,
 }
 
-/// A question to the person at the desk, whether an agent may use a tool.
+/// A question to the person at the desk: whether an agent may use a tool, or come in.
 #[derive(Clone, Copy, Debug)]
 pub struct Asking<'a> {
     /// Its id.
     pub id: &'a ApprovalId,
     /// The agent.
     pub agent: Caller<'a>,
-    /// The tool.
-    pub tool: &'a str,
+    /// The tool, if it is about one.
+    pub tool: Option<&'a str>,
+    /// The program that asks to come in, if one does and the desk knows anything of it.
+    pub program: Option<&'a AuditProgram>,
 }
 
 /// The kind of a context, and where it came from.
@@ -51,7 +53,12 @@ pub struct Received<'a> {
 #[derive(Clone, Copy, Debug)]
 pub enum AgentEvent<'a> {
     /// An agent's instance joined the desk.
-    Connected(Caller<'a>),
+    Connected {
+        /// The agent.
+        agent: Caller<'a>,
+        /// The program that it runs in outside the desk, if the desk knows anything of it.
+        program: Option<&'a AuditProgram>,
+    },
     /// An agent's instance left the desk.
     Stopped(Caller<'a>),
     /// An agent used a tool, or was refused it. Each has a record.
@@ -89,7 +96,7 @@ pub enum AgentEvent<'a> {
     },
     /// The person at the desk stopped an agent, for the rest of the run.
     Interrupted(&'a AppId),
-    /// The person at the desk was asked about a use of a tool. Each has a record.
+    /// The person at the desk was asked something. Each has a record.
     Asked(Asking<'a>),
     /// They answered, or something else did for them. Each has a record.
     Answered(Asking<'a>, ApprovalAnswer),
@@ -98,7 +105,7 @@ pub enum AgentEvent<'a> {
 impl<'a> AgentEvent<'a> {
     pub(crate) const fn kind(self) -> AuditType {
         match self {
-            Self::Connected(_) => AuditType::AgentConnected,
+            Self::Connected { .. } => AuditType::AgentConnected,
             Self::Stopped(_) => AuditType::AgentStopped,
             Self::Called { .. } | Self::OverLimit { .. } => AuditType::AgentCalled,
             Self::Received { .. } => AuditType::AgentReceived,
@@ -116,7 +123,7 @@ impl<'a> AgentEvent<'a> {
             }
             | Self::OverLimit { why, .. }
             | Self::Rejected { why, .. } => Some((why.code, Some(why.reason))),
-            Self::Connected(_)
+            Self::Connected { .. }
             | Self::Stopped(_)
             | Self::Called { failed: None, .. }
             | Self::Received { .. }
@@ -129,7 +136,7 @@ impl<'a> AgentEvent<'a> {
     /// What makes records of its type the same, for counting repeats.
     pub(crate) fn sameness(self) -> (&'a str, &'a str) {
         match self {
-            Self::Connected(agent)
+            Self::Connected { agent, .. }
             | Self::Stopped(agent)
             | Self::Called { agent, .. }
             | Self::OverLimit { agent, .. }

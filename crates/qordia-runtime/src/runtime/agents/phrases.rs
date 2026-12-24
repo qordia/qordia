@@ -7,6 +7,7 @@ use crate::runtime::texts::Phrase;
 pub(super) const TITLE: Phrase = ("approvalTitle", "{agent} asks for your approval");
 
 /// What an agent wants to do. `{app}` is an app's title, and the rest is as the agent wrote it.
+pub(super) const ENTER: Phrase = ("wantsToEnter", "{agent} wants to use your desk");
 pub(super) const FIND_APPS: Phrase = (
     "wantsApps",
     "{agent} wants to look up the apps of your desk",
@@ -58,6 +59,15 @@ pub(super) const ITS_CHANNEL: Phrase = ("anyUserChannel", "every user channel it
 pub(super) const AGENT: Phrase = ("approvalAgent", "Agent");
 pub(super) const APP: Phrase = ("approvalApp", "App");
 pub(super) const CONTEXT: Phrase = ("approvalContext", "Type of data");
+/// The program that an agent runs in, or that the desk cannot tell, and the one that connected.
+pub(super) const PROGRAM: Phrase = ("approvalProgram", "Program");
+pub(super) const NO_PROGRAM: Phrase = ("approvalNoProgram", "The desk cannot tell");
+pub(super) const THROUGH: Phrase = ("approvalThrough", "Through");
+/// What comes of letting an agent in.
+pub(super) const ENTERED: Phrase = (
+    "approvalEntered",
+    "It can then read what this desk lets it, and asks before it changes anything.",
+);
 /// What heads the text an agent wrote, and how much more of it there is, with `{count}`.
 pub(super) const WRITTEN: Phrase = ("approvalWritten", "Written by {agent}:");
 pub(super) const MORE: Phrase = ("approvalMore", "and {count} more");
@@ -81,6 +91,10 @@ pub(super) const COVERS_CONTENT: Phrase = (
 pub(super) const COVERS_WINDOWS: Phrase = (
     "allowsAnyWindow",
     "Until then, {agent} could do this to any window of the desk, without asking.",
+);
+pub(super) const COVERS_PROGRAM: Phrase = (
+    "allowsProgram",
+    "Until then, {agent} could come back from this program without asking.",
 );
 /// What becomes of an approval without an answer, with `{seconds}`.
 pub(super) const WAIT: Phrase = ("approvalWait", "No answer in {seconds} seconds means no.");

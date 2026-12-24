@@ -1,30 +1,49 @@
 //! Asking the user to approve what an agent does, and going on with their answer. An approval waits
 //! for [`APPROVAL_WAIT`] at most, and anything but a yes from the signed-in user refuses it.
 
-use qordia_agents::{APPROVAL_WAIT, Act, Refusal, Waiting, Wish};
+use qordia_agents::{APPROVAL_WAIT, Act, Program, Refusal, Waiting, Wish};
 use qordia_audit::{AgentEvent, Asking, Caller as Audited, Event};
 use qordia_core::{ApprovalId, InstanceId, Limit, lock};
 use qordia_types::PlatformError;
-use qordia_types::audit_event_v1::ApprovalAnswer;
+use qordia_types::audit_event_v1::{ApprovalAnswer, AuditProgram};
 use qordia_types::fdc3::AppRequest;
 use qordia_windows::ApprovalText;
 use qordia_workspace::Key;
 use serde_json::json;
 
-use super::at_work::Use;
 use super::planning::Plan;
+use super::uses::Use;
 use crate::error::{RuntimeError, to_platform_error};
 use crate::runtime::Runtime;
 use crate::runtime::answers::Reply;
 
-/// A use of a tool that waits for the user's answer.
-pub(in crate::runtime) struct Held {
-    pub(super) used: Use,
-    pub(super) next: Next,
+/// What waits for the user's answer.
+pub(in crate::runtime) enum Held {
+    /// A use of a tool, and what goes on.
+    Use(Box<Use>, Next),
+    /// An agent's program at the door.
+    Entry(InstanceId),
 }
 
-/// What goes on with the user's answer.
-pub(super) enum Next {
+impl Held {
+    /// The instance that waits.
+    pub(super) const fn instance(&self) -> &InstanceId {
+        match self {
+            Self::Use(used, _) => &used.instance,
+            Self::Entry(me) => me,
+        }
+    }
+
+    /// Notes for its record that the user is asked, or was, in the approval `id`.
+    fn approve_in(&mut self, id: ApprovalId) {
+        if let Self::Use(used, _) = self {
+            used.approval = Some(id);
+        }
+    }
+}
+
+/// What goes on with the user's answer to a use of a tool.
+pub(in crate::runtime) enum Next {
     /// The agent's call, which `reply` answers.
     Call { plan: Plan, reply: Reply },
     /// The agent's FDC3 request, which the desktop agent is given again.
@@ -56,7 +75,7 @@ impl Runtime {
         };
         let wish = used.wish(act);
         let next = Next::Call { plan, reply };
-        self.ask_user(Held { used, next }, wish, lasting);
+        self.ask_user(Held::Use(Box::new(used), next), wish, lasting);
     }
 
     /// What `plan` does, for the user to approve.
@@ -91,14 +110,14 @@ impl Runtime {
             .before_asking(&wish, lasting, here);
         match allowed {
             Ok(Some(id)) => {
-                held.used.approval = Some(id);
+                held.approve_in(id);
                 self.go_on(held, wish.act);
             }
-            Ok(None) => match self.approval_text(&wish, &held.next, lasting) {
+            Ok(None) => match self.approval_text(&wish, &held, lasting) {
                 Ok(text) => self.show_approval(held, wish, lasting, &text),
-                Err(error) => self.turn_down(held, wish.act, to_platform_error(&error)),
+                Err(error) => self.turn_down(held, wish.act, &error),
             },
-            Err(refusal) => self.turn_down(held, wish.act, to_platform_error(&refusal)),
+            Err(refusal) => self.turn_down(held, wish.act, &refusal.into()),
         }
     }
 
@@ -106,24 +125,23 @@ impl Runtime {
     /// room for one more.
     fn show_approval(&self, mut held: Held, wish: Wish, lasting: bool, text: &ApprovalText) {
         let Some(approver) = &self.ports.approver else {
-            let nobody = to_platform_error(&Refusal::NeedsApproval);
-            return self.turn_down(held, wish.act, nobody);
+            return self.turn_down(held, wish.act, &Refusal::NeedsApproval.into());
         };
         let mut work = lock(&self.agents);
-        let may = if work.has_left(&held.used) {
-            Err(to_platform_error(&RuntimeError::AgentLeft))
+        let may = if work.has_left(&held) {
+            Err(RuntimeError::AgentLeft)
         } else {
             let room = work.approvals.check_room(&wish.agent);
-            room.map_err(|refusal| to_platform_error(&refusal))
+            room.map_err(RuntimeError::from)
         };
         if let Err(refused) = may {
             drop(work);
-            return self.turn_down(held, wish.act, refused);
+            return self.turn_down(held, wish.act, &refused);
         }
         let id = ApprovalId::generate(&*self.ports.ids);
-        held.used.approval = Some(id.clone());
+        held.approve_in(id.clone());
         // Before anyone can answer it, so that its records are in order.
-        self.record_approval(&id, &held.used.instance, &wish, None);
+        self.record_approval(&id, &held, &wish, None);
         work.approvals.wait(Waiting {
             id: id.clone(),
             wish,
@@ -152,7 +170,7 @@ impl Runtime {
         let waiting = lock(&self.agents).approvals.take(id);
         if let Some(waiting) = waiting {
             self.conclude(waiting, answer);
-            self.give_again();
+            self.follow_answers();
         }
     }
 
@@ -163,7 +181,7 @@ impl Runtime {
         self.end_approvals(ApprovalAnswer::SessionEnded, |_| !here);
         let gone = self.gone_agents();
         self.end_approvals(ApprovalAnswer::AgentLeft, |waiting| {
-            gone.contains(&waiting.held.used.instance)
+            gone.contains(waiting.held.instance())
         });
         self.end_approvals(ApprovalAnswer::TimedOut, |waiting| {
             now.saturating_since(waiting.since) >= APPROVAL_WAIT
@@ -177,7 +195,7 @@ impl Runtime {
     fn gone_agents(&self) -> Vec<InstanceId> {
         let work = lock(&self.agents);
         let waiting = work.approvals.waiting().iter();
-        let mut gone: Vec<_> = waiting.map(|it| it.held.used.instance.clone()).collect();
+        let mut gone: Vec<_> = waiting.map(|it| it.held.instance().clone()).collect();
         drop(work);
         let admitted = self.admitted();
         gone.retain(|me| {
@@ -197,11 +215,11 @@ impl Runtime {
         for waiting in ended {
             self.conclude(waiting, answer);
         }
-        self.give_again();
+        self.follow_answers();
     }
 
-    /// Goes on with the user's `answer` to what waited. An FDC3 request then waits for
-    /// [`Self::give_again`].
+    /// Goes on with the user's `answer` to what waited. An FDC3 request, and a program that may come in,
+    /// then wait for [`Self::follow_answers`].
     pub(super) fn conclude(&self, waiting: Waiting<Held>, answer: ApprovalAnswer) {
         let Waiting {
             id,
@@ -223,9 +241,9 @@ impl Runtime {
             }
             answer => answer,
         };
-        self.record_approval(&id, &held.used.instance, &wish, Some(answer));
+        self.record_approval(&id, &held, &wish, Some(answer));
         if let Some(refused) = refusal(answer) {
-            return self.turn_down(held, wish.act, refused);
+            return self.turn_down(held, wish.act, &refused);
         }
         if answer == ApprovalAnswer::AllowedUntilSignOut {
             lock(&self.agents).approvals.stand(wish.clone(), id);
@@ -235,7 +253,10 @@ impl Runtime {
 
     /// Goes on with `held`, which the user allows to do `act`.
     fn go_on(&self, held: Held, act: Act) {
-        let Held { used, next } = held;
+        let (used, next) = match held {
+            Held::Use(used, next) => (*used, next),
+            Held::Entry(me) => return self.allow_in(&me),
+        };
         lock(&self.agents).did(&used, true);
         match next {
             Next::Call { plan, reply } => self.call_allowed(used, &act, plan, reply),
@@ -260,8 +281,12 @@ impl Runtime {
     }
 
     /// Answers `held` that it may not do `act`, as `refused` says.
-    fn turn_down(&self, held: Held, act: Act, refused: PlatformError) {
-        let Held { used, next } = held;
+    fn turn_down(&self, held: Held, act: Act, refused: &RuntimeError) {
+        let (used, next) = match held {
+            Held::Use(used, next) => (*used, next),
+            Held::Entry(me) => return self.refuse_entry(&me, refused),
+        };
+        let refused = to_platform_error(refused);
         lock(&self.agents).did(&used, false);
         match next {
             Next::Call { reply, .. } => used.recorded(&self.ports, reply)(Err(refused)),
@@ -289,9 +314,16 @@ impl Runtime {
         });
     }
 
+    /// Lets in the programs that the user allowed, and gives the desktop agent the requests again that
+    /// they answered about.
+    pub(super) fn follow_answers(&self) {
+        self.let_in();
+        self.give_again();
+    }
+
     /// Gives the desktop agent the requests again that the user has answered about: its judge then
     /// lets each through or refuses it, as they said.
-    pub(in crate::runtime) fn give_again(&self) {
+    fn give_again(&self) {
         for _ in 0..Limit::AgentCallsPerMinute.max() {
             let next = lock(&self.agents).next_decided();
             let Some((instance, request)) = next else {
@@ -311,14 +343,16 @@ impl Runtime {
     fn record_approval(
         &self,
         id: &ApprovalId,
-        instance: &InstanceId,
+        held: &Held,
         wish: &Wish,
         answer: Option<ApprovalAnswer>,
     ) {
+        let program = wish.act.program().and_then(audited);
         let asking = Asking {
             id,
-            agent: Audited::App(&wish.agent, instance),
-            tool: &wish.tool,
+            agent: Audited::App(&wish.agent, held.instance()),
+            tool: wish.tool.as_deref(),
+            program: program.as_ref(),
         };
         let event = match answer {
             None => AgentEvent::Asked(asking),
@@ -328,17 +362,25 @@ impl Runtime {
     }
 }
 
+/// `program` as audit records have it, if the desk knows anything of it.
+pub(super) fn audited(program: &Program) -> Option<AuditProgram> {
+    let Program { path, through } = program.clone();
+    let known = path.is_some() || through.is_some();
+    known.then_some(AuditProgram { path, through })
+}
+
 /// Why `answer` refuses what an agent wants, unless it allows it.
-fn refusal(answer: ApprovalAnswer) -> Option<PlatformError> {
+fn refusal(answer: ApprovalAnswer) -> Option<RuntimeError> {
     let refusal = match answer {
         ApprovalAnswer::AllowedOnce | ApprovalAnswer::AllowedUntilSignOut => return None,
-        ApprovalAnswer::AgentLeft => return Some(to_platform_error(&RuntimeError::AgentLeft)),
+        ApprovalAnswer::AgentLeft => return Some(RuntimeError::AgentLeft),
         ApprovalAnswer::Denied => Refusal::Denied,
         ApprovalAnswer::TimedOut => Refusal::NoAnswer,
         ApprovalAnswer::Closed => Refusal::Closed,
         ApprovalAnswer::SessionEnded => Refusal::SessionEnded,
         ApprovalAnswer::AgentStopped => Refusal::Stopped,
+        ApprovalAnswer::Withdrawn => Refusal::Withdrawn,
         ApprovalAnswer::Failed => Refusal::NeedsApproval,
     };
-    Some(to_platform_error(&refusal))
+    Some(refusal.into())
 }

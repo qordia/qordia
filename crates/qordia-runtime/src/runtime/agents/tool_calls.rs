@@ -28,6 +28,8 @@ struct ToolCall {
     #[serde(default)]
     input: Map<String, Value>,
     trace_id: Option<String>,
+    /// What the agent may cancel it by.
+    call_id: Option<String>,
 }
 
 impl ToolCall {
@@ -46,17 +48,24 @@ impl Runtime {
     /// `call_tool`, for `asker`.
     pub(super) fn call_tool(&self, asker: Asker<'_>, args: &Value, reply: Reply) {
         let call = read(args).and_then(|call: ToolCall| Ok((call.trace()?, call)));
-        let (trace, ToolCall { name, input, .. }) = match call {
+        let (trace, call) = match call {
             Ok(call) => call,
             Err(error) => return reply(Err(to_platform_error(&error))),
         };
+        let ToolCall {
+            name,
+            input,
+            call_id,
+            ..
+        } = call;
         let Asked::Tool(tool) = asker.grant.call(&name, &input) else {
             return self.deny(asker, Command::CallTool, reply);
         };
         let bytes = json_length(&input);
-        let Some((used, permit, reply)) = self.admit(asker, tool, bytes, trace, reply) else {
+        let Some((mut used, permit, reply)) = self.admit(asker, tool, bytes, trace, reply) else {
             return;
         };
+        used.call = call_id;
         let plan = match self.plan(asker, tool, &Value::Object(input)) {
             Ok(Continue(plan)) => plan.traced(trace),
             Ok(Break(answer)) => return used.recorded(&self.ports, reply)(Ok(answer)),

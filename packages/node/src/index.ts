@@ -6,10 +6,17 @@
  */
 import { homedir } from 'node:os';
 
-import { type ConnectOptions, type Desk, connectTo } from './desk';
-import { bridgeFolder, running } from './discovery';
+import {
+  type AgentDesk,
+  type AgentOptions,
+  type ConnectOptions,
+  type Desk,
+  connectAgentTo,
+  connectTo,
+} from './desk';
+import { type Place, bridgeFolder, running } from './discovery';
 
-export type { ConnectOptions, Desk } from './desk';
+export type { AgentDesk, AgentOptions, ConnectOptions, Desk } from './desk';
 export type { ConnectionState } from './link';
 export { type ErrorCode, type PlatformError, QordiaError } from '@qordia/protocol';
 
@@ -19,10 +26,27 @@ export { type ErrorCode, type PlatformError, QordiaError } from '@qordia/protoco
  * `unavailable` when no desk with the app runs within `timeout`.
  */
 export function connect(options: ConnectOptions = {}): Promise<Desk> {
-  const place = {
+  return connectTo(options, here(), openSocket);
+}
+
+/**
+ * As `connect`, for a program that is one of the desk's agents and acts when its own user or model
+ * says so, such as an MCP server. The desk asks its user to let an agent's program in, and this one
+ * asks for nothing until it first uses a tool or FDC3, so nobody is asked before that. Rejects with
+ * `permission_denied` for an app that is no agent. It does not join again by itself: an agent whose
+ * connection closed joins as it is next used.
+ */
+export function connectAgent(options: AgentOptions): Promise<AgentDesk> {
+  return connectAgentTo(options, here(), openSocket);
+}
+
+const openSocket = (url: string) => new WebSocket(url);
+
+/** Where a program on this computer finds the user's desks. */
+function here(): Place {
+  return {
     folder: bridgeFolder(process.platform, process.env, homedir()),
     env: process.env,
     running,
   };
-  return connectTo(options, place, (url) => new WebSocket(url));
 }

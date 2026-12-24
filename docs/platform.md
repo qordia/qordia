@@ -220,7 +220,8 @@ const tools = await agent.tools();
 const { windows } = await agent.call('list_windows');
 ```
 
-`call` waits while the desk [asks its user](agents.md#approvals) to approve what the tool does.
+`call` waits while the desk [asks its user](agents.md#approvals) to approve what the tool does. Its
+third argument takes a `traceId` for the call's audit record, and a `signal` that gives up on the call.
 
 ## Errors
 

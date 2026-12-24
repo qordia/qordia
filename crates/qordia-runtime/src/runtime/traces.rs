@@ -11,7 +11,7 @@ use qordia_core::{InstanceId, Timestamp, lock};
 use qordia_fdc3::{Delivered, Input, Outbox, request_type};
 use qordia_permissions::Command;
 
-use super::calls::Caller;
+use super::caller::Caller;
 use super::{Reply, Runtime};
 
 /// An FDC3 message from an app that has a span: who sent it, and the message.

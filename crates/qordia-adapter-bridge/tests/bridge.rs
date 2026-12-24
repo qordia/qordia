@@ -10,7 +10,7 @@ use qordia_auth::fakes::FakeEntropy;
 use qordia_core::fakes::FakeClock;
 use qordia_core::{AppId, ErrorCode, InstanceId, Limit, Timestamp};
 use qordia_permissions::Command;
-use qordia_runtime::{Answer, Bridge as _, Event, EventSink as _, Reply};
+use qordia_runtime::{Answer, Bridge as _, Event, EventSink as _, Joining, Reply};
 use qordia_types::fdc3::AppMetadata;
 use qordia_types::{BridgeDesk, BridgeFile, PlatformError};
 use serde_json::{Value, json};
@@ -44,9 +44,11 @@ impl Desk for FakeDesk {
     fn join(
         &self,
         app: &AppId,
+        joining: Joining<'_>,
         attach: Attach<'_>,
     ) -> Result<(InstanceId, AppMetadata), PlatformError> {
-        self.hear(format!("join {app}"));
+        let how = if joining.as_agent { " as an agent" } else { "" };
+        self.hear(format!("join {app}{how}"));
         if app.as_str() == "risk" {
             return Err(error(
                 ErrorCode::PermissionDenied,
@@ -147,7 +149,11 @@ fn call(uuid: &str, command: &str) -> Message {
 
 /// Connects to `bridge`, with `header` set as well when given.
 async fn connect(bridge: &Bridge, header: Option<(&'static str, &str)>) -> Result<Client, Error> {
-    let mut request = bridge.server.url().into_client_request()?;
+    connect_at(bridge.server.url(), header).await
+}
+
+async fn connect_at(url: &str, header: Option<(&'static str, &str)>) -> Result<Client, Error> {
+    let mut request = url.into_client_request()?;
     if let Some((name, value)) = header {
         request
             .headers_mut()
@@ -233,6 +239,17 @@ async fn a_program_with_its_apps_secret_joins_and_talks_to_the_desk_both_ways() 
         .await
         .unwrap();
     assert_eq!(heard_at_least(&bridge.desk, 6).await[5], "left p1");
+}
+
+#[tokio::test]
+async fn a_program_joins_as_an_agent_at_a_path_of_its_own() {
+    let bridge = bridge();
+    let url = format!("{}/agent", bridge.server.url());
+    let mut client = connect_at(&url, None).await.unwrap();
+    client.send(hello(bridge.secret("prices"))).await.unwrap();
+    assert_eq!(next(&mut client).await["type"], "WSCPDesktopAgentConnect");
+    let heard = heard_at_least(&bridge.desk, 1).await;
+    assert_eq!(heard, ["join prices as an agent"]);
 }
 
 #[tokio::test]

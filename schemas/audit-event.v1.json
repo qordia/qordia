@@ -93,6 +93,10 @@
       "description": "The tool an agent used, asked to use, or was refused.",
       "$ref": "#/definitions/AuditTool"
     },
+    "program": {
+      "description": "The program that an agent runs in, outside the desk: `approval.asked` and `approval.answered` about letting it in, and `agent.connected`.",
+      "$ref": "#/definitions/AuditProgram"
+    },
     "approval": {
       "description": "The approval it is about, or that allowed an agent's use of a tool.",
       "$ref": "#/definitions/AuditApproval"
@@ -330,7 +334,7 @@
     },
     "AuditTool": {
       "title": "AuditTool",
-      "description": "One use of a tool by an agent: never what the agent gave or got. `approval.asked` and `approval.answered` hold only its name.",
+      "description": "One use of a tool by an agent: never what the agent gave or got. `approval.asked` and `approval.answered` hold only its name, and those about letting an agent in have no tool.",
       "type": "object",
       "additionalProperties": false,
       "required": ["name"],
@@ -356,6 +360,22 @@
         },
         "traceId": {
           "description": "The trace id that the agent gave the call, if it gave one, which the FDC3 metadata of what the call sent has too.",
+          "type": "string"
+        }
+      }
+    },
+    "AuditProgram": {
+      "title": "AuditProgram",
+      "description": "The program behind an agent's connection, as far as the desk can tell.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "description": "Its path. Missing where the desk cannot tell, as when the desktop or a terminal started it.",
+          "type": "string"
+        },
+        "through": {
+          "description": "The path of the program that connected, where that only runs what it is given, such as Node.js.",
           "type": "string"
         }
       }
@@ -391,6 +411,7 @@
         { "description": "Its window was closed.", "const": "closed" },
         { "description": "The user's session locked or ended.", "const": "sessionEnded" },
         { "description": "The agent left the desk.", "const": "agentLeft" },
+        { "description": "The agent gave up on its call.", "const": "withdrawn" },
         { "description": "The person stopped the agent.", "const": "agentStopped" },
         { "description": "The desk could not show its window.", "const": "failed" }
       ]

@@ -1,6 +1,7 @@
 // `pnpm test:agents`: runs a desk on the real runtime, whose user signs in, with an agent in a
 // window and one outside the desk, which joins with `@qordia/node`. Each reads a channel through
-// FDC3 and through its tool, and is refused what changes something, whichever way it asks. The
+// FDC3 and through its tool, and is refused what changes something, whichever way it asks. The user
+// lets the one outside in first, in a window that names its program, and so does its record. The
 // audit file, which `qordia audit verify` checks, names the agent and the user for each use of a
 // tool. A third agent changes things, as the user allows and denies it. Then machine policy keeps
 // the agents off the desk. Windows only for now. See docs/agents.md.
@@ -13,7 +14,7 @@ import { call, evaluate, invoke, openApp, page, pages } from '../runtime/devtool
 import { build, drive, forget, testApp, testPolicy, writeDesk } from '../runtime/launch.mjs';
 import { SIGN_IN_PAGE, clickSignIn, serveSignIn } from '../sign-in/serve.mjs';
 import { signIn } from '../sign-in/user.mjs';
-import { approvals } from './approvals.mjs';
+import { APPROVAL, answer, approvals } from './approvals.mjs';
 
 /** @typedef {import('../runtime/devtools.mjs').Page} Page */
 /** @typedef {import('../runtime/audit.mjs').AuditRecord} AuditRecord */
@@ -82,13 +83,22 @@ async function readAndRefuse(port, pid, blotter) {
     const code = await refused(invoke('call_tool', { name: tool }), 'error.code');
     equal(code, 'permission_denied', tool);
   }
-  await outside();
+  await outside(port);
   checkRecords(pid);
 }
 
-/** What the agent outside the desk does: the same as the one in a window. */
-async function outside() {
-  const program = await connect({ appId: 'prices', desk: ID, timeout: 60_000 });
+/**
+ * What the agent outside the desk does, once it is let in: the same as the one in a window.
+ * @param {number} port
+ */
+async function outside(port) {
+  const joined = connect({ appId: 'prices', desk: ID, timeout: 60_000 });
+  const asked = await page(port, APPROVAL, 60_000);
+  const shown = /** @type {string} */ (await evaluate(asked, 'document.body.innerText'));
+  ok(shown.includes('Prices wants to use your desk'), shown);
+  ok(shown.includes(process.execPath), `it names the program that connected: ${shown}`);
+  await answer(asked, 'once');
+  const program = await joined;
   try {
     const { agent, fdc3 } = program;
     deepEqual(
@@ -130,7 +140,10 @@ function checkRecords(pid) {
   const records = auditRecords(pid);
   for (const id of ['assistant', 'prices']) {
     const its = records.filter((record) => appOf(record) === id);
-    equal(its.filter(({ type }) => type === 'agent.connected').length, 1, `${id} joined once`);
+    const connected = its.filter(({ type }) => type === 'agent.connected');
+    equal(connected.length, 1, `${id} joined once`);
+    const through = /** @type {{ through?: string } | undefined} */ (connected[0]?.['program']);
+    equal(through?.through, id === 'prices' ? process.execPath : undefined);
     const used = its.filter(({ type }) => type === 'agent.called');
     ok(
       used.every(({ user }) => user !== undefined),

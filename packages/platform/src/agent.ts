@@ -8,6 +8,11 @@ export interface CallOptions {
    * hexadecimal digits: those, such as the trace id of a W3C `traceparent`, or a UUID.
    */
   traceId?: string;
+  /**
+   * Gives up on the call once it aborts: a call that waits for the user no longer does, and what they
+   * were asked about it goes. One that the desk already carries out goes on there.
+   */
+  signal?: AbortSignal;
 }
 
 /** What an app that the desk's manifest makes an agent may do with the desk. */
@@ -34,9 +39,33 @@ export function createAgent(connection: Connection): ThisAgent {
   };
   return {
     tools: () => connection.invoke('list_tools'),
-    call: async (name, input = {}, options = {}) => {
+    call: async (name, input = {}, { traceId, signal } = {}) => {
       await (joined ??= join());
-      return connection.invoke('call_tool', { name, input, ...options });
+      signal?.throwIfAborted();
+      const callId = signal && crypto.randomUUID();
+      const answer = connection.invoke('call_tool', { name, input, traceId, callId });
+      return signal === undefined
+        ? answer
+        : unlessAborted(answer, signal, () => connection.invoke('cancel_tool', { callId }));
     },
   };
+}
+
+/** `answer`, or why `signal` aborted, if that comes first: then it is told to `cancel`. */
+function unlessAborted<T>(
+  answer: Promise<T>,
+  signal: AbortSignal,
+  cancel: () => Promise<unknown>,
+): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const abort = () => {
+      // The desk refuses the call as it is cancelled, or the connection is gone and so is the call.
+      cancel().catch(() => undefined);
+      reject(signal.reason as Error);
+    };
+    signal.addEventListener('abort', abort, { once: true });
+    answer.then(resolve, reject).finally(() => {
+      signal.removeEventListener('abort', abort);
+    });
+  });
 }

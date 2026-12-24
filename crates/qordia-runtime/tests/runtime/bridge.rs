@@ -7,7 +7,7 @@ use std::sync::Arc;
 use qordia_core::{Classify, InstanceId, Limit};
 use qordia_manifest::Manifest;
 use qordia_permissions::Command;
-use qordia_runtime::Caller;
+use qordia_runtime::{Caller, Joining};
 use qordia_types::ErrorCode;
 use qordia_types::audit_event_v1::AuditType;
 use serde_json::{Value, json};
@@ -18,16 +18,25 @@ use crate::support::{
 use crate::{choosing, roles};
 
 /// The test desk with the prices program, where nobody signs in.
-fn desk() -> Desk {
+pub(crate) fn desk() -> Desk {
     let desk = desk_for(fixture_with(push_prices), Arc::default());
     desk.runtime.start();
     desk.serve();
     desk
 }
 
+/// How a program joins that says nothing of itself.
+pub(crate) const AS_APP: Joining<'static> = Joining {
+    as_agent: false,
+    chain: &Vec::new,
+};
+
 /// The prices program, joined.
 pub(crate) fn joined(desk: &Desk) -> InstanceId {
-    desk.runtime.bridge_join(&app("prices"), |_| {}).unwrap().0
+    desk.runtime
+        .bridge_join(&app("prices"), AS_APP, |_| {})
+        .unwrap()
+        .0
 }
 
 fn last_audit(desk: &Desk) -> (AuditType, Option<ErrorCode>, Option<String>) {
@@ -38,7 +47,10 @@ fn last_audit(desk: &Desk) -> (AuditType, Option<ErrorCode>, Option<String>) {
 #[test]
 fn a_program_joins_the_agent_and_hears_from_it_through_the_bridge() {
     let desk = desk();
-    let (program, metadata) = desk.runtime.bridge_join(&app("prices"), |_| {}).unwrap();
+    let (program, metadata) = desk
+        .runtime
+        .bridge_join(&app("prices"), AS_APP, |_| {})
+        .unwrap();
     assert_eq!(metadata.app_id, "prices");
     assert_eq!(metadata.title.as_deref(), Some("Prices"));
     assert_eq!(metadata.instance_id.as_deref(), Some(program.as_str()));
@@ -90,7 +102,7 @@ fn only_a_program_of_the_desk_joins_and_each_refusal_is_recorded() {
     ] {
         let refused = desk
             .runtime
-            .bridge_join(&app(id), |_| panic!("not attached"));
+            .bridge_join(&app(id), AS_APP, |_| panic!("not attached"));
         assert_eq!(refused.unwrap_err().code(), code, "{id}");
         let (kind, audited, claimed) = last_audit(&desk);
         assert_eq!((kind, audited), (AuditType::BridgeRejected, Some(code)));
@@ -114,7 +126,7 @@ fn at_most_the_cap_of_programs_join() {
     }
     let refused = desk
         .runtime
-        .bridge_join(&app("prices"), |_| {})
+        .bridge_join(&app("prices"), AS_APP, |_| {})
         .unwrap_err();
     assert_eq!(refused.code(), ErrorCode::LimitExceeded);
 }
@@ -206,7 +218,7 @@ fn a_program_joins_only_while_someone_is_signed_in_and_is_gone_as_they_sign_out(
     desk.runtime.start();
     let early = desk
         .runtime
-        .bridge_join(&app("prices"), |_| {})
+        .bridge_join(&app("prices"), AS_APP, |_| {})
         .unwrap_err();
     assert_eq!(early.code(), ErrorCode::Unauthenticated);
     signed_in_on(&desk);
@@ -289,7 +301,7 @@ fn a_program_leaves_once_its_user_loses_its_app() {
     );
     let refused = desk
         .runtime
-        .bridge_join(&app("prices"), |_| {})
+        .bridge_join(&app("prices"), AS_APP, |_| {})
         .unwrap_err();
     assert_eq!(refused.code(), ErrorCode::NotFound);
 }

@@ -37,7 +37,7 @@ struct IntentInput {
 }
 
 /// What an agent's call does.
-pub(super) enum Plan {
+pub(in crate::runtime) enum Plan {
     /// Runs this command with these arguments.
     Run(Command, Value),
     /// The same for a command that the agent called itself, whose answer it gets as any app does.

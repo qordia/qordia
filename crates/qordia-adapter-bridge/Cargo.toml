@@ -23,6 +23,10 @@ tokio = { workspace = true, features = ["net", "rt", "sync", "time", "macros"] }
 tokio-tungstenite = { workspace = true }
 tracing = { workspace = true }
 
+[target.'cfg(windows)'.dependencies]
+qordia-sys-windows = { workspace = true }
+sysinfo = { workspace = true }
+
 [dev-dependencies]
 qordia-auth = { workspace = true, features = ["fakes"] }
 qordia-core = { workspace = true, features = ["fakes"] }

@@ -35,7 +35,8 @@ is there, and which program it is.
 - **A no ends the connection.** Then the program knows at once, whichever API it used, and there is one
   answer for each connection. One that comes back and does something is asked about again, as ADR 0024
   has no wait after a no. The tray lists agents at the door as well, so the person can stop one that
-  keeps asking.
+  keeps asking. A second program of an agent waits until the person has answered about the first. When
+  they sign out or lock the desk instead, that is no answer, and the program may join again.
 - **The window says which program it is, as far as the desk can tell.** Through `npx` the program that
   connects is always `node.exe`, which tells nobody anything. So the desk looks up the process behind
   the connection, then its parents, past shells and interpreters, and shows the first that is neither,
@@ -43,7 +44,8 @@ is there, and which program it is.
   uses process ids again.
 - **"Allow until sign-out" covers the agent and that program.** It is not offered where the desk cannot
   name one: when it was started from a terminal, the desktop or a service, as a yes would then cover
-  whatever else is started from there.
+  whatever else is started from there. The desk knows those by their names. An editor with a terminal
+  in it counts as the program, and a yes covers what is started from that terminal too.
 - **On macOS the desk does not name the program yet.** That needs a system call of its own, or a crate
   that reads every process's open files. The window says that it cannot tell.
 - **A headless desk lets an agent in without asking.** Nobody is there to ask, and a service that only
