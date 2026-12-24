@@ -27,8 +27,9 @@ can pin one, and update it. Three things shape the design:
 
 ### A release
 
-- **Versions come from Changesets alone.** `@qordia/cli`, `create-qordia` and `@qordia/runtime-*`
-  move together, so the CLI's version is the runtime's and names the tag `v<version>`. A
+- **Versions come from Changesets alone.** `@qordia/cli`, `create-qordia`, `@qordia/mcp-server` and
+  `@qordia/runtime-*` move together, so the CLI's version is the runtime's, names the tag
+  `v<version>`, and is the version of the MCP server that `qordia add agent` sets a client up with. A
   pre-release goes `0.1.0-rc.0`, `0.1.0-rc.1` (a new changeset each time), then `0.1.0`. After
   `changeset version`, `pnpm version-packages` copies that version into the workspace's
   `Cargo.toml`, which Tauri reads as the `tauri.conf.json` files name no version, and the release

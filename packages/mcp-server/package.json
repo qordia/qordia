@@ -1,0 +1,35 @@
+{
+  "name": "@qordia/mcp-server",
+  "version": "0.1.0-rc.2",
+  "description": "A Qordia desk as an MCP server: Claude Desktop, VS Code, Cursor and other MCP clients use the desk as one of its agents, with its user's approval.",
+  "license": "MIT OR Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/qordia/qordia.git",
+    "directory": "packages/mcp-server"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "qordia-mcp-server": "./dist/cli.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsup src/cli.ts --format esm --clean",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@finos/fdc3-standard": "3.0.1",
+    "@modelcontextprotocol/server": "2.6.0",
+    "@qordia/node": "workspace:*",
+    "@qordia/protocol": "workspace:*"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "2.6.0",
+    "@qordia/testing": "workspace:*"
+  }
+}

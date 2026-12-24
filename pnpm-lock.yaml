@@ -372,6 +372,28 @@ importers:
         specifier: workspace:*
         version: link:../protocol
 
+  packages/mcp-server:
+    dependencies:
+      '@finos/fdc3-standard':
+        specifier: 3.0.1
+        version: 3.0.1
+      '@modelcontextprotocol/server':
+        specifier: 2.6.0
+        version: 2.6.0
+      '@qordia/node':
+        specifier: workspace:*
+        version: link:../node
+      '@qordia/protocol':
+        specifier: workspace:*
+        version: link:../protocol
+    devDependencies:
+      '@modelcontextprotocol/client':
+        specifier: 2.6.0
+        version: 2.6.0
+      '@qordia/testing':
+        specifier: workspace:*
+        version: link:../testing
+
   packages/module:
     dependencies:
       '@finos/fdc3-standard':

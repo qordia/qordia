@@ -3,7 +3,7 @@
   "baseBranch": "main",
   "access": "public",
   "ignore": [],
-  "fixed": [["@qordia/cli", "create-qordia", "@qordia/runtime-*"]],
+  "fixed": [["@qordia/cli", "create-qordia", "@qordia/mcp-server", "@qordia/runtime-*"]],
   "linked": [],
   "stagedPublishing": false,
   "format": "auto",
