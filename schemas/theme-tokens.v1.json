@@ -18,6 +18,7 @@
     { "text": "color.danger", "on": "color.surface", "ratio": 4.5 },
     { "text": "color.danger", "on": "color.surfaceRaised", "ratio": 4.5 },
     { "text": "chrome.titleBar.text", "on": "chrome.titleBar.background", "ratio": 4.5 },
+    { "text": "chrome.agent.text", "on": "chrome.agent.background", "ratio": 4.5 },
     { "text": "color.focus", "on": "color.surface", "ratio": 3 },
     { "text": "color.focus", "on": "color.surfaceRaised", "ratio": 3 },
     { "text": "color.border", "on": "color.surface", "ratio": 3 },
@@ -41,6 +42,8 @@
     "chrome.titleBar.background",
     "chrome.titleBar.text",
     "chrome.titleBar.border",
+    "chrome.agent.background",
+    "chrome.agent.text",
     "space.xs",
     "space.sm",
     "space.md",
@@ -162,6 +165,18 @@
     },
     "chrome.titleBar.border": {
       "description": "The border of the desk's windows.",
+      "type": "string",
+      "x-token-type": "color",
+      "x-forced-color": "CanvasText"
+    },
+    "chrome.agent.background": {
+      "description": "The background of the title bar of a window that an agent changed, until its user goes to it.",
+      "type": "string",
+      "x-token-type": "color",
+      "x-forced-color": "Canvas"
+    },
+    "chrome.agent.text": {
+      "description": "The title in the title bar of a window that an agent changed.",
       "type": "string",
       "x-token-type": "color",
       "x-forced-color": "CanvasText"

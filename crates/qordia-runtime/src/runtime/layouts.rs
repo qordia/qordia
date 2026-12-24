@@ -27,6 +27,8 @@ pub(super) struct Next {
     since: Timestamp,
     /// The layout, or `None` for the one a new session starts with.
     snapshot: Option<WorkspaceSnapshot>,
+    /// The agent that opens it, if one does.
+    by: Option<AppId>,
     /// Whether it may come with the first sync, as the user is new to this computer.
     syncs: bool,
 }
@@ -55,9 +57,10 @@ pub(super) struct Layout {
 }
 
 impl Runtime {
-    /// The calls about workspaces, most of them about `name`.
+    /// The calls about workspaces, most of them about `name`, from the instance `me`.
     pub(super) fn run_workspaces(
         &self,
+        me: &InstanceId,
         command: Command,
         name: Option<Key>,
     ) -> Result<Answer, RuntimeError> {
@@ -65,7 +68,9 @@ impl Runtime {
             Command::ListWorkspaces => {
                 return Ok(Answer::Workspaces(self.layouts(self.user()?).list()?));
             }
-            Command::RestoreWorkspace => self.restore_workspace(&need(name, "name")?)?,
+            Command::RestoreWorkspace => {
+                self.restore_workspace(&need(name, "name")?, self.agent_of(me))?;
+            }
             Command::DeleteWorkspace => self.layouts(self.user()?).remove(&need(name, "name")?)?,
             Command::SetDefaultWorkspace => self.set_default_workspace(name.as_ref())?,
             other => {
@@ -76,15 +81,20 @@ impl Runtime {
         Ok(Answer::Passed)
     }
 
-    /// `restore_workspace`: closes every window, and then opens the workspace `name`.
-    pub(super) fn restore_workspace(&self, name: &Key) -> Result<(), RuntimeError> {
+    /// `restore_workspace`: closes every window, and then opens the workspace `name`, for the agent
+    /// `by` if one asked.
+    fn restore_workspace(&self, name: &Key, by: Option<AppId>) -> Result<(), RuntimeError> {
         let user = self.viewer()?;
         let snapshot = self.workspace(user.clone(), name)?;
-        self.open_layout(user, Some(snapshot));
+        self.open_layout(user, Some(snapshot), by);
         Ok(())
     }
 
-    fn workspace(&self, user: UserKey, name: &Key) -> Result<WorkspaceSnapshot, RuntimeError> {
+    pub(super) fn workspace(
+        &self,
+        user: UserKey,
+        name: &Key,
+    ) -> Result<WorkspaceSnapshot, RuntimeError> {
         let found = self.layouts(user).get(name)?;
         found.ok_or_else(|| RuntimeError::NoWorkspace(name.clone()))
     }
@@ -115,8 +125,14 @@ impl Runtime {
     }
 
     /// Closes every window, and then opens `snapshot`, or what a new session of `user` starts with.
-    /// A headless desk opens none, so it never saves one over the user's.
-    pub(super) fn open_layout(&self, user: UserKey, snapshot: Option<WorkspaceSnapshot>) {
+    /// The agent `by` asked for it, if one did. A headless desk opens none, so it never saves one over
+    /// the user's.
+    pub(super) fn open_layout(
+        &self,
+        user: UserKey,
+        snapshot: Option<WorkspaceSnapshot>,
+        by: Option<AppId>,
+    ) {
         if self.headless {
             return;
         }
@@ -127,6 +143,7 @@ impl Runtime {
             user,
             since: self.ports.clock.now(),
             snapshot,
+            by,
             syncs,
         });
     }
@@ -141,7 +158,7 @@ impl Runtime {
         };
         match next.snapshot {
             Some(snapshot) => {
-                self.restore(snapshot);
+                self.restore(snapshot, next.by.as_ref());
             }
             None => self.open_first(user),
         }
@@ -199,7 +216,7 @@ impl Runtime {
         let layouts = self.layouts(user);
         if layouts
             .choices(team, failed)
-            .any(|snapshot| self.restore(snapshot))
+            .any(|snapshot| self.restore(snapshot, None))
         {
             return;
         }
@@ -219,8 +236,9 @@ impl Runtime {
         }
     }
 
-    /// Opens the windows in `snapshot`, with what their channels held. Returns whether any opens.
-    fn restore(&self, snapshot: WorkspaceSnapshot) -> bool {
+    /// Opens the windows in `snapshot`, with what their channels held, for the agent `by` if one asked.
+    /// Returns whether any opens.
+    fn restore(&self, snapshot: WorkspaceSnapshot, by: Option<&AppId>) -> bool {
         let reserved = snapshot.windows.into_iter().filter_map(|window| {
             let instance = self.reserve(&window);
             let failed = |error| match error {
@@ -239,7 +257,7 @@ impl Runtime {
         self.agent().restore(snapshot.channels, &windows);
         let monitors = self.monitors_now();
         let opened = windows.into_iter().filter(|(window, instance)| {
-            let opened = self.reopen(window, instance, &monitors);
+            let opened = self.reopen(window, instance, &monitors, by);
             if let Err(error) = &opened {
                 tracing::warn!(%error, app = window.app_id, "cannot restore a window");
                 self.fdc3_gone(instance);
@@ -259,6 +277,7 @@ impl Runtime {
         window: &SavedWindow,
         instance: &InstanceId,
         monitors: &[Monitor],
+        by: Option<&AppId>,
     ) -> Result<(), RuntimeError> {
         let app = self.app_of(instance)?;
         let place = restore(&window.monitor, &window.bounds, monitors);
@@ -266,6 +285,7 @@ impl Runtime {
             spot: place.map(|(corner, _)| Spot::Corner(corner)),
             size: place.map(|(_, size)| size),
             state: window.state.clone(),
+            by: by.cloned(),
         };
         self.open_window(app, instance, start)
     }

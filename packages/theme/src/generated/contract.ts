@@ -5,6 +5,8 @@
  * format, and its CSS custom property.
  */
 export const CONTRACT = {
+  "chrome.agent.background": { type: "color", variable: "--q-chrome-agent-background" },
+  "chrome.agent.text": { type: "color", variable: "--q-chrome-agent-text" },
   "chrome.titleBar.background": { type: "color", variable: "--q-chrome-title-bar-background" },
   "chrome.titleBar.border": { type: "color", variable: "--q-chrome-title-bar-border" },
   "chrome.titleBar.text": { type: "color", variable: "--q-chrome-title-bar-text" },

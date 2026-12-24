@@ -1,6 +1,8 @@
-//! Agents: whether a desk may have any, and which.
+//! Agents: whether a desk may have any, which, and what they need approval for.
 
 use qordia_core::AppId;
+
+pub use qordia_types::policy_v1::AgentApprovals;
 
 use crate::decide::Policies;
 use crate::error::{PolicyError, refuse};
@@ -12,6 +14,8 @@ pub(crate) struct Agents {
     enabled: bool,
     /// `AllowedAgents`.
     allowed: Option<Vec<AppId>>,
+    approvals: Option<AgentApprovals>,
+    standing_grants: bool,
 }
 
 impl Agents {
@@ -21,6 +25,12 @@ impl Agents {
         Self {
             enabled: reader.flag("AgentsEnabled", false),
             allowed: reader.list("AllowedAgents", app, fix),
+            approvals: reader.choice(
+                "AgentApprovals",
+                (AgentApprovals::Read, "read"),
+                "change or read",
+            ),
+            standing_grants: reader.flag("AgentStandingGrants", false),
         }
     }
 }
@@ -47,5 +57,18 @@ impl Policies {
             return Err(refuse(settings.level, key, problem, "ask IT to allow it"));
         }
         Ok(())
+    }
+
+    /// `AgentApprovals`: read if any level says so. Not set: change.
+    #[must_use]
+    pub fn agent_approvals(&self) -> AgentApprovals {
+        let set = self.levels.iter().filter_map(|s| s.agents.approvals);
+        set.min().unwrap_or(AgentApprovals::Change)
+    }
+
+    /// `AgentStandingGrants`: whether a person may allow an agent the same until they sign out.
+    #[must_use]
+    pub fn agent_standing_grants(&self) -> bool {
+        self.levels.iter().all(|s| s.agents.standing_grants)
     }
 }

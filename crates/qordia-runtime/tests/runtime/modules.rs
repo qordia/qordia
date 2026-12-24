@@ -9,7 +9,7 @@ use qordia_runtime::{Caller, Fetched};
 use qordia_types::ErrorCode;
 use qordia_windows::fakes::Request;
 use qordia_windows::{
-    Content, Corner, HostError, HostEvent, Kind, Position, Size, Spot, WindowSpec,
+    Content, Corner, HostError, HostEvent, Keyboard, Kind, Position, Size, Spot, WindowSpec,
 };
 use serde_json::{Value, json};
 use url::Url;
@@ -63,7 +63,7 @@ fn a_module_window_opens_hidden_once_someone_signs_in() {
     let path = "/".to_owned();
     assert_eq!(spec.content, Content::Bundle { path });
     assert_eq!((spec.size.width(), spec.size.height()), (480, 360));
-    assert!(spec.style.always_on_top && !spec.focusable);
+    assert!(spec.style.always_on_top && spec.keyboard == Keyboard::Never);
 }
 
 #[test]

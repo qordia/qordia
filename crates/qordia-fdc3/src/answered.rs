@@ -75,12 +75,21 @@ impl Answered {
     }
 
     /// The type of the response to the same request that follows this one, if one does: the first
-    /// to a raise says who handles the intent, and the next brings its result.
+    /// to a raise says who handles the intent, and the next brings its result. One that leaves a
+    /// choice of apps has no result.
     #[must_use]
     pub fn followed_by(&self) -> Option<&'static str> {
         let raise = ["raiseIntentResponse", "raiseIntentForContextResponse"];
-        let follows = self.outcome.is_ok() && raise.contains(&self.kind.as_str());
-        follows.then_some("raiseIntentResultResponse")
+        let resolved = |Brought(payload): &Brought| payload.contains_key("intentResolution");
+        let follows = self.outcome.as_ref().is_ok_and(resolved);
+        (follows && raise.contains(&self.kind.as_str())).then_some("raiseIntentResultResponse")
+    }
+
+    /// Whether an answer of this type is about a context: not one that says that an app opened, or
+    /// that a context is shared.
+    #[must_use]
+    pub fn brings_context(&self) -> bool {
+        !matches!(self.kind.as_str(), "openResponse" | "broadcastResponse")
     }
 }
 

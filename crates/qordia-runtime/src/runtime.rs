@@ -9,6 +9,7 @@ mod choices;
 mod choosing;
 mod commanding;
 mod copying;
+mod describing;
 mod desk_settings;
 mod edges;
 mod extensions;
@@ -21,6 +22,7 @@ mod intercepting;
 mod layouts;
 mod leaving;
 mod locales;
+mod marking;
 mod modules;
 mod monitors;
 mod notifying;
@@ -42,11 +44,12 @@ mod theming;
 mod traces;
 mod windows;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock};
 
 use core::time::Duration;
+use qordia_agents::Approving;
 use qordia_auth::Broker;
 use qordia_core::{AppId, AppKey, InstanceId, Timestamp, lock};
 use qordia_fdc3::Agent;
@@ -72,6 +75,7 @@ use crate::activity::Activity;
 use crate::error::RuntimeError;
 use crate::reloading::Reloading;
 use choosing::Choosing;
+use describing::Waiting;
 use edges::Edges;
 use intercepting::Intercepting;
 use layouts::Layout;
@@ -81,9 +85,9 @@ use monitors::Monitors;
 use notifying::Notifying;
 use publishing::TeamChange;
 use recovering::Recovering;
-use roles::Admitted;
+use roles::{Admitted, Has};
 use session::Session;
-use windows::{Owned, Start, Waiting};
+use windows::{Owned, Start};
 
 /// How often the host lets time pass, with [`Runtime::tick`]. A wait times out at most this
 /// long after its deadline.
@@ -115,6 +119,9 @@ pub struct Runtime {
     agent: Mutex<Agent>,
     /// What the desk's agents have in hand. Taken after the agent, and held only to read or write it.
     agents: Mutex<agents::AtWork>,
+    /// When the user approves what agents do.
+    approving: Approving,
+    marks: Mutex<marking::Marks>,
     /// The intent choices waiting for the user. Held only to read or write them.
     choosing: Mutex<Choosing>,
     /// The notifications waiting for the notification center. Held only to read or write them.
@@ -202,17 +209,15 @@ impl Runtime {
     #[must_use]
     pub fn new(manifest: Manifest, modules: Registry, ports: Ports) -> Self {
         ports.audit.begin();
-        let admitted = Arc::new(Admitted::new(&manifest, &modules, BTreeSet::new(), false));
+        let approving = Approving::by(ports.approver.is_some());
+        let admitted = Admitted::new(&manifest, &modules, Has::default(), false, approving);
+        let admitted = Arc::new(admitted);
         let agent = Agent::new(Arc::clone(&admitted.directory));
         let broker = manifest
             .auth()
             .map(|auth| Broker::new(manifest.desk_id(), auth));
         let keys = Mutex::new(admitted.modules.commands().to_vec());
-        let documents = Documents {
-            store: Arc::clone(&ports.state),
-            by: InstanceId::generate(&*ports.ids).to_string().into(),
-            edited: ports.sync.as_ref().map(|sync| sync.due.clone()),
-        };
+        let documents = ports.documents();
         Self {
             manifest,
             all_modules: modules,
@@ -223,6 +228,8 @@ impl Runtime {
             edges: Mutex::default(),
             agent: Mutex::new(agent),
             agents: Mutex::default(),
+            approving,
+            marks: Mutex::default(),
             choosing: Mutex::default(),
             notifying: Mutex::default(),
             handling: Mutex::default(),
@@ -314,6 +321,7 @@ impl Runtime {
         self.recover_tick();
         self.extensions_tick();
         self.reload_modules();
+        self.agents_tick();
         self.ports.audit.tick();
     }
 

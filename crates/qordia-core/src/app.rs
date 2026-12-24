@@ -22,6 +22,14 @@ impl IdKind for Instance {
 /// One running instance of an app (FDC3 `AppIdentifier.instanceId`).
 pub type InstanceId = Id<Instance>;
 
+/// Marker for [`ApprovalId`].
+pub enum Approval {}
+impl IdKind for Approval {
+    const NAME: &'static str = "approval";
+}
+/// One question to the person at the desk, whether an agent may do something.
+pub type ApprovalId = Id<Approval>;
+
 /// An app id without its directory: `chart@apps.acme.example` is `chart`. FDC3 finds an app by
 /// either.
 #[must_use]

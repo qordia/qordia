@@ -3,12 +3,13 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use qordia_agents::{Asked, Calls, Catalogue, Grant, Refusal, Tool};
-use qordia_core::{AppId, Timestamp};
+use qordia_agents::{Approving, Asked, Calls, Catalogue, Grant, Permit, Refusal, Tool};
+use qordia_core::{AppId, InstanceId, Timestamp};
+use qordia_fdc3::Handler;
 use qordia_manifest::{Manifest, parse};
-use qordia_permissions::Principal;
+use qordia_permissions::{Command, Principal};
 use qordia_types::fdc3::AppRequest;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 use url::Url;
 
 pub(crate) const READ: [&str; 5] = [
@@ -79,31 +80,56 @@ pub(crate) fn desk(tools: &[&str]) -> Manifest {
     parse(manifest.to_string().as_bytes(), &at).unwrap()
 }
 
-/// The grant of the agent of `desk`, for a user with `roles`.
-pub(crate) fn grant_for(desk: &Manifest, roles: &BTreeSet<String>) -> Grant {
+/// The rules of a desk that no policy narrows.
+pub(crate) const ASKS: Approving = Approving::by(true);
+
+/// The grant of the agent of `desk`, for a user with `roles` who approves as `approving` says.
+pub(crate) fn grant_for(desk: &Manifest, roles: &BTreeSet<String>, approving: Approving) -> Grant {
     let apps = desk.apps().iter();
     let theirs = apps.filter(|app| Principal::App(app).is_for(roles));
     let catalogue = Arc::new(Catalogue::new(theirs));
-    Grant::of(&desk.apps()[0], &catalogue).unwrap()
+    Grant::of(&desk.apps()[0], &catalogue, approving).unwrap()
+}
+
+pub(crate) fn grant_when(approving: Approving, tools: &[&str]) -> Grant {
+    let trader = BTreeSet::from(["trader".to_owned()]);
+    grant_for(&desk(tools), &trader, approving)
 }
 
 pub(crate) fn grant(tools: &[&str]) -> Grant {
-    grant_for(&desk(tools), &BTreeSet::from(["trader".to_owned()]))
+    grant_when(ASKS, tools)
 }
 
 pub(crate) fn usable(grant: &Grant) -> Vec<String> {
     grant.tools().into_iter().map(|tool| tool.name).collect()
 }
 
-/// Why an agent that has `grant`, and `waiting` intents that wait, may not make its first use of
-/// `tool`.
-pub(crate) fn refusal(grant: &Grant, tool: &Tool, waiting: usize) -> Option<Refusal> {
+/// How an agent that has `grant`, and `waiting` intents that wait, may make its first use of `tool`.
+pub(crate) fn permit(grant: &Grant, tool: &Tool, waiting: usize) -> Result<Permit, Refusal> {
     let (agent, now) = (
         AppId::parse("assistant").unwrap(),
         Timestamp::from_millis(0),
     );
-    let used = Calls::default().admit(&agent, grant, tool, waiting, now);
-    used.err()
+    Calls::default().admit(&agent, grant, tool, waiting, now)
+}
+
+/// The same for the tool `name`.
+pub(crate) fn permit_of(grant: &Grant, name: &str) -> Result<Permit, Refusal> {
+    match grant.call(name, &Map::new()) {
+        Asked::Tool(tool) => permit(grant, tool, 0),
+        _ => Err(Refusal::NotForAgents),
+    }
+}
+
+/// What the agent's instance `me` asks for with `command` and `args`.
+pub(crate) fn asks(grant: &Grant, command: Command, args: &Value) -> String {
+    let me = InstanceId::parse("me").unwrap();
+    named(grant.command(command, args, &me)).to_owned()
+}
+
+/// Where a raise of `intent` goes, if `app` takes it, which `runs`.
+pub(crate) const fn to<'a>(app: &'a AppId, intent: &'a str, runs: bool) -> Handler<'a> {
+    Handler { app, intent, runs }
 }
 
 /// What `asked` comes to: the name of a tool, `own` or `never`.

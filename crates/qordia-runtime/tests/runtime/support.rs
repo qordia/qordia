@@ -27,7 +27,7 @@ use qordia_runtime::{
 };
 use qordia_theme::fakes::SetLook;
 use qordia_types::{ErrorCode, PlatformError};
-use qordia_windows::fakes::{FakeWindowHost, Request};
+use qordia_windows::fakes::{FakeApprover, FakeWindowHost, Request};
 use qordia_windows::{Corner, HostEvent, Size, WindowState};
 use qordia_workspace::fakes::MemoryStore;
 use serde_json::{Value, json};
@@ -115,6 +115,8 @@ impl Answered {
 pub(crate) struct Desk {
     pub(crate) runtime: Runtime,
     pub(crate) host: Arc<FakeWindowHost>,
+    /// The windows that ask the user to approve what agents do.
+    pub(crate) approver: Arc<FakeApprover>,
     pub(crate) events: Arc<RecordingEvents>,
     pub(crate) notifier: Arc<RecordingNotifier>,
     pub(crate) hotkeys: Arc<RecordingHotkeys>,
@@ -292,6 +294,7 @@ pub(crate) fn desk_for(manifest: Manifest, store: Arc<MemoryStore>) -> Desk {
 /// The desk's other fakes.
 #[derive(Default)]
 struct Fakes {
+    approver: Arc<FakeApprover>,
     idp: Arc<FakeIdp>,
     browser: Arc<FakeBrowser>,
     secrets: Arc<MemorySecrets>,
@@ -321,6 +324,7 @@ pub(crate) fn desk_with(
     let fakes = Fakes::default();
     let ports = Ports {
         host: host.clone(),
+        approver: Some(fakes.approver.clone()),
         ids: Arc::new(SequentialIdGen::new()),
         events: events.clone(),
         notifier: notifier.clone(),
@@ -343,6 +347,7 @@ pub(crate) fn desk_with(
     Desk {
         runtime: Runtime::new(manifest, modules, ports),
         host,
+        approver: fakes.approver,
         events,
         notifier,
         hotkeys,

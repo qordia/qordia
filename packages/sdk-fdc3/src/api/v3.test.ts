@@ -57,6 +57,23 @@ async function listenOnTrades(
   return heard;
 }
 
+describe('waiting for the agent', () => {
+  it("gives the desk's user more time to approve what an agent asks", async () => {
+    vi.useFakeTimers();
+    const messaging = new QordiaMessaging({ appId: 'chart', instanceId: 'c1' }, () => undefined);
+    const waits = [0, 60_000].map(async (approvalWaitMs) => {
+      const start = Date.now();
+      const fdc3 = createDesktopAgent(messaging, () => Promise.resolve(), approvalWaitMs);
+      await expect(fdc3.getUserChannels()).rejects.toThrow('ApiTimeout');
+      return Date.now() - start;
+    });
+    await vi.runAllTimersAsync();
+    vi.useRealTimers();
+
+    expect(await Promise.all(waits)).toEqual([10_000, 70_000]);
+  });
+});
+
 describe('delivery from the agent', () => {
   afterEach(() => {
     vi.useRealTimers();

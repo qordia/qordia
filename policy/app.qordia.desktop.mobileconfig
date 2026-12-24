@@ -15,6 +15,10 @@
 						<dict>
 							<key>mcx_preference_settings</key>
 							<dict>
+								<key>AgentApprovals</key>
+								<string>change</string>
+								<key>AgentStandingGrants</key>
+								<true/>
 								<key>AgentsEnabled</key>
 								<true/>
 								<key>AllowedAgents</key>

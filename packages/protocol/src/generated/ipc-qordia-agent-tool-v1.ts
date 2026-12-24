@@ -89,7 +89,137 @@ export interface GetContext {
  */
 export interface ListWindows {}
 /**
- * What `get_context` and the tools of intents answer.
+ * Share an FDC3 context, such as an instrument, with the apps on a channel of the desk, as if the user had selected it. The user approves it first.
+ *
+ * This interface was referenced by `AgentTool`'s JSON-Schema
+ * via the `definition` "ShareContext".
+ */
+export interface ShareContext {
+  /**
+   * The context: an object whose `type` says what it is, such as fdc3.instrument.
+   */
+  context: {
+    [k: string]: unknown;
+  };
+  /**
+   * The channel to share it on: fdc3.channel.1 to fdc3.channel.8, or an app channel. Leave it out for the user channel you are on.
+   */
+  channelId?: string;
+}
+/**
+ * Have an app handle an FDC3 intent, such as ViewChart, with a context. It opens the app if need be. When several apps handle the intent, the answer lists them: call it again with the appId of one. For an intent that is a tool of its own, use that tool. The user approves it first.
+ *
+ * This interface was referenced by `AgentTool`'s JSON-Schema
+ * via the `definition` "RaiseIntent".
+ */
+export interface RaiseIntent {
+  /**
+   * The intent, such as ViewChart.
+   */
+  intent: string;
+  /**
+   * The context: an object whose `type` says what it is, such as fdc3.instrument.
+   */
+  context: {
+    [k: string]: unknown;
+  };
+  /**
+   * The app to handle it, as find_apps names it. Leave it out when one app handles it.
+   */
+  appId?: string;
+}
+/**
+ * Open an app of the desk in a new window, with a context if you give one. The user approves it first.
+ *
+ * This interface was referenced by `AgentTool`'s JSON-Schema
+ * via the `definition` "OpenApp".
+ */
+export interface OpenApp {
+  /**
+   * The app, as find_apps names it.
+   */
+  appId: string;
+  /**
+   * The context: an object whose `type` says what it is, such as fdc3.instrument.
+   */
+  context?: {
+    [k: string]: unknown;
+  };
+}
+/**
+ * Move, resize, bring to the front or close one window of the desk. The user approves it first.
+ *
+ * This interface was referenced by `AgentTool`'s JSON-Schema
+ * via the `definition` "ArrangeWindows".
+ */
+export interface ArrangeWindows {
+  /**
+   * The window, as list_windows names it.
+   */
+  instanceId: string;
+  /**
+   * What to do: `move` needs x and y, `resize` needs width and height, and `focus` and `close` need nothing else.
+   */
+  action: 'move' | 'resize' | 'focus' | 'close';
+  /**
+   * The left edge to move to, in pixels.
+   */
+  x?: number;
+  /**
+   * The top edge to move to, in pixels.
+   */
+  y?: number;
+  /**
+   * The new width, in pixels.
+   */
+  width?: number;
+  /**
+   * The new height, in pixels.
+   */
+  height?: number;
+}
+/**
+ * Save the open windows as a workspace of the user's, in place of the one with that name if there is one. The user approves it first.
+ *
+ * This interface was referenced by `AgentTool`'s JSON-Schema
+ * via the `definition` "SaveWorkspace".
+ */
+export interface SaveWorkspace {
+  /**
+   * The workspace's name.
+   */
+  name: string;
+}
+/**
+ * Close every window of the desk and open a workspace that the user saved. The user approves it first.
+ *
+ * This interface was referenced by `AgentTool`'s JSON-Schema
+ * via the `definition` "RestoreWorkspace".
+ */
+export interface RestoreWorkspace {
+  /**
+   * The workspace's name.
+   */
+  name: string;
+}
+/**
+ * Show the user a notification in your name. The user approves it first.
+ *
+ * This interface was referenced by `AgentTool`'s JSON-Schema
+ * via the `definition` "Notify".
+ */
+export interface Notify {
+  /**
+   * Its title, on one line.
+   */
+  title: string;
+  /**
+   * Its text.
+   */
+  body?: string;
+}
+/**
+ * What `get_context`, `raise_intent` and the tools of intents answer.
  *
  * This interface was referenced by `AgentTool`'s JSON-Schema
  * via the `definition` "ToolContext".

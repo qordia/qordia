@@ -54,9 +54,9 @@ pub fn serve_theme<R: Runtime>(
             .map(|files| (theme.package().assets().clone(), files.clone())),
     });
     let builder = builder.manage(Brand::new(theme, pages));
-    register(builder, THEME_SCHEME.to_owned(), move |method, path| {
-        serve(&shown, method, path)
-    })
+    let respond =
+        move |label: &str, method: &Method, path: &str| serve(&shown, label, method, path);
+    register(builder, THEME_SCHEME.to_owned(), respond)
 }
 
 /// The address of the theme's file at `file`, such as `assets/acme sans.woff2`, as pages load it.
@@ -78,12 +78,13 @@ fn theme_file(file: &str) -> Option<Url> {
     Some(url)
 }
 
-/// The response to one request for the page or asset at `path` of `shown`.
-fn serve(shown: &Shown, method: &Method, path: &str) -> Served {
+/// The response to one request of the webview labelled `label` for the page or asset at `path` of
+/// `shown`.
+fn serve(shown: &Shown, label: &str, method: &Method, path: &str) -> Served {
     if method != Method::GET {
         return status(StatusCode::METHOD_NOT_ALLOWED);
     }
-    if let Some(page) = shown.pages.at(path) {
+    if let Some(page) = shown.pages.at(label, path) {
         return found_under(page.into_bytes(), HTML, PAGE_POLICY);
     }
     // Only a path the theme's assets name matches, so none leaves its folder, however long.
@@ -127,7 +128,10 @@ fn found_under(body: Vec<u8>, content_type: &'static str, policy: &'static str) 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::approval_page;
     use crate::own_pages::about_text;
+    use qordia_core::ApprovalId;
+    use qordia_core::fakes::SequentialIdGen;
     use qordia_theme::{MemoryTheme, ThemeFile};
 
     fn served() -> (Assets, ThemeFiles) {
@@ -169,7 +173,7 @@ mod tests {
     #[test]
     fn only_the_themes_assets_are_served_and_nothing_in_them_runs() {
         let shown = with_assets(Some(served()));
-        let get = |path: &str| serve(&shown, &Method::GET, path);
+        let get = |path: &str| serve(&shown, "app", &Method::GET, path);
         let logo = get("/assets/logo.svg");
         assert_eq!(logo.status(), StatusCode::OK);
         assert_eq!(logo.body().as_ref(), b"<svg/>");
@@ -183,9 +187,9 @@ mod tests {
         for other in ["/assets/extra.js", "/qordia-theme.json", "/", "/../x"] {
             assert_eq!(get(other).status(), StatusCode::NOT_FOUND, "{other}");
         }
-        let post = serve(&shown, &Method::POST, "/assets/logo.svg");
+        let post = serve(&shown, "app", &Method::POST, "/assets/logo.svg");
         assert_eq!(post.status(), StatusCode::METHOD_NOT_ALLOWED);
-        let none = serve(&with_assets(None), &Method::GET, "/assets/logo.svg");
+        let none = serve(&with_assets(None), "app", &Method::GET, "/assets/logo.svg");
         assert_eq!(none.status(), StatusCode::NOT_FOUND, "no theme's files");
     }
 
@@ -197,7 +201,7 @@ mod tests {
         let huge = vec![0; qordia_core::Limit::ThemeAssetBytes.max() + 1];
         files.insert("assets/huge.png", huge);
         let shown = with_assets(Some((assets, ThemeFiles::new(files))));
-        let get = |path: &str| serve(&shown, &Method::GET, path).status();
+        let get = |path: &str| serve(&shown, "app", &Method::GET, path).status();
         assert_eq!(get("/assets/huge.png"), StatusCode::PAYLOAD_TOO_LARGE);
         assert_eq!(get("/assets/logo.svg"), StatusCode::NOT_FOUND);
     }
@@ -223,15 +227,40 @@ mod tests {
         files.insert(long.clone(), b"long".to_vec());
         let shown = with_assets(Some((assets, ThemeFiles::new(files))));
         let url = Url::parse(&theme_file_url(&long).unwrap()).unwrap();
-        let response = serve(&shown, &Method::GET, url.path());
+        let response = serve(&shown, "app", &Method::GET, url.path());
         assert_eq!(response.body().as_ref(), b"long");
+    }
+
+    #[test]
+    fn an_approvals_page_is_for_its_own_window_while_it_waits() {
+        let shown = with_assets(None);
+        let ids = SequentialIdGen::new();
+        let [id, other] = [ApprovalId::generate(&ids), ApprovalId::generate(&ids)];
+        for id in [&id, &other] {
+            shown.pages.ask(id, &approval_page::tests::text(true));
+        }
+        let get = |label: &str, path: &str| serve(&shown, label, &Method::GET, path).status();
+        let (its, page) = (approval_page::label(&id), approval_page::path(&id));
+        assert_eq!(get(&its, &page), StatusCode::OK);
+        for label in ["about", "app:chart:1", &approval_page::label(&other)] {
+            assert_eq!(get(label, &page), StatusCode::NOT_FOUND, "{label}");
+        }
+        for path in [
+            "/about",
+            &format!("{page}/once"),
+            &approval_page::path(&other),
+        ] {
+            assert_eq!(get(&its, path), StatusCode::NOT_FOUND, "{path}");
+        }
+        shown.pages.forget_approval(&id);
+        assert_eq!(get(&its, &page), StatusCode::NOT_FOUND, "it was answered");
     }
 
     #[test]
     fn the_desks_pages_are_served_with_no_script_and_only_the_themes_images_and_fonts() {
         let shown = with_assets(None);
         for path in ["/splash", "/about"] {
-            let page = serve(&shown, &Method::GET, path);
+            let page = serve(&shown, "app", &Method::GET, path);
             assert_eq!(page.status(), StatusCode::OK, "{path}");
             assert!(page.body().starts_with(b"<!doctype html>"), "{path}");
             assert_eq!(header(&page, header::CONTENT_TYPE), Some(HTML));
@@ -240,11 +269,11 @@ mod tests {
             assert!(no_script, "nothing but what it names loads: {policy}");
             assert!(policy.contains("frame-ancestors 'none'"), "{policy}");
             assert_eq!(header(&page, header::ACCESS_CONTROL_ALLOW_ORIGIN), None);
-            let post = serve(&shown, &Method::POST, path);
+            let post = serve(&shown, "app", &Method::POST, path);
             assert_eq!(post.status(), StatusCode::METHOD_NOT_ALLOWED);
         }
         assert_eq!(
-            serve(&shown, &Method::GET, "/splash/").status(),
+            serve(&shown, "app", &Method::GET, "/splash/").status(),
             StatusCode::NOT_FOUND
         );
     }

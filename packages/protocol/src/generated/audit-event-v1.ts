@@ -30,6 +30,9 @@ export type AuditType =
   | 'agent.called'
   | 'agent.received'
   | 'agent.rejected'
+  | 'agent.interrupted'
+  | 'approval.asked'
+  | 'approval.answered'
   | 'app.launched'
   | 'app.closed'
   | 'window.unprotected'
@@ -52,6 +55,22 @@ export type AuditType =
  * via the `definition` "AuditOutcome".
  */
 export type AuditOutcome = 'success' | 'failure';
+/**
+ * How an approval was answered. Every one but `allowedOnce` and `allowedUntilSignOut` refused the agent.
+ *
+ * This interface was referenced by `AuditRecord`'s JSON-Schema
+ * via the `definition` "ApprovalAnswer".
+ */
+export type ApprovalAnswer =
+  | 'allowedOnce'
+  | 'allowedUntilSignOut'
+  | 'denied'
+  | 'timedOut'
+  | 'closed'
+  | 'sessionEnded'
+  | 'agentLeft'
+  | 'agentStopped'
+  | 'failed';
 /**
  * Where a policy is set: for the computer, or for the user.
  *
@@ -145,9 +164,13 @@ export interface AuditRecord {
    */
   permission?: AuditPermission;
   /**
-   * The tool an agent used, or was refused.
+   * The tool an agent used, asked to use, or was refused.
    */
   tool?: AuditTool;
+  /**
+   * The approval it is about, or that allowed an agent's use of a tool.
+   */
+  approval?: AuditApproval;
   /**
    * The context an agent received.
    */
@@ -322,7 +345,7 @@ export interface AuditPermission {
   needs?: string;
 }
 /**
- * One use of a tool by an agent: never what the agent gave or got.
+ * One use of a tool by an agent: never what the agent gave or got. `approval.asked` and `approval.answered` hold only its name.
  *
  * This interface was referenced by `AuditRecord`'s JSON-Schema
  * via the `definition` "AuditTool".
@@ -335,15 +358,31 @@ export interface AuditTool {
   /**
    * The size of what the agent gave, as JSON.
    */
-  inputBytes: number;
+  inputBytes?: number;
   /**
    * The size of what the agent got, as JSON: 0 when it was refused or failed.
    */
-  outputBytes: number;
+  outputBytes?: number;
   /**
    * How long the agent waited for it, in milliseconds.
    */
-  durationMs: number;
+  durationMs?: number;
+}
+/**
+ * What an agent asked the person at the desk: never what the approval window showed.
+ *
+ * This interface was referenced by `AuditRecord`'s JSON-Schema
+ * via the `definition` "AuditApproval".
+ */
+export interface AuditApproval {
+  /**
+   * The approval's id, the same in each record about it.
+   */
+  id: string;
+  /**
+   * How it was answered. `approval.answered` only.
+   */
+  answer?: ApprovalAnswer;
 }
 /**
  * What kind of context it was and where it came from: never the context.

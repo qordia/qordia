@@ -1,17 +1,18 @@
-//! What the desk's agents have in hand: their calls in the last minute, and the tools that wait for
-//! the desktop agent's answer.
+//! What the desk's agents have in hand: their calls in the last minute, the tools that wait for the
+//! desktop agent's answer or the user's, and what they did last.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 use std::sync::Arc;
 
-use qordia_agents::{Calls, Grant, Refusal, Tool};
+use qordia_agents::{Act, Approvals, Calls, Grant, Permit, Refusal, Tool, Waiting, Wish};
 use qordia_audit::{AgentEvent, Auditor, Caller, Event, Failure, ToolUse};
-use qordia_core::{AppId, InstanceId, Timestamp, json_length};
-use qordia_fdc3::{Answered, Delivered, Input};
+use qordia_core::{AppId, ApprovalId, InstanceId, Limit, Timestamp, json_length};
+use qordia_fdc3::{Answered, Delivered, Input, envelope, response_type};
 use qordia_types::agent_tool_v1::ToolContext;
-use qordia_types::fdc3::AgentResponse;
+use qordia_types::fdc3::{AgentResponse, AppRequest};
 use qordia_types::{ErrorCode, PlatformError};
 
+use super::approving::{Decided, Held};
 use crate::error::{RuntimeError, to_platform_error};
 use crate::runtime::Ports;
 use crate::runtime::answers::{Answer, Reply};
@@ -20,12 +21,30 @@ use crate::runtime::answers::{Answer, Reply};
 #[derive(Default)]
 pub(in crate::runtime) struct AtWork {
     calls: Calls,
-    /// The agents' instances on the desk, each with its agent.
-    pub(super) joined: BTreeMap<InstanceId, AppId>,
+    /// The agents' instances on the desk, each with its agent, and the number of its visit: a page
+    /// that loads again is another visit of the same instance.
+    joined: BTreeMap<InstanceId, (AppId, u64)>,
+    /// How many visits there were.
+    visits: u64,
     /// The tools in use through the desktop agent, which has yet to answer.
     pub(super) waiting: Vec<InUse>,
+    /// The approvals that wait for the user, and what they allowed until they sign out.
+    pub(super) approvals: Approvals<Held>,
+    /// The FDC3 requests that the user has answered about.
+    pub(super) decided: Vec<Decided>,
     /// What happened while the desktop agent was held, to tell of once it is free.
     pub(super) happened: Vec<Happened>,
+    /// The last [`Limit::AgentActionsShown`] things each agent did, the latest first.
+    pub(super) latest: BTreeMap<AppId, VecDeque<Did>>,
+    /// Whether what the tray says of agents has changed since it was last told.
+    pub(super) changed: bool,
+}
+
+/// Something an agent did, or was refused, with a tool.
+pub(super) struct Did {
+    pub(super) at: Timestamp,
+    pub(super) tool: String,
+    pub(super) allowed: bool,
 }
 
 /// A tool in use through the desktop agent.
@@ -46,6 +65,30 @@ pub(super) struct InUse {
     pub(super) reply: Reply,
 }
 
+impl InUse {
+    /// The use of `tool` that `request` of `instance`, one of `agent`'s, makes.
+    pub(super) fn of(
+        agent: AppId,
+        instance: InstanceId,
+        tool: &Tool,
+        request: &AppRequest,
+        called: bool,
+        reply: Reply,
+    ) -> Self {
+        let (kind, meta) = envelope(request);
+        Self {
+            agent,
+            instance,
+            request: meta.request_uuid.0.clone(),
+            awaits: response_type(kind),
+            tool: tool.name.clone(),
+            raises: tool.raises(),
+            called,
+            reply,
+        }
+    }
+}
+
 /// What one of the desk's agents did.
 pub(in crate::runtime) enum Happened {
     Joined(AppId, InstanceId),
@@ -54,6 +97,12 @@ pub(in crate::runtime) enum Happened {
     Denied(AppId, InstanceId, &'static str),
     Refused(Use, Refusal),
     Answered(Reply, Result<Answer, PlatformError>),
+    /// It made an FDC3 request that needs the user's approval, which may last.
+    Asks(Box<Held>, Wish, bool),
+    /// It left while it waited for the user's answer.
+    Unanswered(Box<Waiting<Held>>),
+    /// A context of an agent's is on its way to an instance.
+    Touched(InstanceId, AppId),
     /// A context that it listens for reached it.
     Received {
         agent: AppId,
@@ -71,6 +120,10 @@ pub(in crate::runtime) struct Use {
     pub(super) tool: String,
     pub(super) input_bytes: usize,
     pub(super) since: Timestamp,
+    /// The visit of the instance that it is part of, or `None` if it had yet to join.
+    pub(super) visit: Option<u64>,
+    /// The approval that allowed it, or was asked for.
+    pub(super) approval: Option<ApprovalId>,
 }
 
 /// An instance that one input to the desktop agent has join the desk or leave it.
@@ -92,6 +145,15 @@ impl Moved {
 }
 
 impl Use {
+    /// What it wants to do, which is `act`.
+    pub(super) fn wish(&self, act: Act) -> Wish {
+        Wish {
+            agent: self.agent.clone(),
+            tool: self.tool.clone(),
+            act,
+        }
+    }
+
     /// Has the auditor record that the desk refused it.
     pub(super) fn refused(&self, audit: &Auditor, refusal: Refusal) {
         let error = to_platform_error(&refusal);
@@ -131,15 +193,17 @@ impl Use {
             input_bytes: self.input_bytes,
             output_bytes,
             took: end.saturating_since(self.since),
+            approval: self.approval.as_ref(),
         }
     }
 }
 
-/// Why the use of a tool failed, for its record, which never holds what the agent gave the tool: an
-/// error about that quotes it.
+/// Why the use of a tool failed, for its record, which never holds what the agent gave the tool: the
+/// errors that are about that quote it.
 fn failure(error: &PlatformError) -> Failure<'_> {
     let reason = match error.code {
         ErrorCode::InvalidInput => "the tool cannot take what the agent gave it",
+        ErrorCode::NotFound => "the desk has nothing of the name that the agent gave the tool",
         _ => &error.message,
     };
     Failure {
@@ -149,12 +213,80 @@ fn failure(error: &PlatformError) -> Failure<'_> {
 }
 
 impl AtWork {
-    /// Whether an agent that has `grant` may have `used` the `tool` it names.
-    pub(super) fn admit(&mut self, used: &Use, grant: &Grant, tool: &Tool) -> Result<(), Refusal> {
+    /// How an agent that has `grant` may have `used` the `tool` it names.
+    pub(super) fn admit(
+        &mut self,
+        used: &mut Use,
+        grant: &Grant,
+        tool: &Tool,
+    ) -> Result<Permit, Refusal> {
+        used.visit = self.visit(&used.instance);
         let raised = self.waiting.iter().filter(|waits| waits.raises);
         let raised = raised.filter(|waits| waits.agent == used.agent).count();
-        self.calls
-            .admit(&used.agent, grant, tool, raised, used.since)
+        let admitted = self
+            .calls
+            .admit(&used.agent, grant, tool, raised, used.since);
+        match admitted {
+            Ok(Permit::Go) => self.did(used, true),
+            Ok(Permit::Ask { .. }) => {}
+            Err(_) => self.did(used, false),
+        }
+        admitted
+    }
+
+    /// The visit of `instance` to the desk now, if it has joined.
+    fn visit(&self, instance: &InstanceId) -> Option<u64> {
+        self.joined.get(instance).map(|(_, visit)| *visit)
+    }
+
+    /// Whether the instance that `used` a tool left the desk since, or loaded its page again.
+    pub(super) fn has_left(&self, used: &Use) -> bool {
+        self.visit(&used.instance) != used.visit
+    }
+
+    /// Whether an instance of `agent` is on the desk.
+    pub(super) fn has(&self, agent: &AppId) -> bool {
+        self.joined.values().any(|(joined, _)| joined == agent)
+    }
+
+    /// Notes for the tray that an agent `used` a tool, or was refused.
+    pub(super) fn did(&mut self, used: &Use, allowed: bool) {
+        let latest = self.latest.entry(used.agent.clone()).or_default();
+        latest.push_front(Did {
+            at: used.since,
+            tool: used.tool.clone(),
+            allowed,
+        });
+        latest.truncate(Limit::AgentActionsShown.max());
+        self.changed = true;
+    }
+
+    /// Forgets what a user who signed out allowed, and what agents did for them: the next one's tray
+    /// is not to show it.
+    pub(super) fn forget_user(&mut self) {
+        self.approvals.forget(None);
+        self.changed |= !self.latest.is_empty();
+        self.latest.clear();
+    }
+
+    /// The next request to give the desktop agent again, with the instance that made it.
+    pub(super) fn next_decided(&mut self) -> Option<(InstanceId, Box<AppRequest>)> {
+        let next = self.decided.iter_mut().find(|decided| !decided.given)?;
+        next.given = true;
+        Some((next.instance.clone(), next.request.clone()))
+    }
+
+    /// What the user answered about `request` of `instance`, if the desktop agent was given it again
+    /// and has yet to judge it.
+    pub(super) fn take_decided(
+        &mut self,
+        instance: &InstanceId,
+        request: &AppRequest,
+    ) -> Option<Decided> {
+        let place = self.decided.iter().position(|decided| {
+            decided.given && decided.instance == *instance && *decided.request == *request
+        })?;
+        Some(self.decided.remove(place))
     }
 
     /// Counts a call that `agent` makes at `now`, which no agent may.
@@ -178,7 +310,7 @@ impl AtWork {
 
     /// Notes a context on its way to an instance, if that is an agent's.
     pub(super) fn received(&mut self, delivered: &Delivered<'_>) {
-        if let Some(agent) = self.joined.get(delivered.to) {
+        if let Some((agent, _)) = self.joined.get(delivered.to) {
             self.happened.push(Happened::Received {
                 agent: agent.clone(),
                 instance: delivered.to.clone(),
@@ -196,16 +328,27 @@ impl AtWork {
         let left = to_platform_error(&RuntimeError::AgentLeft);
         let ended = self.waiting.extract_if(.., |u| u.instance == *instance);
         let ended = ended.map(|used| Happened::Answered(used.reply, Err(left.clone())));
-        self.happened.extend(ended);
+        let decided = self.decided.extract_if(.., |d| d.instance == *instance);
+        let decided = decided.map(|it| Happened::Answered(it.reply, Err(left.clone())));
+        self.happened.extend(ended.chain(decided));
+        let unanswered = self
+            .approvals
+            .take_those(|waiting| waiting.held.used.instance == *instance);
+        let unanswered = unanswered.into_iter().map(Box::new);
+        self.happened.extend(unanswered.map(Happened::Unanswered));
         match moved {
             Moved::Joins(instance, agent) => {
-                let known = self.joined.insert(instance.clone(), agent.clone());
+                self.visits += 1;
+                let visit = (agent.clone(), self.visits);
+                let known = self.joined.insert(instance.clone(), visit);
                 if known.is_none() {
+                    self.changed = true;
                     self.happened.push(Happened::Joined(agent, instance));
                 }
             }
             Moved::Leaves(instance) => {
-                if let Some(agent) = self.joined.remove(&instance) {
+                if let Some((agent, _)) = self.joined.remove(&instance) {
+                    self.changed = true;
                     self.happened.push(Happened::Left(agent, instance));
                 }
             }
@@ -225,7 +368,7 @@ impl AtWork {
         let Some(mut used) = used else {
             return true;
         };
-        let called = used.called;
+        let (called, brings_context) = (used.called, answered.brings_context());
         if let Some(next) = answered.followed_by() {
             next.clone_into(&mut used.awaits);
             self.waiting.push(used);
@@ -233,7 +376,7 @@ impl AtWork {
         }
         let answer = match answered.outcome {
             Err(failed) => Err(to_platform_error(&failed)),
-            Ok(brought) if called => {
+            Ok(brought) if called && brings_context => {
                 let (context, metadata) = brought.context().unzip();
                 Ok(Answer::Context(ToolContext {
                     context,

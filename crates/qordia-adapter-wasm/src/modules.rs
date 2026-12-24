@@ -7,11 +7,10 @@ use qordia_modules::{Lock, Locks, Registry};
 use serde_json::Value;
 use url::Url;
 
-/// What machine policy locks of `locked`, a JSON array of `LockedSettings` entries. Unlike
+/// What machine policy locks of `locked`, as `LockedSettings` lists it. Unlike
 /// policy, which locks every setting when it cannot read an entry, a test desk fails.
-pub(crate) fn locks(locked: &str) -> Result<Locks, String> {
+pub(crate) fn locks(locked: &[String]) -> Result<Locks, String> {
     let bad = |problem: String| format!("`locked`: {problem}");
-    let locked: Vec<String> = serde_json::from_str(locked).map_err(|e| bad(e.to_string()))?;
     Limit::PolicyEntries
         .check(locked.len())
         .map_err(|e| bad(e.to_string()))?;

@@ -21,7 +21,7 @@ use crate::trusting::{DESK, Served, desk_bytes, link};
 
 const AGENTS: [&str; 2] = ["assistant", "prices"];
 
-fn policies(machine: Value, user: Value) -> Policies {
+pub(crate) fn policies(machine: Value, user: Value) -> Policies {
     let read = Read {
         machine: Some(machine),
         user: Some(user),

@@ -18,7 +18,9 @@ pub enum Kind {
 }
 
 /// Every setting, by name.
-pub const SETTINGS: [(&str, Kind); 30] = [
+pub const SETTINGS: [(&str, Kind); 32] = [
+    ("AgentApprovals", Kind::Text),
+    ("AgentStandingGrants", Kind::Flag),
     ("AgentsEnabled", Kind::Flag),
     ("AllowedAgents", Kind::List),
     ("AllowedManifestUrls", Kind::List),
@@ -52,7 +54,15 @@ pub const SETTINGS: [(&str, Kind); 30] = [
 ];
 
 /// What each setting does, as the schema describes it.
-pub const DESCRIPTIONS: [(&str, &str); 30] = [
+pub const DESCRIPTIONS: [(&str, &str); 32] = [
+    (
+        "AgentApprovals",
+        "What agents ask the person at the desk about before the desk does it. change: whatever changes something, such as opening an app. read: that, and each read too. When the computer's policy and the user's set it differently, read applies. Not set, as Disabled in the Group Policy editor leaves it: change.",
+    ),
+    (
+        "AgentStandingGrants",
+        "When disabled, a person approves what an agent asks for one time only: the approval window does not offer to allow the same until they sign out.",
+    ),
     (
         "AgentsEnabled",
         "When disabled, desks have no agents: an app whose entry in the desk's manifest makes it an agent is left out of the desk, and does not open as an ordinary app.",

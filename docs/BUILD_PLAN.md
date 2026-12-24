@@ -1275,29 +1275,33 @@ Do AI milestone AI1. First show me the manifest's agent section and intent marki
 
 **Goal:** an agent may change things on the desk, but only after the person agrees, and the person can see and stop what agents do.
 
-Design (in AI1's ADR or a new one):
-- **The approval window** is the runtime's own, on the theme scheme like the splash and About pages, and like them it has no script. Its answers are links to single-use URLs that the window's navigation handler catches, as the "stopped" page's link already is.
-  - It shows the agent's title and app id, the tool, and a short summary of the arguments: the context's type and id, the target app, the workspace. The summary is bounded and escaped, and text that an app or agent wrote is marked as theirs.
-  - Three answers: Deny (the default), Allow once, and Allow until sign-out. Allow until sign-out is not offered for `irreversible` tools.
-  - It opens without taking focus, so a keystroke meant for another window cannot answer it.
-  - A timeout (60 s by default), a closed window, a locked session, a sign-out or a headless desk means no.
-- **Standing grants** belong to the agent's app id and the user. They live in memory until sign-out or the end of the desk, and survive a reconnect. A tool whose description has changed (AI1's hash) is a new tool and asks again.
-- **When to ask:** by the tool's risk and policy's minimum. `read` never asks. There is one pending approval for each agent.
-- Approvals are not a module, because a module that could answer them could approve its own agent.
-- **While an agent acts.** A window an agent has opened, moved or sent context to is marked until the person next uses it: its title names the agent (`WindowHost::retitle`), and its title bar takes the theme's agent colour where the system lets the desk colour it (`frame.rs`). The tray menu lists the agents connected, with their last actions.
-- **Interrupt.** The tray menu can stop any agent. Stopping one ends its connection, refuses its pending approval, and refuses it for the rest of the run, sign-outs included.
-- **Audit:** `approval.asked` and `approval.answered`, with the agent, the tool and the answer.
-- **Policy:** `AgentApprovals`, the lowest risk that must ask (`irreversible`, `change` or `read`; default `change`), and `AgentStandingGrants`, whether Allow until sign-out is offered.
+Design (approved 23 Dec 2026, ADR 0024):
+- **The approval window** is the runtime's own page on the theme scheme, with no script. It is served only to its own window, by the webview's label. Its answers are links under the approval's id that this window's navigation handler alone takes, each once. No command answers an approval.
+  - It shows the agent's title and app id, what it wants in the desk's own words, the target, and up to 6 fields of the context, `name` and `id` first, with a count of those left out. What an agent or app wrote is quoted and said to be theirs, cut at 120 characters, with control, bidi and invisible characters replaced.
+  - Three answers: Deny (first in the tab order), Allow once, and Allow until sign-out, which is not offered for `irreversible` tools or where policy says no.
+  - It opens on top without taking the keyboard, with a system notification beside it. An answer counts only after a second in which nobody clicked in an approval's window and none showed or closed, as they open in the same place.
+  - No answer in 60 s, a closed or failed window, a session that locks, expires or ends, an agent that leaves or is stopped, and a headless desk (at once, with no window) all mean no.
+- **One approval waits for each agent**, and 8 on the desk. Another call that needs one meanwhile is refused (`approvalPending`); the agent's other calls go on.
+- **What was approved is what runs.** The runtime keeps the request and gives it to the same rules again after a yes. The FDC3 agent's `Judge` gains the verdict `Hold`, on which that agent keeps nothing. A raise that would start an app needs approval even if that app marks the intent `read`, and is then a use of `raise_intent`: a new window is a change. A raise that leaves the user a choice asks nothing, unless policy has reads ask, as its answer names the apps: the raise that follows with the chosen app does.
+- **Standing grants** belong to the agent, the tool and its target: the app of `open_app`, the intent and app of a raise, the channel of `share_context`, the name of a workspace that it opens or replaces, what `arrange_windows` does. A new workspace is allowed once only. They live in memory until sign-out, until the agent is stopped or until the desk ends, and survive a reconnect. No hash of the tool's description, which cannot change within a run; AI4 adds one for tools from outside.
+- **When to ask:** by the tool's risk and policy's minimum. `read` asks only where policy says so.
+- **Window mark.** A window an agent opened, moved or sent context to is titled `Chart (changed by Assistant)`, with the theme's `chrome.agent.background` and `chrome.agent.text` on Windows 11, except under high contrast. It goes when the window next gets the keyboard, except in the first 3 s. A window an agent opens does not take the keyboard.
+- **Tray.** A submenu, Agents, lists each agent that is connected or was stopped, with its last 3 actions and Stop. Its lines change in place, so an open menu stays, except when an agent joins, leaves, is stopped or does one of its first three things. Stop closes the agent's windows, disconnects its programs, refuses its approval, drops its grants, and keeps it off the desk for the rest of the run, sign-outs included.
+- **Audit:** `approval.asked` and `approval.answered` (the agent, user, tool, the approval's id, and how it was answered), `agent.interrupted` (the user stopped it), and the approval's id on the `agent.called` it allowed. None holds the target or what the window showed.
+- **Policy:** `AgentApprovals`, the lowest risk that asks (`change`, the default, or `read`), and `AgentStandingGrants` (0 takes Allow until sign-out away). The plan's `irreversible` would have loosened the default, so it is not there.
+- **Notifications from agents** have a title and a text only: a button's intent would be raised in the notification center's name.
 - **macOS:** the window and the tray come from Tauri, so they are meant to work there too; macOS parity checks them.
 
-Tasks: the flow in `qordia-runtime` (following the intent choice in `runtime/choosing.rs`), the window, the window mark and the tray entries in `qordia-adapter-tauri`, the events and keys. `@qordia/testing`'s `createDesk` takes an `approve` function, so approvals run in Vitest on the real runtime in WebAssembly.
+A Fable agent checked the design on 23 Dec 2026 against the code, the MCP specification and the browsers' own delays; what it changed is in the text above.
+
+Tasks: the flow in `qordia-runtime`, the seven `change` tools with their input schemas, the window, the window mark and the tray entries in `qordia-adapter-tauri`, the events and keys, and longer waits for agents in `window.fdc3` and `@qordia/node`. `@qordia/testing`'s `createDesk` takes an `approve` function, so approvals run in Vitest on the real runtime in WebAssembly.
 
 Acceptance:
-- [ ] An agent app calls `open_app` and `share_context`. The approval window shows the summary; Allow opens the app, and Deny returns `permission_denied` with the reason. Both are audit records.
-- [ ] A timeout, closing the window, locking the session, signing out and a headless desk each refuse a pending call (tests).
-- [ ] Pressing Enter in another window does not answer the approval (test).
-- [ ] A module cannot answer an approval (test).
-- [ ] Stopping an agent from the tray ends its connection and refuses it until the desk restarts, even after a new sign-in.
+- [x] An agent app calls `open_app` and `share_context`. The approval window shows the summary; Allow opens the app, and Deny returns `permission_denied` with the reason. Both are audit records.
+- [x] A timeout, closing the window, locking the session, signing out and a headless desk each refuse a pending call (tests).
+- [x] Pressing Enter in another window does not answer the approval (test).
+- [x] A module cannot answer an approval (test).
+- [x] Stopping an agent from the tray ends its connection and refuses it until the desk restarts, even after a new sign-in.
 
 Prompt:
 ```

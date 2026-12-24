@@ -136,7 +136,10 @@ fn an_agent_reads_a_channel_through_fdc3_and_through_its_tool() {
         assert!(record.user.is_some(), "it names the user");
         let tool = record.tool.unwrap();
         assert_eq!(tool.name, "get_context");
-        assert!(tool.input_bytes > 0 && tool.output_bytes > 0, "{tool:?}");
+        assert!(
+            tool.input_bytes > Some(0) && tool.output_bytes > Some(0),
+            "{tool:?}"
+        );
         assert_eq!(record.code, None);
     }
 }

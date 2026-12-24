@@ -259,7 +259,7 @@
           "const": "share_context"
         },
         {
-          "description": "Changes: raises an intent that its app does not mark for agents, or that needs an app started or chosen.",
+          "description": "Changes: raises an intent that its app does not mark for agents, or marks as one that only reads while the app does not run.",
           "const": "raise_intent"
         },
         {
@@ -506,19 +506,19 @@
     },
     "ToolRisk": {
       "title": "ToolRisk",
-      "description": "What a use of a tool may do. For now agents use only tools that read: the desk refuses the others, as it cannot yet ask a person to approve them.",
+      "description": "What a use of a tool may do. The desk asks its user to approve each use of a tool that changes something, and refuses it where it cannot ask, as when it runs headless.",
       "$comment": "From the least risk to the most.",
       "oneOf": [
         {
-          "description": "It only reads. Agents use it freely, and an intent goes only to an instance of its app that runs already.",
+          "description": "It only reads. Agents use it without approval, unless machine policy says otherwise, and an intent goes only to an instance of its app that runs already.",
           "const": "read"
         },
         {
-          "description": "It changes something that can be changed back.",
+          "description": "It changes something that can be changed back. The user may allow an agent the same until they sign out.",
           "const": "change"
         },
         {
-          "description": "It does what cannot be undone, such as sending an order.",
+          "description": "It does what cannot be undone, such as sending an order. The user approves each use.",
           "const": "irreversible"
         }
       ]

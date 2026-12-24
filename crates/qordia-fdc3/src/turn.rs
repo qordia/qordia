@@ -54,12 +54,14 @@ impl<'a> Turn<'a> {
         self.judge
     }
 
-    /// Has the runtime start an instance of `app`, and returns the id the agent picked for it.
-    pub(crate) fn launch(&mut self, app: AppId) -> InstanceId {
+    /// Has the runtime start an instance of `app`, as `by` asked, and returns the id the agent picked
+    /// for it.
+    pub(crate) fn launch(&mut self, app: AppId, by: &InstanceId) -> InstanceId {
         let instance = InstanceId::generate(self.ids);
         let launch = Launch {
             instance: instance.clone(),
             app,
+            by: by.clone(),
         };
         self.outbox.launch(launch);
         instance

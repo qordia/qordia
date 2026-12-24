@@ -98,6 +98,14 @@ pub trait WindowHost: Send + Sync {
     /// As [`Self::close`].
     fn retitle(&self, instance: &InstanceId, title: &str) -> Result<(), HostError>;
 
+    /// Requests that the window of `instance` be titled `title`, and that its title bar have the
+    /// frame's colours for agents, as one changed it, or its own again.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::close`].
+    fn mark(&self, instance: &InstanceId, title: &str, by_agent: bool) -> Result<(), HostError>;
+
     /// Requests that the window of `instance` keep `strip` and go there, or on `None` give its
     /// strip back. The window ends as asked last. It waits on no thread of the caller's, though
     /// on the window's own thread it may do the work at once. A later [`Self::monitors`] sees the
@@ -271,6 +279,8 @@ pub struct Frame {
     /// Their colours, where the system lets the desk choose them; `None` leaves them to it, as
     /// under high contrast. A module window's title bar shows its backdrop instead, if any.
     pub colors: Option<FrameColors>,
+    /// Those of a window that an agent changed ([`WindowHost::mark`]), in the same way.
+    pub agent_colors: Option<FrameColors>,
     /// What module windows show behind their pages and title bars.
     pub backdrop: Backdrop,
 }

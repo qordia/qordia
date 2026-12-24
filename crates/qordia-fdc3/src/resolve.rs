@@ -7,6 +7,7 @@ use qordia_types::fdc3::{AppIdentifier, AppIntent, AppMetadata, ResolveError};
 use crate::agent::Agent;
 use crate::connection::Connection;
 use crate::directory::{Listing, Wanted};
+use crate::judge::Handler;
 
 /// Where a raised intent goes, and as which intent.
 #[derive(Debug)]
@@ -21,6 +22,18 @@ pub(crate) enum Resolution {
     Launch { app: AppId, intent: String },
     /// To the app the user chooses among these.
     Choose(Vec<AppIntent>),
+}
+
+impl Resolution {
+    /// The app that takes the intent, unless the user chooses it.
+    pub(crate) fn handler(&self) -> Option<Handler<'_>> {
+        let (app, intent, runs) = match self {
+            Self::Use { app, intent, .. } => (app, intent, true),
+            Self::Launch { app, intent } => (app, intent, false),
+            Self::Choose(_) => return None,
+        };
+        Some(Handler { app, intent, runs })
+    }
 }
 
 impl Agent {

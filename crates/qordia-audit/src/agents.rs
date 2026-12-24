@@ -2,8 +2,8 @@
 
 use core::time::Duration;
 
-use qordia_core::{AppId, ErrorCode};
-use qordia_types::audit_event_v1::AuditType;
+use qordia_core::{AppId, ApprovalId, ErrorCode};
+use qordia_types::audit_event_v1::{ApprovalAnswer, AuditType};
 
 use crate::event::{Caller, Failure};
 
@@ -18,6 +18,19 @@ pub struct ToolUse<'a> {
     pub output_bytes: usize,
     /// How long it waited.
     pub took: Duration,
+    /// The approval that allowed it, if it needed one.
+    pub approval: Option<&'a ApprovalId>,
+}
+
+/// A question to the person at the desk, whether an agent may use a tool.
+#[derive(Clone, Copy, Debug)]
+pub struct Asking<'a> {
+    /// Its id.
+    pub id: &'a ApprovalId,
+    /// The agent.
+    pub agent: Caller<'a>,
+    /// The tool.
+    pub tool: &'a str,
 }
 
 /// The kind of a context, and where it came from.
@@ -71,6 +84,12 @@ pub enum AgentEvent<'a> {
         /// Why.
         why: Failure<'a>,
     },
+    /// The person at the desk stopped an agent, for the rest of the run.
+    Interrupted(&'a AppId),
+    /// The person at the desk was asked about a use of a tool. Each has a record.
+    Asked(Asking<'a>),
+    /// They answered, or something else did for them. Each has a record.
+    Answered(Asking<'a>, ApprovalAnswer),
 }
 
 impl<'a> AgentEvent<'a> {
@@ -81,6 +100,9 @@ impl<'a> AgentEvent<'a> {
             Self::Called { .. } | Self::OverLimit { .. } => AuditType::AgentCalled,
             Self::Received { .. } => AuditType::AgentReceived,
             Self::Rejected { .. } => AuditType::AgentRejected,
+            Self::Interrupted(_) => AuditType::AgentInterrupted,
+            Self::Asked(_) => AuditType::ApprovalAsked,
+            Self::Answered(..) => AuditType::ApprovalAnswered,
         }
     }
 
@@ -94,7 +116,10 @@ impl<'a> AgentEvent<'a> {
             Self::Connected(_)
             | Self::Stopped(_)
             | Self::Called { failed: None, .. }
-            | Self::Received { .. } => None,
+            | Self::Received { .. }
+            | Self::Interrupted(_)
+            | Self::Asked(_)
+            | Self::Answered(..) => None,
         }
     }
 
@@ -104,9 +129,11 @@ impl<'a> AgentEvent<'a> {
             Self::Connected(agent)
             | Self::Stopped(agent)
             | Self::Called { agent, .. }
-            | Self::OverLimit { agent, .. } => (agent.id(), ""),
+            | Self::OverLimit { agent, .. }
+            | Self::Asked(Asking { agent, .. })
+            | Self::Answered(Asking { agent, .. }, _) => (agent.id(), ""),
             Self::Received { agent, context } => (agent.id(), context.context_type),
-            Self::Rejected { app, .. } => (app.as_str(), ""),
+            Self::Rejected { app, .. } | Self::Interrupted(app) => (app.as_str(), ""),
         }
     }
 }

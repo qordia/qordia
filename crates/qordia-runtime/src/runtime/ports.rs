@@ -4,11 +4,11 @@ use std::sync::Arc;
 
 use qordia_audit::{Auditor, Telemetry};
 use qordia_auth::{Browser, Entropy, IdpClient, Presence, SecretStore};
-use qordia_core::{Clock, IdGen};
+use qordia_core::{Clock, IdGen, InstanceId};
 use qordia_fdc3::Transport;
 use qordia_theme::SystemAppearance;
-use qordia_windows::WindowHost;
-use qordia_workspace::StateStore;
+use qordia_windows::{Approver, WindowHost};
+use qordia_workspace::{Documents, StateStore};
 
 use crate::events::{Bridge, EventSink, Hotkeys, SystemNotifier};
 use crate::processes::Processes;
@@ -18,6 +18,8 @@ use crate::state::StateSync;
 pub struct Ports {
     /// Opens and closes windows.
     pub host: Arc<dyn WindowHost>,
+    /// Asks the user to approve what agents do, where there is a user to ask.
+    pub approver: Option<Arc<dyn Approver>>,
     /// Source of instance ids.
     pub ids: Arc<dyn IdGen>,
     /// Where events go.
@@ -54,4 +56,15 @@ pub struct Ports {
     pub telemetry: Option<Arc<dyn Telemetry>>,
     /// How the operating system asks apps to look.
     pub appearance: Arc<dyn SystemAppearance>,
+}
+
+impl Ports {
+    /// The layouts and state of a new run of the desk.
+    pub(super) fn documents(&self) -> Documents {
+        Documents {
+            store: Arc::clone(&self.state),
+            by: InstanceId::generate(&*self.ids).to_string().into(),
+            edited: self.sync.as_ref().map(|sync| sync.due.clone()),
+        }
+    }
 }

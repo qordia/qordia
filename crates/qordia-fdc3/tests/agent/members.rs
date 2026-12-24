@@ -152,6 +152,7 @@ fn closing_or_reloading_an_instance_leaves_its_private_channels() {
         let sent = if reload {
             let app = AppId::parse("chart").unwrap();
             members.desk.start(&Launch {
+                by: chart.clone(),
                 instance: chart,
                 app,
             })

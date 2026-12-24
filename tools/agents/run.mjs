@@ -2,8 +2,8 @@
 // window and one outside the desk, which joins with `@qordia/node`. Each reads a channel through
 // FDC3 and through its tool, and is refused what changes something, whichever way it asks. The
 // audit file, which `qordia audit verify` checks, names the agent and the user for each use of a
-// tool. Then machine policy keeps both agents off the desk. Windows only for now. See
-// docs/agents.md.
+// tool. A third agent changes things, as the user allows and denies it. Then machine policy keeps
+// the agents off the desk. Windows only for now. See docs/agents.md.
 import { deepEqual, equal, ok, rejects } from 'node:assert/strict';
 
 import { connect } from '@qordia/node';
@@ -13,6 +13,7 @@ import { call, evaluate, invoke, openApp, page, pages } from '../runtime/devtool
 import { build, drive, forget, testApp, testPolicy, writeDesk } from '../runtime/launch.mjs';
 import { SIGN_IN_PAGE, clickSignIn, serveSignIn } from '../sign-in/serve.mjs';
 import { signIn } from '../sign-in/user.mjs';
+import { approvals } from './approvals.mjs';
 
 /** @typedef {import('../runtime/devtools.mjs').Page} Page */
 /** @typedef {import('../runtime/audit.mjs').AuditRecord} AuditRecord */
@@ -29,6 +30,7 @@ const signing = await serveSignIn((url) => signIn(url, 'dana'));
 const desk = writeDesk(DIR, manifest(signing.issuer));
 try {
   await run('allowed', {}, readAndRefuse);
+  await run('approved', {}, approvals);
   await run('refused', { AgentsEnabled: false }, keepOff);
   console.log('Agents: all checks passed.');
 } finally {
@@ -166,7 +168,7 @@ async function keepOff(port, pid, blotter) {
   const apps = /** @type {{ appId: string }[]} */ (await call(blotter, 'list_apps'));
   deepEqual(
     apps.map(({ appId }) => appId),
-    ['blotter'],
+    ['blotter', 'orders'],
   );
   await rejects(connect({ appId: 'prices', timeout: 5_000 }));
   ok(!(await pages(port)).some(({ url }) => url.includes('app-assistant.')), 'it has no window');
@@ -175,13 +177,15 @@ async function keepOff(port, pid, blotter) {
     records.map((record) => [record.type, appOf(record)]),
     [
       ['agent.rejected', 'assistant'],
+      ['agent.rejected', 'helper'],
       ['agent.rejected', 'prices'],
     ],
   );
 }
 
 /**
- * A desk with an agent in a window and one outside it, whose users sign in at `issuer`.
+ * A desk with two agents in windows, of which `helper` may change things, and one outside it, whose
+ * users sign in at `issuer`.
  * @param {string} issuer
  */
 function manifest(issuer) {
@@ -190,13 +194,20 @@ function manifest(issuer) {
     agent: { tools: ['find_apps', 'get_context'] },
   };
   const intents = { listensFor: { ViewOrders: { contexts: ['fdc3.instrument'] } } };
-  const started = ['blotter', 'assistant'].map((appId) => ({ appId }));
+  const started = ['blotter', 'assistant', 'helper'].map((appId) => ({ appId }));
+  const helper = {
+    permissions: ['apps.launch', 'windows.manage'],
+    interop: { userChannels: { broadcasts: ['fdc3.instrument'] } },
+    agent: { tools: ['open_app', 'share_context', 'arrange_windows'] },
+  };
   return {
     platform: { id: ID, name: 'Agents test', startWorkspace: 'all' },
     auth: { issuer, clientId: 'desk', scopes: ['profile'] },
     apps: [
       { ...testApp('blotter'), permissions: ['apps.launch'], interop: { intents } },
+      testApp('orders'),
       { ...testApp('assistant'), ...agent },
+      { ...testApp('helper'), ...helper },
       { appId: 'prices', title: 'Prices', type: 'other', details: {}, ...agent },
     ],
     modules: [],

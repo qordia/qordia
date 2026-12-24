@@ -500,7 +500,7 @@ pub enum DeskTool {
     ///Changes: broadcasts a context on a channel, or clears one.
     #[serde(rename = "share_context")]
     ShareContext,
-    ///Changes: raises an intent that its app does not mark for agents, or that needs an app started or chosen.
+    ///Changes: raises an intent that its app does not mark for agents, or marks as one that only reads while the app does not run.
     #[serde(rename = "raise_intent")]
     RaiseIntent,
     ///Changes: opens an app. Needs the `apps.launch` permission.
@@ -1158,7 +1158,7 @@ pub struct TeamFile {
     ///Where the file is, as in `team.source`.
     pub source: ::std::string::String,
 }
-///What a use of a tool may do. For now agents use only tools that read: the desk refuses the others, as it cannot yet ask a person to approve them.
+///What a use of a tool may do. The desk asks its user to approve each use of a tool that changes something, and refuses it where it cannot ask, as when it runs headless.
 #[derive(
     ::serde::Deserialize,
     ::serde::Serialize,
@@ -1172,13 +1172,13 @@ pub struct TeamFile {
     PartialOrd,
 )]
 pub enum ToolRisk {
-    ///It only reads. Agents use it freely, and an intent goes only to an instance of its app that runs already.
+    ///It only reads. Agents use it without approval, unless machine policy says otherwise, and an intent goes only to an instance of its app that runs already.
     #[serde(rename = "read")]
     Read,
-    ///It changes something that can be changed back.
+    ///It changes something that can be changed back. The user may allow an agent the same until they sign out.
     #[serde(rename = "change")]
     Change,
-    ///It does what cannot be undone, such as sending an order.
+    ///It does what cannot be undone, such as sending an order. The user approves each use.
     #[serde(rename = "irreversible")]
     Irreversible,
 }

@@ -29,7 +29,10 @@ import {
 } from '@qordia/sdk-fdc3';
 
 import { Desk } from '../wasm/agent.js';
+import type { Approval, ApprovalAnswer } from './approval';
 import { deskCall, loadRuntime, now } from './runtime';
+
+export type { Approval, ApprovalAnswer } from './approval';
 
 /** A desk with the apps of one manifest. */
 export interface TestDesk {
@@ -116,6 +119,11 @@ export interface DeskOptions {
   strings?: Record<string, Catalog>;
   /** The system's locale, such as `fr-CA`, which modules show while the setting is `system`. */
   locale?: string;
+  /**
+   * Answers, as the user would, each time an agent wants to do something that the user approves.
+   * Without it nobody is there to approve anything, and the desk refuses it.
+   */
+  approve?: (approval: Approval) => ApprovalAnswer | Promise<ApprovalAnswer>;
 }
 
 /** A module of a test desk. */
@@ -136,6 +144,7 @@ interface Done {
   /** The calls it answered, by number. */
   answers: [number, Answer][];
   notifications: [string, string][];
+  approvals: (Approval & { id: string })[];
 }
 
 type Answer = { Ok: unknown } | { Err: PlatformError };
@@ -167,6 +176,7 @@ export async function createDesk(
   options: DeskOptions = {},
 ): Promise<TestDesk> {
   await loadRuntime();
+  const { locked, strings, locale, dev, approve } = options;
   const modules = JSON.stringify((options.modules ?? []).map((module) => module.manifest));
   const desk = new WasmDesk(
     deskCall(
@@ -174,11 +184,8 @@ export async function createDesk(
         new Desk(
           JSON.stringify(manifest),
           modules,
-          JSON.stringify(options.locked ?? []),
-          JSON.stringify(options.strings ?? {}),
-          options.locale,
+          JSON.stringify({ locked, strings, locale, dev, approves: approve !== undefined }),
           now(),
-          options.dev ?? false,
         ),
     ),
     options,
@@ -355,6 +362,21 @@ class WasmDesk implements TestDesk {
     }
     for (const [title, body] of done.notifications) {
       this.#systemNotifications.push({ title, body });
+    }
+    for (const approval of done.approvals) {
+      this.#approve(approval).catch((error: unknown) => {
+        console.error(`Qordia: the test desk got no answer to: ${approval.wants}`, error);
+      });
+    }
+  }
+
+  /** Has the test answer `approval`: no if it fails to. */
+  async #approve({ id, ...approval }: Approval & { id: string }): Promise<void> {
+    let answer: ApprovalAnswer = 'deny';
+    try {
+      answer = (await this.#options.approve?.(approval)) ?? answer;
+    } finally {
+      this.#deliver(deskCall(() => this.#desk.answer(id, answer, now())));
     }
   }
 

@@ -1,8 +1,9 @@
 //! What the test desk reports of each input, as JSON for the test kit.
 
-use qordia_core::InstanceId;
+use qordia_core::{ApprovalId, InstanceId};
 use qordia_runtime::Answer;
 use qordia_types::PlatformError;
+use qordia_windows::ApprovalText;
 use serde::Serialize;
 use serde_json::Value;
 
@@ -23,6 +24,34 @@ pub(crate) struct Done {
     pub(crate) answers: Vec<Answered>,
     /// The title and body of each notification the operating system showed, in order.
     pub(crate) notifications: Vec<(String, String)>,
+    /// Each approval the user is asked for from now, in order.
+    pub(crate) approvals: Vec<Asked>,
+}
+
+/// An approval, as its window says it.
+#[derive(Serialize)]
+pub(crate) struct Asked {
+    pub(crate) id: String,
+    pub(crate) title: String,
+    pub(crate) wants: String,
+    /// What that is about, and what the agent wrote: a label and its value each.
+    pub(crate) details: Vec<(String, String)>,
+    /// Whether the user may allow it until they sign out.
+    pub(crate) lasting: bool,
+}
+
+impl From<(ApprovalId, ApprovalText)> for Asked {
+    fn from((id, text): (ApprovalId, ApprovalText)) -> Self {
+        let written = text.written.map(|written| written.fields);
+        let details = text.about.into_iter().chain(written.unwrap_or_default());
+        Self {
+            id: id.to_string(),
+            title: text.title,
+            wants: text.wants,
+            details: details.collect(),
+            lasting: text.lasting.is_some(),
+        }
+    }
 }
 
 #[derive(Serialize)]

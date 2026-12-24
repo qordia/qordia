@@ -16,6 +16,13 @@ export type TelemetryMode = 'off' | 'heartbeat' | 'metrics' | 'full';
  */
 export type UpdateMode = 'off' | 'managed' | 'self';
 /**
+ * What agents need approval for, from everything to changes only.
+ *
+ * This interface was referenced by `Policy`'s JSON-Schema
+ * via the `definition` "AgentApprovals".
+ */
+export type AgentApprovals = 'read' | 'change';
+/**
  * Which versions of Qordia count, from releases only to pre-releases too.
  *
  * This interface was referenced by `Policy`'s JSON-Schema
@@ -101,6 +108,14 @@ export interface Policy {
    * The ids of the apps that may be agents, as desks' manifests have them, such as acme-assistant. Any other agent is left out of its desk. It does not limit apps that are not agents.
    */
   AllowedAgents?: Strings;
+  /**
+   * What agents ask the person at the desk about before the desk does it. change: whatever changes something, such as opening an app. read: that, and each read too. When the computer's policy and the user's set it differently, read applies. Not set, as Disabled in the Group Policy editor leaves it: change.
+   */
+  AgentApprovals?: AgentApprovals;
+  /**
+   * When disabled, a person approves what an agent asks for one time only: the approval window does not offer to allow the same until they sign out.
+   */
+  AgentStandingGrants?: boolean;
   /**
    * When enabled, pages in desks sign in to Microsoft Entra ID and Microsoft accounts with the account the user is logged on to Windows with, as in Edge. Each app keeps its own cookies, so without it a user may have to sign in to each app. Any page a desk shows can use it. Windows only. Computer policy only: a user's value is ignored.
    */

@@ -1,23 +1,32 @@
 //! The desk's agents: the apps whose manifest entry has an `agent` section. What one asks for is
 //! judged here by the rules of `qordia-agents`, whichever way it asks: a platform call before it
-//! runs, and an FDC3 request as the desktop agent answers it. Each use of a tool has an audit
-//! record, made as its answer leaves.
+//! runs, and an FDC3 request as the desktop agent answers it. What needs the user's approval waits
+//! for it. Each use of a tool has an audit record, made as its answer leaves.
 
+mod approving;
 mod at_work;
+mod phrases;
+mod planning;
 mod rules;
+mod stopping;
 mod tool_calls;
+mod wording;
 
+use core::time::Duration;
 use std::mem;
 
-use qordia_agents::{Asked, Grant, Refusal, Tool};
+use qordia_agents::{APPROVAL_WAIT, Asked, Grant, Permit, Refusal, Tool};
 use qordia_audit::{AgentEvent, Caller as Audited, Event, Received};
 use qordia_core::{AppId, InstanceId, json_length, lock};
 use qordia_manifest::App;
-use qordia_permissions::{Command, Principal};
+use qordia_permissions::{Command, Principal, check_bridge, check_command};
+use qordia_types::audit_event_v1::ApprovalAnswer;
 use serde_json::Value;
 
 pub(super) use self::at_work::AtWork;
 use self::at_work::{Happened, Use};
+pub(super) use self::phrases::CHANGED;
+use self::planning::Plan;
 use super::Runtime;
 use super::answers::{Answer, Reply};
 use super::calls::Caller;
@@ -30,6 +39,14 @@ struct Asker<'a> {
     me: &'a InstanceId,
     app: &'a App,
     grant: &'a Grant,
+}
+
+/// How long a request of `app` may wait for the user's approval, which only an agent's needs.
+pub(super) fn approval_wait(app: &App) -> Duration {
+    app.record
+        .agent
+        .as_ref()
+        .map_or(Duration::ZERO, |_| APPROVAL_WAIT)
 }
 
 impl Runtime {
@@ -52,6 +69,11 @@ impl Runtime {
                 }
                 Happened::Refused(used, refusal) => used.refused(audit, refusal),
                 Happened::Answered(reply, answer) => reply(answer),
+                Happened::Asks(held, wish, lasting) => self.ask_user(*held, wish, lasting),
+                Happened::Unanswered(waiting) => {
+                    self.conclude(*waiting, ApprovalAnswer::AgentLeft);
+                }
+                Happened::Touched(instance, by) => self.mark_window(&instance, &by),
                 Happened::Received {
                     agent,
                     instance,
@@ -72,9 +94,13 @@ impl Runtime {
 
     /// Ends the tools that agents still use as the desk ends, so that each has its record.
     pub(super) fn end_agents(&self) {
-        let ended = mem::take(&mut lock(&self.agents).waiting);
-        for used in ended {
-            (used.reply)(Err(to_platform_error(&RuntimeError::AgentLeft)));
+        self.end_approvals(ApprovalAnswer::SessionEnded, |_| true);
+        let mut work = lock(&self.agents);
+        let (used, decided) = (mem::take(&mut work.waiting), mem::take(&mut work.decided));
+        drop(work);
+        let used = used.into_iter().map(|used| used.reply);
+        for reply in used.chain(decided.into_iter().map(|decided| decided.reply)) {
+            reply(Err(to_platform_error(&RuntimeError::AgentLeft)));
         }
     }
 
@@ -99,7 +125,8 @@ impl Runtime {
         reply: Reply,
     ) -> Option<Reply> {
         let admitted = self.admitted();
-        let Some(by) = self.asker(caller, &admitted) else {
+        let by = caller.instance().and_then(|me| self.asker(me, &admitted));
+        let Some(by) = by else {
             return Some(reply);
         };
         let Asker { me, grant, .. } = by;
@@ -112,21 +139,45 @@ impl Runtime {
                 self.call_tool(by, args, reply);
                 return None;
             }
-            command => grant.command(command, is_about_others(me, args)),
+            command => grant.command(command, args, me),
         };
-        match asked {
-            Asked::Own => Some(reply),
+        let tool = match asked {
+            Asked::Own => return Some(reply),
             Asked::Never => {
                 self.deny(by, command, reply);
-                None
+                return None;
             }
-            Asked::Tool(tool) => self.admit(by, tool, json_length(args), reply),
+            Asked::Tool(tool) => tool,
+        };
+        let (used, permit, reply) = self.admit(by, tool, json_length(args), reply)?;
+        let Permit::Ask { lasting } = permit else {
+            return Some(used.recorded(&self.ports, reply));
+        };
+        // Before the user is asked, as they cannot allow what the manifest does not.
+        let over_bridge = matches!(caller, Caller::Bridge(_));
+        let may = check_command(by.app.into(), command);
+        let may = may.and_then(|()| {
+            if over_bridge {
+                check_bridge(command)
+            } else {
+                Ok(())
+            }
+        });
+        match may {
+            Ok(()) => self.ask_for(used, Plan::Run(command, args.clone()), lasting, reply),
+            Err(denied) => {
+                let denied = to_platform_error(&denied);
+                used.recorded(&self.ports, reply)(Err(denied));
+            }
         }
+        None
     }
 
-    /// `caller` as one of the desk's agents, if it is one.
-    fn asker<'a>(&'a self, caller: &'a Caller, admitted: &'a Admitted) -> Option<Asker<'a>> {
-        let me = caller.instance().filter(|_| !admitted.agents.is_empty())?;
+    /// The agent whose instance `me` is, if it is one's.
+    fn asker<'a>(&'a self, me: &'a InstanceId, admitted: &'a Admitted) -> Option<Asker<'a>> {
+        if admitted.agents.is_empty() {
+            return None;
+        }
         let Ok(Principal::App(app)) = self.whose(me) else {
             return None;
         };
@@ -134,25 +185,33 @@ impl Runtime {
         Some(Asker { me, app, grant })
     }
 
-    /// Has `asker` use `tool` with `input_bytes` of input, if it may: gives back `reply`, which
-    /// records the use. Otherwise it answers.
+    /// The agent whose instance `me` is, by its id.
+    pub(super) fn agent_of(&self, me: &InstanceId) -> Option<AppId> {
+        let admitted = self.admitted();
+        self.asker(me, &admitted).map(|by| by.app.id.clone())
+    }
+
+    /// Has `asker` use `tool` with `input_bytes` of input, if it may, or may once the user approves:
+    /// gives back `reply`. Otherwise it answers.
     fn admit(
         &self,
         asker: Asker<'_>,
         tool: &Tool,
         input_bytes: usize,
         reply: Reply,
-    ) -> Option<Reply> {
-        let used = Use {
+    ) -> Option<(Use, Permit, Reply)> {
+        let mut used = Use {
             agent: asker.app.id.clone(),
             instance: asker.me.clone(),
             tool: tool.name.clone(),
             input_bytes,
             since: self.ports.clock.now(),
+            visit: None,
+            approval: None,
         };
-        let admitted = lock(&self.agents).admit(&used, asker.grant, tool);
+        let admitted = lock(&self.agents).admit(&mut used, asker.grant, tool);
         match admitted {
-            Ok(()) => Some(used.recorded(&self.ports, reply)),
+            Ok(permit) => Some((used, permit, reply)),
             Err(refusal) => {
                 used.refused(&self.ports.audit, refusal);
                 reply(Err(to_platform_error(&refusal)));
@@ -177,10 +236,4 @@ impl Runtime {
             reason: &Refusal::NotForAgents.to_string(),
         });
     }
-}
-
-/// Whether a call with `args` is about another window than `me`, or about state that apps share.
-fn is_about_others(me: &InstanceId, args: &Value) -> bool {
-    let is_other = |field, own| args.get(field).is_some_and(|it| !it.is_null() && it != own);
-    is_other("instanceId", me.as_str()) || is_other("scope", "app")
 }

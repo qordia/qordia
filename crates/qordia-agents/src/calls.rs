@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use qordia_core::{AppId, Limit, Timestamp};
 
 use crate::catalogue::Tool;
-use crate::grant::Grant;
+use crate::grant::{Grant, Permit};
 use crate::refusal::Refusal;
 
 /// How long a call counts.
@@ -17,8 +17,8 @@ const WITHIN: Duration = Duration::from_mins(1);
 pub struct Calls(BTreeMap<AppId, Vec<Timestamp>>);
 
 impl Calls {
-    /// Whether the agent `app`, which has `grant`, may use `tool` at `now`, while `waiting` of its
-    /// intents wait for a result. A use that `grant` refuses counts as a call too.
+    /// How the agent `app`, which has `grant`, may use `tool` at `now`, while `waiting` of its intents
+    /// wait for a result. A use that `grant` refuses counts as a call too.
     ///
     /// # Errors
     ///
@@ -30,15 +30,15 @@ impl Calls {
         tool: &Tool,
         waiting: usize,
         now: Timestamp,
-    ) -> Result<(), Refusal> {
+    ) -> Result<Permit, Refusal> {
         if !self.count(app, now) {
             return Err(Refusal::TooManyCalls);
         }
-        grant.check(tool)?;
+        let permit = grant.check(tool)?;
         if tool.raises() && Limit::AgentIntentsWaiting.check(waiting + 1).is_err() {
             return Err(Refusal::TooManyWaiting);
         }
-        Ok(())
+        Ok(permit)
     }
 
     /// Counts a call that `app` makes at `now` and that no tool covers.

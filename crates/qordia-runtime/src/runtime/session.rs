@@ -194,6 +194,7 @@ impl Runtime {
         if let Ok(mut broker) = self.broker() {
             self.drive(&mut broker, input);
         }
+        self.check_approvals();
         self.open_next();
     }
 
@@ -332,7 +333,7 @@ impl Runtime {
         if new {
             self.forget_activity();
             self.open_modules();
-            self.open_layout(user, None);
+            self.open_layout(user, None, None);
         }
         host.show_apps(true);
         self.show_modules(true);

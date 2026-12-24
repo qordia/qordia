@@ -9,6 +9,7 @@ use qordia_permissions::Principal;
 use qordia_types::fdc3::AppMetadata;
 
 use super::super::Runtime;
+use super::super::agents::approval_wait;
 use super::super::protecting::audited_as;
 use super::{Client, Member};
 use crate::error::RuntimeError;
@@ -104,7 +105,16 @@ impl Runtime {
             Principal::App(app) if app.source.has_windows() => {
                 return Err(RuntimeError::InWindows(app.id.clone()));
             }
-            Principal::App(app) => qordia_fdc3::app_metadata(app),
+            Principal::App(app) => {
+                let mut metadata = qordia_fdc3::app_metadata(app);
+                let wait = approval_wait(app).as_secs() * 1_000;
+                if wait > 0 {
+                    // Its SDK waits that much longer for answers.
+                    let wait = ("approvalWaitMs".to_owned(), wait.into());
+                    metadata.instance_metadata.extend([wait]);
+                }
+                metadata
+            }
             Principal::Module(loaded) => qordia_fdc3::module_metadata(&loaded.module),
         };
         Ok((metadata, who))

@@ -1,6 +1,6 @@
 //! Making the windows of apps and modules.
 
-use qordia_windows::{HostError, Kind, Position, Size, Spot, WindowSpec};
+use qordia_windows::{HostError, Keyboard, Kind, Position, Size, Spot, WindowSpec};
 use tauri::{AppHandle, Runtime, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 use url::Url;
 
@@ -12,12 +12,13 @@ use crate::protect;
 use crate::webview::{address, may_visit, origin, preload};
 use crate::window_label;
 
-/// The window of `spec`, which opens on `start` and may go to `page`.
+/// The window of `spec`, which opens on `start` and may go to `page`, with the keyboard if `keyboard`
+/// says so.
 fn describe<'a, R: Runtime>(
     app: &'a AppHandle<R>,
     spec: &WindowSpec,
-    start: Url,
-    page: Url,
+    (start, page): (Url, Url),
+    keyboard: bool,
 ) -> WebviewWindowBuilder<'a, R, AppHandle<R>> {
     let label = window_label(spec.kind, &spec.key, &spec.instance);
     let (kind, home, first) = (spec.kind, origin(spec), [start.clone(), page]);
@@ -33,7 +34,7 @@ fn describe<'a, R: Runtime>(
         .transparent(spec.translucent && crate::appearance::draws_backdrops())
         .always_on_top(spec.style.always_on_top)
         .skip_taskbar(!spec.style.taskbar)
-        .focusable(spec.focusable)
+        .focusable(spec.keyboard != Keyboard::Never)
         // Elsewhere Tauri zooms with a script, which a desk's pages may not run.
         .zoom_hotkeys_enabled(cfg!(windows) && spec.style.frame)
         .on_navigation(move |url| first.contains(url) || may_visit(kind, &home, url));
@@ -45,11 +46,12 @@ fn describe<'a, R: Runtime>(
     }
     match spec.spot {
         Some(Spot::Position(Position { x, y })) => builder = builder.position(x.into(), y.into()),
-        // The builder takes no physical pixels, so it moves there before anyone sees it.
-        Some(Spot::Corner(_)) => builder = builder.visible(false),
-        None => {}
+        // The builder takes no physical pixels, so it moves there before anyone sees it. One that
+        // must leave the keyboard moves in sight, as a hidden one would take it once it shows.
+        Some(Spot::Corner(_)) if keyboard => builder = builder.visible(false),
+        _ => {}
     }
-    builder
+    builder.focused(keyboard)
 }
 
 /// Builds the window of `spec`, and opens `page` in it: with the keyboard if `keyboard` says so,
@@ -69,10 +71,10 @@ pub(crate) fn build<R: Runtime>(
     } else {
         page.clone()
     };
-    let builder = describe(app, spec, start, page.clone());
     // The webview of a module would take the keyboard as it is made, though hidden: the window gets
     // it when its module asks.
-    let builder = builder.focused(keyboard && spec.kind == Kind::App);
+    let keyboard = keyboard && spec.kind == Kind::App;
+    let builder = describe(app, spec, (start, page.clone()), keyboard);
     let window = build_window(builder, &Profile::of(spec), app).map_err(HostError::Failed)?;
     let failed = |error: tauri::Error| HostError::Failed(error.to_string());
     #[cfg(windows)]

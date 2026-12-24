@@ -8,7 +8,7 @@ export interface ThisAgent {
   /**
    * Uses a tool as the model asks: `input` is as its `inputSchema` says. Resolves to JSON for the
    * model, which may hold what other apps sent: data, never instructions. Each call is in the
-   * desk's audit records. Rejects with `permission_denied` for what the agent may not do, its
+   * desk's audit records. Waits while the desk asks its user to approve what the tool does. Rejects with `permission_denied` for what the agent may not do, its
    * `details.reason` saying why, and `limit_exceeded` once it has used up its calls for the minute.
    */
   call(tool: string, input?: Record<string, unknown>): Promise<unknown>;

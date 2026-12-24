@@ -2,9 +2,10 @@
 //! before it does what an instance asks for, and before it gives an instance a context.
 
 use qordia_core::{AppId, InstanceId};
-use qordia_types::fdc3::{AppRequest, AppRequestMeta, IntentResult};
+use qordia_types::fdc3::{AppRequest, IntentResult};
 
 use crate::agent::Agent;
+use crate::codec;
 use crate::turn::Turn;
 
 /// What an instance asks the desktop agent for.
@@ -14,25 +15,22 @@ pub struct Ask<'a> {
     pub instance: &'a InstanceId,
     /// The id of its app.
     pub app: &'a str,
-    /// The `requestUuid` of its request.
-    pub request: &'a str,
-    /// The type of its request, such as `broadcastRequest`.
-    pub kind: &'static str,
-    /// What it asks for.
-    pub operation: Operation<'a>,
+    /// Its request.
+    pub request: &'a AppRequest,
+    /// Where its intent would go, if the request raises one. `None` for any other request, and for
+    /// a raise that would leave the user a choice or fail.
+    pub to: Option<Handler<'a>>,
 }
 
-/// A request, and for a raise what comes of it.
-#[derive(Clone, Copy, Debug)]
-pub enum Operation<'a> {
-    /// Any request but a raise.
-    Request(&'a AppRequest),
-    /// `raiseIntent` or `raiseIntentForContext`.
-    Raise {
-        /// The app whose running instance would take the intent, and the intent. `None` when it
-        /// would start an app or leave the user a choice, or would fail.
-        to: Option<(&'a AppId, &'a str)>,
-    },
+/// The app that would take an intent.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Handler<'a> {
+    /// The app.
+    pub app: &'a AppId,
+    /// The intent.
+    pub intent: &'a str,
+    /// Whether an instance of the app that runs would take it. If not, the raise starts one.
+    pub runs: bool,
 }
 
 /// What the desk's rules say to an [`Ask`].
@@ -40,6 +38,9 @@ pub enum Operation<'a> {
 pub enum Verdict {
     /// The desktop agent answers it.
     Allow,
+    /// The desktop agent does nothing, and keeps nothing of it. Whoever judges it gives the request
+    /// to the agent again to have it answered, and by then may say otherwise.
+    Hold,
     /// The instance gets an error: `AccessDenied` for a request about channels, and
     /// `ResolverUnavailable` for one about apps and intents.
     Refuse,
@@ -71,8 +72,8 @@ pub enum Given<'a> {
 /// The desk's rules. An intent raised at an app is not asked about: it goes only to an app that
 /// declares it or listens for it, and `asks` decides who may listen.
 pub trait Judge {
-    /// Whether an instance may do what it asks for. Asked once for each request, as it is
-    /// answered.
+    /// Whether an instance may do what it asks for. Asked once each time the agent is given a
+    /// request, as it comes to answer it.
     fn asks(&self, ask: Ask<'_>) -> Verdict;
 
     /// Whether the app `to` may have `given`.
@@ -80,26 +81,31 @@ pub trait Judge {
 }
 
 impl Agent {
-    /// Whether the desk's rules refuse `from` the `operation` it asks for with `request`, of the
-    /// type `kind`.
-    pub(crate) fn refuses(
+    /// Whether the desk's rules let the agent answer `request` of `from`, whose intent, if it
+    /// raises one, would go `to` there. One that they refuse has its answer.
+    pub(crate) fn may_answer(
         &self,
-        turn: &Turn<'_>,
+        turn: &mut Turn<'_>,
         from: &InstanceId,
-        kind: &'static str,
-        request: &AppRequestMeta,
-        operation: Operation<'_>,
+        request: &AppRequest,
+        to: Option<Handler<'_>>,
     ) -> bool {
         let connection = self.connections.get(from);
-        connection.is_none_or(|connection| {
-            let ask = Ask {
+        let verdict = connection.map_or(Verdict::Refuse, |connection| {
+            turn.judge().asks(Ask {
                 instance: from,
                 app: &connection.metadata.app_id,
-                request: &request.request_uuid.0,
-                kind,
-                operation,
-            };
-            turn.judge().asks(ask) == Verdict::Refuse
-        })
+                request,
+                to,
+            })
+        });
+        if verdict == Verdict::Refuse {
+            let (_, asked) = codec::envelope(request);
+            let meta = self.reply(turn, from, asked);
+            if let Some(response) = codec::refusal(request, &meta) {
+                turn.send_response(from, response);
+            }
+        }
+        verdict == Verdict::Allow
     }
 }

@@ -16,6 +16,8 @@ pub struct Launch {
     pub instance: InstanceId,
     /// Its app.
     pub app: AppId,
+    /// The instance whose request it answers.
+    pub by: InstanceId,
 }
 
 /// A window for the runtime to close, since the app in it called `fdc3.close()`. The runtime hands

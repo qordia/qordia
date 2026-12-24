@@ -73,6 +73,14 @@ export interface ThemeTokens {
    */
   'chrome.titleBar.border': string;
   /**
+   * The background of the title bar of a window that an agent changed, until its user goes to it.
+   */
+  'chrome.agent.background': string;
+  /**
+   * The title in the title bar of a window that an agent changed.
+   */
+  'chrome.agent.text': string;
+  /**
    * The smallest space, such as between an icon and its label.
    */
   'space.xs': string;

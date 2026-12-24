@@ -220,6 +220,8 @@ const tools = await agent.tools();
 const windows = await agent.call('list_windows');
 ```
 
+`call` waits while the desk [asks its user](agents.md#approvals) to approve what the tool does.
+
 ## Errors
 
 A call that fails rejects with a `QordiaError`. Act on its `code`: `permission_denied` when the

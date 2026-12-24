@@ -104,6 +104,7 @@ fn desk_locking(locks: Locks) -> App<MockRuntime> {
     let host = Arc::new(FakeWindowHost::new());
     let ports = Ports {
         host: host.clone(),
+        approver: None,
         state: Arc::new(MemoryStore::new()),
         sync: None,
         ids: Arc::new(SequentialIdGen::new()),
@@ -392,6 +393,7 @@ fn the_link_scheme_matches_the_deep_link_config() {
     ));
 }
 
+mod approvals;
 mod look;
 mod modules;
 mod settings;

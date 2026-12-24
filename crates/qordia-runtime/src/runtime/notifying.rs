@@ -9,13 +9,16 @@ use std::sync::MutexGuard;
 
 use qordia_audit::{Event as Audited, RuntimeFailure};
 use qordia_core::{InstanceId, Limit, Timestamp, json_length, lock};
-use qordia_permissions::Principal;
+use qordia_permissions::{Command, Principal};
 use qordia_types::NotificationRequest;
 use qordia_types::notification_created_v1::{
     Notification, NotificationButton, NotificationCreated, NotificationCreatedType,
 };
+use serde::Deserialize;
 use serde_json::Value;
 
+use super::answers::Answer;
+use super::calls::read;
 use super::modules::known_as;
 use super::texts::{OwnText, Texts};
 use super::{LISTEN_WAIT, Runtime};
@@ -71,7 +74,53 @@ impl Notifying {
     }
 }
 
+/// The argument of `create_notification`.
+#[derive(Deserialize)]
+struct New {
+    notification: NotificationRequest,
+}
+
+/// The argument of `listen_notifications`.
+#[derive(Deserialize)]
+struct Listens {
+    listening: bool,
+}
+
+/// The argument of `show_on_system`: the notification to show, in the shape the center is given.
+#[derive(Deserialize)]
+struct Created {
+    created: Notification,
+}
+
 impl Runtime {
+    /// The calls about notifications: creating one, and hearing of them as the desk's
+    /// notification center.
+    pub(super) fn run_notifications(
+        &self,
+        me: &InstanceId,
+        who: Principal<'_>,
+        command: Command,
+        args: &Value,
+    ) -> Result<Answer, RuntimeError> {
+        match (command, who) {
+            (Command::CreateNotification, _) => {
+                let New { notification } = read(args)?;
+                let id = self.notify(who, notification)?;
+                return Ok(Answer::Notification(id));
+            }
+            (Command::ShowOnSystem, Principal::Module(_)) => {
+                let shown = self.show_created(&read::<Created>(args)?.created)?;
+                return Ok(Answer::Whether(shown));
+            }
+            (Command::ListenNotifications, Principal::Module(_)) => {
+                let Listens { listening } = read(args)?;
+                self.listen_notifications(me, listening);
+            }
+            (other, _) => return Err(RuntimeError::NotAnApp(other)),
+        }
+        Ok(Answer::Passed)
+    }
+
     /// `create_notification`: `who` shows the user `request`. Answers its id.
     ///
     /// # Errors

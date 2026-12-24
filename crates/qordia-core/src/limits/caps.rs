@@ -38,6 +38,7 @@ impl Limit {
             | Self::IconSide
             | Self::ToolDescriptionChars => 1024,
             Self::IdLength | Self::DocumentKeyBytes => 256,
+            Self::ApprovalTextChars => 120,
             Self::DeskIdLength => 100,
             Self::SettingNameLength
             | Self::StringNameLength
@@ -72,7 +73,8 @@ impl Limit {
             | Self::Tunnels
             | Self::CachedRoutes
             | Self::RuntimeVersions
-            | Self::AuditSubjects => 256,
+            | Self::AuditSubjects
+            | Self::StandingGrants => 256,
             Self::DocumentDepth | Self::StringLocales => 120,
             Self::StateDepth | Self::ClientCertificates | Self::SendBatch => 100,
             Self::Workspaces
@@ -119,14 +121,16 @@ impl Limit {
             | Self::ProxiesPerAnswer
             | Self::AuditDestinations
             | Self::ThemeFonts
-            | Self::AgentIntentsWaiting => 8,
+            | Self::AgentIntentsWaiting
+            | Self::PendingApprovals => 8,
+            Self::ApprovalFields => 6,
             Self::AuditRepeats => 10,
             Self::Redirects
             | Self::SystemNotifications
             | Self::ProxyRequests
             | Self::SendRetries => 5,
             Self::NotificationButtons => 4,
-            Self::Retries => 3,
+            Self::Retries | Self::AgentActionsShown => 3,
             _ => 0,
         }
     }

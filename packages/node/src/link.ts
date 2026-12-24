@@ -49,6 +49,8 @@ interface Call {
 export class Link {
   /** The app instance that the desk made this program, which changes as it joins again. */
   identity: AppIdentifier;
+  /** How much longer the program's requests may wait, for the user's approval. */
+  readonly approvalWaitMs: number;
   /** Called with each FDC3 message from the desk. */
   onFdc3: (message: Heard) => void = () => undefined;
   /** Brings back what the program had on the desk, once it joined again. */
@@ -76,6 +78,7 @@ export class Link {
   private constructor(linking: Linking, joined: Joined) {
     this.#linking = linking;
     this.identity = joined.identity;
+    this.approvalWaitMs = joined.approvalWaitMs;
     this.#take(joined);
   }
 

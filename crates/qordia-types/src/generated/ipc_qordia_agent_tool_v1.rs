@@ -13,6 +13,87 @@ pub struct AgentTool {
     pub name: ::std::string::String,
     pub risk: super::platform_manifest_v1::ToolRisk,
 }
+///Move, resize, bring to the front or close one window of the desk. The user approves it first.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct ArrangeWindows {
+    ///What to do: `move` needs x and y, `resize` needs width and height, and `focus` and `close` need nothing else.
+    pub action: ArrangeWindowsAction,
+    ///The new height, in pixels.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub height: ::std::option::Option<i64>,
+    ///The window, as list_windows names it.
+    #[serde(rename = "instanceId")]
+    pub instance_id: ::std::string::String,
+    ///The new width, in pixels.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub width: ::std::option::Option<i64>,
+    ///The left edge to move to, in pixels.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub x: ::std::option::Option<i64>,
+    ///The top edge to move to, in pixels.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub y: ::std::option::Option<i64>,
+}
+///What to do: `move` needs x and y, `resize` needs width and height, and `focus` and `close` need nothing else.
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd,
+)]
+pub enum ArrangeWindowsAction {
+    #[serde(rename = "move")]
+    Move,
+    #[serde(rename = "resize")]
+    Resize,
+    #[serde(rename = "focus")]
+    Focus,
+    #[serde(rename = "close")]
+    Close,
+}
+impl ::std::fmt::Display for ArrangeWindowsAction {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Move => f.write_str("move"),
+            Self::Resize => f.write_str("resize"),
+            Self::Focus => f.write_str("focus"),
+            Self::Close => f.write_str("close"),
+        }
+    }
+}
+impl ::std::str::FromStr for ArrangeWindowsAction {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "move" => Ok(Self::Move),
+            "resize" => Ok(Self::Resize),
+            "focus" => Ok(Self::Focus),
+            "close" => Ok(Self::Close),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str> for ArrangeWindowsAction {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for ArrangeWindowsAction {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
 ///List the apps on the user's desk: what each does, the intents it handles and whether it is running. Give an intent, a context type or both to list only the apps that handle them.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Default, Eq, PartialEq)]
 #[serde(deny_unknown_fields)]
@@ -65,7 +146,119 @@ pub struct GetContext {
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Default, Eq, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct ListWindows {}
-///What `get_context` and the tools of intents answer.
+///Show the user a notification in your name. The user approves it first.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Notify {
+    ///Its text.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub body: ::std::option::Option<::std::string::String>,
+    ///Its title, on one line.
+    pub title: NotifyTitle,
+}
+///Its title, on one line.
+#[derive(::serde::Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct NotifyTitle(::std::string::String);
+impl ::std::ops::Deref for NotifyTitle {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<NotifyTitle> for ::std::string::String {
+    fn from(value: NotifyTitle) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for NotifyTitle {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value)
+    }
+}
+impl ::std::convert::TryFrom<&str> for NotifyTitle {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for NotifyTitle {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value.as_str())
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for NotifyTitle {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::convert::TryFrom::try_from(::std::string::String::deserialize(deserializer)?)
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+///Open an app of the desk in a new window, with a context if you give one. The user approves it first.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct OpenApp {
+    ///The app, as find_apps names it.
+    #[serde(rename = "appId")]
+    pub app_id: ::std::string::String,
+    ///The context: an object whose `type` says what it is, such as fdc3.instrument.
+    #[serde(default, skip_serializing_if = "::serde_json::Map::is_empty")]
+    pub context: ::serde_json::Map<::std::string::String, ::serde_json::Value>,
+}
+///Have an app handle an FDC3 intent, such as ViewChart, with a context. It opens the app if need be. When several apps handle the intent, the answer lists them: call it again with the appId of one. For an intent that is a tool of its own, use that tool. The user approves it first.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct RaiseIntent {
+    ///The app to handle it, as find_apps names it. Leave it out when one app handles it.
+    #[serde(
+        rename = "appId",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub app_id: ::std::option::Option<::std::string::String>,
+    ///The context: an object whose `type` says what it is, such as fdc3.instrument.
+    pub context: ::serde_json::Map<::std::string::String, ::serde_json::Value>,
+    ///The intent, such as ViewChart.
+    pub intent: ::std::string::String,
+}
+///Close every window of the desk and open a workspace that the user saved. The user approves it first.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct RestoreWorkspace {
+    ///The workspace's name.
+    pub name: ::std::string::String,
+}
+///Save the open windows as a workspace of the user's, in place of the one with that name if there is one. The user approves it first.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct SaveWorkspace {
+    ///The workspace's name.
+    pub name: ::std::string::String,
+}
+///Share an FDC3 context, such as an instrument, with the apps on a channel of the desk, as if the user had selected it. The user approves it first.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct ShareContext {
+    ///The channel to share it on: fdc3.channel.1 to fdc3.channel.8, or an app channel. Leave it out for the user channel you are on.
+    #[serde(
+        rename = "channelId",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub channel_id: ::std::option::Option<::std::string::String>,
+    ///The context: an object whose `type` says what it is, such as fdc3.instrument.
+    pub context: ::serde_json::Map<::std::string::String, ::serde_json::Value>,
+}
+///What `get_context`, `raise_intent` and the tools of intents answer.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct ToolContext {
@@ -77,4 +270,30 @@ pub struct ToolContext {
     #[serde(deserialize_with = "::std::option::Option::deserialize")]
     pub metadata:
         ::std::option::Option<::serde_json::Map<::std::string::String, ::serde_json::Value>>,
+}
+/// Error types.
+pub mod error {
+    /// Error from a `TryFrom` or `FromStr` implementation.
+    pub struct ConversionError(::std::borrow::Cow<'static, str>);
+    impl ::std::error::Error for ConversionError {}
+    impl ::std::fmt::Display for ConversionError {
+        fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> Result<(), ::std::fmt::Error> {
+            ::std::fmt::Display::fmt(&self.0, f)
+        }
+    }
+    impl ::std::fmt::Debug for ConversionError {
+        fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> Result<(), ::std::fmt::Error> {
+            ::std::fmt::Debug::fmt(&self.0, f)
+        }
+    }
+    impl From<&'static str> for ConversionError {
+        fn from(value: &'static str) -> Self {
+            Self(value.into())
+        }
+    }
+    impl From<String> for ConversionError {
+        fn from(value: String) -> Self {
+            Self(value.into())
+        }
+    }
 }

@@ -1,6 +1,7 @@
 //! The tools there are: the desk's own, and the intents that its apps mark for agents.
 
 use std::collections::BTreeMap;
+use std::sync::LazyLock;
 
 use qordia_core::AppId;
 use qordia_manifest::{App, intent_tool};
@@ -10,7 +11,10 @@ use qordia_types::manifest_v1::{DeskTool, IntentTool, ToolRisk};
 use serde_json::{Map, Value, json};
 
 /// The schema whose definitions describe the input of the desk's own tools.
-const INPUTS: &str = include_str!("../../../schemas/ipc/qordia/agent-tool.v1.json");
+static INPUTS: LazyLock<Value> = LazyLock::new(|| {
+    let schema = include_str!("../../../schemas/ipc/qordia/agent-tool.v1.json");
+    serde_json::from_str(schema).unwrap_or_default()
+});
 
 /// A tool that agents may use.
 #[derive(Clone, Debug)]
@@ -63,14 +67,23 @@ impl Tool {
         }
     }
 
+    /// Whether using it may start the app whose intent it raises. One that only reads never does, as
+    /// a new window is a change.
+    #[must_use]
+    pub fn may_start_its_app(&self) -> bool {
+        self.risk != ToolRisk::Read
+    }
+
     /// Whether it raises an intent, whose result may take long.
     #[must_use]
     pub const fn raises(&self) -> bool {
-        matches!(self.does, Does::Intent { .. })
+        matches!(
+            self.does,
+            Does::Intent { .. } | Does::Desk(DeskTool::RaiseIntent)
+        )
     }
 
-    /// The tool as a model takes it. `None` for a tool of the desk's own that no agent may use
-    /// yet, which the schema does not describe.
+    /// The tool as a model takes it. `None` where the schemas have none, which tests rule out.
     pub(crate) fn describe(&self) -> Option<AgentTool> {
         let (description, input_schema) = match &self.does {
             Does::Desk(tool) => desk_input(*tool)?,
@@ -156,11 +169,16 @@ fn desk_input(tool: DeskTool) -> Option<(String, Map<String, Value>)> {
         DeskTool::FindApps => "FindApps",
         DeskTool::GetContext => "GetContext",
         DeskTool::ListWindows => "ListWindows",
-        _ => return None,
+        DeskTool::ShareContext => "ShareContext",
+        DeskTool::RaiseIntent => "RaiseIntent",
+        DeskTool::OpenApp => "OpenApp",
+        DeskTool::ArrangeWindows => "ArrangeWindows",
+        DeskTool::SaveWorkspace => "SaveWorkspace",
+        DeskTool::RestoreWorkspace => "RestoreWorkspace",
+        DeskTool::Notify => "Notify",
     };
-    let mut schema: Value = serde_json::from_str(INPUTS).ok()?;
-    let input = schema.pointer_mut(&format!("/definitions/{name}"))?.take();
-    let mut input: Map<String, Value> = serde_json::from_value(input).ok()?;
+    let input = INPUTS.pointer(&format!("/definitions/{name}"))?;
+    let mut input = input.as_object()?.clone();
     input.remove("title");
     let description = input.remove("description")?;
     Some((description.as_str()?.to_owned(), input))

@@ -173,7 +173,12 @@ impl Runtime {
         let app = self.app(&launch.app)?;
         let instance = launch.instance.clone();
         self.registry().reserve_as(&app.id, instance)?;
-        self.open_window(app, &launch.instance, Start::default())
+        let by = self.agent_of(&launch.by);
+        let start = Start {
+            by,
+            ..Start::default()
+        };
+        self.open_window(app, &launch.instance, start)
     }
 
     /// Gives the held agent one input, runs `attach`, then delivers what the agent sends. The agent

@@ -160,6 +160,9 @@ await fdc3.raiseIntent('ViewChart', { type: 'fdc3.instrument', id: { ticker: 'AA
   choice to the user, as the desk's intent resolver does. It returns the `{ intent, appId }` to
   raise at, or nothing when the user cancels. Without it the resolver in `modules` asks, and on a
   desk without one a raise that needs the user rejects with `UserCancelledResolution`.
+- `approve(approval)` answers as the user would when an [agent](agents.md#approvals) wants to change
+  something: `'deny'`, `'allowOnce'` or `'allowUntilSignOut'`. `approval` has what the desk's window
+  says. Without it nobody is there to approve anything, so the desk refuses it.
 - `modules` runs [modules](modules.md#testing) on the desk, each from its manifest and its
   definition.
 - `desk.systemNotifications` lists the `{ title, body }` of each
@@ -175,8 +178,10 @@ can reach the desktop agent.
 - `new QordiaMessaging(identity, send)` carries the protocol for the app instance `identity`.
   It hands each message to `send` as JSON, in the order the app made its calls, and takes the
   agent's messages through `receive(message)`.
-- `createDesktopAgent(messaging, chooseIntent)` returns the `DesktopAgent`. Call `connect()` on
-  it before use. `chooseIntent` is asked when the user must pick the app for an intent.
+- `createDesktopAgent(messaging, chooseIntent, approvalWaitMs)` returns the `DesktopAgent`. Call
+  `connect()` on it before use. `chooseIntent` is asked when the user must pick the app for an intent.
+  `approvalWaitMs` is how much longer requests may wait, for the user to approve them: the desk gives
+  it to its [agents](agents.md#approvals) in the metadata of their instance, and it is 0 for others.
 
 ## The runtime's IPC
 

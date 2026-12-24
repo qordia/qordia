@@ -23,7 +23,7 @@ mod telemetry;
 #[cfg(any(test, feature = "fakes"))]
 pub mod fakes;
 
-pub use agents::{AgentEvent, Received, ToolUse};
+pub use agents::{AgentEvent, Asking, Received, ToolUse};
 pub use attribute::Attribute;
 pub use auditor::{AuditSink, Auditor};
 pub use chain::{FIRST, Sealed};

@@ -6,7 +6,7 @@ use proptest::prelude::*;
 use proptest::sample::{select, subsequence};
 use qordia_manifest::LocalMode;
 use qordia_policy::fakes::Signer;
-use qordia_policy::{ModuleOrigin, Policies};
+use qordia_policy::{AgentApprovals, ModuleOrigin, Policies};
 use semver::Version;
 use serde_json::{Value, json};
 use url::Url;
@@ -69,6 +69,8 @@ fn level(keys: Vec<String>) -> impl Strategy<Value = Value> {
         ("BridgeEnabled", flag()),
         ("AgentsEnabled", flag()),
         ("AllowedAgents", list(owned(&AGENTS))),
+        ("AgentApprovals", one(&["read", "change"])),
+        ("AgentStandingGrants", flag()),
         ("StateLocalMode", one(&["cache", "memory"])),
         ("AllowedStateServices", list(owned(&SOURCES))),
     ]
@@ -125,6 +127,8 @@ fn decide(policies: &Policies, desk: &Url, signature: Option<&[u8]>, pick: usize
         policies.check_module_origin(origin).is_ok(),
         policies.bridge(),
         policies.check_agent(&app(AGENTS[pick % 2])).is_ok(),
+        policies.agent_approvals() == AgentApprovals::Change,
+        policies.agent_standing_grants(),
         policies.check_state_service(&source).is_ok(),
         policies.local_mode(LocalMode::Cache) == LocalMode::Cache,
     ]

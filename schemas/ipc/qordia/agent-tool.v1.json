@@ -95,9 +95,142 @@
       "additionalProperties": false,
       "properties": {}
     },
+    "ShareContext": {
+      "title": "ShareContext",
+      "description": "Share an FDC3 context, such as an instrument, with the apps on a channel of the desk, as if the user had selected it. The user approves it first.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["context"],
+      "properties": {
+        "context": {
+          "description": "The context: an object whose `type` says what it is, such as fdc3.instrument.",
+          "type": "object"
+        },
+        "channelId": {
+          "description": "The channel to share it on: fdc3.channel.1 to fdc3.channel.8, or an app channel. Leave it out for the user channel you are on.",
+          "type": "string"
+        }
+      }
+    },
+    "RaiseIntent": {
+      "title": "RaiseIntent",
+      "description": "Have an app handle an FDC3 intent, such as ViewChart, with a context. It opens the app if need be. When several apps handle the intent, the answer lists them: call it again with the appId of one. For an intent that is a tool of its own, use that tool. The user approves it first.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["intent", "context"],
+      "properties": {
+        "intent": {
+          "description": "The intent, such as ViewChart.",
+          "type": "string"
+        },
+        "context": {
+          "description": "The context: an object whose `type` says what it is, such as fdc3.instrument.",
+          "type": "object"
+        },
+        "appId": {
+          "description": "The app to handle it, as find_apps names it. Leave it out when one app handles it.",
+          "type": "string"
+        }
+      }
+    },
+    "OpenApp": {
+      "title": "OpenApp",
+      "description": "Open an app of the desk in a new window, with a context if you give one. The user approves it first.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["appId"],
+      "properties": {
+        "appId": {
+          "description": "The app, as find_apps names it.",
+          "type": "string"
+        },
+        "context": {
+          "description": "The context: an object whose `type` says what it is, such as fdc3.instrument.",
+          "type": "object"
+        }
+      }
+    },
+    "ArrangeWindows": {
+      "title": "ArrangeWindows",
+      "description": "Move, resize, bring to the front or close one window of the desk. The user approves it first.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["instanceId", "action"],
+      "properties": {
+        "instanceId": {
+          "description": "The window, as list_windows names it.",
+          "type": "string"
+        },
+        "action": {
+          "description": "What to do: `move` needs x and y, `resize` needs width and height, and `focus` and `close` need nothing else.",
+          "type": "string",
+          "enum": ["move", "resize", "focus", "close"]
+        },
+        "x": {
+          "description": "The left edge to move to, in pixels.",
+          "type": "integer"
+        },
+        "y": {
+          "description": "The top edge to move to, in pixels.",
+          "type": "integer"
+        },
+        "width": {
+          "description": "The new width, in pixels.",
+          "type": "integer"
+        },
+        "height": {
+          "description": "The new height, in pixels.",
+          "type": "integer"
+        }
+      }
+    },
+    "SaveWorkspace": {
+      "title": "SaveWorkspace",
+      "description": "Save the open windows as a workspace of the user's, in place of the one with that name if there is one. The user approves it first.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": {
+          "description": "The workspace's name.",
+          "type": "string"
+        }
+      }
+    },
+    "RestoreWorkspace": {
+      "title": "RestoreWorkspace",
+      "description": "Close every window of the desk and open a workspace that the user saved. The user approves it first.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": {
+          "description": "The workspace's name.",
+          "type": "string"
+        }
+      }
+    },
+    "Notify": {
+      "title": "Notify",
+      "description": "Show the user a notification in your name. The user approves it first.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title"],
+      "properties": {
+        "title": {
+          "description": "Its title, on one line.",
+          "type": "string",
+          "minLength": 1
+        },
+        "body": {
+          "description": "Its text.",
+          "type": "string"
+        }
+      }
+    },
     "ToolContext": {
       "title": "ToolContext",
-      "description": "What `get_context` and the tools of intents answer.",
+      "description": "What `get_context`, `raise_intent` and the tools of intents answer.",
       "type": "object",
       "additionalProperties": false,
       "required": ["context", "metadata"],

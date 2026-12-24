@@ -11,6 +11,7 @@ beforeEach(() => {
   commands = [];
   vi.resetModules();
   vi.stubGlobal('QORDIA_IDENTITY', { appId: 'chart', instanceId: 'c1' });
+  vi.stubGlobal('QORDIA_APPROVAL_WAIT_MS', 0);
   vi.stubGlobal('QORDIA_THEME', null);
   vi.stubGlobal('__TAURI_INTERNALS__', {
     transformCallback: () => 1,

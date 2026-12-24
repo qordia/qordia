@@ -103,6 +103,7 @@ fn window_event<R: Runtime>(app: &AppHandle<R>, label: &str, event: &WindowEvent
         WindowEvent::Focused(focused) => reports.focus(instance, *focused),
         WindowEvent::Destroyed => {
             edges::release(app, &instance);
+            frame::gone(app, label);
             reports.gone(instance);
         }
         _ => {}
