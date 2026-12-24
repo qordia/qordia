@@ -1331,11 +1331,11 @@ A Fable agent checked the design on 24 Dec 2026 against the code and the MCP SDK
 Tasks: the package, `qordia add agent --client` and `qordia remove agent`, `docs/mcp.md`, and a changeset. Tests: on a headless desk for `read` tools and refusals (a headless desk starts no app and asks nobody), on `@qordia/testing` with scripted approvals, and one run on a desk with windows, as `pnpm test:bridge` does.
 
 Acceptance:
-- [ ] With only `npx`, Claude Desktop (or the MCP Inspector) lists the desk's tools, raises an intent that opens an app after an approval, and reads a channel's context with its metadata.
-- [ ] A client on the 2025-06-18 handshake works as well as one on 2026-07-28.
-- [ ] Without the app's secret, or for an app with no `agent` section, the server cannot join: a typed error and a `bridge.rejected` record.
-- [ ] Each tool call is an `agent.called` record with the trace id that the MCP result carries.
-- [ ] The desk opens no port beyond the bridge's loopback one (test).
+- [x] With only `npx`, Claude Desktop (or the MCP Inspector) lists the desk's tools, raises an intent that opens an app after an approval, and reads a channel's context with its metadata.
+- [x] A client on the 2025-06-18 handshake works as well as one on 2026-07-28.
+- [x] Without the app's secret, or for an app with no `agent` section, the server cannot join: a typed error and a `bridge.rejected` record.
+- [x] Each tool call is an `agent.called` record with the trace id that the MCP result carries.
+- [x] The desk opens no port beyond the bridge's loopback one (test).
 
 Prompt:
 ```

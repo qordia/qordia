@@ -47,7 +47,7 @@ The settings that it writes for Claude Desktop on Windows:
 ```
 
 `--app` is the agent's id in the manifest, and `--desk` the desk's `platform.id`. A desk that opens
-from a URL has another id, which its [bridge file](bridge.md#find-the-desk) says: leave `--desk` out if
+from a URL has another id, which its [bridge file](bridge.md#finding-the-desk) says: leave `--desk` out if
 no other desk has the app. Elsewhere than on Windows the command is `npx` itself.
 
 To undo both, run `npx qordia remove agent claude`.
@@ -98,11 +98,11 @@ The server speaks MCP 2026-07-28, and 2025-11-25 and older with clients that do.
 | What you see | Why |
 |---|---|
 | The client lists no tools | No desk runs that has the app. They come as the desk starts. The server's instructions say why, and so does its log. |
-| `permission_denied` before any question | The app has no `agent` section, or machine policy has [no agents](agents.md#policy). |
+| `permission_denied` before any question | The app has no `agent` section, or machine policy has [no agents](agents.md#for-it). |
 | `unavailable` | The desk closed. |
 | `unauthenticated` | Nobody is signed in to the desk, or it is locked. |
 | The desk asks each time the client opens | It cannot name the program, or machine policy sets `AgentStandingGrants` to 0. |
-| The tools that change something are missing | The desk is [headless](bridge.md), so it has nobody to ask. |
+| The tools that change something are missing | The desk is [headless](bridge.md#a-desk-without-windows), so it has nobody to ask. |
 | A tool is missing after the user's roles changed | The client asks for the list again when it starts. |
 
 The desk writes a `bridge.rejected` [record](telemetry.md#audit-records) for a program that it does not
