@@ -30,15 +30,15 @@ export function checkNode(version: string = process.versions.node): void {
   const floor = NODE_FLOORS[major];
   if (floor === undefined ? major > 24 : minor >= floor) return;
   throw new Error(
-    `downloading the runtime needs Node.js 22.21 or later, or 24.5 or later, which go through ` +
-      `this computer's proxy and trust its certificates, and this is Node.js ${version}. Install ` +
-      'a newer Node.js from https://nodejs.org, or install @qordia/cli with its optional ' +
-      'packages, which hold the runtime',
+    `downloading needs Node.js 22.21 or later, or 24.5 or later, which go through this ` +
+      `computer's proxy and trust its certificates, and this is Node.js ${version}. Install a ` +
+      'newer Node.js from https://nodejs.org. For the runtime alone, @qordia/cli installed with ' +
+      'its optional packages holds it',
   );
 }
 
 /** The certificate authorities HTTPS trusts: Node.js's own and the computer's. */
-export function trustedCertificates(): string[] {
+function trustedCertificates(): string[] {
   return [...tls.getCACertificates('default'), ...tls.getCACertificates('system')];
 }
 
@@ -54,17 +54,18 @@ export class Refused extends Error {
 
 /**
  * The bytes at `url`, at most `most` of them, asked for with `headers`, which go to `url`'s host
- * alone and not to another it redirects to.
+ * alone and not to another it redirects to. Fails when nothing comes for `idle` milliseconds.
  */
 export async function download(
   url: URL,
   most: number,
   headers: Readonly<Record<string, string>> = {},
+  idle = IDLE_MS,
 ): Promise<Buffer> {
   if (url.protocol === 'file:') return fromFile(url, most);
   let at = url;
   for (let redirects = 0; redirects <= MOST_REDIRECTS; redirects += 1) {
-    const answer = await get(at, most, at.host === url.host ? headers : {});
+    const answer = await get(at, most, at.host === url.host ? headers : {}, idle);
     if ('body' in answer) return answer.body;
     const next = new URL(answer.location, at);
     if (at.protocol === 'https:' && next.protocol !== 'https:') {
@@ -81,8 +82,14 @@ async function fromFile(url: URL, most: number): Promise<Buffer> {
   return readFile(path);
 }
 
-function get(url: URL, most: number, headers: Readonly<Record<string, string>>): Promise<Answer> {
-  const options = { agent: agentFor(url), headers };
+function get(
+  url: URL,
+  most: number,
+  headers: Readonly<Record<string, string>>,
+  idle: number,
+): Promise<Answer> {
+  // An option, as the request's `setTimeout` would not count while a proxy makes the tunnel.
+  const options = { agent: agentFor(url), headers, timeout: idle };
   const client = url.protocol === 'https:' ? https : http;
   return new Promise((resolve, reject) => {
     const request = client.get(url, options, (response) => {
@@ -91,8 +98,8 @@ function get(url: URL, most: number, headers: Readonly<Record<string, string>>):
         reject(error instanceof Error ? error : new Error(String(error)));
       });
     });
-    request.setTimeout(IDLE_MS, () => {
-      request.destroy(new Error(`${url.host} sent nothing for ${String(IDLE_MS / 1000)} s`));
+    request.on('timeout', () => {
+      request.destroy(new Error(`${url.host} sent nothing for ${String(idle / 1000)} s`));
     });
     request.on('error', reject);
   });

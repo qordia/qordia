@@ -4,8 +4,9 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { newFolders, writeFiles } from '../desk.fixture';
+import { Refused } from '../runtime/fetch';
 import { ISSUER, PROVENANCE, RELEASE_WORKFLOW, SOURCE, type Signed } from './check';
-import { signedBy, verifier } from './verify';
+import { downloaded, signedBy, verifier } from './verify';
 
 const folder = newFolders('verify');
 const TAG = 'refs/tags/v0.2.0';
@@ -61,6 +62,22 @@ describe("what a Fulcio certificate's identity says", () => {
     const octets = { ...fulcio(13, 'c0ffee'), value: Buffer.from([4, 1, 0]) };
     expect(signedBy({ oids: [octets] })).toStrictEqual(NOTHING);
     expect(signedBy(undefined)).toStrictEqual(NOTHING);
+  });
+});
+
+describe("a download of Sigstore's keys, as fetch gives it", () => {
+  const ROOT = 'https://tuf.example/2.root.json';
+
+  it('holds the bytes, or the status the server refused it with', async () => {
+    const given = await downloaded(ROOT, (url) => Promise.resolve(Buffer.from(url.href)));
+    expect([given.status, await given.text()]).toEqual([200, ROOT]);
+    const refused = await downloaded(ROOT, (url) => Promise.reject(new Refused(url, 404)));
+    expect(refused.status).toBe(404);
+  });
+
+  it('fails as the download does', async () => {
+    const none = downloaded(ROOT, () => Promise.reject(new Error('no route')));
+    await expect(none).rejects.toThrow('no route');
   });
 });
 
