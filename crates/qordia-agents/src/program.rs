@@ -43,6 +43,7 @@ const RUNNERS: [&str; 38] = [
 ];
 
 /// What starts whatever its user or the system tells it to: the desktop, services and terminals.
+/// Windows' own are listed too, in case its folder is not called `Windows`.
 const STARTERS: [&str; 19] = [
     "alacritty",
     "conemu",
@@ -77,12 +78,14 @@ pub struct Program {
 
 impl Program {
     /// The program behind a connection. The first of `chain` is the one that connected, and each of the
-    /// others is the parent of the one before.
+    /// others is the parent of the one before. A path that the system did not give is empty.
     #[must_use]
     pub fn behind(chain: &[String]) -> Self {
         let path = chain.iter().find(|path| !is_among(&RUNNERS, path));
+        let says_nothing =
+            |path: &str| path.is_empty() || is_among(&STARTERS, path) || is_in_windows(path);
         Self {
-            path: path.filter(|path| !is_among(&STARTERS, path)).cloned(),
+            path: path.filter(|path| !says_nothing(path)).cloned(),
             through: chain
                 .first()
                 .filter(|path| is_among(&RUNNERS, path))
@@ -100,6 +103,13 @@ fn is_among(names: &[&str], path: &str) -> bool {
     let digits = |c: char| c.is_ascii_digit();
     let unversioned = name.split(digits).next().unwrap_or(name);
     names.contains(&name) || names.contains(&unversioned)
+}
+
+/// Whether the program at `path` is in the Windows folder of a drive. Windows' own programs start others
+/// in more ways than a list can name, and no agent runs in one.
+fn is_in_windows(path: &str) -> bool {
+    let folder = path.split('\\').nth(1);
+    folder.is_some_and(|folder| folder.eq_ignore_ascii_case("windows"))
 }
 
 #[cfg(test)]
@@ -143,7 +153,21 @@ mod tests {
             None,
             "nothing says who started it"
         );
+        assert_eq!(behind(&[NODE, "", CLIENT]).path, None, "nor what it is");
         assert_eq!(behind(&[]), Program::default());
+    }
+
+    #[test]
+    fn a_program_in_the_windows_folder_is_not_named_whatever_it_is() {
+        for own in [
+            r"C:\Windows\System32\forfiles.exe",
+            r"d:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell_ise.exe",
+        ] {
+            assert_eq!(behind(&[NODE, SHELL, own, CLIENT]).path, None, "{own}");
+        }
+        for other in [r"C:\WindowsApps\agent.exe", r"C:\Apps\Windows\agent.exe"] {
+            assert_eq!(behind(&[NODE, SHELL, other]).path.as_deref(), Some(other));
+        }
     }
 
     #[test]

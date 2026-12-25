@@ -138,7 +138,7 @@ the agent runs in, by its path, and the one that connected if that only runs it,
 - **Allow once** lets it in until it disconnects.
 - **Allow until sign-out** also lets the same agent come back from the same program without asking.
   The window does not offer it when the desk cannot tell which program that is: so far it can only on
-  Windows, and not for one started from a terminal or the desktop.
+  Windows, and not for one started from a terminal, the desktop or another of Windows' own programs.
 
 What the agent sends meanwhile waits, up to 64 messages and calls, and goes on once it is in. A
 second program of the same agent waits until the user has answered about the first. If they sign out
