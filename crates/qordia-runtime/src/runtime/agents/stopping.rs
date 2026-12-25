@@ -2,6 +2,7 @@
 
 use std::mem;
 
+use qordia_agents::Refusal;
 use qordia_audit::{AgentEvent, Event};
 use qordia_core::{AppId, lock};
 use qordia_types::audit_event_v1::ApprovalAnswer;
@@ -26,14 +27,16 @@ impl Runtime {
         self.end_approvals(ApprovalAnswer::AgentStopped, |waiting| {
             waiting.wish.agent == *agent
         });
+        self.end_exchanges(&Refusal::Stopped.into(), |call| call.agent == *agent);
         self.close_lost();
         self.retext();
     }
 
-    /// Follows the answers that nothing has followed yet, and has the tray say what agents did lately, if
-    /// that has changed.
+    /// Follows the answers that nothing has followed yet, ends what agents leave unread, and has the tray
+    /// say what they did lately, if that has changed.
     pub(in crate::runtime) fn agents_tick(&self) {
         self.follow_answers();
+        self.end_unread();
         let changed = mem::take(&mut lock(&self.agents).changed);
         if changed {
             self.retext();

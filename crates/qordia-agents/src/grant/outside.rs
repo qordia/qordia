@@ -4,12 +4,12 @@ use qordia_core::Limit;
 use qordia_manifest::{Endpoint, EndpointKind, endpoint_tool};
 
 use super::{Asked, Grant};
-use crate::gateway::{Outside, OutsideRequest, model, passed_on, read_mcp};
+use crate::gateway::{Outside, OutsideRequest, model, passed_on, read_mcp, sign_out};
 use crate::refusal::Refusal;
 
 impl Grant {
     /// The endpoint that `request` is for, and what it asks for there. The request keeps only the
-    /// headers that go on.
+    /// headers that go on, and nothing in its URL that signs in.
     ///
     /// # Errors
     ///
@@ -28,6 +28,7 @@ impl Grant {
         let endpoint = endpoint.ok_or(Refusal::NoEndpoint)?;
         let kind = endpoint.kind;
         request.headers.retain(|name, _| passed_on(kind, name));
+        sign_out(&mut request.url);
         let most = match kind {
             EndpointKind::Model => Limit::ModelRequestBytes,
             EndpointKind::Mcp => Limit::McpRequestBytes,

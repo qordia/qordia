@@ -3,17 +3,19 @@
 
 use qordia_agents::{APPROVAL_WAIT, Act, Program, Refusal, Waiting, Wish};
 use qordia_audit::{AgentEvent, Asking, Caller as Audited, Event};
+use qordia_auth::AuthError;
 use qordia_core::{ApprovalId, InstanceId, Limit, lock};
 use qordia_types::PlatformError;
 use qordia_types::audit_event_v1::{ApprovalAnswer, AuditProgram};
 use qordia_types::fdc3::AppRequest;
 use qordia_windows::ApprovalText;
 use qordia_workspace::Key;
-use serde_json::json;
+use serde_json::{Map, Value, json};
 
 use super::planning::Plan;
 use super::uses::Use;
 use crate::error::{RuntimeError, to_platform_error};
+use crate::outbound::OutboundId;
 use crate::runtime::Runtime;
 use crate::runtime::answers::Reply;
 
@@ -33,13 +35,6 @@ impl Held {
             Self::Entry(me) => me,
         }
     }
-
-    /// Notes for its record that the user is asked, or was, in the approval `id`.
-    fn approve_in(&mut self, id: ApprovalId) {
-        if let Self::Use(used, _) = self {
-            used.approval = Some(id);
-        }
-    }
 }
 
 /// What goes on with the user's answer to a use of a tool.
@@ -48,6 +43,8 @@ pub(in crate::runtime) enum Next {
     Call { plan: Plan, reply: Reply },
     /// The agent's FDC3 request, which the desktop agent is given again.
     Request(Box<AppRequest>),
+    /// The agent's request to an MCP server, whose exchange is open, and what it gives the tool.
+    Outside(OutboundId, Map<String, Value>),
 }
 
 /// An FDC3 request that the user has answered about, until the desktop agent has judged it again.
@@ -110,7 +107,7 @@ impl Runtime {
             .before_asking(&wish, lasting, here);
         match allowed {
             Ok(Some(id)) => {
-                held.approve_in(id);
+                lock(&self.agents).approve_in(&mut held, id);
                 self.go_on(held, wish.act);
             }
             Ok(None) => match self.approval_text(&wish, &held, lasting) {
@@ -139,7 +136,7 @@ impl Runtime {
             return self.turn_down(held, wish.act, &refused);
         }
         let id = ApprovalId::generate(&*self.ports.ids);
-        held.approve_in(id.clone());
+        work.approve_in(&mut held, id.clone());
         // Before anyone can answer it, so that its records are in order.
         self.record_approval(&id, &held, &wish, None);
         work.approvals.wait(Waiting {
@@ -188,6 +185,7 @@ impl Runtime {
         });
         if self.owner().is_none() {
             lock(&self.agents).forget_user();
+            self.end_exchanges(&AuthError::NotSignedIn.into(), |_| true);
         }
     }
 
@@ -261,6 +259,7 @@ impl Runtime {
         match next {
             Next::Call { plan, reply } => self.call_allowed(used, &act, plan, reply),
             Next::Request(request) => self.decide(used, act, request, None),
+            Next::Outside(id, _) => self.outside_allowed(&used, id),
         }
     }
 
@@ -269,9 +268,7 @@ impl Runtime {
     fn call_allowed(&self, used: Use, act: &Act, plan: Plan, reply: Reply) {
         let same = self.act_of(&plan).is_ok_and(|now| now == *act);
         let (admitted, me) = (self.admitted(), used.instance.clone());
-        let asker = self.asker(&me, &admitted);
-        let asker = asker.filter(|by| admitted.has(by.app));
-        let allowed = asker.and_then(|by| Some((by, by.grant.usable(&used.tool)?)));
+        let allowed = self.still(&me, &used.tool, &admitted);
         let reply = used.recorded(&self.ports, reply);
         match allowed {
             Some((asker, tool)) if same => self.carry_out(asker, tool, plan, reply),
@@ -290,6 +287,7 @@ impl Runtime {
         lock(&self.agents).did(&used, false);
         match next {
             Next::Call { reply, .. } => used.recorded(&self.ports, reply)(Err(refused)),
+            Next::Outside(id, _) => self.end_exchange(id, Err(refused)),
             Next::Request(request) => self.decide(used, act, request, Some(refused)),
         }
     }

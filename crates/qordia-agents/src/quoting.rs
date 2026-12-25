@@ -47,7 +47,20 @@ pub fn fields(
     context: &Map<String, Value>,
     metadata: Option<&Value>,
 ) -> (Vec<(String, String)>, usize) {
-    let mut first: Vec<_> = context.iter().filter(|(name, _)| *name != "type").collect();
+    listed(context.iter().filter(|(name, _)| *name != "type"), metadata)
+}
+
+/// The same for what an agent gives a tool of an MCP server, whose `type` is a value like any other.
+#[must_use]
+pub fn arguments(given: &Map<String, Value>) -> (Vec<(String, String)>, usize) {
+    listed(given.iter(), None)
+}
+
+fn listed<'a>(
+    given: impl Iterator<Item = (&'a String, &'a Value)>,
+    metadata: Option<&'a Value>,
+) -> (Vec<(String, String)>, usize) {
+    let mut first: Vec<_> = given.collect();
     first.sort_by_key(|(name, _)| match name.as_str() {
         "name" => 0,
         "id" => 1,
@@ -177,6 +190,15 @@ mod tests {
             ]
         );
         assert_eq!(more, 0);
+    }
+
+    #[test]
+    fn what_a_tool_outside_gets_shows_whole() {
+        let given = json!({ "type": "delete", "repo": "desk" });
+        let shown = arguments(given.as_object().unwrap());
+        let listed = [("repo", "desk"), ("type", "delete")];
+        let listed = listed.map(|(name, value)| (name.to_owned(), value.to_owned()));
+        assert_eq!(shown, (listed.to_vec(), 0));
     }
 
     #[test]

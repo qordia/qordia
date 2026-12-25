@@ -1,5 +1,6 @@
 //! How the runtime starts, whichever desk it opens: for a developer, with `--dev`, only to write
-//! its diagnostics, with `--diagnostics <file>`, or from the launcher, with `--from-launcher`. And
+//! its diagnostics, with `--diagnostics <file>`, only to change the key of an endpoint, with
+//! `--set-key <endpoint>` or `--remove-key <endpoint>`, or from the launcher, with `--from-launcher`. And
 //! the launcher's own `--rollback`.
 
 use std::path::PathBuf;
@@ -18,6 +19,20 @@ const LAUNCHER_FLAG: &str = "--from-launcher";
 const ROLLBACK_FLAG: &str = "--rollback";
 
 const POLICY_FLAG: &str = "--write-policy";
+
+const SET_KEY_FLAG: &str = "--set-key";
+
+const REMOVE_KEY_FLAG: &str = "--remove-key";
+
+/// What to do with the key that the desk signs in to a model or an MCP server with, by the id of the
+/// endpoint.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum KeyChange {
+    /// Keep the one that stdin gives.
+    Set(String),
+    /// Forget it.
+    Remove(String),
+}
 
 /// Who the launcher that starts the runtime was installed for (ADR 0021).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -103,6 +118,21 @@ pub fn policy_file(args: &[String]) -> Result<Option<PathBuf>, StartupError> {
     Ok(file.map(PathBuf::from))
 }
 
+/// The change of a key that `--set-key <endpoint>` or `--remove-key <endpoint>` in `args` asks for,
+/// instead of opening the desk.
+///
+/// # Errors
+///
+/// [`StartupError::MissingValue`] when the flag names no endpoint.
+pub fn key_change(args: &[String]) -> Result<Option<KeyChange>, StartupError> {
+    let id = |flag| flag_value(args, flag, "the id of an endpoint");
+    if let Some(set) = id(SET_KEY_FLAG)? {
+        return Ok(Some(KeyChange::Set(set.to_owned())));
+    }
+    let remove = id(REMOVE_KEY_FLAG)?;
+    Ok(remove.map(|id| KeyChange::Remove(id.to_owned())))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -127,6 +157,18 @@ mod tests {
             policy_file(&args(&["qordia://launch?--write-policy"])),
             Ok(None)
         );
+    }
+
+    #[test]
+    fn a_key_changes_for_the_endpoint_the_flag_names() {
+        let change = |list: &[&str]| key_change(&args(list));
+        assert_eq!(change(&["--manifest", "q.json"]), Ok(None));
+        let set = KeyChange::Set("claude".to_owned());
+        assert_eq!(change(&["--set-key", "claude"]), Ok(Some(set)));
+        let remove = KeyChange::Remove("claude".to_owned());
+        assert_eq!(change(&["--remove-key=claude"]), Ok(Some(remove)));
+        assert!(change(&["--set-key"]).is_err());
+        assert_eq!(change(&["qordia://launch?--set-key"]), Ok(None));
     }
 
     #[test]

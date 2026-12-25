@@ -23,6 +23,32 @@ pub struct ToolUse<'a> {
     pub approval: Option<&'a ApprovalId>,
     /// The trace id that the agent gave the call, if it gave one.
     pub trace: Option<TraceId>,
+    /// The MCP server whose tool it is, if the call went to one.
+    pub at: Option<Reached<'a>>,
+}
+
+/// A model or an MCP server that a request went to.
+#[derive(Clone, Copy, Debug)]
+pub struct Reached<'a> {
+    /// Its id.
+    pub endpoint: &'a str,
+    /// The HTTP status of its reply, if it gave one.
+    pub status: Option<u16>,
+}
+
+/// One request of an agent's to a model.
+#[derive(Clone, Copy, Debug)]
+pub struct ModelUse<'a> {
+    /// Where it went.
+    pub at: Reached<'a>,
+    /// The model, if the request names one.
+    pub name: Option<&'a str>,
+    /// How long it took, to the end of the reply.
+    pub took: Duration,
+    /// The tokens that the model read, if the reply counts them: those it had cached too.
+    pub input_tokens: Option<u64>,
+    /// The tokens that it wrote, likewise.
+    pub output_tokens: Option<u64>,
 }
 
 /// A question to the person at the desk: whether an agent may use a tool, or come in.
@@ -80,6 +106,15 @@ pub enum AgentEvent<'a> {
         /// Why it was refused.
         why: Failure<'a>,
     },
+    /// An agent asked a model something. Each has a record.
+    ModelCalled {
+        /// The agent.
+        agent: Caller<'a>,
+        /// The model.
+        model: ModelUse<'a>,
+        /// Why it failed, if it did.
+        failed: Option<Failure<'a>>,
+    },
     /// A context reached an agent that listens for it.
     Received {
         /// The agent.
@@ -115,6 +150,7 @@ impl<'a> AgentEvent<'a> {
             Self::Connected { .. } => AuditType::AgentConnected,
             Self::Stopped(_) => AuditType::AgentStopped,
             Self::Called { .. } | Self::OverLimit { .. } => AuditType::AgentCalled,
+            Self::ModelCalled { .. } => AuditType::ModelCalled,
             Self::Received { .. } => AuditType::AgentReceived,
             Self::Rejected { .. } => AuditType::AgentRejected,
             Self::EndpointRejected { .. } => AuditType::EndpointRejected,
@@ -129,12 +165,16 @@ impl<'a> AgentEvent<'a> {
             Self::Called {
                 failed: Some(why), ..
             }
+            | Self::ModelCalled {
+                failed: Some(why), ..
+            }
             | Self::OverLimit { why, .. }
             | Self::Rejected { why, .. }
             | Self::EndpointRejected { why, .. } => Some((why.code, Some(why.reason))),
             Self::Connected { .. }
             | Self::Stopped(_)
             | Self::Called { failed: None, .. }
+            | Self::ModelCalled { failed: None, .. }
             | Self::Received { .. }
             | Self::Interrupted(_)
             | Self::Asked(_)
@@ -148,6 +188,7 @@ impl<'a> AgentEvent<'a> {
             Self::Connected { agent, .. }
             | Self::Stopped(agent)
             | Self::Called { agent, .. }
+            | Self::ModelCalled { agent, .. }
             | Self::OverLimit { agent, .. }
             | Self::Asked(Asking { agent, .. })
             | Self::Answered(Asking { agent, .. }, _) => (agent.id(), ""),

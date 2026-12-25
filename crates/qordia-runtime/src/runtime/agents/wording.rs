@@ -1,7 +1,9 @@
 //! What an approval's window says. The desk's own words say who asks and for what. What an agent
 //! wrote stands apart from them, as its own.
 
-use qordia_agents::{APPROVAL_WAIT, Act, Program, Scope, Wish, fields, quoted, quoted_end};
+use qordia_agents::{
+    APPROVAL_WAIT, Act, Program, Scope, Wish, arguments, fields, quoted, quoted_end,
+};
 use qordia_core::{AppId, InstanceId};
 use qordia_fdc3::user_channel_name;
 use qordia_permissions::Command;
@@ -23,6 +25,9 @@ use crate::runtime::texts::{Phrase, Texts};
 /// What an agent wants, the app that it is about, if it is about one, and what else it names.
 type Wants = (Phrase, Option<ChoiceApp>, Option<(&'static str, String)>);
 
+/// The values that an approval shows, each with its name, and how many more there are.
+type Shown = (Vec<(String, String)>, usize);
+
 impl Runtime {
     /// What the window says that asks the user for `wish`, for which `held` waits. They may allow it
     /// until they sign out if it is `lasting`.
@@ -39,11 +44,7 @@ impl Runtime {
         let texts = self.texts();
         let agent = known_as(self.any_app(&wish.agent)?.into(), &texts);
         let (wants, app, named) = self.wants(&wish.act, &texts)?;
-        let (context, metadata) = written(held).unzip();
-        let metadata = metadata.flatten();
-        let kind = context
-            .and_then(|it| it.get("type"))
-            .and_then(Value::as_str);
+        let (kind, written) = written(held);
         let own = |phrase| texts.phrase(phrase, &[]);
         let known = |known: &ChoiceApp| format!("{} ({})", known.title, known.app_id);
         let mut about = vec![(own(says::AGENT), known(&agent))];
@@ -60,8 +61,7 @@ impl Runtime {
             wants: sentence(wants, &agent, app.as_ref(), named.as_ref(), &texts),
             then: program.map(|_| own(says::ENTERED)),
             about,
-            written: context
-                .map(|context| fields(context, metadata))
+            written: written
                 .filter(|(shown, _)| !shown.is_empty())
                 .map(|(fields, more)| Written {
                     by: texts.phrase(says::WRITTEN, &by),
@@ -176,13 +176,27 @@ fn runs_in(program: &Program, own: impl Fn(Phrase) -> String) -> Vec<(String, St
         .collect()
 }
 
-/// What an agent wrote for what `held` waits to do: a context, with the metadata that it gives with it,
-/// or a notification.
-fn written(held: &Held) -> Option<(&Map<String, Value>, Option<&Value>)> {
+/// What an agent wrote for what `held` waits to do, as an approval shows it, and its type if it is a
+/// context.
+fn written(held: &Held) -> (Option<&str>, Option<Shown>) {
+    if let Held::Use(_, Next::Outside(_, given)) = held {
+        return (None, Some(arguments(given)));
+    }
+    let Some((context, metadata)) = context(held) else {
+        return (None, None);
+    };
+    let kind = context.get("type").and_then(Value::as_str);
+    (kind, Some(fields(context, metadata)))
+}
+
+/// The context that goes to other apps once `held` may go on, with the metadata that the agent gives with
+/// it, or the notification.
+fn context(held: &Held) -> Option<(&Map<String, Value>, Option<&Value>)> {
     let Held::Use(_, next) = held else {
         return None;
     };
     let request = match next {
+        Next::Outside(..) => return None,
         Next::Request(request) => request,
         Next::Call { plan, .. } => match plan {
             Plan::Ask(request, _) => request,

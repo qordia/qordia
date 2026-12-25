@@ -7,6 +7,7 @@ mod approvals;
 mod done;
 mod modules;
 mod monitors;
+mod servers;
 mod sign_in;
 mod strings;
 
@@ -15,13 +16,13 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
 use qordia_audit::Auditor;
-use qordia_auth::fakes::{FakeEntropy, FakePresence, MemorySecrets};
+use qordia_auth::fakes::{FakeEntropy, FakePresence};
 use qordia_core::fakes::{FakeClock, SequentialIdGen};
 use qordia_core::{AppId, Clock, InstanceId, Timestamp, lock};
 use qordia_fdc3::fakes::RecordingTransport;
 use qordia_manifest::Hotkey;
 use qordia_permissions::Command;
-use qordia_runtime::fakes::{RecordingEvents, RecordingNotifier};
+use qordia_runtime::fakes::{RecordingEvents, RecordingNotifier, RecordingOutbound};
 use qordia_runtime::{Caller, Hotkeys, Ports, Runtime};
 use qordia_theme::SystemLook;
 use qordia_theme::fakes::SetLook;
@@ -35,6 +36,7 @@ use wasm_bindgen::prelude::wasm_bindgen;
 
 use done::{Answered, Asked, Delivery, Done, Happened, Started};
 use modules::{locks, registry};
+use servers::outward;
 use sign_in::Provider;
 use strings::{desk_strings, system_locale};
 
@@ -54,6 +56,7 @@ pub struct Desk {
     clock: Arc<FakeClock>,
     appearance: Arc<SetLook>,
     provider: Provider,
+    outbound: Arc<RecordingOutbound>,
     answers: Arc<Mutex<Vec<Answered>>>,
     /// The window with the keyboard.
     focused: Cell<Option<InstanceId>>,
@@ -80,6 +83,12 @@ struct NoHotkeys;
 
 impl Hotkeys for NoHotkeys {
     fn set(&self, _: &[Hotkey]) {}
+}
+
+/// Records what the desk does, as the runtime wants, for nobody to keep.
+fn unkept(clock: Arc<FakeClock>) -> Arc<Auditor> {
+    let origin = qordia_audit::fakes::origin();
+    Arc::new(Auditor::new(origin, clock, Vec::new()))
 }
 
 #[wasm_bindgen]
@@ -112,6 +121,7 @@ impl Desk {
         let approver = Arc::new(FakeApprover::default());
         let clock = Arc::new(FakeClock::new(Timestamp::from_millis(now)));
         let provider = Provider::default();
+        let outbound = Arc::new(RecordingOutbound::default());
         let appearance = Arc::new(SetLook::default());
         let ports = Ports {
             host: host.clone(),
@@ -123,22 +133,18 @@ impl Desk {
             transport: sent.clone(),
             bridge: None,
             processes: None,
+            outbound: outbound.clone(),
             clock: clock.clone(),
             idp: provider.idp.clone(),
             browser: provider.browser.clone(),
-            secrets: Arc::new(MemorySecrets::default()),
+            secrets: servers::keys(&manifest)?,
             presence: Arc::new(FakePresence::default()),
             entropy: Arc::new(FakeEntropy::default()),
             state: Arc::new(MemoryStore::new()),
             sync: None,
             notifier: notifier.clone(),
             hotkeys: Arc::new(NoHotkeys),
-            // Nothing keeps the records of a desk in a test.
-            audit: Arc::new(Auditor::new(
-                qordia_audit::fakes::origin(),
-                clock.clone(),
-                Vec::new(),
-            )),
+            audit: unkept(clock.clone()),
             telemetry: None,
             appearance: appearance.clone(),
         };
@@ -154,6 +160,7 @@ impl Desk {
             clock,
             appearance,
             provider,
+            outbound,
             answers: Arc::default(),
             focused: Cell::new(None),
         };
@@ -318,6 +325,7 @@ impl Desk {
             answers: std::mem::take(&mut *lock(&self.answers)),
             notifications: self.notifier.take(),
             approvals: self.approver.take().into_iter().map(Asked::from).collect(),
+            outward: self.outbound.take().into_iter().map(outward).collect(),
         };
         serde_json::to_string(&done).map_err(|e| e.to_string())
     }

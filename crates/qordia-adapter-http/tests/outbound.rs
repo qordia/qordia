@@ -57,7 +57,7 @@ impl Gate {
         request: OutsideRequest,
         credential: &'static str,
     ) -> OutboundError {
-        let credential = Some(("authorization", credential.into()));
+        let credential = Some(("authorization".to_owned(), credential.into()));
         self.outbound.send(ID, request, credential);
         match self.next().await {
             Reported::Over(Err(error)) => error,
@@ -123,7 +123,7 @@ async fn a_request_goes_out_signed_and_its_reply_comes_in_parts() {
         body: b"{\"model\":\"m\"}".to_vec(),
         ..request(url)
     };
-    let key = Some(("x-api-key", "k-1".into()));
+    let key = Some(("x-api-key".to_owned(), "k-1".into()));
     gate.outbound.send(ID, post, key);
 
     let (status, headers) = gate.began().await;

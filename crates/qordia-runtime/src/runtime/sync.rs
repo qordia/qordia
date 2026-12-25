@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
 use std::thread;
 
-use qordia_auth::{AccessToken, state_scopes};
+use qordia_auth::{AccessToken, desk_scopes};
 use qordia_core::backoff;
 use qordia_manifest::RemoteState;
 use qordia_types::state_v1::Capabilities;
@@ -209,7 +209,7 @@ impl Runtime {
         let reply = move |given| {
             let _gave_up = answer.try_send(given);
         };
-        let user = self.get_token(state_scopes(remote), Box::new(reply));
+        let user = self.get_token(desk_scopes(&remote.scopes), Box::new(reply));
         let why = match answered.recv_timeout(TOKEN_TIMEOUT) {
             Ok(Ok(Answer::Token(token))) => return Ok((token, user)),
             Ok(Err(error)) => error.message,

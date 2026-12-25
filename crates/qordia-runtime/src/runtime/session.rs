@@ -194,6 +194,7 @@ impl Runtime {
         if let Ok(mut broker) = self.broker() {
             self.drive(&mut broker, input);
         }
+        self.follow_tokens();
         self.check_approvals();
         self.open_next();
     }

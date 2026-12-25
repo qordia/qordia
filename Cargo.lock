@@ -4443,6 +4443,7 @@ dependencies = [
 name = "qordia-adapter-wasm"
 version = "0.1.0-rc.2"
 dependencies = [
+ "base64 0.23.1",
  "qordia-audit",
  "qordia-auth",
  "qordia-core",

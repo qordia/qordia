@@ -9,7 +9,9 @@ use std::sync::mpsc::{Receiver, sync_channel};
 use std::thread;
 
 use qordia_adapter_audit::LocalFolder;
-use qordia_adapter_http::{HttpIdp, HttpStateService, Network, SystemBrowser, SystemClock};
+use qordia_adapter_http::{
+    HttpIdp, HttpOutbound, HttpStateService, Network, SystemBrowser, SystemClock,
+};
 use qordia_adapter_keyring::OsKeyring;
 use qordia_adapter_sqlite::SqliteStore;
 use qordia_adapter_tauri::{
@@ -23,12 +25,13 @@ use qordia_manifest::{LocalMode, Manifest};
 use qordia_modules::Registry;
 use qordia_policy::Policies;
 use qordia_runtime::{
-    Installed, Ports, RoleDefaults, Runtime, StateService, StateSync, SystemNotifier, store_key,
+    Installed, OutboundReport, Ports, RoleDefaults, Runtime, StateService, StateSync,
+    SystemNotifier, store_key,
 };
 use qordia_strings::Strings;
 use qordia_theme::ThemeStack;
 use tauri::image::Image;
-use tauri::{App, Manager};
+use tauri::{App, Manager, async_runtime};
 
 use crate::bridge::{Bridge, open_bridge};
 use crate::{audit, crashes, diagnostics};
@@ -66,7 +69,7 @@ pub(crate) struct Desk {
 
 /// Starts `desk`'s runtime in `app`, with the threads that keep it up.
 pub(crate) fn setup(app: &mut App, desk: Desk) -> Result<(), Box<dyn Error>> {
-    let (ports, dues, reported, bridge) = ports(app, &desk)?;
+    let (ports, reports, bridge) = ports(app, &desk)?;
     let runtime = Runtime::new(desk.manifest, desk.modules, ports)
         .with_dev(desk.dev)
         .with_headless(desk.headless)
@@ -83,15 +86,9 @@ pub(crate) fn setup(app: &mut App, desk: Desk) -> Result<(), Box<dyn Error>> {
     app.manage(Arc::clone(&runtime));
     let policies = (&desk.policies, desk.from_launcher);
     let watched = (policies, &desk.kept, &desk.network, &desk.secrets);
-    let reports = report_health(app, &runtime, watched);
+    let health = report_health(app, &runtime, watched);
     let launched = desk.from_launcher.is_some();
-    show_in_system(
-        app,
-        (desk.headless, launched),
-        desk.icon,
-        desk.kept,
-        reports,
-    )?;
+    show_in_system(app, (desk.headless, launched), desk.icon, desk.kept, health)?;
     if desk.offline {
         runtime.opened_offline();
     }
@@ -110,7 +107,7 @@ pub(crate) fn setup(app: &mut App, desk: Desk) -> Result<(), Box<dyn Error>> {
         Err(error) => tracing::error!(%error),
         Ok(()) => {}
     }
-    keep_up(runtime, dues, reported)?;
+    keep_up(&runtime, reports)?;
     if let Some(installed) = desk.from_launcher {
         let running = app.package_info().version.clone();
         let uses = (&desk.policies, &desk.network, &desk.audit);
@@ -197,15 +194,25 @@ fn show_in_system(
     Ok(())
 }
 
-/// A runtime's ports, with where it hears that a sync is due and what sign-in reported, and the
-/// bridge it opens once it runs.
-type Wired = (Ports, Receiver<()>, Receiver<Report>, Option<Bridge>);
+/// A runtime's ports, with what reports back to it, and the bridge it opens once it runs.
+type Wired = (Ports, Reports, Option<Bridge>);
+
+/// Where a runtime hears of what goes on outside it.
+struct Reports {
+    /// That a sync is due.
+    due: Receiver<()>,
+    /// What sign-in came to.
+    sign_in: Receiver<Report>,
+    /// What came of what agents ask of models and MCP servers.
+    outbound: async_runtime::Receiver<OutboundReport>,
+}
 
 /// The ports of `desk`'s runtime in `app`.
 fn ports(app: &mut App, desk: &Desk) -> Result<Wired, Box<dyn Error>> {
     let pages = manage_pages(app);
-    let (reports, reported) = sync_channel(Limit::QueueDepth.max());
-    let tasks = tauri::async_runtime::handle().inner().clone();
+    let (reports, sign_in) = sync_channel(Limit::QueueDepth.max());
+    let (replies, outbound) = async_runtime::channel(Limit::GatewayStreams.max());
+    let tasks = async_runtime::handle().inner().clone();
     let random = Arc::new(OsRandom::default());
     let state = match desk.manifest.state().local {
         LocalMode::Cache => {
@@ -241,6 +248,7 @@ fn ports(app: &mut App, desk: &Desk) -> Result<Wired, Box<dyn Error>> {
         transport: pages,
         bridge: bridge.as_ref().map(Bridge::port),
         processes: bridge.as_ref().map(Bridge::processes),
+        outbound: Arc::new(HttpOutbound::new(&desk.network, tasks.clone(), replies)?),
         clock: Arc::new(SystemClock),
         idp: Arc::new(HttpIdp::new(&desk.network, tasks.clone(), reports.clone())?),
         browser: Arc::new(SystemBrowser::new(tasks, reports)),
@@ -253,7 +261,12 @@ fn ports(app: &mut App, desk: &Desk) -> Result<Wired, Box<dyn Error>> {
         telemetry: spans,
         appearance: Arc::new(SystemLookReader),
     };
-    Ok((ports, dues, reported, bridge))
+    let reports = Reports {
+        due: dues,
+        sign_in,
+        outbound,
+    };
+    Ok((ports, reports, bridge))
 }
 
 /// The notifier of `app`, whose toasts show the icon of its windows: the desk's, its theme's or
@@ -267,20 +280,37 @@ fn notifier(app: &App, headless: bool) -> Arc<dyn SystemNotifier> {
     Arc::new(notifier.with_logo(app.default_window_icon(), folder))
 }
 
-/// Has `runtime` sync each time it is `due`, and hear what sign-in `reported`, on threads of
-/// their own.
-fn keep_up(runtime: Arc<Runtime>, due: Receiver<()>, reported: Receiver<Report>) -> io::Result<()> {
-    let syncing = Arc::clone(&runtime);
-    let thread = thread::Builder::new().name("qordia-sync".to_owned());
-    thread.spawn(move || syncing.keep_synced(&due))?;
-    let hearing = move || {
-        for report in reported {
+/// Has `runtime` sync each time that is due, and hear the other `reports`, on threads of their own.
+fn keep_up(runtime: &Arc<Runtime>, reports: Reports) -> io::Result<()> {
+    let Reports {
+        due,
+        sign_in,
+        mut outbound,
+    } = reports;
+    on_thread(runtime, "qordia-sync", move |runtime| {
+        runtime.keep_synced(&due);
+    })?;
+    on_thread(runtime, "qordia-sign-in", move |runtime| {
+        for report in sign_in {
             runtime.on_auth_report(report);
         }
-    };
-    let thread = thread::Builder::new().name("qordia-sign-in".to_owned());
-    thread.spawn(hearing)?;
-    Ok(())
+    })?;
+    on_thread(runtime, "qordia-gateway", move |runtime| {
+        while let Some(report) = outbound.blocking_recv() {
+            runtime.on_outbound_report(report);
+        }
+    })
+}
+
+/// Has `runtime` do what `runs` does on a thread of its own, called `name`.
+fn on_thread(
+    runtime: &Arc<Runtime>,
+    name: &str,
+    runs: impl FnOnce(&Runtime) + Send + 'static,
+) -> io::Result<()> {
+    let runtime = Arc::clone(runtime);
+    let thread = thread::Builder::new().name(name.to_owned());
+    thread.spawn(move || runs(&runtime)).map(drop)
 }
 
 /// Points `qordia://` links at this binary, unless a launcher installed on Windows opens them.

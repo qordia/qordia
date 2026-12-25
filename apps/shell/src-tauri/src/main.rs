@@ -17,6 +17,7 @@ mod launcher;
 #[cfg(windows)]
 mod watchdog;
 
+use std::io::Read as _;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Arc;
@@ -32,15 +33,16 @@ use qordia_adapter_tauri::{
     serve_modules, serve_theme, watch_pages, with_desk,
 };
 use qordia_audit::Auditor;
-use qordia_auth::desk_of;
+use qordia_auth::{SecretString, desk_of};
 use qordia_core::{Clock, Limit, Timestamp};
 use qordia_manifest::Manifest;
 use qordia_policy::{Policies, PolicyError};
 use qordia_runtime::{
-    AUDIT_WAIT, KeptManifests, ManifestSource, ModuleFolders, Oversight, admit_runtime,
-    check_headless, check_headless_modules, dev_flag, forget_unpinned, from_launcher,
-    headless_flag, load_bytes, load_manifest, load_modules, load_strings, load_team, load_theme,
-    manifest_source, other_runtime, read_policy, settle, sign_in_link, theme_app_icon,
+    AUDIT_WAIT, KeptManifests, KeyChange, ManifestSource, ModuleFolders, Oversight, admit_runtime,
+    check_headless, check_headless_modules, dev_flag, forget_key, forget_unpinned, from_launcher,
+    headless_flag, keep_key, key_change, load_bytes, load_manifest, load_modules, load_strings,
+    load_team, load_theme, manifest_source, other_runtime, read_policy, settle, sign_in_link,
+    theme_app_icon,
 };
 use qordia_theme::ThemeStack;
 use tauri::image::Image;
@@ -69,16 +71,21 @@ fn main() -> ExitCode {
         Some(link) => hand_over(context, &link),
         None => start(context, kept, started, &args),
     };
-    exit(done, headless_flag(&args))
+    exit(done, shows_nothing(&args))
 }
 
-/// The exit code for `done`. A failure is told first: to the user, or only on stderr by a
-/// `headless` desk, which a script runs.
-fn exit(done: Result<(), String>, headless: bool) -> ExitCode {
+/// Whether `args` ask for no window: for a headless desk, or only for a change to a key.
+fn shows_nothing(args: &[String]) -> bool {
+    headless_flag(args) || !matches!(key_change(args), Ok(None))
+}
+
+/// The exit code for `done`. A failure is told first: to the user, or only on stderr by a run that
+/// `shows_nothing`, as a script may have started it.
+fn exit(done: Result<(), String>, shows_nothing: bool) -> ExitCode {
     match done {
         Ok(()) => ExitCode::SUCCESS,
         Err(message) => {
-            report_failure(&message, headless);
+            report_failure(&message, shows_nothing);
             ExitCode::FAILURE
         }
     }
@@ -125,7 +132,7 @@ fn open(
 ) -> Result<(), String> {
     let version = context.package_info().version.clone();
     let policies = admit_runtime(read, &version, audit).map_err(|e| e.to_string())?;
-    check_webview2_here(headless_flag(args)).map_err(|refusal| refusal.to_string())?;
+    check_webview2_here(shows_nothing(args)).map_err(|refusal| refusal.to_string())?;
     let oversight = Oversight {
         policies: &policies,
         audit,
@@ -135,7 +142,9 @@ fn open(
     let network = network?;
     let mut fetch = HttpFetch::new(&network, FETCH_TIMEOUT).map_err(|e| e.to_string())?;
     let (manifest, offline) = manifest_of(&source, oversight, &fetch, &kept, &version)?;
-    if !may_start(&source, &manifest, &policies, headless)? {
+    let secrets = secrets?;
+    if keeps_key(args, &manifest, &secrets)? || !may_start(&source, &manifest, &policies, headless)?
+    {
         return Ok(());
     }
 
@@ -150,7 +159,6 @@ fn open(
         pinned: pinned.as_deref(),
         dev,
     };
-    let secrets = secrets?;
     // At once, so a slow server holds the desk up for two fetch timeouts at most: the modules'
     // manifests, then their icons. Only a large pinned module, loaded for the first time, takes
     // longer.
@@ -208,6 +216,30 @@ fn manifest_of(
         tracing::warn!("{warning}");
     }
     Ok((manifest, kept_at.is_some()))
+}
+
+/// Whether `args` ask only for a change to a key of the desk of `manifest`, which it then makes in
+/// `secrets`, with the key that stdin gives, and says on stderr what came of it.
+fn keeps_key(args: &[String], manifest: &Manifest, secrets: &OsKeyring) -> Result<bool, String> {
+    let Some(change) = key_change(args).map_err(|e| e.to_string())? else {
+        return Ok(false);
+    };
+    let told = match change {
+        KeyChange::Set(id) => keep_key(manifest, &id, &given_key()?, secrets),
+        KeyChange::Remove(id) => forget_key(manifest, &id, secrets),
+    };
+    eprintln!("{}", told.map_err(|e| e.to_string())?);
+    Ok(true)
+}
+
+/// The key that stdin gives.
+fn given_key() -> Result<SecretString, String> {
+    let mut given = String::new();
+    // Enough to tell that a longer one is.
+    let most = 2 * Limit::EndpointKeyLength.max() as u64;
+    let read = std::io::stdin().take(most).read_to_string(&mut given);
+    read.map_err(|error| format!("cannot read the key: {error}"))?;
+    Ok(given.into())
 }
 
 /// Runs `desk` until the user quits, and forgets the modules in `pinned` it no longer pins.

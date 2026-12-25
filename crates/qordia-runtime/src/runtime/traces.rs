@@ -83,12 +83,16 @@ impl Runtime {
     }
 
     /// `reply`, which also ends the span of the call `command` that `caller` made, if the desk
-    /// keeps traces. FDC3 messages have spans of their own.
+    /// keeps traces. FDC3 messages have spans of their own, and the parts of what agents send and read
+    /// outside the desk have none.
     pub(super) fn traced_reply(&self, caller: &Caller, command: Command, reply: Reply) -> Reply {
         let (Some(telemetry), Some(me)) = (&self.ports.telemetry, caller.instance()) else {
             return reply;
         };
-        if command == Command::Fdc3Post {
+        if matches!(
+            command,
+            Command::Fdc3Post | Command::GatewayWrite | Command::GatewayRead
+        ) {
             return reply;
         }
         let Ok(app) = self.fdc3_app_of(me) else {

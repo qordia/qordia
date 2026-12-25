@@ -4,16 +4,18 @@
 use std::collections::{BTreeMap, VecDeque};
 
 use qordia_agents::{Approvals, Calls, Grant, Permit, Program, Refusal, Tool, Waiting, Wish};
-use qordia_core::{AppId, InstanceId, Limit, Timestamp};
+use qordia_core::{AppId, ApprovalId, InstanceId, Limit, Timestamp};
 use qordia_fdc3::{Answered, Delivered, Input, envelope, response_type};
 use qordia_types::PlatformError;
 use qordia_types::agent_tool_v1::ToolContext;
 use qordia_types::fdc3::{AgentResponse, AppRequest};
 
-use super::approving::{Decided, Held};
+use super::approving::{Decided, Held, Next};
 use super::entering::Door;
+use super::exchanges::{About, Exchange, Exchanges};
 use super::uses::Use;
 use crate::error::{RuntimeError, to_platform_error};
+use crate::outbound::OutboundId;
 use crate::runtime::answers::{Answer, Reply};
 
 /// What the desk's agents have in hand.
@@ -31,6 +33,8 @@ pub(in crate::runtime) struct AtWork {
     pub(super) waiting: Vec<InUse>,
     /// The approvals that wait for the user, and what they allowed until they sign out.
     pub(super) approvals: Approvals<Held>,
+    /// What agents have under way with models and MCP servers.
+    pub(super) exchanges: Exchanges,
     /// The FDC3 requests that the user has answered about.
     pub(super) decided: Vec<Decided>,
     /// What happened while the desktop agent was held, to tell of once it is free.
@@ -103,6 +107,8 @@ pub(in crate::runtime) enum Happened {
     Asks(Box<Held>, Wish, bool),
     /// It left while it waited for the user's answer.
     Unanswered(Box<Waiting<Held>>),
+    /// It left while it had this under way with a model or an MCP server.
+    Cut(OutboundId, Box<Exchange>),
     /// A context of an agent's is on its way to an instance.
     Touched(InstanceId, AppId),
     /// A context that it listens for reached it.
@@ -156,8 +162,14 @@ impl AtWork {
     }
 
     /// The visit of `instance` to the desk now, if it has joined.
-    fn visit(&self, instance: &InstanceId) -> Option<u64> {
+    pub(super) fn visit(&self, instance: &InstanceId) -> Option<u64> {
         self.joined.get(instance).map(|(_, visit)| *visit)
+    }
+
+    /// The visit of `instance`, which may ask for something outside the desk only during one: what it has
+    /// under way ends with that.
+    pub(super) fn joined_visit(&self, instance: &InstanceId) -> Result<u64, RuntimeError> {
+        self.visit(instance).ok_or(RuntimeError::NotJoined)
     }
 
     /// Whether what `held` is about has gone: the instance that uses a tool left the desk since, or
@@ -166,6 +178,19 @@ impl AtWork {
         match held {
             Held::Use(used, _) => self.visit(&used.instance) != used.visit,
             Held::Entry(me) => self.doors.get(me).is_none_or(Door::is_idle),
+        }
+    }
+
+    /// Notes for the record of `held` that the user is asked, or was, in the approval `id`.
+    pub(super) fn approve_in(&mut self, held: &mut Held, id: ApprovalId) {
+        let Held::Use(used, next) = held else {
+            return;
+        };
+        used.approval = Some(id);
+        if let Next::Outside(outside, _) = next
+            && let Some(exchange) = self.exchanges.get(*outside)
+        {
+            exchange.about = About::Tool(used.clone());
         }
     }
 
@@ -221,6 +246,11 @@ impl AtWork {
         self.calls.deny(agent, now);
     }
 
+    /// Counts a request that `agent` makes through the gateway at `now`, if it may make one more.
+    pub(super) fn request(&mut self, agent: &AppId, now: Timestamp) -> Result<(), Refusal> {
+        self.calls.request(agent, now)
+    }
+
     /// The use that `request` of `instance` makes and that waits for a response of the type
     /// `response`, which waits no more.
     pub(super) fn take(
@@ -263,6 +293,11 @@ impl AtWork {
             .take_those(|waiting| waiting.held.instance() == instance);
         let unanswered = unanswered.into_iter().map(Box::new);
         self.happened.extend(unanswered.map(Happened::Unanswered));
+        let cut = self.exchanges.take_those(|call| call.instance == *instance);
+        let cut = cut
+            .into_iter()
+            .map(|(id, it)| Happened::Cut(id, Box::new(it)));
+        self.happened.extend(cut);
         match moved {
             Moved::Joins(instance, agent) => {
                 self.visits += 1;

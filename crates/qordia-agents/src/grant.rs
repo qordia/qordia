@@ -210,9 +210,12 @@ impl Grant {
                     Asked::Own
                 }
             }
-            // What it uses has rules of its own: see `call`.
+            // What it uses has rules of its own: see `call` and `outside`.
             Command::CallTool
             | Command::CancelTool
+            | Command::GatewayRead
+            | Command::GatewaySend
+            | Command::GatewayWrite
             | Command::ListTools
             | Command::CurrentModule
             | Command::CurrentWindow

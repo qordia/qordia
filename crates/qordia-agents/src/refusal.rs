@@ -42,6 +42,9 @@ pub enum Refusal {
     /// None of the agent's endpoints covers the URL.
     #[error("the agent needs an endpoint for this URL in `agent.endpoints` in the desk's manifest")]
     NoEndpoint,
+    /// The user keeps no key for the endpoint that needs one.
+    #[error("the endpoint needs a key, which `qordia key set` keeps for the user")]
+    NoKey,
     /// The request to an MCP server is not one JSON-RPC message that every parser reads the same.
     #[error("the request is not one plain JSON-RPC message")]
     Unclear,
@@ -79,6 +82,7 @@ impl Refusal {
             Self::TooManyCalls => "tooManyCalls",
             Self::TooManyWaiting => "tooManyWaiting",
             Self::NoEndpoint => "noEndpoint",
+            Self::NoKey => "noKey",
             Self::Unclear => "unclear",
             Self::HeaderDiffers => "headerDiffers",
             Self::OnlyTools => "onlyTools",

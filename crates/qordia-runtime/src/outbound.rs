@@ -9,7 +9,7 @@ use qordia_core::{Classify, ErrorCode};
 pub struct OutboundId(pub u64);
 
 /// The header that signs in to a server, by its name in lower case, and its value.
-pub type Credential = (&'static str, SecretString);
+pub type Credential = (String, SecretString);
 
 /// The `Outbound` port: carries requests out, and the replies back as the caller asks for more. Its
 /// methods return at once and never call back. Each `send` and each `more` comes to one

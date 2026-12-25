@@ -13,7 +13,9 @@ use qordia_windows::ApprovalText;
 use serde_json::{Value, json};
 
 use crate::agent_tools::call;
-use crate::agents::{broadcast, desk_with, instrument, push_agents, records, sent_to, uses};
+use crate::agents::{
+    broadcast, desk_with, instrument, listed, push_agents, records, sent_to, uses,
+};
 use crate::bridge::joined as join_bridge;
 use crate::entering::let_in;
 use crate::layouts::opened;
@@ -44,18 +46,16 @@ pub(crate) fn push_doers(manifest: &mut Value) {
 
 /// Has the agents in `manifest` do everything.
 fn let_do(manifest: &mut Value) {
-    for listed in manifest["apps"].as_array_mut().unwrap() {
-        if listed.get("agent").is_some() {
-            listed["agent"]["tools"] = json!(TOOLS);
-            listed["permissions"] = json!(["windows.manage", "apps.launch", "workspaces.manage"]);
-        }
-        if listed["appId"] == "risk" {
-            listed["interop"]["intents"]["listensFor"]["PlaceOrder"] = json!({
-                "contexts": ["fdc3.order"],
-                "agent": { "description": "Places an order.", "risk": "irreversible" },
-            });
+    for app in manifest["apps"].as_array_mut().unwrap() {
+        if app.get("agent").is_some() {
+            app["agent"]["tools"] = json!(TOOLS);
+            app["permissions"] = json!(["windows.manage", "apps.launch", "workspaces.manage"]);
         }
     }
+    listed(manifest, "risk")["interop"]["intents"]["listensFor"]["PlaceOrder"] = json!({
+        "contexts": ["fdc3.order"],
+        "agent": { "description": "Places an order.", "risk": "irreversible" },
+    });
 }
 
 /// A desk whose agents may do everything, where nobody signs in.

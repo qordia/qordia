@@ -6,12 +6,12 @@ use qordia_core::{AppId, ApprovalId, InstanceId, Limit, Timestamp, redact};
 use qordia_manifest::ModuleSource;
 use qordia_types::audit_event_v1::{
     ApprovalAnswer, AuditApp, AuditApproval, AuditContext, AuditDesk, AuditEndpoint, AuditMachine,
-    AuditManifest, AuditModule, AuditOutcome, AuditPermission, AuditRecord, AuditService,
-    AuditStorage, AuditTeam, AuditTool, AuditUpdate, AuditUser, AuditWorkspace,
+    AuditManifest, AuditModel, AuditModule, AuditOutcome, AuditPermission, AuditRecord,
+    AuditService, AuditStorage, AuditTeam, AuditTool, AuditUpdate, AuditUser, AuditWorkspace,
 };
 use url::Url;
 
-use crate::agents::{AgentEvent, Asking, Received, ToolUse};
+use crate::agents::{AgentEvent, Asking, ModelUse, Reached, Received, ToolUse};
 use crate::event::{Caller, Event, Place};
 
 /// The program that records, and the computer and account it runs on.
@@ -72,6 +72,7 @@ pub fn record(
         tool: None,
         program: None,
         endpoint: None,
+        model: None,
         approval: None,
         context: None,
         policy: None,
@@ -178,7 +179,13 @@ fn agent(record: &mut AuditRecord, event: AgentEvent<'_>) {
         AgentEvent::Called { agent, tool, .. } | AgentEvent::OverLimit { agent, tool, .. } => {
             caller(record, agent);
             record.tool = Some(tool_use(tool));
+            record.endpoint = tool.at.map(reached);
             record.approval = tool.approval.map(|id| approval(id, None));
+        }
+        AgentEvent::ModelCalled { agent, model, .. } => {
+            caller(record, agent);
+            record.endpoint = Some(reached(model.at));
+            record.model = Some(model_use(model));
         }
         AgentEvent::Received { agent, context } => {
             caller(record, agent);
@@ -188,9 +195,10 @@ fn agent(record: &mut AuditRecord, event: AgentEvent<'_>) {
             record.app = Some(app_of(app, None));
         }
         AgentEvent::EndpointRejected { endpoint, .. } => {
-            record.endpoint = Some(AuditEndpoint {
-                id: endpoint.to_owned(),
-            });
+            record.endpoint = Some(reached(Reached {
+                endpoint,
+                status: None,
+            }));
         }
         AgentEvent::Asked(asking) => asked(record, asking, None),
         AgentEvent::Answered(asking, answer) => asked(record, asking, Some(answer)),
@@ -276,6 +284,22 @@ fn tool_use(tool: ToolUse<'_>) -> AuditTool {
         output_bytes: Some(whole(tool.output_bytes)),
         duration_ms: Some(whole(tool.took.as_millis())),
         trace_id: tool.trace.map(|trace| trace.to_string()),
+    }
+}
+
+fn reached(at: Reached<'_>) -> AuditEndpoint {
+    AuditEndpoint {
+        id: at.endpoint.to_owned(),
+        status: at.status.map(u64::from),
+    }
+}
+
+fn model_use(model: ModelUse<'_>) -> AuditModel {
+    AuditModel {
+        name: model.name.map(str::to_owned),
+        input_tokens: model.input_tokens,
+        output_tokens: model.output_tokens,
+        duration_ms: whole(model.took.as_millis()),
     }
 }
 

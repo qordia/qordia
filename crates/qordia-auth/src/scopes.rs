@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use qordia_core::Scope;
-use qordia_manifest::{App, RemoteState};
+use qordia_manifest::App;
 use qordia_types::User;
 
 use crate::error::AuthError;
@@ -13,7 +13,7 @@ use crate::error::AuthError;
 const ALWAYS: [&str; 2] = ["offline_access", "openid"];
 
 /// Scopes an app may have a token for, from [`check_scopes`], or the desk itself, from
-/// [`state_scopes`].
+/// [`desk_scopes`].
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AppScopes(pub(crate) BTreeSet<Scope>);
 
@@ -40,10 +40,11 @@ pub fn check_scopes(app: &App, asked: &[String]) -> Result<AppScopes, AuthError>
     Ok(AppScopes(scopes))
 }
 
-/// The scopes of the desk's own token for the state service.
+/// The `scopes` of a token of the desk's own, which its manifest gives for the service that takes it: the
+/// state service, or a model or MCP server of its agents.
 #[must_use]
-pub fn state_scopes(remote: &RemoteState) -> AppScopes {
-    AppScopes(remote.scopes.clone())
+pub fn desk_scopes(scopes: &BTreeSet<Scope>) -> AppScopes {
+    AppScopes(scopes.clone())
 }
 
 /// What `app` may know of `user`: their id with `openid`, their name with `profile`, and their

@@ -1,0 +1,27 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://qordia.app/schemas/ipc/qordia/gateway-reply.v1.json",
+  "title": "GatewayReply",
+  "description": "How the reply of a model or an MCP server to an agent's request begins. Its body follows, as the agent reads it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["status", "headers"],
+  "properties": {
+    "status": {
+      "description": "Its HTTP status.",
+      "type": "integer",
+      "format": "uint16",
+      "minimum": 0
+    },
+    "headers": {
+      "description": "Its headers, each with its name in lower case and its value. A name may come twice.",
+      "type": "array",
+      "items": {
+        "type": "array",
+        "items": [{ "type": "string" }, { "type": "string" }],
+        "minItems": 2,
+        "maxItems": 2
+      }
+    }
+  }
+}

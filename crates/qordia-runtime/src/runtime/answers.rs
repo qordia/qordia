@@ -11,8 +11,8 @@ use qordia_types::shortcut_info_v1::ShortcutInfo;
 use qordia_types::theme_changed_v1::ThemeState;
 use qordia_types::windows_v1 as wire;
 use qordia_types::{
-    CommandInfo, DockItemInfo, KeptCopy, ModuleInfo, PlatformError, StringsInfo, User,
-    WorkspaceInfo, manifest_v1,
+    CommandInfo, DockItemInfo, GatewayReply, KeptCopy, ModuleInfo, PlatformError, StringsInfo,
+    User, WorkspaceInfo, manifest_v1,
 };
 use serde::{Serialize, Serializer};
 use serde_json::Value;
@@ -39,7 +39,8 @@ pub enum Answer {
     User(User),
     /// `get_session`: `null` on a desk users do not sign in to.
     Session(Option<SessionState>),
-    /// `get_state` and `get_saved_state`: `null` when there is none.
+    /// `get_state` and `get_saved_state`: `null` when there is none. `gateway_read`: the next bytes of the
+    /// reply, as Base64, or `null` at its end.
     Value(Option<Value>),
     /// `list_workspaces`.
     Workspaces(Vec<WorkspaceInfo>),
@@ -78,6 +79,8 @@ pub enum Answer {
     OpenWindows(OpenWindows),
     /// `call_tool` for `get_context` and for an intent.
     Context(ToolContext),
+    /// `gateway_send`.
+    Reply(GatewayReply),
 }
 
 /// Writes a token, for the app that asked for it.

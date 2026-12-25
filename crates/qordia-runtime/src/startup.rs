@@ -15,7 +15,8 @@ use url::Url;
 
 pub use self::headless::{check_headless, check_headless_modules, headless_flag};
 pub use self::modes::{
-    Installed, dev_flag, diagnostics_file, from_launcher, policy_file, rollback_flag,
+    Installed, KeyChange, dev_flag, diagnostics_file, from_launcher, key_change, policy_file,
+    rollback_flag,
 };
 
 /// The URL scheme of links to the runtime.

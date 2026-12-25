@@ -86,6 +86,15 @@ pub enum RuntimeError {
     /// The agent left the desk before a tool it called answered.
     #[error("the agent left the desk before the tool answered")]
     AgentLeft,
+    /// An agent asks for something outside the desk from a page or program that has yet to join it.
+    #[error("the agent has yet to join the desk: a page has once `window.fdc3.getInfo()` resolves")]
+    NotJoined,
+    /// An agent asks for more of a reply that is over, has not begun, or that it is reading already.
+    #[error("`callId` names no request whose reply can be read now")]
+    NothingToRead,
+    /// An agent read nothing of a reply for too long.
+    #[error("the agent left the reply unread for too long")]
+    Unread,
     /// Only a desk started with `--dev` may be inspected.
     #[error("`desk.inspect` works only on a desk started with `--dev`")]
     NotDev,
@@ -190,6 +199,7 @@ impl Classify for RuntimeError {
             | Self::NeverOpened
             | Self::NotRunning(_)
             | Self::AgentLeft
+            | Self::NotJoined
             | Self::NotHandled { .. } => ErrorCode::Unavailable,
             Self::Agent(rejection) => rejection.code(),
             Self::Denied(denied) => denied.code(),
@@ -200,8 +210,10 @@ impl Classify for RuntimeError {
             | Self::NotDev
             | Self::NotAnAgent(_)
             | Self::Locked(_) => ErrorCode::PermissionDenied,
-            Self::BadCall(_) | Self::NoWindows(_) | Self::InWindows(_) => ErrorCode::InvalidInput,
-            Self::OpenTimeout => ErrorCode::Timeout,
+            Self::BadCall(_) | Self::NoWindows(_) | Self::InWindows(_) | Self::NothingToRead => {
+                ErrorCode::InvalidInput
+            }
+            Self::OpenTimeout | Self::Unread => ErrorCode::Timeout,
             Self::Theme(_) => ErrorCode::Internal,
         }
     }

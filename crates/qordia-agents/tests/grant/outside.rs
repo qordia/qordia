@@ -58,18 +58,21 @@ fn an_agent_reaches_the_endpoints_that_it_lists() {
 }
 
 #[test]
-fn a_request_goes_on_with_the_headers_that_it_may_have() {
+fn a_request_goes_on_with_what_it_may_have() {
     let grant = grant(&[]);
-    let mut request = post(CLAUDE, json!({ "model": "claude-opus-5-6" }).to_string());
+    let body = json!({ "model": "claude-opus-5-6" }).to_string();
+    let mut request = post(&format!("{CLAUDE}?key=mine"), body);
     let (_, asks) = grant.outside(&mut request).unwrap();
     let Outside::Model(Some(model)) = asks else {
         panic!("{asks:?} names no model");
     };
     assert_eq!(model, "claude-opus-5-6");
     assert_eq!(request.headers.keys().collect::<Vec<_>>(), ["content-type"]);
+    assert_eq!(request.url.as_str(), CLAUDE);
 }
 
 #[test]
+#[cfg_attr(miri, ignore = "32 MiB, slow under Miri; the test step runs it")]
 fn a_request_has_a_size_that_goes_by_its_endpoint() {
     let grant = grant(&[]);
     for (url, limit) in [

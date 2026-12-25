@@ -2,6 +2,7 @@
 
 use std::sync::Mutex;
 
+use qordia_agents::OutsideRequest;
 use qordia_core::{AppId, InstanceId, lock};
 use qordia_fdc3::fakes::RecordingTransport;
 use qordia_fdc3::{AgentMessage, Transport};
@@ -10,6 +11,7 @@ use qordia_types::PlatformError;
 use serde_json::Value;
 
 use crate::events::{Bridge, Event, EventSink, Hotkeys, SystemNotifier};
+use crate::outbound::{Credential, Outbound, OutboundId};
 use crate::processes::{Ended, Processes, Program};
 
 /// Records every event, as pages get it, with the instances that may hear of it.
@@ -44,6 +46,42 @@ impl RecordingNotifier {
 impl SystemNotifier for RecordingNotifier {
     fn notify(&self, title: &str, body: &str) {
         lock(&self.0).push((title.to_owned(), body.to_owned()));
+    }
+}
+
+/// Something the [`Outbound`] port was asked for.
+#[derive(Debug)]
+pub enum Wanted {
+    /// [`Outbound::send`].
+    Sent(OutboundId, OutsideRequest, Option<Credential>),
+    /// [`Outbound::more`].
+    More(OutboundId),
+    /// [`Outbound::end`].
+    Ended(OutboundId),
+}
+
+/// Records what the runtime asks of models and MCP servers, for a test to report on.
+#[derive(Debug, Default)]
+pub struct RecordingOutbound(Mutex<Vec<Wanted>>);
+
+impl RecordingOutbound {
+    /// What was asked for since the last look.
+    pub fn take(&self) -> Vec<Wanted> {
+        core::mem::take(&mut *lock(&self.0))
+    }
+}
+
+impl Outbound for RecordingOutbound {
+    fn send(&self, id: OutboundId, request: OutsideRequest, credential: Option<Credential>) {
+        lock(&self.0).push(Wanted::Sent(id, request, credential));
+    }
+
+    fn more(&self, id: OutboundId) {
+        lock(&self.0).push(Wanted::More(id));
+    }
+
+    fn end(&self, id: OutboundId) {
+        lock(&self.0).push(Wanted::Ended(id));
     }
 }
 

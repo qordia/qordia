@@ -12,6 +12,7 @@ use crate::runtime::Ports;
 use crate::runtime::answers::Reply;
 
 /// One use of a tool by an agent.
+#[derive(Clone)]
 pub(in crate::runtime) struct Use {
     pub(super) agent: AppId,
     pub(super) instance: InstanceId,
@@ -67,11 +68,12 @@ impl Use {
         })
     }
 
-    fn agent(&self) -> Caller<'_> {
+    pub(super) fn agent(&self) -> Caller<'_> {
         Caller::App(&self.agent, &self.instance)
     }
 
-    fn tool(&self, output_bytes: usize, end: Timestamp) -> ToolUse<'_> {
+    /// The use as its record has it, which got `output_bytes` by its `end`.
+    pub(super) fn tool(&self, output_bytes: usize, end: Timestamp) -> ToolUse<'_> {
         ToolUse {
             name: &self.tool,
             input_bytes: self.input_bytes,
@@ -79,16 +81,17 @@ impl Use {
             took: end.saturating_since(self.since),
             approval: self.approval.as_ref(),
             trace: self.trace,
+            at: None,
         }
     }
 }
 
 /// Why the use of a tool failed, for its record, which never holds what the agent gave the tool: the
 /// errors that are about that quote it.
-fn failure(error: &PlatformError) -> Failure<'_> {
+pub(super) fn failure(error: &PlatformError) -> Failure<'_> {
     let reason = match error.code {
-        ErrorCode::InvalidInput => "the tool cannot take what the agent gave it",
-        ErrorCode::NotFound => "the desk has nothing of the name that the agent gave the tool",
+        ErrorCode::InvalidInput => "the agent gave something that cannot be used",
+        ErrorCode::NotFound => "the desk has nothing of the name that the agent gave",
         _ => &error.message,
     };
     Failure {

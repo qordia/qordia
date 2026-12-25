@@ -11,6 +11,7 @@ use qordia_windows::{Approver, WindowHost};
 use qordia_workspace::{Documents, StateStore};
 
 use crate::events::{Bridge, EventSink, Hotkeys, SystemNotifier};
+use crate::outbound::Outbound;
 use crate::processes::Processes;
 use crate::state::StateSync;
 
@@ -34,6 +35,8 @@ pub struct Ports {
     pub bridge: Option<Arc<dyn Bridge>>,
     /// Starts the programs of the desk's extensions, with its bridge.
     pub processes: Option<Arc<dyn Processes>>,
+    /// Carries what agents ask of models and MCP servers.
+    pub outbound: Arc<dyn Outbound>,
     /// The time.
     pub clock: Arc<dyn Clock>,
     /// Talks to the sign-in provider.

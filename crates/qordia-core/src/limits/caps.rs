@@ -18,9 +18,11 @@ impl Limit {
             | Self::McpRequestBytes => 1024 * 1024,
             Self::RuntimeBytes => 512 * 1024 * 1024,
             Self::CrashFolderBytes => 256 * 1024 * 1024,
-            Self::AuditFolderBytes | Self::LogFolderBytes | Self::CrashDumpBytes => {
-                64 * 1024 * 1024
-            }
+            Self::AuditFolderBytes
+            | Self::LogFolderBytes
+            | Self::CrashDumpBytes
+            | Self::GatewayReplyBytes
+            | Self::GatewayHeldBytes => 64 * 1024 * 1024,
             Self::BundleFileBytes | Self::ModuleBytes | Self::ModelRequestBytes => 32 * 1024 * 1024,
             Self::DiagnosticsBytes | Self::MetricsBytes => 16 * 1024 * 1024,
             Self::AuditFileBytes | Self::LogFileBytes => 8 * 1024 * 1024,
@@ -35,6 +37,7 @@ impl Limit {
             Self::ProviderBytes => 256 * 1024,
             Self::SignatureBytes | Self::ProxyHeadBytes => 16 * 1024,
             Self::PolicyEntryBytes | Self::RuntimeChannelBytes => 4096,
+            Self::EndpointKeyLength => 2048,
             Self::BundlePathBytes
             | Self::ErrorMessageChars
             | Self::IconSide
@@ -112,6 +115,7 @@ impl Limit {
             | Self::CrashDumps
             | Self::ThemeFiles
             | Self::AgentEndpoints
+            | Self::GatewayStreams
             | Self::AliasChain => 32,
             Self::ManifestIssues | Self::StringPackages => 20,
             Self::ImagesPerApp
@@ -128,6 +132,7 @@ impl Limit {
             | Self::AuditDestinations
             | Self::ThemeFonts
             | Self::AgentIntentsWaiting
+            | Self::GatewayStreamsPerAgent
             | Self::PendingApprovals => 8,
             Self::ApprovalFields => 6,
             Self::AuditRepeats => 10,

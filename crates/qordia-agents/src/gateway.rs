@@ -5,22 +5,27 @@ mod headers;
 mod mcp;
 mod usage;
 
+use core::time::Duration;
 use std::collections::BTreeMap;
 
 use qordia_core::Limit;
 use qordia_manifest::is_plain;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use url::Url;
 
 pub use self::headers::passed_back;
-pub(crate) use self::headers::passed_on;
+pub(crate) use self::headers::{passed_on, sign_out};
 pub(crate) use self::mcp::read as read_mcp;
 pub use self::usage::Usage;
 use crate::catalogue::Tool;
 
+/// How long an agent may leave the reply to a request unread, or a body that it writes in parts
+/// unfinished. After that, the desk gives up on it.
+pub const UNREAD_WAIT: Duration = Duration::from_secs(600);
+
 /// The HTTP methods an agent may use.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "UPPERCASE")]
 pub enum Method {
     /// GET.

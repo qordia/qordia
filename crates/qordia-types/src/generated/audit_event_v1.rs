@@ -142,6 +142,9 @@ pub struct AuditDesk {
 pub struct AuditEndpoint {
     ///Its id in the desk's manifest.
     pub id: ::std::string::String,
+    ///The HTTP status of its reply. Missing if none came.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub status: ::std::option::Option<u64>,
 }
 ///The computer it ran on.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]
@@ -172,6 +175,29 @@ pub struct AuditManifest {
     ///Where it was loaded from, without its user, query or fragment.
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub url: ::std::option::Option<::std::string::String>,
+}
+///One request of an agent's to a model: never what the agent asked or what the model wrote.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct AuditModel {
+    ///How long it took to the end of the reply, in milliseconds.
+    #[serde(rename = "durationMs")]
+    pub duration_ms: u64,
+    ///The tokens that the model read, those it had cached included. Missing if the reply does not count them.
+    #[serde(
+        rename = "inputTokens",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub input_tokens: ::std::option::Option<u64>,
+    ///The model, as the body of the request names it. Missing if it does not.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub name: ::std::option::Option<::std::string::String>,
+    ///The tokens that the model wrote. Missing if the reply does not count them.
+    #[serde(
+        rename = "outputTokens",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub output_tokens: ::std::option::Option<u64>,
 }
 ///The module, or the theme package.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Default, Eq, PartialEq)]
@@ -305,6 +331,9 @@ pub struct AuditRecord {
     ///The desk manifest it is about.
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub manifest: ::std::option::Option<AuditManifest>,
+    ///What an agent asked of a model.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub model: ::std::option::Option<AuditModel>,
     ///The module it is about.
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub module: ::std::option::Option<AuditModule>,
@@ -467,7 +496,7 @@ pub struct AuditTool {
     pub input_bytes: ::std::option::Option<u64>,
     ///The tool, such as `get_context`, or `prices__GetPrice` for the intent of an app.
     pub name: ::std::string::String,
-    ///The size of what the agent got, as JSON: 0 when it was refused or failed.
+    ///The size of what the agent got: 0 when it was refused or failed. It is as JSON, but for a tool of an MCP server, where it is the size of the reply.
     #[serde(
         rename = "outputBytes",
         skip_serializing_if = "::std::option::Option::is_none"
@@ -540,6 +569,8 @@ pub enum AuditType {
     AgentInterrupted,
     #[serde(rename = "endpoint.rejected")]
     EndpointRejected,
+    #[serde(rename = "model.called")]
+    ModelCalled,
     #[serde(rename = "approval.asked")]
     ApprovalAsked,
     #[serde(rename = "approval.answered")]
@@ -601,6 +632,7 @@ impl ::std::fmt::Display for AuditType {
             Self::AgentRejected => f.write_str("agent.rejected"),
             Self::AgentInterrupted => f.write_str("agent.interrupted"),
             Self::EndpointRejected => f.write_str("endpoint.rejected"),
+            Self::ModelCalled => f.write_str("model.called"),
             Self::ApprovalAsked => f.write_str("approval.asked"),
             Self::ApprovalAnswered => f.write_str("approval.answered"),
             Self::AppLaunched => f.write_str("app.launched"),
@@ -648,6 +680,7 @@ impl ::std::str::FromStr for AuditType {
             "agent.rejected" => Ok(Self::AgentRejected),
             "agent.interrupted" => Ok(Self::AgentInterrupted),
             "endpoint.rejected" => Ok(Self::EndpointRejected),
+            "model.called" => Ok(Self::ModelCalled),
             "approval.asked" => Ok(Self::ApprovalAsked),
             "approval.answered" => Ok(Self::ApprovalAnswered),
             "app.launched" => Ok(Self::AppLaunched),
