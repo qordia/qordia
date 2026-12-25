@@ -1374,7 +1374,7 @@ Design (approved 25 Dec 2026, ADR 0026):
 A Fable agent checked the design on 25 Dec 2026 against the code; what it changed is in the text above.
 
 Acceptance:
-- [ ] A page streams replies from an Anthropic endpoint and from an OpenAI-compatible one (Ollama) through `gateway.fetch`, using each provider's SDK. No key appears in the page, in its storage or in its traffic to the runtime (test). `pnpm test:agents` does so with stand-ins for both; it is ticked once the page has asked Anthropic and Ollama themselves.
+- [x] A page streams replies from an Anthropic endpoint and from an OpenAI-compatible one (Ollama) through `gateway.fetch`, using each provider's SDK. No key appears in the page, in its storage or in its traffic to the runtime (test). `pnpm test:agents` does so with stand-ins for both, and a page asked Anthropic and Ollama themselves on 25 Dec 2026.
 - [x] A URL outside the agent's endpoints, or outside `AllowedAgentEndpoints`, is refused before any network traffic; so is a redirect.
 - [x] A `tools/call` to an outside MCP server for a tool the agent may not use is refused, one marked for approval waits for it, and a header that disagrees with the body is refused.
 - [x] Gateway calls work behind a proxy that wants a password and inspects TLS (E3's test set-up).

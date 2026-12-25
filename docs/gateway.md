@@ -156,6 +156,10 @@ user, the endpoint, the status, the model's name, how long it took and, where th
 tokens that went in and came out. Each use of a server's tool is an `agent.called` record, as for the
 desk's own. No record holds what was asked or answered, and none has the rest of the URL.
 
+An agent may stop reading a model's reply, as OpenAI's SDK does at the last event. The record then
+counts the call as answered, with the tokens that had come by then. So a record of a success does not
+say that the agent read the whole reply, nor that the reply told of no error.
+
 ## Test it
 
 `createDesk` of [`@qordia/testing`](fdc3.md#testing-apps-without-the-runtime) takes `endpoints`, a

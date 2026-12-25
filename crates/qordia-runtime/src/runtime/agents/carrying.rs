@@ -187,6 +187,19 @@ impl Runtime {
         }
     }
 
+    /// Ends `exchange`, whose id was `id`, as its agent wants no more of it. A model whose reply has come, or
+    /// some of it, has not failed then: OpenAI's SDK stops at the last event, before the server ends it.
+    pub(super) fn give_up(&self, id: OutboundId, mut exchange: Exchange) {
+        let withdrawn = to_platform_error(&Refusal::Withdrawn);
+        if exchange.bytes == 0 || !matches!(exchange.about, About::Model(..)) {
+            return self.cut(id, exchange, Err(withdrawn));
+        }
+        if let Some(reply) = exchange.waits.take() {
+            reply(Err(withdrawn));
+        }
+        self.cut(id, exchange, Ok(()));
+    }
+
     /// Ends `exchange`, whose id was `id`, in the port too if that has heard of it.
     pub(super) fn cut(&self, id: OutboundId, exchange: Exchange, ended: Result<(), PlatformError>) {
         if exchange.unsent.is_none() {

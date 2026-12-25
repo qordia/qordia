@@ -2,6 +2,7 @@
 // a model with Anthropic's API, one with OpenAI's, as Ollama has it, and an MCP server.
 import { createServer } from 'node:http';
 import { text } from 'node:stream/consumers';
+import { setTimeout as sleep } from 'node:timers/promises';
 
 import { McpServer, createMcpHandler, fromJsonSchema } from '@modelcontextprotocol/server';
 
@@ -50,7 +51,10 @@ export async function serveModels() {
         response.writeHead(200, { 'content-type': 'text/event-stream', 'set-cookie': 'id=1' });
         response.write(first);
         await finished;
-        response.end(second);
+        response.write(second);
+        // As real ones do, it ends a while after its last event, by when OpenAI's SDK reads no more.
+        await sleep(500);
+        response.end();
       }
     })();
   });

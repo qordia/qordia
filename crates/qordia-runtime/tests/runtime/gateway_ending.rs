@@ -10,7 +10,7 @@ use qordia_auth::ExposeSecret as _;
 use qordia_core::InstanceId;
 use qordia_permissions::Command;
 use qordia_runtime::fakes::Wanted;
-use qordia_runtime::{Caller, Reported};
+use qordia_runtime::{Caller, OutboundId, Reported};
 use qordia_types::ErrorCode;
 use qordia_types::audit_event_v1::{ApprovalAnswer, AuditType};
 use serde_json::{Value, json};
@@ -20,7 +20,8 @@ use crate::approvals::{answer, is_asked, reason, shown};
 use crate::cancelling::cancels;
 use crate::entering::agent as at_door;
 use crate::gateway::{
-    CLAUDE, NOTES, ask, call_of, desk, push_all, push_endpoints, reads, report, send, sent,
+    CLAUDE, NOTES, ask, call_of, desk, push_all, push_endpoints, reads, replying, report, send,
+    sent,
 };
 use crate::support::{
     Answered, Desk, app, desk_for, manifest_signing_in, respond, sign_out, signed_in_on,
@@ -51,6 +52,13 @@ fn signed_in() -> (Desk, InstanceId) {
 fn cancel(desk: &Desk, agent: &InstanceId, call: &str) {
     let args = json!({ "callId": call });
     desk.call(agent, Command::CancelTool, &args).ok();
+}
+
+/// Checks that the desk ended the request `id` of a model, whose one record has `code`.
+fn ended_with(desk: &Desk, id: OutboundId, code: Option<ErrorCode>) {
+    assert!(matches!(desk.outbound.take()[..], [Wanted::Ended(over)] if over == id));
+    let [record] = <[_; 1]>::try_from(records(desk, AuditType::ModelCalled)).unwrap();
+    assert_eq!(record.code, code);
 }
 
 #[test]
@@ -92,6 +100,20 @@ fn a_stream_ends_with_its_agent_and_the_session() {
 }
 
 #[test]
+fn a_model_has_not_failed_when_the_agent_reads_no_further() {
+    for (said, code) in [("Up", None), ("", Some(ErrorCode::PermissionDenied))] {
+        let (desk, agent, id) = replying();
+        reads(&desk, &agent, "a");
+        report(&desk, id, Reported::Part(said.into()));
+        let read = reads(&desk, &agent, "a");
+        desk.outbound.take();
+        cancel(&desk, &agent, "a");
+        read.refusal();
+        ended_with(&desk, id, code);
+    }
+}
+
+#[test]
 fn a_locked_desk_goes_on_with_a_stream_and_begins_none() {
     let (desk, agent) = signed_in();
     let reply = send(&desk, &agent, "a", LLAMA, &ask());
@@ -117,9 +139,7 @@ fn a_reply_that_nobody_reads_ends() {
     desk.wait(UNREAD_WAIT.saturating_sub(Duration::from_millis(1)));
     assert!(desk.outbound.take().is_empty());
     desk.wait(Duration::from_millis(1));
-    assert!(matches!(desk.outbound.take()[..], [Wanted::Ended(over)] if over == id));
-    let [record] = <[_; 1]>::try_from(records(&desk, AuditType::ModelCalled)).unwrap();
-    assert_eq!(record.code, Some(ErrorCode::Timeout));
+    ended_with(&desk, id, Some(ErrorCode::Timeout));
     reads(&desk, &agent, "a").refusal();
     send(&desk, &agent, "b", CLAUDE, &json!({}));
     let [Wanted::Sent(_, request, _)] = &desk.outbound.take()[..] else {

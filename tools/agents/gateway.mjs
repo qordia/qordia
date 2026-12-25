@@ -229,20 +229,22 @@ function checkRecords(pid) {
     /** @type {Outside[]} */ (records.filter((record) => record.type === type));
   const claude = { name: 'claude-opus-5-6', inputTokens: 11, outputTokens: 7 };
   deepEqual(
-    of('model.called').map(({ app, endpoint, model }) => {
+    of('model.called').map(({ app, endpoint, model, code }) => {
       const { name, inputTokens, outputTokens } = model ?? {};
-      return [app?.id, endpoint?.id, endpoint?.status, { name, inputTokens, outputTokens }];
+      const used = { name, inputTokens, outputTokens };
+      return [app?.id, endpoint?.id, endpoint?.status, used, code];
     }),
     [
-      ['analyst', 'claude', 200, claude],
-      ['analyst', 'local', 200, { name: 'llama3.2', inputTokens: 13, outputTokens: 5 }],
+      ['analyst', 'claude', 200, claude, undefined],
+      ['analyst', 'local', 200, { name: 'llama3.2', inputTokens: 13, outputTokens: 5 }, undefined],
       [
         'analyst',
         'claude',
         307,
         { name: undefined, inputTokens: undefined, outputTokens: undefined },
+        'permission_denied',
       ],
-      ['reporter', 'claude', 200, claude],
+      ['reporter', 'claude', 200, claude, undefined],
     ],
   );
   deepEqual(

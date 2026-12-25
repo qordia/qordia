@@ -72,7 +72,7 @@ pub(crate) fn report(desk: &Desk, id: OutboundId, what: Reported) {
 }
 
 /// A desk where a model has begun its reply to the request `a` of the agent.
-fn replying() -> (Desk, InstanceId, OutboundId) {
+pub(crate) fn replying() -> (Desk, InstanceId, OutboundId) {
     let (desk, agent) = desk();
     send(&desk, &agent, "a", CLAUDE, &ask());
     let id = sent(&desk);

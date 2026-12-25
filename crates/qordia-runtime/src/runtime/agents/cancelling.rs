@@ -57,8 +57,11 @@ impl Runtime {
             ApprovalAnswer::Withdrawn,
             |waiting| matches!(&waiting.held, Held::Use(used, _) if used.instance == *me && used.call.as_deref() == Some(call_id)),
         );
-        self.end_exchanges(&Refusal::Withdrawn.into(), |call| {
-            call.instance == *me && call.id == call_id
-        });
+        let given_up = lock(&self.agents)
+            .exchanges
+            .take_those(|call| call.instance == *me && call.id == call_id);
+        for (id, exchange) in given_up {
+            self.give_up(id, exchange);
+        }
     }
 }
