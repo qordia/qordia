@@ -12,6 +12,7 @@ which is a draft. The apps on a desk are their developers' to check.
 | To | Do this |
 |---|---|
 | Open an app, restore a layout, run any command | Press Ctrl+Space in a window of the desk, then type its name |
+| Save the open windows as a workspace, or delete one | Press Ctrl+Space, type "save" or "delete", then pick it |
 | Go to the dock | Run "Show the dock" from the launcher, then press Tab |
 | Put a window on another channel | In the dock, press the round button after the window, then the channel's number |
 | Read notifications, and press their buttons | Run "Show notifications" from the launcher or the tray menu |
@@ -20,7 +21,7 @@ which is a draft. The apps on a desk are their developers' to check.
 | Give any command a key of its own | Open Settings from the tray menu, then Shortcuts |
 
 Escape closes the launcher, the notification history and the intent resolver, and hides the dock's
-channels.
+channels. While the launcher saves or deletes a workspace, it goes back a step.
 
 **With a screen reader.** Each page says its language and its name. Notifications that the desk shows
 in the corner are announced as they come, but many screen readers stay silent about a window that is not
@@ -58,6 +59,8 @@ No program can hear. Before a release, do this with Narrator (Windows+Ctrl+Enter
 [NVDA](https://www.nvaccess.org/) and, on a Mac, VoiceOver (Cmd+F5), with the screen off if you can:
 
 1. Open the launcher, type part of an app's name, and hear how many results there are. Open the app.
+   Save the desk as a workspace: each step says what Enter does. Save it again under that name, then
+   delete it.
 2. Run "Show the dock". Go through it with Tab: each button says what it does, and each window its channel.
    Put a window on another channel.
 3. Have an app raise an intent that two apps handle. The question is read before the first choice.

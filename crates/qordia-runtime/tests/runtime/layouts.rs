@@ -11,6 +11,7 @@ use qordia_windows::fakes::{Request, monitor};
 use qordia_windows::{Area, Corner, HostEvent, Spot, WindowSpec};
 use serde_json::{Value, json};
 
+use crate::choosing::{started, window};
 use crate::support::{Answered, Desk, app, desk, desk_for, sign_in, sign_out, signed_in};
 
 /// How long the pages have to answer when the desk is saved.
@@ -188,6 +189,30 @@ fn workspaces_are_saved_restored_and_deleted() {
     let chart = open(&desk, "chart");
     let denied = save(&desk, &chart, "Mine").error();
     assert_eq!(denied.0, ErrorCode::PermissionDenied);
+}
+
+#[test]
+fn a_desk_with_no_window_open_replaces_no_workspace() {
+    let module = json!({"id": "acme.layouts", "version": "1.0.0", "engine": "*", "title": "Layouts",
+        "main": "index.js", "permissions": ["workspaces.manage"]});
+    let (desk, opened) = started(&[module]);
+    let layouts = window(&opened, "acme.layouts");
+    let morning = json!({ "name": "Morning" });
+    let save = || {
+        let saved = desk.call_module(&layouts, Command::SaveWorkspace, &morning);
+        desk.wait(SAVED);
+        saved
+    };
+    save().ok();
+    for id in ["blotter", "chart"] {
+        let closed = HostEvent::Closed(window(&opened, id));
+        desk.runtime.on_host_event(&closed).unwrap();
+    }
+    assert_eq!(save().error().0, ErrorCode::Conflict);
+    desk.call_module(&layouts, Command::RestoreWorkspace, &morning)
+        .ok();
+    desk.runtime.tick();
+    assert_eq!(apps(&desk.serve()), ["blotter", "chart"]);
 }
 
 #[test]

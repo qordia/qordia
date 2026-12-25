@@ -105,9 +105,12 @@ await workspaces.save('Morning');
 await workspaces.restore('Morning');
 ```
 
+`save` replaces the user's workspace of that name. It fails with `conflict` while no window is open, as
+there is nothing to save, and when windows do not finish opening or closing in time.
+
 `list` gives the user's workspaces and the team's, `delete` removes one of the user's own, and
 `setDefault` names the one the desk opens with when it has no last session, or none with `null`.
-[Save layouts and state](save-state.md) has a module that saves one from the tray.
+Users save, open and delete theirs in [the launcher](save-state.md#save-a-layout-under-a-name).
 
 `restore` closes every window, and opens those of the workspace where they were, with their
 channels, what those held, and their state. No other app opens until then: `windows.open` fails with
