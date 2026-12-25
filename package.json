@@ -45,11 +45,15 @@
     "version-packages": "changeset version && node tools/release/version.mjs"
   },
   "devDependencies": {
+    "@anthropic-ai/sdk": "^1.24.0",
     "@changesets/cli": "^3.2.0",
     "@eslint/js": "^10.0.1",
+    "@modelcontextprotocol/client": "2.6.0",
     "@modelcontextprotocol/inspector": "2.20.0",
+    "@modelcontextprotocol/server": "2.6.0",
     "@qordia/cli": "workspace:*",
     "@qordia/node": "workspace:*",
+    "@qordia/platform": "workspace:*",
     "@qordia/protocol": "workspace:*",
     "@qordia/storage-conformance": "workspace:*",
     "@qordia/storage-mongodb": "workspace:*",
@@ -71,6 +75,7 @@
     "jscpd": "^5.4.3",
     "json-schema-to-typescript": "^16.0.0",
     "oidc-provider": "^9.16.1",
+    "openai": "^7.80.0",
     "prettier": "^3.10.3",
     "tsup": "^9.0.0",
     "typedoc": "^0.28.20",

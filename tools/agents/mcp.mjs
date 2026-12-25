@@ -13,10 +13,10 @@ import { connectAgent } from '@qordia/node';
 import { ERAS, inspect } from '../mcp/inspector.mjs';
 import { auditRecords } from '../runtime/audit.mjs';
 import { bridgeOf } from '../runtime/bridge.mjs';
-import { closed, evaluate, openApp, page, until } from '../runtime/devtools.mjs';
+import { closed, evaluate, openApp } from '../runtime/devtools.mjs';
 import { npmInstall, packNode } from '../runtime/node.mjs';
 import { powershell, qordia } from '../runtime/programs.mjs';
-import { APPROVAL, answer } from './approvals.mjs';
+import { allow } from './approvals.mjs';
 
 /** @typedef {import('../runtime/devtools.mjs').Page} Page */
 /** @typedef {{ content: { text: string }[], structuredContent: Record<string, unknown>, isError?: boolean, _meta: Record<string, string> }} Result */
@@ -172,22 +172,6 @@ function serverOf(manifest) {
   const [server] = Object.values(mcpServers);
   ok(server);
   return server;
-}
-
-/**
- * Allows what the desk asks its user for once, which is that `wants`. The next question opens as soon
- * as one is answered, so this passes over the pages `answered`, by their ids, and adds its own.
- * @param {number} port
- * @param {string} wants
- * @param {Set<string>} answered
- */
-async function allow(port, wants, answered) {
-  const asked = await page(port, APPROVAL, 20_000, answered);
-  answered.add(asked.id);
-  const title = "document.querySelector('h1')?.textContent";
-  await until(asked, `${title} !== undefined`, 10_000);
-  equal(await evaluate(asked, title), wants);
-  await answer(asked, 'once');
 }
 
 /**

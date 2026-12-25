@@ -14,6 +14,7 @@ import {
   page,
   pages,
   sendKey,
+  until,
 } from '../runtime/devtools.mjs';
 import { closeWindow, hasKeyboard, openTray, pickInTray, trayItems } from '../runtime/window.mjs';
 import { SIGN_IN_PAGE, clickSignIn } from '../sign-in/serve.mjs';
@@ -131,6 +132,22 @@ async function onlyItAnswers(asked, port, blotter) {
 export async function answer(asked, answer) {
   await sleep(1_500);
   await evaluate(asked, `void document.querySelector('a[href$="/${answer}"]').click()`);
+}
+
+/**
+ * Allows what the desk asks its user for once, which is that `wants`. The next question opens as soon
+ * as one is answered, so this passes over the pages `answered`, by their ids, and adds its own.
+ * @param {number} port
+ * @param {string} wants
+ * @param {Set<string>} [answered]
+ */
+export async function allow(port, wants, answered = new Set()) {
+  const asked = await page(port, APPROVAL, 20_000, answered);
+  answered.add(asked.id);
+  const title = "document.querySelector('h1')?.textContent";
+  await until(asked, `${title} !== undefined`, 10_000);
+  equal(await evaluate(asked, title), wants);
+  await answer(asked, 'once');
 }
 
 /**
