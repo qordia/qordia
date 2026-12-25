@@ -11,6 +11,7 @@ import { devCommands } from './commands/dev';
 import { diagnosticsCommands } from './commands/diagnostics';
 import { doctorCommands } from './commands/doctor';
 import { extensionCommands } from './commands/extension';
+import { keyCommands } from './commands/key';
 import { manifestCommands } from './commands/manifest';
 import { mcpCommands } from './commands/mcp';
 import { packageCommands } from './commands/package';
@@ -43,6 +44,7 @@ export async function main(args: readonly string[]): Promise<void> {
   storageCommands(root);
   addCommands(root);
   removeCommands(root);
+  keyCommands(root);
   extensionCommands(root);
   mcpCommands(root);
   let running = root;
