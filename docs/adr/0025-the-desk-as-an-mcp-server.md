@@ -44,8 +44,9 @@ is there, and which program it is.
   uses process ids again.
 - **"Allow until sign-out" covers the agent and that program.** It is not offered where the desk cannot
   name one: when it was started from a terminal, the desktop or a service, as a yes would then cover
-  whatever else is started from there. The desk knows those by their names. An editor with a terminal
-  in it counts as the program, and a yes covers what is started from that terminal too.
+  whatever else is started from there. The desk knows those by a list. It also names no program in a
+  drive's `Windows` folder, as those start others in more ways than a list can hold. An editor with a
+  terminal in it counts as the program, and a yes covers what is started from that terminal too.
 - **On macOS the desk does not name the program yet.** That needs a system call of its own, or a crate
   that reads every process's open files. The window says that it cannot tell.
 - **A headless desk lets an agent in without asking.** Nobody is there to ask, and a service that only
