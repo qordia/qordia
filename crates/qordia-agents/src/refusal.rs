@@ -39,6 +39,24 @@ pub enum Refusal {
     /// The agent made [`Limit::AgentCallsPerMinute`] calls in the last minute.
     #[error("an agent makes at most {} calls a minute", Limit::AgentCallsPerMinute.max())]
     TooManyCalls,
+    /// None of the agent's endpoints covers the URL.
+    #[error("the agent needs an endpoint for this URL in `agent.endpoints` in the desk's manifest")]
+    NoEndpoint,
+    /// The request to an MCP server is not one JSON-RPC message that every parser reads the same.
+    #[error("the request is not one plain JSON-RPC message")]
+    Unclear,
+    /// A header of the request to an MCP server says another thing than its body.
+    #[error("a header of the request disagrees with its body")]
+    HeaderDiffers,
+    /// The request asks an MCP server for more than tools.
+    #[error("an agent can only list and use the tools of an MCP server")]
+    OnlyTools,
+    /// The body of a request is larger than this limit.
+    #[error("the body of such a request has at most {} bytes", .0.max())]
+    TooLarge(Limit),
+    /// The agent made [`Limit::GatewayRequestsPerMinute`] requests in the last minute.
+    #[error("an agent makes at most {} requests a minute", Limit::GatewayRequestsPerMinute.max())]
+    TooManyRequests,
     /// [`Limit::AgentIntentsWaiting`] of the agent's intents wait for a result.
     #[error("at most {} of an agent's intents wait for a result", Limit::AgentIntentsWaiting.max())]
     TooManyWaiting,
@@ -60,6 +78,12 @@ impl Refusal {
             Self::Stopped => "stopped",
             Self::TooManyCalls => "tooManyCalls",
             Self::TooManyWaiting => "tooManyWaiting",
+            Self::NoEndpoint => "noEndpoint",
+            Self::Unclear => "unclear",
+            Self::HeaderDiffers => "headerDiffers",
+            Self::OnlyTools => "onlyTools",
+            Self::TooLarge(_) => "tooLarge",
+            Self::TooManyRequests => "tooManyRequests",
         }
     }
 }
@@ -67,9 +91,11 @@ impl Refusal {
 impl Classify for Refusal {
     fn code(&self) -> ErrorCode {
         match self {
-            Self::ApprovalPending | Self::TooManyCalls | Self::TooManyWaiting => {
-                ErrorCode::LimitExceeded
-            }
+            Self::ApprovalPending
+            | Self::TooManyCalls
+            | Self::TooManyWaiting
+            | Self::TooLarge(_)
+            | Self::TooManyRequests => ErrorCode::LimitExceeded,
             _ => ErrorCode::PermissionDenied,
         }
     }

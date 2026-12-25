@@ -1,13 +1,15 @@
-//! The tools there are: the desk's own, and the intents that its apps mark for agents.
+//! The tools there are: the desk's own, the intents that its apps mark for agents, and those of the
+//! MCP servers that agents may call.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use qordia_core::AppId;
-use qordia_manifest::{App, intent_tool};
+use qordia_manifest::{App, Endpoint, endpoint_tool, intent_tool};
 use qordia_types::agent_tool_v1::AgentTool;
 use qordia_types::manifest_v1::{DeskTool, IntentTool, ToolRisk};
 use qordia_types::{fdc3_contexts, tool_shapes};
 use serde_json::{Map, Value, json};
+use url::Url;
 
 /// A tool that agents may use.
 #[derive(Clone, Debug)]
@@ -36,6 +38,8 @@ pub enum Does {
         /// What the app says of it, for a model.
         description: String,
     },
+    /// A tool of an MCP server, which agents call through the gateway alone.
+    Outside,
 }
 
 impl Tool {
@@ -60,6 +64,14 @@ impl Tool {
         }
     }
 
+    fn outside(endpoint: &str, tool: &str, risk: ToolRisk) -> Self {
+        Self {
+            name: endpoint_tool(endpoint, tool),
+            risk,
+            does: Does::Outside,
+        }
+    }
+
     /// Whether using it may start the app whose intent it raises. One that only reads never does, as
     /// a new window is a change.
     #[must_use]
@@ -76,8 +88,8 @@ impl Tool {
         )
     }
 
-    /// The tool as a model takes it, for an agent that may read the channels `reads`. `None` where the
-    /// schemas have none, which tests rule out.
+    /// The tool as a model takes it, for an agent that may read the channels `reads`. `None` for an MCP
+    /// server's, which only the server describes.
     pub(crate) fn describe(&self, reads: &BTreeSet<&str>) -> Option<AgentTool> {
         let (description, mut input_schema) = match &self.does {
             Does::Desk(tool) => desk_input(*tool)?,
@@ -86,6 +98,7 @@ impl Tool {
                 description,
                 ..
             } => (description.clone(), intent_input(contexts)?),
+            Does::Outside => return None,
         };
         if self.reads_context() {
             let properties = input_schema.get_mut("properties")?;
@@ -127,19 +140,23 @@ impl Tool {
                 | DeskTool::SaveWorkspace
                 | DeskTool::RestoreWorkspace
                 | DeskTool::Notify,
-            ) => return None,
+            )
+            | Does::Outside => return None,
         })
     }
 }
 
-/// The tools of a desk.
+/// The tools of a desk, and its endpoints.
 #[derive(Debug)]
-pub struct Catalogue(BTreeMap<String, Tool>);
+pub struct Catalogue {
+    tools: BTreeMap<String, Tool>,
+    endpoints: Vec<Endpoint>,
+}
 
 impl Catalogue {
-    /// The desk's own tools, and the intents that `apps` mark.
+    /// The desk's own tools, the intents that `apps` mark, and the tools of `endpoints`.
     #[must_use]
-    pub fn new<'a>(apps: impl IntoIterator<Item = &'a App>) -> Self {
+    pub fn new<'a>(apps: impl IntoIterator<Item = &'a App>, endpoints: &[Endpoint]) -> Self {
         let desk = DESK.map(Tool::desk);
         let intents = apps.into_iter().flat_map(|app| {
             let handled = app.intents.iter();
@@ -148,18 +165,30 @@ impl Catalogue {
                 Some(Tool::intent(app, intent, &handler.contexts, tool))
             })
         });
-        let tools = desk.into_iter().chain(intents);
-        Self(tools.map(|tool| (tool.name.clone(), tool)).collect())
+        let outside = endpoints.iter().flat_map(|endpoint| {
+            let tools = endpoint.tools.iter();
+            tools.map(|(name, risk)| Tool::outside(&endpoint.id, name, *risk))
+        });
+        let tools = desk.into_iter().chain(intents).chain(outside);
+        Self {
+            tools: tools.map(|tool| (tool.name.clone(), tool)).collect(),
+            endpoints: endpoints.to_vec(),
+        }
+    }
+
+    /// The endpoint that `url` is for.
+    pub(crate) fn endpoint(&self, url: &Url) -> Option<&Endpoint> {
+        self.endpoints.iter().find(|it| it.covers(url))
     }
 
     /// The tool `name`.
     pub(crate) fn tool(&self, name: &str) -> Option<&Tool> {
-        self.0.get(name)
+        self.tools.get(name)
     }
 
     /// The tool that `intent` of `app` is, if `app` marks it.
     pub(crate) fn intent(&self, app: &AppId, intent: &str) -> Option<&Tool> {
-        self.0.values().find(|tool| {
+        self.tools.values().find(|tool| {
             matches!(&tool.does, Does::Intent { app: marks, intent: marked, .. }
                 if marks == app && marked == intent)
         })

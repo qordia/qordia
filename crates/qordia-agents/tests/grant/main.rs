@@ -3,6 +3,7 @@
 
 mod acts;
 mod given;
+mod outside;
 mod requests;
 mod support;
 
@@ -26,7 +27,7 @@ use support::{
 #[test]
 fn an_app_without_an_agent_section_has_no_grant() {
     let desk = desk(&[]);
-    let catalogue = Arc::new(Catalogue::new(desk.apps()));
+    let catalogue = Arc::new(Catalogue::new(desk.apps(), &[]));
     assert!(Grant::of(&desk.apps()[1], &catalogue, ASKS).is_none());
 }
 
@@ -350,6 +351,16 @@ fn a_refusal_says_why_and_is_an_error_apps_know() {
             Refusal::TooManyWaiting,
             ErrorCode::LimitExceeded,
             "tooManyWaiting",
+        ),
+        (
+            Refusal::NoEndpoint,
+            ErrorCode::PermissionDenied,
+            "noEndpoint",
+        ),
+        (
+            Refusal::TooManyRequests,
+            ErrorCode::LimitExceeded,
+            "tooManyRequests",
         ),
     ] {
         assert_eq!(refusal.code(), code);

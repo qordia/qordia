@@ -56,7 +56,7 @@ impl Admitted {
         let apps = manifest.apps().iter();
         let apps =
             apps.filter(|app| Principal::App(app).is_for(&roles) && !stopped.contains(&app.id));
-        let catalogue = Arc::new(Catalogue::new(apps.clone()));
+        let catalogue = Arc::new(Catalogue::new(apps.clone(), manifest.endpoints()));
         let agents = manifest.apps().iter().filter_map(|app| {
             let grant = Grant::of(app, &catalogue, approving)?;
             let grant = if stopped.contains(&app.id) {

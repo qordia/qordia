@@ -177,6 +177,13 @@ fn what_the_user_allowed_covers_the_same_agent_tool_and_target_only() {
     let raises = wish("one", "raise_intent", Act::Open("chart".to_owned()));
     assert_eq!(allowed(&approvals, &raises), None);
     assert_eq!(allowed(&approvals, &moves("w2")), Some(id("a2")));
+    let posts = |tool: &str| {
+        let (endpoint, tool) = ("notes".to_owned(), tool.to_owned());
+        wish("one", "notes__post", Act::Outside { endpoint, tool })
+    };
+    approvals.stand(posts("post"), id("a4"));
+    assert_eq!(allowed(&approvals, &posts("post")), Some(id("a4")));
+    assert_eq!(allowed(&approvals, &posts("delete")), None);
     approvals.stand(opens("two", "chart"), id("a3"));
     approvals.forget(Some(&app("one")));
     assert_eq!(allowed(&approvals, &opens("one", "chart")), None);

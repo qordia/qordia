@@ -49,6 +49,7 @@ impl Runtime {
         let mut about = vec![(own(says::AGENT), known(&agent))];
         about.extend(app.iter().map(|app| (own(says::APP), known(app))));
         about.extend(kind.map(|kind| (own(says::CONTEXT), quoted(kind))));
+        about.extend(self.server(&wish.act).map(|at| (own(says::SERVER), at)));
         let program = wish.act.program();
         about.extend(program.into_iter().flat_map(|it| runs_in(it, own)));
         let seconds = APPROVAL_WAIT.as_secs().to_string();
@@ -79,6 +80,19 @@ impl Runtime {
             }),
             wait: texts.phrase(says::WAIT, &[("seconds", &seconds)]),
         })
+    }
+
+    /// The MCP server whose tool `act` uses, if it does: its endpoint, and where that is.
+    fn server(&self, act: &Act) -> Option<String> {
+        let Act::Outside { endpoint: id, .. } = act else {
+            return None;
+        };
+        let mut endpoints = self.manifest.endpoints().iter();
+        let endpoint = endpoints.find(|endpoint| endpoint.id == *id)?;
+        Some(format!(
+            "{id} ({})",
+            endpoint.url.origin().ascii_serialization()
+        ))
     }
 
     /// The sentence for `act`, and what it names.
@@ -131,6 +145,7 @@ impl Runtime {
                 (says::RESTORE, None, Some(("workspace", quoted(name))))
             }
             Act::Notify => (says::NOTIFY, None, None),
+            Act::Outside { tool, .. } => (says::OUTSIDE, None, Some(("tool", quoted(tool)))),
         })
     }
 }

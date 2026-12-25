@@ -151,7 +151,8 @@ pub fn is_identifier(text: &str, limit: Limit) -> bool {
 }
 
 /// Whether `text` is ASCII letters, digits and `marks`, at least one, within `limit`.
-pub(crate) fn is_plain(text: &str, marks: &[u8], limit: Limit) -> bool {
+#[must_use]
+pub fn is_plain(text: &str, marks: &[u8], limit: Limit) -> bool {
     let allowed = |b: u8| b.is_ascii_alphanumeric() || marks.contains(&b);
     !text.is_empty() && limit.check(text.len()).is_ok() && text.bytes().all(allowed)
 }

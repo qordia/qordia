@@ -69,13 +69,19 @@ pub(crate) fn desk_where(interop: &Value, tools: &[&str]) -> Manifest {
             "clientId": "desk",
             "roles": { "grants": { "trader": ["traders"] } },
         },
+        "agents": { "endpoints": [
+            { "id": "claude", "kind": "model", "url": "https://api.anthropic.com/v1/", "auth": { "type": "key" } },
+            { "id": "gemini", "kind": "model", "url": "https://generativelanguage.googleapis.com/", "auth": { "type": "key" } },
+            { "id": "notes", "kind": "mcp", "url": "https://notes.acme.example/mcp", "auth": { "type": "none" },
+              "tools": { "search": { "risk": "read" }, "delete": { "risk": "irreversible" }, "post": { "risk": "change" } } },
+        ] },
         "apps": [
             {
                 "appId": "assistant", "title": "Assistant", "type": "web",
                 "details": { "url": "assistant/index.html" },
                 "permissions": ["apps.launch", "windows.manage", "workspaces.manage"],
                 "interop": interop,
-                "agent": { "tools": tools },
+                "agent": { "endpoints": ["claude", "notes"], "tools": tools },
             },
             app("prices", intents(prices)),
             app("orders", intents(orders)),
@@ -93,7 +99,7 @@ pub(crate) const ASKS: Approving = Approving::by(true);
 pub(crate) fn grant_for(desk: &Manifest, roles: &BTreeSet<String>, approving: Approving) -> Grant {
     let apps = desk.apps().iter();
     let theirs = apps.filter(|app| Principal::App(app).is_for(roles));
-    let catalogue = Arc::new(Catalogue::new(theirs));
+    let catalogue = Arc::new(Catalogue::new(theirs, desk.endpoints()));
     Grant::of(&desk.apps()[0], &catalogue, approving).unwrap()
 }
 

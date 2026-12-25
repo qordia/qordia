@@ -1,6 +1,7 @@
 //! HTTPS adapters: `Fetch` for manifests, `IdpClient` and `Browser` for signing in,
-//! `StateService` for synced state, and `AuditSink`s for the places audit records go. And what
-//! Qordia's own services share: how they run, who sends a request, and how it is refused.
+//! `StateService` for synced state, `Outbound` for what agents ask of models and MCP servers, and
+//! `AuditSink`s for the places audit records go. And what Qordia's own services share: how they run,
+//! who sends a request, and how it is refused.
 //!
 //! Adapter crate: implements ports and holds no business rules. Which URLs may be loaded is
 //! decided by `qordia_manifest::check_network`; this crate only applies it on every hop.
@@ -16,6 +17,7 @@ mod idp;
 mod metrics;
 mod network;
 mod otlp;
+mod outbound;
 mod post;
 mod queue;
 mod service;
@@ -47,6 +49,7 @@ pub use crashes::{CrashReporter, crash_reporter};
 pub use idp::HttpIdp;
 pub use metrics::{Exporting, Readings, heartbeats, metrics_exporter};
 pub use network::{Network, NetworkError};
+pub use outbound::HttpOutbound;
 pub use service::{optional_setting, run_service, setting};
 pub use state::HttpStateService;
 pub use telemetry::telemetry_exporter;
@@ -170,9 +173,10 @@ impl Fetch for HttpFetch {
         let mut request = self.client.get(url.clone()).timeout(allowed);
         if let Some(authorization) = authorization {
             // reqwest drops it on a redirect to another origin.
-            request = authorized(request, authorization).ok_or_else(|| {
-                FetchError::Failed("the credentials hold what no header may".to_owned())
-            })?;
+            request =
+                authorized(request, AUTHORIZATION.as_str(), authorization).ok_or_else(|| {
+                    FetchError::Failed("the credentials hold what no header may".to_owned())
+                })?;
         }
         let response = request.send().await.map_err(|e| classify(&e, allowed))?;
         if !response.status().is_success() {
@@ -203,12 +207,17 @@ pub fn under<'a>(base: &Url, segments: impl IntoIterator<Item = &'a str>) -> Url
     url
 }
 
-/// `request`, sending `authorization`, which reqwest never shows. `None` when it holds what no
-/// header may.
-fn authorized(request: RequestBuilder, authorization: &SecretString) -> Option<RequestBuilder> {
-    let mut value = HeaderValue::from_str(authorization.expose_secret()).ok()?;
+/// `request`, signed in by the header `name` with `value`, which reqwest never shows. `None` when that
+/// holds what no header may.
+fn authorized(request: RequestBuilder, name: &str, value: &SecretString) -> Option<RequestBuilder> {
+    let mut value = HeaderValue::from_str(value.expose_secret()).ok()?;
     value.set_sensitive(true);
-    Some(request.header(AUTHORIZATION, value))
+    Some(request.header(name, value))
+}
+
+/// Why a request failed, without its URL, whose query may hold a key.
+fn failed(error: reqwest::Error) -> String {
+    describe(&error.without_url())
 }
 
 #[cfg(test)]

@@ -52,12 +52,17 @@ pub(super) const RESTORE: Phrase = (
     "{agent} wants to close your windows and open the workspace “{workspace}”",
 );
 pub(super) const NOTIFY: Phrase = ("wantsToNotify", "{agent} wants to show you a notification");
+pub(super) const OUTSIDE: Phrase = (
+    "wantsToUseOutside",
+    "{agent} wants to use “{tool}”, a tool of a server outside the desk",
+);
 /// The `{channel}` of an agent that listens where it goes, as it may join any user channel.
 pub(super) const ITS_CHANNEL: Phrase = ("anyUserChannel", "every user channel it joins");
 
 /// The labels of what an approval is about.
 pub(super) const AGENT: Phrase = ("approvalAgent", "Agent");
 pub(super) const APP: Phrase = ("approvalApp", "App");
+pub(super) const SERVER: Phrase = ("approvalServer", "Server");
 pub(super) const CONTEXT: Phrase = ("approvalContext", "Type of data");
 /// The program that an agent runs in, or that the desk cannot tell, and the one that connected.
 pub(super) const PROGRAM: Phrase = ("approvalProgram", "Program");

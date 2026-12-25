@@ -42,18 +42,22 @@ between an agent and what it calls without a protocol of its own.
   checked again. And what the desk refuses comes back as a response, 403 or 429, not as a rejection.
   Providers' SDKs send a request again when `fetch` rejects, so somebody who denied a tool would be
   asked twice more.
-- **The runtime chooses the headers that matter.** It drops credentials, cookies, `Origin` and what
-  belongs to the connection, whatever the caller sent, so that a placeholder key goes nowhere. To an
-  MCP server it passes only the headers of the protocol.
+- **The runtime chooses the headers that matter.** It drops credentials, cookies, `Origin`, what says
+  that a request comes from elsewhere or is another one, and what belongs to the connection, whatever
+  the caller sent. So a placeholder key goes nowhere, and nor does any header whose name has a word such
+  as `key`, `token` or `secret`. To an MCP server it passes only the headers of the protocol.
 - **The caller pulls the reply.** `gateway_send` answers with the status and headers, and each
-  `gateway_read` with what has arrived since. A reply that nobody reads is not read from the network
-  either. Tauri's channels have no such back-pressure, and the bridge disconnects a client whose queue
-  is full, so a pushed stream could be lost. The commands are the same in a page and over the bridge.
+  `gateway_read` with what has arrived since. The runtime reads at most one part ahead, 512 KiB, so a
+  reply that nobody reads is not read from the network either. Tauri's channels have no such
+  back-pressure, and the bridge disconnects a client whose queue is full, so a pushed stream could be
+  lost. The commands are the same in a page and over the bridge.
 - **One bounded read of an MCP request.** The runtime reads the method, a tool's name and, for the
   person who approves, its first arguments. It keeps no MCP state. The bytes it read are the bytes it
   sends, so it refuses those that another parser could read differently: a key given twice, or one that
-  differs from a key of the protocol only in case, a batch, a compressed body, and headers that name
-  another method or tool than the body does.
+  differs from a key of the protocol only in case, a batch, a compressed body, a `charset` other than
+  UTF-8, and headers that name another method or tool than the body does. A header that repeats an
+  argument has to repeat one that is there. Which one it is for is in the tool's schema, so only the
+  server can check that.
 - **Only tools go through.** Resources, prompts and tasks are refused until something needs them, as is
   any method the runtime does not know. What MCP needs to connect and to list tools passes, unrecorded.
 - **An outside tool is a tool like any other.** Its name starts with its endpoint's id, so no server

@@ -4281,6 +4281,7 @@ dependencies = [
  "jsonwebtoken",
  "opentelemetry-proto",
  "prost",
+ "qordia-agents",
  "qordia-audit",
  "qordia-auth",
  "qordia-core",
@@ -4493,12 +4494,14 @@ dependencies = [
 name = "qordia-agents"
 version = "0.1.0-rc.2"
 dependencies = [
+ "base64 0.23.1",
  "proptest",
  "qordia-core",
  "qordia-fdc3",
  "qordia-manifest",
  "qordia-permissions",
  "qordia-types",
+ "serde",
  "serde_json",
  "thiserror 2.0.21",
  "url",

@@ -23,6 +23,7 @@ mod icons;
 mod kept;
 #[cfg(not(target_arch = "wasm32"))]
 mod load;
+mod outbound;
 #[cfg(not(target_arch = "wasm32"))]
 mod package_files;
 #[cfg(not(target_arch = "wasm32"))]
@@ -57,6 +58,7 @@ pub use load::{
     Fetch, FetchError, Fetched, LoadError, ModuleFolders, Oversight, Package, desk_pin, load_bytes,
     load_manifest, load_modules, manifest_bytes,
 };
+pub use outbound::{Credential, Outbound, OutboundError, OutboundId, OutboundReport, Reported};
 #[cfg(not(target_arch = "wasm32"))]
 pub use pinned::forget_unpinned;
 #[cfg(not(target_arch = "wasm32"))]

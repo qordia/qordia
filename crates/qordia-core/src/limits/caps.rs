@@ -14,13 +14,14 @@ impl Limit {
             | Self::IconBytes
             | Self::PolicyBytes
             | Self::ProxyRefusalBytes
-            | Self::ThemeAssetBytes => 1024 * 1024,
+            | Self::ThemeAssetBytes
+            | Self::McpRequestBytes => 1024 * 1024,
             Self::RuntimeBytes => 512 * 1024 * 1024,
             Self::CrashFolderBytes => 256 * 1024 * 1024,
             Self::AuditFolderBytes | Self::LogFolderBytes | Self::CrashDumpBytes => {
                 64 * 1024 * 1024
             }
-            Self::BundleFileBytes | Self::ModuleBytes => 32 * 1024 * 1024,
+            Self::BundleFileBytes | Self::ModuleBytes | Self::ModelRequestBytes => 32 * 1024 * 1024,
             Self::DiagnosticsBytes | Self::MetricsBytes => 16 * 1024 * 1024,
             Self::AuditFileBytes | Self::LogFileBytes => 8 * 1024 * 1024,
             Self::DocumentBytes
@@ -30,6 +31,7 @@ impl Limit {
             | Self::RuntimeStatementBytes => 4 * 1024 * 1024,
             Self::StateBytes | Self::NotificationBytes | Self::DockIconBytes => 64 * 1024,
             Self::MessageBytes => 1024 * 1024 + 64 * 1024,
+            Self::GatewayPartBytes => 512 * 1024,
             Self::ProviderBytes => 256 * 1024,
             Self::SignatureBytes | Self::ProxyHeadBytes => 16 * 1024,
             Self::PolicyEntryBytes | Self::RuntimeChannelBytes => 4096,
@@ -38,7 +40,7 @@ impl Limit {
             | Self::IconSide
             | Self::ToolDescriptionChars => 1024,
             Self::IdLength | Self::DocumentKeyBytes => 256,
-            Self::EndpointToolNameLength => 128,
+            Self::EndpointToolNameLength | Self::ModelNameLength => 128,
             Self::ApprovalTextChars => 120,
             Self::DeskIdLength => 100,
             Self::SettingNameLength
@@ -77,7 +79,7 @@ impl Limit {
             | Self::AuditSubjects
             | Self::EndpointTools
             | Self::StandingGrants => 256,
-            Self::DocumentDepth | Self::StringLocales => 120,
+            Self::DocumentDepth | Self::StringLocales | Self::GatewayRequestsPerMinute => 120,
             Self::StateDepth | Self::ClientCertificates | Self::SendBatch => 100,
             Self::Workspaces
             | Self::AppChannels
