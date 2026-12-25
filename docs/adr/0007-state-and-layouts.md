@@ -85,6 +85,8 @@ The last session stays here, as two machines in use would keep replacing each ot
 - The channels hold exactly the contexts in the snapshot, so one that was cleared stays cleared.
 - The desk looks for a layout in this order: the last session, the user's default, the team's, then
   `platform.startWorkspace`. An empty session counts as none.
+- A desk with no window open is not saved as a workspace: it could replace a good one, and opening it
+  would close every window.
 
 The runtime also checks the monitors every tick, as the window library does not report changes, and
 brings windows back from one that is gone.
