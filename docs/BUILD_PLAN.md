@@ -1364,20 +1364,20 @@ Design (approved 25 Dec 2026, ADR 0026):
 - **A desk from the network has no endpoint on this computer.** One on a loopback host is left out, and the question before a desk opens from a link names the hosts its agents reach.
 - **The port**, `Outbound` in `qordia-runtime`, sends a request by id and reports back by id, as `IdpClient` does: that it began, what arrived each time the runtime asked for more, and how it ended. `qordia-adapter-http` implements it over `Network`, with no redirects followed. `@qordia/testing` answers requests with a function of the test's.
 - **`gateway.fetch`** in `@qordia/platform` and `@qordia/node` is `fetch`, of the provider's own URL. The desk's refusals are responses, 403 or 429, as the SDKs send a rejected `fetch` again. The runtime drops the caller's credentials, cookies, `Origin` and connection headers, and passes an MCP server only the protocol's.
-- **Streams** are pulled with four platform commands, the same in a page and over the bridge: `gateway_write` adds a part of a long body, `gateway_send` answers with the status and headers, `gateway_read` with what has arrived, and `gateway_end` cancels. A reply nobody reads is not read from the network.
+- **Streams** are pulled with three platform commands, the same in a page and over the bridge: `gateway_write` adds a part of a long body, `gateway_send` answers with the status and headers, `gateway_read` with what has arrived. `cancel_tool` gives up on a request as on a call of a tool, since either may wait for the user or at the door. A reply nobody reads is not read from the network.
 - **Outside MCP servers.** The runtime reads the request's method, tool name and first arguments, once. It refuses a batch, a compressed body, one over 1 MiB, a key given twice, and `Mcp-Method` or `Mcp-Name` headers that disagree with the body. It lets through `tools/call` for the agent's tools, with AI2's approvals and an `agent.called` record, and what a client needs to connect and to list tools. Resources, prompts and tasks are refused. Replies are not read.
 - **Models.** The runtime records `model.called` as the reply ends: endpoint, status, model, duration, and input and output tokens where the reply states them. Calls to models need no approval.
-- **Limits:** 32 MiB for a model's request, 64 MiB for a reply, 8 open streams an agent and 32 a desk, 64 MiB of unsent bodies a desk, 10 minutes of silence, an hour in all, 120 requests a minute an agent.
+- **Limits:** 32 MiB for a model's request, 64 MiB for a reply, 8 open streams an agent and 32 a desk, 64 MiB of unsent bodies a desk, 10 minutes of silence from the server or unread by the agent, an hour in all, 120 requests a minute an agent.
 - **Policy:** `AllowedAgentEndpoints`, the URLs desks may name as endpoints. One outside it is left out, with an `endpoint.rejected` record, and the desk opens.
 - An app that brings its own key and calls a model itself is outside the gateway, like any other traffic from a page. The docs say so.
 
 A Fable agent checked the design on 25 Dec 2026 against the code; what it changed is in the text above.
 
 Acceptance:
-- [ ] A page streams replies from an Anthropic endpoint and from an OpenAI-compatible one (Ollama) through `gateway.fetch`, using each provider's SDK. No key appears in the page, in its storage or in its traffic to the runtime (test).
-- [ ] A URL outside the agent's endpoints, or outside `AllowedAgentEndpoints`, is refused before any network traffic; so is a redirect.
-- [ ] A `tools/call` to an outside MCP server for a tool the agent may not use is refused, one marked for approval waits for it, and a header that disagrees with the body is refused.
-- [ ] Gateway calls work behind a proxy that wants a password and inspects TLS (E3's test set-up).
+- [ ] A page streams replies from an Anthropic endpoint and from an OpenAI-compatible one (Ollama) through `gateway.fetch`, using each provider's SDK. No key appears in the page, in its storage or in its traffic to the runtime (test). `pnpm test:agents` does so with stand-ins for both; it is ticked once the page has asked Anthropic and Ollama themselves.
+- [x] A URL outside the agent's endpoints, or outside `AllowedAgentEndpoints`, is refused before any network traffic; so is a redirect.
+- [x] A `tools/call` to an outside MCP server for a tool the agent may not use is refused, one marked for approval waits for it, and a header that disagrees with the body is refused.
+- [x] Gateway calls work behind a proxy that wants a password and inspects TLS (E3's test set-up).
 
 Prompt:
 ```

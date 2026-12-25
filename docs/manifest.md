@@ -133,7 +133,8 @@ Qordia adds eight fields:
     locks stays as it is.
 - `agent`: makes the app an [agent](agents.md), which a language model drives, and lists the `tools`
   it may use. What its `interop` declares is then all it hears. An intent with an `agent` of its own,
-  a `description` and a `risk`, is a tool for agents.
+  a `description` and a `risk`, is a tool for agents. Its `endpoints` lists the
+  [models and MCP servers](gateway.md) it may reach, by their ids in the desk's `agents.endpoints`.
 - `auth.scopes`: the OAuth scopes the app may get access tokens for. `openid`, `profile` and `email`
   also let it know the user's id, name and email address.
 - `theme.inject`: `vars`, the default, gives the app's own pages every token of the desk's
@@ -344,9 +345,9 @@ and `qordia.desk.locale`, with their values), the title of their group, `qordia.
 | `notified`, `newNotification` | {app}: {title}, New notification (system notifications) |
 | `copyStays` | What you copied in {desk} cannot be pasted here. (what is pasted where a [copy may not go](data-protection.md#what-leaves-a-window)) |
 | `approvalTitle` | {agent} asks for your approval (the window of an [approval](agents.md#approvals), as are the rows up to `approvalWait`) |
-| `wantsApps`, `wantsWindows`, `wantsToRead`, `wantsToListen`, `wantsToShare`, `wantsToClear`, `wantsToRaise`, `wantsToOpen`, `wantsToMove`, `wantsToResize`, `wantsToFocus`, `wantsToClose`, `wantsToSave`, `wantsToReplace`, `wantsToRestore`, `wantsToNotify` | What the agent wants to do, such as {agent} wants to open {app}. The others fill {channel}, {intent} or {workspace} |
+| `wantsApps`, `wantsWindows`, `wantsToRead`, `wantsToListen`, `wantsToShare`, `wantsToClear`, `wantsToRaise`, `wantsToOpen`, `wantsToMove`, `wantsToResize`, `wantsToFocus`, `wantsToClose`, `wantsToSave`, `wantsToReplace`, `wantsToRestore`, `wantsToNotify`, `wantsToUseOutside` | What the agent wants to do, such as {agent} wants to open {app}. The others fill {channel}, {intent}, {workspace} or {tool} |
 | `anyUserChannel` | every user channel it joins (the `{channel}` of an agent that listens on the one it is on) |
-| `approvalAgent`, `approvalApp`, `approvalContext` | Agent, App, Type of data |
+| `approvalAgent`, `approvalApp`, `approvalServer`, `approvalContext` | Agent, App, Server, Type of data |
 | `approvalWritten`, `approvalMore` | Written by {agent}:, and {count} more |
 | `deny`, `allowOnce`, `allowUntilSignOut`, `allowUntilQuit` | Deny, Allow once, Allow until sign-out, Allow until the desk closes (on a desk without sign-in) |
 | `allowsAgain`, `allowsAnyContent`, `allowsAnyWindow` | Until then, {agent} could do this again without asking., Until then, {agent} could do this again with anything it writes, without asking., Until then, {agent} could do this to any window of the desk, without asking. |

@@ -163,6 +163,8 @@ await fdc3.raiseIntent('ViewChart', { type: 'fdc3.instrument', id: { ticker: 'AA
 - `approve(approval)` answers as the user would when an [agent](agents.md#approvals) wants to change
   something: `'deny'`, `'allowOnce'` or `'allowUntilSignOut'`. `approval` has what the desk's window
   says. Without it nobody is there to approve anything, so the desk refuses it.
+- `endpoints(request)` answers what agents send through [`gateway.fetch`](gateway.md#test-it), as the
+  models and MCP servers of the manifest would. Without it none can be reached.
 - `modules` runs [modules](modules.md#testing) on the desk, each from its manifest and its
   definition.
 - `desk.systemNotifications` lists the `{ title, body }` of each

@@ -33,6 +33,7 @@ in its folder runs the CLI of its version.
 | `qordia add extension <name> [--node\|--rust\|--dotnet] [--no-install]` | Adds an [extension](manifest.md#extensions), a program the desk starts, from a template. |
 | `qordia add agent <name> --client claude\|vscode\|cursor\|other [--install]` | Makes an MCP client, such as Claude Desktop, an [agent](agents.md) of the desk, and prints the settings that have it use the desk, or writes them. See [use the desk from an MCP client](mcp.md). |
 | `qordia remove agent <name>` | Takes that agent out of the desk, and out of the clients' settings. |
+| `qordia key set\|remove <endpoint> [--manifest <file or url>]` | Keeps the key of a [model or MCP server](gateway.md#keep-a-key) of the desk's agents in the user's keyring, or forgets it. |
 | `qordia add theme <package>` | Checks a theme from npm, installs it and names it in the manifest. See [themes](theming.md). |
 | `qordia theme validate\|new\|preview` | Checks, starts and shows a theme. See [themes](theming.md). |
 | `qordia manifest keygen\|sign` | Makes the key and the signature of a [signed desk](policy.md). |

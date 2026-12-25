@@ -90,12 +90,17 @@ function onReach({ target }: Event): void {
                 can stop the agent from the tray. Agents come with the release after 0.1.0-rc.2.
               </p>
               <p>
-                You bring the model. Qordia never calls one, and every tool an agent uses is written
-                down for IT. Claude Desktop, VS Code and Cursor can be that agent, with one command
-                and no code. The person at the desk is asked before one comes in.
+                You bring the model. An agent asks it through the desk, which keeps the key, so no
+                page has one to lose. Every tool an agent uses and every call of a model is written
+                down for IT.
               </p>
               <p>
-                <a href="/docs/agents">Put an agent on a desk</a>, or
+                Claude Desktop, VS Code and Cursor can be that agent, with one command and no code.
+                The person at the desk is asked before one comes in.
+              </p>
+              <p>
+                <a href="/docs/agents">Put an agent on a desk</a>,
+                <a href="/docs/gateway">let it ask a model</a>, or
                 <a href="/docs/mcp">use the desk from Claude</a>
               </p>
             </div>
@@ -300,14 +305,17 @@ function onReach({ target }: Event): void {
           </tr>
           <tr>
             <th scope="row">Can we keep AI agents off it?</th>
-            <td>All of them, or all but the ones you name</td>
+            <td>
+              All of them, or all but the ones you name. You also say which models and MCP servers
+              they may reach through the desk
+            </td>
           </tr>
           <tr>
             <th scope="row">Can we see what happened?</th>
             <td>
-              Starts, sign-ins, refusals, each tool an agent used and what the person answered go in
-              an audit file. Its lines are chained, so a changed one shows. Copies can go to your
-              SIEM
+              Starts, sign-ins, refusals, each tool an agent used, each model it asked and what the
+              person answered go in an audit file. Its lines are chained, so a changed one shows.
+              Copies can go to your SIEM
             </td>
           </tr>
           <tr>

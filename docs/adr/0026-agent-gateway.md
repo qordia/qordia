@@ -44,13 +44,18 @@ between an agent and what it calls without a protocol of its own.
   asked twice more.
 - **The runtime chooses the headers that matter.** It drops credentials, cookies, `Origin`, what says
   that a request comes from elsewhere or is another one, and what belongs to the connection, whatever
-  the caller sent. So a placeholder key goes nowhere, and nor does any header whose name has a word such
-  as `key`, `token` or `secret`. To an MCP server it passes only the headers of the protocol.
+  the caller sent. So a placeholder key goes nowhere, and nor does any header, or parameter of the URL,
+  whose name has a word such as `key`, `token` or `secret`. To an MCP server it passes only the headers
+  of the protocol.
 - **The caller pulls the reply.** `gateway_send` answers with the status and headers, and each
   `gateway_read` with what has arrived since. The runtime reads at most one part ahead, 512 KiB, so a
   reply that nobody reads is not read from the network either. Tauri's channels have no such
   back-pressure, and the bridge disconnects a client whose queue is full, so a pushed stream could be
-  lost. The commands are the same in a page and over the bridge.
+  lost. The commands are the same in a page and over the bridge. `cancel_tool` ends a request, as it
+  does a call of a tool: either may wait for the user, or with a program that they have yet to let in.
+- **What an agent leaves unread ends**, after ten minutes, as does a body that it began to write. A
+  stream ends with the page that asked for it, with the user's session, and when they stop the agent. A
+  locked desk goes on with one, as with the rest of its work, and begins none.
 - **One bounded read of an MCP request.** The runtime reads the method, a tool's name and, for the
   person who approves, its first arguments. It keeps no MCP state. The bytes it read are the bytes it
   sends, so it refuses those that another parser could read differently: a key given twice, or one that
@@ -62,7 +67,8 @@ between an agent and what it calls without a protocol of its own.
   any method the runtime does not know. What MCP needs to connect and to list tools passes, unrecorded.
 - **An outside tool is a tool like any other.** Its name starts with its endpoint's id, so no server
   can pass off a tool as another's, and the manifest gives its risk, not the server. AI2's approvals,
-  limits and records hold for it.
+  limits and records hold for it. Its request counts as under way before the user is asked, so they
+  allow nothing that there is no room for, and a yes to one that has ended sends nothing.
 - **A call to a model is not approved.** It changes nothing on the desk, and an agent makes many of them.
   The manifest and `AllowedAgentEndpoints` say where the text may go.
 - **The port reports back by id**, as the sign-in port does, rather than through callbacks, so the

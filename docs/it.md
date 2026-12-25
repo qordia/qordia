@@ -53,6 +53,7 @@ what the one above it allows. None can loosen it.
 | `RequireModuleIntegrity` | A module has to match its hash in the manifest, unless it is one of ours |
 | `BridgeEnabled` | When 0, programs outside a desk, such as Node.js services and extensions, cannot join it |
 | `AgentsEnabled`, `AllowedAgents` | Whether desks may have [agents](agents.md), and which apps may be one. An agent you do not allow is left out of its desk. This holds for [Claude Desktop and other MCP clients](mcp.md) as well, which are agents of a desk |
+| `AllowedAgentEndpoints` | Which [models and MCP servers](gateway.md#for-it) agents may reach through the desk, which signs in there with keys that no app gets. Any other is left out of its desk |
 | `AgentApprovals`, `AgentStandingGrants` | Agents [ask the person at the desk](agents.md#approvals) before they change something. With `read`, they ask before they read too. When the second is 0, nobody can allow the same thing for the rest of their session |
 | `StateLocalMode` | With `memory`, a desk keeps its layouts, its state and what web pages store off the disk. What is there already stays |
 | `DataProtectionCapture` | With `block`, screenshots, recordings and shared screens show the apps' windows black |
@@ -97,7 +98,7 @@ yet. [Releases and their keys](security/releases.md)
 ## What it writes down
 
 One line for each desk, module and app that starts or is turned away, each sign-in, each call an app
-had no permission to make and, after 0.1.0-rc.2, each tool an [agent](agents.md) used. Every line carries the hash of the one before, so
+had no permission to make and, after 0.1.0-rc.2, each tool an [agent](agents.md) used and each model it asked. Every line carries the hash of the one before, so
 `qordia audit verify` finds a line that was changed, added or taken out.
 
 ```json

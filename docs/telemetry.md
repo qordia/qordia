@@ -24,9 +24,11 @@ and the requests they refused, by place but never by content.
 | `auth.signIn`, `auth.signOut`, `auth.sessionLocked`, `auth.sessionExpired` | The user's session changed. |
 | `permission.denied` | An app or a module made a call it has no permission for. |
 | `agent.connected`, `agent.stopped` | An instance of an [agent](agents.md) joined the desk, or left it. One outside the desk joins once its user [lets it in](agents.md#let-an-agent-in), and the record has the paths of the program it runs in, as far as the desk can tell. |
-| `agent.called` | An agent used a tool, whichever API it called, or was refused it: the tool, how long it took, the sizes of what it gave and got, never what they were, and the trace id if the agent gave `call_tool` one. |
+| `agent.called` | An agent used a tool, whichever API it called, or was refused it: the tool, how long it took, the sizes of what it gave and got, never what they were, and the trace id if the agent gave `call_tool` one. For a tool of an MCP server outside the desk, also the endpoint and the status. |
+| `model.called` | An agent asked a model [through the desk](gateway.md): the endpoint, the status, the model's name, how long it took, and the tokens in and out where the reply says, never what was asked or answered. |
 | `agent.received` | A context reached an agent that listens for it: its type, channel and sender. |
 | `agent.rejected` | Machine policy left an agent out of the desk. |
+| `endpoint.rejected` | A model or an MCP server for agents was left out of the desk, by machine policy or because it is on the user's computer and the desk is not. |
 | `agent.interrupted` | The user stopped an agent. |
 | `approval.asked`, `approval.answered` | The desk asked its user to [approve](agents.md#approvals) what an agent wants to do, or to let it in, and how that ended: the agent, the tool or the program it runs in, and the approval's id, never what the window showed. The `agent.called` that an approval allowed has its id. |
 | `app.launched`, `app.closed` | An app's instance started or closed. |
@@ -49,8 +51,8 @@ of its query and its fragment, is replaced by `[redacted]`. Of the records of on
 or module, and for a refused call the same call, ten a minute go out as they happen; one record at
 the end of the minute counts the rest in `count`. Refused bridge clients, which may claim any name,
 count as one, and so do subjects past the first 256 in a minute, so that new names cannot get round
-the limit. Every `agent.called` goes out, since an agent makes at most 60 calls a minute; those it is
-refused past that make one record at the end of the minute.
+the limit. Every `agent.called` and `model.called` goes out, since an agent makes at most 60 calls and
+120 requests a minute; those it is refused past that make one record at the end of the minute.
 
 ### The audit file and its chain
 
@@ -203,7 +205,8 @@ With `full`, the runtime posts spans to `/v1/traces` under `TelemetryEndpoint`, 
   the span of the message that sent it, also when the context comes later, as to an app the
   message opened;
 - one of each platform call, named by its command, such as `move_window`, from the call to its
-  answer, with the error code of a call refused;
+  answer, with the error code of a call refused. A model's reply has one, of the `gateway_send` that
+  asked for it, and none for each part that an agent reads;
 - one of each app's launch, named `app.launch`, from when the desk asks for its window to when
   its page has loaded and joined the agent; as a page reloads, it joins again with no span. It
   lasts longer than the window's opening, which the `app.launched` audit record marks, and when
