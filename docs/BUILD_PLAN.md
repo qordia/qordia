@@ -1346,19 +1346,32 @@ Do AI milestone AI3. First show me the tool list with each tool's input and outp
 
 **Goal:** agents call models and outside MCP servers with credentials they never see, only where policy allows, with every call recorded. The gateway is custody of credentials, an allowlist and a record: nothing more.
 
-Design (a new ADR):
-- **Endpoints.** The manifest's desk-level `agents.endpoints` names each one: `{ id, url, kind, auth }`, where `kind` is `model` or `mcp`. `auth` is one of:
-  - `broker`: an access token the broker mints for that audience from the signed-in user;
-  - `key`: a key kept in the keyring under the entry the audit sinks already use (`endpoint_entry` in `qordia-auth`), set by IT or with a new CLI command;
-  - `none`: for local models such as Ollama or Foundry Local.
-
-  An agent's section lists the endpoints it may use.
-- **A new port** for sending a request outside, with a fake, implemented in `qordia-adapter-http` over its `Network`, so proxies, CAs and client certificates apply (ADR 0012). How a streamed reply reaches a page (page calls run in order on one thread today) or a program, with back-pressure, is settled at the design step.
-- **`gateway.fetch`** in `@qordia/platform` and `@qordia/node` is a `fetch`-compatible function. Model providers' SDKs and the MCP SDK accept a custom `fetch`, so agents keep the standard APIs. The runtime checks the request against the endpoint (scheme, host, port and path prefix, with no redirects followed, as `check_network` does), adds the credential, sends it, and streams the reply back within limits on size, time and open streams.
-- **Outside MCP servers.** For `kind: "mcp"`, the runtime reads the JSON-RPC request's `method` and tool name: one bounded read of the request, with no MCP state. It refuses a batch, a body over the cap, and an `Mcp-Method` or `Mcp-Name` header that disagrees with the body. It then applies the tools the agent may use on that server, AI2's approvals and an `agent.called` record. Tools are named with their endpoint's id, so one server cannot shadow another's. Replies are not read.
-- **Models.** For `kind: "model"`, the runtime records `model.called`: endpoint, model, duration, and input and output tokens where the provider's reply states them.
-- **Policy:** `AllowedAgentEndpoints`, the URLs desks may name as endpoints. It narrows like `AllowedStateServices`.
+Design (approved 25 Dec 2026, ADR 0026):
+- **Endpoints.** The manifest's desk-level `agents.endpoints` names each one, and an agent's section lists those it may use:
+  ```jsonc
+  "agents": { "endpoints": [
+    { "id": "claude", "kind": "model", "url": "https://api.anthropic.com/v1/messages", "auth": { "type": "key" } },
+    { "id": "local", "kind": "model", "url": "http://localhost:11434/v1/", "auth": { "type": "none" } },
+    { "id": "research", "kind": "mcp", "url": "https://mcp.acme.example/mcp",
+      "auth": { "type": "broker", "scopes": ["api://research/use"] },
+      "tools": { "search_notes": { "risk": "read" }, "post_note": { "risk": "change" } } }
+  ] }
+  // in the app's entry
+  "agent": { "endpoints": ["claude", "research"], "tools": ["get_context", "research__search_notes"] }
+  ```
+  A URL is https, or http on loopback. A model's URL that ends in `/` covers what is below it, and any other only itself; either may take a query. An MCP server is one exact URL. No two endpoints overlap, and an id is no app's key.
+- **Sign-in there** (`auth.type`): `key`, from the keyring, sent as `Authorization: Bearer` or in the `header` named (`x-api-key`, `api-key` or `x-goog-api-key`); `broker`, a token for `scopes` of the desk's, a resource that no agent may have a scope of; or `none`. A key's entry is of one desk and one origin, not the shared `endpoint:` entry of the audit sinks. `qordia key set <endpoint>` and `qordia key remove <endpoint>` keep it; IT can use `cmdkey`.
+- **A desk from the network has no endpoint on this computer.** One on a loopback host is left out, and the question before a desk opens from a link names the hosts its agents reach.
+- **The port**, `Outbound` in `qordia-runtime`, sends a request by id and reports back by id, as `IdpClient` does: that it began, what arrived each time the runtime asked for more, and how it ended. `qordia-adapter-http` implements it over `Network`, with no redirects followed. `@qordia/testing` answers requests with a function of the test's.
+- **`gateway.fetch`** in `@qordia/platform` and `@qordia/node` is `fetch`, of the provider's own URL. The desk's refusals are responses, 403 or 429, as the SDKs send a rejected `fetch` again. The runtime drops the caller's credentials, cookies, `Origin` and connection headers, and passes an MCP server only the protocol's.
+- **Streams** are pulled with four platform commands, the same in a page and over the bridge: `gateway_write` adds a part of a long body, `gateway_send` answers with the status and headers, `gateway_read` with what has arrived, and `gateway_end` cancels. A reply nobody reads is not read from the network.
+- **Outside MCP servers.** The runtime reads the request's method, tool name and first arguments, once. It refuses a batch, a compressed body, one over 1 MiB, a key given twice, and `Mcp-Method` or `Mcp-Name` headers that disagree with the body. It lets through `tools/call` for the agent's tools, with AI2's approvals and an `agent.called` record, and what a client needs to connect and to list tools. Resources, prompts and tasks are refused. Replies are not read.
+- **Models.** The runtime records `model.called` as the reply ends: endpoint, status, model, duration, and input and output tokens where the reply states them. Calls to models need no approval.
+- **Limits:** 32 MiB for a model's request, 64 MiB for a reply, 8 open streams an agent and 32 a desk, 64 MiB of unsent bodies a desk, 10 minutes of silence, an hour in all, 120 requests a minute an agent.
+- **Policy:** `AllowedAgentEndpoints`, the URLs desks may name as endpoints. One outside it is left out, with an `endpoint.rejected` record, and the desk opens.
 - An app that brings its own key and calls a model itself is outside the gateway, like any other traffic from a page. The docs say so.
+
+A Fable agent checked the design on 25 Dec 2026 against the code; what it changed is in the text above.
 
 Acceptance:
 - [ ] A page streams replies from an Anthropic endpoint and from an OpenAI-compatible one (Ollama) through `gateway.fetch`, using each provider's SDK. No key appears in the page, in its storage or in its traffic to the runtime (test).
