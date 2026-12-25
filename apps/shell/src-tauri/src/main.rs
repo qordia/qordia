@@ -288,7 +288,9 @@ fn may_start(
         return Ok(true);
     }
     let origin = manifest.location().origin().ascii_serialization();
-    Ok(confirm_link(&origin, &manifest.platform().name))
+    let endpoints = manifest.endpoints().iter();
+    let hosts = endpoints.filter_map(|it| it.url.host_str()).collect();
+    Ok(confirm_link(&origin, &manifest.platform().name, &hosts))
 }
 
 /// Hands what the desk is started again with to the desk that runs.

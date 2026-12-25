@@ -11,6 +11,7 @@ use qordia_windows::{Protection, Size};
 use qordia_workspace::{Key, PlatformId, SyncedKind};
 use url::Url;
 
+use crate::endpoints::Endpoint;
 use crate::entry::{ModuleEntry, ModuleSource};
 use crate::team::DeskTeam;
 use crate::theme::DeskTheme;
@@ -32,6 +33,7 @@ pub struct Manifest {
     pub(crate) desk_id: String,
     pub(crate) platform: Platform,
     pub(crate) apps: Vec<App>,
+    pub(crate) endpoints: Vec<Endpoint>,
     pub(crate) workspaces: Vec<Workspace>,
     pub(crate) start_workspace: Option<WorkspaceId>,
     pub(crate) auth: Option<Auth>,

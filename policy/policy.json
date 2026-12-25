@@ -2,6 +2,10 @@
   "AgentApprovals": "change",
   "AgentStandingGrants": true,
   "AgentsEnabled": true,
+  "AllowedAgentEndpoints": [
+    "https://api.anthropic.com/",
+    "https://mcp.acme.example/"
+  ],
   "AllowedAgents": [
     "acme-assistant"
   ],

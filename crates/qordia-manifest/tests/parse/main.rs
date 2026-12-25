@@ -2,6 +2,7 @@
 #![cfg(test)]
 
 mod agents;
+mod endpoints;
 mod extensions;
 mod modules;
 mod other;

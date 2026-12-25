@@ -1,9 +1,12 @@
 //! The one rule for whether a URL is inside a place: a folder, or one URL. The manifest keeps its
 //! files inside its own folder by it, and policy allows desks, modules and state services by it.
-//! And the one rule for a part of a path inside a package or a bundle.
+//! And the one rule each for a URL that has a user, for one on this computer, and for a part of a path
+//! inside a package or a bundle.
+
+use core::net::IpAddr;
 
 use qordia_core::Limit;
-use url::{Position, Url};
+use url::{Host, Position, Url};
 
 /// Whether `url` is `place` or inside it: the same scheme, user, host and port, and either the
 /// same path with no query, or, when `place` ends in `/`, a path in its folder or below it.
@@ -29,6 +32,27 @@ pub fn inside(place: &Url, url: &Url) -> bool {
     } else {
         have == want && url.query().is_none()
     }
+}
+
+/// Whether `url` is on this computer, by any name or address that always means it.
+#[must_use]
+pub fn is_this_computer(url: &Url) -> bool {
+    let address: IpAddr = match url.host() {
+        Some(Host::Domain(name)) => {
+            let name = name.trim_end_matches('.').to_ascii_lowercase();
+            return name == "localhost" || name.ends_with(".localhost");
+        }
+        Some(Host::Ipv4(address)) => address.into(),
+        Some(Host::Ipv6(address)) => address.to_canonical(),
+        None => return false,
+    };
+    address.is_loopback() || address.is_unspecified()
+}
+
+/// Whether `url` has a user or a password, which belong in the computer's credential store.
+#[must_use]
+pub fn has_user(url: &Url) -> bool {
+    !url.username().is_empty() || url.password().is_some()
 }
 
 /// Whether `path` has an encoded or back slash, which a file system or a server may read as a step
@@ -91,6 +115,38 @@ mod tests {
 
     fn allows(place: &str, url: &str) -> bool {
         inside(&Url::parse(place).unwrap(), &Url::parse(url).unwrap())
+    }
+
+    #[test]
+    fn this_computer_is_known_by_any_name() {
+        let is_here = |host: &str| {
+            let url = Url::parse(&format!("https://{host}:8443/v1/")).unwrap();
+            is_this_computer(&url)
+        };
+        for host in [
+            "localhost",
+            "LOCALHOST.",
+            "ollama.localhost",
+            "127.0.0.1",
+            "127.1",
+            "2130706433",
+            "127.9.9.9",
+            "0.0.0.0",
+            "[::1]",
+            "[::]",
+            "[::ffff:127.0.0.1]",
+        ] {
+            assert!(is_here(host), "{host}");
+        }
+        for host in [
+            "api.anthropic.com",
+            "localhost.example",
+            "notlocalhost",
+            "10.0.0.1",
+            "[fe80::1]",
+        ] {
+            assert!(!is_here(host), "{host}");
+        }
     }
 
     #[test]

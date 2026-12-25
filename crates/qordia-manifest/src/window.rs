@@ -34,7 +34,12 @@ pub(crate) fn windows(
     let window = record.window.clone().unwrap_or_default();
     let size = window_size(Kind::App, window.width, window.height, &at("window"));
     if let Some(session) = &record.session {
-        given_name(session, &at("session"), ("session", "acme-portal"), issues);
+        given_name(
+            session,
+            &at("session"),
+            ("a session", "acme-portal"),
+            issues,
+        );
     }
     issues.keep(size)
 }

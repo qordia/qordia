@@ -52,6 +52,19 @@
         <decimal value="0" />
       </disabledValue>
     </policy>
+    <policy name="AllowedAgentEndpoints" class="Both" displayName="$(string.AllowedAgentEndpoints)" explainText="$(string.AllowedAgentEndpoints_Explain)" key="Software\Policies\Qordia" valueName="AllowedAgentEndpoints" presentation="$(presentation.AllowedAgentEndpoints)">
+      <parentCategory ref="Qordia" />
+      <supportedOn ref="SUPPORTED_Qordia" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <delete />
+      </disabledValue>
+      <elements>
+        <list id="AllowedAgentEndpoints" key="Software\Policies\Qordia\AllowedAgentEndpoints" valuePrefix="" />
+      </elements>
+    </policy>
     <policy name="AllowedAgents" class="Both" displayName="$(string.AllowedAgents)" explainText="$(string.AllowedAgents_Explain)" key="Software\Policies\Qordia" valueName="AllowedAgents" presentation="$(presentation.AllowedAgents)">
       <parentCategory ref="Qordia" />
       <supportedOn ref="SUPPORTED_Qordia" />

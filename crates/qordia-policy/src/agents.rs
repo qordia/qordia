@@ -1,12 +1,15 @@
 //! Agents: whether a desk may have any, which, and what they need approval for.
 
 use qordia_core::AppId;
+use url::Url;
 
 pub use qordia_types::policy_v1::AgentApprovals;
 
 use crate::decide::Policies;
 use crate::error::{PolicyError, refuse};
+use crate::prefix::Prefix;
 use crate::reader::Reader;
+use crate::settings::URL_FIX;
 
 /// What one level sets of agents.
 #[derive(Clone, Debug)]
@@ -14,6 +17,8 @@ pub(crate) struct Agents {
     enabled: bool,
     /// `AllowedAgents`.
     allowed: Option<Vec<AppId>>,
+    /// `AllowedAgentEndpoints`.
+    endpoints: Option<Vec<Prefix>>,
     approvals: Option<AgentApprovals>,
     standing_grants: bool,
 }
@@ -25,6 +30,7 @@ impl Agents {
         Self {
             enabled: reader.flag("AgentsEnabled", false),
             allowed: reader.list("AllowedAgents", app, fix),
+            endpoints: reader.list("AllowedAgentEndpoints", Prefix::parse, URL_FIX),
             approvals: reader.choice(
                 "AgentApprovals",
                 (AgentApprovals::Read, "read"),
@@ -57,6 +63,17 @@ impl Policies {
             return Err(refuse(settings.level, key, problem, "ask IT to allow it"));
         }
         Ok(())
+    }
+
+    /// Whether a desk's agents may call the model or MCP server at `url` through it.
+    ///
+    /// # Errors
+    ///
+    /// [`PolicyError::Refused`] by `AllowedAgentEndpoints`.
+    pub fn check_agent_endpoint(&self, url: &Url) -> Result<(), PolicyError> {
+        let (key, what) = ("AllowedAgentEndpoints", "agents to call");
+        let mut levels = self.levels.iter();
+        levels.try_for_each(|s| s.check_url(key, s.agents.endpoints.as_deref(), what, url))
     }
 
     /// `AgentApprovals`: read if any level says so. Not set: change.

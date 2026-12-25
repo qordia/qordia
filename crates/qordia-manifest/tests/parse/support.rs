@@ -1,6 +1,7 @@
 //! What the parse tests share: a desk's location, and manifests built around a few fields.
 
 use qordia_manifest::{Issue, parse};
+use serde_json::Value;
 use url::Url;
 
 pub(crate) fn local() -> Url {
@@ -18,6 +19,13 @@ pub(crate) fn issues(text: &str) -> Vec<Issue> {
         .unwrap_err()
         .issues()
         .to_vec()
+}
+
+/// The path and the problem of each issue of `desk` once `change` has changed it.
+pub(crate) fn problems(mut desk: Value, change: impl FnOnce(&mut Value)) -> Vec<(String, String)> {
+    change(&mut desk);
+    let found = issues(&desk.to_string()).into_iter();
+    found.map(|issue| (issue.path, issue.problem)).collect()
 }
 
 pub(crate) const BLOTTER: &str = r#"{"appId": "blotter", "title": "Blotter", "type": "web", "details": {"url": "blotter/index.html"}}"#;

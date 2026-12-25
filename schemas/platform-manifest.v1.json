@@ -38,6 +38,9 @@
         "$ref": "#/definitions/Module"
       }
     },
+    "agents": {
+      "$ref": "#/definitions/DeskAgents"
+    },
     "auth": {
       "$ref": "#/definitions/Auth"
     },
@@ -230,11 +233,136 @@
       "required": ["tools"],
       "properties": {
         "tools": {
-          "description": "The tools it may use: the desk's own (see `DeskTool`), such as `get_context`, and the intents that apps mark with `agent`. An intent's tool is named `<app>__<intent>`, such as `prices__GetPrice`, where `<app>` is the `appId` in lowercase with a hyphen for each character that is not a letter or digit.",
+          "description": "The tools it may use: the desk's own (see `DeskTool`), such as `get_context`, and the intents that apps mark with `agent`. An intent's tool is named `<app>__<intent>`, such as `prices__GetPrice`, where `<app>` is the `appId` in lowercase with a hyphen for each character that is not a letter or digit. A tool of an MCP server is named `<endpoint>__<tool>`, such as `research__search_notes`.",
           "type": "array",
           "items": {
             "type": "string"
           }
+        },
+        "endpoints": {
+          "description": "The ids of the desk's `agents.endpoints` it may call, with `gateway.fetch`.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "DeskAgents": {
+      "title": "DeskAgents",
+      "description": "What the desk's agents share.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "endpoints": {
+          "description": "The models and MCP servers outside the desk that its agents may call through it. The desk signs in to them, so no agent sees a key. Machine policy may leave some out.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/AgentEndpoint"
+          }
+        }
+      }
+    },
+    "AgentEndpoint": {
+      "title": "AgentEndpoint",
+      "description": "A model or an MCP server outside the desk.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "url", "auth"],
+      "properties": {
+        "id": {
+          "description": "What agents and audit records call it: at most 64 lowercase letters, digits and hyphens, such as `claude`. No app's tools may start with it too, as those of the app `prices` start with `prices__`.",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/definitions/EndpointKind"
+        },
+        "url": {
+          "description": "Where it is: https, or http on localhost, as for a model on this computer. A model's URL that ends in `/` covers everything below it, and any other covers only itself. An MCP server is at exactly this URL. No two endpoints cover the same URL. A desk that is loaded from the network has none on this computer: the desk leaves it out.",
+          "type": "string"
+        },
+        "auth": {
+          "$ref": "#/definitions/EndpointAuth"
+        },
+        "tools": {
+          "description": "For an MCP server: the tools that agents may use there, by the names the server gives them, such as `search_notes`. An agent lists each it may use as `<endpoint>__<tool>`.",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/EndpointTool"
+          }
+        }
+      }
+    },
+    "EndpointKind": {
+      "title": "EndpointKind",
+      "description": "What an endpoint is.",
+      "oneOf": [
+        {
+          "description": "The API of a model. Each call has an audit record, with the tokens used where the reply says.",
+          "const": "model"
+        },
+        {
+          "description": "An MCP server, over Streamable HTTP. Agents may list its tools, and use those of its `tools` that they list, each use as any other tool's: with the user's approval, and an audit record.",
+          "const": "mcp"
+        }
+      ]
+    },
+    "EndpointAuth": {
+      "title": "EndpointAuth",
+      "description": "How the desk signs in to an endpoint.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": {
+        "type": {
+          "$ref": "#/definitions/EndpointAuthType"
+        },
+        "header": {
+          "description": "With `key`: the header that takes the key. Left out, it is sent as `Authorization: Bearer`.",
+          "$ref": "#/definitions/KeyHeader"
+        },
+        "scopes": {
+          "description": "With `broker`: the scopes of an access token for the endpoint, all of them in `auth.scopes`. No agent may have a scope of the same service, as `api://research/read` and `api://research/write` are, and none is the state service's. Of scopes with no `/`, the desk only knows that the same scope is of the same service.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "EndpointAuthType": {
+      "title": "EndpointAuthType",
+      "description": "What the desk signs in with.",
+      "oneOf": [
+        {
+          "description": "A key that this computer's user, or IT, gave the desk with `qordia key set`. It is kept with the operating system's passwords.",
+          "const": "key"
+        },
+        {
+          "description": "An access token for `scopes`, of the user who signed in to the desk.",
+          "const": "broker"
+        },
+        {
+          "description": "Nothing, as for a model on this computer.",
+          "const": "none"
+        }
+      ]
+    },
+    "KeyHeader": {
+      "title": "KeyHeader",
+      "description": "A header that takes a key.",
+      "type": "string",
+      "enum": ["x-api-key", "api-key", "x-goog-api-key"]
+    },
+    "EndpointTool": {
+      "title": "EndpointTool",
+      "description": "A tool of an MCP server.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["risk"],
+      "properties": {
+        "risk": {
+          "$ref": "#/definitions/ToolRisk"
         }
       }
     },

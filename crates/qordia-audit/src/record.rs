@@ -5,9 +5,9 @@
 use qordia_core::{AppId, ApprovalId, InstanceId, Limit, Timestamp, redact};
 use qordia_manifest::ModuleSource;
 use qordia_types::audit_event_v1::{
-    ApprovalAnswer, AuditApp, AuditApproval, AuditContext, AuditDesk, AuditMachine, AuditManifest,
-    AuditModule, AuditOutcome, AuditPermission, AuditRecord, AuditService, AuditStorage, AuditTeam,
-    AuditTool, AuditUpdate, AuditUser, AuditWorkspace,
+    ApprovalAnswer, AuditApp, AuditApproval, AuditContext, AuditDesk, AuditEndpoint, AuditMachine,
+    AuditManifest, AuditModule, AuditOutcome, AuditPermission, AuditRecord, AuditService,
+    AuditStorage, AuditTeam, AuditTool, AuditUpdate, AuditUser, AuditWorkspace,
 };
 use url::Url;
 
@@ -71,6 +71,7 @@ pub fn record(
         permission: None,
         tool: None,
         program: None,
+        endpoint: None,
         approval: None,
         context: None,
         policy: None,
@@ -185,6 +186,11 @@ fn agent(record: &mut AuditRecord, event: AgentEvent<'_>) {
         }
         AgentEvent::Rejected { app, .. } | AgentEvent::Interrupted(app) => {
             record.app = Some(app_of(app, None));
+        }
+        AgentEvent::EndpointRejected { endpoint, .. } => {
+            record.endpoint = Some(AuditEndpoint {
+                id: endpoint.to_owned(),
+            });
         }
         AgentEvent::Asked(asking) => asked(record, asking, None),
         AgentEvent::Answered(asking, answer) => asked(record, asking, Some(answer)),

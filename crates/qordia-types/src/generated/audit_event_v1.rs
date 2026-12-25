@@ -136,6 +136,13 @@ pub struct AuditDesk {
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub name: ::std::option::Option<::std::string::String>,
 }
+///A model or an MCP server outside the desk, which agents call through it.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct AuditEndpoint {
+    ///Its id in the desk's manifest.
+    pub id: ::std::string::String,
+}
 ///The computer it ran on.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]
 #[serde(deny_unknown_fields)]
@@ -287,6 +294,9 @@ pub struct AuditRecord {
     ///The desk, once its manifest is known.
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub desk: ::std::option::Option<AuditDesk>,
+    ///The model or MCP server outside the desk that it is about.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub endpoint: ::std::option::Option<AuditEndpoint>,
     ///Desks only: the record's hash, as above. 64 lowercase hex digits.
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub hash: ::std::option::Option<::std::string::String>,
@@ -528,6 +538,8 @@ pub enum AuditType {
     AgentRejected,
     #[serde(rename = "agent.interrupted")]
     AgentInterrupted,
+    #[serde(rename = "endpoint.rejected")]
+    EndpointRejected,
     #[serde(rename = "approval.asked")]
     ApprovalAsked,
     #[serde(rename = "approval.answered")]
@@ -588,6 +600,7 @@ impl ::std::fmt::Display for AuditType {
             Self::AgentReceived => f.write_str("agent.received"),
             Self::AgentRejected => f.write_str("agent.rejected"),
             Self::AgentInterrupted => f.write_str("agent.interrupted"),
+            Self::EndpointRejected => f.write_str("endpoint.rejected"),
             Self::ApprovalAsked => f.write_str("approval.asked"),
             Self::ApprovalAnswered => f.write_str("approval.answered"),
             Self::AppLaunched => f.write_str("app.launched"),
@@ -634,6 +647,7 @@ impl ::std::str::FromStr for AuditType {
             "agent.received" => Ok(Self::AgentReceived),
             "agent.rejected" => Ok(Self::AgentRejected),
             "agent.interrupted" => Ok(Self::AgentInterrupted),
+            "endpoint.rejected" => Ok(Self::EndpointRejected),
             "approval.asked" => Ok(Self::ApprovalAsked),
             "approval.answered" => Ok(Self::ApprovalAnswered),
             "app.launched" => Ok(Self::AppLaunched),

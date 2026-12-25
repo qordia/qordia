@@ -11,6 +11,7 @@ use url::Url;
 use crate::Read;
 use crate::error::{Level, PolicyError, place_refusal, refuse};
 use crate::jws::Signature;
+use crate::prefix::Prefix;
 use crate::settings::Settings;
 use crate::telemetry::{AuditDestination, TelemetryMode, TelemetryPolicy};
 use crate::updates::Versions;
@@ -238,14 +239,9 @@ impl Policies {
     ///
     /// [`PolicyError::Refused`] by `AllowedStateServices`.
     pub fn check_state_service(&self, url: &Url) -> Result<(), PolicyError> {
-        let key = "AllowedStateServices";
-        for settings in &self.levels {
-            if !allows(settings.state_services.as_deref(), url) {
-                let problem = format!("it does not allow the state service at {url}");
-                return Err(refuse(settings.level, key, problem, "ask IT to allow it"));
-            }
-        }
-        Ok(())
+        let (key, what) = ("AllowedStateServices", "the state service at");
+        let mut levels = self.levels.iter();
+        levels.try_for_each(|s| s.check_url(key, s.state_services.as_deref(), what, url))
     }
 
     /// Whether a module may load from where it comes from.
@@ -271,14 +267,9 @@ impl Policies {
                     fix,
                 ));
             }
-            if let Some(url) = url.filter(|url| !allows(settings.registries.as_deref(), url)) {
-                let problem = format!("it does not allow modules from {url}");
-                return Err(refuse(
-                    settings.level,
-                    "AllowedModuleRegistries",
-                    problem,
-                    "ask IT to allow it",
-                ));
+            if let Some(url) = url {
+                let (key, list) = ("AllowedModuleRegistries", settings.registries.as_deref());
+                settings.check_url(key, list, "modules from", url)?;
             }
         }
         Ok(())
@@ -358,6 +349,21 @@ impl Settings {
         !self.require_signed && allows(self.manifest_urls.as_deref(), url)
     }
 
+    /// Refuses `url`, which would let `what` in, unless `list`, its setting `key`, allows it.
+    pub(crate) fn check_url(
+        &self,
+        key: &'static str,
+        list: Option<&[Prefix]>,
+        what: &str,
+        url: &Url,
+    ) -> Result<(), PolicyError> {
+        if allows(list, url) {
+            return Ok(());
+        }
+        let problem = format!("it does not allow {what} {url}");
+        Err(refuse(self.level, key, problem, "ask IT to allow it"))
+    }
+
     /// Whether this level trusts the desk's `signature`: by a key it trusts, for the place the
     /// desk loaded from, over the manifest's bytes.
     fn trusts(&self, signature: &Signature, url: &Url) -> Result<(), String> {
@@ -381,7 +387,7 @@ impl Settings {
 }
 
 /// Whether a list of URLs allows `url`. A list left out allows everything.
-fn allows(list: Option<&[crate::prefix::Prefix]>, url: &Url) -> bool {
+fn allows(list: Option<&[Prefix]>, url: &Url) -> bool {
     list.is_none_or(|list| list.iter().any(|prefix| prefix.matches(url)))
 }
 

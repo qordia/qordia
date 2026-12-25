@@ -271,6 +271,12 @@ pub enum Limit {
     ToolNameLength,
     /// Longest description of an intent for the agents that use it, in characters.
     ToolDescriptionChars,
+    /// Most models and MCP servers outside the desk that one manifest lists.
+    AgentEndpoints,
+    /// Most tools of one MCP server that a manifest lists.
+    EndpointTools,
+    /// Longest name of a tool of an MCP server, in bytes: the most that MCP has.
+    EndpointToolNameLength,
     /// Most calls of tools one agent makes in a minute, refused ones included.
     AgentCallsPerMinute,
     /// Most intents one agent has raised that wait for their result.

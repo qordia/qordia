@@ -64,6 +64,20 @@ export type PermissionCeiling = Permission[];
  */
 export type Modules = Module[];
 /**
+ * What an endpoint is.
+ *
+ * This interface was referenced by `PlatformManifest`'s JSON-Schema
+ * via the `definition` "EndpointKind".
+ */
+export type EndpointKind = 'model' | 'mcp';
+/**
+ * What the desk signs in with.
+ *
+ * This interface was referenced by `PlatformManifest`'s JSON-Schema
+ * via the `definition` "EndpointAuthType".
+ */
+export type EndpointAuthType = 'key' | 'broker' | 'none';
+/**
  * Where the desk keeps its own copy of the user's layouts and state. `cache`, the default, keeps it in a file on the user's computer. `memory` writes none of it to disk and forgets it when the desk quits, so it comes back only from the state service.
  *
  * This interface was referenced by `PlatformManifest`'s JSON-Schema
@@ -77,6 +91,13 @@ export type LocalMode = 'cache' | 'memory';
  * via the `definition` "ModeChoice".
  */
 export type ModeChoice = 'system' | 'light' | 'dark';
+/**
+ * A header that takes a key.
+ *
+ * This interface was referenced by `PlatformManifest`'s JSON-Schema
+ * via the `definition` "KeyHeader".
+ */
+export type KeyHeader = 'x-api-key' | 'api-key' | 'x-goog-api-key';
 /**
  * A tool of the desk's own that an agent may use.
  *
@@ -124,6 +145,7 @@ export interface PlatformManifest {
    * Extensions: modules whose `qordia-module.json` has a `process`, a program in any language that the runtime starts after sign-in and stops as the user signs out, and starts again if it fails. Each joins the desk over its local bridge as itself, with what its entry grants it. Each comes from an npm package installed beside this manifest, or a folder relative to it, never from a URL or a `.tgz`, so a desk from a URL has none. Machine policy may turn the bridge, and with it extensions, off.
    */
   extensions?: Module[];
+  agents?: DeskAgents;
   auth?: Auth;
   state?: State;
   theme?: DeskTheme;
@@ -504,9 +526,13 @@ export interface AppTheme {
  */
 export interface AppAgent {
   /**
-   * The tools it may use: the desk's own (see `DeskTool`), such as `get_context`, and the intents that apps mark with `agent`. An intent's tool is named `<app>__<intent>`, such as `prices__GetPrice`, where `<app>` is the `appId` in lowercase with a hyphen for each character that is not a letter or digit.
+   * The tools it may use: the desk's own (see `DeskTool`), such as `get_context`, and the intents that apps mark with `agent`. An intent's tool is named `<app>__<intent>`, such as `prices__GetPrice`, where `<app>` is the `appId` in lowercase with a hyphen for each character that is not a letter or digit. A tool of an MCP server is named `<endpoint>__<tool>`, such as `research__search_notes`.
    */
   tools: string[];
+  /**
+   * The ids of the desk's `agents.endpoints` it may call, with `gateway.fetch`.
+   */
+  endpoints?: string[];
 }
 /**
  * A named set of apps to open together.
@@ -569,6 +595,68 @@ export interface Module {
   hotkeys?: {
     [k: string]: string;
   };
+}
+/**
+ * What the desk's agents share.
+ *
+ * This interface was referenced by `PlatformManifest`'s JSON-Schema
+ * via the `definition` "DeskAgents".
+ */
+export interface DeskAgents {
+  /**
+   * The models and MCP servers outside the desk that its agents may call through it. The desk signs in to them, so no agent sees a key. Machine policy may leave some out.
+   */
+  endpoints?: AgentEndpoint[];
+}
+/**
+ * A model or an MCP server outside the desk.
+ *
+ * This interface was referenced by `PlatformManifest`'s JSON-Schema
+ * via the `definition` "AgentEndpoint".
+ */
+export interface AgentEndpoint {
+  /**
+   * What agents and audit records call it: at most 64 lowercase letters, digits and hyphens, such as `claude`. No app's tools may start with it too, as those of the app `prices` start with `prices__`.
+   */
+  id: string;
+  kind: EndpointKind;
+  /**
+   * Where it is: https, or http on localhost, as for a model on this computer. A model's URL that ends in `/` covers everything below it, and any other covers only itself. An MCP server is at exactly this URL. No two endpoints cover the same URL. A desk that is loaded from the network has none on this computer: the desk leaves it out.
+   */
+  url: string;
+  auth: EndpointAuth;
+  /**
+   * For an MCP server: the tools that agents may use there, by the names the server gives them, such as `search_notes`. An agent lists each it may use as `<endpoint>__<tool>`.
+   */
+  tools?: {
+    [k: string]: EndpointTool;
+  };
+}
+/**
+ * How the desk signs in to an endpoint.
+ *
+ * This interface was referenced by `PlatformManifest`'s JSON-Schema
+ * via the `definition` "EndpointAuth".
+ */
+export interface EndpointAuth {
+  type: EndpointAuthType;
+  /**
+   * With `key`: the header that takes the key. Left out, it is sent as `Authorization: Bearer`.
+   */
+  header?: KeyHeader;
+  /**
+   * With `broker`: the scopes of an access token for the endpoint, all of them in `auth.scopes`. No agent may have a scope of the same service, as `api://research/read` and `api://research/write` are, and none is the state service's. Of scopes with no `/`, the desk only knows that the same scope is of the same service.
+   */
+  scopes?: string[];
+}
+/**
+ * A tool of an MCP server.
+ *
+ * This interface was referenced by `PlatformManifest`'s JSON-Schema
+ * via the `definition` "EndpointTool".
+ */
+export interface EndpointTool {
+  risk: ToolRisk;
 }
 /**
  * Sign-in through an OpenID Connect provider.

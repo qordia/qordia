@@ -38,6 +38,7 @@ impl Limit {
             | Self::IconSide
             | Self::ToolDescriptionChars => 1024,
             Self::IdLength | Self::DocumentKeyBytes => 256,
+            Self::EndpointToolNameLength => 128,
             Self::ApprovalTextChars => 120,
             Self::DeskIdLength => 100,
             Self::SettingNameLength
@@ -74,6 +75,7 @@ impl Limit {
             | Self::CachedRoutes
             | Self::RuntimeVersions
             | Self::AuditSubjects
+            | Self::EndpointTools
             | Self::StandingGrants => 256,
             Self::DocumentDepth | Self::StringLocales => 120,
             Self::StateDepth | Self::ClientCertificates | Self::SendBatch => 100,
@@ -107,6 +109,7 @@ impl Limit {
             | Self::Roles
             | Self::CrashDumps
             | Self::ThemeFiles
+            | Self::AgentEndpoints
             | Self::AliasChain => 32,
             Self::ManifestIssues | Self::StringPackages => 20,
             Self::ImagesPerApp

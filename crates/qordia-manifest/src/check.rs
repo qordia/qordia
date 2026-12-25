@@ -10,7 +10,7 @@ use qordia_workspace::PlatformId;
 use crate::error::{Issue, Issues, ManifestError};
 use crate::location::Base;
 use crate::model::{Manifest, Platform, Source, Workspace, WorkspaceId};
-use crate::{agents, apps, auth, modules, state, strings, team, theme};
+use crate::{agents, apps, auth, endpoints, modules, state, strings, team, theme};
 use qordia_windows::Protection;
 
 pub(crate) const SPLIT: &str = "split the desk into several manifests";
@@ -27,8 +27,9 @@ pub(crate) fn check(
     let auth = manifest.auth.as_ref();
     let granted = auth.and_then(|auth| auth.roles.as_ref());
     let apps = apps::apps(&manifest.apps, &scopes, granted, base, &mut issues);
-    agents::check(&manifest.apps, &mut issues);
+    agents::check(manifest, &mut issues);
     let state = state::check(manifest, &scopes, &mut issues);
+    let endpoints = endpoints::check(manifest, &scopes, &state, &mut issues);
     let auth = auth.and_then(|record| auth::check(record, scopes, &mut issues));
     // Only web apps have windows to open.
     let web = manifest
@@ -58,6 +59,7 @@ pub(crate) fn check(
         desk_id,
         platform,
         apps,
+        endpoints,
         workspaces,
         start_workspace,
         auth,
@@ -144,16 +146,18 @@ fn desk_id(base: &Base, platform_id: &str, issues: &mut Issues) -> String {
 /// letters, digits, `.`, `_` and `-`, starting with a letter or digit, within `limit`.
 #[must_use]
 pub fn is_identifier(text: &str, limit: Limit) -> bool {
-    let allowed = |b: u8| b.is_ascii_alphanumeric() || b"._-".contains(&b);
-    let first = text
-        .bytes()
-        .next()
-        .is_some_and(|b| b.is_ascii_alphanumeric());
-    first && limit.check(text.len()).is_ok() && text.bytes().all(allowed)
+    let first = text.bytes().next();
+    first.is_some_and(|b| b.is_ascii_alphanumeric()) && is_plain(text, b"._-", limit)
 }
 
-/// Reports the `name` the desk gives a role or a session at `path`, as `kind` and an example of one
-/// say, unless it is lowercase letters, digits and hyphens, within [`Limit::GivenNameLength`].
+/// Whether `text` is ASCII letters, digits and `marks`, at least one, within `limit`.
+pub(crate) fn is_plain(text: &str, marks: &[u8], limit: Limit) -> bool {
+    let allowed = |b: u8| b.is_ascii_alphanumeric() || marks.contains(&b);
+    !text.is_empty() && limit.check(text.len()).is_ok() && text.bytes().all(allowed)
+}
+
+/// Reports the `name` the desk gives something of a `kind`, such as `a role`, at `path`, with an
+/// example of one, unless it is lowercase letters, digits and hyphens, within [`Limit::GivenNameLength`].
 pub(crate) fn given_name(
     name: &str,
     path: &str,
@@ -161,7 +165,7 @@ pub(crate) fn given_name(
     issues: &mut Issues,
 ) {
     if !is_given_name(name) {
-        let problem = format!("`{name}` is not a {kind}'s name");
+        let problem = format!("`{name}` is not {kind}'s name");
         let max = Limit::GivenNameLength.max();
         let fix =
             format!("use at most {max} lowercase letters, digits and hyphens, such as `{example}`");

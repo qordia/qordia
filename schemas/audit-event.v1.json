@@ -97,6 +97,10 @@
       "description": "The program that an agent runs in, outside the desk: `approval.asked` and `approval.answered` about letting it in, and `agent.connected`.",
       "$ref": "#/definitions/AuditProgram"
     },
+    "endpoint": {
+      "description": "The model or MCP server outside the desk that it is about.",
+      "$ref": "#/definitions/AuditEndpoint"
+    },
     "approval": {
       "description": "The approval it is about, or that allowed an agent's use of a tool.",
       "$ref": "#/definitions/AuditApproval"
@@ -150,6 +154,7 @@
         "agent.received",
         "agent.rejected",
         "agent.interrupted",
+        "endpoint.rejected",
         "approval.asked",
         "approval.answered",
         "app.launched",
@@ -360,6 +365,19 @@
         },
         "traceId": {
           "description": "The trace id that the agent gave the call, if it gave one, which the FDC3 metadata of what the call sent has too.",
+          "type": "string"
+        }
+      }
+    },
+    "AuditEndpoint": {
+      "title": "AuditEndpoint",
+      "description": "A model or an MCP server outside the desk, which agents call through it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id"],
+      "properties": {
+        "id": {
+          "description": "Its id in the desk's manifest.",
           "type": "string"
         }
       }

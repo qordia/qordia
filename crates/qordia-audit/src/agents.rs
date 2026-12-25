@@ -94,6 +94,13 @@ pub enum AgentEvent<'a> {
         /// Why.
         why: Failure<'a>,
     },
+    /// A model or MCP server in the desk's manifest was left out.
+    EndpointRejected {
+        /// Its id.
+        endpoint: &'a str,
+        /// Why.
+        why: Failure<'a>,
+    },
     /// The person at the desk stopped an agent, for the rest of the run.
     Interrupted(&'a AppId),
     /// The person at the desk was asked something. Each has a record.
@@ -110,6 +117,7 @@ impl<'a> AgentEvent<'a> {
             Self::Called { .. } | Self::OverLimit { .. } => AuditType::AgentCalled,
             Self::Received { .. } => AuditType::AgentReceived,
             Self::Rejected { .. } => AuditType::AgentRejected,
+            Self::EndpointRejected { .. } => AuditType::EndpointRejected,
             Self::Interrupted(_) => AuditType::AgentInterrupted,
             Self::Asked(_) => AuditType::ApprovalAsked,
             Self::Answered(..) => AuditType::ApprovalAnswered,
@@ -122,7 +130,8 @@ impl<'a> AgentEvent<'a> {
                 failed: Some(why), ..
             }
             | Self::OverLimit { why, .. }
-            | Self::Rejected { why, .. } => Some((why.code, Some(why.reason))),
+            | Self::Rejected { why, .. }
+            | Self::EndpointRejected { why, .. } => Some((why.code, Some(why.reason))),
             Self::Connected { .. }
             | Self::Stopped(_)
             | Self::Called { failed: None, .. }
@@ -144,6 +153,7 @@ impl<'a> AgentEvent<'a> {
             | Self::Answered(Asking { agent, .. }, _) => (agent.id(), ""),
             Self::Received { agent, context } => (agent.id(), context.context_type),
             Self::Rejected { app, .. } | Self::Interrupted(app) => (app.as_str(), ""),
+            Self::EndpointRejected { endpoint, .. } => (endpoint, ""),
         }
     }
 }

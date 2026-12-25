@@ -69,6 +69,7 @@ fn level(keys: Vec<String>) -> impl Strategy<Value = Value> {
         ("BridgeEnabled", flag()),
         ("AgentsEnabled", flag()),
         ("AllowedAgents", list(owned(&AGENTS))),
+        ("AllowedAgentEndpoints", list(owned(&SOURCES))),
         ("AgentApprovals", one(&["read", "change"])),
         ("AgentStandingGrants", flag()),
         ("StateLocalMode", one(&["cache", "memory"])),

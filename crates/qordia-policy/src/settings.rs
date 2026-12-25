@@ -20,7 +20,7 @@ use crate::reader::Reader;
 use crate::telemetry::{AuditDestination, TelemetryMode};
 use crate::updates::Runtimes;
 
-const URL_FIX: &str =
+pub(crate) const URL_FIX: &str =
     "give full URLs, such as https://desks.acme.example/, and end a folder with /";
 
 /// An entry of `AllowedModules`.

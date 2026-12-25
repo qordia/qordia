@@ -31,6 +31,7 @@ export type AuditType =
   | 'agent.received'
   | 'agent.rejected'
   | 'agent.interrupted'
+  | 'endpoint.rejected'
   | 'approval.asked'
   | 'approval.answered'
   | 'app.launched'
@@ -172,6 +173,10 @@ export interface AuditRecord {
    * The program that an agent runs in, outside the desk: `approval.asked` and `approval.answered` about letting it in, and `agent.connected`.
    */
   program?: AuditProgram;
+  /**
+   * The model or MCP server outside the desk that it is about.
+   */
+  endpoint?: AuditEndpoint;
   /**
    * The approval it is about, or that allowed an agent's use of a tool.
    */
@@ -376,6 +381,18 @@ export interface AuditTool {
    * The trace id that the agent gave the call, if it gave one, which the FDC3 metadata of what the call sent has too.
    */
   traceId?: string;
+}
+/**
+ * A model or an MCP server outside the desk, which agents call through it.
+ *
+ * This interface was referenced by `AuditRecord`'s JSON-Schema
+ * via the `definition` "AuditEndpoint".
+ */
+export interface AuditEndpoint {
+  /**
+   * Its id in the desk's manifest.
+   */
+  id: string;
 }
 /**
  * The program behind an agent's connection, as far as the desk can tell.
