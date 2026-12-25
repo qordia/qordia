@@ -108,7 +108,8 @@ async function publish(port, pid) {
 }
 
 /**
- * Checks that the launcher lists `titles` and nothing else.
+ * Checks that the launcher lists `titles`, that it can save a workspace, and nothing else: the
+ * team's layouts are not the user's to delete.
  * @param {number} port
  * @param {string[]} titles
  */
@@ -124,7 +125,7 @@ async function finds(port, titles) {
     return found.includes('Everyone') ? found : undefined;
   };
   const found = await poll(check, SYNCED, 'the launcher did not list the layout for everyone');
-  deepEqual(found.sort(), titles.sort());
+  deepEqual(found.sort(), [...titles, 'Save as a workspace…'].sort());
 }
 
 /**

@@ -144,6 +144,9 @@ pub enum RuntimeError {
     /// The desk's windows are opening or closing, so it cannot be saved, and no other may open.
     #[error("the desk's windows are opening or closing")]
     Unsettled,
+    /// The user has no window open, and opening a workspace without one would close every window.
+    #[error("no window is open, so there is nothing to save")]
+    NothingToSave,
     /// The window a call waited for has not opened in time.
     #[error("the window has not opened in time")]
     OpenTimeout,
@@ -179,7 +182,7 @@ impl Classify for RuntimeError {
             | Self::NoSetting { .. }
             | Self::UnknownSetting(_)
             | Self::NoInterceptor { .. } => ErrorCode::NotFound,
-            Self::Unsettled | Self::KeyTaken { .. } => ErrorCode::Conflict,
+            Self::Unsettled | Self::NothingToSave | Self::KeyTaken { .. } => ErrorCode::Conflict,
             Self::Auth(error) => error.code(),
             Self::Core(error) => error.code(),
             Self::Store(error) => error.code(),

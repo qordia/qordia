@@ -161,6 +161,7 @@ impl Runtime {
         }
         let layouts = self.layouts(save.user.clone());
         match &save.workspace {
+            Some(_) if snapshot.windows.is_empty() => return Err(RuntimeError::NothingToSave),
             Some((name, _)) => layouts.save(name, snapshot, now)?,
             None => layouts.save_session(snapshot, now)?,
         }
