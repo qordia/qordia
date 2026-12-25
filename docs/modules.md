@@ -549,10 +549,12 @@ the desk's apps, the user's saved workspaces and the other modules' commands who
 they typed, and says how many there are. Enter opens or runs the first, the arrow keys move between them, and Escape, or going
 to another window, hides it. Its command `qordia.launcher.show`, first in the tray menu and on
 Ctrl+Space, shows it.
+It also saves the desk's windows as a workspace, under a name the user types, and deletes the user's
+own workspaces ([how](save-state.md#save-a-layout-under-a-name)). Escape goes back a step there.
 It asks for `apps.launch` and `workspaces.manage`, and lists apps and workspaces only where the desk
 grants them. Its settings `searchApps`, `searchWorkspaces` and `searchCommands`, all `true` by
-default, leave each kind out with `false`; its search box says what it searches, and a change
-applies the next time it shows.
+default, leave each kind out with `false`, and `searchWorkspaces` leaves out saving and deleting too;
+its search box says what it searches, and a change applies the next time it shows.
 
 `@qordia/settings` is the desk's settings page, with the theme's logo. Its Settings tab lists every
 setting of the desk, the desk's own first, then each module's under the module's title, each with a

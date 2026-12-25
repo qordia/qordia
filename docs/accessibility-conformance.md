@@ -73,7 +73,7 @@ nothing that the criterion is about.
 | 3.1.2 Language of parts | Supports | |
 | 3.2.3 Consistent navigation, 3.2.4 Consistent identification | Supports | |
 | 3.3.3 Error suggestion | Supports | Settings say which values they take. |
-| 3.3.4 Error prevention | Not applicable | The desk makes no legal or financial commitment. Apps may. |
+| 3.3.4 Error prevention | Supports | Deleting a saved workspace asks first, and the launcher says when a name replaces one. The desk makes no legal or financial commitment. Apps may. |
 | 3.3.8 Accessible authentication | Supports | Users sign in on their provider's page in their own browser, where password managers work. |
 | 4.1.3 Status messages | Partially supports | Results, errors and notifications are announced. A notification in a window that is not in front may not be read: see [With a screen reader](accessibility.md#for-people-who-use-a-desk). |
 

@@ -47,58 +47,33 @@ Each is any JSON of up to 64 KiB. To share a key with the user's other apps, see
 
 ## Save a layout under a name
 
-Users find their saved layouts in the launcher (Ctrl+Space), and picking one opens it. Nothing that
-comes with Qordia has a button that saves one yet, so give your desk a module that does:
+Users do this in the launcher. Press Ctrl+Space in a window of the desk, type `save`, pick
+**Save as a workspace…** and type a name. The launcher then finds the workspace by that name, and
+picking it closes the windows that are open and opens its own. For a name that is taken, the launcher
+offers to replace that workspace. **Delete a workspace…** lists the user's own, and asks before it
+deletes one.
 
-```sh
-npx qordia add module save-layout
-```
+With no window open there is nothing to save, so the desk refuses. On a desk that
+[keeps nothing on the computer](manifest.md#layouts-and-state) and has no storage service, a saved
+workspace lasts until the desk quits.
 
-In `modules/save-layout/qordia-module.json`, ask for the permission, and add a command to the tray
-menu. Its id starts with the module's own `id`, here that of a desk called `my-desk`:
-
-```json
-"permissions": ["workspaces.manage"],
-"contributes": {
-  "commands": [
-    { "id": "my-desk.save-layout.show", "title": "Save this layout", "tray": true }
-  ]
-}
-```
-
-In the desk's `qordia.json`, grant it the permission, as `add` lists a new module with none:
-
-```json
-{ "source": "./modules/save-layout", "permissions": ["workspaces.manage"] }
-```
-
-Then replace `modules/save-layout/src/index.js`:
+The launcher offers this where it has the permission `workspaces.manage` and its setting
+`searchWorkspaces` is on, as both are by default. To save from a button of your own, give your app or
+module that permission and call [`workspaces.save`](platform.md#workspaces), which replaces a
+workspace of the same name without asking:
 
 ```js
-import { defineModule } from '@qordia/module';
+import { workspaces } from '@qordia/platform';
 
-export default defineModule({
-  async activate({ commands, window, workspaces }) {
-    const form = document.createElement('form');
-    const name = document.createElement('input');
-    name.required = true;
-    name.setAttribute('aria-label', 'Name of the layout');
-    const save = document.createElement('button');
-    save.textContent = 'Save';
-    form.append(name, save);
-    document.body.append(form);
-    form.addEventListener('submit', async (event) => {
-      event.preventDefault();
-      await workspaces.save(name.value.trim());
-      await window.hide();
-    });
-    await commands.handle('my-desk.save-layout.show', () => window.show({ focus: true }));
-  },
+saveButton.addEventListener('click', async () => {
+  try {
+    await workspaces.save(nameBox.value.trim());
+    note.textContent = 'Saved';
+  } catch (error) {
+    note.textContent = error.message;
+  }
 });
 ```
-
-Saving under a name that is there replaces that layout. An app can do the same with
-[`workspaces`](platform.md#workspaces), if its manifest entry has the permission.
 
 ## Take it to the user's other computers
 
