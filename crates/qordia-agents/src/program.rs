@@ -66,6 +66,10 @@ const STARTERS: [&str; 19] = [
     "wininit",
 ];
 
+/// What may follow the version in a program's name, as Python's builds have it: `t` for one without its
+/// global lock, then what it is built for.
+const BUILDS: [&str; 8] = ["", "t", "-32", "-64", "-arm64", "t-32", "t-64", "t-arm64"];
+
 /// The program behind an agent's connection, by the paths of executables. It helps the person at the
 /// desk know who asks, and is no proof: a program can have another start it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -95,14 +99,16 @@ impl Program {
 }
 
 /// Whether `names` has the program at `path`. It looks for the file's name without `.exe`, first whole,
-/// as for `rundll32`, then up to its first digit, as for `python3.14t-64`.
+/// as for `rundll32`, then without a version, as for `python3.14t-64`.
 fn is_among(names: &[&str], path: &str) -> bool {
     let file = path.rsplit(['/', '\\']).next().unwrap_or(path);
     let file = file.to_ascii_lowercase();
     let name = file.strip_suffix(".exe").unwrap_or(&file);
-    let digits = |c: char| c.is_ascii_digit();
-    let unversioned = name.split(digits).next().unwrap_or(name);
-    names.contains(&name) || names.contains(&unversioned)
+    let unversioned = name.split(|c: char| c.is_ascii_digit()).next();
+    let unversioned = unversioned.unwrap_or(name);
+    let version = name.strip_prefix(unversioned).unwrap_or_default();
+    let build = version.trim_start_matches(|c: char| c.is_ascii_digit() || c == '.');
+    names.contains(&name) || (BUILDS.contains(&build) && names.contains(&unversioned))
 }
 
 /// Whether the program at `path` is in the Windows folder of a drive. Windows' own programs start others
@@ -135,6 +141,8 @@ mod tests {
         let own = behind(&[CLIENT, desktop]);
         assert_eq!(own.path.as_deref(), Some(CLIENT));
         assert_eq!(own.through, None, "it connected itself");
+        let named_alike = behind(&["node2mcp.exe", CLIENT]);
+        assert_eq!(named_alike.path.as_deref(), Some("node2mcp.exe"));
         for python in ["/usr/bin/python3.12", "python3.14t-64.exe"] {
             let program = behind(&[python, "/opt/agent/run"]);
             assert_eq!(program.path.as_deref(), Some("/opt/agent/run"), "{python}");
