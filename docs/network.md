@@ -6,8 +6,8 @@ the desk's manifest sets this up. The runtime follows the computer, and machine 
 the computer does not say. ADR 0012 records the design.
 
 Two things reach the network in a desk, and they follow different rules:
-- **The runtime's own requests:** the desk's manifest, its modules and icon, sign-in and the
-  state service. Machine policy applies to them.
+- **The runtime's own requests:** the desk's manifest, its modules and icon, sign-in, the state
+  service, and what [agents ask of models and MCP servers](gateway.md). Machine policy applies to them.
 - **The desk's pages:** each app and module runs in a webview (WebView2 on Windows), which has its
   own network stack. It follows the computer's settings, and machine policy does not reach it.
 

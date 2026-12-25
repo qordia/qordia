@@ -4,7 +4,7 @@ use std::io::ErrorKind;
 use std::path::Path;
 
 use qordia_audit::{AgentEvent, Auditor, Event, Failure};
-use qordia_core::{AppId, Classify, Limit};
+use qordia_core::{AppId, Classify, ErrorCode, Limit};
 use qordia_manifest::{LocalMode, Manifest, ModuleSource};
 use qordia_policy::{ModuleOrigin, Policies, PolicyError, PolicySource};
 use qordia_types::audit_event_v1::AuditPolicy;
@@ -97,12 +97,19 @@ pub(crate) async fn signature(
     }
 }
 
-/// Agents that policy leaves out of a desk, each with why.
-pub(crate) struct LeftOut(Vec<(AppId, PolicyError)>);
+/// Why a desk has no endpoint on the computer, for one from the network.
+const KEPT_FROM: &str = "a desk from the network may not reach this computer's own services";
+
+/// What is left out of a desk, each with why.
+pub(crate) struct LeftOut {
+    agents: Vec<(AppId, PolicyError)>,
+    /// By their ids.
+    endpoints: Vec<(String, String)>,
+}
 
 impl LeftOut {
     pub(crate) fn record(&self, audit: &Auditor) {
-        for (app, error) in &self.0 {
+        for (app, error) in &self.agents {
             let reason = error.to_string();
             tracing::warn!(%app, reason, "policy leaves an agent out of the desk");
             let why = Failure {
@@ -111,11 +118,22 @@ impl LeftOut {
             };
             audit.record(&Event::Agent(AgentEvent::Rejected { app, why }));
         }
+        for (endpoint, reason) in &self.endpoints {
+            tracing::warn!(%endpoint, reason, "an endpoint is left out of the desk");
+            let why = Failure {
+                code: ErrorCode::PermissionDenied,
+                reason,
+            };
+            audit.record(&Event::Agent(AgentEvent::EndpointRejected {
+                endpoint,
+                why,
+            }));
+        }
     }
 }
 
 /// Narrows the desk of `manifest` to what policy allows it to keep, and where, to what policy
-/// lets users take out of its windows, and to the agents policy lets it have.
+/// lets users take out of its windows, and to the agents and endpoints it may have.
 pub(crate) fn admit(manifest: &mut Manifest, policies: &Policies) -> Result<LeftOut, PolicyError> {
     for remote in &manifest.state().remote {
         policies.check_state_service(&remote.url)?;
@@ -133,9 +151,28 @@ pub(crate) fn admit(manifest: &mut Manifest, policies: &Policies) -> Result<Left
         .filter(|app| app.record.agent.is_some());
     let refused =
         agents.filter_map(|app| Some((app.id.clone(), policies.check_agent(&app.id).err()?)));
-    let left_out: Vec<_> = refused.collect();
-    manifest.leave_out(|app| left_out.iter().any(|(id, _)| id == app));
-    Ok(LeftOut(left_out))
+    let agents: Vec<_> = refused.collect();
+    manifest.leave_out(|app| agents.iter().any(|(id, _)| id == app));
+    let endpoints = leave_out_endpoints(manifest, policies);
+    Ok(LeftOut { agents, endpoints })
+}
+
+/// Leaves the endpoints off the desk of `manifest` that it may not have, and tells which and why.
+fn leave_out_endpoints(manifest: &mut Manifest, policies: &Policies) -> Vec<(String, String)> {
+    let refused = manifest.endpoints().iter().filter_map(|endpoint| {
+        let why = if manifest.is_kept_from(endpoint) {
+            KEPT_FROM.to_owned()
+        } else {
+            policies
+                .check_agent_endpoint(&endpoint.url)
+                .err()?
+                .to_string()
+        };
+        Some((endpoint.id.clone(), why))
+    });
+    let refused: Vec<_> = refused.collect();
+    manifest.leave_out_endpoints(|id| refused.iter().any(|(refused, _)| refused == id));
+    refused
 }
 
 /// Where the module listed as `source`, found in `folder`, comes from: a folder among the

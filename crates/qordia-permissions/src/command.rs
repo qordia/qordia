@@ -1,7 +1,9 @@
 //! The IPC commands, and who may call each.
 
-use qordia_manifest::Permission;
+use qordia_manifest::Permission as Needs;
 use strum::{EnumString, IntoStaticStr, VariantArray};
+
+use self::Grant::Listed;
 
 /// An IPC command the platform exposes to apps: the one list of them. The Tauri adapter's
 /// build script generates an `allow-<command>` permission for each.
@@ -46,8 +48,14 @@ pub enum Command {
     ListTools,
     /// Use a tool, as an agent.
     CallTool,
-    /// Give up on a use of a tool that waits for the user.
+    /// Give up on a use of a tool that waits for the user, or on a request to a model or MCP server.
     CancelTool,
+    /// Give a part of the body of a request to a model or MCP server, before the request is sent.
+    GatewayWrite,
+    /// Send a request to a model or MCP server, as an agent.
+    GatewaySend,
+    /// Read on in the reply to one.
+    GatewayRead,
     /// Describe the calling window.
     CurrentWindow,
     /// List the open windows the app may control.
@@ -179,14 +187,12 @@ pub(crate) enum Grant {
     /// and the commands and dock items the desk's modules contribute.
     Modules,
     /// Apps and modules granted this permission.
-    Listed(Permission),
+    Listed(Needs),
 }
 
 impl Command {
     /// Who may call it.
     pub(crate) const fn grant(self) -> Grant {
-        use Grant::Listed;
-        use Permission as Needs;
         match self {
             Self::ListApps | Self::LaunchApp => Listed(Needs::AppsLaunch),
             Self::SignOut => Listed(Needs::AuthSignOut),
@@ -206,7 +212,12 @@ impl Command {
                 Listed(Needs::SettingsManage)
             }
             Self::SignIn | Self::CancelSignIn => Listed(Needs::AuthSignIn),
-            Self::CallTool | Self::CancelTool | Self::ListTools => Grant::Agents,
+            Self::CallTool
+            | Self::CancelTool
+            | Self::GatewayRead
+            | Self::GatewaySend
+            | Self::GatewayWrite
+            | Self::ListTools => Grant::Agents,
             Self::CurrentWindow
             | Self::DeleteState
             | Self::GetManifest

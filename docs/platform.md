@@ -1,7 +1,7 @@
 # The platform SDK
 
 `@qordia/platform` adds to FDC3 what it leaves out: the desk's windows, its user, state that apps keep,
-workspaces, notifications, its look, its settings and the tools of its agents. `@qordia/react` has hooks for FDC3, windows and the look. Every call is async, and needs only the
+workspaces, notifications, its look, its settings, the tools of its agents, and their way to models. `@qordia/react` has hooks for FDC3, windows and the look. Every call is async, and needs only the
 runtime and npm. `pnpm reference` builds the full reference into `docs/api`.
 
 ```ts
@@ -230,6 +230,15 @@ const { windows } = await agent.call('list_windows');
 
 `call` waits while the desk [asks its user](agents.md#approvals) to approve what the tool does. Its
 third argument takes a `traceId` for the call's audit record, and a `signal` that gives up on the call.
+
+`gateway.fetch` is `fetch` for the [models and MCP servers](gateway.md) that the manifest lists for the
+agent. The desk signs in there, so the page holds no key:
+
+```ts
+import { gateway } from '@qordia/platform';
+
+const openai = new OpenAI({ apiKey: 'none', dangerouslyAllowBrowser: true, fetch: gateway.fetch });
+```
 
 ## Errors
 

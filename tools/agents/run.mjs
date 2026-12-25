@@ -4,18 +4,20 @@
 // lets the one outside in first, in a window that names its program, and so does its record. The
 // audit file, which `qordia audit verify` checks, names the agent and the user for each use of a
 // tool. A third agent changes things, as the user allows and denies it. Then machine policy keeps
-// the agents off the desk. An MCP client uses the desk through `@qordia/mcp-server` as well. Windows
-// only for now. See docs/agents.md and docs/mcp.md.
+// the agents off the desk. An MCP client uses the desk through `@qordia/mcp-server` as well, and on a
+// desk of their own agents ask models and an MCP server (`gateway.mjs`). Windows only for now. See
+// docs/agents.md, docs/mcp.md and docs/gateway.md.
 import { deepEqual, equal, ok, rejects } from 'node:assert/strict';
 
 import { connect } from '@qordia/node';
 
 import { auditRecords } from '../runtime/audit.mjs';
-import { call, evaluate, invoke, openApp, page, pages } from '../runtime/devtools.mjs';
+import { call, evaluate, invoke, openApp, page, pages, until } from '../runtime/devtools.mjs';
 import { build, drive, forget, testApp, testPolicy, writeDesk } from '../runtime/launch.mjs';
 import { SIGN_IN_PAGE, clickSignIn, serveSignIn } from '../sign-in/serve.mjs';
 import { signIn } from '../sign-in/user.mjs';
 import { APPROVAL, answer, approvals } from './approvals.mjs';
+import { gateway } from './gateway.mjs';
 import { headless, installServer, mcp } from './mcp.mjs';
 
 /** @typedef {import('../runtime/devtools.mjs').Page} Page */
@@ -37,6 +39,7 @@ try {
   installServer();
   await run('mcp', {}, (port, pid, blotter) => mcp(desk, ID, port, pid, blotter));
   await runHeadless();
+  await gateway();
   await run('refused', { AgentsEnabled: false }, keepOff);
   console.log('Agents: all checks passed.');
 } finally {
@@ -114,8 +117,9 @@ async function readAndRefuse(port, pid, blotter) {
 async function outside(port) {
   const joined = connect({ appId: 'prices', desk: ID, timeout: 60_000 });
   const asked = await page(port, APPROVAL, 60_000);
-  const shown = /** @type {string} */ (await evaluate(asked, 'document.body.innerText'));
-  ok(shown.includes('Prices wants to use your desk'), shown);
+  const text = 'document.body.innerText';
+  await until(asked, `${text}.includes('Prices wants to use your desk')`, 20_000);
+  const shown = /** @type {string} */ (await evaluate(asked, text));
   ok(shown.includes(process.execPath), `it names the program that connected: ${shown}`);
   await answer(asked, 'once');
   const program = await joined;

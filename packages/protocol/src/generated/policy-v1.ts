@@ -117,6 +117,10 @@ export interface Policy {
    */
   AgentStandingGrants?: boolean;
   /**
+   * The URLs of the models and MCP servers that desks' agents may call through the desk. One ending in / allows its whole folder. Any other endpoint is left out of its desk. It does not limit what a page calls by itself, with a key of its own.
+   */
+  AllowedAgentEndpoints?: Strings;
+  /**
    * When enabled, pages in desks sign in to Microsoft Entra ID and Microsoft accounts with the account the user is logged on to Windows with, as in Edge. Each app keeps its own cookies, so without it a user may have to sign in to each app. Any page a desk shows can use it. Windows only. Computer policy only: a user's value is ignored.
    */
   WebViewSingleSignOn?: boolean;

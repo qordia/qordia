@@ -1,23 +1,43 @@
 //! What the desk tells the user and asks them, in dialogs, and on stderr for a script.
 
+use std::collections::BTreeSet;
+
 use tauri::{Runtime, WebviewWindow};
 
 use qordia_windows::Question;
 
-/// Asks whether to open a desk that came from a `qordia://` link, which any web page can
-/// open. The origin leads, because the desk's name is the manifest's own claim.
+/// Most hosts that the question about a link names, so that its buttons stay on the screen.
+const MOST_HOSTS: usize = 8;
+
+/// Asks whether to open a desk that came from a `qordia://` link, which any web page can open.
+/// `hosts` are those its agents may call through the desk.
 #[must_use]
-pub fn confirm_link(origin: &str, name: &str) -> bool {
-    let description = format!(
-        "{origin} wants to open the desk \u{201c}{name}\u{201d}.\n\nOpen it only if you trust this site."
-    );
+pub fn confirm_link(origin: &str, name: &str, hosts: &BTreeSet<&str>) -> bool {
     let answer = rfd::MessageDialog::new()
         .set_level(rfd::MessageLevel::Warning)
         .set_title("Open a desk from a link?")
-        .set_description(description)
+        .set_description(link_question(origin, name, hosts))
         .set_buttons(rfd::MessageButtons::OkCancel)
         .show();
     answer == rfd::MessageDialogResult::Ok
+}
+
+/// The question of [`confirm_link`]. The origin leads, because the desk's name is the manifest's own
+/// claim, and what the manifest can make long comes last.
+fn link_question(origin: &str, name: &str, hosts: &BTreeSet<&str>) -> String {
+    let question = format!(
+        "{origin} wants to open the desk \u{201c}{name}\u{201d}.\n\nOpen it only if you trust this site."
+    );
+    if hosts.is_empty() {
+        return question;
+    }
+    let shown: Vec<&str> = hosts.iter().take(MOST_HOSTS).copied().collect();
+    let shown = shown.join(", ");
+    let more = match hosts.len().saturating_sub(MOST_HOSTS) {
+        0 => String::new(),
+        more => format!(" and {more} more"),
+    };
+    format!("{question}\n\nIts AI agents may send data to {shown}{more}.")
 }
 
 /// Asks the user `question` in a dialog over `window`, and waits for the answer. The answer that
@@ -88,4 +108,35 @@ fn dialog(level: rfd::MessageLevel, message: &str) {
         .set_title("Qordia")
         .set_description(message)
         .show();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_link_names_where_the_desks_agents_send_data() {
+        let ask = |hosts| link_question("https://acme.example", "Acme", &hosts);
+        let plain = "https://acme.example wants to open the desk \u{201c}Acme\u{201d}.\n\nOpen it only if you trust this site.";
+        assert_eq!(ask(BTreeSet::new()), plain);
+        let all = [
+            "a.example",
+            "b.example",
+            "c.example",
+            "d.example",
+            "e.example",
+            "f.example",
+            "g.example",
+            "h.example",
+            "i.example",
+            "j.example",
+        ];
+        let few = ask(BTreeSet::from_iter(all[..2].iter().copied()));
+        assert_eq!(
+            few,
+            format!("{plain}\n\nIts AI agents may send data to a.example, b.example.")
+        );
+        let many = ask(BTreeSet::from(all));
+        assert!(many.ends_with("g.example, h.example and 2 more."), "{many}");
+    }
 }

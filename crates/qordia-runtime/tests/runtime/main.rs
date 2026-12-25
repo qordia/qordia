@@ -4,6 +4,7 @@
 mod agent_policy;
 mod agent_tools;
 mod agents;
+mod answered;
 mod approvals;
 mod asking;
 mod auditing;
@@ -20,6 +21,8 @@ mod edges;
 mod entering;
 mod extensions;
 mod fdc3;
+mod gateway;
+mod gateway_ending;
 mod gauges;
 mod granting;
 mod headless;

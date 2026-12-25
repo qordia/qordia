@@ -12,6 +12,7 @@ mod auth;
 mod check;
 mod decode;
 mod desk_id;
+mod endpoints;
 mod entry;
 mod error;
 mod hotkey;
@@ -37,11 +38,12 @@ use url::Url;
 pub use agents::{check_unmarked, intent_tool, is_tool_name, is_unseen};
 pub use apps::for_modules_only;
 pub use check::{
-    is_exact_version, is_identifier, is_module_id, is_platform_id, key_path, not_blank, short_name,
-    within,
+    is_exact_version, is_identifier, is_module_id, is_plain, is_platform_id, key_path, not_blank,
+    short_name, within,
 };
 pub use decode::{decode, utf8_text};
 pub use desk_id::is_desk_id;
+pub use endpoints::{Endpoint, EndpointAuth, endpoint_tool};
 pub use entry::{ModuleEntry, ModuleSource};
 pub use error::{Issue, Issues, ManifestError};
 pub use hotkey::{Hotkey, hotkey_keys};
@@ -54,8 +56,10 @@ pub use model::{
 };
 pub use modules::{FIRST_PARTY, INSPECTOR, ships_with_runtime};
 pub use package::package_file;
-pub use place::{hides_separator, inside, is_plain_name, is_plain_path};
-pub use qordia_types::manifest_v1::{LocalMode, ModeChoice, Permission};
+pub use place::{
+    has_user, hides_separator, inside, is_plain_name, is_plain_path, is_this_computer,
+};
+pub use qordia_types::manifest_v1::{EndpointKind, KeyHeader, LocalMode, ModeChoice, Permission};
 pub use team::{DeskTeam, TeamDefaults, TeamFile, parse_team};
 pub use theme::DeskTheme;
 pub use window::window_size;

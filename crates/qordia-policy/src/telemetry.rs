@@ -1,6 +1,6 @@
 //! Where telemetry, audit records and crash reports go, as policy sets it.
 
-use qordia_manifest::check_network;
+use qordia_manifest::{check_network, has_user};
 pub use qordia_types::policy_v1::TelemetryMode;
 use url::{Host, Url};
 
@@ -99,10 +99,6 @@ pub(crate) fn web(raw: &str) -> Result<Url, String> {
         return Err(format!("`{raw}` has a user or a password"));
     }
     Ok(url)
-}
-
-fn has_user(url: &Url) -> bool {
-    !url.username().is_empty() || url.password().is_some()
 }
 
 #[cfg(test)]

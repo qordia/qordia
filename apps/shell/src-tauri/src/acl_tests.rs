@@ -13,7 +13,7 @@ use qordia_core::fakes::SequentialIdGen;
 use qordia_core::{AppId, AppKey};
 use qordia_modules::fakes::listed;
 use qordia_modules::{Locks, Registry};
-use qordia_runtime::fakes::{RecordingHotkeys, RecordingNotifier};
+use qordia_runtime::fakes::{RecordingHotkeys, RecordingNotifier, RecordingOutbound};
 use qordia_runtime::{ManifestSource, Ports, Runtime, manifest_source};
 use qordia_theme::fakes::SetLook;
 use qordia_windows::Kind;
@@ -114,6 +114,7 @@ fn desk_locking(locks: Locks) -> App<MockRuntime> {
         transport: pages,
         bridge: None,
         processes: None,
+        outbound: Arc::new(RecordingOutbound::default()),
         clock: Arc::new(SystemClock),
         idp: Arc::new(FakeIdp::default()),
         browser: Arc::new(FakeBrowser::default()),

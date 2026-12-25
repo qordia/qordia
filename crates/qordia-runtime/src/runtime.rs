@@ -121,6 +121,8 @@ pub struct Runtime {
     agent: Mutex<Agent>,
     /// What the desk's agents have in hand. Taken after the agent, and held only to read or write it.
     agents: Mutex<agents::AtWork>,
+    /// Those that came for what agents ask outside the desk.
+    tokens: agents::Tokens,
     /// When the user approves what agents do.
     approving: Approving,
     marks: Mutex<marking::Marks>,
@@ -215,9 +217,8 @@ impl Runtime {
         let admitted = Admitted::new(&manifest, &modules, Has::default(), false, approving);
         let admitted = Arc::new(admitted);
         let agent = Agent::new(Arc::clone(&admitted.directory));
-        let broker = manifest
-            .auth()
-            .map(|auth| Broker::new(manifest.desk_id(), auth));
+        let auth = manifest.auth();
+        let broker = auth.map(|auth| Broker::new(manifest.desk_id(), auth));
         let keys = Mutex::new(admitted.modules.commands().to_vec());
         let documents = ports.documents();
         Self {
@@ -230,6 +231,7 @@ impl Runtime {
             edges: Mutex::default(),
             agent: Mutex::new(agent),
             agents: Mutex::default(),
+            tokens: agents::Tokens::default(),
             approving,
             marks: Mutex::default(),
             choosing: Mutex::default(),

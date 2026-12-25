@@ -5,8 +5,8 @@ use std::cell::Cell;
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::pin::pin;
+use std::sync::Arc;
 use std::sync::mpsc::{Receiver, sync_channel};
-use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll, Waker};
 use std::time::Duration;
 
@@ -21,18 +21,19 @@ use qordia_modules::Registry;
 use qordia_permissions::Command;
 use qordia_runtime::fakes::{
     FakeProcesses, RecordingBridge, RecordingEvents, RecordingHotkeys, RecordingNotifier,
+    RecordingOutbound,
 };
 use qordia_runtime::{
     Caller, Fetch, FetchError, Fetched, ManifestSource, Ports, Runtime, StateService, StateSync,
 };
 use qordia_theme::fakes::SetLook;
-use qordia_types::{ErrorCode, PlatformError};
 use qordia_windows::fakes::{FakeApprover, FakeWindowHost, Request};
 use qordia_windows::{Corner, HostEvent, Size, WindowState};
 use qordia_workspace::fakes::MemoryStore;
 use serde_json::{Value, json};
 use url::Url;
 
+pub(crate) use crate::answered::Answered;
 use crate::loading::fixture_manifest;
 pub(crate) use crate::signing::{
     ISSUER, desk_with_sign_in, manifest_signing_in, manifest_with_sign_in, open_asked, respond,
@@ -87,31 +88,6 @@ pub(crate) const STATE: WindowState = WindowState {
     focused: true,
 };
 
-/// The answer to a call, once there is one.
-#[derive(Clone, Debug, Default)]
-pub(crate) struct Answered(Arc<Mutex<Option<Result<Value, PlatformError>>>>);
-
-impl Answered {
-    pub(crate) fn is_waiting(&self) -> bool {
-        self.0.lock().unwrap().is_none()
-    }
-
-    pub(crate) fn ok(&self) -> Value {
-        let answer = self.0.lock().unwrap().clone();
-        answer.expect("an answer").expect("no error")
-    }
-
-    pub(crate) fn error(&self) -> (ErrorCode, String) {
-        let error = self.refusal();
-        (error.code, error.message)
-    }
-
-    pub(crate) fn refusal(&self) -> PlatformError {
-        let answer = self.0.lock().unwrap().clone();
-        answer.expect("an answer").expect_err("an error")
-    }
-}
-
 pub(crate) struct Desk {
     pub(crate) runtime: Runtime,
     pub(crate) host: Arc<FakeWindowHost>,
@@ -123,6 +99,8 @@ pub(crate) struct Desk {
     pub(crate) sent: Arc<RecordingTransport>,
     pub(crate) bridge: Arc<RecordingBridge>,
     pub(crate) processes: Arc<FakeProcesses>,
+    /// What agents ask of models and MCP servers.
+    pub(crate) outbound: Arc<RecordingOutbound>,
     pub(crate) clock: Arc<FakeClock>,
     pub(crate) idp: Arc<FakeIdp>,
     pub(crate) browser: Arc<FakeBrowser>,
@@ -232,8 +210,7 @@ impl Desk {
         let answered = Answered::default();
         let slot = answered.clone();
         let reply = Box::new(move |answer: Result<_, _>| {
-            let answer = answer.map(|answer| serde_json::to_value(answer).unwrap());
-            *slot.0.lock().unwrap() = Some(answer);
+            slot.set(answer.map(|answer| serde_json::to_value(answer).unwrap()));
         });
         self.runtime.call(caller, command, args, reply);
         answered
@@ -308,6 +285,7 @@ struct Fakes {
     entropy: Arc<FakeEntropy>,
     traced: Arc<RecordedTelemetry>,
     processes: Arc<FakeProcesses>,
+    outbound: Arc<RecordingOutbound>,
 }
 
 pub(crate) fn desk_with(
@@ -337,6 +315,7 @@ pub(crate) fn desk_with(
         transport: sent.clone(),
         bridge: Some(bridge.clone()),
         processes: Some(fakes.processes.clone()),
+        outbound: fakes.outbound.clone(),
         clock: clock.clone(),
         idp: fakes.idp.clone(),
         browser: fakes.browser.clone(),
@@ -359,6 +338,7 @@ pub(crate) fn desk_with(
         sent,
         bridge,
         processes: fakes.processes,
+        outbound: fakes.outbound,
         clock,
         idp: fakes.idp,
         browser: fakes.browser,

@@ -5,11 +5,11 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use qordia_core::{AppId, AppKey, Limit};
 use qordia_types::manifest_v1::{
-    self as record, AppAgent, AppType, DeskTool, IntentHandler, Permission,
+    self as record, AppAgent, AppType, DeskTool, EndpointTool, IntentHandler, Permission,
 };
 
 use crate::apps::for_modules_only;
-use crate::check::{key_path, not_blank, within};
+use crate::check::{is_plain, key_path, not_blank, within};
 use crate::error::{Issue, Issues};
 use crate::intents::handled;
 
@@ -25,14 +25,34 @@ pub fn intent_tool(key: &AppKey, intent: &str) -> String {
 /// which the APIs of model providers take.
 #[must_use]
 pub fn is_tool_name(name: &str) -> bool {
-    let allowed = |b: u8| b.is_ascii_alphanumeric() || b"_-".contains(&b);
-    !name.is_empty() && Limit::ToolNameLength.check(name.len()).is_ok() && name.bytes().all(allowed)
+    is_plain(name, b"_-", Limit::ToolNameLength)
 }
 
-/// Checks the intents that `apps` mark for agents, and then the agents among `apps`.
-pub(crate) fn check(apps: &[record::App], issues: &mut Issues) {
-    let mut tools = BTreeSet::new();
+/// What agents may list beside the desk's own tools.
+struct Listable<'a> {
+    /// The tools that apps' intents are.
+    intents: BTreeSet<String>,
+    /// The endpoints by id, each with its tools.
+    endpoints: BTreeMap<&'a str, &'a BTreeMap<String, EndpointTool>>,
+}
+
+impl<'a> Listable<'a> {
+    /// The endpoint whose tool `name` is. No endpoint's id has a `_`.
+    fn endpoint_of(&self, name: &'a str) -> Option<&'a str> {
+        let (id, tool) = name.split_once("__")?;
+        self.endpoints.get(id)?.contains_key(tool).then_some(id)
+    }
+}
+
+/// Checks the intents that the apps of `manifest` mark for agents, and then the agents among them.
+pub(crate) fn check(manifest: &record::PlatformManifest, issues: &mut Issues) {
+    let endpoints = manifest.agents.iter().flat_map(|it| &it.endpoints);
+    let mut listable = Listable {
+        intents: BTreeSet::new(),
+        endpoints: endpoints.map(|it| (it.id.as_str(), &it.tools)).collect(),
+    };
     // More apps or intents than the caps are reported where they are counted.
+    let apps = &manifest.apps;
     let apps = apps.get(..Limit::Apps.max()).unwrap_or(apps);
     for (i, app) in apps.iter().enumerate() {
         // An app whose id has no key is reported at its id.
@@ -56,7 +76,7 @@ pub(crate) fn check(apps: &[record::App], issues: &mut Issues) {
                 &format!("{at}.agent.description"),
                 issues,
             );
-            tools.insert(name);
+            listable.intents.insert(name);
         }
     }
     for (i, app) in apps.iter().enumerate() {
@@ -64,7 +84,7 @@ pub(crate) fn check(apps: &[record::App], issues: &mut Issues) {
             check_agent(
                 app,
                 agent,
-                &tools,
+                &listable,
                 &|field| format!("apps[{i}].{field}"),
                 issues,
             );
@@ -134,11 +154,11 @@ pub const fn is_unseen(c: char) -> bool {
     )
 }
 
-/// Checks `app`, an `agent`, against the `tools` that apps' intents are.
+/// Checks `app`, an `agent`, against what is `listable`.
 fn check_agent(
     app: &record::App,
     agent: &AppAgent,
-    tools: &BTreeSet<String>,
+    listable: &Listable<'_>,
     at: &impl Fn(&str) -> String,
     issues: &mut Issues,
 ) {
@@ -155,12 +175,21 @@ fn check_agent(
                 let fix = format!("add `{needs}` to the app's `permissions`, or remove the tool");
                 issues.push(Issue::new(path, problem, fix));
             }
-        } else if !tools.contains(name) {
+        } else if let Some(endpoint) = listable.endpoint_of(name) {
+            if !agent.endpoints.iter().any(|listed| listed == endpoint) {
+                let problem =
+                    format!("`{name}` is a tool of `{endpoint}`, which the agent may not call");
+                let fix =
+                    format!("add `{endpoint}` to the agent's `endpoints`, or remove the tool");
+                issues.push(Issue::new(path, problem, fix));
+            }
+        } else if !listable.intents.contains(name) {
             let problem = format!("the desk has no tool `{name}`");
-            let fix = "list a tool of the desk's own, such as `get_context`, or `<app>__<intent>` for an intent that its app marks with `agent`";
+            let fix = "list a tool of the desk's own, such as `get_context`, `<app>__<intent>` for an intent that its app marks with `agent`, or `<endpoint>__<tool>` for a tool of an MCP server in `agents.endpoints`";
             issues.push(Issue::new(path, problem, fix));
         }
     }
+    check_endpoints(&agent.endpoints, listable, at, issues);
     for (j, permission) in app.permissions.iter().enumerate() {
         if not_for_agents(*permission) {
             let problem = format!("no agent may have `{permission}`");
@@ -177,6 +206,27 @@ fn check_agent(
         let problem = "an agent handles no intents";
         let path = at("interop.intents.listensFor");
         issues.push(Issue::new(path, problem, "remove them"));
+    }
+}
+
+/// Checks that each endpoint an agent has `listed` is one of the desk's, and there once.
+fn check_endpoints(
+    listed: &[String],
+    listable: &Listable<'_>,
+    at: &impl Fn(&str) -> String,
+    issues: &mut Issues,
+) {
+    let mut seen = BTreeSet::new();
+    for (j, id) in listed.iter().enumerate() {
+        let path = at(&format!("agent.endpoints[{j}]"));
+        if !seen.insert(id) {
+            let problem = format!("`{id}` is already in this list");
+            issues.push(Issue::new(path, problem, "remove it"));
+        } else if !listable.endpoints.contains_key(id.as_str()) {
+            let problem = format!("the desk has no endpoint `{id}`");
+            let fix = "add it to the desk's `agents.endpoints`, or remove it here";
+            issues.push(Issue::new(path, problem, fix));
+        }
     }
 }
 

@@ -18,10 +18,11 @@ pub enum Kind {
 }
 
 /// Every setting, by name.
-pub const SETTINGS: [(&str, Kind); 32] = [
+pub const SETTINGS: [(&str, Kind); 33] = [
     ("AgentApprovals", Kind::Text),
     ("AgentStandingGrants", Kind::Flag),
     ("AgentsEnabled", Kind::Flag),
+    ("AllowedAgentEndpoints", Kind::List),
     ("AllowedAgents", Kind::List),
     ("AllowedManifestUrls", Kind::List),
     ("AllowedModuleRegistries", Kind::List),
@@ -54,7 +55,7 @@ pub const SETTINGS: [(&str, Kind); 32] = [
 ];
 
 /// What each setting does, as the schema describes it.
-pub const DESCRIPTIONS: [(&str, &str); 32] = [
+pub const DESCRIPTIONS: [(&str, &str); 33] = [
     (
         "AgentApprovals",
         "What agents ask the person at the desk about before the desk does it. change: whatever changes something, such as opening an app. read: that, and each read too. When the computer's policy and the user's set it differently, read applies. Not set, as Disabled in the Group Policy editor leaves it: change.",
@@ -66,6 +67,10 @@ pub const DESCRIPTIONS: [(&str, &str); 32] = [
     (
         "AgentsEnabled",
         "When disabled, desks have no agents: an app whose entry in the desk's manifest makes it an agent is left out of the desk, and does not open as an ordinary app.",
+    ),
+    (
+        "AllowedAgentEndpoints",
+        "The URLs of the models and MCP servers that desks' agents may call through the desk. One ending in / allows its whole folder. Any other endpoint is left out of its desk. It does not limit what a page calls by itself, with a key of its own.",
     ),
     (
         "AllowedAgents",

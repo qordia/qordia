@@ -239,3 +239,42 @@ fn a_module_gets_the_desks_strings_in_the_systems_locale_and_starts_again_in_ano
     assert!(key.starts_with("`strings`: "), "{key}");
     assert!(bad(json!({ "locale": "f" })).starts_with("`locale`: "));
 }
+
+#[test]
+fn a_test_answers_for_the_servers_outside_the_desk() {
+    let manifest = json!({
+        "platform": { "id": "d", "name": "D" },
+        "agents": { "endpoints": [{ "id": "claude", "kind": "model", "url": "https://claude.example/v1/",
+            "auth": { "type": "key", "header": "x-api-key" } }] },
+        "apps": [{ "appId": "assistant", "title": "Assistant", "type": "web",
+            "details": { "url": "assistant/index.html" },
+            "agent": { "endpoints": ["claude"], "tools": [] } }]
+    });
+    let desk = Desk::new(&manifest.to_string(), "[]", "{}", 0).unwrap();
+    desk.start().unwrap();
+    let assistant = desk.open("assistant").unwrap();
+    desk.connect(&assistant, 0).unwrap();
+    let call =
+        |command, args: &Value| done(desk.call(0, &assistant, command, &args.to_string(), 0));
+    let came = |what: &Value| done(desk.outside(1, &what.to_string(), 0));
+
+    let url = "https://claude.example/v1/messages";
+    let asks =
+        json!({ "callId": "a", "method": "POST", "url": url, "headers": {}, "body": "e30=" });
+    let sent = call("gateway_send", &asks);
+    let request = json!({ "type": "send", "id": 1, "method": "POST", "url": url,
+        "headers": { "x-api-key": "test" }, "body": "e30=" });
+    assert_eq!(sent["outward"], json!([request]));
+    let began = came(&json!({ "began": [200, [["content-type", "text/plain"]]] }));
+    let reply = json!({ "status": 200, "headers": [["content-type", "text/plain"]] });
+    assert_eq!(began["answers"][0][1]["Ok"], reply);
+
+    let more = call("gateway_read", &json!({ "callId": "a" }));
+    assert_eq!(more["outward"], json!([{ "type": "more", "id": 1 }]));
+    let part = came(&json!({ "part": "aGk=" }));
+    assert_eq!(part["answers"][0][1]["Ok"], "aGk=");
+    call("gateway_read", &json!({ "callId": "a" }));
+    let broke = came(&json!({ "over": "gone" }));
+    assert_eq!(broke["answers"][0][1]["Err"]["code"], "unavailable");
+    assert!(desk.outside(1, r#"{"part": "no Base64"}"#, 0).is_err());
+}

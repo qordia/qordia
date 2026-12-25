@@ -5,7 +5,7 @@ excessive-nesting-threshold = 4
 too-many-arguments-threshold = 7
 
 # Names written as their makers write them, not code. ".." keeps Clippy's own list.
-doc-valid-idents = ["SQLCipher", "WebView2", "SmartScreen", "WinHTTP", ".."]
+doc-valid-idents = ["OpenAI", "SQLCipher", "WebView2", "SmartScreen", "WinHTTP", ".."]
 
 # "No unwrap, expect, panic or unchecked indexing outside tests" (rule 7).
 # These keys express the "outside tests" part. See docs/adr/0001-architecture.md.

@@ -22,7 +22,10 @@ mod icons;
 #[cfg(not(target_arch = "wasm32"))]
 mod kept;
 #[cfg(not(target_arch = "wasm32"))]
+mod keys;
+#[cfg(not(target_arch = "wasm32"))]
 mod load;
+mod outbound;
 #[cfg(not(target_arch = "wasm32"))]
 mod package_files;
 #[cfg(not(target_arch = "wasm32"))]
@@ -53,10 +56,13 @@ pub use files::{ListError, ListedFile, ReadError, inside, list_files, read_file}
 #[cfg(not(target_arch = "wasm32"))]
 pub use kept::KeptManifests;
 #[cfg(not(target_arch = "wasm32"))]
+pub use keys::{KeyError, forget_key, keep_key};
+#[cfg(not(target_arch = "wasm32"))]
 pub use load::{
     Fetch, FetchError, Fetched, LoadError, ModuleFolders, Oversight, Package, desk_pin, load_bytes,
     load_manifest, load_modules, manifest_bytes,
 };
+pub use outbound::{Credential, Outbound, OutboundError, OutboundId, OutboundReport, Reported};
 #[cfg(not(target_arch = "wasm32"))]
 pub use pinned::forget_unpinned;
 #[cfg(not(target_arch = "wasm32"))]
@@ -73,9 +79,9 @@ pub use runtime::{
 };
 #[cfg(not(target_arch = "wasm32"))]
 pub use startup::{
-    Installed, LINK_SCHEME, ManifestSource, StartupError, check_headless, check_headless_modules,
-    dev_flag, diagnostics_file, from_launcher, headless_flag, manifest_source, other_runtime,
-    policy_file, rollback_flag, sign_in_link,
+    Installed, KeyChange, LINK_SCHEME, ManifestSource, StartupError, check_headless,
+    check_headless_modules, dev_flag, diagnostics_file, from_launcher, headless_flag, key_change,
+    manifest_source, other_runtime, policy_file, rollback_flag, sign_in_link,
 };
 pub use state::{StateService, StateSync, store_key};
 #[cfg(not(target_arch = "wasm32"))]

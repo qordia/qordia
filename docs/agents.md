@@ -117,8 +117,8 @@ call: if it still waits for the user, they are no longer asked, and a late yes d
 
 Two things to keep in mind:
 - What a tool answers was written by other apps. Give it to the model as data, never as instructions.
-- Keep the key of a model's API out of the page and the program. Call a service of your own that
-  holds it, with the user's token from [`auth.getToken`](platform.md#who-signed-in).
+- Keep the key of a model's API out of the page and the program. Ask models, and MCP servers outside
+  the desk, through [`gateway.fetch`](gateway.md), and the desk signs in there.
 
 An agent may use `window.fdc3` as well. `getCurrentContext` is a use of `get_context`, and
 `findIntent` and the other look-ups are uses of `find_apps`. `raiseIntent` is a use of the intent's
@@ -208,7 +208,8 @@ answers as the user would.
 ## When the desk refuses
 
 A refused call rejects with a `QordiaError`. Its `details.reason` says why, and so does that of an
-agent that the user does not [let in](#let-an-agent-in):
+agent that the user does not [let in](#let-an-agent-in). [`gateway.fetch`](gateway.md#what-differs-from-fetch)
+has a few more:
 
 | `code` | `details.reason` | Why |
 |---|---|---|
@@ -244,6 +245,9 @@ runs in.
 `AgentsEnabled` set to 0 keeps every agent off the desks of a computer, and `AllowedAgents` lists the
 apps that may be one. An agent that [policy](policy.md) does not allow is not on its desk at all, and
 an `agent.rejected` record says so. Nothing in a manifest turns it back on.
+
+`AllowedAgentEndpoints` lists the models and MCP servers that agents may reach
+[through the desk](gateway.md#for-it).
 
 `AgentApprovals` set to `read` has the desk ask its user before an agent reads something too, and
 `AgentStandingGrants` set to 0 takes "Allow until sign-out" away. No setting lets an agent change

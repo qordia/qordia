@@ -5,6 +5,8 @@ import { type ThisApp, createApp } from './app';
 import { type Auth, createAuth } from './auth';
 import { type UserChannels, createChannels } from './channels';
 import type { Events } from './events';
+import { type Gateway, createGateway } from './gateway';
+import { joining } from './joining';
 import { type Notifications, createNotifications } from './notifications';
 import { type DeskSettings, createDeskSettings } from './settings';
 import { type State, createState } from './state';
@@ -25,10 +27,12 @@ export interface Platform {
   theme: Theme;
   settings: DeskSettings;
   agent: ThisAgent;
+  gateway: Gateway;
 }
 
 /** The platform over `connection`, for tests. Apps use their page's, which this package exports. */
 export function createPlatform(connection: Connection): Platform {
+  const joined = joining();
   return {
     windows: createWindows(connection),
     events: {
@@ -47,6 +51,7 @@ export function createPlatform(connection: Connection): Platform {
     channels: createChannels(connection),
     theme: createTheme(connection),
     settings: createDeskSettings(connection),
-    agent: createAgent(connection),
+    agent: createAgent(connection, joined),
+    gateway: createGateway(connection, joined),
   };
 }

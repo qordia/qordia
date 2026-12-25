@@ -73,6 +73,12 @@ pub struct Policy {
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub agents_enabled: ::std::option::Option<bool>,
+    ///The URLs of the models and MCP servers that desks' agents may call through the desk. One ending in / allows its whole folder. Any other endpoint is left out of its desk. It does not limit what a page calls by itself, with a key of its own.
+    #[serde(
+        rename = "AllowedAgentEndpoints",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub allowed_agent_endpoints: ::std::option::Option<Strings>,
     ///The ids of the apps that may be agents, as desks' manifests have them, such as acme-assistant. Any other agent is left out of its desk. It does not limit apps that are not agents.
     #[serde(
         rename = "AllowedAgents",

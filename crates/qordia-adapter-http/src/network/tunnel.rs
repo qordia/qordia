@@ -11,11 +11,12 @@ use base64::Engine as _;
 use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
 use qordia_auth::{ExposeSecret as _, SecretString};
 use qordia_core::Limit;
+use qordia_manifest::is_this_computer;
 use tokio::io::AsyncWriteExt;
 use tokio::net::{TcpListener, TcpStream};
 use tokio::runtime::Runtime;
 use tokio::sync::Semaphore;
-use url::{Host, Url};
+use url::Url;
 
 mod head;
 mod hops;
@@ -140,16 +141,10 @@ impl Drop for Tunnel {
     }
 }
 
-/// Whether a request to `url` goes through the tunnel: one over https, unless to loopback. The
+/// Whether a request to `url` goes through the tunnel: one over https, unless to this computer. The
 /// desk sends nothing else over http.
 fn tunneled(url: &Url) -> bool {
-    let loopback = match url.host() {
-        Some(Host::Domain(name)) => name.eq_ignore_ascii_case("localhost"),
-        Some(Host::Ipv4(address)) => address.is_loopback(),
-        Some(Host::Ipv6(address)) => address.is_loopback(),
-        None => false,
-    };
-    url.scheme() == "https" && !loopback
+    url.scheme() == "https" && !is_this_computer(url)
 }
 
 /// `Proxy-Authorization` for `user` with `password`.

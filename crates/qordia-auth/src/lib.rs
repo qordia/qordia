@@ -26,12 +26,12 @@ pub use claims::{Bearer, Claims};
 pub use error::AuthError;
 pub use ports::{
     Browser, BrowserError, Entropy, ExchangeId, IdpAnswer, IdpClient, IdpError, IdpRequest,
-    NoEntropy, Presence, Report, SecretStore, StoreError, TokenError, authorization,
+    NoEntropy, Presence, Report, SecretStore, StoreError, TokenError, agent_entry, authorization,
     endpoint_entry, random_secret, registry_entry, store_entry,
 };
 pub use provider::Provider;
 pub use roles::Missing;
-pub use scopes::{AppScopes, check_scopes, state_scopes};
+pub use scopes::{AppScopes, check_scopes, desk_scopes};
 pub use secrecy::{ExposeSecret, SecretString};
 pub use secret::{AccessToken, RefreshToken};
 pub use session::{Active, Exchange, Live, Locked, Refreshing, Session, SignedOut, SigningIn, Why};

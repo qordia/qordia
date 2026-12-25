@@ -71,10 +71,10 @@ function placeOf(agent: TestApp): { desk: AgentDesk; end: () => void } {
     handlers.add(handler);
     return { unsubscribe: () => handlers.delete(handler) };
   };
-  const { agent: tools, fdc3 } = agent;
+  const { agent: tools, fdc3, gateway } = agent;
   const close = () => Promise.resolve();
   return {
-    desk: { agent: tools, fdc3: () => Promise.resolve(fdc3), onConnectionChange, close },
+    desk: { agent: tools, gateway, fdc3: () => Promise.resolve(fdc3), onConnectionChange, close },
     end,
   };
 }

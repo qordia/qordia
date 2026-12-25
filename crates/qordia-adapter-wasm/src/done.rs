@@ -26,6 +26,8 @@ pub(crate) struct Done {
     pub(crate) notifications: Vec<(String, String)>,
     /// Each approval the user is asked for from now, in order.
     pub(crate) approvals: Vec<Asked>,
+    /// What agents ask of models and MCP servers, in order.
+    pub(crate) outward: Vec<Value>,
 }
 
 /// An approval, as its window says it.

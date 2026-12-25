@@ -4,7 +4,7 @@
 
 use std::ops::ControlFlow::{self, Break, Continue};
 
-use qordia_agents::{Act, Asked, Does, Tool};
+use qordia_agents::{Act, Asked, Does, Refusal, Tool};
 use qordia_audit::TraceId;
 use qordia_core::{AppId, InstanceId};
 use qordia_fdc3::Handler;
@@ -110,6 +110,8 @@ impl Runtime {
                 }
                 Ok(Continue(Plan::Ask(raise, act)))
             }
+            // Only the gateway uses it, so no grant gives it for a call.
+            Does::Outside => Err(Refusal::NotForAgents.into()),
         }
     }
 

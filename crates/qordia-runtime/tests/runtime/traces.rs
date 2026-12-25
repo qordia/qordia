@@ -5,6 +5,7 @@ use core::time::Duration;
 use qordia_audit::{Attribute, Span, SpanKind, TraceId};
 use qordia_core::Clock as _;
 use qordia_permissions::Command;
+use qordia_runtime::Reported;
 use qordia_types::ErrorCode;
 use qordia_types::audit_event_v1::{ApprovalAnswer, AuditType};
 use qordia_windows::fakes::Request;
@@ -13,6 +14,7 @@ use serde_json::json;
 use crate::agent_tools::call;
 use crate::agents::{instrument, records};
 use crate::approvals;
+use crate::gateway;
 use crate::support::{Desk, app, desk};
 
 /// The spans kept since the desk opened, from the first whose name is `first`.
@@ -170,4 +172,20 @@ fn the_trace_id_of_a_call_is_in_its_record_and_on_the_context_it_sends() {
     let secret = json!({ "name": "find_apps", "traceId": "what the user said" });
     let (code, _) = desk.call(&agent, Command::CallTool, &secret).error();
     assert_eq!(code, ErrorCode::InvalidInput);
+}
+
+#[test]
+fn a_request_outside_the_desk_has_one_span_and_its_parts_none() {
+    let (desk, agent) = gateway::desk();
+    let before = desk.traced.spans().len();
+    let first = json!({ "callId": "a", "body": "" });
+    desk.call(&agent, Command::GatewayWrite, &first).ok();
+    gateway::send(&desk, &agent, "a", gateway::CLAUDE, &gateway::ask());
+    let id = gateway::sent(&desk);
+    gateway::report(&desk, id, Reported::Began(200, Vec::new()));
+    gateway::reads(&desk, &agent, "a");
+    gateway::report(&desk, id, Reported::Part(b"hi".to_vec()));
+    let spans = desk.traced.spans().split_off(before);
+    let names: Vec<&str> = spans.iter().map(|span| span.name.as_str()).collect();
+    assert_eq!(names, ["gateway_send"]);
 }

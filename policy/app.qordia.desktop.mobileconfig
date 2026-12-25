@@ -21,6 +21,11 @@
 								<true/>
 								<key>AgentsEnabled</key>
 								<true/>
+								<key>AllowedAgentEndpoints</key>
+								<array>
+									<string>https://api.anthropic.com/</string>
+									<string>https://mcp.acme.example/</string>
+								</array>
 								<key>AllowedAgents</key>
 								<array>
 									<string>acme-assistant</string>

@@ -92,15 +92,12 @@ impl Network {
 
     /// A client that follows `redirects`, gives up on a request after `timeout`, and keeps its
     /// connections as `connections` says. With `silence`, it also gives up on a server that takes
-    /// that long to connect or to send the next bytes, even on a request given longer.
+    /// that long, or [`CONNECTING`], to connect, or that long to send the next bytes, even on a request
+    /// given longer.
     ///
     /// # Errors
     ///
     /// [`NetworkError`] when the client cannot be made.
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the one place a client is made (ADR 0012)"
-    )]
     pub(crate) fn client(
         &self,
         redirects: Policy,
@@ -108,6 +105,21 @@ impl Network {
         connections: Connections,
         silence: Option<Duration>,
     ) -> Result<reqwest::Client, NetworkError> {
+        built(self.builder(redirects, timeout, connections, silence))
+    }
+
+    /// What [`Self::client`] makes a client from.
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the one place a client is made (ADR 0012)"
+    )]
+    pub(crate) fn builder(
+        &self,
+        redirects: Policy,
+        timeout: Duration,
+        connections: Connections,
+        silence: Option<Duration>,
+    ) -> reqwest::ClientBuilder {
         let client = reqwest::Client::builder();
         #[cfg(windows)]
         let client = client.proxy(Tunnel::proxy(&self.tunnel));
@@ -120,14 +132,19 @@ impl Network {
             Connections::Briefly => client.pool_idle_timeout(BRIEFLY),
             Connections::EachRequest => client.pool_max_idle_per_host(0),
         };
-        let client = match silence {
-            Some(silence) => client.connect_timeout(silence).read_timeout(silence),
+        match silence {
+            Some(silence) => client
+                .connect_timeout(silence.min(CONNECTING))
+                .read_timeout(silence),
             None => client,
-        };
-        client
-            .build()
-            .map_err(|error| NetworkError(error.to_string()))
+        }
     }
+}
+
+/// The client that `builder` describes.
+pub(crate) fn built(builder: reqwest::ClientBuilder) -> Result<reqwest::Client, NetworkError> {
+    let client = builder.build();
+    client.map_err(|error| NetworkError(error.to_string()))
 }
 
 /// TLS that the operating system checks, trusting `roots` too, and presenting a certificate from
@@ -193,6 +210,10 @@ fn client(issuers: &[&str]) -> Option<Arc<dyn ResolvesClientCert>> {
         None
     }
 }
+
+/// The longest that a client with a limit on silence takes to connect: more than the tunnel gives
+/// itself to try each proxy, and then TLS.
+const CONNECTING: Duration = Duration::from_secs(40);
 
 /// How long a client keeps a connection open for its next request to the same server.
 #[derive(Clone, Copy)]

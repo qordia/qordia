@@ -74,6 +74,7 @@ program may check its `code`:
 | `state` | `get`, `set`, `delete` and `subscribe`, as in the [platform SDK](platform.md). |
 | `auth` | `getToken(scopes)`, `getUser()`, `onSignOut(handler)` and `onSessionChange(handler)`, as in the platform SDK. |
 | `agent` | `tools()` and `call(tool, input)`, for an app that the desk's manifest makes an [agent](agents.md). The desk asks its user to approve what changes something, so its calls, and those of `fdc3`, may take a minute more. |
+| `gateway` | `fetch`, for the agent's [models and MCP servers](gateway.md). The desk signs in there. |
 | `onConnectionChange(handler)` | Calls `handler` with `'reconnecting'`, `'connected'` or `'closed'` as the connection drops, comes back or ends. |
 | `close()` | Leaves the desk. The program exits once nothing else keeps it running. |
 
@@ -88,7 +89,7 @@ are asked again when the agent joins again after a drop, unless they allowed it 
 they do not let it in then, or stop it, its connection closes for good.
 
 A program that acts only when its own user or a model says so, such as an MCP server, joins with
-`connectAgent` instead. That asks nobody until the program first uses a tool or FDC3:
+`connectAgent` instead. That asks nobody until the program first uses a tool, the gateway or FDC3:
 
 ```js
 import { connectAgent } from '@qordia/node';
@@ -101,8 +102,8 @@ const fdc3 = await desk.fdc3();
 ```
 
 It takes the options of `connect` except `reconnect`, as its place on the desk ends with its connection:
-join again when the agent is next used. It resolves to `agent`, `fdc3()`, `onConnectionChange` and
-`close`. An app that is no agent is refused with `permission_denied`.
+join again when the agent is next used. It resolves to `agent`, `gateway`, `fdc3()`,
+`onConnectionChange` and `close`. An app that is no agent is refused with `permission_denied`.
 
 ## When the desk goes away
 

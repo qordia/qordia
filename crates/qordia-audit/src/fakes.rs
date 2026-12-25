@@ -15,8 +15,8 @@ use qordia_types::state_v1::{DocumentKind, DocumentScope};
 use url::Url;
 
 use crate::{
-    AgentEvent, Asking, AuditSink, Auditor, Caller, Context, Event, Failure, Origin, Place,
-    Received, RuntimeFailure, Sealed, Span, Telemetry, ToolUse, TraceId, record,
+    AgentEvent, Asking, AuditSink, Auditor, Caller, Context, Event, Failure, ModelUse, Origin,
+    Place, Reached, Received, RuntimeFailure, Sealed, Span, Telemetry, ToolUse, TraceId, record,
 };
 
 pub use fleet::{MemoryFleet, check_fleet, heartbeat};
@@ -275,17 +275,38 @@ fn the_rest<'a>(about: &'a About, refused: Failure<'a>) -> Vec<Event<'a>> {
         },
     ];
     rest.extend(over_the_bridge(app, instance));
-    rest.extend(of_an_agent(about, refused).map(Event::Agent));
+    rest.extend(of_an_agent(about, refused).into_iter().map(Event::Agent));
     rest
 }
 
-fn of_an_agent<'a>(about: &'a About, refused: Failure<'a>) -> [AgentEvent<'a>; 5] {
+fn of_an_agent<'a>(about: &'a About, refused: Failure<'a>) -> Vec<AgentEvent<'a>> {
     let About {
         app,
         instance,
         program,
         ..
     } = about;
+    let agent = Caller::App(app, instance);
+    let context = Received {
+        context_type: "fdc3.instrument",
+        channel: Some("fdc3.channel.1"),
+        from: "blotter",
+    };
+    let mut events = vec![
+        AgentEvent::Connected {
+            agent,
+            program: Some(program),
+        },
+        AgentEvent::Stopped(agent),
+        AgentEvent::Received { agent, context },
+        AgentEvent::Rejected { app, why: refused },
+    ];
+    events.extend(uses(agent));
+    events
+}
+
+/// What `agent` used: a tool of the desk, one of an MCP server, and a model.
+fn uses(agent: Caller<'_>) -> [AgentEvent<'_>; 3] {
     let tool = ToolUse {
         name: "get_context",
         input_bytes: 40,
@@ -293,26 +314,41 @@ fn of_an_agent<'a>(about: &'a About, refused: Failure<'a>) -> [AgentEvent<'a>; 5
         took: Duration::from_millis(12),
         approval: None,
         trace: TraceId::parse("0af7651916cd43dd8448eb211c80319c"),
+        at: None,
     };
-    let context = Received {
-        context_type: "fdc3.instrument",
-        channel: Some("fdc3.channel.1"),
-        from: "blotter",
-    };
-    let agent = Caller::App(app, instance);
-    [
-        AgentEvent::Connected {
-            agent,
-            program: Some(program),
+    let model = ModelUse {
+        at: Reached {
+            endpoint: "claude",
+            status: Some(200),
         },
-        AgentEvent::Stopped(agent),
+        name: Some("claude-opus-5-6"),
+        took: Duration::from_secs(9),
+        input_tokens: Some(1200),
+        output_tokens: Some(340),
+    };
+    [
         AgentEvent::Called {
             agent,
             tool,
             failed: None,
         },
-        AgentEvent::Received { agent, context },
-        AgentEvent::Rejected { app, why: refused },
+        AgentEvent::Called {
+            agent,
+            tool: ToolUse {
+                name: "github__search_issues",
+                at: Some(Reached {
+                    endpoint: "github",
+                    status: Some(200),
+                }),
+                ..tool
+            },
+            failed: None,
+        },
+        AgentEvent::ModelCalled {
+            agent,
+            model,
+            failed: None,
+        },
     ]
 }
 

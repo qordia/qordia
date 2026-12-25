@@ -31,6 +31,8 @@ export type AuditType =
   | 'agent.received'
   | 'agent.rejected'
   | 'agent.interrupted'
+  | 'endpoint.rejected'
+  | 'model.called'
   | 'approval.asked'
   | 'approval.answered'
   | 'app.launched'
@@ -172,6 +174,14 @@ export interface AuditRecord {
    * The program that an agent runs in, outside the desk: `approval.asked` and `approval.answered` about letting it in, and `agent.connected`.
    */
   program?: AuditProgram;
+  /**
+   * The model or MCP server outside the desk that it is about.
+   */
+  endpoint?: AuditEndpoint;
+  /**
+   * What an agent asked of a model.
+   */
+  model?: AuditModel;
   /**
    * The approval it is about, or that allowed an agent's use of a tool.
    */
@@ -365,7 +375,7 @@ export interface AuditTool {
    */
   inputBytes?: number;
   /**
-   * The size of what the agent got, as JSON: 0 when it was refused or failed.
+   * The size of what the agent got: 0 when it was refused or failed. It is as JSON, but for a tool of an MCP server, where it is the size of the reply.
    */
   outputBytes?: number;
   /**
@@ -376,6 +386,46 @@ export interface AuditTool {
    * The trace id that the agent gave the call, if it gave one, which the FDC3 metadata of what the call sent has too.
    */
   traceId?: string;
+}
+/**
+ * A model or an MCP server outside the desk, which agents call through it.
+ *
+ * This interface was referenced by `AuditRecord`'s JSON-Schema
+ * via the `definition` "AuditEndpoint".
+ */
+export interface AuditEndpoint {
+  /**
+   * Its id in the desk's manifest.
+   */
+  id: string;
+  /**
+   * The HTTP status of its reply. Missing if none came.
+   */
+  status?: number;
+}
+/**
+ * One request of an agent's to a model: never what the agent asked or what the model wrote.
+ *
+ * This interface was referenced by `AuditRecord`'s JSON-Schema
+ * via the `definition` "AuditModel".
+ */
+export interface AuditModel {
+  /**
+   * The model, as the body of the request names it. Missing if it does not.
+   */
+  name?: string;
+  /**
+   * The tokens that the model read, those it had cached included. Missing if the reply does not count them.
+   */
+  inputTokens?: number;
+  /**
+   * The tokens that the model wrote. Missing if the reply does not count them.
+   */
+  outputTokens?: number;
+  /**
+   * How long it took to the end of the reply, in milliseconds.
+   */
+  durationMs: number;
 }
 /**
  * The program behind an agent's connection, as far as the desk can tell.

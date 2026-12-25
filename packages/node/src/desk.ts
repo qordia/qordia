@@ -1,5 +1,11 @@
 import type { AppIdentifier, DesktopAgent } from '@finos/fdc3-standard';
-import { type Auth, type State, type ThisAgent, createPlatform } from '@qordia/platform';
+import {
+  type Auth,
+  type Gateway,
+  type State,
+  type ThisAgent,
+  createPlatform,
+} from '@qordia/platform';
 import { QordiaError, createConnection } from '@qordia/protocol';
 import {
   type AgentMessage,
@@ -43,6 +49,8 @@ export interface Desk {
   readonly auth: Pick<Auth, 'getToken' | 'getUser' | 'onSignOut' | 'onSessionChange'>;
   /** What the program may do as one of the desk's agents, as in `@qordia/platform`. */
   readonly agent: ThisAgent;
+  /** The way of the desk's agents to models and MCP servers, as in `@qordia/platform`. */
+  readonly gateway: Gateway;
   /** Calls `handler` each time the connection to the desk drops, comes back or closes. */
   onConnectionChange(handler: (state: ConnectionState) => void): { unsubscribe(): void };
   /** Leaves the desk. */
@@ -50,10 +58,14 @@ export interface Desk {
 }
 
 /** An agent's place on the desk, which ends with its connection. */
-export interface AgentDesk extends Pick<Desk, 'agent' | 'onConnectionChange' | 'close'> {
+export interface AgentDesk extends Pick<
+  Desk,
+  'agent' | 'gateway' | 'onConnectionChange' | 'close'
+> {
   /**
    * Standard FDC3 3.0, as in `Desk`, which starts the first time that the program asks for it. The
-   * desk asks its user to let the agent in for that, as for its first call of a tool.
+   * desk asks its user to let the agent in for that, as for its first call of a tool or its first
+   * request through the gateway.
    */
   fdc3(): Promise<DesktopAgent>;
 }
@@ -94,6 +106,7 @@ export async function connectTo(options: ConnectOptions, place: Place, open: Ope
       state: state.state,
       auth: platform.auth,
       agent: platform.agent,
+      gateway: platform.gateway,
       onConnectionChange: (handler) => link.onChange(handler),
       close: () => link.close(),
     };
@@ -110,10 +123,11 @@ export async function connectAgentTo(
   open: Open,
 ): Promise<AgentDesk> {
   const link = await openLink(options, place, (url) => open(`${url}/agent`), false);
-  const { agent } = createPlatform(createConnection(link.ipc));
+  const { agent, gateway } = createPlatform(createConnection(link.ipc));
   let started: Promise<DesktopAgent> | undefined;
   return {
     agent,
+    gateway,
     fdc3: () => (started ??= desktopAgent(link).then(({ fdc3 }) => fdc3)),
     onConnectionChange: (handler) => link.onChange(handler),
     close: () => link.close(),

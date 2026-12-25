@@ -2,11 +2,12 @@ import type { Connection } from '@qordia/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createAgent } from './agent';
+import { joining } from './joining';
 
 /** An agent's calls, over a connection that answers each with `answer`. */
 function page(answer: unknown = null) {
   const invoke = vi.fn(() => Promise.resolve(answer));
-  return { agent: createAgent({ invoke } as unknown as Connection), invoke };
+  return { agent: createAgent({ invoke } as unknown as Connection, joining()), invoke };
 }
 
 afterEach(() => {
@@ -47,7 +48,7 @@ describe('agent.call', () => {
     const invoke = vi.fn((command: string) =>
       command === 'call_tool' ? new Promise(() => undefined) : Promise.resolve(null),
     );
-    const agent = createAgent({ invoke } as unknown as Connection);
+    const agent = createAgent({ invoke } as unknown as Connection, joining());
     const gaveUp = new AbortController();
     const call = agent.call('open_app', { appId: 'chart' }, { signal: gaveUp.signal });
     await vi.waitFor(() => {

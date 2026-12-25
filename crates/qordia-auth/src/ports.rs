@@ -188,6 +188,13 @@ pub fn endpoint_entry(origin: &str) -> String {
     format!("endpoint:{origin}")
 }
 
+/// The entry of the key that the agents of the desk with the id `desk` sign in to `endpoint` with, a model or
+/// an MCP server: one for each origin. No other desk uses it, or a desk that a link opens could spend it.
+#[must_use]
+pub fn agent_entry(desk: &str, endpoint: &Url) -> String {
+    format!("agent:{desk} {}", endpoint.origin().ascii_serialization())
+}
+
 /// The `Authorization` that sends `token`, as kept in an entry: a token alone goes after `scheme`,
 /// such as `Bearer`, and a value with a space in it, which a token never has, is a whole one,
 /// such as `Basic …` or `Api-Token …`, sent as it is. `None` for a blank one.

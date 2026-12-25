@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 export type * from './generated/index';
+export { fromBase64, toBase64 } from './base64';
 export {
   type Connection,
   type DeskEvent,

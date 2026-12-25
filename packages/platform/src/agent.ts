@@ -1,5 +1,6 @@
-import type { DesktopAgent } from '@finos/fdc3-standard';
 import type { AgentTool, Connection } from '@qordia/protocol';
+
+import { giveUp, unlessAborted } from './abort';
 
 /** What a call of a tool may say besides its input. */
 export interface CallOptions {
@@ -29,43 +30,18 @@ export interface ThisAgent {
   call(tool: string, input?: Record<string, unknown>, options?: CallOptions): Promise<unknown>;
 }
 
-export function createAgent(connection: Connection): ThisAgent {
-  // The desk answers some tools through its FDC3 agent, which a page joins only once it has loaded.
-  // `window.fdc3` waits for that, so its first answer tells.
-  let joined: Promise<unknown> | undefined;
-  const join = async (): Promise<unknown> => {
-    const { fdc3 } = globalThis as { fdc3?: DesktopAgent };
-    return fdc3?.getInfo().catch(() => undefined);
-  };
+/** The agent over `connection`, whose calls wait until it has `joined` the desk. */
+export function createAgent(connection: Connection, joined: () => Promise<unknown>): ThisAgent {
   return {
     tools: () => connection.invoke('list_tools'),
     call: async (name, input = {}, { traceId, signal } = {}) => {
-      await (joined ??= join());
+      await joined();
       signal?.throwIfAborted();
       const callId = signal && crypto.randomUUID();
       const answer = connection.invoke('call_tool', { name, input, traceId, callId });
       return signal === undefined
         ? answer
-        : unlessAborted(answer, signal, () => connection.invoke('cancel_tool', { callId }));
+        : unlessAborted(answer, signal, giveUp(connection, callId));
     },
   };
-}
-
-/** `answer`, or why `signal` aborted, if that comes first: then it is told to `cancel`. */
-function unlessAborted<T>(
-  answer: Promise<T>,
-  signal: AbortSignal,
-  cancel: () => Promise<unknown>,
-): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const abort = () => {
-      // The desk refuses the call as it is cancelled, or the connection is gone and so is the call.
-      cancel().catch(() => undefined);
-      reject(signal.reason as Error);
-    };
-    signal.addEventListener('abort', abort, { once: true });
-    answer.then(resolve, reject).finally(() => {
-      signal.removeEventListener('abort', abort);
-    });
-  });
 }

@@ -29,22 +29,38 @@ pub(crate) fn policies(machine: Value, user: Value) -> Policies {
     admit_runtime(read_policy(&FakeSource(Ok(read))), &VERSION, unaudited()).unwrap()
 }
 
-/// The desk with agents as `policies` let it open, with a start workspace of one of them, and the
+/// The desk at `location`, with agents and as `change` leaves it, as `policies` let it open, and the
 /// records of its loading.
-fn open(policies: &Policies) -> (Manifest, Arc<RecordedAudit>) {
+fn load(
+    location: &str,
+    policies: &Policies,
+    change: impl FnOnce(&mut Value),
+) -> (Manifest, Arc<RecordedAudit>) {
     let mut desk: Value = serde_json::from_slice(&desk_bytes()).unwrap();
     push_agents(&mut desk);
-    desk["platform"]["startWorkspace"] = json!("ask");
-    let apps = json!([{ "appId": "assistant" }, { "appId": "risk" }]);
-    desk["workspaces"] = json!([{ "id": "ask", "title": "Ask", "apps": apps }]);
-    let served = Served::default().page(DESK, desk.to_string().as_bytes());
+    change(&mut desk);
+    let served = Served::default().page(location, desk.to_string().as_bytes());
     let (audit, sink) = recorded(clock());
     let oversight = Oversight {
         policies,
         audit: &audit,
     };
-    let loaded = now(load_manifest(&link(DESK), oversight, &served, NO_COPIES));
+    let loaded = now(load_manifest(
+        &link(location),
+        oversight,
+        &served,
+        NO_COPIES,
+    ));
     (loaded.unwrap().0, sink)
+}
+
+/// The desk as `policies` let it open, with a start workspace of one of its agents.
+fn open(policies: &Policies) -> (Manifest, Arc<RecordedAudit>) {
+    load(DESK, policies, |desk| {
+        desk["platform"]["startWorkspace"] = json!("ask");
+        let apps = json!([{ "appId": "assistant" }, { "appId": "risk" }]);
+        desk["workspaces"] = json!([{ "id": "ask", "title": "Ask", "apps": apps }]);
+    })
 }
 
 /// The agents on the desk of `manifest`.
@@ -75,6 +91,70 @@ fn an_agent_that_policy_refuses_is_off_the_desk_with_a_record() {
     desk.runtime.start();
     let refused = desk.runtime.launch_app(&app("assistant")).unwrap_err();
     assert_eq!(refused.to_string(), "the desk has no app `assistant`");
+}
+
+/// The ids of the desk's endpoints as `policies` let it open from `location`, and for each one left
+/// out, its id and the start of the reason in its record.
+fn endpoints(location: &str, policies: &Policies) -> (Vec<String>, Vec<(String, String)>) {
+    let endpoint = |id: &str, url: &str| json!({ "id": id, "kind": "model", "url": url, "auth": { "type": "none" } });
+    let (manifest, sink) = load(location, policies, |desk| {
+        desk["agents"] = json!({ "endpoints": [
+            endpoint("claude", "https://api.anthropic.com/v1/"),
+            endpoint("local", "http://localhost:11434/v1/"),
+            endpoint("own", "https://models.acme.example/"),
+        ] });
+    });
+    let has = manifest.endpoints().iter().map(|it| it.id.clone());
+    let rejected = sink.records().into_iter().filter_map(|record| {
+        let endpoint = record.endpoint?;
+        assert_eq!(record.type_, AuditType::EndpointRejected);
+        assert_eq!(record.code, Some(ErrorCode::PermissionDenied));
+        let reason = record.reason.unwrap();
+        Some((endpoint.id, reason.split(':').next().unwrap().to_owned()))
+    });
+    (has.collect(), rejected.collect())
+}
+
+#[test]
+fn an_endpoint_that_policy_refuses_is_off_the_desk_with_a_record() {
+    let here = "http://localhost:8080/qordia.json";
+    let set = |urls: Value| json!({ "AllowedAgentEndpoints": urls });
+    let all = ["claude", "local", "own"];
+    assert_eq!(
+        endpoints(here, &policies(json!({}), json!({}))),
+        (all.map(str::to_owned).to_vec(), vec![])
+    );
+    let machine = set(json!([
+        "https://api.anthropic.com/",
+        "http://localhost:11434/v1/"
+    ]));
+    let user = set(json!([
+        "https://api.anthropic.com/v1/",
+        "https://models.acme.example/"
+    ]));
+    let (has, rejected) = endpoints(here, &policies(machine, user));
+    assert_eq!(has, ["claude"]);
+    let by = |level: &str| format!("{level} policy, AllowedAgentEndpoints");
+    assert_eq!(
+        rejected,
+        [
+            ("local".to_owned(), by("user")),
+            ("own".to_owned(), by("machine"))
+        ]
+    );
+    for unreadable in [json!([]), json!("https://api.anthropic.com/")] {
+        let (has, _) = endpoints(here, &policies(set(unreadable), json!({})));
+        assert!(has.is_empty(), "{has:?}");
+    }
+}
+
+#[test]
+fn a_desk_from_the_network_never_reaches_this_computer() {
+    let set = json!({ "AllowedAgentEndpoints": ["http://localhost:11434/", "https://models.acme.example/"] });
+    let (has, rejected) = endpoints(DESK, &policies(set, json!({})));
+    assert_eq!(has, ["own"]);
+    let kept_from = "a desk from the network may not reach this computer's own services";
+    assert_eq!(rejected[1], ("local".to_owned(), kept_from.to_owned()));
 }
 
 proptest! {

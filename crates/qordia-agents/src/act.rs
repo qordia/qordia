@@ -51,6 +51,13 @@ pub enum Act {
     Restore(String),
     /// Show the user a notification.
     Notify,
+    /// Use a tool of an MCP server.
+    Outside {
+        /// The server's endpoint.
+        endpoint: String,
+        /// The tool, by the server's name for it.
+        tool: String,
+    },
 }
 
 /// How much an act that is allowed until sign-out covers.
@@ -145,7 +152,11 @@ impl Act {
             | Self::Clear(_)
             | Self::Replace(_)
             | Self::Restore(_) => Scope::Same,
-            Self::Share(_) | Self::Raise { .. } | Self::Open(_) | Self::Notify => Scope::AnyContent,
+            Self::Share(_)
+            | Self::Raise { .. }
+            | Self::Open(_)
+            | Self::Notify
+            | Self::Outside { .. } => Scope::AnyContent,
             Self::Arrange { .. } => Scope::AnyWindow,
         })
     }

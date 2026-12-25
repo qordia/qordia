@@ -1,6 +1,6 @@
 [package]
 name = "qordia-adapter-http"
-description = "Manifests, sign-in and synced state over HTTPS: the Fetch, IdpClient, Browser and StateService ports."
+description = "Manifests, sign-in and synced state over HTTPS: the Fetch, IdpClient, Browser, StateService and Outbound ports."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -17,6 +17,7 @@ axum = { workspace = true, features = ["json"] }
 jsonwebtoken = { workspace = true }
 opentelemetry-proto = { workspace = true }
 prost = { workspace = true }
+qordia-agents = { workspace = true }
 qordia-audit = { workspace = true }
 qordia-auth = { workspace = true }
 qordia-core = { workspace = true }
@@ -31,7 +32,7 @@ rustls-platform-verifier = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
-tokio = { workspace = true, features = ["io-util", "net", "rt", "rt-multi-thread", "sync", "time"] }
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "rt-multi-thread", "sync", "time"] }
 tokio-rustls = { workspace = true }
 tracing = { workspace = true }
 tracing-subscriber = { workspace = true }

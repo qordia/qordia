@@ -1,13 +1,10 @@
-import { spawnSync } from 'node:child_process';
 import { resolve } from 'node:path';
 
 import type { Command } from 'commander';
 
 import { deskManifest } from '../desk';
+import { ask } from '../runtime/ask';
 import { findRuntime } from '../runtime/find';
-
-/** How long the runtime has to write the diagnostics. */
-const WAIT_MS = 5 * 60_000;
 
 export function diagnosticsCommands(program: Command): void {
   program
@@ -26,19 +23,6 @@ export function diagnosticsCommands(program: Command): void {
       const time = new Date().toISOString().replace(/[:.]/g, '-');
       const zip = resolve(file ?? `qordia-diagnostics-${time}.zip`);
       const args = ['--diagnostics', zip, '--manifest', desk.manifest];
-      // With stderr a pipe, the runtime, a windowed program on Windows, answers there, not in a
-      // dialog.
-      const ran = spawnSync(runtime.program, args, {
-        encoding: 'utf8',
-        stdio: ['ignore', 'ignore', 'pipe'],
-        timeout: WAIT_MS,
-      });
-      if ((ran.error as NodeJS.ErrnoException | undefined)?.code === 'ETIMEDOUT') {
-        throw new Error(`the runtime wrote no diagnostics in ${String(WAIT_MS / 60_000)} minutes`);
-      }
-      if (ran.error !== undefined) throw ran.error;
-      process.stderr.write(ran.stderr);
-      if (ran.signal !== null) throw new Error(`the runtime was ended by ${ran.signal}`);
-      process.exitCode = ran.status ?? 1;
+      ask(runtime.program, args, { minutes: 5 });
     });
 }

@@ -1,5 +1,7 @@
 //! What one agent may do, and what each thing it asks for comes to.
 
+mod outside;
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
@@ -16,7 +18,7 @@ use qordia_types::manifest_v1::{ClipboardReach, DeskTool, ToolRisk};
 use serde_json::{Map, Value};
 
 use crate::approvals::{Approving, Permit};
-use crate::catalogue::{Catalogue, Tool};
+use crate::catalogue::{Catalogue, Does, Tool};
 use crate::refusal::Refusal;
 
 /// What an agent asks for, whichever API it asks through.
@@ -39,6 +41,8 @@ pub struct Grant {
     /// Whether the person at the desk stopped the agent, so that it may use nothing any more.
     stopped: bool,
     tools: BTreeSet<String>,
+    /// The ids of the endpoints it may call.
+    endpoints: BTreeSet<String>,
     /// The context types it listens for on the user channels.
     on_user_channels: BTreeSet<String>,
     /// Those it listens for on each app channel.
@@ -50,7 +54,7 @@ impl Grant {
     /// says. `None` for an app that is no agent, which has no such rules.
     #[must_use]
     pub fn of(app: &App, catalogue: &Arc<Catalogue>, approving: Approving) -> Option<Self> {
-        let tools = &app.record.agent.as_ref()?.tools;
+        let agent = app.record.agent.as_ref()?;
         let interop = app.record.interop.clone().unwrap_or_default();
         let on_user_channels = interop.user_channels.unwrap_or_default().listens_for;
         let mut on_app_channels: BTreeMap<_, BTreeSet<_>> = BTreeMap::new();
@@ -62,7 +66,8 @@ impl Grant {
             catalogue: Arc::clone(catalogue),
             approving,
             stopped: false,
-            tools: tools.iter().cloned().collect(),
+            tools: agent.tools.iter().cloned().collect(),
+            endpoints: agent.endpoints.iter().cloned().collect(),
             on_user_channels: on_user_channels.into_iter().collect(),
             on_app_channels,
         })
@@ -160,9 +165,12 @@ impl Grant {
     #[must_use]
     pub fn call(&self, name: &str, input: &Map<String, Value>) -> Asked<'_> {
         if name == DeskTool::GetContext.to_string() {
-            self.reading(input.get("channelId").and_then(Value::as_str))
-        } else {
-            self.named(name)
+            return self.reading(input.get("channelId").and_then(Value::as_str));
+        }
+        match self.named(name) {
+            // Only the gateway calls it: see `outside`.
+            Asked::Tool(tool) if matches!(tool.does, Does::Outside) => Asked::Never,
+            asked => asked,
         }
     }
 
@@ -202,9 +210,12 @@ impl Grant {
                     Asked::Own
                 }
             }
-            // What it uses has rules of its own: see `call`.
+            // What it uses has rules of its own: see `call` and `outside`.
             Command::CallTool
             | Command::CancelTool
+            | Command::GatewayRead
+            | Command::GatewaySend
+            | Command::GatewayWrite
             | Command::ListTools
             | Command::CurrentModule
             | Command::CurrentWindow

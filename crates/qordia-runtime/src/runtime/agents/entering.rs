@@ -83,11 +83,11 @@ impl Door {
         self.stage == Stage::Idle
     }
 
-    /// Takes out the call of a tool with the id `call_id` that waits: the reply to it. A program that
-    /// then waits for nothing asks for nothing. While the desk takes what the program sent, it may have
+    /// Takes out the calls with the id `call_id` that wait: the replies to them. A program that then
+    /// waits for nothing asks for nothing. While the desk takes what the program sent, it may have
     /// just taken that call, so giving up on it waits behind the rest.
     pub(super) fn withdraw(&mut self, call_id: &str) -> Result<Vec<Reply>, CoreError> {
-        let is = |sent: &Sent| matches!(sent, Sent::Call(Command::CallTool, args, _) if args["callId"] == call_id);
+        let is = |sent: &Sent| matches!(sent, Sent::Call(_, args, _) if args["callId"] == call_id);
         let (withdrawn, waiting) = mem::take(&mut self.waiting).into_iter().partition(is);
         self.waiting = waiting;
         match self.stage {

@@ -52,6 +52,12 @@ pub(crate) fn push_agents(manifest: &mut Value) {
     manifest["apps"].as_array_mut().unwrap().extend(apps);
 }
 
+/// The entry of the app `id` in `manifest`.
+pub(crate) fn listed<'a>(manifest: &'a mut Value, id: &str) -> &'a mut Value {
+    let mut apps = manifest["apps"].as_array_mut().unwrap().iter_mut();
+    apps.find(|app| app["appId"] == id).unwrap()
+}
+
 /// A desk with agents, which nobody signs in to.
 pub(crate) fn desk() -> Desk {
     desk_with(|_| {})

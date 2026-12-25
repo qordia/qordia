@@ -5,8 +5,7 @@ use core::time::Duration;
 use std::sync::Arc;
 
 use qordia_auth::SecretStore;
-use qordia_core::describe;
-use reqwest::header::{CONTENT_TYPE, HeaderMap, RETRY_AFTER};
+use reqwest::header::{AUTHORIZATION, CONTENT_TYPE, HeaderMap, RETRY_AFTER};
 use reqwest::redirect::Policy;
 use reqwest::{Client, RequestBuilder, Response, StatusCode};
 use url::Url;
@@ -15,7 +14,7 @@ use crate::SILENCE;
 use crate::endpoint::Token;
 use crate::network::{Connections, Network};
 use crate::queue::{Destination, Queued, Refused};
-use crate::{authorized, under};
+use crate::{authorized, failed, under};
 
 /// The longest a place may take to take a batch.
 const POST_TIMEOUT: Duration = Duration::from_secs(10);
@@ -92,12 +91,11 @@ impl<T: Send + Sync + 'static> Destination<T> for Post<T> {
 pub(crate) async fn sent(request: RequestBuilder, token: &Token) -> Result<Response, Refused> {
     let mut request = request;
     if let Some(authorization) = token.authorization() {
-        request = authorized(request, authorization)
+        request = authorized(request, AUTHORIZATION.as_str(), authorization)
             .ok_or_else(|| Refused::Never("its token holds what no header may".to_owned()))?;
     }
     let response = request.send().await;
-    // Without the URL, whose query may hold a key.
-    response.map_err(|error| Refused::again(describe(&error.without_url())))
+    response.map_err(|error| Refused::again(failed(error)))
 }
 
 /// Whether the place took the batch, by its answer `status` with `headers`.

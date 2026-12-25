@@ -9,7 +9,9 @@ use qordia_types::ErrorCode;
 use qordia_types::audit_event_v1::{ApprovalAnswer, AuditType};
 use serde_json::{Value, json};
 
-use crate::agents::{broadcast, desk, desk_with, instrument, join_red, records, sent_to, uses};
+use crate::agents::{
+    broadcast, desk, desk_with, instrument, join_red, listed, records, sent_to, uses,
+};
 use crate::approvals;
 use crate::bridge::joined as join_bridge;
 use crate::support::{Answered, Desk};
@@ -290,9 +292,7 @@ fn a_channel_that_nobody_has_opened_has_no_context() {
 fn an_agent_hears_of_other_windows_only_if_it_may_list_them() {
     let hears = |tools: Value| {
         let desk = desk_with(|manifest| {
-            let apps = manifest["apps"].as_array_mut().unwrap();
-            let assistant = apps.iter_mut().find(|app| app["appId"] == "assistant");
-            assistant.unwrap()["agent"]["tools"] = tools;
+            listed(manifest, "assistant")["agent"]["tools"] = tools;
         });
         let agent = desk.open("assistant");
         let own = desk.events.take();

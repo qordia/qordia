@@ -6,7 +6,10 @@
 mod approving;
 mod at_work;
 mod cancelling;
+mod carrying;
 mod entering;
+mod exchanges;
+mod gateway;
 mod phrases;
 mod planning;
 mod rules;
@@ -29,6 +32,7 @@ use serde_json::Value;
 pub(super) use self::at_work::AtWork;
 use self::at_work::Happened;
 pub(super) use self::entering::Sent;
+pub(super) use self::exchanges::Tokens;
 pub(super) use self::phrases::CHANGED;
 use self::planning::Plan;
 use self::uses::Use;
@@ -81,6 +85,10 @@ impl Runtime {
                 Happened::Unanswered(waiting) => {
                     self.conclude(*waiting, ApprovalAnswer::AgentLeft);
                 }
+                Happened::Cut(id, exchange) => {
+                    let left = to_platform_error(&RuntimeError::AgentLeft);
+                    self.cut(id, *exchange, Err(left));
+                }
                 Happened::Touched(instance, by) => self.mark_window(&instance, &by),
                 Happened::Received {
                     agent,
@@ -100,9 +108,10 @@ impl Runtime {
         }
     }
 
-    /// Ends the tools that agents still use as the desk ends, so that each has its record.
+    /// Ends what agents still have under way as the desk ends, so that each has its record.
     pub(super) fn end_agents(&self) {
         self.end_approvals(ApprovalAnswer::SessionEnded, |_| true);
+        self.end_exchanges(&RuntimeError::AgentLeft, |_| true);
         let mut work = lock(&self.agents);
         let (used, decided) = (mem::take(&mut work.waiting), mem::take(&mut work.decided));
         drop(work);
@@ -137,24 +146,8 @@ impl Runtime {
         let Some(by) = by else {
             return Some(reply);
         };
-        let Asker { me, grant, .. } = by;
-        let asked = match command {
-            Command::ListTools => {
-                reply(Ok(Answer::Tools(grant.tools())));
-                return None;
-            }
-            Command::CallTool => {
-                self.call_tool(by, args, reply);
-                return None;
-            }
-            Command::CancelTool => {
-                let cancelled = self.cancel_tool(me, args).map(|()| Answer::Passed);
-                reply(cancelled.map_err(|error| to_platform_error(&error)));
-                return None;
-            }
-            command => grant.command(command, args, me),
-        };
-        let tool = match asked {
+        let reply = self.for_agents(by, command, args, reply)?;
+        let tool = match by.grant.command(command, args, by.me) {
             Asked::Own => return Some(reply),
             Asked::Never => {
                 self.deny(by, command, reply);
@@ -186,6 +179,37 @@ impl Runtime {
         None
     }
 
+    /// Answers the call of `command` by `by` if it is one that only agents make. Gives the reply back
+    /// for any other.
+    fn for_agents(
+        &self,
+        by: Asker<'_>,
+        command: Command,
+        args: &Value,
+        reply: Reply,
+    ) -> Option<Reply> {
+        let passed = match command {
+            Command::ListTools => Ok(Answer::Tools(by.grant.tools())),
+            Command::CancelTool => self.cancel_tool(by, args).map(|()| Answer::Passed),
+            Command::GatewayWrite => self.gateway_write(by, args).map(|()| Answer::Passed),
+            Command::CallTool => {
+                self.call_tool(by, args, reply);
+                return None;
+            }
+            Command::GatewaySend => {
+                self.gateway_send(by, args, reply);
+                return None;
+            }
+            Command::GatewayRead => {
+                self.gateway_read(by, args, reply);
+                return None;
+            }
+            _ => return Some(reply),
+        };
+        reply(passed.map_err(|error| to_platform_error(&error)));
+        None
+    }
+
     /// The agent whose instance `me` is, if it is one's.
     fn asker<'a>(&'a self, me: &'a InstanceId, admitted: &'a Admitted) -> Option<Asker<'a>> {
         if admitted.agents.is_empty() {
@@ -196,6 +220,19 @@ impl Runtime {
         };
         let grant = admitted.agents.get(&app.id)?;
         Some(Asker { me, app, grant })
+    }
+
+    /// The agent whose instance `me` used `tool`, and that tool, if it is still on its desk and may use
+    /// it.
+    fn still<'a>(
+        &'a self,
+        me: &'a InstanceId,
+        tool: &str,
+        admitted: &'a Admitted,
+    ) -> Option<(Asker<'a>, &'a Tool)> {
+        let by = self.asker(me, admitted)?;
+        let tool = by.grant.usable(tool)?;
+        admitted.has(by.app).then_some((by, tool))
     }
 
     /// The agent whose instance `me` is, by its id.

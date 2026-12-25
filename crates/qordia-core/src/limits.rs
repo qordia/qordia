@@ -271,8 +271,34 @@ pub enum Limit {
     ToolNameLength,
     /// Longest description of an intent for the agents that use it, in characters.
     ToolDescriptionChars,
+    /// Most models and MCP servers outside the desk that one manifest lists.
+    AgentEndpoints,
+    /// Most tools of one MCP server that a manifest lists.
+    EndpointTools,
+    /// Longest name of a tool of an MCP server, in bytes: the most that MCP has.
+    EndpointToolNameLength,
+    /// Longest key of a model or an MCP server that the user keeps, in bytes: Windows keeps 2,560.
+    EndpointKeyLength,
+    /// Longest name of a model that a record has, in bytes.
+    ModelNameLength,
     /// Most calls of tools one agent makes in a minute, refused ones included.
     AgentCallsPerMinute,
+    /// Most requests that one agent makes of models and MCP servers in a minute, refused ones included.
+    GatewayRequestsPerMinute,
+    /// Largest body of a request to a model. Some carry pictures and documents.
+    ModelRequestBytes,
+    /// Largest body of a request to an MCP server.
+    McpRequestBytes,
+    /// Largest part of a request's body or of a reply that one call carries through the gateway.
+    GatewayPartBytes,
+    /// Largest reply that one request through the gateway brings.
+    GatewayReplyBytes,
+    /// Most bytes of requests that wait on a desk to be sent through the gateway.
+    GatewayHeldBytes,
+    /// Most requests that one agent has under way through the gateway, and most bodies it has begun.
+    GatewayStreamsPerAgent,
+    /// Most requests that a desk has under way through the gateway.
+    GatewayStreams,
     /// Most intents one agent has raised that wait for their result.
     AgentIntentsWaiting,
     /// Most messages and calls that an agent's program sends before the user lets it in.

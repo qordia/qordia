@@ -4,7 +4,7 @@ use qordia_core::Limit;
 use qordia_manifest::parse;
 use serde_json::{Value, json};
 
-use crate::support::{issues, local};
+use crate::support::{issues, local, problems};
 
 /// The desk of an agent, `assistant`, and of `prices`, whose intent `GetPrice` is a tool.
 fn desk() -> Value {
@@ -24,12 +24,9 @@ fn desk() -> Value {
     })
 }
 
-/// The path and the problem of each issue of the desk once `change` has changed it.
+/// What [`problems`] finds in the desk once `change` has changed it.
 fn found(change: impl FnOnce(&mut Value)) -> Vec<(String, String)> {
-    let mut desk = desk();
-    change(&mut desk);
-    let found = issues(&desk.to_string()).into_iter();
-    found.map(|issue| (issue.path, issue.problem)).collect()
+    problems(desk(), change)
 }
 
 /// The one issue of the desk whose `GetPrice` has the description `text`.

@@ -11,6 +11,7 @@ use crate::check::{given_name, key_path, not_blank, short_name, within};
 use crate::error::{Issue, Issues};
 use crate::location::check_network;
 use crate::model::{Auth, Roles};
+use crate::place::has_user;
 
 /// The redirect address of a desk that names none.
 const REDIRECT: &str = "http://localhost/callback";
@@ -80,7 +81,7 @@ fn check_roles(record: &record::Roles, issues: &mut Issues) -> Roles {
 
 /// The values at `path` that grant `role`.
 fn grant(role: &str, values: &[String], path: &str, issues: &mut Issues) -> BTreeSet<String> {
-    given_name(role, path, ("role", "risk-manager"), issues);
+    given_name(role, path, ("a role", "risk-manager"), issues);
     let most = Limit::ValuesPerRole.max();
     let fix = format!("list at most {most} values for one role");
     if !within(path, values.len(), Limit::ValuesPerRole, &fix, issues) {
@@ -180,8 +181,7 @@ fn redirect_address(raw: &str) -> Result<Url, Issue> {
     let url = Url::parse(raw).ok().filter(|url| {
         // The provider compares it as written, so it must be written as it will be sent.
         let ours = raw == "qordia://auth" || url.scheme() == "http" && check_network(url).is_ok();
-        let plain = url.username().is_empty() && url.password().is_none();
-        ours && plain && url.fragment().is_none() && url.as_str() == raw
+        ours && !has_user(url) && url.fragment().is_none() && url.as_str() == raw
     });
     url.ok_or_else(|| {
         Issue::new(

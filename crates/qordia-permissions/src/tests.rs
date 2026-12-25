@@ -93,7 +93,14 @@ fn only_an_agent_has_tools() {
     };
     let agent = record(r#", "agent": {"tools": ["get_context"]}"#);
     let app = record("");
-    for command in [Command::ListTools, Command::CallTool, Command::CancelTool] {
+    for command in [
+        Command::ListTools,
+        Command::CallTool,
+        Command::CancelTool,
+        Command::GatewayWrite,
+        Command::GatewaySend,
+        Command::GatewayRead,
+    ] {
         assert_eq!(check_command((&agent).into(), command), Ok(()));
         let refused = check_command((&app).into(), command);
         assert_eq!(refused, Err(Denied::AgentsOnly(command)));

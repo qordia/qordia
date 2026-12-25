@@ -3,6 +3,8 @@
 
 mod acts;
 mod given;
+mod outside;
+mod refusals;
 mod requests;
 mod support;
 
@@ -12,7 +14,7 @@ use std::sync::Arc;
 use proptest::prelude::*;
 use proptest::sample::subsequence;
 use qordia_agents::{Approving, Asked, Catalogue, Grant, Permit, Refusal};
-use qordia_core::{Classify, ErrorCode, InstanceId, Limit};
+use qordia_core::{InstanceId, Limit};
 use qordia_fdc3::Given;
 use qordia_permissions::Command;
 use qordia_types::fdc3_contexts;
@@ -26,7 +28,7 @@ use support::{
 #[test]
 fn an_app_without_an_agent_section_has_no_grant() {
     let desk = desk(&[]);
-    let catalogue = Arc::new(Catalogue::new(desk.apps()));
+    let catalogue = Arc::new(Catalogue::new(desk.apps(), &[]));
     assert!(Grant::of(&desk.apps()[1], &catalogue, ASKS).is_none());
 }
 
@@ -276,7 +278,12 @@ fn each_command_is_the_agents_own_business_or_a_tool_or_refused() {
     ] {
         assert_eq!(asks(command, false), "never");
     }
-    for command in [Command::GetToken, Command::ListTools, Command::CallTool] {
+    for command in [
+        Command::GetToken,
+        Command::ListTools,
+        Command::CallTool,
+        Command::GatewaySend,
+    ] {
         assert_eq!(asks(command, false), "own");
     }
 }
@@ -311,54 +318,6 @@ fn an_agents_notification_has_no_buttons() {
     assert_eq!(notify(raises), "never");
     let about = json!({ "title": "Done", "context": { "type": "fdc3.order" } });
     assert_eq!(notify(about), "never", "modules give buttons for a context");
-}
-
-#[test]
-fn a_refusal_says_why_and_is_an_error_apps_know() {
-    for (refusal, code, reason) in [
-        (
-            Refusal::NotForAgents,
-            ErrorCode::PermissionDenied,
-            "notForAgents",
-        ),
-        (Refusal::NotListed, ErrorCode::PermissionDenied, "notListed"),
-        (
-            Refusal::NeedsApproval,
-            ErrorCode::PermissionDenied,
-            "needsApproval",
-        ),
-        (
-            Refusal::ApprovalPending,
-            ErrorCode::LimitExceeded,
-            "approvalPending",
-        ),
-        (Refusal::Denied, ErrorCode::PermissionDenied, "denied"),
-        (Refusal::NoAnswer, ErrorCode::PermissionDenied, "noAnswer"),
-        (Refusal::Closed, ErrorCode::PermissionDenied, "closed"),
-        (
-            Refusal::SessionEnded,
-            ErrorCode::PermissionDenied,
-            "sessionEnded",
-        ),
-        (Refusal::Stopped, ErrorCode::PermissionDenied, "stopped"),
-        (
-            Refusal::TooManyCalls,
-            ErrorCode::LimitExceeded,
-            "tooManyCalls",
-        ),
-        (
-            Refusal::TooManyWaiting,
-            ErrorCode::LimitExceeded,
-            "tooManyWaiting",
-        ),
-    ] {
-        assert_eq!(refusal.code(), code);
-        assert_eq!(refusal.details()["reason"], reason);
-    }
-    assert_eq!(
-        Refusal::TooManyCalls.to_string(),
-        "an agent makes at most 60 calls a minute"
-    );
 }
 
 proptest! {

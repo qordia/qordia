@@ -97,6 +97,14 @@
       "description": "The program that an agent runs in, outside the desk: `approval.asked` and `approval.answered` about letting it in, and `agent.connected`.",
       "$ref": "#/definitions/AuditProgram"
     },
+    "endpoint": {
+      "description": "The model or MCP server outside the desk that it is about.",
+      "$ref": "#/definitions/AuditEndpoint"
+    },
+    "model": {
+      "description": "What an agent asked of a model.",
+      "$ref": "#/definitions/AuditModel"
+    },
     "approval": {
       "description": "The approval it is about, or that allowed an agent's use of a tool.",
       "$ref": "#/definitions/AuditApproval"
@@ -150,6 +158,8 @@
         "agent.received",
         "agent.rejected",
         "agent.interrupted",
+        "endpoint.rejected",
+        "model.called",
         "approval.asked",
         "approval.answered",
         "app.launched",
@@ -349,7 +359,7 @@
           "minimum": 0
         },
         "outputBytes": {
-          "description": "The size of what the agent got, as JSON: 0 when it was refused or failed.",
+          "description": "The size of what the agent got: 0 when it was refused or failed. It is as JSON, but for a tool of an MCP server, where it is the size of the reply.",
           "type": "integer",
           "minimum": 0
         },
@@ -361,6 +371,52 @@
         "traceId": {
           "description": "The trace id that the agent gave the call, if it gave one, which the FDC3 metadata of what the call sent has too.",
           "type": "string"
+        }
+      }
+    },
+    "AuditEndpoint": {
+      "title": "AuditEndpoint",
+      "description": "A model or an MCP server outside the desk, which agents call through it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id"],
+      "properties": {
+        "id": {
+          "description": "Its id in the desk's manifest.",
+          "type": "string"
+        },
+        "status": {
+          "description": "The HTTP status of its reply. Missing if none came.",
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "AuditModel": {
+      "title": "AuditModel",
+      "description": "One request of an agent's to a model: never what the agent asked or what the model wrote.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["durationMs"],
+      "properties": {
+        "name": {
+          "description": "The model, as the body of the request names it. Missing if it does not.",
+          "type": "string"
+        },
+        "inputTokens": {
+          "description": "The tokens that the model read, those it had cached included. Missing if the reply does not count them.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "outputTokens": {
+          "description": "The tokens that the model wrote. Missing if the reply does not count them.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "durationMs": {
+          "description": "How long it took to the end of the reply, in milliseconds.",
+          "type": "integer",
+          "minimum": 0
         }
       }
     },
