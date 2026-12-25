@@ -12,7 +12,7 @@ import { deepEqual, equal, ok, rejects } from 'node:assert/strict';
 import { connect } from '@qordia/node';
 
 import { auditRecords } from '../runtime/audit.mjs';
-import { call, evaluate, invoke, openApp, page, pages } from '../runtime/devtools.mjs';
+import { call, evaluate, invoke, openApp, page, pages, until } from '../runtime/devtools.mjs';
 import { build, drive, forget, testApp, testPolicy, writeDesk } from '../runtime/launch.mjs';
 import { SIGN_IN_PAGE, clickSignIn, serveSignIn } from '../sign-in/serve.mjs';
 import { signIn } from '../sign-in/user.mjs';
@@ -117,8 +117,9 @@ async function readAndRefuse(port, pid, blotter) {
 async function outside(port) {
   const joined = connect({ appId: 'prices', desk: ID, timeout: 60_000 });
   const asked = await page(port, APPROVAL, 60_000);
-  const shown = /** @type {string} */ (await evaluate(asked, 'document.body.innerText'));
-  ok(shown.includes('Prices wants to use your desk'), shown);
+  const text = 'document.body.innerText';
+  await until(asked, `${text}.includes('Prices wants to use your desk')`, 20_000);
+  const shown = /** @type {string} */ (await evaluate(asked, text));
   ok(shown.includes(process.execPath), `it names the program that connected: ${shown}`);
   await answer(asked, 'once');
   const program = await joined;
