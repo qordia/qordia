@@ -1,9 +1,10 @@
 //! The program behind an agent's connection, as far as the desk can tell.
 
 /// What runs other programs and says nothing of who had it do so: shells and interpreters.
-const RUNNERS: [&str; 33] = [
+const RUNNERS: [&str; 38] = [
     "bash",
     "bun",
+    "bunx",
     "cmd",
     "cscript",
     "dash",
@@ -24,7 +25,11 @@ const RUNNERS: [&str; 33] = [
     "pwsh",
     "py",
     "python",
+    "python_d",
     "pythonw",
+    "pythonw_d",
+    "pyw",
+    "regsvr32",
     "ruby",
     "rubyw",
     "rundll32",
@@ -38,7 +43,7 @@ const RUNNERS: [&str; 33] = [
 ];
 
 /// What starts whatever its user or the system tells it to: the desktop, services and terminals.
-const STARTERS: [&str; 18] = [
+const STARTERS: [&str; 19] = [
     "alacritty",
     "conemu",
     "conemuc",
@@ -53,6 +58,7 @@ const STARTERS: [&str; 18] = [
     "tabby",
     "taskhostw",
     "userinit",
+    "warp",
     "wezterm",
     "wezterm-gui",
     "windowsterminal",
@@ -74,22 +80,26 @@ impl Program {
     /// others is the parent of the one before.
     #[must_use]
     pub fn behind(chain: &[String]) -> Self {
-        let is = |names: &[&str], path: &str| names.contains(&name(path).as_str());
-        let path = chain.iter().find(|path| !is(&RUNNERS, path));
+        let path = chain.iter().find(|path| !is_among(&RUNNERS, path));
         Self {
-            path: path.filter(|path| !is(&STARTERS, path)).cloned(),
-            through: chain.first().filter(|path| is(&RUNNERS, path)).cloned(),
+            path: path.filter(|path| !is_among(&STARTERS, path)).cloned(),
+            through: chain
+                .first()
+                .filter(|path| is_among(&RUNNERS, path))
+                .cloned(),
         }
     }
 }
 
-/// The name of the program at `path`, without its extension and the version that Python's have.
-fn name(path: &str) -> String {
+/// Whether `names` has the program at `path`. It looks for the file's name without `.exe`, first whole,
+/// as for `rundll32`, then up to its first digit, as for `python3.14t-64`.
+fn is_among(names: &[&str], path: &str) -> bool {
     let file = path.rsplit(['/', '\\']).next().unwrap_or(path);
     let file = file.to_ascii_lowercase();
     let name = file.strip_suffix(".exe").unwrap_or(&file);
-    let version = |c: char| c.is_ascii_digit() || c == '.';
-    name.trim_end_matches(version).to_owned()
+    let digits = |c: char| c.is_ascii_digit();
+    let unversioned = name.split(digits).next().unwrap_or(name);
+    names.contains(&name) || names.contains(&unversioned)
 }
 
 #[cfg(test)]
@@ -115,18 +125,15 @@ mod tests {
         let own = behind(&[CLIENT, desktop]);
         assert_eq!(own.path.as_deref(), Some(CLIENT));
         assert_eq!(own.through, None, "it connected itself");
-        let python = behind(&["/usr/bin/python3.12", "/opt/agent/run"]);
-        assert_eq!(python.path.as_deref(), Some("/opt/agent/run"));
+        for python in ["/usr/bin/python3.12", "python3.14t-64.exe"] {
+            let program = behind(&[python, "/opt/agent/run"]);
+            assert_eq!(program.path.as_deref(), Some("/opt/agent/run"), "{python}");
+        }
     }
 
     #[test]
     fn one_that_the_desktop_or_a_terminal_started_has_no_name() {
-        for starter in [
-            "explorer.exe",
-            "WindowsTerminal.exe",
-            "ConEmu64.exe",
-            "svchost.exe",
-        ] {
+        for starter in ["WindowsTerminal.exe", "ConEmu64.exe"] {
             let program = behind(&[NODE, SHELL, starter, CLIENT]);
             assert_eq!(program.path, None, "{starter}");
             assert_eq!(program.through.as_deref(), Some(NODE));
@@ -137,5 +144,19 @@ mod tests {
             "nothing says who started it"
         );
         assert_eq!(behind(&[]), Program::default());
+    }
+
+    #[test]
+    fn each_program_on_the_lists_is_known_by_its_name() {
+        for name in RUNNERS {
+            let runner = format!("{name}.exe");
+            let program = behind(&[&runner, CLIENT]);
+            assert_eq!(program.path.as_deref(), Some(CLIENT), "{name}");
+            assert_eq!(program.through, Some(runner));
+        }
+        for name in STARTERS {
+            let program = behind(&[NODE, &format!("{name}.exe"), CLIENT]);
+            assert_eq!(program.path, None, "{name}");
+        }
     }
 }
