@@ -37,6 +37,12 @@ describe('the launcher', () => {
     expect(shown.mock.calls).toEqual([[{ focus: true }]]);
   });
 
+  it('names its search box before it is first shown', async () => {
+    await launching();
+    const search = document.querySelector('.q-launcher-search');
+    expect(search?.getAttribute('aria-label')).toBe('Search');
+  });
+
   it('finds what the user types, and Enter opens the first match once and hides', async () => {
     const { context, launched, hide } = await launching();
     const search = await show(context);

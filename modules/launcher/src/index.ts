@@ -56,6 +56,8 @@ class Launcher {
     this.#ctx = ctx;
     this.#search.type = 'search';
     this.#search.className = 'q-launcher-search';
+    // The page is there before it is first shown, and so is what the box is called.
+    this.#search.setAttribute('aria-label', ctx.strings.text('search'));
     this.#search.addEventListener('input', () => {
       this.#filter();
     });
