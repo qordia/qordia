@@ -77,6 +77,8 @@ export function grip(strings: OwnStrings, dock: Movable): HTMLButtonElement {
     };
   made.addEventListener('pointerup', release('dropped'));
   made.addEventListener('pointercancel', release('taken'));
+  // Another window can take the mouse with no `pointercancel`. After a `pointerup` this does nothing.
+  made.addEventListener('lostpointercapture', release('taken'));
   made.addEventListener('keydown', (event) => {
     const edge = ARROWS[event.key];
     if (edge !== undefined) {

@@ -100,18 +100,24 @@ describe('a dock nobody moved', () => {
     await grows(700, 610);
   });
 
-  it('goes back there if something else takes the pointer', async () => {
+  // Another window takes the mouse with no `pointercancel`, as a dialog of the system does.
+  it.each(['pointercancel', 'lostpointercapture'])('goes back there at %s', async (taken) => {
     const { placed } = await watchedEdge({ now: true }, { from: manifest });
     const { pointer } = handle();
+    const at = (x: number, y: number) =>
+      vi.waitFor(() => {
+        expect(placed.at(-1)?.position).toEqual({ x, y });
+      });
     pointer('pointerdown', 100, 100);
     pointer('pointermove', 300, 400);
-    await vi.waitFor(() => {
-      expect(placed.at(-1)?.position).toEqual({ x: 860, y: 312 });
-    });
-    pointer('pointercancel', 300, 400);
-    await vi.waitFor(() => {
-      expect(placed.at(-1)?.position).toEqual({ x: 660, y: 12 });
-    });
+    await at(860, 312);
+    pointer(taken, 300, 400);
+    await at(660, 12);
+    // The pointer then only passes over the grip, until it presses it again.
+    pointer('pointermove', 500, 500);
+    pointer('pointerdown', 100, 100);
+    pointer('pointermove', 110, 130);
+    await at(670, 42);
   });
 });
 
