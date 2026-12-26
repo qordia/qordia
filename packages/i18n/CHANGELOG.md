@@ -1,5 +1,17 @@
 # @qordia/i18n
 
+## 0.1.0-rc.2
+
+### Patch Changes
+
+- Updated dependencies [83d9856]
+- Updated dependencies [83d9856]
+- Updated dependencies [3f8581a]
+- Updated dependencies [540c9da]
+- Updated dependencies [ccf8993]
+- Updated dependencies [beb596d]
+  - @qordia/protocol@0.1.0-rc.2
+
 ## 0.1.0-rc.1
 
 ### Patch Changes

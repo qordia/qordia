@@ -1,5 +1,67 @@
 # @qordia/cli
 
+## 0.1.0-rc.3
+
+### Minor Changes
+
+- 83d9856: Machine policy has two more settings: `AgentsEnabled` keeps every agent off the desks of a
+  computer, and `AllowedAgents` lists the apps that may be one.
+- 83d9856: An app can be an agent, which a language model drives: its entry in the manifest gets an `agent`
+  section with the tools it may use, and apps mark the intents that agents may use as tools. An agent
+  lists and uses its tools with `agent` of `@qordia/platform` and `desk.agent` of `@qordia/node`. It
+  gets only the contexts its entry declares, whichever API it calls.
+  Each tool says what it takes and what it answers, as JSON Schemas. Each use of one has an audit
+  record, with the trace id that the agent gives the call. See `docs/agents.md`.
+- 3f8581a: Agents may change things on the desk once its user agrees: open an app, share a context, raise an
+  intent, arrange windows, save or open a workspace, and show a notification. The desk asks in a window
+  of its own, which no app, module or program can answer, and anything but a yes is a no. A window that
+  an agent changed says so, and the tray lists what each agent did and stops it. Machine policy can
+  have reads ask too (`AgentApprovals`) and take "Allow until sign-out" away (`AgentStandingGrants`).
+  In tests, `createDesk` takes `approve`, which answers as the user would. See `docs/agents.md`.
+- 540c9da: A desk asks its user before it lets in an agent that runs outside it, on `@qordia/node` or the bridge,
+  and names the program that the agent runs in. `connect` resolves once they agree, and rejects with
+  `permission_denied` if they do not. The new `connectAgent` asks nobody until the agent is first used. A
+  desk without windows still lets agents in, where they can only read.
+  
+  `agent.call` takes a `signal`, which gives up on a call, and on asking the user about it.
+- 540c9da: Claude Desktop, VS Code, Cursor and other MCP clients can be agents of a desk. `qordia add agent claude
+  --client claude --install` adds one to the desk's manifest and sets the client up to start the new
+  `@qordia/mcp-server`, and `qordia remove agent` undoes both. The apps that `qordia create` and
+  `qordia add app` write declare the contexts they share, so an agent may read them. See `docs/mcp.md`.
+- ccf8993: An agent asks models, and MCP servers outside the desk, through the desk: `gateway.fetch` of
+  `@qordia/platform`, and `desk.gateway` of `@qordia/node`, is a `fetch` to give to a provider's SDK.
+  The manifest's `agents.endpoints` names what agents may reach, and the desk signs in there with a key
+  or a token that no page or program gets. The user approves the tools of a server as they do the desk's
+  own, and each call has an audit record, with the tokens that a model used. `qordia key set` and
+  `qordia key remove` keep the keys, and `createDesk` of `@qordia/testing` takes `endpoints`, which answers
+  for the servers. Machine policy narrows what desks may name with `AllowedAgentEndpoints`. See
+  `docs/gateway.md`.
+- 316af6f: `qordia add agent <name>` writes an agent into the desk: a page with a chat, or with `--template node` a
+  program with one in the terminal. `--provider` picks its model, one that Ollama runs on this computer,
+  or one of Anthropic's or OpenAI's. Its tests run on the desk's own rules, without a model. `--client`
+  makes an MCP client an agent, as before. `qordia remove agent` takes out either, and leaves the code
+  and the endpoint.
+  `qordia mcp` adds agents too, new desks have a skill for building them, `qordia-agents`, and
+  `qordia package` says when an agent's model is on a computer that a desk from a web server cannot reach.
+  `qordia add` of an app, a module or an extension writes nothing if the desk would not open with it.
+  See `docs/write-an-agent.md`.
+- 5bdc3e3: The launcher saves the desk's windows as a workspace, under a name the user types, and deletes the
+  user's own. Its setting `searchWorkspaces` turns this off too. With no window open, saving a workspace
+  now fails with `conflict`, where it stored one that closed every window once opened.
+
+### Patch Changes
+
+- 30eeedb: `qordia theme validate`, `qordia theme preview` and `qordia add theme` work with npm 12, which
+  prints the JSON of `npm pack` and `npm view` in another shape.
+- 95cf0f2: `npx create-qordia` and `npm install` in a new desk no longer warn of deprecated packages, of
+  vulnerabilities in the packages `qordia verify` uses, or, on Windows, of how the CLI starts npm. The
+  CLI's downloads no longer wait without end for a proxy that never answers. `qordia verify` needs
+  Node.js 22.21 or later, or 24.5 or later, with `--bundle` too.
+- 296192d: Each package has a README, and the docs that `qordia mcp` serves have two new guides: saving layouts
+  and state, and running your own server. The skill in new desks says how an app keeps state.
+- Updated dependencies [3f8581a]
+  - @qordia/theme@0.1.0-rc.2
+
 ## 0.1.0-rc.2
 
 ### Patch Changes

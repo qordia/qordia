@@ -1,6 +1,6 @@
 {
   "name": "@qordia/storage-conformance",
-  "version": "0.1.0-rc.1",
+  "version": "0.1.0-rc.2",
   "description": "Checks that a storage service speaks the Qordia Storage Protocol v1: npx @qordia/storage-conformance --url <url> --token <token> --other-token <token>.",
   "license": "MIT OR Apache-2.0",
   "repository": {

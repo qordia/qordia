@@ -1,6 +1,6 @@
 {
   "name": "@qordia/mcp-server",
-  "version": "0.1.0-rc.2",
+  "version": "0.1.0-rc.3",
   "description": "A Qordia desk as an MCP server: Claude Desktop, VS Code, Cursor and other MCP clients use the desk as one of its agents, with its user's approval.",
   "license": "MIT OR Apache-2.0",
   "repository": {

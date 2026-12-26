@@ -1,6 +1,6 @@
 {
   "name": "@qordia/agent",
-  "version": "0.0.0",
+  "version": "0.1.0-rc.0",
   "description": "The tools of a Qordia desk's agents, for a language model: the desk's own and those of MCP servers, as an MCP client has them or for the AI SDK.",
   "license": "MIT OR Apache-2.0",
   "repository": {

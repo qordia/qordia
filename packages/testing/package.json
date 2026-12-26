@@ -1,6 +1,6 @@
 {
   "name": "@qordia/testing",
-  "version": "0.1.0-rc.1",
+  "version": "0.1.0-rc.2",
   "description": "Runs apps against the real Qordia runtime, compiled to WebAssembly, without the shell.",
   "license": "MIT OR Apache-2.0",
   "repository": {

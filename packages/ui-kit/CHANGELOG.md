@@ -1,5 +1,12 @@
 # @qordia/ui-kit
 
+## 0.1.0-rc.2
+
+### Patch Changes
+
+- Updated dependencies [3f8581a]
+  - @qordia/theme@0.1.0-rc.2
+
 ## 0.1.0-rc.1
 
 ### Patch Changes

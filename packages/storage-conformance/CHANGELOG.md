@@ -1,5 +1,19 @@
 # @qordia/storage-conformance
 
+## 0.1.0-rc.2
+
+### Patch Changes
+
+- 296192d: Each package has a README, and the docs that `qordia mcp` serves have two new guides: saving layouts
+  and state, and running your own server. The skill in new desks says how an app keeps state.
+- Updated dependencies [83d9856]
+- Updated dependencies [83d9856]
+- Updated dependencies [3f8581a]
+- Updated dependencies [540c9da]
+- Updated dependencies [ccf8993]
+- Updated dependencies [beb596d]
+  - @qordia/protocol@0.1.0-rc.2
+
 ## 0.1.0-rc.1
 
 ### Patch Changes
