@@ -10,70 +10,22 @@ import type { AppMetadata, Channel } from '@finos/fdc3-standard';
 import {
   type DockItemInfo,
   type ModuleContext,
-  type Monitor,
-  type Position,
-  type ReservedEdge,
   type WindowInfo,
   defineModule,
 } from '@qordia/module';
-import { adoptKit, failures, focusKey, onScaleChange, redraw, serially } from '@qordia/ui-kit';
+import { adoptKit, focusKey, onScaleChange, redraw, serially } from '@qordia/ui-kit';
 
-import { type Hider, hider } from './hide';
-import { CSS, type WindowActions, grip, group, signOutTile, tile, windowEntry } from './parts';
-import { type DockSize, THICKNESS, type Where, along, floating, isSide, parked } from './place';
+import { grip } from './grip';
+import { type Bar, PLACING, SETTINGS } from './look';
+import { CSS, type WindowActions, group, signOutTile, tile, windowEntry } from './parts';
+import { failed, placement } from './placement';
 import { type OwnStrings, english } from './strings';
 
 /** The events after which the dock lists the open windows again. */
 const CHANGES = ['app.launched', 'app.closed', 'window.channelChanged'] as const;
-/** The settings that place the dock. */
-const PLACING = ['position', 'size', 'reserve', 'autoHide'] as const;
-/** The settings of the groups of buttons the dock may leave out. */
-const GROUPS = ['showApps', 'showWindows', 'showTools'] as const;
-/** Every setting the dock reads. */
-const SETTINGS = [...PLACING, ...GROUPS, 'showChannels'] as const;
-
-const failed = failures('the dock');
 
 /** What the dock's code gets, its own strings named. */
 type Context = ModuleContext<keyof typeof english>;
-
-/** The dock's settings, by name. */
-interface Look extends Record<
-  (typeof GROUPS)[number] | 'reserve' | 'autoHide' | 'showChannels',
-  boolean
-> {
-  position: Where;
-  size: DockSize;
-}
-
-/** The dock's bar, and the groups of it its settings may leave out. */
-interface Bar {
-  main: HTMLElement;
-  groups: Partial<Record<(typeof GROUPS)[number], HTMLElement>>;
-}
-
-/** The dock's settings now. */
-async function lookOf({ settings }: ModuleContext): Promise<Look> {
-  const values = await Promise.all(SETTINGS.map((name) => settings.get(name)));
-  return Object.fromEntries(SETTINGS.map((name, at) => [name, values[at]])) as unknown as Look;
-}
-
-/**
- * Lays `bar` out as `look` says: which way its buttons run, how big they are, what shows, and
- * whether it has the grip a floating dock moves by.
- */
-function layOut({ main, groups }: Bar, look: Look): void {
-  main.classList.toggle('q-dock-side', isSide(look.position));
-  main.classList.toggle('q-dock-floating', look.position === 'floating');
-  main.classList.toggle('q-dock-no-channels', !look.showChannels);
-  main.style.setProperty('--dock-thick', `${String(THICKNESS[look.size])}px`);
-  for (const name of GROUPS) {
-    const part = groups[name];
-    if (part !== undefined) {
-      part.hidden = !look[name];
-    }
-  }
-}
 
 /**
  * Calls `changed` as the screen or its work area changes, where the page hears it: WebView2 does,
@@ -222,132 +174,6 @@ async function barOf(ctx: Context): Promise<Bar> {
   return { main, groups };
 }
 
-/** The strip a dock that keeps its edge asks for, if it does. */
-function stripOf({ position, reserve, autoHide, size }: Look): ReservedEdge | null {
-  if (!reserve || autoHide || position === 'floating') {
-    return null;
-  }
-  return { edge: position, thickness: THICKNESS[size] };
-}
-
-/**
- * Where the dock goes on `monitors` as `look` says: floating, near `at`, or along its edge, and
- * beyond it if `hidden`. Says too whether it can hide there.
- */
-function spot(monitors: Monitor[], look: Look, at: Position | undefined, hidden: boolean) {
-  const [primary, ...others] = monitors;
-  if (primary === undefined) {
-    return undefined;
-  }
-  const thick = THICKNESS[look.size];
-  if (look.position === 'floating') {
-    return { placed: floating(primary, at, thick), canHide: false };
-  }
-  const away = parked(primary, others, look.position, thick);
-  const placed = hidden && away ? away : along(primary, look.position, thick);
-  return { placed, canHide: away !== undefined };
-}
-
-/** What placing the dock keeps from one turn to the next. */
-interface Placing {
-  look: Look | undefined;
-  /** Whether a setting changed since the dock read them. */
-  stale: boolean;
-  /** Whether the next turn shows the dock and asks for its strip again, and gives it the keyboard. */
-  due: 'show' | 'focus' | undefined;
-  /** Whether the desk keeps strips at all, which only Windows does. */
-  keepsStrips: boolean;
-  /** Where the floating dock is. */
-  at: Position | undefined;
-  /** Whether the dock can hide beyond its edge. */
-  canHide: boolean;
-}
-
-/** One turn of placing the dock: see `placement`. */
-async function turn(ctx: ModuleContext, bar: Bar, state: Placing, hiding: Hider): Promise<void> {
-  const { module, window } = ctx;
-  const { due } = state;
-  state.due = undefined;
-  if (state.stale || state.look === undefined) {
-    state.stale = false;
-    // A setting that cannot be read is read again next turn.
-    state.look = await lookOf(ctx).catch((error: unknown) => {
-      state.stale = true;
-      throw error;
-    });
-    layOut(bar, state.look);
-  }
-  const now = state.look;
-  const strip = stripOf(now);
-  if (due !== undefined) {
-    // A dock that shows comes out, and hides again once the pointer is away.
-    hiding.reveal();
-  }
-  if (due !== undefined && module.permissions.includes('screen.reserve')) {
-    // The desk puts a dock that keeps its edge there, and keeps it again as the dock shows.
-    state.keepsStrips = await window.reserveEdge(strip);
-  }
-  if (!(strip && state.keepsStrips)) {
-    await window.place((monitors) => {
-      const found = spot(monitors, now, state.at, hiding.hidden);
-      state.canHide = found?.canHide ?? state.canHide;
-      state.at = now.position === 'floating' ? (found?.placed.position ?? state.at) : state.at;
-      return found?.placed;
-    });
-  }
-  if (due !== undefined) {
-    await window.show({ focus: due === 'focus' });
-  }
-}
-
-/**
- * Places the dock as its settings say, one turn at a time, so a change of screen cannot place it
- * as it takes its place. It reads the settings at its first turn and at the first after `relook`
- * or `relayOut`. Answers what to call to place it again: `settle` where it is; `arrange`, and
- * `relook` once a setting that places it changed, to show it too and ask for its strip again;
- * `enter` to give it the keyboard as well; and `moveTo` to move a floating dock, which is at
- * `floatingAt()`.
- */
-function placement(ctx: ModuleContext, bar: Bar) {
-  const state: Placing = {
-    look: undefined,
-    stale: true,
-    due: undefined,
-    keepsStrips: false,
-    at: undefined,
-    canHide: false,
-  };
-  const hiding = hider(
-    () => state.canHide && state.look?.autoHide === true,
-    () => {
-      settle();
-    },
-  );
-  const settle = serially(() => turn(ctx, bar, state, hiding), failed('take its place'));
-  const arrange = (): void => {
-    state.due ??= 'show';
-    settle();
-  };
-  const enter = (): void => {
-    state.due = 'focus';
-    settle();
-  };
-  const relayOut = (): void => {
-    state.stale = true;
-    settle();
-  };
-  const relook = (): void => {
-    state.stale = true;
-    arrange();
-  };
-  const moveTo = (to: Position): void => {
-    state.at = to;
-    settle();
-  };
-  const floatingAt = () => (state.look?.position === 'floating' ? state.at : undefined);
-  return { settle, arrange, enter, relook, relayOut, moveTo, floatingAt };
-}
-
 export default defineModule({
   strings: { en: english },
   async activate(ctx) {
@@ -355,14 +181,22 @@ export default defineModule({
     const { module, settings, window, commands, strings } = ctx;
     const bar = await barOf(ctx);
     document.body.replaceChildren(bar.main);
-    const { settle, arrange, enter, relook, relayOut, moveTo, floatingAt } = placement(ctx, bar);
-    bar.main.prepend(grip(strings, floatingAt, moveTo));
+    const { settle, arrange, enter, relook, relayOut, movable } = placement(ctx, bar);
+    bar.main.prepend(grip(strings, movable));
     // Listening before the dock first reads its settings, so it misses no change.
     const placing: readonly string[] = PLACING;
     await Promise.all(
       SETTINGS.map((name) => settings.onChange(name, placing.includes(name) ? relook : relayOut)),
     );
     arrange();
+    // A floating dock is as long as its buttons need, which come and go. The bar of one along an edge
+    // always fits its window.
+    const { main } = bar;
+    new ResizeObserver(() => {
+      if (Math.abs(main.offsetWidth - globalThis.innerWidth) > 1) {
+        settle();
+      }
+    }).observe(main);
     // A dock that keeps no strip places itself again, shown or not, as its window moves to a
     // monitor of another scale, which sized it at the old one, or the monitors change: at once
     // where the page hears the screen change, and once the desk says they settled. The desk moves

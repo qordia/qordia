@@ -16,7 +16,7 @@ which is a draft. The apps on a desk are their developers' to check.
 | Go to the dock | Run "Show the dock" from the launcher, then press Tab |
 | Put a window on another channel | In the dock, press the round button after the window, then the channel's number |
 | Read notifications, and press their buttons | Run "Show notifications" from the launcher or the tray menu |
-| Move a floating dock | Press the arrow keys on its grip. Its setting `position` puts it on an edge |
+| Move the dock | Press the arrow keys on its grip, which take it off an edge too. Its setting `position` puts it on an edge |
 | Reach the tray menu | Press Windows+B, then the arrow keys |
 | Give any command a key of its own | Open Settings from the tray menu, then Shortcuts |
 

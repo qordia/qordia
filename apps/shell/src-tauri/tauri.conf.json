@@ -17,6 +17,7 @@
     "resources": {
       "../../../modules/launcher/qordia-module.json": "modules/@qordia/launcher/qordia-module.json",
       "../../../modules/launcher/dist/index.js": "modules/@qordia/launcher/dist/index.js",
+      "../../../modules/launcher/search.svg": "modules/@qordia/launcher/search.svg",
       "../../../modules/intent-resolver/qordia-module.json": "modules/@qordia/intent-resolver/qordia-module.json",
       "../../../modules/intent-resolver/dist/index.js": "modules/@qordia/intent-resolver/dist/index.js",
       "../../../modules/notification-center/qordia-module.json": "modules/@qordia/notification-center/qordia-module.json",
@@ -26,6 +27,7 @@
       "../../../modules/dock/dist/index.js": "modules/@qordia/dock/dist/index.js",
       "../../../modules/settings/qordia-module.json": "modules/@qordia/settings/qordia-module.json",
       "../../../modules/settings/dist/index.js": "modules/@qordia/settings/dist/index.js",
+      "../../../modules/settings/sliders.svg": "modules/@qordia/settings/sliders.svg",
       "../../../modules/inspector/qordia-module.json": "modules/@qordia/inspector/qordia-module.json",
       "../../../modules/inspector/dist/index.js": "modules/@qordia/inspector/dist/index.js"
     },

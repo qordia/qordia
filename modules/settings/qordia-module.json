@@ -9,6 +9,14 @@
   "permissions": ["settings.manage"],
   "window": { "width": 760, "height": 560 },
   "contributes": {
-    "commands": [{ "id": "qordia.settings.show", "title": "Show settings", "tray": true }]
+    "commands": [{ "id": "qordia.settings.show", "title": "Show settings", "tray": true }],
+    "dockItems": [
+      {
+        "id": "qordia.settings.dock",
+        "title": "Settings",
+        "icon": "sliders.svg",
+        "command": "qordia.settings.show"
+      }
+    ]
   }
 }

@@ -69,12 +69,8 @@ const openWindows: Play = async (desk) => {
   await blotter.fdc3.joinUserChannel('fdc3.channel.1');
 };
 
-/**
- * Two notifications from the blotter, one with a button, which show for an hour, so that they stay
- * as the user looks.
- */
-const notify: Play = async (desk, { settings }) => {
-  await settings.set('durationSeconds', 3600);
+/** Two notifications from the blotter, one with a button. */
+const notify: Play = async (desk) => {
   const { notifications } = await desk.connect('blotter');
   await notifications.create({ title: 'Price alert', body: 'MSFT crossed 420.00' });
   const actions = [{ title: 'View chart', intent: 'ViewChart' }];
@@ -84,10 +80,7 @@ const notify: Play = async (desk, { settings }) => {
 
 const PLAYS: Readonly<Record<string, Play>> = {
   dock: openWindows,
-  'dock-top': async (desk, context) => {
-    await context.settings.set('position', 'top');
-    await openWindows(desk, context);
-  },
+  'dock-side': openWindows,
   launcher: async (desk, { commands }) => {
     const blotter = await desk.connect('blotter');
     await blotter.workspaces.save('Morning');
@@ -171,6 +164,9 @@ async function showScene(search: string, variables: ModeVariables): Promise<void
   desk.setSystemLook(mode.look);
   if (context === undefined) {
     throw new Error(`${scene.manifest.id} did not activate`);
+  }
+  for (const [name, value] of Object.entries(scene.settings)) {
+    await context.settings.set(name, value);
   }
   await play(desk, context);
 }

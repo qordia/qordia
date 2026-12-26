@@ -9,8 +9,8 @@ const themes: ModeVariables = { dark: { '--q-color-surface': PURPLE } };
 
 /** What shows each scene's module, in its state. */
 const SHOWN: Readonly<Record<string, string>> = {
-  dock: 'main.q-dock-side .q-dock-tile[aria-label="Blotter"]',
-  'dock-top': 'main:not(.q-dock-side) .q-dock-tile[aria-label="Chart"]',
+  dock: 'main.q-dock-floating .q-dock-tile[aria-label="Chart"]',
+  'dock-side': 'main.q-dock-side .q-dock-tile[aria-label="Blotter"]',
   launcher: '.q-launcher-search',
   notifications: 'main > .q-toast + .q-toast button',
   history: '.q-history:not([hidden]) li + li',

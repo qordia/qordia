@@ -182,8 +182,8 @@ address. A theme with errors, which a desk would not load, is not served, and th
 with 1; a theme with only warnings is served after them. The gallery serves until Ctrl+C stops it,
 and only to this computer: its own few pages, asked for by its own address.
 
-The gallery shows each of Qordia's own modules in light, dark and high contrast: the dock along an
-edge and along the top, the launcher, notifications and their history, the intent resolver asking
+The gallery shows each of Qordia's own modules in light, dark and high contrast: the dock floating
+and along a side, the launcher, notifications and their history, the intent resolver asking
 which app to use, the settings with another module's settings and one locked by machine policy,
 and the inspector. Each runs its own code on a test desk in the browser (`@qordia/testing`, the
 runtime compiled to WebAssembly), in the theme's tokens for that mode. High contrast takes the

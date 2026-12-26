@@ -4,7 +4,7 @@
   "version": "0.1.0-rc.0",
   "engine": "~0.1.0",
   "title": "Dock",
-  "description": "Opens the desk's apps, shows their windows and the user channel each is on, runs the buttons the desk's modules contribute, signs the user out, and can keep its edge of the screen.",
+  "description": "Opens the desk's apps, shows their windows and the user channel each is on, runs the buttons the desk's modules contribute, signs the user out, and floats or lies along an edge of the screen, which it can keep.",
   "main": "dist/index.js",
   "permissions": [
     "apps.launch",
@@ -14,8 +14,8 @@
     "screen.reserve"
   ],
   "window": {
-    "width": 52,
-    "height": 600,
+    "width": 600,
+    "height": 52,
     "frame": false,
     "resizable": false,
     "alwaysOnTop": true,
@@ -26,10 +26,10 @@
     "settings": {
       "position": {
         "type": "string",
-        "default": "left",
+        "default": "floating",
         "enum": ["left", "right", "top", "bottom", "floating"],
         "title": "Position",
-        "description": "The edge of the primary monitor the dock is along, or floating, as a short bar the user moves by its grip.",
+        "description": "Floating, as a short bar on any monitor, or along an edge of the primary monitor. The user drags the dock there by its grip too.",
         "scope": "machine"
       },
       "size": {

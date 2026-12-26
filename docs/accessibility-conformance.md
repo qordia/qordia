@@ -68,7 +68,7 @@ nothing that the criterion is about.
 | 2.4.6 Headings and labels | Supports | |
 | 2.4.7 Focus visible | Supports | In contrast themes too. |
 | 2.4.11 Focus not obscured | Supports | |
-| 2.5.7 Dragging movements | Partially supports | A floating dock is moved by dragging or by the arrow keys. With single presses, the user can only put the dock on an edge, in the settings. |
+| 2.5.7 Dragging movements | Partially supports | The dock is moved by dragging or by the arrow keys. With single presses, the user can only put the dock on an edge, in the settings. |
 | 2.5.8 Target size (minimum) | Supports | |
 | 3.1.2 Language of parts | Supports | |
 | 3.2.3 Consistent navigation, 3.2.4 Consistent identification | Supports | |
