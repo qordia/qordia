@@ -11,10 +11,18 @@ import { SEARCH } from '@qordia/site/sections';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { z } from 'zod';
 
+import {
+  AGENT_TEMPLATES,
+  DEFAULT_AGENT_TEMPLATE,
+  DEFAULT_PROVIDER,
+  PROVIDERS,
+  type Provider,
+  addAgentApp,
+} from './add-agent-app';
 import { addExtension } from './add-extension';
 import { addApp, addModule } from './add-web';
 import type { Added } from './adding';
-import { DEFAULT_FRAMEWORK, FRAMEWORKS, type Framework } from './create';
+import { DEFAULT_FRAMEWORK, FRAMEWORKS } from './create';
 import { deskFile } from './desk';
 import { type Docs, loadDocs, readSchema, schemaNames } from './docs';
 import { isInside } from './files';
@@ -27,7 +35,8 @@ const MOST_URL = 2048;
 
 const INSTRUCTIONS =
   "Tools for the Qordia desk in this folder: check its manifest as the runtime does, read Qordia's " +
-  'schemas and docs of this version, and add an app, a module or an extension from the templates. ' +
+  'schemas and docs of this version, and add an app, an agent, a module or an extension from the ' +
+  'templates. ' +
   'Run validate after every change to a manifest.';
 
 const READ_ONLY = { readOnlyHint: true, idempotentHint: true, openWorldHint: false } as const;
@@ -153,21 +162,30 @@ function readTool(server: McpServer, docs: () => Docs): void {
   server.registerTool('read_doc', config, ({ url }) => told(docs().read(url)));
 }
 
+const PART = z.object({
+  kind: z.enum(['app', 'agent', 'module', 'extension']),
+  name: z.string().describe('Its id and folder: lowercase letters, digits and hyphens'),
+  template: z
+    .enum(Object.keys({ ...FRAMEWORKS, ...AGENT_TEMPLATES }) as [string, ...string[]])
+    .optional()
+    .describe(
+      `An app's framework: ${Object.keys(FRAMEWORKS).join(', ')}, ${DEFAULT_FRAMEWORK} if none. Or ` +
+        `what an agent is, a web page or a node program: ${DEFAULT_AGENT_TEMPLATE} if none`,
+    ),
+  provider: z
+    .enum(Object.keys(PROVIDERS) as [Provider, ...Provider[]])
+    .optional()
+    .describe(`Who runs an agent's model: ${DEFAULT_PROVIDER} if none`),
+});
+
 function addTool(server: McpServer, root: string): void {
   const config = {
     title: 'Add to the desk',
     description:
-      "Writes a new app, module or extension into a new folder of the desk, from Qordia's " +
+      "Writes a new app, agent, module or extension into a new folder of the desk, from Qordia's " +
       'templates, and lists it in qordia.json, as `qordia add` does. It never writes over a file, ' +
       'and installs nothing: run npm install after it. Extensions are in Node.js.',
-    inputSchema: z.object({
-      kind: z.enum(['app', 'module', 'extension']),
-      name: z.string().describe('Its id and folder: lowercase letters, digits and hyphens'),
-      template: z
-        .enum(Object.keys(FRAMEWORKS) as [Framework, ...Framework[]])
-        .optional()
-        .describe(`An app's framework, ${DEFAULT_FRAMEWORK} if none`),
-    }),
+    inputSchema: PART,
     outputSchema: z.object({ folder: z.string(), notes: z.array(z.string()) }),
     annotations: {
       readOnlyHint: false,
@@ -176,10 +194,10 @@ function addTool(server: McpServer, root: string): void {
       openWorldHint: false,
     },
   };
-  server.registerTool('add', config, async ({ kind, name, template }) => {
-    if (template !== undefined && kind !== 'app') throw new Error(`a ${kind} takes no template`);
+  server.registerTool('add', config, async (part) => {
+    const { kind, name } = part;
     const { manifest } = deskFile(join(root, 'qordia.json'));
-    const added = await addPart(kind, name, template ?? DEFAULT_FRAMEWORK, manifest);
+    const added = await addPart(part, manifest);
     const notes = [...added.notes, "Run npm install in the desk's folder: this installed nothing."];
     return answer([`Added the ${kind} ${name} in ${added.folder}.`, ...notes].join('\n'), {
       folder: added.folder,
@@ -188,14 +206,31 @@ function addTool(server: McpServer, root: string): void {
   });
 }
 
-/** Adds the part `name` of `kind` to the desk of `manifest`, as `qordia add` does. */
+/** Adds the part to the desk of `manifest`, as `qordia add` does. */
 async function addPart(
-  kind: 'app' | 'module' | 'extension',
-  name: string,
-  template: Framework,
+  { kind, name, template, provider }: z.infer<typeof PART>,
   manifest: string,
 ): Promise<Added> {
-  if (kind === 'app') return addApp(name, template, manifest);
-  if (kind === 'module') return addModule(name, manifest);
-  return addExtension(name, 'node', manifest);
+  if (provider !== undefined && kind !== 'agent') throw new Error(`no ${kind} has a provider`);
+  if (kind === 'app') {
+    return addApp(name, templateOf(kind, template, FRAMEWORKS, DEFAULT_FRAMEWORK), manifest);
+  }
+  if (kind === 'agent') {
+    const picked = templateOf(kind, template, AGENT_TEMPLATES, DEFAULT_AGENT_TEMPLATE);
+    return addAgentApp(name, picked, provider ?? DEFAULT_PROVIDER, manifest);
+  }
+  if (template !== undefined) throw new Error(`a ${kind} takes no template`);
+  return kind === 'module' ? addModule(name, manifest) : addExtension(name, 'node', manifest);
+}
+
+/** The template `given` for a part of `kind`, one of `templates`, or `usual` if none is. */
+function templateOf<T extends string>(
+  kind: string,
+  given: string | undefined,
+  templates: Readonly<Record<T, unknown>>,
+  usual: T,
+): T {
+  if (given === undefined) return usual;
+  if (given in templates) return given as T;
+  throw new Error(`an ${kind}'s template is one of ${Object.keys(templates).join(', ')}`);
 }

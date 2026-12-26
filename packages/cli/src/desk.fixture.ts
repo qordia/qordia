@@ -36,4 +36,15 @@ export function plainDesk(folder: string, more = ''): string {
   return join(folder, 'qordia.json');
 }
 
+/** What follows a desk's apps in its manifest to give its agents `models`: a URL for each id. */
+export function withModels(models: Readonly<Record<string, string>>): string {
+  const endpoints = Object.entries(models).map(([id, url]) => ({
+    id,
+    kind: 'model',
+    url,
+    auth: { type: 'none' },
+  }));
+  return `,\n  "agents": ${JSON.stringify({ endpoints })}`;
+}
+
 export const readJson = (path: string): unknown => JSON.parse(readFileSync(path, 'utf8'));

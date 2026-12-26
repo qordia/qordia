@@ -233,6 +233,7 @@ pub const fn check_bridge(command: Command) -> Result<(), Denied> {
         | Command::ListTools
         | Command::CallTool
         | Command::CancelTool
+        | Command::ListEndpoints
         | Command::GatewayWrite
         | Command::GatewaySend
         | Command::GatewayRead

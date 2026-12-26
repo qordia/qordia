@@ -5,7 +5,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { type Added, listed, moduleId, newFolder, readDesk } from './adding';
+import { type Added, checkOpens, listed, moduleId, newFolder, readDesk } from './adding';
 import { folderOf } from './extension';
 import { editedJson } from './files';
 import { signAgain } from './sign';
@@ -39,6 +39,7 @@ export async function addExtension(
   const id = await moduleId(deskId, name);
   // Before anything is written, so a manifest it cannot change leaves no folder behind.
   const changed = listed(text, desk, 'extensions', { source: `./extensions/${name}` });
+  await checkOpens(manifest, changed, `with the extension ${name}`);
   const template = templateFolder(`extension-${language}`);
   writeTemplate([template], folder, renamed(template, id, `${deskId}-${name}`));
   const module = join(folder, 'qordia-module.json');

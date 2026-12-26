@@ -13,6 +13,7 @@ export {
   type AgentTool,
   type App,
   type ErrorCode,
+  type GatewayEndpoint,
   type ModeChoice,
   type PlatformError,
   type Position,

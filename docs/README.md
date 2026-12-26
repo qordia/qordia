@@ -27,6 +27,7 @@ own.
 | Keep what users arrange and pick | [Save layouts and state](save-state.md) |
 | Have it follow them to other computers | [Run your own server](run-a-server.md) |
 | Put an AI agent on a desk | [Agents](agents.md) |
+| Write that agent yourself | [Write an agent](write-an-agent.md) |
 | Let it ask models and MCP servers | [Models and MCP servers](gateway.md) |
 | Use a desk from Claude Desktop, VS Code or Cursor | [The desk as an MCP server](mcp.md) |
 | Add to the desk itself | [Writing a module](modules.md) and [themes](theming.md) |

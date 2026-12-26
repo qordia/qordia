@@ -1,11 +1,11 @@
 //! What an agent may ask of models and MCP servers.
 
-use qordia_agents::{Grant, Method, Outside, OutsideRequest, Permit, Refusal};
+use qordia_agents::{Approving, Grant, Method, Outside, OutsideRequest, Permit, Refusal};
 use qordia_core::Limit;
 use serde_json::{Map, json};
 use url::Url;
 
-use crate::support::{grant, named, permit, usable};
+use crate::support::{grant, grant_when, named, permit, usable};
 
 const NOTES: &str = "https://notes.acme.example/mcp";
 const CLAUDE: &str = "https://api.anthropic.com/v1/messages";
@@ -55,6 +55,26 @@ fn an_agent_reaches_the_endpoints_that_it_lists() {
     }
     let stopped = grant.clone().stopped();
     assert_eq!(endpoint(&stopped, CLAUDE), Err(Refusal::Stopped));
+}
+
+#[test]
+fn an_agent_learns_where_its_endpoints_are_and_which_tools_it_may_use_there() {
+    let tools = ["notes__search", "notes__delete", "find_apps"];
+    let listed = |grant: &Grant| serde_json::to_value(grant.endpoints()).unwrap();
+    let theirs = |tools: &[&str]| {
+        json!([
+            { "id": "claude", "kind": "model", "url": "https://api.anthropic.com/v1/", "tools": [] },
+            { "id": "notes", "kind": "mcp", "url": NOTES, "tools": tools },
+        ])
+    };
+    assert_eq!(listed(&grant(&tools)), theirs(&["delete", "search"]));
+    let alone = grant_when(Approving::by(false), &tools);
+    assert_eq!(
+        listed(&alone),
+        theirs(&["search"]),
+        "nobody approves a delete"
+    );
+    assert_eq!(listed(&grant(&tools).stopped()), json!([]));
 }
 
 #[test]

@@ -1,0 +1,23 @@
+{
+  "name": "{{package}}",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "{{sdk}}": "{{sdkVersion}}",
+    "@finos/fdc3": "3.0.1",
+    "@qordia/agent": "*",
+    "@qordia/platform": "*",
+    "ai": "^7.1.0"
+  },
+  "devDependencies": {
+    "@qordia/testing": "*",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  }
+}

@@ -216,6 +216,7 @@ impl Grant {
             | Command::GatewayRead
             | Command::GatewaySend
             | Command::GatewayWrite
+            | Command::ListEndpoints
             | Command::ListTools
             | Command::CurrentModule
             | Command::CurrentWindow

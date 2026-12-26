@@ -39,6 +39,12 @@ afterEach(() => {
   Reflect.deleteProperty(globalThis, '__QORDIA__');
 });
 
+it("leaves out a desk's own modules and extensions, wherever they are", async () => {
+  const own = [{ source: './modules/log' }];
+  const desk = await createDesk({ ...manifest, modules: own, extensions: own });
+  await expect(desk.connect('chart')).resolves.toBeDefined();
+});
+
 describe('modules', () => {
   it('run with their own context, and FDC3 knows them by their id', async () => {
     const heard: Context[] = [];

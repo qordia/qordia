@@ -1,18 +1,13 @@
-import { dirname } from 'node:path';
-
 import { Option, type Command } from 'commander';
 
 import { addTheme } from '../add';
 import { LANGUAGES, addExtension, type Language } from '../add-extension';
 import { addApp, addModule } from '../add-web';
-import type { Added } from '../adding';
 import { DEFAULT_FRAMEWORK, FRAMEWORKS, type Framework } from '../create';
 import { deskFile } from '../desk';
-import { npmShown } from '../npm';
-import { MANIFEST, addAgentCommand } from './agent';
+import { MANIFEST, NO_INSTALL, reportAdded } from './added';
+import { addAgentCommand } from './agent';
 import { report } from './report';
-
-const NO_INSTALL = ['--no-install', "do not install the desk's packages with npm"] as const;
 
 export function addCommands(program: Command): void {
   const add = program.command('add').description('Add to a desk.');
@@ -35,7 +30,7 @@ export function addCommands(program: Command): void {
       const { manifest } = deskFile(options.manifest);
       const picked = NAMES.find((language) => options[language] === true) ?? 'node';
       const extension = await addExtension(name, picked, manifest);
-      await reportAdded(`the extension ${extension.id}`, extension, manifest, options);
+      await reportAdded(`the extension ${extension.id}`, extension, manifest, options.install);
     });
   add
     .command('theme')
@@ -71,8 +66,8 @@ function addWebCommands(add: Command): void {
     )
     .action(async (name: string, options: AddOptions & { template: Framework }) => {
       const { manifest } = deskFile(options.manifest);
-      const app = addApp(name, options.template, manifest);
-      await reportAdded(`the app ${name}`, app, manifest, options);
+      const app = await addApp(name, options.template, manifest);
+      await reportAdded(`the app ${name}`, app, manifest, options.install);
     });
   add
     .command('module')
@@ -86,7 +81,8 @@ function addWebCommands(add: Command): void {
     )
     .action(async (name: string, options: AddOptions) => {
       const { manifest } = deskFile(options.manifest);
-      await reportAdded(`the module ${name}`, await addModule(name, manifest), manifest, options);
+      const module = await addModule(name, manifest);
+      await reportAdded(`the module ${name}`, module, manifest, options.install);
     });
 }
 
@@ -96,18 +92,6 @@ interface AddOptions {
 }
 
 type AddExtensionOptions = Partial<Record<Language, boolean>> & AddOptions;
-
-/** Says what was added, `what`, to the desk of `manifest`, installs, and says what is left. */
-async function reportAdded(
-  what: string,
-  { folder, notes }: Added,
-  manifest: string,
-  options: AddOptions,
-): Promise<void> {
-  console.log(`Added ${what} in ${folder}.`);
-  if (options.install) await npmShown(['install'], dirname(manifest));
-  for (const note of notes) console.log(note);
-}
 
 const NAMES = Object.keys(LANGUAGES) as Language[];
 

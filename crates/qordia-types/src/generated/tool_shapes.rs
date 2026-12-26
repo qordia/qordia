@@ -10,7 +10,7 @@ pub static SCHEMAS: [(&str, &str); 16] = [
     ),
     (
         "FindApps",
-        "{\"additionalProperties\":false,\"description\":\"List the apps on the user's desk: what each does, the intents it handles and whether it is running. Give an intent, a context type or both to list only the apps that handle them.\",\"properties\":{\"contextType\":{\"description\":\"Only apps that handle an intent with this FDC3 context type, such as fdc3.instrument.\",\"type\":\"string\"},\"intent\":{\"description\":\"Only apps that handle this FDC3 intent, such as ViewChart.\",\"type\":\"string\"}},\"title\":\"FindApps\",\"type\":\"object\"}",
+        "{\"additionalProperties\":false,\"description\":\"List the apps on the user's desk: what each does, the intents it handles and whether it is running. Give nothing to list them all, as a first look at the desk does. Give an intent, a context type or both to list only the apps that take them.\",\"properties\":{\"contextType\":{\"description\":\"Only apps that take this FDC3 context type, such as fdc3.instrument: from a channel or with an intent, or with the intent given.\",\"type\":\"string\"},\"intent\":{\"description\":\"Only apps that handle this FDC3 intent, such as ViewChart.\",\"type\":\"string\"}},\"title\":\"FindApps\",\"type\":\"object\"}",
     ),
     (
         "FoundApp",
@@ -18,7 +18,7 @@ pub static SCHEMAS: [(&str, &str); 16] = [
     ),
     (
         "FoundApps",
-        "{\"additionalProperties\":false,\"description\":\"What `find_apps` answers.\",\"properties\":{\"apps\":{\"description\":\"The apps that handle what was asked for.\",\"items\":{\"additionalProperties\":false,\"description\":\"An app on the user's desk.\",\"properties\":{\"appId\":{\"description\":\"Its id in the desk's manifest.\",\"type\":\"string\"},\"description\":{\"description\":\"What it does, if its manifest entry says.\",\"type\":\"string\"},\"intents\":{\"description\":\"The FDC3 intents it handles.\",\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"running\":{\"description\":\"Whether an instance of it runs now.\",\"type\":\"boolean\"},\"title\":{\"description\":\"Its name for people.\",\"type\":\"string\"}},\"required\":[\"appId\",\"title\",\"intents\",\"running\"],\"title\":\"FoundApp\",\"type\":\"object\"},\"type\":\"array\"}},\"required\":[\"apps\"],\"title\":\"FoundApps\",\"type\":\"object\"}",
+        "{\"additionalProperties\":false,\"description\":\"What `find_apps` answers.\",\"properties\":{\"apps\":{\"description\":\"The apps that take what was asked for.\",\"items\":{\"additionalProperties\":false,\"description\":\"An app on the user's desk.\",\"properties\":{\"appId\":{\"description\":\"Its id in the desk's manifest.\",\"type\":\"string\"},\"description\":{\"description\":\"What it does, if its manifest entry says.\",\"type\":\"string\"},\"intents\":{\"description\":\"The FDC3 intents it handles.\",\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"running\":{\"description\":\"Whether an instance of it runs now.\",\"type\":\"boolean\"},\"title\":{\"description\":\"Its name for people.\",\"type\":\"string\"}},\"required\":[\"appId\",\"title\",\"intents\",\"running\"],\"title\":\"FoundApp\",\"type\":\"object\"},\"type\":\"array\"}},\"required\":[\"apps\"],\"title\":\"FoundApps\",\"type\":\"object\"}",
     ),
     (
         "GetContext",

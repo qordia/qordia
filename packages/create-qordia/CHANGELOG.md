@@ -1,5 +1,24 @@
 # create-qordia
 
+## 0.1.0-rc.3
+
+### Patch Changes
+
+- 296192d: Each package has a README, and the docs that `qordia mcp` serves have two new guides: saving layouts
+  and state, and running your own server. The skill in new desks says how an app keeps state.
+- Updated dependencies [83d9856]
+- Updated dependencies [83d9856]
+- Updated dependencies [3f8581a]
+- Updated dependencies [540c9da]
+- Updated dependencies [540c9da]
+- Updated dependencies [ccf8993]
+- Updated dependencies [316af6f]
+- Updated dependencies [30eeedb]
+- Updated dependencies [5bdc3e3]
+- Updated dependencies [95cf0f2]
+- Updated dependencies [296192d]
+  - @qordia/cli@0.1.0-rc.3
+
 ## 0.1.0-rc.2
 
 ### Patch Changes

@@ -30,7 +30,7 @@
   "definitions": {
     "FindApps": {
       "title": "FindApps",
-      "description": "List the apps on the user's desk: what each does, the intents it handles and whether it is running. Give an intent, a context type or both to list only the apps that handle them.",
+      "description": "List the apps on the user's desk: what each does, the intents it handles and whether it is running. Give nothing to list them all, as a first look at the desk does. Give an intent, a context type or both to list only the apps that take them.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -39,7 +39,7 @@
           "type": "string"
         },
         "contextType": {
-          "description": "Only apps that handle an intent with this FDC3 context type, such as fdc3.instrument.",
+          "description": "Only apps that take this FDC3 context type, such as fdc3.instrument: from a channel or with an intent, or with the intent given.",
           "type": "string"
         }
       }
@@ -84,7 +84,7 @@
       "required": ["apps"],
       "properties": {
         "apps": {
-          "description": "The apps that handle what was asked for.",
+          "description": "The apps that take what was asked for.",
           "type": "array",
           "items": { "$ref": "#/definitions/FoundApp" }
         }

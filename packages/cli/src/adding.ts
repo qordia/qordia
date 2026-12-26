@@ -4,9 +4,11 @@
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
-import { engine } from './engine';
-import { editedJson } from './files';
+import { type Issue, checkDesk, engine } from './engine';
+import { editedJson, isObject } from './files';
+import { describeIssues } from './issues';
 
 /** A part's name: what its folder, and the end of its module's id, are. */
 const NAME = /^[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])?$/;
@@ -21,6 +23,7 @@ export interface Added {
 export interface Desk {
   readonly platform?: { id?: unknown };
   readonly apps?: unknown;
+  readonly agents?: unknown;
   readonly modules?: unknown;
   readonly extensions?: unknown;
 }
@@ -76,15 +79,38 @@ export async function moduleId(deskId: string, name: string): Promise<string> {
 export function listed(
   text: string,
   desk: Desk,
-  list: 'apps' | 'modules' | 'extensions',
+  list: 'apps' | 'modules' | 'extensions' | 'agents.endpoints',
   entry: unknown,
   before: readonly unknown[] = [],
 ): string {
-  const now = desk[list];
-  if (now !== undefined && !Array.isArray(now)) {
-    throw new Error(`the desk's manifest has ${list} that are not a list`);
+  const path = list.split('.');
+  const wrong = `the desk's manifest has ${list} that are not a list`;
+  let now: unknown = desk;
+  for (const key of path) {
+    if (now !== undefined && !isObject(now)) throw new Error(wrong);
+    now = now?.[key];
   }
+  if (now !== undefined && !Array.isArray(now)) throw new Error(wrong);
   return now === undefined
-    ? editedJson(text, [list], [...before, entry])
-    : editedJson(text, [list, -1], entry, true);
+    ? editedJson(text, path, [...before, entry])
+    : editedJson(text, [...path, -1], entry, true);
+}
+
+/** What would keep the desk of `manifest` from opening, as `text` has it. */
+export async function issuesOf(manifest: string, text: string): Promise<readonly Issue[]> {
+  return (await checkDesk(Buffer.from(text), pathToFileURL(manifest).href)).issues;
+}
+
+/**
+ * Fails if the desk of `manifest` would not open as `text` has it, which is `how`, such as `with the
+ * app blotter`.
+ */
+export async function checkOpens(manifest: string, text: string, how: string): Promise<void> {
+  const issues = await issuesOf(manifest, text);
+  if (issues.length > 0) {
+    throw new Error(
+      `the desk would not open ${how}, so nothing is changed:\n` +
+        describeIssues(manifest, text, issues),
+    );
+  }
 }

@@ -9,6 +9,7 @@ use qordia_manifest::App;
 use qordia_permissions::Command;
 use qordia_types::agent_tool_v1::{FindApps, FoundApp, FoundApps, OpenWindows, ToolContext};
 use qordia_types::fdc3::AppRequest;
+use qordia_types::manifest_v1::IntentHandler;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
@@ -122,7 +123,7 @@ impl Runtime {
         }
     }
 
-    /// `find_apps`: the apps the desk has for its user that handle what is `wanted`.
+    /// `find_apps`: the apps the desk has for its user that take what is `wanted`.
     pub(super) fn found(&self, wanted: &FindApps) -> Answer {
         let running = self.agent().running_apps();
         let found = self.apps().filter(|app| handles(app, wanted));
@@ -151,18 +152,29 @@ fn in_shape(tool: &Tool, reply: Reply) -> Reply {
     })
 }
 
-/// Whether `app` handles an intent that is `wanted`, or nothing is.
+/// Whether `app` takes what is `wanted`: the intent, with the context type if there is one, or the
+/// context type alone, with any intent or from a channel. Every app does if nothing is.
 pub(super) fn handles(app: &App, wanted: &FindApps) -> bool {
-    let FindApps {
-        intent,
-        context_type,
-    } = wanted;
-    if intent.is_none() && context_type.is_none() {
-        return true;
+    let context_type = wanted.context_type.as_ref();
+    let takes = |handler: &IntentHandler| {
+        context_type.is_none_or(|context_type| handler.contexts.contains(context_type))
+    };
+    match &wanted.intent {
+        Some(intent) => app.intents.get(intent).is_some_and(takes),
+        None => {
+            app.intents.values().any(takes)
+                || context_type.is_none_or(|context_type| listens(app, context_type))
+        }
     }
-    app.intents.iter().any(|(name, handler)| {
-        let takes = |wanted| handler.contexts.contains(wanted);
-        intent.as_ref().is_none_or(|wanted| wanted == name)
-            && context_type.as_ref().is_none_or(takes)
+}
+
+/// Whether `app` listens for `context_type` on a channel, as its manifest entry says.
+fn listens(app: &App, context_type: &String) -> bool {
+    app.record.interop.as_ref().is_some_and(|interop| {
+        let on_user = interop.user_channels.iter().map(|on| &on.listens_for);
+        let on_app = interop.app_channels.iter().map(|on| &on.listens_for);
+        on_user
+            .chain(on_app)
+            .any(|types| types.contains(context_type))
     })
 }

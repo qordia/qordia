@@ -50,6 +50,8 @@ pub enum Command {
     CallTool,
     /// Give up on a use of a tool that waits for the user, or on a request to a model or MCP server.
     CancelTool,
+    /// List the models and MCP servers that the calling agent may call.
+    ListEndpoints,
     /// Give a part of the body of a request to a model or MCP server, before the request is sent.
     GatewayWrite,
     /// Send a request to a model or MCP server, as an agent.
@@ -212,12 +214,6 @@ impl Command {
                 Listed(Needs::SettingsManage)
             }
             Self::SignIn | Self::CancelSignIn => Listed(Needs::AuthSignIn),
-            Self::CallTool
-            | Self::CancelTool
-            | Self::GatewayRead
-            | Self::GatewaySend
-            | Self::GatewayWrite
-            | Self::ListTools => Grant::Agents,
             Self::CurrentWindow
             | Self::DeleteState
             | Self::GetManifest
@@ -252,6 +248,9 @@ impl Command {
             | Self::WatchEvents
             | Self::GetTheme
             | Self::SetThemeMode => Grant::Everyone,
+            // The tools of agents and their gateway. A test has the list, so that no other command gets
+            // here for want of an arm.
+            _ => Grant::Agents,
         }
     }
 }

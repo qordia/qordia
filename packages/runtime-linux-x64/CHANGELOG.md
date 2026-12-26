@@ -1,5 +1,12 @@
 # @qordia/runtime-linux-x64
 
+## 0.1.0-rc.3
+
+### Patch Changes
+
+- 263314a: The runtime, its launcher and its installers have Qordia's new icon. A desk with an icon of its
+  own in `platform.icon` still shows that one.
+
 ## 0.1.0-rc.2
 
 No changes in this release.

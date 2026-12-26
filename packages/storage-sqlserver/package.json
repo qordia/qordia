@@ -1,6 +1,6 @@
 {
   "name": "@qordia/storage-sqlserver",
-  "version": "0.1.0-rc.1",
+  "version": "0.1.0-rc.2",
   "description": "Keeps the documents of @qordia/storage-server in SQL Server 2019 or later, or Azure SQL.",
   "license": "MIT OR Apache-2.0",
   "repository": {

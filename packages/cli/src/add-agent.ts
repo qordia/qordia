@@ -1,17 +1,15 @@
 /**
- * `qordia add agent` and `qordia remove agent`: an MCP client, such as Claude Desktop, as an agent of
- * a desk. The agent is an app in the desk's manifest, and the client starts `@qordia/mcp-server` as
- * it, which its settings say.
+ * `qordia add agent --client` and `qordia remove agent`: an MCP client, such as Claude Desktop, as an
+ * agent of a desk. The agent is an app in the desk's manifest, and the client starts
+ * `@qordia/mcp-server` as it, which its settings say.
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 
-import { type Desk, checkName, listed, readDesk } from './adding';
-import { checkDesk, engine } from './engine';
+import { checkName, checkOpens, issuesOf, listed, readDesk } from './adding';
+import { agentEntry, appsOf, readsNothing } from './agent-entry';
 import { editedJson } from './files';
-import { describeIssues } from './issues';
 import {
   CLIENTS,
   type ClientName,
@@ -23,38 +21,6 @@ import {
   startsServer,
 } from './mcp-clients';
 import { signAgain } from './sign';
-import { titleOf } from './templates';
-
-/** The desk's own tools that a new agent gets. */
-const TOOLS = [
-  'find_apps',
-  'get_context',
-  'list_windows',
-  'share_context',
-  'raise_intent',
-  'open_app',
-];
-
-const READS_NOTHING =
-  "None of the desk's apps says which contexts it shares, so the agent may read none. List them in " +
-  'its interop.userChannels.listensFor, such as fdc3.instrument.';
-
-/** An app of a desk's manifest, as far as an agent's entry follows from it. */
-interface App {
-  appId?: unknown;
-  type?: unknown;
-  agent?: unknown;
-  interop?: {
-    userChannels?: Contexts;
-    appChannels?: ({ id: string } & Contexts)[];
-    intents?: { listensFor?: Record<string, { agent?: unknown }> };
-  };
-}
-
-interface Contexts {
-  broadcasts?: string[];
-  listensFor?: string[];
-}
 
 /** What a command says, a line each, and then the files that it writes. */
 export interface Change {
@@ -77,7 +43,7 @@ export async function addAgent(
   const { text, desk, id } = readDesk(manifest);
   const app = appsOf(desk).find(({ appId }) => appId === name);
   if (app !== undefined) {
-    if (!isOutside(app)) {
+    if (app.type !== 'other' || app.agent === undefined) {
       throw new Error(
         `the desk has an app ${name} that is no agent outside it, of the type other: give another name`,
       );
@@ -88,16 +54,14 @@ export async function addAgent(
   checkName(name, 'claude');
   const entry = await agentEntry(name, appsOf(desk));
   const changed = listed(text, desk, 'apps', entry);
-  const { issues } = await checkDesk(Buffer.from(changed), pathToFileURL(manifest).href);
-  if (issues.length > 0) {
-    throw new Error(
-      'the desk would not open with the agent, so nothing is changed:\n' +
-        describeIssues(manifest, text, issues),
-    );
-  }
+  await checkOpens(manifest, changed, `with the agent ${name}`);
   const settings = setUp(name, client, id, computer, install);
-  const lines = [`Adding the agent ${name} to ${manifest}:`, shown(entry), ...signAgain(manifest)];
-  if (entry.interop.userChannels.listensFor.length === 0) lines.push(READS_NOTHING);
+  const lines = [
+    `Adding the agent ${name} to ${manifest}:`,
+    shown(entry),
+    ...signAgain(manifest),
+    ...readsNothing(entry),
+  ];
   return {
     lines: [...lines, ...settings.lines],
     files: [{ file: manifest, text: changed }, ...settings.files],
@@ -152,93 +116,71 @@ function setUp(
 
 /**
  * Takes the agent `name` out of the desk of `manifest`, and out of the settings of each client on
- * `computer`, but for settings that it cannot read, which it names.
+ * `computer`, but for settings that it cannot read, which it names. It leaves the agent's code and
+ * the endpoints that it called.
  */
-export function removeAgent(name: string, manifest: string, computer: Computer): string[] {
+export async function removeAgent(
+  name: string,
+  manifest: string,
+  computer: Computer,
+): Promise<string[]> {
   const { text, desk, id } = readDesk(manifest);
-  const at = appsOf(desk).findIndex((app) => app.appId === name && isOutside(app));
-  const server = serverName(id);
-  const lines = [];
-  const skipped = [];
+  const apps = appsOf(desk);
+  const at = apps.findIndex((app) => app.appId === name && app.agent !== undefined);
+  const without = at === -1 ? text : editedJson(text, ['apps', at], undefined);
+  // A desk that does not open anyway may lose it.
+  if (at !== -1 && (await issuesOf(manifest, text)).length === 0) {
+    await checkOpens(manifest, without, `without the agent ${name}`);
+  }
+  const { lines, skipped } = removeServers(name, id, computer);
+  if (at !== -1) {
+    writeFileSync(manifest, without);
+    lines.push(`Removed the agent ${name} from ${manifest}.`, ...signAgain(manifest));
+    lines.push(...leftOf(name, manifest, apps[at]?.agent?.endpoints ?? []));
+  }
+  if (lines.length === 0) {
+    const none = `the desk has no agent ${name}, and no client's settings name it`;
+    throw new Error([none, ...skipped].join('\n'));
+  }
+  return [...lines, ...skipped];
+}
+
+/** What the desk of `manifest` still has of the agent `name`, which called `endpoints`. */
+function leftOf(name: string, manifest: string, endpoints: string[]): string[] {
+  const code = join(dirname(manifest), 'apps', name);
+  const lines = existsSync(code) ? [`Its code is still in ${code}: delete it if you like.`] : [];
+  return endpoints.length === 0
+    ? lines
+    : [...lines, `The desk's agents.endpoints still has what it called: ${endpoints.join(', ')}.`];
+}
+
+/**
+ * Takes the server that joins the desk `deskId` as `name` out of the settings of each client on
+ * `computer`. Says which it did, and why it `skipped` those that it cannot read.
+ */
+function removeServers(name: string, deskId: string, computer: Computer) {
+  const server = serverName(deskId);
+  const lines: string[] = [];
+  const skipped: string[] = [];
   for (const client of Object.keys(CLIENTS) as ClientName[]) {
     const file = settingsFile(client, computer);
     if (file === undefined) continue;
     try {
-      const { text: settings, now } = readServers(file);
-      if (startsServer(now[server], name, id)) {
+      const { text, now } = readServers(file);
+      if (startsServer(now[server], name, deskId)) {
         // The last one goes with the comma that may follow it.
         const [path, left] =
           Object.keys(now).length === 1
             ? [['mcpServers'], {}]
             : [['mcpServers', server], undefined];
-        writeFileSync(file, editedJson(settings, path, left));
+        writeFileSync(file, editedJson(text, path, left));
         lines.push(`Removed the server ${server} from ${file}.`);
       }
     } catch (error) {
       skipped.push((error as Error).message);
     }
   }
-  if (at !== -1) {
-    writeFileSync(manifest, editedJson(text, ['apps', at], undefined));
-    lines.push(`Removed the agent ${name} from ${manifest}.`, ...signAgain(manifest));
-  }
-  if (lines.length === 0) {
-    const none = `the desk has no agent ${name} outside it, and no client's settings name it`;
-    throw new Error([none, ...skipped].join('\n'));
-  }
-  return [...lines, ...skipped];
-}
-
-/**
- * The entry of the agent `name` in the manifest, beside `apps`: it may read the contexts that they
- * share, and use every intent that they mark for agents.
- */
-async function agentEntry(name: string, apps: App[]) {
-  const { intentTool } = await engine();
-  const intents = apps.flatMap(({ appId, interop }) =>
-    Object.entries(interop?.intents?.listensFor ?? {})
-      .filter(([, handler]) => handler.agent !== undefined)
-      // The check of the desk reports an app whose id is not one.
-      .flatMap(([intent]) => intentTool(String(appId), intent) ?? []),
-  );
-  const user = apps.flatMap(({ interop }) => interop?.userChannels ?? []);
-  const own = apps.flatMap(({ interop }) => interop?.appChannels ?? []);
-  const ids = [...new Set(own.map(({ id }) => id))];
-  return {
-    appId: name,
-    title: titleOf(name),
-    type: 'other',
-    details: {},
-    permissions: ['windows.manage', 'apps.launch'],
-    interop: {
-      userChannels: { listensFor: typesOf(user) },
-      ...(ids.length > 0 && {
-        appChannels: ids.map((id) => ({
-          id,
-          listensFor: typesOf(own.filter((channel) => channel.id === id)),
-        })),
-      }),
-    },
-    agent: { tools: [...TOOLS, ...intents] },
-  };
-}
-
-/** The types of the contexts that apps share on `channels`. */
-function typesOf(channels: Contexts[]): string[] {
-  const shared = channels.flatMap(({ broadcasts = [], listensFor = [] }) => [
-    ...broadcasts,
-    ...listensFor,
-  ]);
-  return [...new Set(shared)];
-}
-
-/** Whether `app` is an agent that a program outside the desk runs as. */
-function isOutside({ type, agent }: App): boolean {
-  return type === 'other' && agent !== undefined;
-}
-
-function appsOf(desk: Desk): App[] {
-  return Array.isArray(desk.apps) ? (desk.apps as App[]) : [];
+  return { lines, skipped };
 }
 
 function shown(value: object): string {

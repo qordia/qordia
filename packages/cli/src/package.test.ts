@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { newFolders, writeFiles } from './desk.fixture';
+import { newFolders, withModels, writeFiles } from './desk.fixture';
 import { describeIssues } from './issues';
 import { packageShared } from './package';
 import { signatureOf, writeKey } from './sign';
@@ -35,6 +35,15 @@ function desk(more = ''): string {
 }
 
 const URL_GIVEN = 'https://desks.example/trading/';
+
+it('qordia package names the endpoints that a desk from a web server cannot reach', async () => {
+  const models = withModels({
+    ollama: 'http://localhost:11434/v1/',
+    acme: 'https://models.acme.example/',
+  });
+  const notes = await packageShared(desk(models), {});
+  expect(notes.filter((note) => note.includes('cannot call ollama of'))).toHaveLength(1);
+});
 
 describe('qordia package', () => {
   it('writes the manifest as it is, with the files it names and no others', async () => {

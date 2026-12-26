@@ -28,6 +28,8 @@ pub(crate) struct Done {
     pub(crate) approvals: Vec<Asked>,
     /// What agents ask of models and MCP servers, in order.
     pub(crate) outward: Vec<Value>,
+    /// The programs whose connections the desk ends, and why.
+    pub(crate) ended: Vec<(String, PlatformError)>,
 }
 
 /// An approval, as its window says it.

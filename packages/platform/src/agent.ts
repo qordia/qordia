@@ -1,6 +1,6 @@
-import type { AgentTool, Connection } from '@qordia/protocol';
+import { type AgentTool, type Connection, unlessAborted } from '@qordia/protocol';
 
-import { giveUp, unlessAborted } from './abort';
+import { giveUp } from './abort';
 
 /** What a call of a tool may say besides its input. */
 export interface CallOptions {
@@ -39,9 +39,7 @@ export function createAgent(connection: Connection, joined: () => Promise<unknow
       signal?.throwIfAborted();
       const callId = signal && crypto.randomUUID();
       const answer = connection.invoke('call_tool', { name, input, traceId, callId });
-      return signal === undefined
-        ? answer
-        : unlessAborted(answer, signal, giveUp(connection, callId));
+      return unlessAborted(answer, signal, giveUp(connection, callId));
     },
   };
 }

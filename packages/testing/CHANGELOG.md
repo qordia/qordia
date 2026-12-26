@@ -1,5 +1,63 @@
 # @qordia/testing
 
+## 0.1.0-rc.2
+
+### Minor Changes
+
+- 83d9856: An app can be an agent, which a language model drives: its entry in the manifest gets an `agent`
+  section with the tools it may use, and apps mark the intents that agents may use as tools. An agent
+  lists and uses its tools with `agent` of `@qordia/platform` and `desk.agent` of `@qordia/node`. It
+  gets only the contexts its entry declares, whichever API it calls.
+  Each tool says what it takes and what it answers, as JSON Schemas. Each use of one has an audit
+  record, with the trace id that the agent gives the call. See `docs/agents.md`.
+- 3f8581a: Agents may change things on the desk once its user agrees: open an app, share a context, raise an
+  intent, arrange windows, save or open a workspace, and show a notification. The desk asks in a window
+  of its own, which no app, module or program can answer, and anything but a yes is a no. A window that
+  an agent changed says so, and the tray lists what each agent did and stops it. Machine policy can
+  have reads ask too (`AgentApprovals`) and take "Allow until sign-out" away (`AgentStandingGrants`).
+  In tests, `createDesk` takes `approve`, which answers as the user would. See `docs/agents.md`.
+- 540c9da: A desk asks its user before it lets in an agent that runs outside it, on `@qordia/node` or the bridge,
+  and names the program that the agent runs in. `connect` resolves once they agree, and rejects with
+  `permission_denied` if they do not. The new `connectAgent` asks nobody until the agent is first used. A
+  desk without windows still lets agents in, where they can only read.
+  
+  `agent.call` takes a `signal`, which gives up on a call, and on asking the user about it.
+- ccf8993: An agent asks models, and MCP servers outside the desk, through the desk: `gateway.fetch` of
+  `@qordia/platform`, and `desk.gateway` of `@qordia/node`, is a `fetch` to give to a provider's SDK.
+  The manifest's `agents.endpoints` names what agents may reach, and the desk signs in there with a key
+  or a token that no page or program gets. The user approves the tools of a server as they do the desk's
+  own, and each call has an audit record, with the tokens that a model used. `qordia key set` and
+  `qordia key remove` keep the keys, and `createDesk` of `@qordia/testing` takes `endpoints`, which answers
+  for the servers. Machine policy narrows what desks may name with `AllowedAgentEndpoints`. See
+  `docs/gateway.md`.
+- beb596d: `@qordia/agent` gives a desk's agent its tools, for whichever agent loop it runs. `deskTools` has the
+  desk's own, `mcpClient` those of an MCP server that the manifest lists, and `aiTools`, in
+  `@qordia/agent/ai-sdk`, gives both to the AI SDK. When a server changes what it says of a tool,
+  `mcpClient` asks the person before a model sees it, and calls the tool only once they said yes.
+  `gateway.endpoints()` lists the models and MCP servers that the agent may call. In `@qordia/testing`,
+  `scriptedModel` stands in for a model, `mcpClientOf`, in `@qordia/testing/mcp`, is an MCP client of a
+  test desk, and `desk.connect` also joins an app of `type` `other`, as its program would. See
+  `docs/write-an-agent.md`.
+- 5bdc3e3: The launcher saves the desk's windows as a workspace, under a name the user types, and deletes the
+  user's own. Its setting `searchWorkspaces` turns this off too. With no window open, saving a workspace
+  now fails with `conflict`, where it stored one that closed every window once opened.
+
+### Patch Changes
+
+- Updated dependencies [83d9856]
+- Updated dependencies [83d9856]
+- Updated dependencies [3f8581a]
+- Updated dependencies [540c9da]
+- Updated dependencies [540c9da]
+- Updated dependencies [ccf8993]
+- Updated dependencies [beb596d]
+  - @qordia/protocol@0.1.0-rc.2
+  - @qordia/platform@0.1.0-rc.2
+  - @qordia/node@0.1.0-rc.2
+  - @qordia/sdk-fdc3@0.1.0-rc.2
+  - @qordia/mcp-server@0.1.0-rc.3
+  - @qordia/module@0.1.0-rc.2
+
 ## 0.1.0-rc.1
 
 ### Patch Changes

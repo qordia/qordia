@@ -19,8 +19,15 @@ if (out === undefined || flags.some((flag) => flag !== '--build')) {
   process.exit(2);
 }
 
-/** The packages a new desk installs, beside what they depend on. */
-const ROOTS = ['@qordia/cli', 'create-qordia', '@qordia/module', '@qordia/node'];
+/** The packages that a new desk and its parts install, beside what they depend on. */
+const ROOTS = [
+  '@qordia/cli',
+  'create-qordia',
+  '@qordia/module',
+  '@qordia/node',
+  '@qordia/agent',
+  '@qordia/testing',
+];
 
 const folder = resolve(out);
 rmSync(folder, { recursive: true, force: true });

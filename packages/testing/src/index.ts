@@ -4,7 +4,7 @@
  *
  * @packageDocumentation
  */
-import type { DesktopAgent } from '@finos/fdc3-standard';
+import type { AppIdentifier, DesktopAgent } from '@finos/fdc3-standard';
 import { runModule } from '@qordia/module';
 import { createPlatform } from '@qordia/platform';
 import {
@@ -17,8 +17,15 @@ import {
   QordiaError,
   createConnection,
   installConnection,
+  unlessAborted,
 } from '@qordia/protocol';
-import { type AgentMessage, QordiaMessaging, askUser, createDesktopAgent } from '@qordia/sdk-fdc3';
+import {
+  type AgentMessage,
+  QordiaMessaging,
+  type Send,
+  askUser,
+  createDesktopAgent,
+} from '@qordia/sdk-fdc3';
 
 import { Desk } from '../wasm/agent.js';
 import type { Approval, ApprovalAnswer } from './approval';
@@ -27,6 +34,7 @@ import { type Outward, Servers } from './servers';
 import { deskCall, loadRuntime, now } from './runtime';
 
 export type { Approval, ApprovalAnswer } from './approval';
+export { type ModelTurn, type ScriptedModel, scriptedModel } from './model';
 export type {
   DeskOptions,
   SystemLook,
@@ -49,6 +57,8 @@ interface Done {
   approvals: (Approval & { id: string })[];
   /** What agents ask of models and MCP servers, in order. */
   outward: Outward[];
+  /** The programs whose connections the desk ends, and why. */
+  ended: [string, PlatformError][];
 }
 
 type Answer = { Ok: unknown } | { Err: PlatformError };
@@ -81,12 +91,14 @@ export async function createDesk(
 ): Promise<TestDesk> {
   await loadRuntime();
   const { locked, strings, locale, dev, approve } = options;
+  // Its own modules and extensions, which it loads none of, may be ones that only a file can name.
+  const own = { ...manifest, modules: undefined, extensions: undefined };
   const modules = JSON.stringify((options.modules ?? []).map((module) => module.manifest));
   const desk = new WasmDesk(
     deskCall(
       () =>
         new Desk(
-          JSON.stringify(manifest),
+          JSON.stringify(own),
           modules,
           JSON.stringify({ locked, strings, locale, dev, approves: approve !== undefined }),
           now(),
@@ -98,10 +110,24 @@ export async function createDesk(
   return desk;
 }
 
+/** The FDC3 proxy's messaging of a page or program: once it `ended`, whatever waits hears why. */
+class TestMessaging extends QordiaMessaging {
+  readonly #ended: AbortSignal;
+
+  constructor(identity: AppIdentifier, send: Send, ended: AbortSignal) {
+    super(identity, send);
+    this.#ended = ended;
+  }
+
+  override waitFor: QordiaMessaging['waitFor'] = (...wanted) =>
+    unlessAborted(super.waitFor(...wanted), this.#ended);
+}
+
 class WasmDesk implements TestDesk {
   readonly #desk: Desk;
   readonly #options: DeskOptions;
-  readonly #agents = new Map<string, QordiaMessaging>();
+  /** What each page and program gets messages by, and what ends a program's connection. */
+  readonly #joined = new Map<string, { messaging: QordiaMessaging; ends: AbortController }>();
   /** Where each page that watches events gets them. */
   readonly #watchers = new Map<string, (event: unknown) => void>();
   readonly #answers = new Map<number, Answer>();
@@ -202,26 +228,25 @@ class WasmDesk implements TestDesk {
   async #page(instanceId: string, appId: string): Promise<Page> {
     this.#watchers.delete(instanceId);
     const joined = deskCall(() => this.#desk.connect(instanceId, now()));
-    const ipc = this.#ipc(instanceId);
-    const messaging = new QordiaMessaging({ appId, instanceId }, (message) =>
-      ipc.invoke('fdc3_post', { message }),
-    );
-    this.#agents.set(instanceId, messaging);
+    const ends = new AbortController();
+    const ipc = this.#ipc(instanceId, ends.signal);
+    const post = (message: string): Promise<void> => ipc.invoke('fdc3_post', { message });
+    const messaging = new TestMessaging({ appId, instanceId }, post, ends.signal);
+    this.#joined.set(instanceId, { messaging, ends });
     this.#deliver(joined);
     const fdc3 = createDesktopAgent(messaging, this.#options.chooseIntent ?? askUser(ipc));
     await fdc3.connect();
     return { connection: createConnection(ipc), fdc3 };
   }
 
-  /** What carries the calls of the page in the window of `instanceId`. */
-  #ipc(instanceId: string): Ipc {
+  /** What carries the calls of the page or program `instanceId`, until `ended`. */
+  #ipc(instanceId: string, ended: AbortSignal): Ipc {
     return {
       invoke: async <T>(command: string, args: Record<string, unknown> = {}) => {
         if (command === 'watch_events') {
           this.#watchers.set(instanceId, args['channel'] as (event: unknown) => void);
-          return undefined as T;
         }
-        const answer = await this.#call(instanceId, command, JSON.stringify(args));
+        const answer = await this.#call(instanceId, command, JSON.stringify(args), ended);
         if ('Ok' in answer) {
           return answer.Ok as T;
         }
@@ -231,7 +256,13 @@ class WasmDesk implements TestDesk {
     };
   }
 
-  async #call(instanceId: string, command: string, args: string): Promise<Answer> {
+  async #call(
+    instanceId: string,
+    command: string,
+    args: string,
+    ended: AbortSignal,
+  ): Promise<Answer> {
+    ended.throwIfAborted();
     const call = this.#calls++;
     this.#deliver(deskCall(() => this.#desk.call(call, instanceId, command, args, now())));
     for (;;) {
@@ -240,6 +271,7 @@ class WasmDesk implements TestDesk {
         this.#answers.delete(call);
         return answer;
       }
+      ended.throwIfAborted();
       await new Promise((resolve) => setTimeout(resolve, TICK));
       this.#deliver(deskCall(() => this.#desk.tick(now())));
     }
@@ -248,23 +280,8 @@ class WasmDesk implements TestDesk {
   /** Delivers what the runtime sent, once it is done with the input that led to it. */
   #deliver(json: string): void {
     const done = JSON.parse(json) as Done;
-    for (const { to, message } of done.messages) {
-      this.#agents.get(to)?.receive(message);
-    }
-    for (const { to, event } of done.events) {
-      for (const instanceId of to) {
-        this.#watchers.get(instanceId)?.(event);
-      }
-    }
-    const starts = [
-      ...done.launches.map((launch) => [launch.appId, this.#run(launch)] as const),
-      ...done.reloads.map((instanceId) => [instanceId, this.#reload(instanceId)] as const),
-    ];
-    for (const [what, started] of starts) {
-      started.catch((error: unknown) => {
-        console.error(`Qordia: the test desk could not start ${what}`, error);
-      });
-    }
+    this.#tell(done);
+    this.#start(done);
     for (const [call, answer] of done.answers) {
       this.#answers.set(call, answer);
     }
@@ -276,6 +293,34 @@ class WasmDesk implements TestDesk {
     for (const approval of done.approvals) {
       this.#approve(approval).catch((error: unknown) => {
         console.error(`Qordia: the test desk got no answer to: ${approval.wants}`, error);
+      });
+    }
+  }
+
+  /** Gives pages and programs the messages and events for them, and ends the programs' connections. */
+  #tell({ messages, events, ended }: Done): void {
+    for (const { to, message } of messages) {
+      this.#joined.get(to)?.messaging.receive(message);
+    }
+    for (const { to, event } of events) {
+      for (const instanceId of to) {
+        this.#watchers.get(instanceId)?.(event);
+      }
+    }
+    for (const [instanceId, why] of ended) {
+      this.#joined.get(instanceId)?.ends.abort(QordiaError.from(why));
+    }
+  }
+
+  /** Starts the pages of the windows that the runtime opened, and of those it loaded again. */
+  #start({ launches, reloads }: Done): void {
+    const starts = [
+      ...launches.map((launch) => [launch.appId, this.#run(launch)] as const),
+      ...reloads.map((instanceId) => [instanceId, this.#reload(instanceId)] as const),
+    ];
+    for (const [what, started] of starts) {
+      started.catch((error: unknown) => {
+        console.error(`Qordia: the test desk could not start ${what}`, error);
       });
     }
   }
