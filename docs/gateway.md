@@ -170,8 +170,10 @@ tokens that went in and came out. Each use of a server's tool is an `agent.calle
 desk's own. No record holds what was asked or answered, and none has the rest of the URL.
 
 An agent may stop reading a model's reply, as OpenAI's SDK does at the last event. The record then
-counts the call as answered, with the tokens that had come by then. So a record of a success does not
-say that the agent read the whole reply, nor that the reply told of no error.
+counts the call as answered, with the tokens that had come by then. The use of a tool counts as answered
+once the server's answer has come, whatever ends the request then: an agent may close its MCP client as
+soon as it has the answer. So a record of a success does not say that the agent read the whole reply,
+nor that the reply told of no error.
 
 ## Test it
 

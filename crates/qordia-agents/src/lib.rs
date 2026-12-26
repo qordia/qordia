@@ -22,7 +22,7 @@ pub use act::{Act, Scope};
 pub use approvals::{APPROVAL_WAIT, Approvals, Approving, Permit, Waiting, Wish};
 pub use calls::Calls;
 pub use catalogue::{Catalogue, Does, Tool};
-pub use gateway::{Method, Outside, OutsideRequest, UNREAD_WAIT, Usage, passed_back};
+pub use gateway::{Method, Outside, OutsideRequest, ReplyReader, UNREAD_WAIT, passed_back};
 pub use grant::{Asked, Grant};
 pub use program::Program;
 pub use quoting::{arguments, fields, quoted, quoted_end};

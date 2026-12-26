@@ -1,15 +1,15 @@
-//! The token counts in a model's reply, which is all that the desk reads of one.
+//! What the desk reads of a reply: a model's token counts, and whether an MCP server has answered.
 
 /// Deepest level that a count stands at: three keys, in an array that holds a whole stream.
 const LEVELS: usize = 4;
 /// Longest key or number that is kept, longer than any that matters.
 const LONGEST: usize = 32;
 
-/// Reads the token counts in a model's reply as it passes: one JSON document, lines of them, or
-/// server-sent events. It holds a few keys and numbers at a time, whatever the reply's size. It knows
-/// what the APIs of Anthropic, OpenAI, Gemini and Ollama call their counts.
+/// Reads a reply as it passes: one JSON document, lines of them, or server-sent events. It holds a few
+/// keys and numbers at a time, whatever the reply's size. It knows what the APIs of Anthropic, OpenAI,
+/// Gemini and Ollama call their token counts, and a JSON-RPC message that answers.
 #[derive(Debug, Default)]
-pub struct Usage {
+pub struct ReplyReader {
     /// How many objects and arrays are open.
     depth: usize,
     /// The key that is being read at each level, which an array has none of.
@@ -25,9 +25,11 @@ pub struct Usage {
     output: Option<u64>,
     /// Of the output, what Gemini counts apart as thoughts.
     thoughts: Option<u64>,
+    /// Whether a document so far, or the one that is open, answers a JSON-RPC request.
+    answers: bool,
 }
 
-impl Usage {
+impl ReplyReader {
     /// Reads the next `bytes` of the reply, cut anywhere.
     pub fn read(&mut self, bytes: &[u8]) {
         for byte in bytes {
@@ -45,6 +47,13 @@ impl Usage {
     #[must_use]
     pub fn output(&self) -> Option<u64> {
         sum([self.output, self.thoughts])
+    }
+
+    /// Whether the answer to a JSON-RPC request has come, whole. What a server sends before it, such as
+    /// a tool's progress, is none.
+    #[must_use]
+    pub fn has_answer(&self) -> bool {
+        self.answers && self.depth == 0
     }
 
     fn step(&mut self, byte: u8) {
@@ -69,6 +78,8 @@ impl Usage {
                 self.string = Some(false);
             }
             b':' => {
+                self.answers |=
+                    self.depth == 1 && ["error", "result"].contains(&self.text.as_str());
                 if let Some(key) = self.keys.get_mut(self.depth - 1) {
                     key.clone_from(&self.text);
                 }
@@ -145,9 +156,9 @@ mod tests {
     use super::*;
 
     fn read(reply: &str) -> (Option<u64>, Option<u64>) {
-        let mut usage = Usage::default();
-        usage.read(reply.as_bytes());
-        (usage.input(), usage.output())
+        let mut reader = ReplyReader::default();
+        reader.read(reply.as_bytes());
+        (reader.input(), reader.output())
     }
 
     const ANTHROPIC: &str = concat!(
@@ -212,29 +223,49 @@ mod tests {
         }
     }
 
+    #[test]
+    fn an_mcp_server_has_answered_once_its_answer_is_whole() {
+        let progress = r#"{"jsonrpc":"2.0","method":"notifications/progress","params":{"result":{"error":1}}}"#;
+        let asks = r#"{"jsonrpc":"2.0","id":7,"method":"ping"}"#;
+        let before =
+            format!(": keepalive\n\nid: 1\ndata: \n\ndata: {progress}\n\ndata: {asks}\n\n");
+        let result =
+            r#"{"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","text":"done }"}]}}"#;
+        let error = r#"{"error":{"code":-32603,"message":"no"},"id":1,"jsonrpc":"2.0"}"#;
+        let streamed = format!("{before}event: message\ndata: {result}");
+        for reply in [result, error, &streamed] {
+            let (last, rest) = reply.as_bytes().split_last().unwrap();
+            let mut reader = ReplyReader::default();
+            reader.read(rest);
+            assert!(!reader.has_answer(), "{reply}");
+            reader.read(&[*last]);
+            assert!(reader.has_answer(), "{reply}");
+        }
+    }
+
     proptest! {
         /// A reply gives the same counts however the network cuts it.
         #[test]
         fn where_a_reply_is_cut_changes_nothing(cuts in proptest::collection::vec(1_usize..90, 1..40)) {
             for reply in [ANTHROPIC, GEMINI] {
-                let mut usage = Usage::default();
+                let mut reader = ReplyReader::default();
                 let mut rest = reply.as_bytes();
                 for cut in &cuts {
                     let (now, later) = rest.split_at((*cut).min(rest.len()));
-                    usage.read(now);
+                    reader.read(now);
                     rest = later;
                 }
-                usage.read(rest);
-                prop_assert_eq!((usage.input(), usage.output()), read(reply));
+                reader.read(rest);
+                prop_assert_eq!((reader.input(), reader.output()), read(reply));
             }
         }
 
         /// It holds no more than its few keys, whatever the bytes.
         #[test]
         fn any_bytes_are_read_in_constant_memory(bytes in proptest::collection::vec(any::<u8>(), 0..400)) {
-            let mut usage = Usage::default();
-            usage.read(&bytes);
-            let held = usage.keys.iter().chain([&usage.text]);
+            let mut reader = ReplyReader::default();
+            reader.read(&bytes);
+            let held = reader.keys.iter().chain([&reader.text]);
             for held in held {
                 prop_assert!(held.chars().count() <= LONGEST);
             }

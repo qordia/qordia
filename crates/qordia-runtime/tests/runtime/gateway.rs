@@ -71,10 +71,10 @@ pub(crate) fn report(desk: &Desk, id: OutboundId, what: Reported) {
     desk.runtime.on_outbound_report(OutboundReport { id, what });
 }
 
-/// A desk where a model has begun its reply to the request `a` of the agent.
-pub(crate) fn replying() -> (Desk, InstanceId, OutboundId) {
+/// A desk where `url` has begun its reply to the request `a` of the agent, of this `body`.
+pub(crate) fn replying(url: &str, body: &Value) -> (Desk, InstanceId, OutboundId) {
     let (desk, agent) = desk();
-    send(&desk, &agent, "a", CLAUDE, &ask());
+    send(&desk, &agent, "a", url, body);
     let id = sent(&desk);
     report(&desk, id, Reported::Began(200, Vec::new()));
     (desk, agent, id)
@@ -169,7 +169,7 @@ fn a_model_answers_as_the_agent_reads() {
 
 #[test]
 fn a_call_of_a_model_is_recorded_as_it_ends() {
-    let (desk, agent, id) = replying();
+    let (desk, agent, id) = replying(CLAUDE, &ask());
     reads(&desk, &agent, "a");
     report(&desk, id, Reported::Part(STREAM.into()));
     assert_eq!(records(&desk, AuditType::ModelCalled).len(), 0);
@@ -338,7 +338,7 @@ fn what_an_agent_writes_is_bounded() {
 
 #[test]
 fn a_reply_has_an_end() {
-    let (desk, agent, id) = replying();
+    let (desk, agent, id) = replying(CLAUDE, &ask());
     let part = vec![0; Limit::GatewayPartBytes.max()];
     for _ in 0..Limit::GatewayReplyBytes.max() / part.len() {
         let read = reads(&desk, &agent, "a");

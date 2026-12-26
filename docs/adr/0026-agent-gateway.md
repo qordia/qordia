@@ -18,7 +18,7 @@ between an agent and what it calls without a protocol of its own.
 
 - **The gateway keeps credentials, checks an allowlist and writes a record, and nothing more.** It
   calls no model by itself, turns no API into another, and parses no reply beyond the token counts in
-  a model's.
+  a model's and whether an MCP server's has the answer, for their records.
 - **The manifest names what the desk's agents may reach**, in `agents.endpoints`. Each has an id, a
   URL, a kind (`model` or `mcp`) and how the runtime signs in there: with a `key` from the keyring, a
   token that the `broker` mints for the user, or `none`. An agent lists the endpoints it may use.

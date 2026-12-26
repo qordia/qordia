@@ -91,8 +91,7 @@ impl Runtime {
         };
         let (tool, name, arguments) = match asks {
             Outside::Model(name) => {
-                let about = About::Model(name, Box::default());
-                return self.send_now(outgoing, about, reply);
+                return self.send_now(outgoing, About::Model(name), reply);
             }
             Outside::Protocol => return self.send_now(outgoing, About::Protocol, reply),
             Outside::Tool(tool, name, arguments) => (tool, name, arguments),
