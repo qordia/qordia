@@ -101,7 +101,7 @@ describe("qordia mcp's tools", () => {
 });
 
 describe("qordia mcp's add", () => {
-  it('adds an app, a module and an extension as qordia add does, and installs nothing', async () => {
+  it('adds each part as qordia add does, and installs nothing', async () => {
     const root = folder();
     plainDesk(root);
     const client = await connected(root);
@@ -111,11 +111,15 @@ describe("qordia mcp's add", () => {
     await call(client, 'add', { kind: 'module', name: 'channel-log' });
     await call(client, 'add', { kind: 'extension', name: 'pricer' });
     expect(existsSync(join(root, 'extensions', 'pricer', 'qordia-module.json'))).toBe(true);
+    const agent = { kind: 'agent', name: 'helper', template: 'node', provider: 'anthropic' };
+    expect((await call(client, 'add', agent)).text).toMatch(/key set anthropic/);
     expect(existsSync(join(root, 'node_modules'))).toBe(false);
-    expect(readJson(join(root, 'qordia.json'))).toMatchObject({ apps: [{ appId: 'blotter' }] });
+    expect(readJson(join(root, 'qordia.json'))).toMatchObject({
+      apps: [{ appId: 'blotter' }, { appId: 'helper', type: 'other' }],
+    });
   });
 
-  it('refuses a part the desk has, and a template for what is not an app', async () => {
+  it('refuses a part the desk has, and a template or provider that is not for it', async () => {
     const root = folder();
     plainDesk(root);
     const client = await connected(root);
@@ -123,9 +127,15 @@ describe("qordia mcp's add", () => {
     const again = await call(client, 'add', { kind: 'app', name: 'blotter' });
     expect(again.error).toBe(true);
     expect(again.text).toMatch(/there already/);
-    const module = await call(client, 'add', { kind: 'module', name: 'log', template: 'react' });
-    expect(module.error).toBe(true);
-    expect(module.text).toMatch(/takes no template/);
+    for (const [part, problem] of [
+      [{ kind: 'module', name: 'log', template: 'react' }, /takes no template/],
+      [{ kind: 'agent', name: 'helper', template: 'react' }, /template is one of web, node/],
+      [{ kind: 'app', name: 'news', provider: 'openai' }, /no app has a provider/],
+    ] as const) {
+      const refused = await call(client, 'add', part);
+      expect(refused.error).toBe(true);
+      expect(refused.text).toMatch(problem);
+    }
   });
 });
 

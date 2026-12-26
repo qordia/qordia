@@ -1,4 +1,4 @@
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 
 // Packages resolve to their source, so tests need no TypeScript build. The rest are Vite's
 // defaults, but for `module` in Node.js: Node.js itself loads the dependencies, and a package's
@@ -11,6 +11,8 @@ export default defineConfig({
   test: {
     globalSetup: ['tools/test-setup.ts'],
     include: ['{packages,modules,tools,examples,apps}/**/*.test.{ts,tsx,js}'],
+    // The CLI's copy of the templates, whose tests run in a desk: see `pnpm test:create`.
+    exclude: [...configDefaults.exclude, 'packages/cli/templates/**'],
     coverage: {
       // Every file of the SDK counts, tested or not. Providers need their databases, so
       // `pnpm test:storage` tests them.

@@ -4,7 +4,7 @@
  */
 import { writeFileSync } from 'node:fs';
 
-import { type Added, listed, moduleId, newFolder, readDesk } from './adding';
+import { type Added, checkOpens, listed, moduleId, newFolder, readDesk } from './adding';
 import { type Framework, writeApp } from './create';
 import { engine } from './engine';
 import { signAgain } from './sign';
@@ -14,13 +14,9 @@ import { filled, templateFolder, titleOf, writeTemplate } from './templates';
  * Writes the app `name`, in `framework`, into `apps/<name>` beside the desk's manifest at
  * `manifest`, and lists it in the manifest's `apps`, its page the one its build writes.
  */
-export function addApp(name: string, framework: Framework, manifest: string): Added {
+export async function addApp(name: string, framework: Framework, manifest: string): Promise<Added> {
   const folder = newFolder(manifest, 'apps', name, 'blotter');
   const { text, desk } = readDesk(manifest);
-  const apps = Array.isArray(desk.apps) ? (desk.apps as { appId?: unknown }[]) : [];
-  if (apps.some((app) => app.appId === name)) {
-    throw new Error(`the desk has an app ${name} already: give another name`);
-  }
   const title = titleOf(name);
   const entry = {
     appId: name,
@@ -35,6 +31,7 @@ export function addApp(name: string, framework: Framework, manifest: string): Ad
   };
   // Before anything is written, so a manifest it cannot change leaves no folder behind.
   const changed = listed(text, desk, 'apps', entry);
+  await checkOpens(manifest, changed, `with the app ${name}`);
   writeApp(folder, name, title, framework);
   writeFileSync(manifest, changed);
   return { folder, notes: signAgain(manifest) };
@@ -53,6 +50,7 @@ export async function addModule(name: string, manifest: string): Promise<Added> 
   // `permissions`, so that the desk also opens from a web server, where a module must list them.
   const entry = { source: `./modules/${name}`, permissions: [] };
   const changed = listed(text, desk, 'modules', entry, own);
+  await checkOpens(manifest, changed, `with the module ${name}`);
   const title = titleOf(name);
   writeTemplate(
     [templateFolder('module')],

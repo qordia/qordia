@@ -168,11 +168,11 @@ describe("a client's settings", () => {
     );
     expect(appsIn(manifest)).toHaveLength(1);
 
-    removeAgent('claude', manifest, here);
+    await removeAgent('claude', manifest, here);
     expect(readJson(claudeFile(here))).toEqual(JSON.parse(before));
     expect(appsIn(manifest)).toEqual([]);
-    expect(() => removeAgent('claude', manifest, here)).toThrow('no agent claude');
-    expect(() => removeAgent('assistant', tradingDesk(), here)).toThrow('no agent assistant');
+    await expect(removeAgent('claude', manifest, here)).rejects.toThrow('no agent claude');
+    await expect(removeAgent('blotter', tradingDesk(), here)).rejects.toThrow('no agent blotter');
   });
 
   it('lose the server that a user changed for a desk from a URL, the last one too', async () => {
@@ -187,7 +187,7 @@ describe("a client's settings", () => {
       'Roaming/Claude/claude_desktop_config.json': changed,
       '.cursor/mcp.json': '{ "mcpServers": ',
     });
-    const lines = removeAgent('claude', manifest, here);
+    const lines = await removeAgent('claude', manifest, here);
     expect(readJson(claudeFile(here))).toEqual({ mcpServers: {} });
     expect(appsIn(manifest)).toEqual([]);
     expect(lines.at(-1)).toMatch(/\.cursor.*is not JSON/);

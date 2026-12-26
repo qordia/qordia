@@ -5,16 +5,16 @@ import { describe, expect, it } from 'vitest';
 
 import { addApp, addModule } from './add-web';
 import { moduleId } from './adding';
-import { newFolders, plainDesk, readJson as read } from './desk.fixture';
+import { newFolders, plainDesk, readJson as read, withModels } from './desk.fixture';
 import { validateDesk } from './validate';
 
 const folder = newFolders('add-web');
 const desk = (more = '') => plainDesk(folder(), more);
 
 describe('qordia add app', () => {
-  it('writes the app in its framework, and lists it with the page its build writes', () => {
+  it('writes the app in its framework, and lists it with the page its build writes', async () => {
     const manifest = desk();
-    const { folder, notes } = addApp('blotter', 'vue', manifest);
+    const { folder, notes } = await addApp('blotter', 'vue', manifest);
     expect(folder).toBe(join(dirname(manifest), 'apps', 'blotter'));
     expect(notes).toEqual([]);
     expect(read(join(folder, 'package.json'))).toMatchObject({ name: 'blotter' });
@@ -33,20 +33,24 @@ describe('qordia add app', () => {
     });
   });
 
-  it('lists the first app of a desk that lists none', () => {
+  it('lists the first app of a desk that lists none', async () => {
     const manifest = join(folder(), 'qordia.json');
     writeFileSync(manifest, '{ "platform": { "id": "my-desk", "name": "My Desk" } }\n');
-    addApp('blotter', 'vanilla', manifest);
+    await addApp('blotter', 'vanilla', manifest);
     expect(read(manifest)).toMatchObject({ apps: [{ appId: 'blotter' }] });
   });
 
-  it('refuses an app the desk has, and a folder that is there', () => {
+  it('refuses a folder that is there, and an app that the desk would not open with', async () => {
     const manifest = desk();
-    addApp('blotter', 'vanilla', manifest);
-    expect(() => addApp('blotter', 'vanilla', manifest)).toThrow(/there already/);
-    const listed = desk();
-    writeFileSync(listed, '{ "platform": { "id": "d" }, "apps": [{ "appId": "chart" }] }');
-    expect(() => addApp('chart', 'vanilla', listed)).toThrow(/has an app chart already/);
+    await addApp('blotter', 'vanilla', manifest);
+    await expect(addApp('blotter', 'vanilla', manifest)).rejects.toThrow(/there already/);
+    const listed = desk(withModels({ news: 'https://models.acme.example/' }));
+    const before = readFileSync(listed, 'utf8');
+    await expect(addApp('news', 'vanilla', listed)).rejects.toThrow(
+      /would not open with the app news[^]*endpoints/,
+    );
+    expect(readFileSync(listed, 'utf8')).toBe(before);
+    expect(existsSync(join(dirname(listed), 'apps'))).toBe(false);
   });
 });
 

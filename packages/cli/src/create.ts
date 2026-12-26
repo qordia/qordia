@@ -37,8 +37,8 @@ export async function createDesk(folder: string, framework: Framework): Promise<
   const version = ownVersion();
   const desk = { name, title: titleOf(name), cli: `^${version}`, runtime: version };
   writeTemplate([templateFolder('desk')], folder, filled(desk));
-  // One skill, for the AI coding tools that read `.agents/skills` and for Claude Code, which reads
-  // `.claude/skills`.
+  // The same skills, for the AI coding tools that read `.agents/skills` and for Claude Code, which
+  // reads `.claude/skills`.
   for (const tools of ['.agents', '.claude']) {
     writeTemplate([templateFolder('skills')], join(folder, tools, 'skills'), filled(desk));
   }

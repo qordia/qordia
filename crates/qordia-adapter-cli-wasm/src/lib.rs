@@ -69,9 +69,9 @@ pub fn intent_tool(app_id: &str, intent: &str) -> Option<String> {
 }
 
 /// JSON: the desk's manifest `bytes`, read as the runtime reads it from `location`:
-/// `{ "issues", "id", "name", "local", "packages" }`, its problems, each by its JSON path, or else
-/// its id and name, the files and folders of this computer it names, and the npm packages it needs
-/// that the runtime does not hold.
+/// `{ "issues", "id", "name", "local", "packages", "unreachable" }`, its problems, each by its JSON
+/// path, or else its id and name, the files and folders of this computer it names, the npm packages
+/// it needs that the runtime does not hold, and the endpoints its agents may not reach from there.
 ///
 /// # Errors
 ///

@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -21,9 +21,10 @@ describe('the templates the CLI writes from', () => {
   });
 });
 
-describe('the skill a new desk has', () => {
-  it('follows the Agent Skills specification: https://agentskills.io/specification', () => {
-    const skill = 'qordia-desk';
+describe('the skills a new desk has', () => {
+  const skills = readdirSync(templateFolder('skills'));
+
+  it.each(skills)('%s follows the specification: https://agentskills.io/specification', (skill) => {
     const folder = join(templateFolder('skills'), skill);
     const text = readFileSync(join(folder, 'SKILL.md'), 'utf8');
     const [, yaml = '', body = ''] = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(text) ?? [];
