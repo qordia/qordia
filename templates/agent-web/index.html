@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{title}}</title>
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <main id="chat" role="log" aria-label="Conversation"></main>
+    <form id="ask">
+      <input name="question" aria-label="Question" placeholder="Show me MSFT" autocomplete="off" />
+      <button>Ask</button>
+      <button type="button" id="stop" disabled>Stop</button>
+    </form>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>

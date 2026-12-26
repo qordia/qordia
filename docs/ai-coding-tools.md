@@ -11,13 +11,14 @@ without being told where they are, and they check their changes as the runtime w
 | `AGENTS.md` | Codex, Copilot, Cursor, Gemini CLI and others | The desk's commands, where its parts are, its rules and where the docs are |
 | `CLAUDE.md` | Claude Code | One line, `@AGENTS.md`. Claude Code reads `AGENTS.md` by itself only where there is no `CLAUDE.md`, and this way there is one copy of the instructions |
 | `.agents/skills/qordia-desk/SKILL.md` | Codex, Gemini CLI, Copilot, Cursor | The skill `qordia-desk`: how to add a part, link two apps, change the manifest, and what to do when stuck |
-| `.claude/skills/qordia-desk/SKILL.md` | Claude Code | The same skill |
+| `.agents/skills/qordia-agents/SKILL.md` | Codex, Gemini CLI, Copilot, Cursor | The skill `qordia-agents`: how to [build an agent](write-an-agent.md) that works on the desk, from its template to its tests |
+| `.claude/skills/` | Claude Code | The same two skills |
 | `.mcp.json` | Claude Code, and Copilot in VS Code | Starts [`qordia mcp`](#qordia-mcp) for the desk |
 | `.cursor/mcp.json` | Cursor | The same, naming the desk's folder |
 
-Change `AGENTS.md` as the desk grows: it is yours, and nothing writes it again. The skill follows
-the [Agent Skills specification](https://agentskills.io/specification), so any tool that reads
-skills can use it.
+Change `AGENTS.md` as the desk grows: it is yours, and nothing writes it again. The skills
+follow the [Agent Skills specification](https://agentskills.io/specification), so any tool that reads
+skills can use them.
 
 Both MCP files start the desk's own CLI, which `npm install` puts in `node_modules`. This is
 `.mcp.json`:
@@ -55,7 +56,7 @@ network.
 | `schema` | Gives a JSON Schema by its name, such as `platform-manifest.v1` or `module-manifest.v1`. |
 | `search_docs` | Searches these docs as the site's search box does, and gives the 8 sections that fit best, each with its title, page, address and text. |
 | `read_doc` | Gives the Markdown of the page at a docs address, such as `https://qordia.app/docs/manifest#apps`, which `validate` gives with each problem. |
-| `add` | Writes a new app, module or extension from the templates, as `qordia add` does, and lists it in `qordia.json`. It never writes over a file and installs nothing: run `npm install` after it. Extensions are in Node.js only. |
+| `add` | Writes a new app, module, extension or [agent](write-an-agent.md) from the templates, as `qordia add` does, and lists it in `qordia.json`. It never writes over a file and installs nothing: run `npm install` after it. Extensions are in Node.js only. |
 
 `validate`, `schema`, `search_docs` and `read_doc` only read. `add` writes, so a tool asks you
 first unless you told it not to.

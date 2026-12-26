@@ -116,6 +116,26 @@ fn an_agent_finds_apps_and_windows() {
 }
 
 #[test]
+fn an_agent_finds_the_apps_that_take_a_context_from_a_channel_or_with_an_intent() {
+    let desk = desk();
+    let agent = desk.joined("assistant");
+    let taking = |wanted: Value| {
+        let found = call(&desk, &agent, "find_apps", &wanted).ok();
+        let apps = found["apps"].as_array().unwrap().iter();
+        let ids = apps.map(|app| app["appId"].as_str().unwrap().to_owned());
+        ids.collect::<Vec<_>>()
+    };
+    let instrument = taking(json!({ "contextType": "fdc3.instrument" }));
+    for app in ["assistant", "prices", "risk"] {
+        assert!(instrument.contains(&app.to_owned()), "{instrument:?}");
+    }
+    let order = taking(json!({ "contextType": "fdc3.order" }));
+    assert_eq!(order, ["assistant", "prices"], "from an app channel");
+    let raised = taking(json!({ "intent": "GetLimits", "contextType": "fdc3.order" }));
+    assert!(raised.is_empty(), "not with that intent: {raised:?}");
+}
+
+#[test]
 fn an_intents_tool_answers_with_its_result() {
     let desk = desk();
     let agent = desk.joined("assistant");

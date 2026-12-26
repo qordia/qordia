@@ -48,13 +48,19 @@ export async function packageShared(manifest: string, options: SharedOptions): P
   const bytes = readFileSync(manifest);
   const desk = await checked(manifest, bytes);
   const published = new URL(name, at ?? SOMEWHERE).href;
-  await checked(manifest, bytes, published, 'From a web server, ');
+  const { unreachable } = await checked(manifest, bytes, published, 'From a web server, ');
   const out = resolve(options.out ?? join(dirname(manifest), 'dist', 'web'));
   const files = filesOf(manifest, desk, out);
   clearOut(out);
   for (const [from, to] of files) copy(from, to);
   writeFileSync(join(out, name), bytes);
   const notes = [`Wrote the desk for a web server in ${out}: publish the folder as it is.`];
+  if (unreachable.length > 0) {
+    notes.push(
+      `From there its agents cannot call ${unreachable.join(', ')} of agents.endpoints: a desk from ` +
+        "a web server reaches no model or MCP server on its user's computer. An installer's does.",
+    );
+  }
   if (at === undefined) {
     notes.push('Give --url with where it will be, for the link that opens it there.');
     return notes;

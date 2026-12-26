@@ -1,33 +1,63 @@
 import { Option, type Command } from 'commander';
 
 import { addAgent, removeAgent, writeChange } from '../add-agent';
+import {
+  AGENT_TEMPLATES,
+  type AgentTemplate,
+  DEFAULT_AGENT_TEMPLATE,
+  DEFAULT_PROVIDER,
+  PROVIDERS,
+  type Provider,
+  addAgentApp,
+} from '../add-agent-app';
 import { deskFile } from '../desk';
 import { CLIENTS, type ClientName, thisComputer } from '../mcp-clients';
-
-export const MANIFEST = ['--manifest <qordia.json>', "the desk's manifest", 'qordia.json'] as const;
+import { MANIFEST, NO_INSTALL, reportAdded } from './added';
 
 /** `add agent`, among the parts that `add` adds. */
 export function addAgentCommand(add: Command): void {
+  const templates = Object.entries(AGENT_TEMPLATES).map(([name, { is }]) => `${name} is ${is}`);
   const clients = Object.entries(CLIENTS).map(([name, title]) => `${name} is ${title}`);
   add
     .command('agent')
-    .argument('<name>', "the agent's id, such as claude")
+    .argument('<name>', "the agent's id, such as assistant")
     .addOption(
-      new Option('--client <client>', `the MCP client that uses the desk: ${clients.join(', ')}`)
-        .choices(Object.keys(CLIENTS))
-        .makeOptionMandatory(),
+      new Option('--template <template>', templates.join(', '))
+        .choices(Object.keys(AGENT_TEMPLATES))
+        .default(DEFAULT_AGENT_TEMPLATE),
     )
-    .option('--install', "write the client's settings, and not only print what to add")
+    .addOption(
+      new Option('--provider <provider>', 'who runs its model')
+        .choices(Object.keys(PROVIDERS))
+        .default(DEFAULT_PROVIDER),
+    )
+    .option(...NO_INSTALL)
+    .addOption(
+      new Option('--client <client>', `make an MCP client the agent: ${clients.join(', ')}`)
+        .choices(Object.keys(CLIENTS))
+        .conflicts(['template', 'provider']),
+    )
+    .option('--install', 'with --client, write its settings, and not only print what to add')
     .option(...MANIFEST)
     .description(
-      "Makes an MCP client, such as Claude Desktop, an agent of the desk: lists it in the manifest's " +
-        "apps, unless it is there, with what the desk's other apps share and mark for agents, and " +
-        'gives the settings that have the client start @qordia/mcp-server as it.',
+      "Writes a new agent, which a language model drives, into the desk's apps folder, and lists it " +
+        "in the manifest's apps, with what the desk's other apps share and mark for agents, and " +
+        "its model in agents.endpoints. Then installs the desk's packages. With --client, it makes " +
+        'an MCP client, such as Claude Desktop, an agent of the desk instead, and gives the ' +
+        'settings that have the client start @qordia/mcp-server as it.',
     )
     .action(async (name: string, options: AddAgentOptions) => {
       const { manifest } = deskFile(options.manifest);
-      const install = options.install === true;
-      const change = await addAgent(name, options.client, manifest, install, thisComputer());
+      const { client, template, provider, install } = options;
+      if (client === undefined) {
+        if (install === true) {
+          throw new Error("--install writes an MCP client's settings: give --client");
+        }
+        const agent = await addAgentApp(name, template, provider, manifest);
+        await reportAdded(`the agent ${name}`, agent, manifest, install !== false);
+        return;
+      }
+      const change = await addAgent(name, client, manifest, install === true, thisComputer());
       console.log(change.lines.join('\n'));
       writeChange(change);
     });
@@ -43,16 +73,19 @@ export function removeCommands(program: Command): void {
     .option(...MANIFEST)
     .description(
       "Takes the agent out of the manifest's apps, and its server out of the settings of each MCP " +
-        'client that has it.',
+        'client that has it. It leaves the code of an agent in the apps folder, and its endpoints.',
     )
-    .action((name: string, options: { manifest: string }) => {
+    .action(async (name: string, options: { manifest: string }) => {
       const { manifest } = deskFile(options.manifest);
-      console.log(removeAgent(name, manifest, thisComputer()).join('\n'));
+      console.log((await removeAgent(name, manifest, thisComputer())).join('\n'));
     });
 }
 
 interface AddAgentOptions {
-  client: ClientName;
+  template: AgentTemplate;
+  provider: Provider;
+  client?: ClientName;
+  /** With `--install` true, with `--no-install` false. */
   install?: boolean;
   manifest: string;
 }

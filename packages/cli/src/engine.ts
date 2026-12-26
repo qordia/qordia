@@ -45,6 +45,8 @@ export interface CheckedDesk {
   readonly local: readonly { path: string; url: string; page?: string }[];
   /** The npm packages it names that the runtime does not hold. */
   readonly packages: readonly { path: string; name: string }[];
+  /** The ids of the endpoints that its agents may not reach, as it is loaded from the network. */
+  readonly unreachable: readonly string[];
 }
 
 /** The desk's manifest `bytes`, read as the runtime reads it from `location`, a URL. */

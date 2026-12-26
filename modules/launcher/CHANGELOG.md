@@ -1,5 +1,13 @@
 # @qordia/launcher
 
+## 0.1.0-rc.1
+
+### Minor Changes
+
+- 5bdc3e3: The launcher saves the desk's windows as a workspace, under a name the user types, and deletes the
+  user's own. Its setting `searchWorkspaces` turns this off too. With no window open, saving a workspace
+  now fails with `conflict`, where it stored one that closed every window once opened.
+
 ## 0.1.0-rc.0
 
 ### Minor Changes

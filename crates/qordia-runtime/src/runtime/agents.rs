@@ -190,6 +190,7 @@ impl Runtime {
     ) -> Option<Reply> {
         let passed = match command {
             Command::ListTools => Ok(Answer::Tools(by.grant.tools())),
+            Command::ListEndpoints => Ok(Answer::Endpoints(by.grant.endpoints())),
             Command::CancelTool => self.cancel_tool(by, args).map(|()| Answer::Passed),
             Command::GatewayWrite => self.gateway_write(by, args).map(|()| Answer::Passed),
             Command::CallTool => {

@@ -3,11 +3,13 @@
 // asynchronously, as that script's must.
 import { match, ok } from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 
 import { serverOf } from '../mcp/server.mjs';
+
+const SKILLS = join(import.meta.dirname, '../../templates/skills');
 
 /**
  * Checks that `desk` holds what AI coding tools read, and that the server its `.mcp.json` names
@@ -16,7 +18,9 @@ import { serverOf } from '../mcp/server.mjs';
  * @param {NodeJS.ProcessEnv} env
  */
 export async function forAiTools(desk, env) {
-  const skills = ['.agents', '.claude'].map((tools) => `${tools}/skills/qordia-desk/SKILL.md`);
+  const skills = ['.agents', '.claude'].flatMap((tools) =>
+    readdirSync(SKILLS).map((skill) => `${tools}/skills/${skill}/SKILL.md`),
+  );
   for (const file of ['AGENTS.md', 'CLAUDE.md', '.cursor/mcp.json', ...skills]) {
     ok(existsSync(join(desk, file)), `the desk has no ${file}`);
   }

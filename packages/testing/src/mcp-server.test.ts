@@ -1,12 +1,11 @@
 import type { Context } from '@finos/fdc3-standard';
-import { Client, type ClientOptions } from '@modelcontextprotocol/client';
-import { InMemoryTransport } from '@modelcontextprotocol/server';
+import type { Client, ClientOptions } from '@modelcontextprotocol/client';
 import type { AgentDesk } from '@qordia/node';
 import { type PlatformManifest, QordiaError } from '@qordia/protocol';
-import { type DeskOptions, type TestApp, createDesk } from '@qordia/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { serveDesk } from './server';
+import { type DeskOptions, type TestApp, createDesk } from './index';
+import { clientOf, placeOf } from './place';
 
 const RED = 'fdc3.channel.1';
 const RED_URI = `desk://channels/${RED}`;
@@ -61,8 +60,8 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
-/** The agent's place on a test desk, as `@qordia/node` gives it, and what ends it. */
-function placeOf(agent: TestApp): { desk: AgentDesk; end: () => void } {
+/** The agent's place on a test desk, and what ends it. */
+function endingPlaceOf(agent: TestApp): { desk: AgentDesk; end: () => void } {
   const handlers = new Set<Parameters<AgentDesk['onConnectionChange']>[0]>();
   const end = () => {
     for (const handler of handlers) handler('closed');
@@ -71,20 +70,12 @@ function placeOf(agent: TestApp): { desk: AgentDesk; end: () => void } {
     handlers.add(handler);
     return { unsubscribe: () => handlers.delete(handler) };
   };
-  const { agent: tools, fdc3, gateway } = agent;
-  const close = () => Promise.resolve();
-  return {
-    desk: { agent: tools, gateway, fdc3: () => Promise.resolve(fdc3), onConnectionChange, close },
-    end,
-  };
+  return { desk: { ...placeOf(agent), onConnectionChange }, end };
 }
 
 /** A client in `era` of the server of the desk that `connect` joins. */
-async function clientOf(era: Era, connect: () => Promise<AgentDesk>): Promise<Client> {
-  const [ours, wire] = InMemoryTransport.createLinkedPair();
-  serveDesk({ connect, wire });
-  const client = new Client({ name: 'test', version: '1.0.0' }, era);
-  await client.connect(ours);
+async function clientIn(era: Era, connect: () => Promise<AgentDesk>): Promise<Client> {
+  const client = await clientOf(connect, era);
   clients.push(client);
   return client;
 }
@@ -93,8 +84,8 @@ async function clientOf(era: Era, connect: () => Promise<AgentDesk>): Promise<Cl
 async function desk(era: Era, options: DeskOptions = {}) {
   const opened = await createDesk(MANIFEST, options);
   const blotter = await opened.connect('blotter');
-  const { desk: place, end } = placeOf(await opened.connect('claude'));
-  const client = await clientOf(era, () => Promise.resolve(place));
+  const { desk: place, end } = endingPlaceOf(await opened.connect('claude'));
+  const client = await clientIn(era, () => Promise.resolve(place));
   return { blotter, client, end };
 }
 
@@ -197,11 +188,11 @@ describe('without a desk', () => {
   it('has no tools and says why, until one runs', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const opened = await createDesk(MANIFEST);
-    const { desk: place, end } = placeOf(await opened.connect('claude'));
+    const { desk: place, end } = endingPlaceOf(await opened.connect('claude'));
     let runs = false;
     const none = new QordiaError({ code: 'unavailable', message: 'no running desk has claude' });
     const connect = vi.fn(() => (runs ? Promise.resolve(place) : Promise.reject(none)));
-    const client = await clientOf(OLD, connect);
+    const client = await clientIn(OLD, connect);
     const changed = vi.fn();
     client.setNotificationHandler('notifications/tools/list_changed', changed);
 

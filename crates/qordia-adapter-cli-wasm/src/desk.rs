@@ -18,6 +18,8 @@ pub(crate) struct Desk {
     local: Vec<Local>,
     /// The npm packages it names that the runtime does not hold.
     packages: Vec<Package>,
+    /// The ids of the endpoints that its agents may not reach, as it is loaded from the network.
+    unreachable: Vec<String>,
 }
 
 /// A problem, at the JSON path `path`.
@@ -82,6 +84,7 @@ fn named(manifest: &Manifest) -> Desk {
     let mut desk = Desk {
         id: manifest.desk_id().to_owned(),
         name: manifest.platform().name.clone(),
+        unreachable: unreachable(manifest),
         ..Desk::default()
     };
     if let Some(icon) = &manifest.platform().icon {
@@ -114,6 +117,12 @@ fn named(manifest: &Manifest) -> Desk {
         }
     }
     desk
+}
+
+fn unreachable(manifest: &Manifest) -> Vec<String> {
+    let endpoints = manifest.endpoints().iter();
+    let kept = endpoints.filter(|endpoint| manifest.is_kept_from(endpoint));
+    kept.map(|endpoint| endpoint.id.clone()).collect()
 }
 
 impl Desk {
@@ -213,6 +222,24 @@ mod tests {
             { "path": "theme.source", "name": "@acme/theme" }
         ]);
         assert_eq!(desk["packages"], packages);
+    }
+
+    #[test]
+    fn a_desk_from_the_network_reaches_no_endpoint_on_this_computer() {
+        let model = |id: &str, url: &str| json!({ "id": id, "kind": "model", "url": url, "auth": { "type": "none" } });
+        let endpoints = [
+            model("ollama", "http://localhost:11434/v1/"),
+            model("acme", "https://models.acme.example/"),
+        ];
+        let manifest = json!({
+            "platform": { "id": "d", "name": "D" },
+            "apps": [],
+            "agents": { "endpoints": endpoints }
+        });
+        let here = read(&manifest, "file:///C:/desk/qordia.json");
+        assert_eq!(here["unreachable"], json!([]));
+        let published = read(&manifest, "https://desks.example/d/qordia.json");
+        assert_eq!(published["unreachable"], json!(["ollama"]));
     }
 
     #[test]

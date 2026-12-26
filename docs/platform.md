@@ -240,6 +240,9 @@ import { gateway } from '@qordia/platform';
 const openai = new OpenAI({ apiKey: 'none', dangerouslyAllowBrowser: true, fetch: gateway.fetch });
 ```
 
+`gateway.endpoints()` lists them, each with its URL. [Write an agent](write-an-agent.md) has the rest: a
+template, and the tools in the shape that agent loops take.
+
 ## Errors
 
 A call that fails rejects with a `QordiaError`. Act on its `code`: `permission_denied` when the

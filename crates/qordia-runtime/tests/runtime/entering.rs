@@ -77,7 +77,11 @@ fn an_agents_program_waits_until_the_user_lets_it_in() {
     assert!(!is_asked(&desk), "it asked for nothing yet");
     assert_eq!(count(&desk, AuditType::BridgeConnected), 1);
 
-    let first = looks(&desk, &me);
+    let first = desk.call_as(
+        &Caller::Bridge(me.clone()),
+        Command::ListEndpoints,
+        &json!({}),
+    );
     let (_, text) = shown(&desk);
     assert_eq!(text.wants, "prices wants to use your desk");
     let then = "It can then read what this desk lets it, and asks before it changes anything.";

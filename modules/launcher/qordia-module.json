@@ -1,7 +1,7 @@
 {
   "$schema": "https://qordia.app/schemas/module-manifest.v1.json",
   "id": "qordia.launcher",
-  "version": "0.1.0-rc.0",
+  "version": "0.1.0-rc.1",
   "engine": "~0.1.0",
   "title": "Launcher",
   "description": "Finds the desk's apps, saved workspaces and the modules' commands as the user types, and opens or runs the one they pick. Saves the desk as a workspace, and deletes the user's own.",

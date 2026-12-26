@@ -1,16 +1,23 @@
 import {
   type Connection,
   type ErrorCode,
+  type GatewayEndpoint,
   type GatewayReply,
   QordiaError,
   fromBase64,
   toBase64,
+  unlessAborted,
 } from '@qordia/protocol';
 
-import { giveUp, unlessAborted } from './abort';
+import { giveUp } from './abort';
 
 /** The way of the desk's agents to the models and MCP servers that its manifest lists for them. */
 export interface Gateway {
+  /**
+   * The models and MCP servers that the agent may call: its `endpoints` in the desk's manifest, but
+   * for those that the desk keeps it from, each with its URL and the tools there that it may use.
+   */
+  endpoints(): Promise<GatewayEndpoint[]>;
   /**
    * `fetch` for the URLs of the agent's `endpoints` in the desk's manifest, to give to a model
    * provider's SDK or an MCP client. The desk signs in there itself, with a key or a token that no
@@ -36,6 +43,7 @@ const EMPTY = [204, 205, 304];
 export function createGateway(connection: Connection, joined: () => Promise<unknown>): Gateway {
   const { invoke } = connection;
   return {
+    endpoints: () => invoke('list_endpoints'),
     async fetch(input, init) {
       const request = new Request(input, init);
       const callId = crypto.randomUUID();

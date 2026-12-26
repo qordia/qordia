@@ -1,0 +1,28 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://qordia.app/schemas/ipc/qordia/gateway-endpoint.v1.json",
+  "title": "GatewayEndpoint",
+  "description": "A model or an MCP server outside the desk that an agent may call.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "kind", "url", "tools"],
+  "properties": {
+    "id": {
+      "description": "Its id in the desk's manifest.",
+      "type": "string"
+    },
+    "kind": {
+      "$ref": "../../platform-manifest.v1.json#/definitions/EndpointKind"
+    },
+    "url": {
+      "description": "Where it is.",
+      "type": "string"
+    },
+    "tools": {
+      "description": "The tools of an MCP server that the agent may use, by the server's names. None for a model.",
+      "type": "array",
+      "items": { "type": "string" }
+    }
+  },
+  "definitions": {}
+}

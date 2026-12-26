@@ -7,6 +7,7 @@ import {
   type QordiaCallRequest,
   type QordiaCallResponse,
   QordiaError,
+  unlessAborted,
 } from '@qordia/protocol';
 import { EXCHANGE_TIMEOUT_MS } from '@qordia/sdk-fdc3';
 
@@ -107,19 +108,7 @@ export class Link {
 
   /** `work`, or why the connection closed for good, if that comes first. */
   orClosed<T>(work: Promise<T>): Promise<T> {
-    const { signal } = this.#stop;
-    return new Promise((resolve, reject) => {
-      const closed = () => {
-        reject(signal.reason as QordiaError);
-      };
-      if (signal.aborted) {
-        closed();
-      }
-      signal.addEventListener('abort', closed, { once: true });
-      work.then(resolve, reject).finally(() => {
-        signal.removeEventListener('abort', closed);
-      });
-    });
+    return unlessAborted(work, this.#stop.signal);
   }
 
   /** Sends the FDC3 message `json`, or keeps it while the desk is away. */

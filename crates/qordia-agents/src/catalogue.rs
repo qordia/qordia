@@ -9,7 +9,6 @@ use qordia_types::agent_tool_v1::AgentTool;
 use qordia_types::manifest_v1::{DeskTool, IntentTool, ToolRisk};
 use qordia_types::{fdc3_contexts, tool_shapes};
 use serde_json::{Map, Value, json};
-use url::Url;
 
 /// A tool that agents may use.
 #[derive(Clone, Debug)]
@@ -176,9 +175,9 @@ impl Catalogue {
         }
     }
 
-    /// The endpoint that `url` is for.
-    pub(crate) fn endpoint(&self, url: &Url) -> Option<&Endpoint> {
-        self.endpoints.iter().find(|it| it.covers(url))
+    /// The models and MCP servers.
+    pub(crate) fn endpoints(&self) -> &[Endpoint] {
+        &self.endpoints
     }
 
     /// The tool `name`.

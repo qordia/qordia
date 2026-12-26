@@ -2,6 +2,7 @@
 #![cfg(test)]
 
 use qordia_adapter_wasm::Desk;
+use qordia_core::Limit;
 use serde_json::{Value, json};
 
 const MANIFEST: &str = r#"{"platform": {"id": "d", "name": "D"}, "apps": [
@@ -277,4 +278,55 @@ fn a_test_answers_for_the_servers_outside_the_desk() {
     let broke = came(&json!({ "over": "gone" }));
     assert_eq!(broke["answers"][0][1]["Err"]["code"], "unavailable");
     assert!(desk.outside(1, r#"{"part": "no Base64"}"#, 0).is_err());
+}
+
+#[test]
+fn a_program_that_the_desk_sends_away_makes_room_for_another() {
+    let worker = json!({ "appId": "worker", "title": "Worker", "type": "other", "details": {},
+        "agent": { "tools": ["find_apps"] } });
+    let manifest = json!({ "platform": { "id": "d", "name": "D" }, "apps": [worker] });
+    let desk = Desk::new(&manifest.to_string(), "[]", r#"{"approves": true}"#, 0).unwrap();
+    desk.start().unwrap();
+    for _ in 0..=Limit::BridgeClients.max() {
+        let worker = desk.open("worker").unwrap();
+        let knocked = post(&desk, &worker, &request("getInfoRequest", &json!({})));
+        let id = knocked["approvals"][0]["id"].as_str().unwrap();
+        done(desk.answer(id, "deny", 0));
+    }
+}
+
+#[test]
+fn an_app_without_windows_joins_as_a_program() {
+    let manifest = json!({
+        "platform": { "id": "d", "name": "D" },
+        "apps": [
+            { "appId": "prices", "title": "Prices", "type": "other", "details": {} },
+            { "appId": "worker", "title": "Worker", "type": "other", "details": {},
+              "agent": { "tools": ["find_apps"] } },
+        ]
+    });
+    let desk = Desk::new(&manifest.to_string(), "[]", r#"{"approves": true}"#, 0).unwrap();
+    desk.start().unwrap();
+    let info = request("getInfoRequest", &json!({}));
+    let prices = desk.open("prices").unwrap();
+    desk.connect(&prices, 0).unwrap();
+    let answered = post(&desk, &prices, &info);
+    assert_eq!(answered["messages"][0]["to"], prices);
+    assert_eq!(answered["answers"], json!([[0, { "Ok": null }]]));
+
+    let worker = desk.open("worker").unwrap();
+    let knocked = post(&desk, &worker, &info);
+    assert_eq!(knocked["messages"], json!([]), "the user is asked first");
+    let id = knocked["approvals"][0]["id"].as_str().unwrap();
+    let entered = done(desk.answer(id, "allowOnce", 0));
+    assert_eq!(entered["messages"][0]["to"], worker);
+    let watches = done(desk.call(1, &worker, "watch_events", "{}", 0));
+    assert_eq!(watches["answers"], json!([[1, { "Ok": null }]]));
+
+    let another = desk.open("worker").unwrap();
+    let knocked = post(&desk, &another, &info);
+    let id = knocked["approvals"][0]["id"].as_str().unwrap();
+    let away = done(desk.answer(id, "deny", 0));
+    assert_eq!(away["ended"][0][0], another);
+    assert_eq!(away["ended"][0][1]["code"], "permission_denied");
 }

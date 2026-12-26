@@ -1,5 +1,14 @@
 # @qordia/storage-mongodb
 
+## 0.1.0-rc.2
+
+### Patch Changes
+
+- 296192d: Each package has a README, and the docs that `qordia mcp` serves have two new guides: saving layouts
+  and state, and running your own server. The skill in new desks says how an app keeps state.
+- Updated dependencies [296192d]
+  - @qordia/storage-provider-kit@0.1.0-rc.2
+
 ## 0.1.0-rc.1
 
 ### Patch Changes

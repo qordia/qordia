@@ -1,6 +1,7 @@
 //! The permission checks and the access of apps and modules.
 
 use super::*;
+use crate::command::Grant;
 use qordia_types::manifest_v1::Allowance;
 use url::Url;
 
@@ -93,14 +94,24 @@ fn only_an_agent_has_tools() {
     };
     let agent = record(r#", "agent": {"tools": ["get_context"]}"#);
     let app = record("");
-    for command in [
+    let theirs = [
         Command::ListTools,
         Command::CallTool,
         Command::CancelTool,
+        Command::ListEndpoints,
         Command::GatewayWrite,
         Command::GatewaySend,
         Command::GatewayRead,
-    ] {
+    ];
+    // A new command that has no grant of its own is one of theirs too.
+    let granted = Command::ALL
+        .iter()
+        .filter(|it| matches!(it.grant(), Grant::Agents));
+    assert_eq!(
+        granted.collect::<BTreeSet<_>>(),
+        theirs.iter().collect::<BTreeSet<_>>()
+    );
+    for command in theirs {
         assert_eq!(check_command((&agent).into(), command), Ok(()));
         let refused = check_command((&app).into(), command);
         assert_eq!(refused, Err(Denied::AgentsOnly(command)));

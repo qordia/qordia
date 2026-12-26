@@ -90,9 +90,22 @@ const local = new OpenAI({
 A reply streams as the page reads it. An `AbortSignal`, or a page that reloads, ends the request at
 the server too. The desk asks nobody to approve a call of a model.
 
+### Find the endpoints
+
+`gateway.endpoints()` lists those that the agent may call now, so that its code repeats no URL of the
+manifest. Each has its `id`, its `kind`, its `url`, and in `tools` the names of the tools of an MCP
+server that the agent may use:
+
+```ts
+const endpoints = await gateway.endpoints();
+const model = endpoints.find(({ kind }) => kind === 'model');
+```
+
 ## Use the tools of an MCP server
 
-Give `gateway.fetch` to the transport of an MCP client:
+[`mcpClient`](write-an-agent.md#add-the-tools-of-an-mcp-server) of `@qordia/agent` gives those that the
+agent may use, and asks the user about one whose description the server changed. Or give
+`gateway.fetch` to the transport of any MCP client:
 
 ```ts
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
@@ -173,7 +186,8 @@ const assistant = await desk.connect('assistant');
 await assistant.gateway.fetch('https://api.anthropic.com/v1/messages', { method: 'POST', body });
 ```
 
-It gets each request as the server would, signed in with the key `test`.
+It gets each request as the server would, signed in with the key `test`. For a model,
+[`scriptedModel`](write-an-agent.md#test-it) is such a function.
 
 ## For IT
 

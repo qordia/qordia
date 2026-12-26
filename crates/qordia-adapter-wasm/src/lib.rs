@@ -7,6 +7,7 @@ mod approvals;
 mod done;
 mod modules;
 mod monitors;
+mod programs;
 mod servers;
 mod sign_in;
 mod strings;
@@ -23,7 +24,7 @@ use qordia_fdc3::fakes::RecordingTransport;
 use qordia_manifest::Hotkey;
 use qordia_permissions::Command;
 use qordia_runtime::fakes::{RecordingEvents, RecordingNotifier, RecordingOutbound};
-use qordia_runtime::{Caller, Hotkeys, Ports, Runtime};
+use qordia_runtime::{Caller, Hotkeys, Ports, Runtime, RuntimeError};
 use qordia_theme::SystemLook;
 use qordia_theme::fakes::SetLook;
 use qordia_windows::fakes::{FakeApprover, FakeWindowHost, Request};
@@ -36,6 +37,7 @@ use wasm_bindgen::prelude::wasm_bindgen;
 
 use done::{Answered, Asked, Delivery, Done, Happened, Started};
 use modules::{locks, registry};
+use programs::Programs;
 use servers::outward;
 use sign_in::Provider;
 use strings::{desk_strings, system_locale};
@@ -57,6 +59,7 @@ pub struct Desk {
     appearance: Arc<SetLook>,
     provider: Provider,
     outbound: Arc<RecordingOutbound>,
+    programs: Programs,
     answers: Arc<Mutex<Vec<Answered>>>,
     /// The window with the keyboard.
     focused: Cell<Option<InstanceId>>,
@@ -113,7 +116,6 @@ impl Desk {
         let mut modules = registry(&manifest, modules, &location)?;
         modules.set_locks(locks(&options.locked)?);
         let strings = desk_strings(options.strings, &mut modules)?;
-        let locale = system_locale(options.locale)?;
         let host = Arc::new(FakeWindowHost::new());
         let sent = Arc::new(RecordingTransport::new());
         let events = Arc::new(RecordingEvents::default());
@@ -122,6 +124,7 @@ impl Desk {
         let clock = Arc::new(FakeClock::new(Timestamp::from_millis(now)));
         let provider = Provider::default();
         let outbound = Arc::new(RecordingOutbound::default());
+        let programs = Programs::default();
         let appearance = Arc::new(SetLook::default());
         let ports = Ports {
             host: host.clone(),
@@ -131,7 +134,7 @@ impl Desk {
             ids: Arc::new(SequentialIdGen::new()),
             events: events.clone(),
             transport: sent.clone(),
-            bridge: None,
+            bridge: Some(programs.bridge.clone()),
             processes: None,
             outbound: outbound.clone(),
             clock: clock.clone(),
@@ -151,7 +154,7 @@ impl Desk {
         let desk = Self {
             runtime: Runtime::new(manifest, modules, ports)
                 .with_dev(options.dev)
-                .with_strings(strings, locale),
+                .with_strings(strings, system_locale(options.locale)?),
             host,
             sent,
             events,
@@ -161,6 +164,7 @@ impl Desk {
             appearance,
             provider,
             outbound,
+            programs,
             answers: Arc::default(),
             focused: Cell::new(None),
         };
@@ -198,21 +202,25 @@ impl Desk {
         serde_json::to_string(&started).map_err(|e| e.to_string())
     }
 
-    /// Opens a window of the app `app_id`, as the desk's user would, and returns its instance
-    /// id. The next input reports what else that did.
+    /// Opens a window of the app `app_id`, as the desk's user would, or has a program join as it if
+    /// it has none, and returns its instance id. The next input reports what else that did.
     ///
     /// # Errors
     ///
-    /// When the manifest has no such app, or the desk has as many windows as it can hold.
+    /// When the manifest has no such app, or the desk has as many windows or programs as it can hold.
     pub fn open(&self, app_id: &str) -> Result<String, String> {
         let app = AppId::parse(app_id).map_err(|e| e.to_string())?;
-        let instance = self.runtime.launch_app(&app).map_err(|e| e.to_string())?;
+        let instance = match self.runtime.launch_app(&app) {
+            Err(RuntimeError::NoWindows(_)) => self.programs.join(&self.runtime, &app),
+            opened => opened,
+        };
+        let instance = instance.map_err(|e| e.to_string())?;
         self.settle()?;
         Ok(instance.to_string())
     }
 
     /// The page in the window of `instance_id` joins the desktop agent, at `now` (milliseconds
-    /// since the Unix epoch). Returns what the runtime did, as JSON.
+    /// since the Unix epoch), as a program did already. Returns what the runtime did, as JSON.
     ///
     /// # Errors
     ///
@@ -220,12 +228,14 @@ impl Desk {
     pub fn connect(&self, instance_id: &str, now: u64) -> Result<String, String> {
         self.clock.set(Timestamp::from_millis(now));
         let instance = InstanceId::parse(instance_id).map_err(|e| e.to_string())?;
-        let joined = self.runtime.fdc3_connect(&instance, || {});
-        joined.map_err(|e| e.to_string())?;
+        if !self.programs.has(&instance) {
+            let joined = self.runtime.fdc3_connect(&instance, || {});
+            joined.map_err(|e| e.to_string())?;
+        }
         self.done()
     }
 
-    /// Runs `command` with `args`, as JSON, for the page in the window of `instance_id`, at
+    /// Runs `command` with `args`, as JSON, for the page or program `instance_id`, at
     /// `now`. Returns what the runtime did, as JSON. Its answer to this call has the `number` of
     /// it, and may come with a later input.
     ///
@@ -244,6 +254,7 @@ impl Desk {
         let instance = InstanceId::parse(instance_id).map_err(|e| e.to_string())?;
         let caller = match self.runtime.window_key(&instance) {
             Ok((Kind::Module, _)) => Caller::Module(instance),
+            _ if self.programs.has(&instance) => Caller::Bridge(instance),
             _ => Caller::App(instance),
         };
         let known = Command::named(command);
@@ -251,7 +262,7 @@ impl Desk {
         let args: Value = serde_json::from_str(args).map_err(|e| e.to_string())?;
         let answers = Arc::clone(&self.answers);
         let reply = move |answer| lock(&answers).push((number, answer));
-        self.runtime.call(&caller, command, &args, Box::new(reply));
+        programs::call(&self.runtime, &caller, command, &args, Box::new(reply));
         self.done()
     }
 
@@ -314,18 +325,28 @@ impl Desk {
     /// What the runtime did, as JSON.
     fn done(&self) -> Result<String, String> {
         let (launches, reloads) = self.settle()?;
-        let messages = self.sent.take().into_iter();
+        let bridge = &self.programs.bridge;
+        let ended = bridge.take_ended();
+        for (instance, _) in &ended {
+            self.runtime.bridge_left(instance);
+        }
+        let messages = self.sent.take().into_iter().chain(bridge.sent.take());
+        let events = self.events.take().into_iter().chain(bridge.events.take());
         let done = Done {
             messages: messages
                 .map(|(to, message)| Delivery { to, message })
                 .collect(),
-            events: self.events.take().into_iter().map(Happened::from).collect(),
+            events: events.map(Happened::from).collect(),
             launches,
             reloads,
             answers: std::mem::take(&mut *lock(&self.answers)),
             notifications: self.notifier.take(),
             approvals: self.approver.take().into_iter().map(Asked::from).collect(),
             outward: self.outbound.take().into_iter().map(outward).collect(),
+            ended: ended
+                .into_iter()
+                .map(|(to, why)| (to.to_string(), why))
+                .collect(),
         };
         serde_json::to_string(&done).map_err(|e| e.to_string())
     }

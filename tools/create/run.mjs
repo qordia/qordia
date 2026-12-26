@@ -7,8 +7,9 @@
 //    a click in one shows in the other. Timed, from the first command. Desks in Vue and Svelte
 //    build too. Then the desk holds what AI coding tools read, and its `qordia mcp` answers.
 // 3. `qordia add extension --node` adds an extension that the desk starts, with nothing compiled,
-//    beside an app and a module `qordia add` makes. `qordia validate` and `qordia doctor` pass, and
-//    `qordia diagnostics` writes its zip.
+//    beside an app and a module `qordia add` makes, and an agent of each template, whose tests pass
+//    with no model. `qordia validate` and `qordia doctor` pass, and `qordia diagnostics` writes its
+//    zip.
 // 4. `qordia package` writes the desk for a web server, and the runtime opens it from there.
 // 5. `qordia package --installer` writes an installer, which installs a desk that opens. On
 //    Windows its uninstaller takes away what it wrote, and not a file of the user's beside it.
@@ -17,10 +18,8 @@
 // The registry and the mirror are servers in this process, so every program it runs is awaited, and
 // never run synchronously.
 import { match, ok } from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import {
   cpSync,
-  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -30,12 +29,14 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { delimiter, extname, join, resolve } from 'node:path';
+import { extname, join, resolve } from 'node:path';
 
 import { evaluate, page, poll, until } from '../runtime/devtools.mjs';
 import { debuggable } from '../runtime/launch.mjs';
 import { serveFolder, stopAll, tar, untar } from '../runtime/programs.mjs';
+import { agents } from './agents.mjs';
 import { forAiTools } from './ai-tools.mjs';
+import { cleanEnvironment, noRust } from './environment.mjs';
 import { serveRegistry } from './registry.mjs';
 import { WINDOWS, terminal, waitFor, whileRunning } from './terminal.mjs';
 
@@ -55,12 +56,12 @@ const KEPT = 'kept.txt';
 const work = mkdtempSync(join(process.env['RUNNER_TEMP'] ?? tmpdir(), 'qordia-create-'));
 const registry = await serveRegistry(join(PACKED, 'packages'));
 const mirror = await serveFolder(join(PACKED, 'mirror'));
-const env = cleanEnvironment(registry.url);
+const env = cleanEnvironment(work, registry.url);
 const { exec, qordia, running } = terminal(env);
 /** @type {(() => Promise<unknown>)[]} */
 const stops = [registry.stop, mirror.stop];
 try {
-  noRust();
+  noRust(env);
   const desk = await createAndRun();
   // A desk on a web server has no extensions, so another desk gets one.
   await addExtension(await othersBuild());
@@ -76,42 +77,6 @@ setTimeout(() => {
   console.error('A program the test started still runs, a minute after the test.');
   process.exit(1);
 }, 60_000).unref();
-
-/**
- * The environment of a computer that has only Node.js: no folder with cargo on the PATH, npm's cache
- * and the runtime's in the work folder, and npm's registry at `registry`.
- * @param {string} registry
- */
-function cleanEnvironment(registry) {
-  const pathName = Object.keys(process.env).find((name) => name.toLowerCase() === 'path') ?? 'PATH';
-  const folders = (process.env[pathName] ?? '').split(delimiter);
-  const rust = (/** @type {string} */ folder) =>
-    folder !== '' && ['cargo', 'rustc'].some((tool) => existsSync(join(folder, program(tool))));
-  return {
-    ...process.env,
-    [pathName]: folders.filter((folder) => !rust(folder)).join(delimiter),
-    npm_config_registry: registry,
-    npm_config_cache: join(work, 'npm-cache'),
-    npm_config_audit: 'false',
-    npm_config_fund: 'false',
-    npm_config_update_notifier: 'false',
-    QORDIA_CACHE_DIR: join(work, 'qordia-cache'),
-    QORDIA_RUNTIME_MIRROR: '',
-    QORDIA_LOG: 'info',
-  };
-}
-
-/** @param {string} name */
-function program(name) {
-  return WINDOWS ? `${name}.exe` : name;
-}
-
-function noRust() {
-  const cargo = spawnSync('cargo', ['--version'], { env, stdio: 'ignore' });
-  const error = /** @type {NodeJS.ErrnoException | undefined} */ (cargo.error);
-  ok(error?.code === 'ENOENT', 'cargo is still on the PATH');
-  console.log('1. cargo is not on the PATH.');
-}
 
 /** Makes a desk with `npx create-qordia@latest`, and opens its linked apps with `qordia dev`. */
 async function createAndRun() {
@@ -159,16 +124,17 @@ async function othersBuild() {
 }
 
 /**
- * Adds an extension, an app and a module to `desk`, checks it and the computer, and runs it with
+ * Adds an extension, an app, a module and agents to `desk`, checks it and the computer, and runs it with
  * them: on Windows, the module's page shows it activated.
  * @param {string} desk
  */
 async function addExtension(desk) {
-  // The last installs the desk's packages for all three.
+  // `agents` installs the desk's packages for all.
   const later = '--no-install';
   await exec('npx', ['qordia', 'add', 'extension', 'pricer', '--node', later], desk);
   await exec('npx', ['qordia', 'add', 'app', 'blotter', '--template', 'vanilla', later], desk);
-  await exec('npx', ['qordia', 'add', 'module', 'channel-log'], desk);
+  await exec('npx', ['qordia', 'add', 'module', 'channel-log', later], desk);
+  await agents(desk, exec);
   await exec('npx', ['qordia', 'validate'], desk);
   await exec('npx', ['qordia', 'doctor'], desk);
   const { port, env: debugging } = await debuggable();

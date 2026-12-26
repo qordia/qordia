@@ -29,7 +29,7 @@ export interface AgentTool {
   };
 }
 /**
- * List the apps on the user's desk: what each does, the intents it handles and whether it is running. Give an intent, a context type or both to list only the apps that handle them.
+ * List the apps on the user's desk: what each does, the intents it handles and whether it is running. Give nothing to list them all, as a first look at the desk does. Give an intent, a context type or both to list only the apps that take them.
  *
  * This interface was referenced by `AgentTool`'s JSON-Schema
  * via the `definition` "FindApps".
@@ -40,7 +40,7 @@ export interface FindApps {
    */
   intent?: string;
   /**
-   * Only apps that handle an intent with this FDC3 context type, such as fdc3.instrument.
+   * Only apps that take this FDC3 context type, such as fdc3.instrument: from a channel or with an intent, or with the intent given.
    */
   contextType?: string;
 }
@@ -80,7 +80,7 @@ export interface FoundApp {
  */
 export interface FoundApps {
   /**
-   * The apps that handle what was asked for.
+   * The apps that take what was asked for.
    */
   apps: FoundApp[];
 }

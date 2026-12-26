@@ -1,0 +1,41 @@
+:root {
+  color-scheme: light dark;
+  font: 14px/1.5 system-ui;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  height: 100vh;
+  margin: 0;
+  padding: 12px;
+}
+
+#chat {
+  flex: 1;
+  overflow-y: auto;
+}
+
+#chat p {
+  margin: 0 0 8px;
+  white-space: pre-wrap;
+}
+
+#chat .question {
+  font-weight: 600;
+}
+
+#chat .tool {
+  opacity: 0.7;
+}
+
+form {
+  display: flex;
+  gap: 8px;
+}
+
+input {
+  flex: 1;
+  min-width: 0;
+}

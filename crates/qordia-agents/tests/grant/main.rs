@@ -282,6 +282,7 @@ fn each_command_is_the_agents_own_business_or_a_tool_or_refused() {
         Command::GetToken,
         Command::ListTools,
         Command::CallTool,
+        Command::ListEndpoints,
         Command::GatewaySend,
     ] {
         assert_eq!(asks(command, false), "own");

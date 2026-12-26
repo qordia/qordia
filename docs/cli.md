@@ -31,8 +31,9 @@ in its folder runs the CLI of its version.
 | `qordia add app <name> [--template react\|vue\|svelte\|vanilla] [--no-install]` | Adds a web app, linked to the others over FDC3, from the template of its framework. |
 | `qordia add module <name> [--no-install]` | Adds a web [module](modules.md), code the desk runs in a window of its own. |
 | `qordia add extension <name> [--node\|--rust\|--dotnet] [--no-install]` | Adds an [extension](manifest.md#extensions), a program the desk starts, from a template. |
+| `qordia add agent <name> [--template web\|node] [--provider ollama\|anthropic\|openai] [--no-install]` | Adds an [agent](agents.md) of your own, a page or a program, with the model it asks. See [write an agent](write-an-agent.md). |
 | `qordia add agent <name> --client claude\|vscode\|cursor\|other [--install]` | Makes an MCP client, such as Claude Desktop, an [agent](agents.md) of the desk, and prints the settings that have it use the desk, or writes them. See [use the desk from an MCP client](mcp.md). |
-| `qordia remove agent <name>` | Takes that agent out of the desk, and out of the clients' settings. |
+| `qordia remove agent <name>` | Takes an agent out of the desk, and out of the clients' settings. The code of one of your own stays. |
 | `qordia key set\|remove <endpoint> [--manifest <file or url>]` | Keeps the key of a [model or MCP server](gateway.md#keep-a-key) of the desk's agents in the user's keyring, or forgets it. |
 | `qordia add theme <package>` | Checks a theme from npm, installs it and names it in the manifest. See [themes](theming.md). |
 | `qordia theme validate\|new\|preview` | Checks, starts and shows a theme. See [themes](theming.md). |

@@ -42,6 +42,14 @@ const withAgent: PlatformManifest = {
       interop: { userChannels: { listensFor: ['fdc3.instrument'] } },
       agent: { tools: ['get_context', 'raise_intent', 'prices__GetPrice'] },
     },
+    {
+      appId: 'worker',
+      title: 'Worker',
+      type: 'other',
+      details: {},
+      interop: { userChannels: { listensFor: ['fdc3.instrument'] } },
+      agent: { tools: ['get_context', 'find_apps'] },
+    },
   ],
 };
 
@@ -120,5 +128,41 @@ describe('what an agent changes', () => {
     expect(asked).toHaveLength(2);
     expect(asked[0]).toMatchObject({ title: 'Assistant asks for your approval', lasting: true });
     expect(asked[0]?.details).toContainEqual(['Type of data', 'fdc3.instrument']);
+  });
+});
+
+describe('an agent that runs outside the desk', () => {
+  it('has its place once the user lets it in, and hears of the desk', async () => {
+    const wants: string[] = [];
+    const approve = (approval: Approval): ApprovalAnswer => {
+      wants.push(approval.wants);
+      return 'allowOnce';
+    };
+    const desk = await createDesk(withAgent, { approve });
+    const worker = await desk.connect('worker');
+    const heard: unknown[] = [];
+    await worker.state.subscribe('seen', (value) => heard.push(value));
+    const blotter = await desk.connect('blotter');
+    await blotter.fdc3.joinUserChannel('fdc3.channel.1');
+    await blotter.fdc3.broadcast(instrument('MSFT'));
+
+    const second = await desk.connect('worker');
+    await second.state.set('seen', 'MSFT');
+
+    expect(wants).toEqual(Array(2).fill('Worker wants to use your desk'));
+    expect(heard).toEqual([null, 'MSFT']);
+    const channelId = 'fdc3.channel.1';
+    expect(await worker.agent.call('get_context', { channelId })).toMatchObject({
+      context: instrument('MSFT'),
+    });
+  });
+
+  it('is turned away as they say no', async () => {
+    const desk = await createDesk(withAgent, { approve: () => 'deny' });
+
+    await expect(desk.connect('worker')).rejects.toMatchObject({
+      code: 'permission_denied',
+      details: { reason: 'denied' },
+    });
   });
 });

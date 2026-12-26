@@ -1,6 +1,6 @@
 {
   "name": "@qordia/runtime-win32-x64",
-  "version": "0.1.0-rc.2",
+  "version": "0.1.0-rc.3",
   "description": "The Qordia runtime for win32-x64, which the qordia CLI starts. A release puts the runtime and its signed statement in it.",
   "license": "MIT OR Apache-2.0",
   "repository": {

@@ -9,7 +9,10 @@ import type { Approval, ApprovalAnswer } from './approval';
 
 /** A desk with the apps of one manifest. */
 export interface TestDesk {
-  /** Opens a window of `appId`, as the desk's user would. */
+  /**
+   * Opens a window of `appId`, as the desk's user would. An app of `type` `other` joins as its program
+   * would with `@qordia/node`: if it is an agent, the desk asks its user to let it in.
+   */
   connect(appId: string): Promise<TestApp>;
   /**
    * The notifications the operating system showed, oldest first, including those that waited
@@ -43,7 +46,7 @@ export interface SystemNotification {
   body: string;
 }
 
-/** An app in a window of its own, with what its page gets. */
+/** An app in a window of its own, or a program, with what its page or program gets. */
 export interface TestApp extends Platform {
   /** Its `window.fdc3`. */
   fdc3: DesktopAgent;
@@ -69,7 +72,7 @@ export interface DeskOptions {
   chooseIntent?: ChooseIntent;
   /**
    * The desk's modules, each as if its package were installed, with no ceiling: the desk's own
-   * `modules` are not loaded. Their windows open as the desk starts, and again for each new
+   * `modules` and `extensions` are not loaded. Their windows open as the desk starts, and again for each new
    * session, and `createDesk` resolves once each has activated.
    */
   modules?: TestModule[];

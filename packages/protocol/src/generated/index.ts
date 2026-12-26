@@ -13,6 +13,7 @@ export type * from './ipc-qordia-command-run-v1';
 export type * from './ipc-qordia-desk-setting-changed-v1';
 export type * from './ipc-qordia-desk-snapshot-v1';
 export type * from './ipc-qordia-dock-item-info-v1';
+export type * from './ipc-qordia-gateway-endpoint-v1';
 export type * from './ipc-qordia-gateway-reply-v1';
 export type * from './ipc-qordia-interception-requested-v1';
 export type * from './ipc-qordia-kept-copy-v1';

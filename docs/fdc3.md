@@ -149,7 +149,8 @@ await fdc3.raiseIntent('ViewChart', { type: 'fdc3.instrument', id: { ticker: 'AA
 
 - `createDesk(manifest, options)` takes the desk manifest (`qordia.json`).
 - `desk.connect(appId)` opens a window of that app and returns what its page gets: `fdc3`,
-  already connected, and the [platform API](platform.md).
+  already connected, and the [platform API](platform.md). An app of `type` `other` joins as its
+  program would. If it is an agent, `approve` first says whether to let it in.
 - `install()` on it makes the test's page that app's page, so components under test find
   `window.fdc3` and `@qordia/platform`.
 - `onLaunch(appId, app)` is called for each instance the agent starts itself, such as for
@@ -164,7 +165,8 @@ await fdc3.raiseIntent('ViewChart', { type: 'fdc3.instrument', id: { ticker: 'AA
   something: `'deny'`, `'allowOnce'` or `'allowUntilSignOut'`. `approval` has what the desk's window
   says. Without it nobody is there to approve anything, so the desk refuses it.
 - `endpoints(request)` answers what agents send through [`gateway.fetch`](gateway.md#test-it), as the
-  models and MCP servers of the manifest would. Without it none can be reached.
+  models and MCP servers of the manifest would. Without it none can be reached. `scriptedModel(turns)`
+  [answers as a model](write-an-agent.md#test-it) that says what you write.
 - `modules` runs [modules](modules.md#testing) on the desk, each from its manifest and its
   definition.
 - `desk.systemNotifications` lists the `{ title, body }` of each

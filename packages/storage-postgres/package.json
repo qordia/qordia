@@ -1,6 +1,6 @@
 {
   "name": "@qordia/storage-postgres",
-  "version": "0.1.0-rc.1",
+  "version": "0.1.0-rc.2",
   "description": "Keeps the documents of @qordia/storage-server in Postgres, in the tables of the Rust state service.",
   "license": "MIT OR Apache-2.0",
   "repository": {
