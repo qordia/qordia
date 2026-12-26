@@ -1,4 +1,4 @@
-# 0027: Menus in the dock, and the channel on each window
+# 0028: Menus in the dock, and the channel on each window
 
 - Status: accepted
 - Date: 2026-12-25
