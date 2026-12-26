@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 export type * from './generated/index';
+export { unlessAborted } from './abort';
 export { fromBase64, toBase64 } from './base64';
 export {
   type Connection,

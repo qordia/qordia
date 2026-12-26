@@ -11,8 +11,8 @@ use qordia_types::shortcut_info_v1::ShortcutInfo;
 use qordia_types::theme_changed_v1::ThemeState;
 use qordia_types::windows_v1 as wire;
 use qordia_types::{
-    CommandInfo, DockItemInfo, GatewayReply, KeptCopy, ModuleInfo, PlatformError, StringsInfo,
-    User, WorkspaceInfo, manifest_v1,
+    CommandInfo, DockItemInfo, GatewayEndpoint, GatewayReply, KeptCopy, ModuleInfo, PlatformError,
+    StringsInfo, User, WorkspaceInfo, manifest_v1,
 };
 use serde::{Serialize, Serializer};
 use serde_json::Value;
@@ -73,6 +73,8 @@ pub enum Answer {
     Strings(Box<StringsInfo>),
     /// `list_tools`.
     Tools(Vec<AgentTool>),
+    /// `list_endpoints`.
+    Endpoints(Vec<GatewayEndpoint>),
     /// `call_tool` for `find_apps`, and for `raise_intent` when several apps handle the intent.
     Found(FoundApps),
     /// `call_tool` for `list_windows`.

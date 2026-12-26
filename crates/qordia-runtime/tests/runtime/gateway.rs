@@ -98,6 +98,22 @@ pub(crate) fn ask() -> Value {
 }
 
 #[test]
+fn an_agent_finds_its_endpoints_and_no_other_app_does() {
+    let (desk, agent) = desk();
+    let endpoints = desk.call(&agent, Command::ListEndpoints, &json!({})).ok();
+    let theirs = json!([
+        { "id": "claude", "kind": "model", "url": "https://api.anthropic.com/v1/", "tools": [] },
+        { "id": "llama", "kind": "model", "url": "https://llama.acme.example/", "tools": [] },
+        { "id": "notes", "kind": "mcp", "url": NOTES, "tools": ["delete", "search"] },
+    ]);
+    assert_eq!(endpoints, theirs);
+    assert!(desk.outbound.take().is_empty(), "it asked nobody there");
+    let blotter = desk.open("blotter");
+    let refused = desk.call(&blotter, Command::ListEndpoints, &json!({}));
+    assert_eq!(refused.error().0, ErrorCode::PermissionDenied);
+}
+
+#[test]
 fn a_request_goes_out_whole_and_signed_in_by_the_desk() {
     let (desk, agent) = desk();
     let whole = ask().to_string();

@@ -12,6 +12,13 @@
   "engines": {
     "node": ">=22"
   },
+  "exports": {
+    ".": {
+      "@qordia/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
   "bin": {
     "qordia-mcp-server": "./dist/cli.js"
   },
@@ -19,7 +26,7 @@
     "dist"
   ],
   "scripts": {
-    "build": "tsup src/cli.ts --format esm --clean",
+    "build": "tsup src/index.ts src/cli.ts --format esm --dts --no-splitting --clean",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
@@ -29,7 +36,6 @@
     "@qordia/protocol": "workspace:*"
   },
   "devDependencies": {
-    "@modelcontextprotocol/client": "2.6.0",
-    "@qordia/testing": "workspace:*"
+    "@qordia/agent": "workspace:*"
   }
 }

@@ -79,3 +79,16 @@ describe('auth', () => {
     expect(signedOut).not.toHaveBeenCalled();
   });
 });
+
+it('has a program gone once the user signs out', async () => {
+  const feed = { appId: 'feed', title: 'Feed', type: 'other' as const, details: {} };
+  const desk = await createDesk({ ...signedIn, apps: [...signedIn.apps, feed] });
+  const program = await desk.connect('feed');
+  const blotter = await desk.connect('blotter');
+
+  await blotter.auth.signOut();
+
+  const ended = { name: 'QordiaError', code: 'unauthenticated' };
+  await expect(program.state.get('zoom')).rejects.toMatchObject(ended);
+  await expect(program.fdc3.getUserChannels()).rejects.toMatchObject(ended);
+});

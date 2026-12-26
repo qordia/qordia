@@ -22,6 +22,7 @@ pub mod ipc_qordia_command_run_v1;
 pub mod ipc_qordia_desk_setting_changed_v1;
 pub mod ipc_qordia_desk_snapshot_v1;
 pub mod ipc_qordia_dock_item_info_v1;
+pub mod ipc_qordia_gateway_endpoint_v1;
 pub mod ipc_qordia_gateway_reply_v1;
 pub mod ipc_qordia_interception_requested_v1;
 pub mod ipc_qordia_kept_copy_v1;

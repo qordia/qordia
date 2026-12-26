@@ -1388,6 +1388,13 @@ Do AI milestone AI4. First show me the endpoint schema, the new port, gateway.fe
 
 **Goal:** a web developer has an agent working on their desk within 10 minutes of `qordia add agent`, and tests it without a model.
 
+Design (approved 25 Dec 2026, checked against the code, ADR 0027):
+- **`@qordia/agent`:** `deskTools(agent)` and `mcpClient(endpoint, { gateway, state, approve })` both give a `ToolSource`, `{ listTools, callTool }`, the shape of the MCP SDK's client, which takes and gives MCP's `Tool` and `CallToolResult`. `aiTools(...sources)` in `@qordia/agent/ai-sdk` gives them to the AI SDK 7, and runs an agent's uses one after another, as the desk asks about one at a time.
+- **Pins:** a hash of each outside tool's name, title, description and schemas, in the agent's state. `listTools` asks `approve(tool)` about a changed one before a model sees its new text; `callTool` lists again and refuses a changed one without asking.
+- **`gateway.endpoints()`**, over a new command `list_endpoints`: the id, kind, URL and tools of each endpoint that the agent may reach, so that no agent's code repeats the manifest's URLs.
+- **`qordia add agent <name> [--template web|node] [--provider ollama|anthropic|openai]`**, `web` and `ollama` by default, writes `apps/<name>` from `templates/agent-common` and `agent-web` or `agent-node`. `--client` still adds an MCP client instead. `qordia remove agent` takes any agent out of the manifest, and leaves a template's code and endpoint.
+- **`@qordia/testing`:** `scriptedModel(turns)`, given to `createDesk` as `endpoints`, and `mcpClientOf(app)` in `@qordia/testing/mcp`, which serves the desk with the real `@qordia/mcp-server`. `desk.connect` also joins an app of `type` `other`, as its program would, so an agent in Node.js is tested too.
+
 Tasks:
 - `@qordia/agent`, a small package over `@qordia/platform` and `@qordia/node`:
   - `deskTools()`: the agent's desk tools, in MCP's tool shape, which every agent loop accepts. Each one calls `agent.call`.

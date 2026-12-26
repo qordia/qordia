@@ -3,9 +3,9 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { type Approval, type DeskOptions, type TestApp, createDesk } from './index';
 import { manifest } from './manifest.fixture';
+import { NOTES } from './notes.fixture';
 
 const CLAUDE = 'https://api.anthropic.com/v1/messages';
-const NOTES = 'https://notes.acme.example/mcp';
 
 /** The test desk with an agent, `assistant`, that may ask a model and use tools of an MCP server. */
 const withEndpoints: PlatformManifest = {
@@ -66,6 +66,17 @@ const callOf = (name: string): RequestInit => ({
   method: 'POST',
   headers: { 'content-type': 'application/json' },
   body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name } }),
+});
+
+describe('gateway.endpoints', () => {
+  it('lists the models and MCP servers that the agent may call', async () => {
+    const { gateway } = await assistant({ approve: () => 'deny' });
+
+    expect(await gateway.endpoints()).toEqual([
+      { id: 'claude', kind: 'model', url: 'https://api.anthropic.com/v1/', tools: [] },
+      { id: 'notes', kind: 'mcp', url: NOTES, tools: ['delete', 'search'] },
+    ]);
+  });
 });
 
 describe('gateway.fetch', () => {

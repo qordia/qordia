@@ -5,6 +5,7 @@
   "entryPoints": [
     "packages/platform",
     "packages/react",
+    "packages/agent",
     "packages/testing",
     "packages/theme",
     "packages/sdk-fdc3",

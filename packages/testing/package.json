@@ -18,6 +18,11 @@
       "@qordia/source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./mcp": {
+      "@qordia/source": "./src/mcp.ts",
+      "types": "./dist/mcp.d.ts",
+      "import": "./dist/mcp.js"
     }
   },
   "files": [
@@ -25,15 +30,22 @@
     "wasm/agent_bg.wasm"
   ],
   "scripts": {
-    "build": "pnpm run build:wasm && tsup src/index.ts --format esm --dts --clean",
+    "build": "pnpm run build:wasm && tsup src/index.ts src/mcp.ts --format esm --dts --clean",
     "build:wasm": "wasm-pack build ../../crates/qordia-adapter-wasm --release --target web --no-pack --out-name agent --out-dir ../../packages/testing/wasm",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@finos/fdc3-standard": "3.0.1",
+    "@modelcontextprotocol/client": "2.6.0",
+    "@qordia/mcp-server": "workspace:*",
     "@qordia/module": "workspace:*",
+    "@qordia/node": "workspace:*",
     "@qordia/platform": "workspace:*",
     "@qordia/protocol": "workspace:*",
     "@qordia/sdk-fdc3": "workspace:*"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/server": "2.6.0",
+    "@qordia/agent": "workspace:*"
   }
 }

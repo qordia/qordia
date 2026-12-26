@@ -1,20 +1,25 @@
 import {
+  type CallToolRequestParams,
+  type CallToolResult,
   McpServer,
   ProtocolError,
   ProtocolErrorCode,
   ResourceNotFoundError,
   type ServerContext,
-  type Tool,
   type Transport,
 } from '@modelcontextprotocol/server';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
+import { deskTools } from '@qordia/agent';
 import type { AgentDesk } from '@qordia/node';
 import { type AgentTool, QordiaError } from '@qordia/protocol';
 
 import { version } from '../package.json';
-import { answered, refusal, refused, traceOf, traced, why } from './answers';
 import { Follows, channelOf, heard, uriOf } from './follows';
 import { Place } from './place';
+import { traceOf } from './trace';
+
+/** Where a result says which trace id the call's audit record has. */
+const TRACE = 'app.qordia/traceId';
 
 /** How often a client that asked hears that a call still waits, in ms. */
 const PROGRESS_MS = 5_000;
@@ -66,7 +71,7 @@ async function deskServer(place: Place, follows: Follows): Promise<McpServer> {
   const instructions = await place.tools().then(
     () => INSTRUCTIONS,
     (error: unknown) =>
-      `${INSTRUCTIONS}\n\nThere are no tools now, as the server is not on the desk: ${why(error)}. ` +
+      `${INSTRUCTIONS}\n\nThere are no tools now, as the server is not on the desk: ${QordiaError.from(error).message}. ` +
       'They come once it is.',
   );
   const mcp = new McpServer(
@@ -80,18 +85,9 @@ async function deskServer(place: Place, follows: Follows): Promise<McpServer> {
     },
   );
   const { server } = mcp;
-  server.setRequestHandler('tools/list', async () => ({
-    tools: (await toolsOf(place)).map(described),
-  }));
-  server.setRequestHandler('tools/call', async ({ params }, context) => {
-    const { name, arguments: input = {} } = params;
-    const trace = traceOf(context);
-    try {
-      return answered(await call(place, context, name, input, trace), trace);
-    } catch (error) {
-      return refused(error, trace);
-    }
-  });
+  const tools = deskTools({ tools: () => toolsOf(place), call: (...it) => place.call(...it) });
+  server.setRequestHandler('tools/list', () => tools.listTools());
+  server.setRequestHandler('tools/call', ({ params }, context) => use(tools, context, params));
   server.setRequestHandler('resources/list', async () => ({
     resources: channelsOf(await toolsOf(place)).map((channel) => ({
       uri: uriOf(channel),
@@ -102,14 +98,13 @@ async function deskServer(place: Place, follows: Follows): Promise<McpServer> {
   }));
   server.setRequestHandler('resources/templates/list', () => ({ resourceTemplates: [] }));
   server.setRequestHandler('resources/read', async ({ params: { uri } }, context) => {
-    const input = { channelId: needChannel(uri) };
-    const trace = traceOf(context);
-    try {
-      const text = JSON.stringify(await call(place, context, 'get_context', input, trace));
-      return { contents: [{ uri, mimeType: 'application/json', text }], _meta: traced(trace) };
-    } catch (error) {
-      throw new ProtocolError(ProtocolErrorCode.InternalError, refusal(error), traced(trace));
+    const reads = { name: 'get_context', arguments: { channelId: needChannel(uri) } };
+    const { content, isError, _meta } = await use(tools, context, reads);
+    const text = content.map((part) => (part.type === 'text' ? part.text : '')).join('');
+    if (isError === true) {
+      throw new ProtocolError(ProtocolErrorCode.InternalError, text, _meta);
     }
+    return { contents: [{ uri, mimeType: 'application/json', text }], _meta };
   });
   server.setRequestHandler('resources/subscribe', ({ params: { uri } }) => {
     follows.begin(uri, [needChannel(uri)]);
@@ -130,17 +125,6 @@ function toolsOf(place: Place): Promise<AgentTool[]> {
   });
 }
 
-/** `tool` as MCP describes one. The desk approves changes whatever the client makes of the hints. */
-function described({ name, description, risk, inputSchema, outputSchema }: AgentTool): Tool {
-  return {
-    name,
-    description,
-    inputSchema: inputSchema as Tool['inputSchema'],
-    ...(outputSchema && { outputSchema }),
-    annotations: { readOnlyHint: risk === 'read', destructiveHint: risk === 'irreversible' },
-  };
-}
-
 /** The channels that the agent may read, which the schema of `get_context` names. */
 function channelsOf(tools: AgentTool[]): string[] {
   const reads = tools.find(({ name }) => name === 'get_context')?.inputSchema as
@@ -156,15 +140,14 @@ function needChannel(uri: string): string {
   return channel;
 }
 
-/** Uses the tool `name` for the request of `context`, which hears that it waits, if it asked to. */
-async function call(
-  place: Place,
-  { mcpReq }: ServerContext,
-  name: string,
-  input: Record<string, unknown>,
-  traceId: string,
-): Promise<unknown> {
-  const { signal, notify, _meta } = mcpReq;
+/** Uses a tool for the request of `context`, which hears that it waits, if it asked to. */
+async function use(
+  tools: ReturnType<typeof deskTools>,
+  context: ServerContext,
+  tool: CallToolRequestParams,
+): Promise<CallToolResult> {
+  const { signal, notify, _meta } = context.mcpReq;
+  const traceId = traceOf(context);
   const progressToken = _meta?.progressToken;
   let progress = 0;
   const waiting =
@@ -177,7 +160,8 @@ async function call(
           notify({ method: 'notifications/progress', params }).catch(report);
         }, PROGRESS_MS);
   try {
-    return await place.call(name, input, { traceId, signal });
+    const result = await tools.callTool(tool, { traceId, signal });
+    return { ...result, _meta: { [TRACE]: traceId } };
   } finally {
     clearInterval(waiting);
   }
