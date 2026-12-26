@@ -213,5 +213,16 @@ keys.
    npm trust github <package> --file release.yml --repo qordia/qordia --env release --allow-publish
    ```
 
+   npm drops a new trust that no publish uses
+   [within two days](https://docs.npmjs.com/trusted-publishers), and Publish then fails at that
+   package with a 404. A release publishes only the packages whose version changed, so give a
+   package its trust in the two days before the first release that changes it. If one has lapsed,
+   remove it, add it again as above, and re-run the failed job, which skips what npm already has:
+
+   ```sh
+   npm trust list <package>
+   npm trust revoke <package> --id <id>
+   ```
+
 7. In the repository's settings, turn on immutable releases, so a published release's files and
    tag cannot change; secret scanning with push protection; and Dependabot security updates.
