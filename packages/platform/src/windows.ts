@@ -35,7 +35,7 @@ export interface Windows {
   focus(instanceId: string): Promise<void>;
   /** The window this page is in. */
   current(): Promise<WindowInfo>;
-  /** The open windows this app controls. */
+  /** The open windows this app controls, in the order they opened. */
   list(): Promise<WindowInfo[]>;
   /** Calls `handler` with everything that happens to a window this app controls. */
   onEvent(instanceId: string, handler: (event: WindowEvent) => void): Promise<Listener>;

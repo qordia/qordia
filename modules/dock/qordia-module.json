@@ -4,7 +4,7 @@
   "version": "0.1.0-rc.0",
   "engine": "~0.1.0",
   "title": "Dock",
-  "description": "Opens the desk's apps, shows their windows and the user channel each is on, runs the buttons the desk's modules contribute, signs the user out, and floats or lies along an edge of the screen, which it can keep.",
+  "description": "Opens the desk's apps, brings their windows to the front, can put those on user channels, runs the buttons the desk's modules contribute, signs the user out, and floats or lies along an edge of the screen, which it can keep.",
   "main": "dist/index.js",
   "permissions": [
     "apps.launch",
@@ -56,17 +56,17 @@
         "type": "boolean",
         "default": true,
         "title": "Show the apps",
-        "description": "Whether the dock has a button for each of the desk's apps."
+        "description": "Whether the dock has a button for each of the desk's apps. Off, only those that are open have one."
       },
       "showWindows": {
         "type": "boolean",
         "default": true,
         "title": "Show the open windows",
-        "description": "Whether the dock has a button for each open app window."
+        "description": "Whether the dock marks the apps that are open and brings their windows to the front. Off, an app's button always opens a window of it."
       },
       "showChannels": {
         "type": "boolean",
-        "default": true,
+        "default": false,
         "title": "Show the channels",
         "description": "Whether each open window shows the user channel it is on, to change it."
       },

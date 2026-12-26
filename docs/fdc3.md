@@ -75,16 +75,17 @@ A change applies to open windows at once. The [team file](manifest.md#team-defau
 [machine policy](policy.md#locked-settings) can lock them. While a window says that
 [an agent changed it](agents.md#see-and-stop-an-agent), its title and border leave the channel out.
 
-On macOS, windows have neither the dot nor the menu. Users see and change channels in
-[the dock](modules.md#qordias-own-modules) there, and `name` puts them in the titles.
+On macOS, windows have neither the dot nor the menu. Turn on `showChannels` of
+[the dock](modules.md#qordias-own-modules) there, so that users see and change channels in it. `name` puts
+them in the titles.
 
 An app that uses no channels leaves all of this out with `window.showChannel` in
-[its entry](manifest.md#apps). Its window can still be put on one from the dock.
+[its entry](manifest.md#apps). Its window can still be put on one from a dock that shows channels.
 
 ## Recipes
 
 **Share a selection with the apps on the user's channel.** The user puts windows on a channel, from
-[the window itself](#the-channel-of-a-window) or the dock. An app broadcasts and listens without
+[the window itself](#the-channel-of-a-window) or a dock that shows them. An app broadcasts and listens without
 naming one:
 
 ```js

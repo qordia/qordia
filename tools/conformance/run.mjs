@@ -10,11 +10,11 @@ import { buildNodeTests, runInNode } from './bridge.mjs';
 import { DIR, buildSuite, serveSuite, writeDesk } from './suite.mjs';
 
 const CONFORMANCE_APP = '/apps/app/index.html';
-/** The page of the intent resolver module, which the desk gets without a `modules` list. */
+/** The page of the intent resolver module. */
 const RESOLVER = 'module-qordia-intent-resolver';
 /** The choices the resolver shows. It clears them once the user answers. */
 const CHOICES = '.q-pick-list button';
-/** The page of the dock module, which the desk also gets, and its user channel picker. */
+/** The page of the dock module, which has the user channel picker. */
 const DOCK = 'module-qordia-dock';
 /** The manual test that waits eight seconds for the user to change the app's user channel. */
 const CHANNEL_TEST = 'fdc3.ChannelChangedEvent';

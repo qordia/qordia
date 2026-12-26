@@ -4,7 +4,7 @@ import { createDesk } from '@qordia/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import manifest from '../qordia-module.json';
-import { cleanUp, desk, renamed } from './desk.fixture';
+import { beside, buttonOf, cleanUp, desk, found, renamed, set } from './desk.fixture';
 import dock from './index';
 
 /** A module with a command, and a dock item that runs it. */
@@ -24,13 +24,19 @@ interface Docked {
   id?: string;
   shown?: () => void;
   withheld?: Parameters<typeof renamed>[1];
+  settings?: Parameters<typeof set>[0];
 }
 
 /**
- * A desk with a dock of the id `id`, granted what it asks for but `withheld`, and the module
- * `audit`, which calls `shown` when run.
+ * A desk with a dock of the id `id`, granted what it asks for but `withheld`, with `settings`
+ * for its defaults, and the module `audit`, which calls `shown` when run.
  */
-function docked({ id = 'qordia.dock', shown = vi.fn(), withheld = [] }: Docked = {}) {
+function docked({
+  id = 'qordia.dock',
+  shown = vi.fn(),
+  withheld = [],
+  settings = {},
+}: Docked = {}) {
   const handled = defineModule({
     async activate({ commands }) {
       await commands.handle('acme.audit.show', shown);
@@ -38,18 +44,9 @@ function docked({ id = 'qordia.dock', shown = vi.fn(), withheld = [] }: Docked =
   });
   return createDesk(desk, {
     modules: [
-      { manifest: renamed(id, withheld), definition: dock },
+      { manifest: renamed(id, withheld, set(settings)), definition: dock },
       { manifest: audit, definition: handled },
     ],
-  });
-}
-
-/** The element `selector` finds, once there is one. */
-async function found(selector: string): Promise<HTMLElement> {
-  return vi.waitFor(() => {
-    const element = document.querySelector<HTMLElement>(selector);
-    expect(element).not.toBeNull();
-    return element as HTMLElement;
   });
 }
 
@@ -58,22 +55,9 @@ const channelOf = (appId: string) => found(`[data-app="${appId}"] > .q-dock-swat
 
 afterEach(cleanUp);
 
-describe('the dock', () => {
-  it("opens the desk's apps, and shows each open window with its app's icon", async () => {
-    const started = await docked();
-    await started.connect('blotter');
-    expect((await found('[data-app="blotter"] .q-dock-tile')).textContent).toBe('B');
-    (await found('[aria-label="Apps"] [aria-label="Chart"]')).click();
-
-    const chart = await found('[data-app="chart"] .q-dock-tile img');
-    expect(chart.getAttribute('src')).toMatch(/^https:.*\/chart\/icon\.png$/);
-    expect(document.querySelectorAll('.q-dock-window')).toHaveLength(2);
-  });
-});
-
 describe("the dock's channel picker", () => {
   it('puts a window on the channel the user picks, and shows the one its app joins', async () => {
-    const started = await docked();
+    const started = await docked({ settings: { showChannels: true } });
     const { fdc3: blotter } = await started.connect('blotter');
     const [one, two] = await blotter.getUserChannels();
     expect((await channelOf('blotter')).dataset['glyph']).toBe('');
@@ -96,7 +80,7 @@ describe("the dock's channel picker", () => {
   });
 
   it("hides the channels on Escape, and leaves the keyboard on the window's swatch", async () => {
-    const started = await docked();
+    const started = await docked({ settings: { showChannels: true } });
     await started.connect('blotter');
     const swatch = await channelOf('blotter');
     swatch.focus();
@@ -108,21 +92,6 @@ describe("the dock's channel picker", () => {
     none.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     expect(document.querySelector('[data-channel]')).toBeNull();
     expect(document.activeElement?.getAttribute('aria-expanded')).toBe('false');
-  });
-});
-
-describe("the dock's windows", () => {
-  it('tells windows of the same app apart', async () => {
-    const started = await docked();
-    await started.connect('blotter');
-    await started.connect('blotter');
-    await vi.waitFor(() => {
-      const tiles = [...document.querySelectorAll('.q-dock-window .q-dock-tile')];
-      expect(tiles.map((tile) => tile.getAttribute('aria-label'))).toEqual([
-        'Blotter, window 1',
-        'Blotter, window 2',
-      ]);
-    });
   });
 });
 
@@ -183,14 +152,13 @@ describe("the dock's strings", () => {
         'qordia.dock.changeNoChannel': '{window} : aucun canal. Changer de canal',
       },
     };
-    const modules = [{ manifest: manifest as ModuleManifest, definition: dock }];
+    const modules = [{ manifest: set({ showChannels: true }), definition: dock }];
     const started = await createDesk(desk, { modules, strings, locale: 'fr' });
     await started.connect('chart');
 
-    await found('[aria-label="Applications"] [aria-label="Chart"]');
+    await found('[aria-label="Applications"] [aria-label="Chart, open"]');
     const swatch = await channelOf('chart');
     expect(swatch.getAttribute('aria-label')).toBe('Chart : aucun canal. Changer de canal');
-    expect(document.querySelector('[aria-label="Open windows"]')).not.toBeNull();
   });
 });
 
@@ -205,7 +173,7 @@ describe('the dock, as any module', () => {
   });
 
   it('works the same from any package, as nothing in the desk names it', async () => {
-    const started = await docked({ id: 'acme.dock' });
+    const started = await docked({ id: 'acme.dock', settings: { showChannels: true } });
     const { fdc3: blotter } = await started.connect('blotter');
     (await channelOf('blotter')).click();
     (await found('[data-channel="fdc3.channel.3"]')).click();
@@ -219,9 +187,10 @@ describe('the dock, as the desk grants it', () => {
   it('opens no apps when the desk does not grant apps.launch', async () => {
     const started = await docked({ withheld: ['apps.launch'] });
     await started.connect('blotter');
-    await found('[data-app="blotter"]');
-    await found('[aria-label="Tools"] [aria-label="Audit"]');
-    expect(document.querySelector('[aria-label="Apps"]')).toBeNull();
+    const button = await buttonOf('blotter', 'Blotter, open');
+    expect(document.querySelectorAll('.q-dock-app')).toHaveLength(1);
+    button.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    expect(beside('blotter')).toEqual(['Blotter, window 1']);
   });
 
   it('shows no windows when the desk does not grant windows.manage', async () => {
@@ -229,13 +198,16 @@ describe('the dock, as the desk grants it', () => {
     const started = await docked({ withheld: ['windows.manage'] });
     await started.connect('blotter');
     await found('[aria-label="Tools"] [aria-label="Audit"]');
-    await found('[aria-label="Apps"] [aria-label="Chart"]');
-    expect(document.querySelector('[aria-label="Open windows"]')).toBeNull();
+    const button = await buttonOf('blotter', 'Blotter');
+    expect(button.dataset['open']).toBe('none');
     expect(logged).not.toHaveBeenCalled();
   });
 
   it("shows a window's channel but offers no other when the desk does not grant channels.manage", async () => {
-    const started = await docked({ withheld: ['channels.manage'] });
+    const started = await docked({
+      withheld: ['channels.manage'],
+      settings: { showChannels: true },
+    });
     const { fdc3: blotter } = await started.connect('blotter');
     const [one] = await blotter.getUserChannels();
     await blotter.joinUserChannel(String(one?.id));

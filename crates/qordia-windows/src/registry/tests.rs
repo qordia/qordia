@@ -320,6 +320,10 @@ fn windows_take_their_place_among_their_apps_in_the_order_they_were_reserved() {
     let second = registry.reserve(&chart, &ids).unwrap();
     let places = [&first, &late, &second].map(|instance| registry.place(instance));
     assert_eq!(places, [Some(1), Some(2), Some(3)]);
+    registry.apply(&opened(&second)).unwrap();
+    registry.apply(&opened(&late)).unwrap();
+    let open = registry.open_windows().map(|window| window.instance);
+    assert!(open.eq([late, second.clone()]), "the oldest first");
     registry.apply(&failed(&first)).unwrap();
     assert_eq!(registry.place(&second), Some(2));
     assert_eq!(registry.place(&first), None);

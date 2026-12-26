@@ -1,7 +1,8 @@
 # 0028: Menus in the dock, and the channel on each window
 
 - Status: accepted
-- Date: 2026-12-25
+- Date: 2026-12-25, changed 2026-12-26 once people had seen it: an app has one button, and which signs
+  of its channel a window has by default
 - Milestone: none yet; Part D of the build plan has window management
 - Changes: ADR 0009, where a module keeps no state of its own but its settings
 
@@ -19,6 +20,11 @@ settings. Three things that people who come from other desktops ask for are stil
 
 ## Decision: the dock
 
+- **Each app has one button**, open or not, with a line under it while it is open. A tile to open the app
+  and a second button for each of its windows looked the same, and nobody could tell the launcher from
+  the taskbar. The windows of an app that has several show in the bar beside its button, not in a menu
+  over it: the bar grows only by a few buttons, while a taller window along an edge would cover the
+  windows under it from end to end.
 - **A menu is part of the dock's own window.** The window grows away from its edge as a menu opens, and
   shrinks as it closes. The menu then has the theme's look, the icons of apps, and closes at Escape or
   once the user goes elsewhere, as the launcher does. The kernel does not change.
@@ -35,8 +41,10 @@ settings. Three things that people who come from other desktops ask for are stil
 
 ## Decision: the channel on each window
 
-- **The title says the channel, and the border has its colour**: "Chart (Channel 2)". A name goes with
-  the colour, as some people cannot tell the colours apart. Only Windows 11 lets a program colour one
+- **A dot with the channel's number shows before the title**, in the channel's colour. The number goes
+  with the colour, as some people cannot tell the colours apart. The desk or the user can also have the
+  title say the channel, "Chart (Channel 2)", and the border take its colour. Both are off by default, as
+  coloured borders drew the eye away from the apps. Only Windows 11 lets a program colour one
   window's border, and it draws none on a maximised window, where the title still says it. In a contrast
   theme no border has a colour of ours. While a window has the mark of an agent that changed it (ADR
   0024), the agent's colours and words go first.
@@ -44,7 +52,8 @@ settings. Three things that people who come from other desktops ask for are stil
   right click on the title bar and with Alt+Space, so it works with the keyboard and with screen
   readers. The desk draws nothing and the app's page cannot cover or forge it.
 - **An app can leave it out** in its manifest entry, for one that has no use for channels.
-- **The dock keeps its own rings**, which show every window's channel at once.
+- **The dock can show a ring for each window's channel**, which also changes it. It is off by default, as
+  the window shows its own.
 
 A button in the title bar beside Minimise would be easier to find. It needs a window of our own over the
 title bar, which has to follow each move, answer screen readers and leave snap layouts working, on
@@ -64,8 +73,8 @@ spike, once people have used the menu.
 
 ## Consequences
 
-- Each part can be built alone. The title and border come first, as they need no new API.
+- Each part can be built alone. The channel on each window comes first, as it needs no new API.
 - `state` for modules is a new permission-free call: a module can store only under its own id, within
   the limits apps have.
-- The menu in the system menu is Windows first. macOS has no such menu, so there the dock's rings stay
-  the way to change a channel.
+- The menu in the system menu is Windows first. macOS has no such menu, and no icon in the title
+  bar, so a desk that runs there turns on the dock's rings for people to change a channel.

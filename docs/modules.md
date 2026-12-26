@@ -512,11 +512,14 @@ unlisted, on a desk started with `--dev`.
 `@qordia/dock` is a bar over other windows that floats, or lies along an edge of the primary monitor.
 The user drags it by the grip at its start, to any monitor. Let go with the pointer at an edge of the
 primary monitor, it goes along that edge, and dragged off, it floats again; an outline shows when
-letting go takes it elsewhere. With the keyboard, the arrow keys on the grip move it. It
-has a tile for each of the desk's apps, which opens a window of it, then each open app window,
-which it brings to the front, with its user channel: a ring in the channel's colour with its number
-in it. Pressing the ring shows the channels to put the window on, and Escape hides them. Then come the desk's dock items, and last, on
-a desk users sign in to, a power tile if the dock is granted `auth.signOut`. Pressing it shows a
+letting go takes it elsewhere. With the keyboard, the arrow keys on the grip move it.
+
+It has one button for each of the desk's apps, open or not. A line under the button says that the app is
+open, a longer one that it has several windows. Pressing the button opens the app, or brings its window
+to the front. If the app has several, they show beside the button, each with its number and its user
+channel, with a **+** that opens another. A right click, or the menu key, shows them for one window too.
+Escape hides them, as going to another window does. Then come the desk's dock items, and last, on a desk
+users sign in to, a power tile if the dock is granted `auth.signOut`. Pressing it shows a
 Sign out button, which signs the user out; Escape, pressing the tile again, or going to another
 window hides it. The launcher and the settings page have a dock item each, as the notification center
 does. A user's `position` and `reserve` stay on the computer they set them on. Its
@@ -528,7 +531,10 @@ settings, each of which applies as it changes:
 | `size` | `small`, `medium` or `large` buttons: a dock 44, 52 or 60 pixels deep | `medium` |
 | `reserve` | `true` keeps its edge on Windows, with `screen.reserve` granted, so windows maximise beside it; not while it floats or hides | `false` |
 | `autoHide` | `true` slides it off its edge while the pointer is elsewhere and another window is active, leaving 4 pixels for the pointer to find, and back when it gets the keyboard; not on an edge beside the taskbar or another monitor, where it stays | `false` |
-| `showApps`, `showWindows`, `showChannels`, `showTools` | `false` leaves out the app tiles, the open windows, each window's channel, or the modules' dock items | `true` |
+| `showApps` | `false` leaves out the apps that are not open | `true` |
+| `showWindows` | `false` makes the dock a launcher only: it does not say which apps are open, and a button always opens another window | `true` |
+| `showChannels` | `true` puts a ring after each window's button, in its channel's colour with its number in it, or after the app's button if that has one window. Pressing the ring shows the channels to put the window on. A desk that runs on macOS turns it on, as windows have no channel menu there | `false` |
+| `showTools` | `false` leaves out the modules' dock items | `true` |
 
 ```json
 { "source": "@qordia/dock", "settings": { "position": "top", "reserve": true } }

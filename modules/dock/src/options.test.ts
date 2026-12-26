@@ -77,18 +77,17 @@ describe('a dock that hides or leaves parts out', () => {
     const { context, reserved, placed, shows } = await watchedEdge({ now: true });
     const part = (label: string) => document.querySelector<HTMLElement>(`[aria-label="${label}"]`);
     await shownAgain(context, shows);
-    expect(part('Apps')?.hidden).toBe(false);
+    expect(part('Chart')).not.toBeNull();
     const before = { reserved: reserved.length, placed: placed.length, shows: shows.length };
 
     await context.settings.set('showApps', false);
-    await context.settings.set('showChannels', false);
+    await context.settings.set('showTools', false);
 
     await vi.waitFor(() => {
-      expect(part('Apps')?.hidden).toBe(true);
-      expect(document.querySelector('main')?.classList.contains('q-dock-no-channels')).toBe(true);
+      expect(part('Chart')).toBeNull();
+      expect(part('Tools')?.hidden).toBe(true);
       expect(placed.length).toBeGreaterThan(before.placed);
     });
-    expect([part('Open windows')?.hidden, part('Tools')?.hidden]).toEqual([false, false]);
     // A turn that shows the dock asks for its strip first.
     expect([reserved.length, shows.length]).toEqual([before.reserved, before.shows]);
   });

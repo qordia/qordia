@@ -1,4 +1,4 @@
-import type { Strings } from '@qordia/module';
+import type { ModuleContext, Strings } from '@qordia/module';
 
 /**
  * The dock's own strings, in English. A desk's string packages may give others by
@@ -6,8 +6,11 @@ import type { Strings } from '@qordia/module';
  */
 export const english = {
   apps: 'Apps',
-  openWindows: 'Open windows',
+  appOpen: '{app}, open',
+  appWindows: '{app}, {count} windows open',
+  windowsOf: 'Windows of {app}',
   windowOfApp: '{app}, window {number}',
+  newWindow: 'New window of {app}',
   onChannel: '{window}: {channel}',
   onNoChannel: '{window}: no channel',
   changeChannel: '{window}: {channel}. Change channel',
@@ -23,3 +26,6 @@ export const english = {
 
 /** The dock's strings in the user's locale. */
 export type OwnStrings = Strings<keyof typeof english>;
+
+/** What the dock's code gets, its own strings named. */
+export type Context = ModuleContext<keyof typeof english>;

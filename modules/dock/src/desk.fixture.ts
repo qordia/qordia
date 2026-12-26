@@ -1,6 +1,6 @@
 import type { ModuleInfo, ModuleManifest } from '@qordia/module';
 import { createDesk } from '@qordia/testing';
-import { vi } from 'vitest';
+import { expect, vi } from 'vitest';
 
 import manifest from '../qordia-module.json';
 
@@ -17,19 +17,51 @@ export const desk: Parameters<typeof createDesk>[0] = {
     { ...app('chart', 'Chart'), icons: [{ src: 'chart/icon.png' }] },
   ],
 };
+/** The dock's manifest, with other defaults for its settings that are on or off. */
+export function set(values: Partial<Record<keyof typeof manifest.contributes.settings, boolean>>) {
+  const own = structuredClone(manifest) as ModuleManifest;
+  for (const [name, value] of Object.entries(values)) {
+    const setting = own.contributes?.settings?.[name];
+    if (setting) setting.default = value;
+  }
+  return own;
+}
+
 /** A permission a desk may grant a module. */
 type Permission = ModuleInfo['permissions'][number];
 
 /**
- * The dock's manifest, with the id `id` and its command's to match, asking for the permissions it
- * does but `withheld`, as a desk that does not grant those gives it.
+ * The manifest of the dock, `own`, with the id `id` and its command's to match, asking for the
+ * permissions it does but `withheld`, as a desk that does not grant those gives it.
  */
-export function renamed(id: string, withheld: readonly Permission[] = []): ModuleManifest {
-  const own = manifest as ModuleManifest;
+export function renamed(
+  id: string,
+  withheld: readonly Permission[] = [],
+  own = manifest as ModuleManifest,
+): ModuleManifest {
   const commands = [{ id: `${id}.show`, title: 'Show the dock', tray: true }];
   const permissions = (own.permissions ?? []).filter((granted) => !withheld.includes(granted));
   return { ...own, id, permissions, contributes: { ...own.contributes, commands } };
 }
+
+/** The element `selector` finds, once there is one. */
+export async function found(selector: string): Promise<HTMLElement> {
+  return vi.waitFor(() => {
+    const element = document.querySelector<HTMLElement>(selector);
+    expect(element).not.toBeNull();
+    return element as HTMLElement;
+  });
+}
+
+/** The button of `appId`, named `name`. */
+export const buttonOf = (appId: string, name: string) =>
+  found(`[data-app="${appId}"] > .q-dock-tile[aria-label="${name}"]`);
+
+/** The names of the buttons beside that of `appId`. */
+export const beside = (appId: string) =>
+  [...document.querySelectorAll(`[data-app="${appId}"] .q-dock-windows .q-dock-tile`)].map((tile) =>
+    tile.getAttribute('aria-label'),
+  );
 
 /** Takes away what a test left on the page. */
 export function cleanUp(): void {

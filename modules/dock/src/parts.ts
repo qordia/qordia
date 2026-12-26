@@ -1,5 +1,4 @@
-import type { Channel, Icon } from '@finos/fdc3-standard';
-import type { WindowInfo } from '@qordia/module';
+import type { Icon } from '@finos/fdc3-standard';
 import { button, tokenVar } from '@qordia/ui-kit';
 
 import type { OwnStrings } from './strings';
@@ -32,10 +31,7 @@ main.q-dock-floating { width: max-content; max-width: var(--dock-room); }
 /* Letting go now takes the dock elsewhere than where it is. */
 main.q-dock-lands { outline: 2px solid ${tokenVar('color.accent')}; outline-offset: -2px; }
 .q-dock-group { display: flex; flex-direction: inherit; align-items: center; gap: 4px; }
-.q-dock-group:empty, .q-dock-group[hidden], main.q-dock-fixed > .q-dock-grip,
-main.q-dock-no-channels .q-dock-window > .q-dock-swatch,
-main.q-dock-no-channels .q-dock-channels { display: none; }
-.q-dock-windows { flex: 1 0 auto; }
+.q-dock-group:empty, .q-dock-group[hidden], main.q-dock-fixed > .q-dock-grip { display: none; }
 ${later} {
   padding-inline-start: 4px;
   border-inline-start: 1px solid ${border};
@@ -57,9 +53,13 @@ main.q-dock-side ${later} {
   touch-action: none;
 }
 main.q-dock-side > .q-dock-grip { width: auto; height: 20px; }
-.q-dock-window { display: flex; flex-direction: inherit; align-items: center; gap: 2px; }
-.q-dock-channels { gap: 2px; }
+.q-dock-app { display: flex; flex-direction: inherit; align-items: center; gap: 2px; }
+.q-dock-channels, .q-dock-windows { gap: 2px; }
+/* The windows of an app belong to the button before them. */
+.q-dock-windows { border-radius: ${tokenVar('radius.md')};
+  background: color-mix(in srgb, currentColor 10%, transparent); }
 .q-dock-tile {
+  position: relative;
   display: grid;
   flex: none;
   place-items: center;
@@ -70,6 +70,16 @@ main.q-dock-side > .q-dock-grip { width: auto; height: 20px; }
 }
 .q-dock-tile img { width: var(--dock-icon); height: var(--dock-icon); }
 .q-dock-tile svg { width: calc(var(--dock-icon) - 4px); height: calc(var(--dock-icon) - 4px); }
+/* The line under an app that is open, longer if it has several windows. */
+.q-dock-tile[data-open='one']::after, .q-dock-tile[data-open='several']::after {
+  content: '';
+  position: absolute;
+  inset-block-end: 0;
+  width: 8px;
+  border-block-end: 3px solid ${tokenVar('color.accent')};
+  border-radius: 2px;
+}
+.q-dock-tile[data-open='several']::after { width: 20px; }
 /* The Sign out button covers the tile before its own, so none moves from under the pointer. */
 .q-dock-session { position: relative; }
 .q-dock-confirm {
@@ -92,7 +102,7 @@ main.q-dock-side .q-dock-confirm { inset-block-end: calc(100% + 4px); inset-inli
   padding: 0;
   border-radius: 50%;
 }
-.q-dock-swatch::before {
+.q-dock-swatch::before, .q-dock-badge::before {
   content: attr(data-glyph);
   box-sizing: border-box;
   width: 18px;
@@ -103,24 +113,21 @@ main.q-dock-side .q-dock-confirm { inset-block-end: calc(100% + 4px); inset-inli
   text-align: center;
   forced-color-adjust: preserve-parent-color;
 }
+/* The channel of a window, on the corner of its button. */
+.q-dock-badge { position: absolute; inset-block-start: -2px; inset-inline-end: -2px; }
+.q-dock-badge::before {
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-width: 2px;
+  background: ${tokenVar('color.surface')};
+  color: ${tokenVar('color.text')};
+}
 .q-dock-swatch[aria-pressed='true']:not(:focus-visible) {
   outline: 2px solid currentColor;
   outline-offset: -2px;
 }
 `;
-
-/** What the dock does when the user presses a window's parts. */
-export interface WindowActions {
-  /** Brings the window to the front. */
-  focus: (instanceId: string) => void;
-  /**
-   * Shows the user channels to put the window on, or hides them; `undefined` when the dock may
-   * not put windows on channels.
-   */
-  toggle: ((instanceId: string) => void) | undefined;
-  /** Puts the window on the user channel `channelId`, or on none. */
-  join: (instanceId: string, channelId: string | null) => void;
-}
 
 /** A button of class `className`, named `label` for people and screen readers. */
 export function labelled(className: string, label: string, onClick: () => void): HTMLButtonElement {
@@ -163,118 +170,6 @@ export function group(label: string, className = ''): HTMLElement {
   made.setAttribute('role', 'group');
   made.setAttribute('aria-label', label);
   return made;
-}
-
-/**
- * An open app window, named `title`: a tile that brings it to the front, and a swatch of its
- * user channel, which shows the channels to put it on if the dock may.
- * When `expanded`, those follow, as swatches with `data-channel` set. Each button's `data-key`
- * finds it again after the dock redraws.
- */
-export function windowEntry(
-  strings: OwnStrings,
-  window: WindowInfo,
-  title: string,
-  icons: readonly Icon[] | undefined,
-  channels: readonly Channel[],
-  expanded: boolean,
-  actions: WindowActions,
-): HTMLElement {
-  const { instanceId } = window;
-  const current = channels.find((channel) => channel.id === window.channel);
-  const front = tile(title, icons, () => {
-    actions.focus(instanceId);
-  });
-  front.dataset['key'] = `${instanceId} window`;
-  const { toggle } = actions;
-  let picker: HTMLElement;
-  if (toggle === undefined) {
-    picker = swatch(current, swatchName(strings, title, current, false));
-  } else {
-    picker = swatch(current, swatchName(strings, title, current, true), () => {
-      toggle(instanceId);
-    });
-    picker.setAttribute('aria-expanded', String(expanded));
-  }
-  picker.dataset['key'] = `${instanceId} channel`;
-  const entry = document.createElement('div');
-  entry.className = 'q-dock-window';
-  entry.dataset['app'] = window.appId;
-  entry.append(front, picker);
-  if (expanded) {
-    entry.append(choices(strings, instanceId, channels, window.channel, actions));
-  }
-  return entry;
-}
-
-/**
- * The name of the swatch of the window named `title`, on `channel` or on none, which offers to
- * change it if it `changes`.
- */
-function swatchName(
-  strings: OwnStrings,
-  title: string,
-  channel: Channel | undefined,
-  changes: boolean,
-): string {
-  if (channel === undefined) {
-    return strings.text(changes ? 'changeNoChannel' : 'onNoChannel', { window: title });
-  }
-  const values = { window: title, channel: nameOf(channel) };
-  return strings.text(changes ? 'changeChannel' : 'onChannel', values);
-}
-
-/** The swatches of no channel and of each of `channels`, `current` pressed. */
-function choices(
-  strings: OwnStrings,
-  instanceId: string,
-  channels: readonly Channel[],
-  current: string | null,
-  { join }: WindowActions,
-): HTMLElement {
-  const row = group(strings.text('userChannels'), 'q-dock-channels');
-  for (const channel of [undefined, ...channels]) {
-    const id = channel?.id ?? null;
-    const name = channel ? nameOf(channel) : strings.text('noChannel');
-    const made = swatch(channel, name, () => {
-      join(instanceId, id);
-    });
-    made.dataset['key'] = `${instanceId} ${String(id)}`;
-    made.dataset['channel'] = id ?? '';
-    made.setAttribute('aria-pressed', String(id === current));
-    row.append(made);
-  }
-  return row;
-}
-
-/**
- * A round button named `label`, with the colour and the glyph of `channel`, or neither for none, or
- * without `onClick` a round picture.
- */
-function swatch(channel: Channel | undefined, label: string, onClick?: () => void): HTMLElement {
-  const made =
-    onClick === undefined ? picture(label) : labelled('q-flat q-dock-swatch', label, onClick);
-  const { color, glyph = '' } = channel?.displayMetadata ?? {};
-  if (color !== undefined) {
-    made.style.setProperty('--dock-swatch', color);
-  }
-  made.dataset['glyph'] = glyph;
-  return made;
-}
-
-/** A picture of class `q-dock-swatch`, named `label` for people and screen readers. */
-function picture(label: string): HTMLElement {
-  const made = document.createElement('span');
-  made.className = 'q-dock-swatch';
-  made.title = label;
-  made.setAttribute('role', 'img');
-  made.setAttribute('aria-label', label);
-  return made;
-}
-
-/** The channel's name for people. */
-function nameOf(channel: Channel): string {
-  return channel.displayMetadata?.name ?? channel.id;
 }
 
 /**

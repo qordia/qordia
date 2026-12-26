@@ -40,8 +40,9 @@ Press a trade's **Chart** button, and the desk asks whether the chart or the pri
 open it.
 
 To see a channel at work, click the red dot in the chart's title bar and pick **Channel**, then
-Channel 2; on macOS, click the red ring beside the chart in the dock and pick channel 2. Click another
-trade. The chart stays where it is. Put it back on channel 1, and it follows the blotter again.
+Channel 2; on macOS, turn on "Show the channels" in the dock's settings, click the red ring beside the
+chart in the dock and pick channel 2. Click another trade. The chart stays where it is. Put it back on
+channel 1, and it follows the blotter again.
 
 ### A desk of your own, on a runtime from source
 

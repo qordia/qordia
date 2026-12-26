@@ -82,9 +82,14 @@ export function writeDesk(origin, overBridge) {
   });
   const platform = { id: 'fdc3-conformance', name: 'FDC3 Conformance' };
   const start = { id: 'conformance', title: 'Conformance', apps: [{ appId: 'Conformance1' }] };
+  // The dock shows the channel picker that the harness presses.
+  const modules = [
+    { source: '@qordia/dock', settings: { showChannels: true } },
+    { source: '@qordia/intent-resolver' },
+  ];
   const desk = overBridge
     ? { platform, apps }
-    : { platform: { ...platform, startWorkspace: start.id }, apps, workspaces: [start] };
+    : { platform: { ...platform, startWorkspace: start.id }, apps, workspaces: [start], modules };
   const path = `${DIR}/qordia.json`;
   writeFileSync(path, JSON.stringify(desk, null, 2));
   return path;

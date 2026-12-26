@@ -1,19 +1,17 @@
 import type { ModuleContext } from '@qordia/module';
 
+import type { Apps } from './apps';
 import { type DockSize, THICKNESS, type Where, isSide } from './place';
 
 /** The settings that place the dock. */
 export const PLACING = ['position', 'size', 'reserve', 'autoHide'] as const;
-/** The settings of the groups of buttons the dock may leave out. */
-const GROUPS = ['showApps', 'showWindows', 'showTools'] as const;
+/** The settings of what the dock may leave out. */
+const PARTS = ['showApps', 'showWindows', 'showChannels', 'showTools'] as const;
 /** Every setting the dock reads. */
-export const SETTINGS = [...PLACING, ...GROUPS, 'showChannels'] as const;
+export const SETTINGS = [...PLACING, ...PARTS] as const;
 
 /** The dock's settings, by name. */
-export interface Look extends Record<
-  (typeof GROUPS)[number] | 'reserve' | 'autoHide' | 'showChannels',
-  boolean
-> {
+export interface Look extends Record<(typeof PARTS)[number] | 'reserve' | 'autoHide', boolean> {
   position: Where;
   size: DockSize;
 }
@@ -21,7 +19,8 @@ export interface Look extends Record<
 /** The dock's bar, and the groups of it its settings may leave out. */
 export interface Bar {
   main: HTMLElement;
-  groups: Partial<Record<(typeof GROUPS)[number], HTMLElement>>;
+  apps: Apps;
+  tools: HTMLElement;
 }
 
 /** The dock's settings now. */
@@ -34,18 +33,13 @@ export async function lookOf({ settings }: ModuleContext): Promise<Look> {
  * Lays `bar` out as `look` says: which way its buttons run, how big they are and what shows. A dock
  * `locked` to its edge has no grip.
  */
-export function layOut({ main, groups }: Bar, look: Look, locked: boolean): void {
+export function layOut({ main, apps, tools }: Bar, look: Look, locked: boolean): void {
   main.classList.toggle('q-dock-side', isSide(look.position));
   main.classList.toggle('q-dock-floating', look.position === 'floating');
   main.classList.toggle('q-dock-fixed', locked && look.position !== 'floating');
-  main.classList.toggle('q-dock-no-channels', !look.showChannels);
   main.style.setProperty('--dock-thick', `${String(THICKNESS[look.size])}px`);
-  for (const name of GROUPS) {
-    const part = groups[name];
-    if (part !== undefined) {
-      part.hidden = !look[name];
-    }
-  }
+  apps.show(look);
+  tools.hidden = !look.showTools;
 }
 
 /** How long `bar` is as it floats, with all its buttons in sight, in at most `room` pixels. */

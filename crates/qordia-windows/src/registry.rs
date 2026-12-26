@@ -161,11 +161,12 @@ impl WindowRegistry {
         self.windows.values().all(open)
     }
 
-    /// Every open window.
+    /// Every open window, in the order they were reserved, as [`WindowRegistry::place`] counts them.
     pub fn open_windows(&self) -> impl Iterator<Item = Window> {
-        self.windows
-            .keys()
-            .filter_map(|instance| self.window(instance).ok())
+        let mut all: Vec<_> = self.windows.iter().collect();
+        all.sort_unstable_by_key(|(_, entry)| entry.reserved);
+        all.into_iter()
+            .filter_map(|(instance, _)| self.window(instance).ok())
     }
 
     /// The open window of `instance`.

@@ -1,31 +1,23 @@
 /**
  * Qordia's dock: a bar along an edge of the primary monitor, or floating. It opens the desk's apps,
- * shows each open app window and the user channel it is on, puts windows on other channels, runs
- * the buttons the desk's modules contribute, signs the user out on a desk they sign in to, and can
+ * marks those that are open and brings their windows to the front, can put windows on other user
+ * channels, runs the buttons the desk's modules contribute, signs the user out on a desk they sign in to, and can
  * keep its edge of the screen, so windows maximise beside it, or hide beyond it.
  *
  * @packageDocumentation
  */
-import type { AppMetadata, Channel } from '@finos/fdc3-standard';
-import {
-  type DockItemInfo,
-  type ModuleContext,
-  type WindowInfo,
-  defineModule,
-} from '@qordia/module';
-import { adoptKit, focusKey, onScaleChange, redraw, serially } from '@qordia/ui-kit';
+import { type DockItemInfo, defineModule } from '@qordia/module';
+import { adoptKit, onScaleChange } from '@qordia/ui-kit';
 
+import { appButtons } from './apps';
 import { grip } from './grip';
 import { type Bar, PLACING, SETTINGS } from './look';
-import { CSS, type WindowActions, group, signOutTile, tile, windowEntry } from './parts';
+import { CSS, group, signOutTile, tile } from './parts';
 import { failed, placement } from './placement';
-import { type OwnStrings, english } from './strings';
+import { type Context, english } from './strings';
 
 /** The events after which the dock lists the open windows again. */
 const CHANGES = ['app.launched', 'app.closed', 'window.channelChanged'] as const;
-
-/** What the dock's code gets, its own strings named. */
-type Context = ModuleContext<keyof typeof english>;
 
 /**
  * Calls `changed` as the screen or its work area changes, where the page hears it: WebView2 does,
@@ -35,35 +27,6 @@ function onScreenChange(changed: () => void): void {
   if ('onchange' in screen) {
     (screen as unknown as EventTarget).addEventListener('change', changed);
   }
-}
-
-/**
- * The name of `window` for people: its app's title, and when `all` has more windows of the app,
- * its place among them, counting those up to it in `before`.
- */
-function nameOf(
-  strings: OwnStrings,
-  window: WindowInfo,
-  before: readonly WindowInfo[],
-  all: readonly WindowInfo[],
-) {
-  const ofApp = (w: WindowInfo) => w.appId === window.appId;
-  if (all.filter(ofApp).length < 2) {
-    return window.title;
-  }
-  return strings.text('windowOfApp', { app: window.title, number: before.filter(ofApp).length });
-}
-
-/** A tile for each of the desk's apps, which opens a window of it. */
-function appTiles({ windows, strings }: Context, apps: readonly AppMetadata[]): HTMLElement {
-  const tiles = group(strings.text('apps'));
-  for (const { appId, title, icons } of apps) {
-    const open = (): void => {
-      windows.open(appId).catch(failed(`open ${appId}`));
-    };
-    tiles.append(tile(title ?? appId, icons, open));
-  }
-  return tiles;
 }
 
 /** A tile for each dock item of the desk's modules, which runs its command. */
@@ -79,91 +42,30 @@ function itemTiles({ commands, strings }: Context, items: readonly DockItemInfo[
 }
 
 /**
- * The open app windows, each with its user channel, which the user changes if the dock `picks`.
- * Answers its element, and what to call when the windows may have changed.
- */
-function openWindows(
-  { windows, channels: picker, strings }: Context,
-  apps: readonly AppMetadata[],
-  channels: readonly Channel[],
-  picks: boolean,
-): { element: HTMLElement; refresh: () => void } {
-  const element = group(strings.text('openWindows'), 'q-dock-windows');
-  let shown: WindowInfo[] = [];
-  let expanded: string | null = null;
-  const draw = (): void => {
-    const icons = (appId: string) => apps.find((app) => app.appId === appId)?.icons;
-    const entry = (w: WindowInfo, at: number) => {
-      const name = nameOf(strings, w, shown.slice(0, at + 1), shown);
-      const open = w.instanceId === expanded;
-      return windowEntry(strings, w, name, icons(w.appId), channels, open, actions);
-    };
-    redraw(element, shown.map(entry));
-  };
-  const close = (instanceId: string): void => {
-    expanded = null;
-    draw();
-    focusKey(element, `${instanceId} channel`);
-  };
-  const toggle = (instanceId: string): void => {
-    if (expanded === instanceId) {
-      close(instanceId);
-    } else {
-      expanded = instanceId;
-      draw();
-    }
-  };
-  const actions: WindowActions = {
-    focus: (instanceId) => {
-      windows.focus(instanceId).catch(failed('bring a window to the front'));
-    },
-    toggle: picks ? toggle : undefined,
-    join: (instanceId, channelId) => {
-      close(instanceId);
-      picker.join(instanceId, channelId).catch(failed('put a window on a channel'));
-    },
-  };
-  element.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && expanded !== null) {
-      close(expanded);
-    }
-  });
-  const refresh = serially(async () => {
-    shown = await windows.list();
-    expanded = shown.some((w) => w.instanceId === expanded) ? expanded : null;
-    draw();
-  }, failed('list the open windows'));
-  return { element, refresh };
-}
-
-/**
- * The dock's bar, with only the parts the desk granted it the permissions for. Its open windows,
- * if it shows them, are listed again as they change.
+ * The dock's bar, with only the parts the desk granted it the permissions for. The open windows are
+ * listed again as they change.
  */
 async function barOf(ctx: Context): Promise<Bar> {
   const { module, fdc3, windows, dock, auth, events, strings } = ctx;
-  const launches = module.permissions.includes('apps.launch');
-  const manages = module.permissions.includes('windows.manage');
-  const signsOut = module.permissions.includes('auth.signOut');
+  const granted = (permission: (typeof module.permissions)[number]) =>
+    module.permissions.includes(permission);
+  const launches = granted('apps.launch');
+  const manages = granted('windows.manage');
   const [apps, channels, items, session] = await Promise.all([
     launches ? windows.apps() : [],
     manages ? fdc3.getUserChannels() : [],
     dock.items(),
-    signsOut ? auth.getSession() : null,
+    granted('auth.signOut') ? auth.getSession() : null,
   ]);
-  const main = document.createElement('main');
-  const groups: Bar['groups'] = {};
-  if (launches) {
-    groups.showApps = main.appendChild(appTiles(ctx, apps));
-  }
+  const picks = granted('channels.manage');
+  const buttons = appButtons(ctx, { apps, channels, launches, picks });
   if (manages) {
-    const picks = module.permissions.includes('channels.manage');
-    const shown = openWindows(ctx, apps, channels, picks);
-    groups.showWindows = main.appendChild(shown.element);
-    await Promise.all(CHANGES.map((type) => events.on(type, shown.refresh)));
-    shown.refresh();
+    await Promise.all(CHANGES.map((type) => events.on(type, buttons.refresh)));
+    buttons.refresh();
   }
-  groups.showTools = main.appendChild(itemTiles(ctx, items));
+  const tools = itemTiles(ctx, items);
+  const main = document.createElement('main');
+  main.append(buttons.element, tools);
   if (session !== null) {
     main.append(
       signOutTile(strings, () => {
@@ -171,7 +73,7 @@ async function barOf(ctx: Context): Promise<Bar> {
       }),
     );
   }
-  return { main, groups };
+  return { main, apps: buttons, tools };
 }
 
 export default defineModule({
