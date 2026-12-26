@@ -6,7 +6,7 @@ import dock from '@qordia/dock/qordia-module.json';
 import inspector from '@qordia/inspector/qordia-module.json';
 import resolver from '@qordia/intent-resolver/qordia-module.json';
 import launcher from '@qordia/launcher/qordia-module.json';
-import type { ModuleManifest } from '@qordia/module';
+import type { ModuleManifest, SettingValue } from '@qordia/module';
 import center from '@qordia/notification-center/qordia-module.json';
 import settings from '@qordia/settings/qordia-module.json';
 import type { SystemLook } from '@qordia/testing';
@@ -19,6 +19,8 @@ export interface Scene {
   readonly manifest: ModuleManifest;
   readonly width: number;
   readonly height: number;
+  /** What the module's settings are, where they are not as it has them by default. */
+  readonly settings: Readonly<Record<string, SettingValue>>;
 }
 
 /** A mode, with the system look that has a desk show it. */
@@ -28,16 +30,26 @@ export interface PreviewMode {
   readonly look: SystemLook;
 }
 
-function scene(id: string, title: string, manifest: object, width: number, height: number): Scene {
-  return { id, title, manifest: manifest as ModuleManifest, width, height };
+function scene(
+  id: string,
+  title: string,
+  manifest: object,
+  width: number,
+  height: number,
+  settings: Scene['settings'] = {},
+): Scene {
+  return { id, title, manifest: manifest as ModuleManifest, width, height, settings };
 }
 
+/** An hour, so that notifications stay as the user looks. */
+const STAYS = { durationSeconds: 3600 };
+
 export const SCENES: readonly Scene[] = [
-  scene('dock', 'Dock, along an edge', dock, 52, 420),
-  scene('dock-top', 'Dock, along the top', dock, 420, 52),
+  scene('dock', 'Dock, floating', dock, 420, 52),
+  scene('dock-side', 'Dock, along a side', dock, 52, 420, { position: 'left' }),
   scene('launcher', 'Launcher', launcher, 560, 400),
-  scene('notifications', 'Notifications', center, 360, 260),
-  scene('history', 'Notification history', center, 360, 420),
+  scene('notifications', 'Notifications', center, 360, 260, STAYS),
+  scene('history', 'Notification history', center, 360, 420, STAYS),
   scene('resolver', 'Intent resolver', resolver, 380, 340),
   scene('settings', 'Settings', settings, 760, 560),
   scene('inspector', 'Inspector', inspector, 760, 560),

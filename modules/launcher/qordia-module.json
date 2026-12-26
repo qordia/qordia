@@ -24,6 +24,14 @@
         "tray": true
       }
     ],
+    "dockItems": [
+      {
+        "id": "qordia.launcher.dock",
+        "title": "Search",
+        "icon": "search.svg",
+        "command": "qordia.launcher.show"
+      }
+    ],
     "settings": {
       "searchApps": {
         "type": "boolean",

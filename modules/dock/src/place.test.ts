@@ -3,10 +3,9 @@ import { type Placement, defineModule } from '@qordia/module';
 import { type TestDesk, createDesk } from '@qordia/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import manifest from '../qordia-module.json';
 import { cleanUp, desk, renamed } from './desk.fixture';
 import dock from './index';
-import { shownAgain, watchedEdge } from './watched.fixture';
+import { onTheLeft, shownAgain, watchedEdge } from './watched.fixture';
 
 afterEach(cleanUp);
 
@@ -152,7 +151,7 @@ describe("the dock's edge as the screen or the monitors change", () => {
   });
 
   it('does not place itself beside the strip it keeps as the strip changes the screen', async () => {
-    const keeping = structuredClone(manifest);
+    const keeping = structuredClone(onTheLeft);
     keeping.contributes.settings.reserve.default = true;
     const { reserved, placed, shows, context } = await watchedEdge(
       { now: true },

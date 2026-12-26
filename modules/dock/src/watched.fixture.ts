@@ -12,14 +12,30 @@ import manifest from '../qordia-module.json';
 import { desk } from './desk.fixture';
 import dock from './index';
 
+/** The dock's manifest, with the dock along the left unless a setting says otherwise. */
+export const onTheLeft = structuredClone(manifest);
+onTheLeft.contributes.settings.position.default = 'left';
+
+/**
+ * The dock's manifest, the settings machine policy locks, and what to call as the dock asks for a
+ * strip, before it sets a setting, and as it asks for the monitors.
+ */
+interface Watched {
+  from?: typeof manifest;
+  locked?: string[];
+  onReserve?: () => void;
+  onSet?: () => Promise<void>;
+  onMonitors?: () => void;
+}
+
 /**
  * A desk with the dock, whose window notes the strips the dock asks to keep, where it places
  * itself and each time it shows. The desk keeps strips while `keeps.now` says so, and calls
- * `onReserve` as the dock asks it to keep one or give it back. The dock's manifest is `from`.
+ * `onReserve` as the dock asks it to keep one or give it back.
  */
 export async function watchedEdge(
   keeps: { now: boolean },
-  { from = manifest, onReserve }: { from?: typeof manifest; onReserve?: () => void } = {},
+  { from = onTheLeft, locked = [], onReserve, onSet, onMonitors }: Watched = {},
 ) {
   const reserved: (ReservedEdge | null)[] = [];
   const placed: Placement[] = [];
@@ -31,6 +47,10 @@ export async function watchedEdge(
       context = ctx;
       const window = {
         ...ctx.window,
+        monitors: () => {
+          onMonitors?.();
+          return ctx.window.monitors();
+        },
         setBounds: (bounds: Placement) => {
           placed.push(bounds);
           return ctx.window.setBounds(bounds);
@@ -46,11 +66,19 @@ export async function watchedEdge(
           return ctx.window.show(options);
         },
       };
-      return dock.activate({ ...ctx, window });
+      const settings: ModuleContext['settings'] = {
+        ...ctx.settings,
+        set: async (name, value) => {
+          await onSet?.();
+          await ctx.settings.set(name, value);
+        },
+      };
+      return dock.activate({ ...ctx, window, settings });
     },
   });
   const started = await createDesk(desk, {
     modules: [{ manifest: from as ModuleManifest, definition: watched }],
+    locked,
   });
   if (!context) throw new Error('the dock has not activated');
   return { reserved, placed, shows, context, desk: started };

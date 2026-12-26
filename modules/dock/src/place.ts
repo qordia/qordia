@@ -1,4 +1,4 @@
-import type { Monitor, Placement, Position, Rect, ReservedEdge } from '@qordia/module';
+import type { Monitor, Placement, Position, Rect, ReservedEdge, Size } from '@qordia/module';
 
 /** An edge of the primary monitor the dock may lie along. */
 export type Edge = ReservedEdge['edge'];
@@ -16,10 +16,10 @@ export const AWAY: Record<Edge, readonly [number, number]> = {
   top: [0, -1],
   bottom: [0, 1],
 };
-/** How long a floating dock is, at most, in logical pixels. */
-const FLOATING_LENGTH = 600;
 /** How far a floating dock starts from the top of the work area. */
 const FLOATING_GAP = 12;
+/** How near the pointer comes to an edge for the dock to go along it, in logical pixels. */
+const NEAR = 12;
 /** How much of a hidden dock stays on the monitor, for the pointer to find. */
 const PEEK = 4;
 
@@ -44,23 +44,77 @@ export function along({ work }: Monitor, edge: Edge, thick: number): Required<Pl
 }
 
 /**
- * Where a floating dock `thick` pixels deep lies: at `at` if given, else centred near the top of
- * the work area of `primary`, and always inside that work area.
+ * The place of a floating dock: its monitor's name, and how far along that monitor its corner is, from
+ * 0 to 1. So it holds as the scale or the resolution changes, and as the dock gives back the strip it
+ * kept, which is part of the monitor and not of the work area. A dock that gets longer grows at its
+ * end while there is room, so its buttons stay under the pointer.
+ */
+export interface Spot {
+  readonly monitor: string | null;
+  readonly x: number;
+  readonly y: number;
+}
+
+/** The spot of a dock of `size` with its corner at `corner` on `monitor`, or as near as fits there. */
+export function spotAt({ name, area }: Monitor, corner: Position, size: Size): Spot {
+  const share = (from: number, long: number, whole: number) =>
+    Math.max(0, Math.min(from, whole - long)) / whole;
+  return {
+    monitor: name,
+    x: share(corner.x - area.x, size.width, area.width),
+    y: share(corner.y - area.y, size.height, area.height),
+  };
+}
+
+/** The monitor of `spot`, or the primary one if there is no spot yet or its monitor went away. */
+export function monitorOf(
+  primary: Monitor,
+  others: readonly Monitor[],
+  spot: Spot | undefined,
+): Monitor {
+  return others.find(({ name }) => name !== null && name === spot?.monitor) ?? primary;
+}
+
+/**
+ * Where a floating dock of `size` lies on `monitor`: at `spot`, or centred near the top without one.
+ * It lies inside the work area.
  */
 export function floating(
-  { work }: Monitor,
-  at: Position | undefined,
-  thick: number,
+  monitor: Monitor,
+  spot: Spot | undefined,
+  { width, height }: Size,
 ): Required<Placement> {
-  const size = { width: Math.min(FLOATING_LENGTH, work.width), height: thick };
-  const wanted = at ?? { x: work.x + (work.width - size.width) / 2, y: work.y + FLOATING_GAP };
-  const within = (value: number, start: number, room: number) =>
-    Math.min(Math.max(value, start), start + Math.max(0, room));
+  const { area, work } = monitor;
+  const size = { width: Math.min(width, work.width), height };
+  const top = { x: work.x + (work.width - size.width) / 2, y: work.y + FLOATING_GAP };
+  const { x, y } = spot ?? spotAt(monitor, top, size);
+  const inside = (at: number, from: number, room: number) =>
+    Math.round(Math.max(from, Math.min(at, from + room)));
   const position = {
-    x: within(wanted.x, work.x, work.width - size.width),
-    y: within(wanted.y, work.y, work.height - size.height),
+    x: inside(area.x + x * area.width, work.x, work.width - size.width),
+    y: inside(area.y + y * area.height, work.y, work.height - height),
   };
   return { position, size };
+}
+
+/** Whether `point` is on the monitor `area` is all of. */
+export function holds({ area }: Monitor, { x, y }: Position): boolean {
+  return x >= area.x && x < area.x + area.width && y >= area.y && y < area.y + area.height;
+}
+
+/**
+ * The edge of the work area of `primary` that the pointer, at `pointer` on that monitor, is at, or
+ * beyond as over the taskbar: the nearest of them, in a corner.
+ */
+export function edgeAt({ work }: Monitor, { x, y }: Position): Edge | undefined {
+  const away: [Edge, number][] = [
+    ['left', x - work.x],
+    ['right', work.x + work.width - x],
+    ['top', y - work.y],
+    ['bottom', work.y + work.height - y],
+  ];
+  const [nearest] = away.sort(([, a], [, b]) => a - b);
+  return nearest !== undefined && nearest[1] < NEAR ? nearest[0] : undefined;
 }
 
 /**

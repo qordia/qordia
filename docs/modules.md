@@ -509,18 +509,22 @@ version of one, pin its `.tgz` ([Modules](manifest.md#modules)). A desk that lis
 wants and leaves one out runs without it; none of them needs another. Only the inspector comes
 unlisted, on a desk started with `--dev`.
 
-`@qordia/dock` is a bar along an edge of the primary monitor, or floating, over other windows. It
+`@qordia/dock` is a bar over other windows that floats, or lies along an edge of the primary monitor.
+The user drags it by the grip at its start, to any monitor. Let go with the pointer at an edge of the
+primary monitor, it goes along that edge, and dragged off, it floats again; an outline shows when
+letting go takes it elsewhere. With the keyboard, the arrow keys on the grip move it. It
 has a tile for each of the desk's apps, which opens a window of it, then each open app window,
 which it brings to the front, with its user channel: a ring in the channel's colour with its number
 in it. Pressing the ring shows the channels to put the window on, and Escape hides them. Then come the desk's dock items, and last, on
 a desk users sign in to, a power tile if the dock is granted `auth.signOut`. Pressing it shows a
 Sign out button, which signs the user out; Escape, pressing the tile again, or going to another
-window hides it. A user's `position` and `reserve` stay on the computer they set them on. Its
+window hides it. The launcher and the settings page have a dock item each, as the notification center
+does. A user's `position` and `reserve` stay on the computer they set them on. Its
 settings, each of which applies as it changes:
 
 | Setting | Values | Default |
 |---|---|---|
-| `position` | `left`, `right`, `top`, `bottom`, or `floating`: a bar 600 pixels long at most, near the top of the primary monitor, that the user moves on that monitor by its grip, with the pointer or the arrow keys; it goes back there when the desk starts again | `left` |
+| `position` | `left`, `right`, `top`, `bottom`, or `floating`: a bar as long as its buttons need, near the top of the primary monitor until the user moves it; it goes back there when the desk starts again. Dragging the dock to an edge or off it sets it, unless machine policy locks it | `floating` |
 | `size` | `small`, `medium` or `large` buttons: a dock 44, 52 or 60 pixels deep | `medium` |
 | `reserve` | `true` keeps its edge on Windows, with `screen.reserve` granted, so windows maximise beside it; not while it floats or hides | `false` |
 | `autoHide` | `true` slides it off its edge while the pointer is elsewhere and another window is active, leaving 4 pixels for the pointer to find, and back when it gets the keyboard; not on an edge beside the taskbar or another monitor, where it stays | `false` |

@@ -1,8 +1,7 @@
 import type { Channel, Icon } from '@finos/fdc3-standard';
-import type { Position, WindowInfo } from '@qordia/module';
+import type { WindowInfo } from '@qordia/module';
 import { button, tokenVar } from '@qordia/ui-kit';
 
-import { AWAY, type Edge } from './place';
 import type { OwnStrings } from './strings';
 
 const border = tokenVar('color.border');
@@ -25,9 +24,15 @@ main {
   overflow: auto;
   scrollbar-width: thin;
 }
+/* The bar scrolls, not the page, which is for a moment smaller than a bar that grows. */
+:root { overflow: hidden; }
 main.q-dock-side { flex-direction: column; }
+/* As long as its buttons need, which its window then is too. */
+main.q-dock-floating { width: max-content; max-width: var(--dock-room); }
+/* Letting go now takes the dock elsewhere than where it is. */
+main.q-dock-lands { outline: 2px solid ${tokenVar('color.accent')}; outline-offset: -2px; }
 .q-dock-group { display: flex; flex-direction: inherit; align-items: center; gap: 4px; }
-.q-dock-group:empty, .q-dock-group[hidden], main:not(.q-dock-floating) > .q-dock-grip,
+.q-dock-group:empty, .q-dock-group[hidden], main.q-dock-fixed > .q-dock-grip,
 main.q-dock-no-channels .q-dock-window > .q-dock-swatch,
 main.q-dock-no-channels .q-dock-channels { display: none; }
 .q-dock-windows { flex: 1 0 auto; }
@@ -51,6 +56,7 @@ main.q-dock-side ${later} {
   cursor: grab;
   touch-action: none;
 }
+main.q-dock-side > .q-dock-grip { width: auto; height: 20px; }
 .q-dock-window { display: flex; flex-direction: inherit; align-items: center; gap: 2px; }
 .q-dock-channels { gap: 2px; }
 .q-dock-tile {
@@ -64,14 +70,17 @@ main.q-dock-side ${later} {
 }
 .q-dock-tile img { width: var(--dock-icon); height: var(--dock-icon); }
 .q-dock-tile svg { width: calc(var(--dock-icon) - 4px); height: calc(var(--dock-icon) - 4px); }
-/* The Sign out button opens on the dock's inner side, so the tile stays under the pointer. */
-.q-dock-session { flex-direction: row-reverse; }
-main.q-dock-side .q-dock-session { flex-direction: column-reverse; }
+/* The Sign out button covers the tile before its own, so none moves from under the pointer. */
+.q-dock-session { position: relative; }
 .q-dock-confirm {
+  position: absolute;
+  inset-inline-end: calc(100% + 4px);
+  background: ${tokenVar('color.surface')};
   font-size: 10px;
   line-height: 1.1;
   border: 1px solid ${border};
 }
+main.q-dock-side .q-dock-confirm { inset-block-end: calc(100% + 4px); inset-inline-end: auto; }
 /* Big enough to press. The ring in it has the channel's colour, and its number for those who
    cannot tell colours apart. */
 .q-dock-swatch {
@@ -114,7 +123,7 @@ export interface WindowActions {
 }
 
 /** A button of class `className`, named `label` for people and screen readers. */
-function labelled(className: string, label: string, onClick: () => void): HTMLButtonElement {
+export function labelled(className: string, label: string, onClick: () => void): HTMLButtonElement {
   const made = button('', className, onClick);
   made.title = label;
   made.setAttribute('aria-label', label);
@@ -308,58 +317,6 @@ export function signOutTile(strings: OwnStrings, signOut: () => void): HTMLEleme
   window.addEventListener('blur', elsewhere);
   part.append(offer);
   return part;
-}
-
-/** How far one press of an arrow key moves a floating dock, in logical pixels. */
-const STEP = 16;
-/** The edge each arrow key moves a floating dock towards. */
-const ARROWS: Partial<Record<string, Edge>> = {
-  ArrowLeft: 'left',
-  ArrowRight: 'right',
-  ArrowUp: 'top',
-  ArrowDown: 'bottom',
-};
-
-/**
- * The grip a floating dock is moved by: dragging it with the main button, or pressing an arrow
- * key, asks `moveTo` to put the dock, which is at `at`, somewhere else. The arrows go the way
- * they point on the screen, whichever way the page's text runs.
- */
-export function grip(
-  strings: OwnStrings,
-  at: () => Position | undefined,
-  moveTo: (to: Position) => void,
-): HTMLButtonElement {
-  const made = labelled('q-dock-grip', strings.text('moveDock'), () => undefined);
-  let drag: { pointer: Position; dock: Position } | undefined;
-  made.addEventListener('pointerdown', (event) => {
-    const dock = at();
-    if (event.button === 0 && dock !== undefined) {
-      drag = { pointer: { x: event.screenX, y: event.screenY }, dock };
-      made.setPointerCapture(event.pointerId);
-    }
-  });
-  made.addEventListener('pointermove', (event) => {
-    if (drag !== undefined) {
-      const { pointer, dock } = drag;
-      moveTo({ x: dock.x + event.screenX - pointer.x, y: dock.y + event.screenY - pointer.y });
-    }
-  });
-  const drop = (): void => {
-    drag = undefined;
-  };
-  made.addEventListener('pointerup', drop);
-  made.addEventListener('pointercancel', drop);
-  made.addEventListener('keydown', (event) => {
-    const edge = ARROWS[event.key];
-    const dock = at();
-    if (edge !== undefined && dock !== undefined) {
-      event.preventDefault();
-      const [dx, dy] = AWAY[edge];
-      moveTo({ x: dock.x + dx * STEP, y: dock.y + dy * STEP });
-    }
-  });
-  return made;
 }
 
 /** A power symbol in the text's colour. */
