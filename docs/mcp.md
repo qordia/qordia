@@ -5,6 +5,8 @@ Desktop, can work on a desk: see what the user is looking at, open an app, or ra
 so as one of the desk's [agents](agents.md), so the manifest says what it may do, the desk asks its
 user before it changes anything, and every use of a tool has a record.
 
+To write an agent of your own instead, see [write an agent](write-an-agent.md).
+
 `@qordia/mcp-server` connects the two. The MCP client starts it, with Node.js 22 or later, and it joins
 the desk that runs on the same computer. It opens no port, and nobody gives it a key.
 
@@ -92,6 +94,20 @@ A call that waits for the user tells a client that asks for progress so. When th
 it, the desk takes its question back.
 
 The server speaks MCP 2026-07-28, and 2025-11-25 and older with clients that do.
+
+## Test it
+
+`mcpClientOf` of `@qordia/testing/mcp` gives an MCP client of a
+[test desk](fdc3.md#testing-apps-without-the-runtime), so a test in Vitest sees what the client would:
+
+```js
+import { createDesk } from '@qordia/testing';
+import { mcpClientOf } from '@qordia/testing/mcp';
+
+const desk = await createDesk(manifest, { approve: () => 'allowOnce' });
+const client = await mcpClientOf(await desk.connect('claude'));
+const { tools } = await client.listTools();
+```
 
 ## When it does not work
 

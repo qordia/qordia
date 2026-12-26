@@ -95,12 +95,13 @@ function onReach({ target }: Event): void {
                 down for IT.
               </p>
               <p>
-                Claude Desktop, VS Code and Cursor can be that agent, with one command and no code.
-                The person at the desk is asked before one comes in.
+                Write the agent yourself, starting from one that runs, and test it without a model.
+                Or let Claude Desktop, VS Code or Cursor be it, with one command and no code. The
+                person at the desk is asked before one comes in from outside.
               </p>
               <p>
-                <a href="/docs/agents">Put an agent on a desk</a>,
-                <a href="/docs/gateway">let it ask a model</a>, or
+                <a href="/docs/agents">What an agent may do</a>,
+                <a href="/docs/write-an-agent">write one</a>, or
                 <a href="/docs/mcp">use the desk from Claude</a>
               </p>
             </div>

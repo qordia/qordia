@@ -74,7 +74,7 @@ program may check its `code`:
 | `state` | `get`, `set`, `delete` and `subscribe`, as in the [platform SDK](platform.md). |
 | `auth` | `getToken(scopes)`, `getUser()`, `onSignOut(handler)` and `onSessionChange(handler)`, as in the platform SDK. |
 | `agent` | `tools()` and `call(tool, input)`, for an app that the desk's manifest makes an [agent](agents.md). The desk asks its user to approve what changes something, so its calls, and those of `fdc3`, may take a minute more. |
-| `gateway` | `fetch`, for the agent's [models and MCP servers](gateway.md). The desk signs in there. |
+| `gateway` | `fetch`, for the agent's [models and MCP servers](gateway.md), and `endpoints()`, which lists them. The desk signs in there. |
 | `onConnectionChange(handler)` | Calls `handler` with `'reconnecting'`, `'connected'` or `'closed'` as the connection drops, comes back or ends. |
 | `close()` | Leaves the desk. The program exits once nothing else keeps it running. |
 
@@ -82,6 +82,8 @@ When the desk asks the user which app should handle an intent, the program's run
 of the choices, beside the desk's windows.
 
 ## An agent
+
+`npx qordia add agent <name> --template node` [writes one](write-an-agent.md).
 
 The desk asks its user to [let an agent in](agents.md#let-an-agent-in), so for an app that is one,
 `connect` waits up to a minute more for them, and rejects with `permission_denied` if they do not. They
@@ -136,6 +138,9 @@ An extension, a program that the desk starts and stops itself, connects with `co
 again.
 
 ## Testing a program
+
+In Vitest, with no desk open, [`@qordia/testing`](fdc3.md#testing-apps-without-the-runtime) joins an app
+of `type` `other` as its program would.
 
 To test a program against a desk in continuous integration, where nobody is at the screen, run the
 desk with [`--headless`](bridge.md#a-desk-without-windows): its programs and extensions join it

@@ -6,6 +6,7 @@ desk. What sets it apart is that the desk's manifest says what it may do, and th
 records what it does. Whatever API it calls, the same rules hold. [ADR 0023](adr/0023-agents-as-apps.md)
 has the reasons.
 
+`npx qordia add agent` writes one that runs, for you to change: see [write an agent](write-an-agent.md).
 Claude Desktop, VS Code, Cursor and other MCP clients can be agents too, with no code: see
 [use the desk from an MCP client](mcp.md).
 
@@ -42,7 +43,7 @@ tools that need them, and no others.
 
 | Tool | What it does | Risk |
 |---|---|---|
-| `find_apps` | Lists the desk's apps, what they do, the intents they handle and which of them run | `read` |
+| `find_apps` | Lists the desk's apps, or only those that take an intent or a context type: what they do, the intents they handle and which of them run | `read` |
 | `get_context` | Gives the latest context on a channel, with its metadata | `read` |
 | `list_windows` | Lists the open windows. Needs `windows.manage` | `read` |
 | `<app>__<intent>` | Raises an intent that its app marks for agents | The app says |
@@ -114,6 +115,8 @@ them as `apps`: raise it again with the `appId` of one.
 such as the trace id of a W3C `traceparent`. The call's audit record has it, as 32 digits, and so does
 the FDC3 metadata of the context it sends. With `{ signal }`, an `AbortSignal`, you can give up on a
 call: if it still waits for the user, they are no longer asked, and a late yes does nothing.
+
+An agent loop, such as the AI SDK's, takes these tools from [`@qordia/agent`](write-an-agent.md#what-is-in-it).
 
 Two things to keep in mind:
 - What a tool answers was written by other apps. Give it to the model as data, never as instructions.

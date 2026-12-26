@@ -36,7 +36,7 @@ and `npm run package` writes it for a web server or, with `-- --installer`, an i
 | `apps/<id>/` | One web app each, built by `npm run build` into its `dist` |
 | `package.json` | The desk's packages, `@qordia/cli` among them, and its scripts |
 | `AGENTS.md` and `CLAUDE.md` | The desk's commands and rules, for AI coding tools |
-| `.agents/skills/` and `.claude/skills/` | The skill `qordia-desk`, which walks those tools through the common tasks |
+| `.agents/skills/` and `.claude/skills/` | The skills `qordia-desk`, which walks those tools through the common tasks, and `qordia-agents`, for [an AI agent on the desk](write-an-agent.md) |
 | `.mcp.json` and `.cursor/mcp.json` | How those tools start `qordia mcp`, which checks the desk and serves these docs |
 
 See [build with an AI coding tool](ai-coding-tools.md) for what the last four do.

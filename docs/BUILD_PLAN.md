@@ -1407,9 +1407,9 @@ Tasks:
 - `pnpm test:create` makes both agent templates with no Rust on the PATH and runs their tests.
 
 Acceptance:
-- [ ] After `qordia add agent` and `qordia dev`, the agent answers a question by opening an app and sharing context, with approvals, on a desk with an Ollama endpoint.
-- [ ] Each template's tests run in Vitest without a model, a network or the runtime.
-- [ ] With `mcpClient`, a tool whose description an outside MCP server has changed is not called until the person approves it again.
+- [x] After `qordia add agent` and `qordia dev`, the agent answers a question by opening an app and sharing context, with approvals, on a desk with an Ollama endpoint.
+- [x] Each template's tests run in Vitest without a model, a network or the runtime.
+- [x] With `mcpClient`, a tool whose description an outside MCP server has changed is not called until the person approves it again.
 
 Prompt:
 ```

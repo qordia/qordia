@@ -168,6 +168,7 @@ which need no window:
 | `get_user` | Learn who is signed in. |
 | `fdc3_choose_intent` | Ask the user which app should handle a raised intent. |
 | `list_tools`, `call_tool`, `cancel_tool` | List and use the tools of an [agent](agents.md), for an app that the manifest makes one. `call_tool` takes the tool's `name` and `input`, and may take a `traceId` for its audit record and a `callId`, by which `cancel_tool` gives up on it while it waits for the user. |
+| `list_endpoints` | Lists the [models and MCP servers](gateway.md) that an agent may call: the `id`, `kind`, `url` and `tools` of each. |
 | `gateway_send` | Sends a request of an agent to one of its [models and MCP servers](gateway.md): a `callId` of its own, the `method`, `url` and `headers`, and the `body` as Base64. It answers with the reply's `status` and `headers`, a list of pairs, once the reply begins. |
 | `gateway_write` | Before that, gives the first parts of a long body, each a `body` with the same `callId`. A part has at most 512 KiB. If one is refused, `cancel_tool` drops those before it. |
 | `gateway_read` | Answers with the next part of the reply to `callId` as Base64, once there is one, or with `null` at its end. `cancel_tool` ends the request before that. |
