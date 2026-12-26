@@ -32,3 +32,4 @@ to the crates, to which may depend on which, or to the engineering standards nee
 | [0024](0024-approvals.md) | A person approves what agents change |
 | [0025](0025-the-desk-as-an-mcp-server.md) | The desk as an MCP server, and who asks to come in |
 | [0026](0026-agent-gateway.md) | The agent gateway: models and MCP servers without keys in pages |
+| [0027](0027-dock-menus-and-channels-on-windows.md) | Menus in the dock, and the channel on each window |
