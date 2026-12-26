@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
-use qordia_agents::{Refusal, passed_back};
+use qordia_agents::{Refusal, ReplyReader, passed_back};
 use qordia_audit::{AgentEvent, Caller, Event, Failure, ModelUse, Reached, ToolUse};
 use qordia_auth::{ExposeSecret as _, agent_entry, authorization, desk_scopes};
 use qordia_core::{ErrorCode, Limit, lock};
@@ -58,6 +58,7 @@ impl Runtime {
             heard: now,
             status: None,
             bytes: 0,
+            reply: ReplyReader::default(),
         };
         if let Err(error) = room {
             drop(work);
@@ -191,7 +192,7 @@ impl Runtime {
     /// some of it, has not failed then: OpenAI's SDK stops at the last event, before the server ends it.
     pub(super) fn give_up(&self, id: OutboundId, mut exchange: Exchange) {
         let withdrawn = to_platform_error(&Refusal::Withdrawn);
-        if exchange.bytes == 0 || !matches!(exchange.about, About::Model(..)) {
+        if exchange.bytes == 0 || !matches!(exchange.about, About::Model(_)) {
             return self.cut(id, exchange, Err(withdrawn));
         }
         if let Some(reply) = exchange.waits.take() {
@@ -210,28 +211,21 @@ impl Runtime {
 
     /// Records how `exchange` ended, and answers the call that waits for it.
     fn finish(&self, exchange: Exchange, ended: Result<(), PlatformError>) {
-        let failed = match (&ended, exchange.status) {
-            (Err(error), _) => Some(failure(error)),
-            (Ok(()), Some(400..)) => Some(Failure {
-                code: ErrorCode::Unavailable,
-                reason: "the server answered with an error",
-            }),
-            (Ok(()), _) => None,
-        };
+        let failed = exchange.failed(&ended);
         let now = self.ports.clock.now();
         let at = Reached {
             endpoint: &exchange.endpoint.id,
             status: exchange.status,
         };
         let done = match &exchange.about {
-            About::Model(name, usage) => Some(AgentEvent::ModelCalled {
+            About::Model(name) => Some(AgentEvent::ModelCalled {
                 agent: Caller::App(&exchange.call.agent, &exchange.call.instance),
                 model: ModelUse {
                     at,
                     name: name.as_deref(),
                     took: now.saturating_since(exchange.since),
-                    input_tokens: usage.input(),
-                    output_tokens: usage.output(),
+                    input_tokens: exchange.reply.input(),
+                    output_tokens: exchange.reply.output(),
                 },
                 failed,
             }),
@@ -255,6 +249,20 @@ impl Runtime {
 }
 
 impl Exchange {
+    /// Why this has failed, having `ended` so, if it has. A tool has been used once the server's answer has
+    /// come, whatever ends the exchange then: an agent may close its MCP client as soon as it has that.
+    fn failed<'a>(&self, ended: &'a Result<(), PlatformError>) -> Option<Failure<'a>> {
+        let used = matches!(self.about, About::Tool(_)) && self.reply.has_answer();
+        match (ended, self.status) {
+            (Err(error), _) if !used => Some(failure(error)),
+            (_, Some(400..)) => Some(Failure {
+                code: ErrorCode::Unavailable,
+                reason: "the server answered with an error",
+            }),
+            _ => None,
+        }
+    }
+
     /// The answer that the reply has begun.
     fn began(&mut self, status: u16, mut headers: Vec<(String, String)>) -> Answer {
         self.status = Some(status);
@@ -267,8 +275,8 @@ impl Exchange {
         self.bytes += bytes.len();
         let fits = Limit::GatewayReplyBytes.check(self.bytes);
         fits.map_err(|error| to_platform_error(&error))?;
-        if let About::Model(_, usage) = &mut self.about {
-            usage.read(bytes);
+        if !matches!(self.about, About::Protocol) {
+            self.reply.read(bytes);
         }
         Ok(Answer::Value(Some(STANDARD.encode(bytes).into())))
     }

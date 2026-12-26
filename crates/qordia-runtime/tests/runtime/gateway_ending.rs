@@ -10,7 +10,7 @@ use qordia_auth::ExposeSecret as _;
 use qordia_core::InstanceId;
 use qordia_permissions::Command;
 use qordia_runtime::fakes::Wanted;
-use qordia_runtime::{Caller, OutboundId, Reported};
+use qordia_runtime::{Caller, OutboundError, OutboundId, Reported};
 use qordia_types::ErrorCode;
 use qordia_types::audit_event_v1::{ApprovalAnswer, AuditType};
 use serde_json::{Value, json};
@@ -54,10 +54,10 @@ fn cancel(desk: &Desk, agent: &InstanceId, call: &str) {
     desk.call(agent, Command::CancelTool, &args).ok();
 }
 
-/// Checks that the desk ended the request `id` of a model, whose one record has `code`.
-fn ended_with(desk: &Desk, id: OutboundId, code: Option<ErrorCode>) {
+/// Checks that the desk ended the request `id`, whose one record, of the type `kind`, has `code`.
+fn ended_with(desk: &Desk, id: OutboundId, kind: AuditType, code: Option<ErrorCode>) {
     assert!(matches!(desk.outbound.take()[..], [Wanted::Ended(over)] if over == id));
-    let [record] = <[_; 1]>::try_from(records(desk, AuditType::ModelCalled)).unwrap();
+    let [record] = <[_; 1]>::try_from(records(desk, kind)).unwrap();
     assert_eq!(record.code, code);
 }
 
@@ -102,14 +102,47 @@ fn a_stream_ends_with_its_agent_and_the_session() {
 #[test]
 fn a_model_has_not_failed_when_the_agent_reads_no_further() {
     for (said, code) in [("Up", None), ("", Some(ErrorCode::PermissionDenied))] {
-        let (desk, agent, id) = replying();
+        let (desk, agent, id) = replying(CLAUDE, &ask());
         reads(&desk, &agent, "a");
         report(&desk, id, Reported::Part(said.into()));
         let read = reads(&desk, &agent, "a");
         desk.outbound.take();
         cancel(&desk, &agent, "a");
         read.refusal();
-        ended_with(&desk, id, code);
+        ended_with(&desk, id, AuditType::ModelCalled, code);
+    }
+}
+
+#[test]
+fn a_tool_has_been_used_once_its_answer_came_whole() {
+    type End = fn(&Desk, &InstanceId, OutboundId);
+    let ends: [(End, ErrorCode); 3] = [
+        (
+            |desk, agent, _| cancel(desk, agent, "a"),
+            ErrorCode::PermissionDenied,
+        ),
+        (
+            |desk, agent, _| {
+                desk.runtime.fdc3_connect(agent, || {}).unwrap();
+            },
+            ErrorCode::Unavailable,
+        ),
+        (
+            |desk, _, id| {
+                let broke_off = OutboundError::Failed("it broke off".to_owned());
+                report(desk, id, Reported::Over(Err(broke_off)));
+            },
+            ErrorCode::Unavailable,
+        ),
+    ];
+    let answer = "data: {\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"content\":[]}}\n\n";
+    for (end, code) in ends {
+        for (said, code) in [(answer, None), (": keepalive\n\n", Some(code))] {
+            let (desk, agent, id) = replying(NOTES, &call_of("search"));
+            report(&desk, id, Reported::Part(said.into()));
+            end(&desk, &agent, id);
+            ended_with(&desk, id, AuditType::AgentCalled, code);
+        }
     }
 }
 
@@ -139,7 +172,7 @@ fn a_reply_that_nobody_reads_ends() {
     desk.wait(UNREAD_WAIT.saturating_sub(Duration::from_millis(1)));
     assert!(desk.outbound.take().is_empty());
     desk.wait(Duration::from_millis(1));
-    ended_with(&desk, id, Some(ErrorCode::Timeout));
+    ended_with(&desk, id, AuditType::ModelCalled, Some(ErrorCode::Timeout));
     reads(&desk, &agent, "a").refusal();
     send(&desk, &agent, "b", CLAUDE, &json!({}));
     let [Wanted::Sent(_, request, _)] = &desk.outbound.take()[..] else {

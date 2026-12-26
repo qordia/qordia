@@ -1,9 +1,10 @@
 //! What an agent's requests to the models and MCP servers outside the desk ask for, as far as the desk
-//! reads them, and which of their headers go on. It reads no reply but for a model's token counts.
+//! reads them, and which of their headers go on. It reads no reply but for a model's token counts, and
+//! for whether an MCP server has answered.
 
 mod headers;
 mod mcp;
-mod usage;
+mod reply;
 
 use core::time::Duration;
 use std::collections::BTreeMap;
@@ -17,7 +18,7 @@ use url::Url;
 pub use self::headers::passed_back;
 pub(crate) use self::headers::{passed_on, sign_out};
 pub(crate) use self::mcp::read as read_mcp;
-pub use self::usage::Usage;
+pub use self::reply::ReplyReader;
 use crate::catalogue::Tool;
 
 /// How long an agent may leave the reply to a request unread, or a body that it writes in parts

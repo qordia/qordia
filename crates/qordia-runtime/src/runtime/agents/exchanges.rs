@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
-use qordia_agents::{OutsideRequest, UNREAD_WAIT, Usage};
+use qordia_agents::{OutsideRequest, ReplyReader, UNREAD_WAIT};
 use qordia_core::{AppId, InstanceId, Limit, Timestamp};
 use qordia_manifest::Endpoint;
 use qordia_types::PlatformError;
@@ -51,12 +51,14 @@ pub(in crate::runtime) struct Exchange {
     pub(super) status: Option<u16>,
     /// How many bytes of the reply came.
     pub(super) bytes: usize,
+    /// What the desk has read of them, for the record.
+    pub(super) reply: ReplyReader,
 }
 
 /// What a request is about, for its record.
 pub(super) enum About {
-    /// A model, by its name if the request gives one, and the tokens that the reply counts.
-    Model(Option<String>, Box<Usage>),
+    /// A model, by its name if the request gives one.
+    Model(Option<String>),
     /// A use of an MCP server's tool.
     Tool(Box<Use>),
     /// What an MCP client and server do to work together at all, which has no record.
