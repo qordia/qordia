@@ -301,6 +301,8 @@ pub struct App {
     pub size: Size,
     /// Whether the user can resize its windows.
     pub resizable: bool,
+    /// Whether its windows show the user channel they are on.
+    pub shows_channel: bool,
     /// The session whose cookies and storage it shares with the other apps that name it, or
     /// `None` to keep its own.
     pub session: Option<String>,

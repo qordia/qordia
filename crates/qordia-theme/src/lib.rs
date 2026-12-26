@@ -36,6 +36,7 @@ mod value;
 
 pub use assets::{Assets, Font};
 pub use check::{Report, check};
+pub use color::ink_on;
 pub use css::{property as css_property, string as css_string, variable as css_variable};
 pub use error::ThemeError;
 pub use files::{check_files, check_package_json, is_data, list_package, open_package};

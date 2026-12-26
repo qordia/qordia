@@ -35,7 +35,9 @@ impl Srgb8 {
         Self { red, green, blue }
     }
 
-    const fn gray(level: u8) -> Self {
+    /// The grey of `level`, from 0 for black to 255 for white.
+    #[must_use]
+    pub const fn gray(level: u8) -> Self {
         Self {
             red: level,
             green: level,

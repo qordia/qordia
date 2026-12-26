@@ -1,6 +1,6 @@
 //! The desk's theme: where its package comes from, the mode it shows and the tokens over it.
 
-use qordia_types::manifest_v1::{self as record, ModeChoice};
+use qordia_types::manifest_v1::{self as record, ModeChoice, ThemeChannels};
 use serde_json::{Map, Value};
 
 use crate::entry::ModuleSource;
@@ -17,6 +17,9 @@ pub struct DeskTheme {
     /// The mode the desk shows unless the team or the user picks another; none leaves it to the
     /// default, `system`.
     pub mode: Option<ModeChoice>,
+    /// How app windows show their user channel unless the team or the user picks otherwise; what it
+    /// leaves out is left to the defaults.
+    pub channels: ThemeChannels,
     /// Tokens over the theme's, in every mode: a token document of the design tokens format, which
     /// the runtime reads with the theme.
     pub overrides: Map<String, Value>,
@@ -47,6 +50,7 @@ pub(crate) fn theme(
     DeskTheme {
         source,
         mode: record.mode,
+        channels: record.channels.clone().unwrap_or_default(),
         overrides: record.overrides.clone(),
     }
 }

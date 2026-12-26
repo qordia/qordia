@@ -39,9 +39,9 @@ A blotter and a chart open, with the dock. Click a trade in the blotter, and the
 Press a trade's **Chart** button, and the desk asks whether the chart or the price ladder should
 open it.
 
-To see a channel at work, click the red dot beside the chart in the dock, pick channel 2, and
-click another trade. The chart stays where it is. Put it back on channel 1, and it follows the
-blotter again.
+To see a channel at work, click the red dot in the chart's title bar and pick **Channel**, then
+Channel 2; on macOS, click the red ring beside the chart in the dock and pick channel 2. Click another
+trade. The chart stays where it is. Put it back on channel 1, and it follows the blotter again.
 
 ### A desk of your own, on a runtime from source
 

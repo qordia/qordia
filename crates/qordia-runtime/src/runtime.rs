@@ -12,6 +12,7 @@ mod commanding;
 mod copying;
 mod describing;
 mod desk_settings;
+mod dressing;
 mod edges;
 mod extensions;
 mod fdc3;
@@ -126,6 +127,10 @@ pub struct Runtime {
     /// When the user approves what agents do.
     approving: Approving,
     marks: Mutex<marking::Marks>,
+    /// Held while an app's window is told how to look.
+    dressing: Mutex<()>,
+    /// Whether app windows may not look as the user has them now.
+    redress: AtomicBool,
     /// The intent choices waiting for the user. Held only to read or write them.
     choosing: Mutex<Choosing>,
     /// The notifications waiting for the notification center. Held only to read or write them.
@@ -216,24 +221,24 @@ impl Runtime {
         let approving = Approving::by(ports.approver.is_some());
         let admitted = Admitted::new(&manifest, &modules, Has::default(), false, approving);
         let admitted = Arc::new(admitted);
-        let agent = Agent::new(Arc::clone(&admitted.directory));
         let auth = manifest.auth();
         let broker = auth.map(|auth| Broker::new(manifest.desk_id(), auth));
         let keys = Mutex::new(admitted.modules.commands().to_vec());
-        let documents = ports.documents();
         Self {
             manifest,
             all_modules: modules,
             team: RoleDefaults::new(),
+            agent: Mutex::new(Agent::new(Arc::clone(&admitted.directory))),
             admitted: Mutex::new(admitted),
             registry: Mutex::new(WindowRegistry::new()),
             module_windows: Mutex::default(),
             edges: Mutex::default(),
-            agent: Mutex::new(agent),
             agents: Mutex::default(),
             tokens: agents::Tokens::default(),
             approving,
             marks: Mutex::default(),
+            dressing: Mutex::default(),
+            redress: AtomicBool::default(),
             choosing: Mutex::default(),
             notifying: Mutex::default(),
             handling: Mutex::default(),
@@ -269,7 +274,7 @@ impl Runtime {
             activity: None,
             reloading: None,
             left_out: Mutex::default(),
-            documents,
+            documents: ports.documents(),
             ports,
         }
     }
@@ -326,6 +331,7 @@ impl Runtime {
         self.extensions_tick();
         self.reload_modules();
         self.agents_tick();
+        self.dress_tick();
         self.ports.audit.tick();
     }
 

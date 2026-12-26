@@ -41,6 +41,8 @@ pub fn plugin<R: Runtime>(single_sign_on: bool) -> TauriPlugin<R> {
             app.manage(SingleSignOn(single_sign_on));
             app.manage(Hidden::default());
             app.manage(DeskFrame::default());
+            #[cfg(windows)]
+            app.manage(crate::channel_icon::TaskbarIcon::default());
             app.manage(Edges::default());
             calls::start(app)?;
             reports::start(app.clone())?;
@@ -101,6 +103,7 @@ fn window_event<R: Runtime>(app: &AppHandle<R>, label: &str, event: &WindowEvent
             reports.add(instance, News::Changed);
         }
         WindowEvent::Focused(focused) => reports.focus(instance, *focused),
+        WindowEvent::ScaleFactorChanged { .. } => frame::rescaled(app, label),
         WindowEvent::Destroyed => {
             edges::release(app, &instance);
             frame::gone(app, label);

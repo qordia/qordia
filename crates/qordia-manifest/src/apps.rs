@@ -99,6 +99,7 @@ fn app(
         source: source?,
         size: size?,
         resizable: record.window.as_ref().and_then(|w| w.resizable) != Some(false),
+        shows_channel: record.window.as_ref().and_then(|w| w.show_channel) != Some(false),
         session: record.session.clone(),
         protection: protection(record.protection.as_ref()),
         roles,
@@ -253,6 +254,7 @@ mod tests {
             width: Some(-5),
             height: Some(i64::MAX),
             resizable: None,
+            show_channel: None,
         });
         let (apps, issues) = check(&[bad]);
         assert_eq!(apps, Vec::<App>::new());

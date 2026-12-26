@@ -13,6 +13,13 @@ const SET_ANY: &str = "plugin:qordia|set_any_setting";
 const LIST_SHORTCUTS: &str = "plugin:qordia|list_shortcuts";
 const SET_SHORTCUT: &str = "plugin:qordia|set_shortcut";
 
+/// The setting of the desk's mode among those `listed`.
+fn theme_mode(listed: &Value) -> &Value {
+    let mut listed = listed.as_array().unwrap().iter();
+    let found = listed.find(|setting| setting["id"] == "qordia.desk.themeMode");
+    found.unwrap()
+}
+
 #[test]
 fn only_a_page_with_settings_manage_sees_or_changes_the_desks_settings() {
     let desk = desk();
@@ -27,13 +34,12 @@ fn only_a_page_with_settings_manage_sees_or_changes_the_desks_settings() {
 
     let chart = label(&desk, "chart");
     let listed = invoke(&desk, &chart, CHART, LIST_SETTINGS, json!({})).unwrap();
-    assert_eq!(listed[1]["id"], "qordia.desk.themeMode");
-    assert_eq!(listed[1]["from"], "default");
+    assert_eq!(theme_mode(&listed)["from"], "default");
     let dark = json!({ "setting": "qordia.desk.themeMode", "value": "dark" });
     assert_eq!(invoke(&desk, &chart, CHART, SET_ANY, dark), Ok(Value::Null));
     let listed = invoke(&desk, &chart, CHART, LIST_SETTINGS, json!({})).unwrap();
     assert_eq!(
-        (&listed[1]["value"], &listed[1]["from"]),
+        (&theme_mode(&listed)["value"], &theme_mode(&listed)["from"]),
         (&json!("dark"), &json!("user"))
     );
     let shortcuts = invoke(&desk, &chart, CHART, LIST_SHORTCUTS, json!({}));
@@ -50,7 +56,7 @@ fn a_setting_policy_locks_shows_as_locked_and_stays_as_it_is() {
     let desk = desk_locking(Locks::new(vec![mode]));
     let chart = label(&desk, "chart");
     let listed = invoke(&desk, &chart, CHART, LIST_SETTINGS, json!({})).unwrap();
-    assert_eq!(listed[1]["locked"], true);
+    assert_eq!(theme_mode(&listed)["locked"], true);
     let back = json!({ "setting": "qordia.desk.themeMode", "value": null });
     let refused = invoke(&desk, &chart, CHART, SET_ANY, back).unwrap_err();
     let refused: Value = serde_json::from_str(&refused).unwrap();

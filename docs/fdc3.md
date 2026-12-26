@@ -55,10 +55,37 @@ add a `traceId`, `signature`, `antiReplay` and `custom` data, as the last argume
 `open`, `raiseIntent` and `raiseIntentForContext`. Qordia passes them on unchanged, and does not
 check signatures. A context and what its sender adds may be 1 MiB together.
 
+## The channel of a window
+
+On Windows an app's window shows its user channel before its title: a dot in the channel's colour, with
+its number in it. Off a channel, the desk's icon is there, which the taskbar and Alt+Tab keep. The menu
+that opens from the dot, by a right click on the title bar or with Alt+Space has a menu **Channel** to
+change it.
+
+A window can show it in two more ways, which are off unless the desk turns them on in
+[its manifest](manifest.md#theme), or the user in the settings:
+
+| In `theme.channels` | The user's setting | What it shows | Default |
+|---|---|---|---|
+| `icon` | `qordia.desk.channelIcon` | The dot before the title, on Windows | `true` |
+| `name` | `qordia.desk.channelName` | The channel's name after the title, such as "Chart (Channel 2)" | `false` |
+| `border` | `qordia.desk.channelBorder` | The channel's colour on the window's border, on Windows 11, except with a contrast theme on | `false` |
+
+A change applies to open windows at once. The [team file](manifest.md#team-defaults) can set them too, and
+[machine policy](policy.md#locked-settings) can lock them. While a window says that
+[an agent changed it](agents.md#see-and-stop-an-agent), its title and border leave the channel out.
+
+On macOS, windows have neither the dot nor the menu. Users see and change channels in
+[the dock](modules.md#qordias-own-modules) there, and `name` puts them in the titles.
+
+An app that uses no channels leaves all of this out with `window.showChannel` in
+[its entry](manifest.md#apps). Its window can still be put on one from the dock.
+
 ## Recipes
 
-**Share a selection with the apps on the user's channel.** The user puts windows on a channel from
-the dock. An app broadcasts and listens without naming one:
+**Share a selection with the apps on the user's channel.** The user puts windows on a channel, from
+[the window itself](#the-channel-of-a-window) or the dock. An app broadcasts and listens without
+naming one:
 
 ```js
 await fdc3.broadcast({ type: 'fdc3.instrument', id: { ticker: 'AAPL' } });

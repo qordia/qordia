@@ -188,10 +188,11 @@ impl Runtime {
         self.agent().user_channel(instance).map(str::to_owned)
     }
 
-    /// Tells those who may control them that the windows of `instances` are on another user
-    /// channel, or on none. One still opening tells its channel once it opens.
+    /// Shows that the windows of `instances` are on another user channel, or on none, and tells those
+    /// who may control them. One still opening does once it opens.
     pub(super) fn channels_changed(&self, instances: &[InstanceId]) {
         for instance in instances {
+            self.dress(instance);
             let window = self.registry().window(instance);
             if let Ok(window) = window
                 && let Err(error) = self.publish(WindowEventType::WindowChannelChanged, &window)
@@ -216,6 +217,9 @@ impl Runtime {
                 self.keyboard_moved(instance, true);
             }
             HostEvent::Closed(instance) => self.keyboard_moved(instance, false),
+            HostEvent::ChannelPicked { instance, channel } => {
+                self.channel_picked(instance, channel.as_deref());
+            }
             _ => {}
         }
         self.on_page_event(event);
@@ -245,7 +249,7 @@ impl Runtime {
                             .audit
                             .record(&Audited::AppLaunched(app, instance));
                         self.check_capture(instance);
-                        self.show_mark(instance);
+                        self.dress_new(instance);
                     }
                     WindowEventType::AppClosed => {
                         self.ports.audit.record(&Audited::AppClosed(app, instance));

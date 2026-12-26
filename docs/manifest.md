@@ -109,7 +109,9 @@ or have spaces at either end.
 
 Qordia adds eight fields:
 - `window`: `width` and `height` in logical pixels (200 to 16384 wide, 150 to 16384 high;
-  1024 by 768 by default), and `resizable` (default `true`).
+  1024 by 768 by default), `resizable` (default `true`), and `showChannel` (default `true`): whether
+  its windows [show their user channel](fdc3.md#the-channel-of-a-window). An app that uses no
+  channels sets it to `false`.
 - `session`: shares cookies, storage and sign-ins with the other apps that name the same session.
   Without it, the app keeps its own, which no other app can read, even on the same address. See
   [apps are apart](data-protection.md#apps-are-apart).
@@ -262,6 +264,7 @@ contrast, when the system asks for it, wins over any of them.
 "theme": {
   "source": "@acme/qordia-theme",
   "mode": "system",
+  "channels": { "border": true },
   "overrides": {
     "color": { "accent": { "$value": { "colorSpace": "srgb", "components": [0.04, 0.36, 0.68] } } }
   }
@@ -275,6 +278,8 @@ contrast, when the system asks for it, wins over any of them.
   judges a module.
 - `integrity`: pins the theme to one `.tgz`, as for a module.
 - `mode`: `system` (the default), `light` or `dark`: the desk's mode until the user picks theirs.
+- `channels`: how app windows [show their user channel](fdc3.md#the-channel-of-a-window) until the user
+  picks: `icon` (default `true`), `name` and `border` (default `false`).
 - `overrides`: tokens over the theme's, in every mode, in the W3C design tokens format 2025.10.
 
 Every window's title bar follows the mode the desk shows, and so does the colour scheme every page
@@ -332,8 +337,8 @@ settings page (`qordia.dock.position=left`); a value with no label shows as itse
 }
 ```
 
-The runtime's own text is under `qordia.desk.`: the settings it declares (`qordia.desk.themeMode`
-and `qordia.desk.locale`, with their values), the title of their group, `qordia.desk#title`
+The runtime's own text is under `qordia.desk.`: the settings it declares (such as
+`qordia.desk.themeMode`, with their values), the title of their group, `qordia.desk#title`
 ("Desk"), and these, whose placeholders it fills:
 
 | Name | English |
@@ -353,6 +358,7 @@ and `qordia.desk.locale`, with their values), the title of their group, `qordia.
 | `allowsAgain`, `allowsAnyContent`, `allowsAnyWindow` | Until then, {agent} could do this again without asking., Until then, {agent} could do this again with anything it writes, without asking., Until then, {agent} could do this to any window of the desk, without asking. |
 | `approvalWait` | No answer in {seconds} seconds means no. |
 | `changedByAgent` | {title} (changed by {agent}) (the title of a window) |
+| `onChannel`, `channelMenu`, `noChannel` | {title} ({channel}) (the title of a window), C&hannel, No channel (its [menu](fdc3.md#the-channel-of-a-window), where `&` comes before the letter that opens it) |
 | `agents`, `agentStopped`, `stopAgent`, `agentAllowed`, `agentRefused` | Agents, {agent} (stopped), Stop {agent}, {tool}: allowed, {tool}: refused (the tray) |
 | `didNotRun` | It did not run: {error} (a command of the tray) |
 | `diagnosticsAt` | Diagnostics are in {file}. They name you and this computer, and hold no token, context or document. |

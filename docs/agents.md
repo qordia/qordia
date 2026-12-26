@@ -191,9 +191,9 @@ answers as the user would.
 ## See and stop an agent
 
 - A window that an agent opened, changed or sent a context to has the agent's name in its title, such
-  as "Chart (changed by Assistant)", until the user next works in it. On Windows 11 its title bar has
-  the [theme's](theming.md#tokens-and-modes) colours for agents too. A window that an agent opens does
-  not take the keyboard.
+  as "Chart (changed by Assistant)", in place of its user channel, until the user next works in it. On
+  Windows 11 its title bar has the [theme's](theming.md#tokens-and-modes) colours for agents too. A
+  window that an agent opens does not take the keyboard.
 - The desk's tray icon has a menu, **Agents**, with the last three things that each agent did or was
   refused, and **Stop**. A stopped agent is off the desk: its windows close, its programs are
   disconnected and what it waits for is refused. It cannot come back until the desk starts again, even

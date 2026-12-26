@@ -228,13 +228,14 @@ impl WindowRegistry {
                 return Ok(Change::Failed(instance.clone()));
             }
             // Whoever owns a window decides what the user closing it means, and what to do about its
-            // page.
+            // page and its channel.
             (
                 _,
                 HostEvent::CloseRequested(_)
                 | HostEvent::PageFailed { .. }
                 | HostEvent::Rebuilt(_)
-                | HostEvent::Answered { .. },
+                | HostEvent::Answered { .. }
+                | HostEvent::ChannelPicked { .. },
             )
             | (Lifecycle::Opening, _) => return Ok(Change::Ignored),
             (Lifecycle::Open(state), _) => {
@@ -279,7 +280,8 @@ fn after(state: WindowState, event: &HostEvent) -> Option<(WindowEventType, Wind
         | HostEvent::CloseRequested(_)
         | HostEvent::PageFailed { .. }
         | HostEvent::Rebuilt(_)
-        | HostEvent::Answered { .. } => return None,
+        | HostEvent::Answered { .. }
+        | HostEvent::ChannelPicked { .. } => return None,
         HostEvent::Closed(_) => (WindowEventType::AppClosed, state),
         HostEvent::Moved { corner, .. } => {
             let next = WindowState { corner, ..state };

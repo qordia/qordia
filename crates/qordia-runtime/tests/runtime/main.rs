@@ -17,6 +17,7 @@ mod choosing;
 mod commands;
 mod copying;
 mod desk_settings;
+mod dressing;
 mod edges;
 mod entering;
 mod extensions;

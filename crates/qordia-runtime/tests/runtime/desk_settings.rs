@@ -99,15 +99,18 @@ fn a_settings_page_lists_every_setting_and_gives_the_users_values() {
         json!({ "id": "qordia.desk", "title": "Desk" })
     );
     assert_eq!(
-        listed[1]["declaration"]["enum"],
+        listed[4]["declaration"]["enum"],
         json!(["system", "light", "dark"])
     );
     assert_eq!(
-        listed[3]["module"],
+        listed[6]["module"],
         json!({ "id": "acme.toasts", "title": "Toasts" })
     );
-    assert_eq!(listed[3]["declaration"]["minimum"], 1);
+    assert_eq!(listed[6]["declaration"]["minimum"], 1);
     let before = [
+        row("qordia.desk.channelBorder", json!(false), "default", false),
+        row("qordia.desk.channelIcon", json!(true), "default", false),
+        row("qordia.desk.channelName", json!(false), "default", false),
         row("qordia.desk.locale", json!("system"), "default", false),
         row("qordia.desk.themeMode", json!("dark"), "desk", false),
         row("acme.toasts.place", json!("corner"), "default", false),
@@ -199,7 +202,7 @@ fn what_policy_locks_shows_as_locked_and_the_user_cannot_change_it() {
     let page = window(&opened, "acme.settings");
     let listed = settings(&desk, &page);
     let locks: Vec<bool> = listed.iter().map(|setting| setting.3).collect();
-    assert_eq!(locks, [false, true, false, true]);
+    assert_eq!(locks, [false, false, false, false, true, false, true]);
     for (id, value) in [
         ("qordia.desk.themeMode", json!("light")),
         ("acme.toasts.seconds", Value::Null),

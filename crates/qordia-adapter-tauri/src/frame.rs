@@ -4,40 +4,46 @@
 //! whose webviews are clear only while it shows. All are drawn on the event loop, so whoever sets
 //! the frame never waits for it.
 
-use std::collections::BTreeSet;
+use std::collections::BTreeMap;
 use std::sync::Mutex;
 
-use qordia_core::lock;
+use qordia_core::{InstanceId, lock};
 use qordia_types::theme_v1::Backdrop;
-use qordia_windows::{Frame, FrameColors, Kind, Scheme};
+use qordia_windows::{Frame, FrameColors, Kind, Scheme, WindowLook};
 use tauri::window::Color;
 use tauri::{AppHandle, Manager, Runtime, Theme, Webview, WebviewWindow, Window};
 
-/// The frame the desk's windows draw, and the labels of those that an agent changed.
+use crate::{channel_icon, channel_menu};
+
+/// The frame the desk's windows draw, and how each app window looks, by label.
 #[derive(Default)]
-pub(crate) struct DeskFrame(Mutex<(Frame, BTreeSet<String>)>);
+pub(crate) struct DeskFrame(Mutex<(Frame, BTreeMap<String, WindowLook>)>);
 
 impl DeskFrame {
     /// The frame that the window labelled `label` draws: in the colours for agents if one changed it,
-    /// where the theme gives those.
+    /// where the theme gives those, and with its own border, but the system's where the frame has no
+    /// colours.
     fn of(&self, label: &str) -> Frame {
-        let (frame, changed) = &*lock(&self.0);
-        let agents = frame.agent_colors.filter(|_| changed.contains(label));
-        Frame {
-            colors: agents.or(frame.colors),
-            ..*frame
-        }
+        let (frame, looks) = &*lock(&self.0);
+        let look = looks.get(label);
+        let by_agent = look.is_some_and(|look| look.by_agent);
+        let agents = frame.agent_colors.filter(|_| by_agent);
+        let colors = agents.or(frame.colors).map(|colors| FrameColors {
+            border: look.and_then(|look| look.border).unwrap_or(colors.border),
+            ..colors
+        });
+        Frame { colors, ..*frame }
     }
 
-    /// Whether an agent changed the window labelled `label`. The lock ends here, as the event loop
-    /// may draw the window at once.
-    fn set_changed(&self, label: &str, by_agent: bool) {
-        let changed = &mut lock(&self.0).1;
-        if by_agent {
-            changed.insert(label.to_owned());
-        } else {
-            changed.remove(label);
-        }
+    /// How the window labelled `label` was last asked to look, if it was.
+    fn look(&self, label: &str) -> Option<WindowLook> {
+        lock(&self.0).1.get(label).cloned()
+    }
+
+    /// Has the window labelled `label` look as `look` says, and answers how it did. The lock ends
+    /// here, as the event loop may draw the window at once.
+    fn set_look(&self, label: &str, look: WindowLook) -> Option<WindowLook> {
+        lock(&self.0).1.insert(label.to_owned(), look)
     }
 }
 
@@ -76,22 +82,53 @@ pub(crate) fn window_ready<R: Runtime>(window: &Window<R>) {
     draw(window, frame);
 }
 
-/// Draws `window` as one that an agent changed, or as the desk's others.
-pub(crate) fn mark<R: Runtime>(window: &WebviewWindow<R>, by_agent: bool) -> tauri::Result<()> {
-    window
+/// Draws `window`, of the app window `instance`, as `look` says: its title, icon and frame, and its menu
+/// of channels in its system menu.
+pub(crate) fn dress<R: Runtime>(
+    window: &WebviewWindow<R>,
+    instance: &InstanceId,
+    look: WindowLook,
+) -> tauri::Result<()> {
+    let had = window
         .state::<DeskFrame>()
-        .set_changed(window.label(), by_agent);
+        .set_look(window.label(), look)
+        .and_then(|had| had.icon);
     let webview: &Webview<R> = window.as_ref();
-    let window = webview.window();
-    window
-        .app_handle()
-        .clone()
-        .run_on_main_thread(move || window_ready(&window))
+    let (window, instance) = (webview.window(), instance.clone());
+    window.app_handle().clone().run_on_main_thread(move || {
+        // As it is now: a later call, which the event loop does at once if it makes it, may have
+        // changed it since.
+        let Some(look) = window.state::<DeskFrame>().look(window.label()) else {
+            return;
+        };
+        if let Err(error) = window.set_title(&look.title) {
+            tracing::warn!(%instance, %error, "a window keeps its title");
+        }
+        window_ready(&window);
+        if had.is_some() || look.icon.is_some() {
+            channel_icon::show(&window, look.icon);
+        }
+        if let Some(menu) = &look.menu {
+            channel_menu::show(&window, &instance, menu);
+        }
+    })
+}
+
+/// Draws the icon of the window labelled `label` again, if it has one of its own, as the window is now
+/// on a monitor of another scale. On the event loop only.
+pub(crate) fn rescaled<R: Runtime>(app: &AppHandle<R>, label: &str) {
+    let icon = app.state::<DeskFrame>().look(label);
+    if let Some(icon) = icon.and_then(|look| look.icon)
+        && let Some(window) = app.get_webview_window(label)
+    {
+        let webview: &Webview<R> = window.as_ref();
+        channel_icon::show(&webview.window(), Some(icon));
+    }
 }
 
 /// The window labelled `label` is gone.
 pub(crate) fn gone<R: Runtime>(app: &AppHandle<R>, label: &str) {
-    app.state::<DeskFrame>().set_changed(label, false);
+    lock(&app.state::<DeskFrame>().0).1.remove(label);
 }
 
 /// Clears the webview of `window`, a module's that the host has just built, as the desk's frame
@@ -193,3 +230,62 @@ fn clear<R: Runtime>(webview: &Webview<R>, backdrop: Backdrop) {
 
 #[cfg(not(windows))]
 const fn paint<R: Runtime>(_: &Window<R>, _: Option<FrameColors>, _: Backdrop) {}
+
+#[cfg(test)]
+mod tests {
+    use qordia_core::Srgb8;
+
+    use super::*;
+
+    fn colors(level: u8) -> FrameColors {
+        FrameColors {
+            background: Srgb8::gray(level),
+            text: Srgb8::gray(level),
+            border: Srgb8::gray(level),
+        }
+    }
+
+    fn plain() -> WindowLook {
+        WindowLook {
+            title: "Blotter".to_owned(),
+            by_agent: false,
+            icon: None,
+            border: None,
+            menu: None,
+        }
+    }
+
+    #[test]
+    fn a_window_has_its_own_border_only_where_the_desk_chooses_colours() {
+        let desk = DeskFrame::default();
+        let bordered = WindowLook {
+            border: Some(Srgb8::gray(9)),
+            ..plain()
+        };
+        desk.set_look("app-1", bordered);
+        assert_eq!(desk.of("app-1").colors, None, "as under high contrast");
+
+        lock(&desk.0).0.colors = Some(colors(1));
+        let bordered = FrameColors {
+            border: Srgb8::gray(9),
+            ..colors(1)
+        };
+        assert_eq!(desk.of("app-1").colors, Some(bordered));
+        assert_eq!(desk.of("app-2").colors, Some(colors(1)));
+    }
+
+    #[test]
+    fn a_window_an_agent_changed_has_the_colours_for_agents_if_the_theme_gives_them() {
+        let desk = DeskFrame::default();
+        let changed = WindowLook {
+            by_agent: true,
+            ..plain()
+        };
+        desk.set_look("app-1", changed);
+        lock(&desk.0).0.colors = Some(colors(1));
+        assert_eq!(desk.of("app-1").colors, Some(colors(1)));
+        lock(&desk.0).0.agent_colors = Some(colors(2));
+        assert_eq!(desk.of("app-1").colors, Some(colors(2)));
+        assert_eq!(desk.of("app-2").colors, Some(colors(1)));
+    }
+}

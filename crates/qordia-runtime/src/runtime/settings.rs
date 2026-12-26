@@ -2,7 +2,10 @@
 //! user's own values, and telling pages when one changes.
 
 use qordia_core::{AppId, AppKey, CoreError, lock};
-use qordia_modules::{DESK_ID, Declared, LOCALE, Loaded, Registry, Source, THEME_MODE};
+use qordia_modules::{
+    CHANNEL_BORDER, CHANNEL_ICON, CHANNEL_NAME, DESK_ID, Declared, LOCALE, Loaded, Registry,
+    Source, THEME_MODE,
+};
 use qordia_permissions::{Command, check_command};
 use qordia_types::desk_setting_changed_v1::{DeskSettingChanged, DeskSettingChangedType};
 use qordia_types::setting_changed_v1::{SettingChanged, SettingChangedType};
@@ -152,7 +155,7 @@ impl Runtime {
             Some(loaded) => self.tell_module(loaded, &declared, at),
             None if declared.name == THEME_MODE => self.theme_changed(),
             None if declared.name == LOCALE => self.locale_changed(),
-            None => {}
+            None => self.redress_soon(),
         }
     }
 
@@ -210,8 +213,14 @@ impl Runtime {
 
     /// The desk's value of its own setting `name`, if its manifest gives one where it keeps it.
     fn own_desk(&self, name: &str) -> Option<Value> {
-        let mode = self.manifest.theme().mode.filter(|_| name == THEME_MODE);
-        mode.map(|mode| Value::from(mode.to_string()))
+        let theme = self.manifest.theme();
+        match name {
+            THEME_MODE => theme.mode.map(|mode| Value::from(mode.to_string())),
+            CHANNEL_ICON => theme.channels.icon.map(Value::from),
+            CHANNEL_NAME => theme.channels.name.map(Value::from),
+            CHANNEL_BORDER => theme.channels.border.map(Value::from),
+            _ => None,
+        }
     }
 }
 

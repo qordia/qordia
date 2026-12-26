@@ -99,7 +99,7 @@ impl Runtime {
             HostEvent::Answered { instance, yes } => self.answered(instance, *yes),
             HostEvent::Rebuilt(instance) => {
                 self.rebuilt(instance);
-                self.show_mark(instance);
+                self.dress_new(instance);
             }
             HostEvent::Closed(instance) | HostEvent::OpenFailed { instance, .. } => {
                 lock(&self.recovering).pages.remove(instance);

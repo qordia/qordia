@@ -15,6 +15,8 @@ mod brand;
 mod bundle;
 mod calls;
 mod capability;
+mod channel_icon;
+mod channel_menu;
 mod desk;
 mod dialogs;
 mod edges;

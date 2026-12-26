@@ -288,17 +288,11 @@ fn system_accent(tokens: &Tokens, shades: &[Srgb8]) -> Option<TokenTree> {
     let accent = *shades
         .iter()
         .find(|shade| color::contrast(shade.unit(), surface) >= AA_TEXT)?;
-    let on = |text: Srgb8| color::contrast(accent.unit(), text.unit());
-    let text = if on(Srgb8::WHITE) >= on(Srgb8::BLACK) {
-        Srgb8::WHITE
-    } else {
-        Srgb8::BLACK
-    };
     let token = |rgb: Srgb8| {
         let value = json!({ "colorSpace": "srgb", "components": rgb.unit() });
         json!({ "$type": "color", "$value": value })
     };
-    let layer = json!({ "color": { "accent": token(accent), "textOnAccent": token(text) } });
+    let layer = json!({ "color": { "accent": token(accent), "textOnAccent": token(color::ink_on(accent)) } });
     TokenTree::parse(&layer, "the system's accent").ok()
 }
 

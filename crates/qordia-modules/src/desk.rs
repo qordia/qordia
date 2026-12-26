@@ -18,6 +18,16 @@ pub const LOCALE: &str = "locale";
 /// The value of [`LOCALE`] that takes the system's locale.
 pub const SYSTEM_LOCALE: &str = "system";
 
+/// The name of whether an app window has the number of its user channel, on its colour, as the icon
+/// before its title.
+pub const CHANNEL_ICON: &str = "channelIcon";
+
+/// The name of whether an app window has the name of its user channel after its title.
+pub const CHANNEL_NAME: &str = "channelName";
+
+/// The name of whether an app window has the colour of its user channel on its border.
+pub const CHANNEL_BORDER: &str = "channelBorder";
+
 /// The locale every module has its strings in.
 const ENGLISH: &str = "en";
 
@@ -52,17 +62,50 @@ pub(crate) fn declare<'a>(locales: impl IntoIterator<Item = &'a str>) -> Own {
         "The language of the desk's own windows, or the system's.",
         values.map(str::to_owned).collect(),
     );
-    Own(BTreeMap::from([(THEME_MODE, theme_mode), (LOCALE, locale)]))
+    let icon = switch(
+        true,
+        "Channel icon on windows",
+        "Whether a window has its channel's number and colour before its title, on Windows.",
+    );
+    let name = switch(
+        false,
+        "Channel name on windows",
+        "Whether a window has its channel's name after its title.",
+    );
+    let border = switch(
+        false,
+        "Channel colour around windows",
+        "Whether a window has its channel's colour on its border, on Windows 11.",
+    );
+    Own(BTreeMap::from([
+        (THEME_MODE, theme_mode),
+        (LOCALE, locale),
+        (CHANNEL_ICON, icon),
+        (CHANNEL_NAME, name),
+        (CHANNEL_BORDER, border),
+    ]))
+}
+
+/// A setting that is on or off, `default` unless set.
+fn switch(default: bool, title: &str, about: &str) -> Setting {
+    setting(SettingType::Boolean, default.into(), title, about)
 }
 
 /// A setting whose value is one of `values`, `default` unless set.
 fn choice(default: String, title: &str, about: &str, values: Vec<String>) -> Setting {
     Setting {
-        type_: SettingType::String,
-        default: Value::from(default),
+        enum_: values.into_iter().map(Value::from).collect(),
+        ..setting(SettingType::String, default.into(), title, about)
+    }
+}
+
+fn setting(type_: SettingType, default: Value, title: &str, about: &str) -> Setting {
+    Setting {
+        type_,
+        default,
         title: Some(title.to_owned()),
         description: Some(about.to_owned()),
-        enum_: values.into_iter().map(Value::from).collect(),
+        enum_: Vec::new(),
         minimum: None,
         maximum: None,
         scope: None,

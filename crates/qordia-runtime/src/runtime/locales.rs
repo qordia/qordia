@@ -45,12 +45,13 @@ impl Runtime {
         Answer::Strings(Box::new(strings_info(&self.strings, &chain, id)))
     }
 
-    /// Shows the desk's own text in the locale picked now, and loads the page of each module
-    /// again, where it is, when the locales of the desk's strings are no longer those module
-    /// pages were given: a page takes its strings as it starts. The resolver's window is hidden
-    /// first, as the choices it was asked are cancelled as it goes.
+    /// Shows the desk's own text and app windows' titles in the locale picked now, and loads the
+    /// page of each module again, where it is, when the locales of the desk's strings are no longer
+    /// those module pages were given: a page takes its strings as it starts. The resolver's window
+    /// is hidden first, as the choices it was asked are cancelled as it goes.
     pub(super) fn locale_changed(&self) {
         self.retext();
+        self.redress_soon();
         let chain = self.locale_chain();
         {
             let mut given = lock(&self.given_locales);

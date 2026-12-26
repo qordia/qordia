@@ -9,6 +9,8 @@ mod crash;
 #[cfg(windows)]
 mod error;
 #[cfg(windows)]
+mod icon;
+#[cfg(windows)]
 mod negotiate;
 #[cfg(windows)]
 mod pages;
@@ -16,6 +18,11 @@ mod pages;
 mod processes;
 #[cfg(windows)]
 mod proxy;
+#[cfg(windows)]
+mod system_menu;
+#[cfg(windows)]
+#[cfg(test)]
+mod unseen;
 #[cfg(windows)]
 mod webview;
 #[cfg(windows)]
@@ -30,6 +37,8 @@ pub use crash::crash;
 #[cfg(windows)]
 pub use error::SysError;
 #[cfg(windows)]
+pub use icon::BigIcon;
+#[cfg(windows)]
 pub use negotiate::{Negotiate, Package};
 #[cfg(windows)]
 pub use pages::{PageProcess, main_frame, page_processes};
@@ -37,5 +46,7 @@ pub use pages::{PageProcess, main_frame, page_processes};
 pub use processes::{ProcessFailure, on_process_failed};
 #[cfg(windows)]
 pub use proxy::{ProxySettings, pac_answer, proxy_settings};
+#[cfg(windows)]
+pub use system_menu::on_system_menu;
 #[cfg(windows)]
 pub use webview::{WebViewEnvironment, follow_system_scheme, hide_browser_controls};

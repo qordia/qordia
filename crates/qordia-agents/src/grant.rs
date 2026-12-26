@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use qordia_core::InstanceId;
-use qordia_fdc3::{Given, Handler, is_user_channel, user_channel_ids};
+use qordia_fdc3::{Given, Handler, is_user_channel, user_channels};
 use qordia_manifest::App;
 use qordia_permissions::Command;
 use qordia_types::NotificationRequest;
@@ -118,7 +118,7 @@ impl Grant {
 
     /// The channels whose contexts it listens for.
     fn readable(&self) -> BTreeSet<&str> {
-        let user = user_channel_ids().map(|id| id as &str);
+        let user = user_channels().iter().map(|channel| channel.id);
         let app = self.on_app_channels.keys().map(String::as_str);
         user.chain(app)
             .filter(|channel| self.listens(channel, None))

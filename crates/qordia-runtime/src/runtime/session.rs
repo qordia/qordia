@@ -211,7 +211,7 @@ impl Runtime {
         let goes_on = state == SessionState::Active && before != SessionState::SignedOut;
         let admitted = self.admitted();
         if goes_on && !Arc::ptr_eq(&admitted, &had) {
-            self.theme_changed();
+            self.looks_changed();
             if !admitted.is_same_desk(&had) {
                 self.readmit();
             }
@@ -224,8 +224,8 @@ impl Runtime {
             let mut audience = self.audience(|_| true);
             audience.extend(self.clients_of(None, |_| true));
             self.announce(&event, &audience);
-            // Each user has a mode, keys and a locale of their own.
-            self.theme_changed();
+            // Each user has a mode, keys, a locale and channel signs of their own.
+            self.looks_changed();
             self.refresh_keys();
             self.retext();
             if state == SessionState::SignedOut {

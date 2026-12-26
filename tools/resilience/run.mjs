@@ -1,9 +1,9 @@
 // `pnpm test:resilience`: makes the pages of the real runtime fail, and checks that each comes back.
 // A page that crashes loads again in its window, on its channel and with its state. So does every
 // page once their processes are killed, and, in a window made again, once WebView2's browser process
-// is. A page that fails a fourth time gives way to one that says so, whose link loads the app again.
-// The runtime asks about an app that hangs, and loads it again if the user says so. Each failure is
-// in the audit file. Windows only for now. See docs/resilience.md.
+// is, whose own menu still changes its channel. A page that fails a fourth time gives way to one that
+// says so, whose link loads the app again. The runtime asks about an app that hangs, and loads it again
+// if the user says so. Each failure is in the audit file. Windows only for now. See docs/resilience.md.
 import { deepEqual, equal, notEqual, ok } from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 
@@ -30,7 +30,7 @@ import {
   writeDesk,
 } from '../runtime/launch.mjs';
 import { powershell } from '../runtime/programs.mjs';
-import { answer, click, show, windowIs } from '../runtime/window.mjs';
+import { answer, click, pickChannel, show, windowIs } from '../runtime/window.mjs';
 
 /** @typedef {import('../runtime/devtools.mjs').Page} Page */
 
@@ -56,6 +56,7 @@ try {
     await reload(port, before);
     await kill(port, RENDERERS, before);
     await remake(port, pid, before);
+    await repick(port, pid);
     await stop(port);
     // It had its tries, so it stops at once.
     await stop(port);
@@ -124,6 +125,23 @@ async function remake(port, pid, before) {
   await kill(port, BROWSER, before);
   await windowIs(pid, 'chart', 'maximised');
   await windowIs(pid, 'news', 'minimised');
+}
+
+/**
+ * The user puts the blotter, whose window was made again, on another channel in the window's own menu,
+ * and back.
+ * @param {number} port
+ * @param {number} pid
+ */
+async function repick(port, pid) {
+  const blotter = await page(port, BLOTTER, 30_000);
+  const isOn = (/** @type {string} */ id) =>
+    `fdc3.getCurrentChannel().then((it) => it?.id === '${id}')`;
+  await pickChannel(pid, 'blotter', 'Channel 2');
+  await until(blotter, isOn('fdc3.channel.2'), 10_000);
+  await pickChannel(pid, 'blotter', 'Channel 1');
+  await until(blotter, isOn(CHANNEL), 10_000);
+  console.log('The menu of a window made again changed its channel.');
 }
 
 /**

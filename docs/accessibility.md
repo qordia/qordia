@@ -14,7 +14,7 @@ which is a draft. The apps on a desk are their developers' to check.
 | Open an app, restore a layout, run any command | Press Ctrl+Space in a window of the desk, then type its name |
 | Save the open windows as a workspace, or delete one | Press Ctrl+Space, type "save" or "delete", then pick it |
 | Go to the dock | Run "Show the dock" from the launcher, then press Tab |
-| Put a window on another channel | In the dock, press the round button after the window, then the channel's number |
+| Put a window on another channel | On Windows, press Alt+Space in the window, then H, then pick the channel. Or in the dock, press the round button after the window, then the channel's number |
 | Read notifications, and press their buttons | Run "Show notifications" from the launcher or the tray menu |
 | Move the dock | Press the arrow keys on its grip, which take it off an edge too. Its setting `position` puts it on an edge |
 | Reach the tray menu | Press Windows+B, then the arrow keys |
@@ -28,6 +28,10 @@ in the corner are announced as they come, but many screen readers stay silent ab
 in front. So set "Toasts" to `os`: the desk then sends them to the operating system, whose notifications
 screen readers know. Either way they stay in the history.
 
+A window's channel is an icon in its title bar, which screen readers do not read. Turn on "Channel name
+on windows" in the settings, and the window's title says it. The menu with Alt+Space, then H, marks it
+too.
+
 **With less time pressure.** "Toast duration" sets how long a notification shows, up to an hour, and the
 history [keeps it](modules.md#showing-notifications) after that.
 
@@ -35,7 +39,7 @@ history [keeps it](modules.md#showing-notifications) after that.
 and its setting for animations, and the display's scale, from window to window. A window with a title bar
 also zooms with Ctrl and the mouse wheel, or Ctrl and +, - or 0, on Windows. Where a desk
 [blocks printing or downloads](data-protection.md), only the wheel zooms: enlarge the display's scale
-instead. In the dock each channel shows its number as well as its colour.
+instead. A channel shows its number as well as its colour, on windows and in the dock.
 
 ## For app and module developers
 
@@ -62,7 +66,7 @@ No program can hear. Before a release, do this with Narrator (Windows+Ctrl+Enter
    Save the desk as a workspace: each step says what Enter does. Save it again under that name, then
    delete it.
 2. Run "Show the dock". Go through it with Tab: each button says what it does, and each window its channel.
-   Put a window on another channel.
+   Put a window on another channel. On Windows, do it from the window's own menu too, with Alt+Space.
 3. Have an app raise an intent that two apps handle. The question is read before the first choice.
 4. Have an app send a notification, once with each value of "Toasts". Then press its button from the
    history.

@@ -31,6 +31,11 @@ fn french() -> Strings {
         ("qordia.desk.quit", "Quitter"),
         ("qordia.desk.about", "À propos de {product}"),
     ];
+    in_french(&pairs)
+}
+
+/// The desk's French strings: `pairs` of a key and its text.
+pub(crate) fn in_french(pairs: &[(&str, &str)]) -> Strings {
     let text =
         |(key, text): &(&str, &str)| ((*key).to_owned(), Message::String((*text).to_owned()));
     let mut strings = Strings::default();

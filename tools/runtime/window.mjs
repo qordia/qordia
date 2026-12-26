@@ -1,6 +1,7 @@
 // A window's own pixels, which Windows draws for it even over Remote Desktop, where a capture of
 // the screen comes back blank, whether it is maximised or has the keyboard, clicks in its page and on
-// the buttons of a dialog, the menu of the tray, and what Windows tells it when the user logs off.
+// the buttons of a dialog, the menu of the tray, its own menu, and what Windows tells it when the user
+// logs off.
 import { poll } from './devtools.mjs';
 import { heldPowershell, powershell } from './programs.mjs';
 
@@ -32,6 +33,7 @@ public static class QordiaWindow {
   [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")]
   static extern IntPtr SendMessage(IntPtr window, uint message, IntPtr wide, IntPtr lower);
+  [DllImport("user32.dll")] static extern IntPtr GetSystemMenu(IntPtr window, bool revert);
   [DllImport("user32.dll")] static extern int GetMenuItemCount(IntPtr menu);
   [DllImport("user32.dll")] static extern IntPtr GetSubMenu(IntPtr menu, int at);
   [DllImport("user32.dll")] static extern uint GetMenuItemID(IntPtr menu, int at);
@@ -143,6 +145,18 @@ public static class QordiaWindow {
       // WM_CANCELMODE, which closes the menu, then WM_COMMAND.
       found = PostMessage(Tray(pid), 0x001F, IntPtr.Zero, IntPtr.Zero)
         && PostMessage(Tray(pid), 0x0111, new IntPtr(id), IntPtr.Zero);
+    });
+    return found;
+  }
+
+  // Picks the item of the window's own menu, as the user does with Alt+Space. False with no such item.
+  public static bool PickIn(uint pid, string title, string picked) {
+    IntPtr window = Find(pid, title);
+    var found = false;
+    if (window == IntPtr.Zero) return found;
+    Walk(GetSystemMenu(window, false), "", (item, id) => {
+      // WM_SYSCOMMAND.
+      if (item == picked) found = PostMessage(window, 0x0112, new IntPtr(id), IntPtr.Zero);
     });
     return found;
   }
@@ -325,6 +339,18 @@ export function openTray(pid) {
  */
 export function pickInTray(pid, item) {
   if (run('Pick', pid, `'${item}'`) !== 'True') throw new Error(`the tray's menu has no ${item}`);
+}
+
+/**
+ * Waits until the process `pid` has a window titled `title`, and picks the user channel named `channel`
+ * in the window's own menu.
+ * @param {number} pid
+ * @param {string} title a fixed title, with no quote in it
+ * @param {string} channel
+ */
+export async function pickChannel(pid, title, channel) {
+  const pick = () => ask('PickIn', pid, title, `'C&hannel > ${channel}'`);
+  await until(pick, 'True', 30_000, `no window \`${title}\` has ${channel} in its menu`);
 }
 
 /**

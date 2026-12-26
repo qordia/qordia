@@ -5,7 +5,7 @@ use qordia_agents::{
     APPROVAL_WAIT, Act, Program, Scope, Wish, arguments, fields, quoted, quoted_end,
 };
 use qordia_core::{AppId, InstanceId};
-use qordia_fdc3::user_channel_name;
+use qordia_fdc3::user_channel;
 use qordia_permissions::Command;
 use qordia_types::agent_tool_v1::ArrangeWindowsAction;
 use qordia_types::choice_requested_v1::ChoiceApp;
@@ -230,5 +230,5 @@ const fn covers(scope: Scope) -> Phrase {
 
 /// The channel `id` for people: a user channel by its name, and an app's by the id its app gave it.
 fn channel_name(id: &str) -> String {
-    user_channel_name(id).map_or_else(|| quoted(id), str::to_owned)
+    user_channel(id).map_or_else(|| quoted(id), |channel| channel.name.to_owned())
 }

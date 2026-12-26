@@ -12,12 +12,12 @@ use crate::choosing::{signed_in_with, started, window};
 use crate::support::{Answered, Desk};
 
 /// A module granted `permissions`, which puts app windows on channels as a dock's picker does.
-fn picker(id: &str, permissions: &[&str]) -> Value {
+pub(crate) fn picker(id: &str, permissions: &[&str]) -> Value {
     json!({"id": id, "version": "1.0.0", "engine": "*", "title": "Picker", "main": "index.js",
         "permissions": permissions})
 }
 
-fn join(desk: &Desk, from: &Caller, target: &InstanceId, channel: &Value) -> Answered {
+pub(crate) fn join(desk: &Desk, from: &Caller, target: &InstanceId, channel: &Value) -> Answered {
     let args = json!({ "instanceId": target.to_string(), "channelId": channel });
     desk.call_as(from, Command::JoinChannel, &args)
 }

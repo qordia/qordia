@@ -490,6 +490,8 @@ pub struct DeskTeam {
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Default, Eq, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct DeskTheme {
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub channels: ::std::option::Option<ThemeChannels>,
     ///Pins the theme to one `.tgz`, given as `source`: its sha512 hash as npm writes `dist.integrity`. The theme is used only if the file matches.
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub integrity: ::std::option::Option<::std::string::String>,
@@ -1373,6 +1375,20 @@ pub struct TeamFile {
     ///Where the file is, as in `team.source`.
     pub source: ::std::string::String,
 }
+///How app windows show the user channel they are on, unless the team or the user picks otherwise. An app may leave it out with `window.showChannel`.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Default, Eq, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct ThemeChannels {
+    ///Whether a window has its channel's colour on its border, on Windows 11. Defaults to false.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub border: ::std::option::Option<bool>,
+    ///Whether a window has its channel's number, on its colour, as the icon before its title, on Windows. Defaults to true.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub icon: ::std::option::Option<bool>,
+    ///Whether a window has its channel's name after its title, such as `Chart (Channel 2)`. Defaults to false.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub name: ::std::option::Option<bool>,
+}
 ///What a use of a tool may do. The desk asks its user to approve each use of a tool that changes something, and refuses it where it cannot ask, as when it runs headless.
 #[derive(
     ::serde::Deserialize,
@@ -1441,6 +1457,12 @@ pub struct WindowOptions {
     ///Whether the user can resize the window. Defaults to true.
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub resizable: ::std::option::Option<bool>,
+    ///Whether the window shows the user channel it is on, as `theme.channels` and the user have it, and on Windows has a Channel menu in its system menu. Defaults to true. A dock may show the channel all the same.
+    #[serde(
+        rename = "showChannel",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub show_channel: ::std::option::Option<bool>,
     ///Initial width in logical pixels.
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub width: ::std::option::Option<i64>,

@@ -216,7 +216,7 @@ fn entry<R: Runtime>(app: &AppHandle<R>, id: String, title: &str) -> tauri::Resu
 
 /// `title` as a menu shows it: a `&` in it shows as itself, rather than marking the key that picks
 /// the item.
-fn shown(title: &str) -> String {
+pub(crate) fn shown(title: &str) -> String {
     title.replace('&', "&&")
 }
 

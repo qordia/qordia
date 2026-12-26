@@ -24,7 +24,8 @@ pub use approving::{ApprovalText, Approver, Clicks, Written};
 pub use edge::{Strip, along};
 pub use geometry::{Corner, Position, Size};
 pub use host::{
-    Frame, FrameColors, HostError, HostEvent, PageFailure, Scheme, Spot, WindowHost, WindowState,
+    ChannelIcon, ChannelMenu, Frame, FrameColors, HostError, HostEvent, PageFailure, Scheme, Spot,
+    WindowHost, WindowLook, WindowState,
 };
 pub use monitor::{Area, Monitor, bring_back, fitted, locate, restore};
 pub use protection::Protection;

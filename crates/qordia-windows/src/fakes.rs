@@ -9,7 +9,7 @@ use qordia_core::{ApprovalId, InstanceId, lock};
 use crate::approving::{ApprovalText, Approver};
 use crate::edge::Strip;
 use crate::geometry::{Corner, Position, Size};
-use crate::host::{Frame, HostError, HostEvent, Spot, WindowHost, WindowState};
+use crate::host::{Frame, HostError, HostEvent, Spot, WindowHost, WindowLook, WindowState};
 use crate::monitor::{Area, Monitor};
 use crate::spec::{Keyboard, WindowSpec};
 use crate::text::{DeskText, Question, StoppedText};
@@ -37,8 +37,6 @@ pub enum Request {
     Ask(InstanceId, Question),
     /// `WindowHost::retitle`.
     Retitle(InstanceId, String),
-    /// `WindowHost::mark`.
-    Mark(InstanceId, String, bool),
     /// `WindowHost::reserve`.
     Reserve(InstanceId, Option<Strip>),
     /// `WindowHost::show_apps`.
@@ -87,7 +85,6 @@ impl Request {
             | Self::Reload(_)
             | Self::Ask(..)
             | Self::Retitle(..)
-            | Self::Mark(..)
             | Self::Reserve(..)
             | Self::ShowApps(_)
             | Self::ShowSignIn(_)
@@ -115,6 +112,7 @@ pub struct FakeWindowHost {
     frame: Mutex<Frame>,
     tray_icons: Mutex<Vec<Option<Vec<u8>>>>,
     splashes: Mutex<Vec<bool>>,
+    looks: Mutex<Vec<(InstanceId, WindowLook)>>,
     text: Mutex<Option<DeskText>>,
 }
 
@@ -152,6 +150,7 @@ impl FakeWindowHost {
             frame: Mutex::default(),
             tray_icons: Mutex::default(),
             splashes: Mutex::default(),
+            looks: Mutex::default(),
             text: Mutex::default(),
         }
     }
@@ -176,6 +175,11 @@ impl FakeWindowHost {
         core::mem::take(&mut *lock(&self.splashes))
     }
 
+    /// How app windows were asked to look, in order, since the last look.
+    pub fn looks(&self) -> Vec<(InstanceId, WindowLook)> {
+        core::mem::take(&mut *lock(&self.looks))
+    }
+
     /// Makes every later request fail with `error`.
     pub fn refuse_with(&self, error: HostError) {
         *lock(&self.refuse) = Some(error);
@@ -198,11 +202,13 @@ impl FakeWindowHost {
     }
 
     fn record(&self, request: Request) -> Result<(), HostError> {
-        if let Some(error) = lock(&self.refuse).clone() {
-            return Err(error);
-        }
+        self.accept()?;
         lock(&self.requests).push(request);
         Ok(())
+    }
+
+    fn accept(&self) -> Result<(), HostError> {
+        lock(&self.refuse).clone().map_or(Ok(()), Err)
     }
 }
 
@@ -251,8 +257,9 @@ impl WindowHost for FakeWindowHost {
         self.record(Request::Retitle(instance.clone(), title.to_owned()))
     }
 
-    fn mark(&self, instance: &InstanceId, title: &str, by_agent: bool) -> Result<(), HostError> {
-        self.record(Request::Mark(instance.clone(), title.to_owned(), by_agent))
+    fn dress(&self, instance: &InstanceId, look: WindowLook) -> Result<(), HostError> {
+        let accepted = self.accept();
+        accepted.map(|()| lock(&self.looks).push((instance.clone(), look)))
     }
 
     fn reserve(&self, instance: &InstanceId, strip: Option<Strip>) -> Result<(), HostError> {

@@ -203,7 +203,8 @@ and its name as the module's `qordia-module.json` declares it, such as `qordia.d
 command's id, such as `qordia.launcher.show`, locks its key; a setting and a command with the same
 id are locked together. A prefix such as `qordia.dock.*` locks every setting and command whose id
 starts with `qordia.dock.`. The desk's own settings are under `qordia.desk`:
-`qordia.desk.themeMode` is the user's light or dark mode, and `qordia.desk.locale` the language of
+`qordia.desk.themeMode` is the user's light or dark mode, `qordia.desk.channelIcon` and its like are how
+windows [show their channel](fdc3.md#the-channel-of-a-window), and `qordia.desk.locale` is the language of
 the desk's modules.
 
 A locked setting has the value its [team's defaults](manifest.md#team-defaults) give, else the

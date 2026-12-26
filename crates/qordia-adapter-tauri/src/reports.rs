@@ -33,12 +33,14 @@ pub(crate) enum News {
     Rebuilt,
     /// The user said yes or no.
     Answered(bool),
+    /// The user picked a user channel in the window's system menu, or none.
+    #[cfg(windows)]
+    ChannelPicked(Option<String>),
 }
 
 #[derive(Debug, Default)]
 struct Pending {
-    /// News not yet reported, oldest first: at most one [`News::Changed`] for each window, and one
-    /// of each other kind.
+    /// News not yet reported, oldest first, and none of it twice: the last to come stays.
     news: Vec<(InstanceId, News)>,
     /// The window with the keyboard. Tauri's own `is_focused` is false while its webview has it.
     focused: Option<InstanceId>,
@@ -122,9 +124,8 @@ impl Reports {
 impl Pending {
     fn add(&mut self, instance: InstanceId, news: News) {
         let entry = (instance, news);
-        if !self.news.contains(&entry) {
-            self.news.push(entry);
-        }
+        self.news.retain(|had| *had != entry);
+        self.news.push(entry);
     }
 }
 
@@ -183,6 +184,8 @@ fn events<R: Runtime>(
         (News::PageFailed(how), _) => vec![HostEvent::PageFailed { instance, how }],
         (News::Rebuilt, _) => vec![HostEvent::Rebuilt(instance)],
         (News::Answered(yes), _) => vec![HostEvent::Answered { instance, yes }],
+        #[cfg(windows)]
+        (News::ChannelPicked(channel), _) => vec![HostEvent::ChannelPicked { instance, channel }],
         (_, None) => Vec::new(),
         (News::Opened, Some(window)) => {
             let opened = |state| HostEvent::Opened { instance, state };
@@ -251,6 +254,19 @@ mod tests {
             (b, News::Opened),
             (a, News::Closed),
         ];
+        assert_eq!(reports.take().0, news);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_window_goes_to_the_last_channel_picked() {
+        let (reports, ids) = (Reports::default(), SequentialIdGen::new());
+        let a = InstanceId::generate(&ids);
+        let pick = |channel: Option<&str>| News::ChannelPicked(channel.map(str::to_owned));
+        for channel in [Some("one"), None, Some("one")] {
+            reports.add(a.clone(), pick(channel));
+        }
+        let news = [(a.clone(), pick(None)), (a, pick(Some("one")))];
         assert_eq!(reports.take().0, news);
     }
 

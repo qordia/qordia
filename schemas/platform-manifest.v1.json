@@ -721,6 +721,10 @@
         "resizable": {
           "description": "Whether the user can resize the window. Defaults to true.",
           "type": "boolean"
+        },
+        "showChannel": {
+          "description": "Whether the window shows the user channel it is on, as `theme.channels` and the user have it, and on Windows has a Channel menu in its system menu. Defaults to true. A dock may show the channel all the same.",
+          "type": "boolean"
         }
       }
     },
@@ -977,10 +981,33 @@
         "mode": {
           "$ref": "#/definitions/ModeChoice"
         },
+        "channels": {
+          "$ref": "#/definitions/ThemeChannels"
+        },
         "overrides": {
           "description": "Tokens over the theme's, in every mode, as a token document of the W3C design tokens format 2025.10, such as `{ \"color\": { \"accent\": { \"$value\": { \"colorSpace\": \"srgb\", \"components\": [0.04, 0.36, 0.68] } } } }`. An alias in the theme to a token given here gets this value.",
           "type": "object",
           "additionalProperties": true
+        }
+      }
+    },
+    "ThemeChannels": {
+      "title": "ThemeChannels",
+      "description": "How app windows show the user channel they are on, unless the team or the user picks otherwise. An app may leave it out with `window.showChannel`.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "icon": {
+          "description": "Whether a window has its channel's number, on its colour, as the icon before its title, on Windows. Defaults to true.",
+          "type": "boolean"
+        },
+        "name": {
+          "description": "Whether a window has its channel's name after its title, such as `Chart (Channel 2)`. Defaults to false.",
+          "type": "boolean"
+        },
+        "border": {
+          "description": "Whether a window has its channel's colour on its border, on Windows 11. Defaults to false.",
+          "type": "boolean"
         }
       }
     },

@@ -472,6 +472,10 @@ export interface WindowOptions {
    * Whether the user can resize the window. Defaults to true.
    */
   resizable?: boolean;
+  /**
+   * Whether the window shows the user channel it is on, as `theme.channels` and the user have it, and on Windows has a Channel menu in its system menu. Defaults to true. A dock may show the channel all the same.
+   */
+  showChannel?: boolean;
 }
 /**
  * What its user may take out of the app's windows. Machine policy may allow less, never more. Apps that share a `session` need the same.
@@ -827,12 +831,33 @@ export interface DeskTheme {
    */
   integrity?: string;
   mode?: ModeChoice;
+  channels?: ThemeChannels;
   /**
    * Tokens over the theme's, in every mode, as a token document of the W3C design tokens format 2025.10, such as `{ "color": { "accent": { "$value": { "colorSpace": "srgb", "components": [0.04, 0.36, 0.68] } } } }`. An alias in the theme to a token given here gets this value.
    */
   overrides?: {
     [k: string]: unknown;
   };
+}
+/**
+ * How app windows show the user channel they are on, unless the team or the user picks otherwise. An app may leave it out with `window.showChannel`.
+ *
+ * This interface was referenced by `PlatformManifest`'s JSON-Schema
+ * via the `definition` "ThemeChannels".
+ */
+export interface ThemeChannels {
+  /**
+   * Whether a window has its channel's number, on its colour, as the icon before its title, on Windows. Defaults to true.
+   */
+  icon?: boolean;
+  /**
+   * Whether a window has its channel's name after its title, such as `Chart (Channel 2)`. Defaults to false.
+   */
+  name?: boolean;
+  /**
+   * Whether a window has its channel's colour on its border, on Windows 11. Defaults to false.
+   */
+  border?: boolean;
 }
 /**
  * The team's defaults: a file (`team.v1.json`) of values for settings, keys for commands and tokens over the theme, each over the desk's own, and others over those for some of the desk's roles. Users may still give settings values of their own, unless machine policy locks them.

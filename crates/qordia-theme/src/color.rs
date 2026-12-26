@@ -301,6 +301,17 @@ pub(crate) fn contrast(first: Triple, second: Triple) -> f64 {
     (light + 0.05) / (dark + 0.05)
 }
 
+/// Black or white, whichever contrasts more on `color`, as WCAG 2.2 defines it.
+#[must_use]
+pub fn ink_on(color: Srgb8) -> Srgb8 {
+    let on = |ink: Srgb8| contrast(color.unit(), ink.unit());
+    if on(Srgb8::WHITE) >= on(Srgb8::BLACK) {
+        Srgb8::WHITE
+    } else {
+        Srgb8::BLACK
+    }
+}
+
 /// WCAG 2.2's relative luminance.
 fn luminance(rgb: Triple) -> f64 {
     let [r, g, b] = matrix::decode(rgb);

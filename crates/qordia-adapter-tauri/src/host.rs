@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 use qordia_core::{InstanceId, lock};
 use qordia_windows::{
     Area, Corner, DeskText, Frame, HostError, Keyboard, Kind, Monitor, Position, Question, Size,
-    Spot, StoppedText, Strip, WindowHost, WindowSpec,
+    Spot, StoppedText, Strip, WindowHost, WindowLook, WindowSpec,
 };
 use tauri::{
     AppHandle, LogicalPosition, LogicalSize, Manager, PhysicalPosition, PhysicalSize, Runtime,
@@ -180,11 +180,8 @@ impl<R: Runtime> WindowHost for TauriWindowHost<R> {
         self.tell(instance, |window| window.set_title(title))
     }
 
-    fn mark(&self, instance: &InstanceId, title: &str, by_agent: bool) -> Result<(), HostError> {
-        self.tell(instance, |window| {
-            frame::mark(window, by_agent)?;
-            window.set_title(title)
-        })
+    fn dress(&self, instance: &InstanceId, look: WindowLook) -> Result<(), HostError> {
+        self.tell(instance, |window| frame::dress(window, instance, look))
     }
 
     fn show_apps(&self, shown: bool) {

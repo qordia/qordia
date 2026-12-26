@@ -4,22 +4,52 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::mem;
 
-use qordia_core::{InstanceId, Limit};
+use qordia_core::{InstanceId, Limit, Srgb8};
 use qordia_types::fdc3::{self, ChannelError, ChannelType, DisplayMetadata};
 
 use crate::channel::{Channel, Kind};
 
-/// The FDC3 recommended user channels: id, name, colour and glyph.
-const USER_CHANNELS: [(&str, &str, &str, &str); 8] = [
-    ("fdc3.channel.1", "Channel 1", "red", "1"),
-    ("fdc3.channel.2", "Channel 2", "orange", "2"),
-    ("fdc3.channel.3", "Channel 3", "yellow", "3"),
-    ("fdc3.channel.4", "Channel 4", "green", "4"),
-    ("fdc3.channel.5", "Channel 5", "cyan", "5"),
-    ("fdc3.channel.6", "Channel 6", "blue", "6"),
-    ("fdc3.channel.7", "Channel 7", "magenta", "7"),
-    ("fdc3.channel.8", "Channel 8", "purple", "8"),
+/// One of the FDC3 recommended user channels.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct UserChannel {
+    /// Its id, such as `fdc3.channel.1`.
+    pub id: &'static str,
+    /// Its name for people, such as `Channel 1`.
+    pub name: &'static str,
+    /// Its colour.
+    pub color: Srgb8,
+    /// The name CSS has for that colour, which pages get.
+    css: &'static str,
+    /// The number that tells it from the others without its colour.
+    pub glyph: char,
+}
+
+const USER_CHANNELS: [UserChannel; 8] = [
+    user("fdc3.channel.1", "Channel 1", "red", [255, 0, 0], '1'),
+    user("fdc3.channel.2", "Channel 2", "orange", [255, 165, 0], '2'),
+    user("fdc3.channel.3", "Channel 3", "yellow", [255, 255, 0], '3'),
+    user("fdc3.channel.4", "Channel 4", "green", [0, 128, 0], '4'),
+    user("fdc3.channel.5", "Channel 5", "cyan", [0, 255, 255], '5'),
+    user("fdc3.channel.6", "Channel 6", "blue", [0, 0, 255], '6'),
+    user("fdc3.channel.7", "Channel 7", "magenta", [255, 0, 255], '7'),
+    user("fdc3.channel.8", "Channel 8", "purple", [128, 0, 128], '8'),
 ];
+
+const fn user(
+    id: &'static str,
+    name: &'static str,
+    css: &'static str,
+    [red, green, blue]: [u8; 3],
+    glyph: char,
+) -> UserChannel {
+    UserChannel {
+        id,
+        name,
+        color: Srgb8 { red, green, blue },
+        css,
+        glyph,
+    }
+}
 
 #[derive(Debug)]
 pub(crate) struct Channels {
@@ -29,7 +59,7 @@ pub(crate) struct Channels {
 impl Channels {
     /// The user channels, and no others.
     pub(crate) fn new() -> Self {
-        let user = USER_CHANNELS.map(|(id, ..)| (id.to_owned(), Channel::new(Kind::User)));
+        let user = USER_CHANNELS.map(|user| (user.id.to_owned(), Channel::new(Kind::User)));
         Self {
             channels: user.into_iter().collect(),
         }
@@ -81,7 +111,7 @@ impl Channels {
     pub(crate) fn user_channels() -> Vec<fdc3::Channel> {
         USER_CHANNELS
             .iter()
-            .map(|(id, ..)| describe(id, &Kind::User))
+            .map(|channel| describe(channel.id, &Kind::User))
             .collect()
     }
 
@@ -186,33 +216,45 @@ pub(crate) fn describe(id: &str, kind: &Kind) -> fdc3::Channel {
 /// Whether `id` is a user channel's, which no app or private channel has.
 #[must_use]
 pub fn is_user_channel(id: &str) -> bool {
-    USER_CHANNELS.iter().any(|(user, ..)| *user == id)
+    user_channel(id).is_some()
 }
 
-/// The ids of the user channels, in order.
-pub fn user_channel_ids() -> impl Iterator<Item = &'static str> {
-    USER_CHANNELS.iter().map(|(id, ..)| *id)
-}
-
-/// The name for people of the user channel `id`, such as `Channel 1`. `None` for any other channel.
+/// The user channels, in order.
 #[must_use]
-pub fn user_channel_name(id: &str) -> Option<&'static str> {
-    let (_, name, ..) = USER_CHANNELS.iter().find(|(user, ..)| *user == id)?;
-    Some(name)
+pub const fn user_channels() -> &'static [UserChannel] {
+    &USER_CHANNELS
+}
+
+/// The user channel `id`. `None` for any other channel.
+#[must_use]
+pub fn user_channel(id: &str) -> Option<&'static UserChannel> {
+    user_channels().iter().find(|channel| channel.id == id)
 }
 
 fn user_display(id: &str) -> Option<DisplayMetadata> {
-    let (_, name, color, glyph) = USER_CHANNELS.iter().find(|(user, ..)| *user == id)?;
+    let channel = user_channel(id)?;
     Some(DisplayMetadata {
-        name: Some((*name).to_owned()),
-        color: Some((*color).to_owned()),
-        glyph: Some((*glyph).to_owned()),
+        name: Some(channel.name.to_owned()),
+        color: Some(channel.css.to_owned()),
+        glyph: Some(channel.glyph.to_string()),
     })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_user_channels_have_colours_and_numbers() {
+        let orange = Srgb8 {
+            red: 255,
+            green: 165,
+            blue: 0,
+        };
+        let channel = user_channel("fdc3.channel.2").unwrap();
+        assert_eq!((channel.color, channel.glyph), (orange, '2'));
+        assert_eq!(user_channel("trades"), None);
+    }
 
     #[test]
     fn app_and_private_channels_have_caps_of_their_own() {
