@@ -1,5 +1,5 @@
-//! The commands and dock items that modules contribute: listing them, the page of its module that
-//! handles each command, and running one.
+//! What a dock shows: the categories of the desk's apps, and the commands and dock items that modules
+//! contribute, with the page of its module that handles each command, and running one.
 
 use std::collections::BTreeMap;
 use std::sync::MutexGuard;
@@ -8,7 +8,8 @@ use qordia_core::{InstanceId, lock};
 use qordia_modules::{Contributed, Slot};
 use qordia_permissions::{Command, Principal};
 use qordia_types::command_run_v1::{CommandRun, CommandRunType};
-use qordia_types::{CommandInfo, DockItemInfo};
+use qordia_types::{CategoryInfo, CommandInfo, DockItemInfo};
+use url::Url;
 
 use super::Runtime;
 use super::answers::Answer;
@@ -22,6 +23,13 @@ use crate::events::Event;
 pub(super) type Handling = BTreeMap<String, InstanceId>;
 
 impl Runtime {
+    /// The icons of the desk's categories are `icons`, `data:` URLs by category key.
+    #[must_use]
+    pub fn with_category_icons(mut self, icons: BTreeMap<String, Url>) -> Self {
+        self.category_icons = icons;
+        self
+    }
+
     /// The calls about commands and dock items, from the page `me` of `who`. `command` names
     /// the command run or handled, and `listening` says whether `me` handles it from now on.
     pub(super) fn run_commands(
@@ -145,6 +153,21 @@ impl Runtime {
             icon: modules.icon(&item.id).map(ToString::to_string),
             command: item.command.clone(),
             module: module.to_string(),
+        });
+        info.collect()
+    }
+
+    /// The categories of those apps, in the order a dock shows them, each with the icon the desk read,
+    /// if any.
+    pub(super) fn categories(&self) -> Vec<CategoryInfo> {
+        let groups = self.manifest.by_category(self.launchable()).into_iter();
+        let info = groups.map(|(category, apps)| CategoryInfo {
+            icon: self
+                .category_icons
+                .get(&category.key)
+                .map(ToString::to_string),
+            title: category.title,
+            apps: apps.iter().map(|app| app.id.to_string()).collect(),
         });
         info.collect()
     }

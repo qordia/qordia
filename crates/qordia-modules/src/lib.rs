@@ -28,7 +28,7 @@ mod tgz;
 pub use chain::{
     CHAIN_BUDGET, Chain, Expired, Outcome, STOP_TIMEOUT, STRIKES, Step, Stop, Strikes, Verdict,
 };
-pub use contributions::{Command, Contributions, DockItem, image_type};
+pub use contributions::{Command, Contributions, DockItem};
 pub use desk::{CHANNEL_BORDER, CHANNEL_ICON, CHANNEL_NAME, LOCALE, SYSTEM_LOCALE, THEME_MODE};
 pub use id::{DESK_ID, ModuleId};
 pub use interception::{Interception, Question, TimedOut};

@@ -9,6 +9,7 @@
 mod agents;
 mod apps;
 mod auth;
+mod categories;
 mod check;
 mod decode;
 mod desk_id;
@@ -16,6 +17,7 @@ mod endpoints;
 mod entry;
 mod error;
 mod hotkey;
+mod image;
 mod integrity;
 mod intents;
 mod listing;
@@ -37,6 +39,7 @@ use url::Url;
 
 pub use agents::{check_unmarked, intent_tool, is_tool_name, is_unseen};
 pub use apps::for_modules_only;
+pub use categories::Category;
 pub use check::{
     is_exact_version, is_identifier, is_module_id, is_plain, is_platform_id, key_path, not_blank,
     short_name, within,
@@ -47,6 +50,7 @@ pub use endpoints::{Endpoint, EndpointAuth, endpoint_tool};
 pub use entry::{ModuleEntry, ModuleSource};
 pub use error::{Issue, Issues, ManifestError};
 pub use hotkey::{Hotkey, hotkey_keys};
+pub use image::{image, image_type};
 pub use integrity::Integrity;
 pub use intents::{check_contexts, check_intents};
 pub use location::{Base, NetworkRefusal, check_network, is_loadable};

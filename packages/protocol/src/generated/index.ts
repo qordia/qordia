@@ -6,6 +6,7 @@ export type * from './catalog-v1';
 export type * from './error-v1';
 export type * from './fleet-v1';
 export type * from './ipc-qordia-agent-tool-v1';
+export type * from './ipc-qordia-category-info-v1';
 export type * from './ipc-qordia-choice-cancelled-v1';
 export type * from './ipc-qordia-choice-requested-v1';
 export type * from './ipc-qordia-command-info-v1';

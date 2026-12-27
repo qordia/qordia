@@ -24,6 +24,8 @@ use self::Grant::Listed;
 pub enum Command {
     /// List the desk's apps.
     ListApps,
+    /// List the categories of the desk's apps.
+    ListCategories,
     /// Launch an app.
     LaunchApp,
     /// Connect the window's FDC3 agent proxy to the desktop agent.
@@ -200,7 +202,7 @@ impl Command {
     /// Who may call it.
     pub(crate) const fn grant(self) -> Grant {
         match self {
-            Self::ListApps | Self::LaunchApp => Listed(Needs::AppsLaunch),
+            Self::ListApps | Self::ListCategories | Self::LaunchApp => Listed(Needs::AppsLaunch),
             Self::SignOut => Listed(Needs::AuthSignOut),
             Self::JoinChannel => Listed(Needs::ChannelsManage),
             Self::SaveWorkspace

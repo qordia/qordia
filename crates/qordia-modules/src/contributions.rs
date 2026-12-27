@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use qordia_core::Limit;
 use qordia_manifest::{
-    Base, Hotkey, Issue, Issues, check_contexts, check_intents, check_unmarked, not_blank,
+    Base, Hotkey, Issue, Issues, check_contexts, check_intents, check_unmarked, image, not_blank,
     short_name, within,
 };
 use qordia_types::manifest_v1::IntentHandler;
@@ -56,8 +56,7 @@ pub struct DockItem {
     pub id: String,
     /// Its name for people.
     pub title: String,
-    /// Its image, one [`image_type`] knows: a `file:` URL in the module's folder, or a network
-    /// URL.
+    /// Its [`image`](qordia_manifest::image()).
     pub icon: Option<Url>,
     /// The id of the command it runs, which any module may contribute.
     pub command: String,
@@ -192,16 +191,7 @@ fn dock_items(
             issues.push(Issue::new(at("command"), problem, fix));
         }
         let icon = record.icon.as_deref();
-        let icon = icon.and_then(|raw| issues.keep(base.resolve(raw, &at("icon"))));
-        let icon = icon.filter(|url| {
-            let known = image_type(url).is_some();
-            if !known {
-                let problem = format!("`{url}` is not an SVG, PNG, WebP or ICO image");
-                let fix = "use a file ending in .svg, .png, .webp or .ico";
-                issues.push(Issue::new(at("icon"), problem, fix));
-            }
-            known
-        });
+        let icon = icon.and_then(|raw| image(raw, &at("icon"), base, issues));
         items.push(DockItem {
             id: record.id.clone(),
             title: record.title.clone(),
@@ -211,22 +201,6 @@ fn dock_items(
         });
     }
     items
-}
-
-/// The media type of the dock icon at `url`, by the extension of its path.
-#[must_use]
-pub fn image_type(url: &Url) -> Option<&'static str> {
-    const TYPES: [(&str, &str); 4] = [
-        ("svg", "image/svg+xml"),
-        ("png", "image/png"),
-        ("webp", "image/webp"),
-        ("ico", "image/x-icon"),
-    ];
-    let (_, extension) = url.path().rsplit_once('.')?;
-    let known = TYPES
-        .iter()
-        .find(|(known, _)| known.eq_ignore_ascii_case(extension));
-    known.map(|(_, media)| *media)
 }
 
 fn actions(

@@ -39,6 +39,8 @@ pub enum Limit {
     ManifestBytes,
     /// Most apps in one manifest.
     Apps,
+    /// Most categories of apps one manifest describes.
+    Categories,
     /// Most workspaces in one manifest.
     Workspaces,
     /// Most app windows open at once, across all apps.
@@ -55,7 +57,7 @@ pub enum Limit {
     BundleFileBytes,
     /// Largest desk icon, in bytes (1 MiB).
     IconBytes,
-    /// Largest icon of a module's dock item, in bytes.
+    /// Largest icon of a dock item or a category, in bytes.
     DockIconBytes,
     /// Longest error message that crosses a boundary, in characters.
     ErrorMessageChars,

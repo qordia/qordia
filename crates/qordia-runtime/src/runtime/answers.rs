@@ -13,8 +13,8 @@ use qordia_types::shortcut_info_v1::ShortcutInfo;
 use qordia_types::theme_changed_v1::ThemeState;
 use qordia_types::windows_v1 as wire;
 use qordia_types::{
-    CommandInfo, DockItemInfo, GatewayEndpoint, GatewayReply, KeptCopy, ModuleInfo, PlatformError,
-    StringsInfo, User, WorkspaceInfo, manifest_v1,
+    CategoryInfo, CommandInfo, DockItemInfo, GatewayEndpoint, GatewayReply, KeptCopy, ModuleInfo,
+    PlatformError, StringsInfo, User, WorkspaceInfo, manifest_v1,
 };
 use serde::{Serialize, Serializer};
 use serde_json::Value;
@@ -48,6 +48,8 @@ pub enum Answer {
     Passed,
     /// `list_apps`.
     Apps(Vec<DeskApp>),
+    /// `list_categories`.
+    Categories(Vec<CategoryInfo>),
     /// `get_manifest`.
     Manifest(Box<manifest_v1::App>),
     /// `launch_app` and `current_window`.

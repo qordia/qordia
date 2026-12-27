@@ -104,15 +104,20 @@ pub(crate) fn desk_clash(clash: &Clash<'_>) -> Problem {
     Problem::new(clash.module, problem, fix)
 }
 
-/// Reports each of the desk's keys for a command the module does not have.
-pub(crate) fn unknown_commands(modules: &[Loaded], problems: &mut Vec<Problem>) {
-    for loaded in modules {
-        let own = &loaded.module.contributes.commands;
-        let unknown = loaded.entry.hotkeys.keys();
-        for name in unknown.filter(|name| !own.iter().any(|c| c.id == **name)) {
-            let problem = format!("it has no command `{name}` for the desk's hotkey");
-            let fix = "use the id of one of its commands";
-            problems.push(Problem::new(&loaded.module.id, problem, fix));
+/// Reports each of the desk's keys for a command, and icons for a dock item, that the module does
+/// not have.
+pub(crate) fn unknown_ids(modules: &[Loaded], problems: &mut Vec<Problem>) {
+    for Loaded { module, entry, .. } in modules {
+        let (commands, items) = (&module.contributes.commands, &module.contributes.dock_items);
+        let (keys, icons) = (entry.hotkeys.keys(), entry.icons.keys());
+        let keys = keys.filter(|id| !commands.iter().any(|c| c.id == **id));
+        let keys = keys.map(|id| (id, "command", "hotkey"));
+        let icons = icons.filter(|id| !items.iter().any(|d| d.id == **id));
+        let icons = icons.map(|id| (id, "dock item", "icon"));
+        for (id, kind, given) in keys.chain(icons) {
+            let problem = format!("it has no {kind} `{id}` for the desk's {given}");
+            let fix = format!("use the id of one of its {kind}s");
+            problems.push(Problem::new(&module.id, problem, fix));
         }
     }
 }

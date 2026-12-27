@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 export {
+  type CategoryInfo,
   type Choice,
   type ChoiceApp,
   type ChoiceProgram,

@@ -3,7 +3,7 @@
 
 use qordia_core::Limit;
 use qordia_manifest::Permission;
-use qordia_modules::{Contributions, InterceptionPoint, Module, Slot, image_type, parse};
+use qordia_modules::{Contributions, InterceptionPoint, Module, Slot, parse};
 use serde_json::{Value, json};
 use url::Url;
 
@@ -226,12 +226,6 @@ fn a_dock_icon_is_an_image_a_dock_shows() {
             "contributes.dockItems[0].icon: `file:///C:/desk/node_modules/@acme/audit/icon.gif` is not an SVG, PNG, WebP or ICO image"
         ]
     );
-    let url = |raw: &str| Url::parse(raw).unwrap();
-    assert_eq!(
-        image_type(&url("https://x.example/a/Icon.PNG")),
-        Some("image/png")
-    );
-    assert_eq!(image_type(&url("file:///C:/m/icon")), None);
 }
 
 #[test]

@@ -17,9 +17,10 @@ export const desk: Parameters<typeof createDesk>[0] = {
     { ...app('chart', 'Chart'), icons: [{ src: 'chart/icon.png' }] },
   ],
 };
-/** A desk that gives its apps categories, but for one. */
+/** A desk that gives its apps categories, but for one, and says how two of those show. */
 export const sorted: typeof desk = {
   ...desk,
+  categories: [{ name: 'news' }, { name: 'Market Data', title: 'Markets' }],
   apps: [
     { ...app('blotter', 'Blotter'), categories: ['orders', 'Market data'] },
     { ...app('chart', 'Chart'), categories: ['charts', 'Charts', ' '] },
@@ -41,7 +42,7 @@ export function set(values: Partial<Record<keyof typeof manifest.contributes.set
 type Permission = ModuleInfo['permissions'][number];
 
 /**
- * The manifest of the dock, `own`, with the id `id` and its command's to match, asking for the
+ * The manifest of the dock, `own`, with the id `id` and those of what it contributes to match, asking for the
  * permissions it does but `withheld`, as a desk that does not grant those gives it.
  */
 export function renamed(
@@ -49,9 +50,9 @@ export function renamed(
   withheld: readonly Permission[] = [],
   own = manifest as ModuleManifest,
 ): ModuleManifest {
-  const commands = [{ id: `${id}.show`, title: 'Show the dock', tray: true }];
+  const its = JSON.parse(JSON.stringify(own).replaceAll(own.id, id)) as ModuleManifest;
   const permissions = (own.permissions ?? []).filter((granted) => !withheld.includes(granted));
-  return { ...own, id, permissions, contributes: { ...own.contributes, commands } };
+  return { ...its, permissions };
 }
 
 /** The element `selector` finds, once there is one. */
@@ -66,6 +67,13 @@ export async function found(selector: string): Promise<HTMLElement> {
 /** The button of `appId`, named `name`. */
 export const buttonOf = (appId: string, name: string) =>
   found(`[data-app="${appId}"] > .q-dock-tile[aria-label="${name}"]`);
+
+/** The button that opens the menu. */
+export const opener = () => found('main [aria-label="All apps"]:not(.q-dock-group)');
+/** The menu, once the dock has one. */
+export const panel = () => document.querySelector<HTMLElement>('.q-dock-menu');
+/** The name of what has the keyboard. */
+export const focused = () => document.activeElement?.getAttribute('aria-label');
 
 /** Right-clicks `button`, and answers whether the browser would show its own menu. */
 export const rightClick = (button: HTMLElement) =>

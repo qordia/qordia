@@ -2,6 +2,7 @@
 #![cfg(test)]
 
 mod agents;
+mod categories;
 mod endpoints;
 mod extensions;
 mod modules;
@@ -285,6 +286,10 @@ fn collection_caps_hold_at_the_boundary() {
     capped("modules", Limit::Modules, |count| {
         let each = items(count, |n| format!(r#"{{"source": "m{n}"}}"#));
         manifest("", "", &format!(r#", "modules": [{each}]"#))
+    });
+    capped("categories", Limit::Categories, |count| {
+        let each = items(count, |n| format!(r#"{{"name": "c{n}"}}"#));
+        manifest("", "", &format!(r#", "categories": [{each}]"#))
     });
     let intents = "apps[0].interop.intents.listensFor";
     capped(intents, Limit::IntentsPerApp, |count| {

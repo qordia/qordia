@@ -9,8 +9,11 @@ import {
   buttonOf,
   cleanUp,
   desk,
+  focused,
   found,
   lays,
+  opener,
+  panel,
   set,
   shown,
   shows,
@@ -23,8 +26,6 @@ afterEach(cleanUp);
 
 const docked = (on = sorted, settings = {}) =>
   createDesk(on, { modules: [{ manifest: set(settings), definition: dock }] });
-const opener = () => found('main [aria-label="All apps"]:not(.q-dock-group)');
-const panel = () => document.querySelector<HTMLElement>('.q-dock-menu');
 /** Opens the menu, by mouse, or as a key does. */
 async function open(detail = 1): Promise<HTMLElement> {
   const button = await opener();
@@ -61,8 +62,8 @@ describe("the dock's menu", () => {
       ...[...section.querySelectorAll('.q-dock-name')].map((name) => name.textContent),
     ]);
     expect(sections).toEqual([
+      ['Markets', 'Blotter', 'Quotes'],
       ['Orders', 'Blotter'],
-      ['Market data', 'Blotter', 'Quotes'],
       ['Charts', 'Chart'],
       ['Other', 'Notes'],
     ]);
@@ -136,16 +137,15 @@ describe("the dock's menu, by keyboard", () => {
   it('has the keyboard on its first app, and moves it with the arrow keys', async () => {
     await docked();
     await open(0);
-    const names = () => document.activeElement?.getAttribute('aria-label');
-    expect(names()).toBe('Blotter');
+    expect(focused()).toBe('Blotter');
     // The Enter that opened the menu, held, presses nothing.
     expect(press('Enter', { repeat: true })).toBe(false);
     expect(press('Enter')).toBe(true);
     const visited = ['End', 'ArrowDown', 'ArrowDown', 'ArrowDown'].map((key) => {
       press(key);
-      return names();
+      return focused();
     });
-    expect(visited).toEqual(['Notes', 'Blotter', 'Blotter', 'Quotes']);
+    expect(visited).toEqual(['Notes', 'Blotter', 'Quotes', 'Blotter']);
   });
 });
 

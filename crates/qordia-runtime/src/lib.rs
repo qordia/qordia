@@ -54,6 +54,8 @@ pub use events::{Bridge, Event, EventSink, Hotkeys, SystemNotifier};
 #[cfg(not(target_arch = "wasm32"))]
 pub use files::{ListError, ListedFile, ReadError, inside, list_files, read_file};
 #[cfg(not(target_arch = "wasm32"))]
+pub use icons::load_category_icons;
+#[cfg(not(target_arch = "wasm32"))]
 pub use kept::KeptManifests;
 #[cfg(not(target_arch = "wasm32"))]
 pub use keys::{KeyError, forget_key, keep_key};

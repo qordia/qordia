@@ -23,6 +23,9 @@ pub struct ModuleEntry {
     pub settings: serde_json::Map<String, serde_json::Value>,
     /// Keys for its commands, by command id, not yet checked against those it contributes.
     pub hotkeys: BTreeMap<String, Hotkey>,
+    /// Icons for its dock items, each an [`image`](crate::image()), by item id, not yet checked against
+    /// those it contributes.
+    pub icons: BTreeMap<String, Url>,
 }
 
 impl ModuleEntry {
@@ -36,6 +39,7 @@ impl ModuleEntry {
             roles: BTreeSet::new(),
             settings: serde_json::Map::new(),
             hotkeys: BTreeMap::new(),
+            icons: BTreeMap::new(),
         }
     }
 }

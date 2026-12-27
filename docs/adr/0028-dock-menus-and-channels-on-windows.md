@@ -3,7 +3,7 @@
 - Status: accepted
 - Date: 2026-12-25, changed 2026-12-26 once people had seen it: an app has one button, and which signs
   of its channel a window has by default; and 2026-12-27: one menu of all apps, not one for each category,
-  which is a panel of its own beside a floating dock
+  which is a panel of its own beside a floating dock, and icons for categories and buttons
 - Milestone: none yet; Part D of the build plan has window management
 - Changes: ADR 0009, where a module keeps no state of its own but its settings
 
@@ -27,10 +27,17 @@ settings. Three things that people who come from other desktops ask for are stil
   over it: the bar grows only by a few buttons, while a taller window along an edge would cover the
   windows under it from end to end.
 - **One menu has all the apps, under the `categories` their manifest entries have.** Its button is the
-  dock's first. A button for each category would need an icon that categories do not have: along a side
+  dock's first. A button for each category would need an icon, which a category may not have: along a side
   of the screen, Market data and Messages would both be an M. And the bar would grow with each category.
   Beside the menu, the bar has the apps that are pinned or open. An app with no category keeps its button,
   so a desk that gives none looks as it did.
+- **The desk names, orders and draws the categories, and may change any icon in the dock.** Its manifest
+  lists `categories`, each with a title and an icon if it has them, and gives a module's dock items other
+  icons by their ids, as it gives commands other keys. **All apps** is a dock item with a command like any
+  other, so its icon and its key change the same way; the dock keeps it first. The runtime works out which
+  apps are in which category, and tells only a module that may open apps, and only of the user's own: a
+  category's title would else tell people of apps they do not have. An icon is a file the desk reads as it
+  opens, not a name from a set of ours, as every desk has a brand.
 - **The menu is part of the dock's own window.** The window grows away from its edge as the menu opens, and
   shrinks as it closes. The menu then has the theme's look, the icons of apps, and closes at Escape or
   once the user goes elsewhere, as the launcher does. The kernel opens no second window for it.

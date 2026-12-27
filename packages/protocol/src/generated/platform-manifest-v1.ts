@@ -137,6 +137,10 @@ export interface PlatformManifest {
    */
   apps: App[];
   /**
+   * How the desk groups its apps, in this order: the title and icon of each of the `categories` that apps have. One that no app has is not shown, and those left out come after these, under their own names.
+   */
+  categories?: Category[];
+  /**
    * Named sets of apps to open together.
    */
   workspaces?: Workspace[];
@@ -539,6 +543,26 @@ export interface AppAgent {
   endpoints?: string[];
 }
 /**
+ * A category of apps, as the desk shows it.
+ *
+ * This interface was referenced by `PlatformManifest`'s JSON-Schema
+ * via the `definition` "Category".
+ */
+export interface Category {
+  /**
+   * The category as apps have it in their `categories`, such as `market data`, in capitals or not.
+   */
+  name: string;
+  /**
+   * Its name for people. Defaults to `name`, with a capital first letter.
+   */
+  title?: string;
+  /**
+   * Its image, an SVG, PNG, WebP or ICO file of at most 64 KiB: a path relative to this manifest, or an https URL.
+   */
+  icon?: string;
+}
+/**
  * A named set of apps to open together.
  *
  * This interface was referenced by `PlatformManifest`'s JSON-Schema
@@ -597,6 +621,12 @@ export interface Module {
    * Keys for the module's commands, by command id, in place of those it declares, such as `{ "qordia.launcher.show": "Ctrl+Alt+Space" }`.
    */
   hotkeys?: {
+    [k: string]: string;
+  };
+  /**
+   * Icons for the module's dock items, by item id, in place of those it declares, such as `{ "qordia.launcher.dock": "./icons/search.svg" }`. Each is an SVG, PNG, WebP or ICO file of at most 64 KiB: a path relative to this manifest, or an https URL.
+   */
+  icons?: {
     [k: string]: string;
   };
 }

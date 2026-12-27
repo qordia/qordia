@@ -1,5 +1,5 @@
 import type { Listener } from '@finos/fdc3-standard';
-import type { CommandInfo, Connection, DockItemInfo } from '@qordia/protocol';
+import type { CategoryInfo, CommandInfo, Connection, DockItemInfo } from '@qordia/protocol';
 
 import { listeningEach } from './listen';
 
@@ -19,8 +19,14 @@ export interface Commands {
   list(): Promise<CommandInfo[]>;
 }
 
-/** The buttons the desk's modules contribute for a dock. */
+/** What a dock shows: the buttons the desk's modules contribute, and how the desk groups its apps. */
 export interface Dock {
+  /**
+   * The categories of the apps that `windows.apps()` lists, in the order to show them: those that the
+   * desk's manifest describes, with their titles and icons, then the others. An app may be in several,
+   * or in none. Needs the `apps.launch` permission.
+   */
+  categories(): Promise<CategoryInfo[]>;
   /** The dock items, in the order to show them. Each runs its command with `commands.execute`. */
   items(): Promise<DockItemInfo[]>;
 }
@@ -45,7 +51,10 @@ export function createCommands(connection: Connection): Commands {
   };
 }
 
-/** The dock items over `connection`. */
+/** What a dock shows, over `connection`. */
 export function createDock(connection: Connection): Dock {
-  return { items: () => connection.invoke('list_dock_items') };
+  return {
+    categories: () => connection.invoke('list_categories'),
+    items: () => connection.invoke('list_dock_items'),
+  };
 }

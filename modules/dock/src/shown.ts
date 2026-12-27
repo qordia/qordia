@@ -1,5 +1,5 @@
 import type { Channel } from '@finos/fdc3-standard';
-import type { DeskApp, WindowInfo } from '@qordia/module';
+import type { CategoryInfo, DeskApp, WindowInfo } from '@qordia/module';
 
 import type { ShownApp } from './entry';
 import type { Shows } from './look';
@@ -8,6 +8,10 @@ import type { Shows } from './look';
 export interface Desk {
   /** The desk's apps, or none if the dock may not open any. */
   apps: readonly DeskApp[];
+  /** The categories of those apps, in the desk's order. */
+  categories: readonly CategoryInfo[];
+  /** The icon that the desk gives the menu's button, if any. */
+  menuIcon: string | undefined;
   channels: readonly Channel[];
   /** Whether the dock may open apps, and put their windows on channels. */
   launches: boolean;
@@ -72,14 +76,15 @@ export function settle(state: State, shown: readonly ShownApp[]): void {
   }
 }
 
-/** Whether the desk gives any of `apps` a category. */
-export function grouped(apps: readonly DeskApp[]): boolean {
-  return apps.some(({ categories }) => categories !== undefined);
+/** The apps in none of the desk's categories, which the menu has under a heading of their own. */
+export function unsorted({ apps, categories }: Desk): DeskApp[] {
+  const sorted = new Set(categories.flatMap((category) => category.apps));
+  return apps.filter(({ appId }) => !sorted.has(appId));
 }
 
 /** Whether the dock has a menu: on a desk that gives its apps categories, where its settings say so. */
-export function hasMenu({ apps }: Desk, { showMenu }: State): boolean {
-  return showMenu && grouped(apps);
+export function hasMenu({ categories }: Desk, { showMenu }: State): boolean {
+  return showMenu && categories.length > 0;
 }
 
 /** The user's pins, if they can pin apps and the dock has read them. */
@@ -101,7 +106,7 @@ export function shownApp({ apps }: Desk, state: State, appId: string): ShownApp 
 export function shownApps(desk: Desk, state: State): ShownApp[] {
   const { apps } = desk;
   const pinned = pinsOf(state)?.filter((id) => apps.some(({ appId }) => appId === id)) ?? [];
-  const listed = apps.filter(({ categories }) => !(state.showMenu && categories !== undefined));
+  const listed = state.showMenu ? unsorted(desk) : apps;
   const others = [...(state.showApps ? listed : []), ...(state.showWindows ? state.open : [])];
   const ids = new Set([...pinned, ...others.map(({ appId }) => appId)]);
   return [...ids].map((appId) => shownApp(desk, state, appId));

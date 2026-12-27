@@ -148,7 +148,7 @@ impl Registry {
         debug_assert!(listed.len() <= Limit::Modules.max());
         let mut problems = Vec::new();
         let modules = resolve::accept(listed, apps, runtime, &mut problems);
-        keys::unknown_commands(&modules, &mut problems);
+        keys::unknown_ids(&modules, &mut problems);
         let mut registry = Self {
             modules,
             ..Self::default()

@@ -173,12 +173,10 @@ impl Runtime {
         let args: Args = read(all)?;
         match command {
             Command::ListApps => {
-                // Those it can launch: not one that runs outside the desk.
-                let apps = self.apps().filter(|app| app.source.has_windows());
-                Ok(Next::Answer(Answer::Apps(
-                    apps.map(DeskApp::from).collect(),
-                )))
+                let apps = self.launchable().map(DeskApp::from);
+                Ok(Next::Answer(Answer::Apps(apps.collect())))
             }
+            Command::ListCategories => Ok(Next::Answer(Answer::Categories(self.categories()))),
             Command::LaunchApp => {
                 let app = AppId::parse(&need(args.app_id, "appId")?)?;
                 let position = args.position.map(Position::try_from).transpose()?;

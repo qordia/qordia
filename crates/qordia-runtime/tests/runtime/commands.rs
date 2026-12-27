@@ -1,9 +1,6 @@
 //! Commands and dock items that modules contribute: any module lists and runs them, and only the
 //! module of a command handles it.
 
-use std::fs;
-use std::path::Path;
-
 use qordia_core::InstanceId;
 use qordia_permissions::Command;
 use qordia_types::ErrorCode;
@@ -11,11 +8,8 @@ use serde_json::{Value, json};
 
 use qordia_windows::fakes::Request;
 
-use qordia_auth::fakes::MemorySecrets;
-
 use crate::choosing::{heard, heard_by, signed_in_with, started, window};
-use crate::loading::{listing, load_listed, unmanaged};
-use crate::support::{Answered, Desk, no_fetch};
+use crate::support::{Answered, Desk};
 
 /// A module with a command that the user may run from a dock.
 pub(crate) fn audit() -> Value {
@@ -234,38 +228,4 @@ fn nothing_runs_while_the_desk_is_locked() {
     assert_eq!(locked.0, ErrorCode::Unauthenticated);
     desk.come_back();
     assert!(run(&desk, &dock, "acme.audit.show").ok().is_null());
-}
-
-/// The icon of the audit log's dock item, once a desk in `root` loads the module, which is in
-/// `root/modules/audit`.
-fn loaded_icon(root: &Path) -> Option<String> {
-    let desk = listing(&json!([{"source": "./modules/audit"}]));
-    let at = root.join("qordia.json");
-    let (_, registry, left_out) = load_listed(
-        &at,
-        &desk,
-        &no_fetch(),
-        None,
-        false,
-        &unmanaged(),
-        &MemorySecrets::default(),
-    );
-    assert!(left_out.is_empty(), "{left_out:?}");
-    registry.icon("acme.audit.dock").map(ToString::to_string)
-}
-
-#[test]
-fn a_dock_icon_in_the_module_folder_is_read_into_a_data_url() {
-    let root = tempfile::tempdir().unwrap();
-    let folder = root.path().join("modules/audit");
-    fs::create_dir_all(&folder).unwrap();
-    fs::write(folder.join("qordia-module.json"), audit().to_string()).unwrap();
-    fs::write(folder.join("icon.svg"), "<svg/>").unwrap();
-    let data = "data:image/svg+xml;base64,PHN2Zy8+";
-    assert_eq!(loaded_icon(root.path()).as_deref(), Some(data));
-
-    fs::write(folder.join("icon.svg"), vec![b'x'; 64 * 1024 + 1]).unwrap();
-    assert_eq!(loaded_icon(root.path()), None, "a large icon is left out");
-    fs::remove_file(folder.join("icon.svg")).unwrap();
-    assert_eq!(loaded_icon(root.path()), None, "a missing icon is left out");
 }
