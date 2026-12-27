@@ -48,7 +48,7 @@ export type {
 } from '@qordia/platform';
 export type { Catalogs, OwnCatalogs, Strings, Values } from '@qordia/i18n';
 export type { Commands, Dock } from './commands';
-export type { Inspector, ModuleAuth, ModuleContext, ThisWindow } from './context';
+export type { Inspector, ModuleAuth, ModuleContext, PartedPlacement, ThisWindow } from './context';
 export { type ModuleDefinition, defineModule, runModule } from './define';
 export type { ChoiceRequest, IntentChoices } from './intents';
 export type { Broadcast, Interceptors, Verdict } from './interceptors';

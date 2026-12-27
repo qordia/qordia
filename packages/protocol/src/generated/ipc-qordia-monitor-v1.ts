@@ -16,7 +16,7 @@ export interface Monitor {
   dpi: number;
 }
 /**
- * A part of the desktop, from the top left of the primary monitor.
+ * A part of the desktop, from the top left of the primary monitor, or of a window, from its own.
  *
  * This interface was referenced by `Monitor`'s JSON-Schema
  * via the `definition` "Rect".

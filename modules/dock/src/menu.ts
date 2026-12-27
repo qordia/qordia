@@ -2,18 +2,24 @@ import type { DeskApp } from '@qordia/module';
 import { moveByKeys, tokenVar } from '@qordia/ui-kit';
 
 import { PIN, type ShownApp, mark } from './entry';
-import { dismisses, face, group, labelled, named, relabel, strokes } from './parts';
+import { dismisses, face, group, labelled, named, px, relabel, strokes } from './parts';
 import { grouped } from './shown';
 import type { OwnStrings } from './strings';
-import { COLUMN, GAP, PADDING } from './unfold';
+import { APART, COLUMN, GAP, PADDING } from './unfold';
 
 const border = tokenVar('color.border');
-const px = (length: number) => `${String(length)}px`;
 
 export const MENU_CSS = `
+body {
+  /* What the page has over the window's size at its end, as it is in whole logical pixels. */
+  --dock-past: max(0px, calc(100vw - var(--dock-wide, 100vw)));
+  --dock-under: max(0px, calc(100vh - var(--dock-high, 100vh)));
+  /* Where the menu starts, from the bar's edge of the window. */
+  --dock-beyond: var(--dock-thick);
+}
 .q-dock-menu {
   position: fixed;
-  inset: 0;
+  inset: 0 var(--dock-past) var(--dock-under) 0;
   box-sizing: border-box;
   overflow: hidden auto;
   border: 0 solid ${border};
@@ -22,12 +28,23 @@ export const MENU_CSS = `
 /* Until the window makes room for it, so that it neither covers the bar nor takes a press meant for it. */
 body:not([data-menu]) > .q-dock-menu { opacity: 0; pointer-events: none; }
 /* The menu fills the window but for the bar, which stays where it is as the window grows. */
-[data-menu='below'] > .q-dock-menu { top: var(--dock-thick); border-top-width: 1px; }
-[data-menu='above'] > .q-dock-menu { bottom: var(--dock-thick); border-bottom-width: 1px; }
-[data-menu='right'] > .q-dock-menu { left: var(--dock-thick); border-left-width: 1px; }
-[data-menu='left'] > .q-dock-menu { right: var(--dock-thick); border-right-width: 1px; }
-[data-menu='above'] > main { top: auto; bottom: 0; }
-[data-menu='left'] > main, [data-ends] > main { left: auto; right: 0; }
+[data-menu='below'] > .q-dock-menu { top: var(--dock-beyond); border-top-width: 1px; }
+[data-menu='above'] > .q-dock-menu {
+  bottom: calc(var(--dock-beyond) + var(--dock-under));
+  border-bottom-width: 1px;
+}
+[data-menu='right'] > .q-dock-menu { left: var(--dock-beyond); border-left-width: 1px; }
+[data-menu='left'] > .q-dock-menu {
+  right: calc(var(--dock-beyond) + var(--dock-past));
+  border-right-width: 1px;
+}
+[data-menu='above'] > main { top: auto; bottom: var(--dock-under); }
+[data-menu='left'] > main { left: auto; right: var(--dock-past); }
+[data-ends] > main { left: auto; right: calc(var(--dock-past) + var(--dock-spare)); }
+/* A panel of its own, with a line all around it that takes no room from its columns. */
+[data-apart] { --dock-beyond: calc(var(--dock-thick) + ${px(APART)}); }
+[data-apart] > .q-dock-menu { outline: 1px solid ${border}; outline-offset: -1px; }
+[data-menu][data-apart] > .q-dock-menu { border-width: 0; }
 .q-dock-sections {
   box-sizing: border-box;
   padding: 0 ${px(PADDING.right)} 10px ${px(PADDING.left)};

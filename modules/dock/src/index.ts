@@ -17,6 +17,7 @@ import { MENU_CSS } from './menu';
 import { CSS, group, signOutTile, tile } from './parts';
 import { failed, placeLeft, placement } from './placement';
 import { type Context, english } from './strings';
+import { STEP } from './unfold';
 
 /** The events after which the dock lists the open windows again. */
 const CHANGES = ['app.launched', 'app.closed', 'window.channelChanged'] as const;
@@ -103,7 +104,8 @@ export default defineModule({
     // while its menu is open. The bar of one along an edge always fits its window.
     const { main } = bar;
     new ResizeObserver(() => {
-      if (!menu.panel.hidden || Math.abs(main.offsetWidth - globalThis.innerWidth) > 1) {
+      const spare = globalThis.innerWidth - main.offsetWidth;
+      if (!menu.panel.hidden || spare < 0 || spare > STEP) {
         settle();
       }
     }).observe(main);

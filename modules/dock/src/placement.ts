@@ -133,6 +133,18 @@ async function keeps(
   return strip !== null && state.keepsStrips;
 }
 
+/**
+ * Puts a dock that keeps its edge back on its strip once its menu has closed, and answers whether it did.
+ * The desk puts it there too as the dock asks for its strip again, but holds nothing still as it does.
+ */
+async function returns(bar: Bar, { shown }: Placing, look: Look, folding: Folder) {
+  if (!folding.closes || !shown.kept) {
+    return false;
+  }
+  await folding.fold((monitors) => spot(monitors, bar, look, undefined, { kept: true }));
+  return true;
+}
+
 /** One turn of placing the dock as its settings say: see `placement`. */
 async function turn(
   ctx: ModuleContext,
@@ -150,8 +162,8 @@ async function turn(
     // A dock that shows comes out, and hides again once the pointer is away.
     hiding.reveal();
   }
-  const asks = due !== undefined || (folding.closes && state.shown.kept);
-  const kept = await keeps(ctx, state, now, asks);
+  const returned = await returns(bar, state, now, folding);
+  const kept = await keeps(ctx, state, now, due !== undefined || returned);
   // A dock nobody moved stays in the middle, but holds still as the user presses its buttons.
   let at = kept ? undefined : (state.at ?? (document.hasFocus() ? state.rest : undefined));
   const find = (monitors: Monitor[]) => {

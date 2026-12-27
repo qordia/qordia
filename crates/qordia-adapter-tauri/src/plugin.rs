@@ -25,6 +25,8 @@ use crate::host::Hidden;
 use crate::own_pages::says_stopped;
 use crate::pages::{self, Pages};
 use crate::reports::{self, News, Reports};
+#[cfg(windows)]
+use crate::steady;
 use crate::{calls, desk, instance_of, page_of};
 
 /// The plugin's name. Its commands are `plugin:qordia|<command>`, and its permissions
@@ -81,6 +83,9 @@ fn page_starts<R: Runtime>(app: &AppHandle<R>, instance: &InstanceId, url: &Url)
         }
     }
     pages::gone(app, instance);
+    // The parts of the window that show are those the page before asked for.
+    #[cfg(windows)]
+    steady::uncut(app, instance);
 }
 
 fn window_event<R: Runtime>(app: &AppHandle<R>, label: &str, event: &WindowEvent) {
@@ -99,6 +104,10 @@ fn window_event<R: Runtime>(app: &AppHandle<R>, label: &str, event: &WindowEvent
                 && let Some(window) = app.get_webview_window(label)
             {
                 edges::hold(&window, &instance);
+                #[cfg(windows)]
+                if matches!(event, WindowEvent::Resized(_)) {
+                    steady::resized(&window, &instance);
+                }
             }
             reports.add(instance, News::Changed);
         }
@@ -106,6 +115,8 @@ fn window_event<R: Runtime>(app: &AppHandle<R>, label: &str, event: &WindowEvent
         WindowEvent::ScaleFactorChanged { .. } => frame::rescaled(app, label),
         WindowEvent::Destroyed => {
             edges::release(app, &instance);
+            #[cfg(windows)]
+            steady::gone(&instance);
             frame::gone(app, label);
             reports.gone(instance);
         }

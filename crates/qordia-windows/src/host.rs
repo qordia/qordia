@@ -1,11 +1,13 @@
 //! The `WindowHost` port and what flows across it.
 
 use qordia_core::{InstanceId, Srgb8};
+use qordia_types::placed_window_v1::PlacedWindow;
 use qordia_types::theme_v1::Backdrop;
 
 use crate::edge::Strip;
 use crate::geometry::{Corner, Position, Size};
 use crate::monitor::Monitor;
+use crate::placement::Placement;
 use crate::spec::WindowSpec;
 use crate::text::{DeskText, Question, StoppedText};
 
@@ -48,6 +50,36 @@ pub trait WindowHost: Send + Sync {
     ///
     /// As [`Self::close`].
     fn resize(&self, instance: &InstanceId, size: Size) -> Result<(), HostError>;
+
+    /// Requests that the window of `instance`, a module's, move and its content change size as `placement`
+    /// says, as one change, and that only its parts show from then on, until its size changes any other
+    /// way: all of it if there are none. A host that waits holds a still picture of what stays in place until
+    /// the page has drawn at its new size ([`Self::settled`]), or for a moment if it never says so.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::close`].
+    fn place(
+        &self,
+        instance: &InstanceId,
+        placement: &Placement,
+    ) -> Result<PlacedWindow, HostError> {
+        self.move_to(instance, Spot::Position(placement.at))?;
+        self.resize(instance, placement.size)?;
+        Ok(PlacedWindow {
+            cut: false,
+            waits: false,
+        })
+    }
+
+    /// Notes that the page of `instance` has drawn at the size that [`Self::place`] gave its window.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::close`].
+    fn settled(&self, _instance: &InstanceId) -> Result<(), HostError> {
+        Ok(())
+    }
 
     /// Requests that the window of `instance` come to the front with the keyboard. The host
     /// reports [`HostEvent::Focused`] once it has.

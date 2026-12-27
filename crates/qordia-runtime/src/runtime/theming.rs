@@ -3,7 +3,8 @@
 
 use qordia_core::lock;
 use qordia_manifest::ModeChoice;
-use qordia_modules::{DESK_ID, Declared, THEME_MODE, setting_id};
+use qordia_modules::{DESK_ID, Declared, Loaded, THEME_MODE, setting_id};
+use qordia_permissions::Principal;
 use qordia_theme::{Backdrop, Mode, Resolved, SystemLook, ThemeFile, ThemeStack};
 use qordia_types::theme_changed_v1::{
     ThemeChanged, ThemeChangedType, ThemeInfo, ThemeMode, ThemeState,
@@ -15,6 +16,7 @@ use serde_json::Value;
 
 use super::Runtime;
 use super::calls::read;
+use super::modules::of;
 use crate::error::RuntimeError;
 use crate::events::Event;
 
@@ -43,10 +45,14 @@ impl Runtime {
         self
     }
 
-    /// `get_theme`: the desk's look, as pages last heard of it, else as it is now.
-    pub(super) fn get_theme(&self) -> Result<ThemeState, RuntimeError> {
+    /// `get_theme`: the desk's look, as pages last heard of it, else as it is now, for `who`.
+    pub(super) fn get_theme(&self, who: Principal<'_>) -> Result<ThemeState, RuntimeError> {
         let shown = lock(&self.appearance).shown.clone();
-        shown.map_or_else(|| self.look_now().map(|(state, _)| state), Ok)
+        let mut state = shown.map_or_else(|| self.look_now().map(|(state, _)| state), Ok)?;
+        if !takes_backdrop(who) {
+            state.backdrop = Backdrop::None;
+        }
+        Ok(state)
     }
 
     /// The desk's look now, and the frame of its windows in it.
@@ -135,10 +141,12 @@ impl Runtime {
         self.theme_changed();
     }
 
-    /// Whether module windows are built see-through, for the theme's backdrop to show behind them.
-    pub(super) fn translucent(&self) -> bool {
+    /// Whether the windows of the module `loaded` are built see-through, for the theme's backdrop to
+    /// show behind them.
+    pub(super) fn translucent(&self, loaded: &Loaded) -> bool {
         let theme = self.theme.as_ref();
-        theme.is_some_and(|theme| theme.package().backdrop() != Backdrop::None)
+        takes_backdrop(Principal::Module(loaded))
+            && theme.is_some_and(|theme| theme.package().backdrop() != Backdrop::None)
     }
 
     /// The desk's theme for the pages of a new window.
@@ -177,11 +185,20 @@ impl Runtime {
             }
             appearance.shown = Some(state.clone());
         }
-        let event = Event::ThemeChanged(Box::new(ThemeChanged {
-            type_: ThemeChangedType::ThemeChanged,
-            theme: state,
-        }));
-        self.announce(&event, &self.audience(|_| true));
+        let changed = |theme| {
+            let type_ = ThemeChangedType::ThemeChanged;
+            Event::ThemeChanged(Box::new(ThemeChanged { type_, theme }))
+        };
+        // With no backdrop, every page gets the same.
+        let plain = (state.backdrop != Backdrop::None).then(|| ThemeState {
+            backdrop: Backdrop::None,
+            ..state.clone()
+        });
+        let told = self.audience(|who| plain.is_none() || takes_backdrop(who));
+        self.announce(&changed(state), &told);
+        if let Some(plain) = plain {
+            self.announce(&changed(plain), &self.audience(|who| !takes_backdrop(who)));
+        }
         self.ports.host.set_frame(frame);
     }
 
@@ -228,6 +245,13 @@ impl Runtime {
         let own = self.all_modules.own(THEME_MODE);
         own.ok_or_else(|| RuntimeError::UnknownSetting(setting_id(DESK_ID, THEME_MODE)))
     }
+}
+
+/// Whether the windows of `who` have the theme's backdrop, if any module's does: a module's manifest may
+/// say that its window has none.
+fn takes_backdrop(who: Principal<'_>) -> bool {
+    let window = of(who).and_then(|loaded| loaded.module.window);
+    window.is_none_or(|window| window.backdrop)
 }
 
 /// `mode` as pages get it.

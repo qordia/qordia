@@ -34,8 +34,6 @@ struct Args {
     scopes: Option<Vec<String>>,
     name: Option<Key>,
     role: Option<String>,
-    shown: Option<bool>,
-    focus: Option<bool>,
     reserved: Option<ReservedEdge>,
     app_intents: Option<Vec<AppIntent>>,
     context: Option<Map<String, Value>>,
@@ -271,11 +269,10 @@ impl Runtime {
                 self.show_window(me, false, false)?;
                 Ok(Next::Answer(Answer::Passed))
             }
-            (Command::ShowWindow, Principal::Module(_)) => {
-                let (shown, focus) = (need(args.shown, "shown")?, args.focus.unwrap_or(false));
-                self.show_window(me, shown, focus)?;
-                Ok(Next::Answer(Answer::Passed))
-            }
+            (
+                Command::ShowWindow | Command::PlaceWindow | Command::SettleWindow,
+                Principal::Module(_),
+            ) => self.control_own(me, command, all).map(Next::Answer),
             (Command::ListenChoices | Command::AnswerChoice, Principal::Module(_)) => {
                 self.run_choices(me, command, all)?;
                 Ok(Next::Answer(Answer::Passed))
@@ -324,7 +321,7 @@ impl Runtime {
         match command {
             Command::ListWindows => return Ok(Answer::Windows(self.windows_for(who)?)),
             Command::ListMonitors => return Ok(Answer::Monitors(self.monitors_seen_by(me))),
-            Command::GetTheme => return Ok(Answer::Theme(Box::new(self.get_theme()?))),
+            Command::GetTheme => return Ok(Answer::Theme(Box::new(self.get_theme(who)?))),
             Command::SetThemeMode => self.set_theme_mode(all)?,
             Command::ReserveEdge => {
                 return Ok(Answer::Whether(self.reserve_edge(me, args.reserved)?));

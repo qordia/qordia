@@ -159,7 +159,8 @@ Windows 11 lets an app set; winsafe wraps that call safely, so `qordia-sys-windo
 Elsewhere the title bar is light or dark. A theme may put Mica or Acrylic behind module windows
 and their title bars, from Windows 11 22H2 while its transparency effects are on and outside high
 contrast. Those windows are built see-through, and their pages leave their background clear while
-`ThemeState.backdrop` names one. App windows never get one, as their pages would show through.
+`ThemeState.backdrop` names one. App windows never get one, as their pages would show through. Nor does
+the window of a module whose manifest says so, as the dock's does (ADR 0010).
 The tray icon, the splash shown while the desk starts, the About box and the icon of system
 notifications come from the theme's assets; the desk's own `platform.icon` still wins over the
 theme's icons, and its windows show the theme's `appIcon` when it has none or it does not load.

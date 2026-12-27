@@ -4,7 +4,7 @@
 //! whose webviews are clear only while it shows. All are drawn on the event loop, so whoever sets
 //! the frame never waits for it.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Mutex;
 
 use qordia_core::{InstanceId, lock};
@@ -15,16 +15,29 @@ use tauri::{AppHandle, Manager, Runtime, Theme, Webview, WebviewWindow, Window};
 
 use crate::{channel_icon, channel_menu};
 
-/// The frame the desk's windows draw, and how each app window looks, by label.
+/// The frame the desk's windows draw, and how each of them differs, by label.
 #[derive(Default)]
-pub(crate) struct DeskFrame(Mutex<(Frame, BTreeMap<String, WindowLook>)>);
+pub(crate) struct DeskFrame(Mutex<Drawn>);
+
+#[derive(Default)]
+struct Drawn {
+    frame: Frame,
+    /// How each app window was last asked to look.
+    looks: BTreeMap<String, WindowLook>,
+    /// The windows built see-through, which alone show the frame's backdrop.
+    clear: BTreeSet<String>,
+}
 
 impl DeskFrame {
     /// The frame that the window labelled `label` draws: in the colours for agents if one changed it,
     /// where the theme gives those, and with its own border, but the system's where the frame has no
-    /// colours.
+    /// colours; and with no backdrop unless it is see-through.
     fn of(&self, label: &str) -> Frame {
-        let (frame, looks) = &*lock(&self.0);
+        let Drawn {
+            frame,
+            looks,
+            clear,
+        } = &*lock(&self.0);
         let look = looks.get(label);
         let by_agent = look.is_some_and(|look| look.by_agent);
         let agents = frame.agent_colors.filter(|_| by_agent);
@@ -32,48 +45,76 @@ impl DeskFrame {
             border: look.and_then(|look| look.border).unwrap_or(colors.border),
             ..colors
         });
-        Frame { colors, ..*frame }
+        Frame {
+            colors,
+            backdrop: if clear.contains(label) {
+                frame.backdrop
+            } else {
+                Backdrop::None
+            },
+            ..*frame
+        }
     }
 
     /// How the window labelled `label` was last asked to look, if it was.
     fn look(&self, label: &str) -> Option<WindowLook> {
-        lock(&self.0).1.get(label).cloned()
+        lock(&self.0).looks.get(label).cloned()
     }
 
     /// Has the window labelled `label` look as `look` says, and answers how it did. The lock ends
     /// here, as the event loop may draw the window at once.
     fn set_look(&self, label: &str, look: WindowLook) -> Option<WindowLook> {
-        lock(&self.0).1.insert(label.to_owned(), look)
+        lock(&self.0).looks.insert(label.to_owned(), look)
     }
 }
 
 /// Draws every window of `app`, and every window it builds from now on, as `frame`.
 pub(crate) fn set_frame<R: Runtime>(app: &AppHandle<R>, frame: Frame) {
     let desk = app.state::<DeskFrame>();
-    if core::mem::replace(&mut lock(&desk.0).0, frame) == frame {
+    if core::mem::replace(&mut lock(&desk.0).frame, frame) == frame {
         return;
     }
     let handle = app.clone();
     let drawn = app.run_on_main_thread(move || {
         // As it is now: a later call may have changed it since.
         let desk = handle.state::<DeskFrame>();
-        let frame = lock(&desk.0).0;
-        handle.set_theme(match frame.scheme {
+        let scheme = lock(&desk.0).frame.scheme;
+        handle.set_theme(match scheme {
             Scheme::System => None,
             Scheme::Light => Some(Theme::Light),
             Scheme::Dark => Some(Theme::Dark),
         });
         for window in handle.webview_windows().values() {
-            let webview: &Webview<R> = window.as_ref();
-            draw(&webview.window(), desk.of(window.label()));
-            if is_module(window.label()) {
-                clear(webview, frame.backdrop);
-            }
+            redraw(window, desk.of(window.label()));
         }
     });
     if let Err(error) = drawn {
         tracing::warn!(%error, "cannot draw the windows' frames");
     }
+}
+
+/// Draws `frame` on `window`, which the desk drew before.
+fn redraw<R: Runtime>(window: &WebviewWindow<R>, frame: Frame) {
+    let webview: &Webview<R> = window.as_ref();
+    draw(&webview.window(), frame);
+    if !is_module(window.label()) {
+        return;
+    }
+    // The system draws a backdrop over all of a window, whatever parts of it show.
+    #[cfg(windows)]
+    if frame.backdrop != Backdrop::None {
+        crate::steady::whole(window);
+    }
+    clear(webview, frame.backdrop);
+}
+
+/// Notes that the window labelled `label`, which the host builds next, is see-through: on the main thread,
+/// once that has forgotten any window before it with the same label ([`gone`]).
+pub(crate) fn see_through<R: Runtime>(app: &AppHandle<R>, label: String) -> tauri::Result<()> {
+    let desk = app.clone();
+    app.run_on_main_thread(move || {
+        lock(&desk.state::<DeskFrame>().0).clear.insert(label);
+    })
 }
 
 /// Draws `window`, which the event loop has just built, as the desk's frame is.
@@ -128,14 +169,21 @@ pub(crate) fn rescaled<R: Runtime>(app: &AppHandle<R>, label: &str) {
 
 /// The window labelled `label` is gone.
 pub(crate) fn gone<R: Runtime>(app: &AppHandle<R>, label: &str) {
-    lock(&app.state::<DeskFrame>().0).1.remove(label);
+    let desk = app.state::<DeskFrame>();
+    let mut drawn = lock(&desk.0);
+    drawn.looks.remove(label);
+    drawn.clear.remove(label);
+}
+
+/// What shows behind the page of `window`.
+pub(crate) fn backdrop<R: Runtime>(window: &WebviewWindow<R>) -> Backdrop {
+    window.state::<DeskFrame>().of(window.label()).backdrop
 }
 
 /// Clears the webview of `window`, a module's that the host has just built, as the desk's frame
 /// asks.
 pub(crate) fn module_ready<R: Runtime>(window: &WebviewWindow<R>) {
-    let backdrop = lock(&window.state::<DeskFrame>().0).0.backdrop;
-    clear(window.as_ref(), backdrop);
+    clear(window.as_ref(), backdrop(window));
 }
 
 /// Keeps the pages of `window` in the system's scheme, whatever the desk's: those of an app that
@@ -173,16 +221,11 @@ fn is_module(label: &str) -> bool {
     matches!(crate::page_of(label), Some((Kind::Module, _)))
 }
 
-/// Draws `frame` on `window`, and its backdrop if it is a module's window, whose title bar then
-/// shows the backdrop rather than the frame's colours.
+/// Draws `frame` on `window`, whose title bar shows the frame's backdrop, if it has one, rather than its
+/// colours.
 fn draw<R: Runtime>(window: &Window<R>, frame: Frame) {
-    let backdrop = if is_module(window.label()) {
-        frame.backdrop
-    } else {
-        Backdrop::None
-    };
-    let colors = frame.colors.filter(|_| backdrop == Backdrop::None);
-    paint(window, colors, backdrop);
+    let colors = frame.colors.filter(|_| frame.backdrop == Backdrop::None);
+    paint(window, colors, frame.backdrop);
 }
 
 /// Colours `window`'s title bar and border, or gives them back to the system with `None`, and
@@ -265,7 +308,7 @@ mod tests {
         desk.set_look("app-1", bordered);
         assert_eq!(desk.of("app-1").colors, None, "as under high contrast");
 
-        lock(&desk.0).0.colors = Some(colors(1));
+        lock(&desk.0).frame.colors = Some(colors(1));
         let bordered = FrameColors {
             border: Srgb8::gray(9),
             ..colors(1)
@@ -282,10 +325,19 @@ mod tests {
             ..plain()
         };
         desk.set_look("app-1", changed);
-        lock(&desk.0).0.colors = Some(colors(1));
+        lock(&desk.0).frame.colors = Some(colors(1));
         assert_eq!(desk.of("app-1").colors, Some(colors(1)));
-        lock(&desk.0).0.agent_colors = Some(colors(2));
+        lock(&desk.0).frame.agent_colors = Some(colors(2));
         assert_eq!(desk.of("app-1").colors, Some(colors(2)));
         assert_eq!(desk.of("app-2").colors, Some(colors(1)));
+    }
+
+    #[test]
+    fn only_a_window_built_see_through_shows_the_backdrop() {
+        let desk = DeskFrame::default();
+        lock(&desk.0).frame.backdrop = Backdrop::Mica;
+        lock(&desk.0).clear.insert("module-1".to_owned());
+        assert_eq!(desk.of("module-1").backdrop, Backdrop::Mica);
+        assert_eq!(desk.of("module-2").backdrop, Backdrop::None);
     }
 }
