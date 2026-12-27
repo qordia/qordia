@@ -1,0 +1,29 @@
+name: FOSSA
+
+# Sends FOSSA the list of what main ships, for it to check the licences and advisories of. FOSSA's own
+# scan of the repository reads no pnpm workspace and no Rust.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    name: Scan
+    # A fork has no key.
+    if: github.repository == 'qordia/qordia'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      # `cargo metadata` lists the crates.
+      - name: Install Rust
+        run: rustup toolchain install
+
+      - uses: fossas/fossa-action@v2
+        with:
+          api-key: ${{ secrets.FOSSA_API_KEY }}

@@ -170,6 +170,11 @@ only by a reviewed pull request:
   on. One that does not apply goes, with why, in `deny.toml`'s `ignore` for a crate, or in
   `pnpm-workspace.yaml`'s `auditConfig.ignoreGhsas` for an npm package. The Security workflow
   runs both each day, so an advisory published after the last commit fails too.
+- **FOSSA.** The FOSSA workflow sends [FOSSA](https://fossa.com) the names and versions of the crates
+  and npm packages that `main` ships, which shows their licences and advisories. `.fossa.yml` says what
+  it leaves out. It also leaves out development dependencies, and so the few that our packages bundle,
+  which `cargo xtask check audit` covers. It fails no pull request. Its key is the repository secret
+  `FOSSA_API_KEY`, a push-only token of FOSSA.
 
 ## Setting it up
 
