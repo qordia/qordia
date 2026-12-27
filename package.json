@@ -72,15 +72,15 @@
     "eslint": "^10.17.0",
     "globals": "^17.15.0",
     "happy-dom": "^21.0.4",
-    "jscpd": "^5.4.3",
+    "jscpd": "^5.4.4",
     "json-schema-to-typescript": "^16.0.0",
-    "oidc-provider": "^9.16.1",
+    "oidc-provider": "^9.16.2",
     "openai": "^7.80.0",
     "prettier": "^3.10.3",
     "tsup": "^9.0.0",
     "typedoc": "^0.28.20",
     "typescript": "~5.9.3",
-    "typescript-eslint": "^8.75.0",
+    "typescript-eslint": "^8.76.0",
     "vitest": "^5.1.2"
   }
 }
