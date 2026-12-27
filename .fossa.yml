@@ -1,0 +1,10 @@
+# What FOSSA scans, through .github/workflows/fossa.yml: the npm packages and Rust crates that a release
+# is built from, by the lockfiles, without development dependencies (docs/security/releases.md).
+version: 3
+
+paths:
+  exclude:
+    - ./apps/site
+    - ./examples
+    - ./templates
+    - ./tools

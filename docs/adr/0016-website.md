@@ -36,8 +36,9 @@ schemas. GitHub Pages serves it.
 
 ## Consequences
 
-- VitePress 1 needs Vite 5, so the lockfile has it beside the Vite 8 of everything else. VitePress 2
-  is in alpha and moves to a newer one.
+- VitePress 1 asks for Vite 5, which gets no more fixes, so `pnpm-workspace.yaml` gives it Vite 6. The
+  lockfile has that beside the Vite 8 of everything else. VitePress 2 is in alpha and moves to a newer
+  one.
 - `pnpm build` leaves the site out, since a desk needs none of it. `pnpm site` builds it.
 - A new page of `docs/` is on the site at once, and in the sidebar once `apps/site/src/nav.ts` lists
   it.
