@@ -29,6 +29,6 @@
   },
   "dependencies": {
     "@qordia/storage-provider-kit": "workspace:*",
-    "mongodb": "7.10.0"
+    "mongodb": "7.10.1"
   }
 }

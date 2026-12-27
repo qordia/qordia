@@ -30,7 +30,7 @@
   "dependencies": {
     "@qordia/protocol": "workspace:*",
     "@qordia/storage-provider-kit": "workspace:*",
-    "mssql": "12.8.4"
+    "mssql": "12.8.9"
   },
   "devDependencies": {
     "@types/mssql": "12.3.2"
