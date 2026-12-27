@@ -149,7 +149,7 @@ only by a reviewed pull request:
   Actions and the images' base) with the minor and patch versions at least seven days old, and
   one for each major version. Security updates do not wait the seven days. Some major versions
   move only by hand, so `.github/dependabot.yml` ignores them: TypeScript, Vite (the site's
-  VitePress 1 needs Vite 5), syn and prettyplease (together), the `windows` crate (with Tauri's),
+  VitePress 1 runs on Vite 6), syn and prettyplease (together), the `windows` crate (with Tauri's),
   and the images' Rust (with `rust-toolchain.toml`) and Node.js (from one LTS line to the next).
 - **Age.** pnpm takes no version under three days old (`minimumReleaseAge` in
   `pnpm-workspace.yaml`), even for a package added by hand, which leaves time for a malicious
