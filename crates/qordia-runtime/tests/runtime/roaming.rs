@@ -1,7 +1,8 @@
-//! A user's settings on their other computers: each comes with them, unless it stays on the
-//! computer they set it on.
+//! A user's settings, and what modules keep for them, on their other computers: each comes with
+//! them, unless it stays on the computer it was set on.
 
 use qordia_core::InstanceId;
+use qordia_permissions::Command;
 use serde_json::{Value, json};
 
 use crate::modules::module_window;
@@ -56,4 +57,25 @@ fn a_value_that_roams_is_not_heard_where_the_setting_stays_on_the_computer() {
     sync(&home).unwrap();
     assert!(home.events.take().is_empty(), "not the user's value here");
     assert_eq!(get(&home, &here, "place").ok(), "corner");
+}
+
+#[test]
+fn a_module_hears_of_its_state_from_another_computer_but_not_of_what_is_sensitive() {
+    let service = Service::default();
+    let ((home, there), (office, here)) = (with(&service, toasts()), with(&service, toasts()));
+    let seen = json!({ "key": "seen", "value": ["a"] });
+    home.call_module(&there, Command::SetState, &seen).ok();
+    let place = json!({ "key": "place", "value": { "x": 0.5 }, "sensitive": true });
+    home.call_module(&there, Command::SetState, &place).ok();
+    sync(&home).unwrap();
+    sync(&office).unwrap();
+    let event = json!({ "type": "state.changed", "scope": "app", "key": "seen", "value": ["a"] });
+    assert_eq!(office.events.take(), [(event, vec![here.clone()])]);
+    let read = |desk: &Desk, from, key| {
+        let key = json!({ "key": key });
+        desk.call_module(from, Command::GetState, &key).ok()
+    };
+    assert_eq!(read(&office, &here, "seen"), json!(["a"]));
+    assert_eq!(read(&home, &there, "place"), json!({ "x": 0.5 }));
+    assert_eq!(read(&office, &here, "place"), Value::Null);
 }

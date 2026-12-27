@@ -57,6 +57,10 @@ export async function found(selector: string): Promise<HTMLElement> {
 export const buttonOf = (appId: string, name: string) =>
   found(`[data-app="${appId}"] > .q-dock-tile[aria-label="${name}"]`);
 
+/** Right-clicks `button`, and answers whether the browser would show its own menu. */
+export const rightClick = (button: HTMLElement) =>
+  button.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+
 /** The names of the buttons beside that of `appId`. */
 export const beside = (appId: string) =>
   [...document.querySelectorAll(`[data-app="${appId}"] .q-dock-windows .q-dock-tile`)].map((tile) =>

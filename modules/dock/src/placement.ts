@@ -5,9 +5,12 @@ import { type Drag, type Shown, follow, plus } from './drag';
 import type { Movable } from './grip';
 import { type Hider, hider } from './hide';
 import { type Bar, type Look, layOut, lengthOf, lookOf } from './look';
-import { type Spot, THICKNESS, along, floating, monitorOf, parked, spotAt } from './place';
+import { type Spot, THICKNESS, along, floating, monitorOf, parked, spotAt, spotOf } from './place';
 
 export const failed = failures('the dock');
+
+/** The state that keeps where the dock floats, on this computer as its monitors are. */
+const PLACE = 'place';
 
 /** What placing the dock keeps from one turn to the next. */
 interface Placing {
@@ -18,7 +21,7 @@ interface Placing {
   due: 'show' | 'focus' | undefined;
   /** Whether the desk keeps strips at all, which only Windows does. */
   keepsStrips: boolean;
-  /** Where the dock floats, once the user has moved it. */
+  /** Where the dock floats, once the user has moved it, now or before the desk last closed. */
   at: Spot | undefined;
   /** Where it floated at its last turn that no drag took. */
   rest: Spot | undefined;
@@ -66,6 +69,14 @@ function spot(monitors: Monitor[], bar: Bar, look: Look, at: Spot | undefined, h
   const away = parked(primary, others, look.position, thick);
   const placed = hidden && away ? away : along(primary, look.position, thick);
   return { placed, canHide: away !== undefined, at: undefined };
+}
+
+/** Where the user left the dock before the desk last closed, if they had moved it. */
+export function placeLeft({ state }: ModuleContext): Promise<Spot | undefined> {
+  return state.get(PLACE).then(spotOf, (error: unknown) => {
+    failed('read where it was')(error);
+    return undefined;
+  });
 }
 
 /** The dock's settings, read again if one changed since. */
@@ -149,9 +160,6 @@ async function move(
 async function land({ settings }: ModuleContext, state: Placing, drag: Drag) {
   const before = state.look?.position;
   const to = drag.edge ?? 'floating';
-  if (to === 'floating') {
-    state.at = state.shown.at;
-  }
   if (to !== before) {
     await settings.set('position', to).catch((error: unknown) => {
       if (QordiaError.from(error).code !== 'permission_denied') {
@@ -165,15 +173,15 @@ async function land({ settings }: ModuleContext, state: Placing, drag: Drag) {
 }
 
 /**
- * One turn of placing the dock as the user drags it. Once they let go it stays there, or takes its
- * place by `relook`, as its settings then say.
+ * One turn of placing the dock as the user drags it. Once they let go it stays there, which it
+ * `remember`s, or takes its place by `relook`, as its settings then say.
  */
 async function carry(
   ctx: ModuleContext,
   bar: Bar,
   state: Placing,
   drag: Drag,
-  relook: () => void,
+  { remember, relook }: Record<'remember' | 'relook', () => void>,
 ): Promise<void> {
   // As it is now: if they let go while the dock moves, it takes another turn.
   const { dropped } = drag;
@@ -184,6 +192,10 @@ async function carry(
   let placed = false;
   try {
     await move(ctx, bar, state, drag, dropped);
+    if (drag.edge === undefined) {
+      state.at = state.shown.at;
+      remember();
+    }
     placed = await land(ctx, state, drag);
   } finally {
     if (state.drag === drag) {
@@ -196,19 +208,20 @@ async function carry(
 }
 
 /**
- * Places the dock as its settings say, or where the user drags it, one turn at a time, so a change of
- * screen cannot place it as it takes its place. It reads the settings at its first turn and at the
- * first after `relook` or `relayOut`. Answers what to call to place it again: `settle` where it is;
- * `arrange`, and `relook` once a setting that places it changed, to show it too and ask for its strip
- * again; and `enter` to give it the keyboard as well. The grip moves it by `movable`.
+ * Places the dock as its settings say, floating at `at` if the user left it there, or where the user
+ * drags it, one turn at a time, so a change of screen cannot place it as it takes its place. It reads
+ * the settings at its first turn and at the first after `relook` or `relayOut`. Answers what to call
+ * to place it again: `settle` where it is; `arrange`, and `relook` once a setting that places it
+ * changed, to show it too and ask for its strip again; and `enter` to give it the keyboard as well. The
+ * grip moves it by `movable`.
  */
-export function placement(ctx: ModuleContext, bar: Bar) {
+export function placement(ctx: ModuleContext, bar: Bar, at: Spot | undefined) {
   const state: Placing = {
     look: undefined,
     stale: true,
     due: undefined,
     keepsStrips: false,
-    at: undefined,
+    at,
     rest: undefined,
     shown: { where: 'floating', kept: false },
     drag: undefined,
@@ -221,10 +234,16 @@ export function placement(ctx: ModuleContext, bar: Bar) {
       settle();
     },
   );
+  const remember = serially(
+    () => ctx.state.set(PLACE, state.at, { sensitive: true }),
+    failed('remember its place'),
+  );
   const settle = serially(async () => {
     try {
       const { drag } = state;
-      await (drag ? carry(ctx, bar, state, drag, relook) : turn(ctx, bar, state, hiding));
+      await (drag
+        ? carry(ctx, bar, state, drag, { remember, relook })
+        : turn(ctx, bar, state, hiding));
     } finally {
       bar.main.classList.toggle('q-dock-lands', state.drag?.lands === true);
     }
@@ -270,13 +289,21 @@ function movable(state: Placing, settle: () => void, arrange: () => void): Movab
       }
     },
     step(by) {
-      if (state.drag?.dropped === false) {
+      const { drag } = state;
+      if (drag?.dropped === false) {
         return;
       }
-      // Steps the dock has not taken yet add up.
-      const waiting = state.drag && !state.drag.from ? state.drag.pull.moved : none;
-      const pull = { moved: plus(waiting, by), beyond: none };
-      state.drag = { grab: none, pull, snaps: false, dropped: true };
+      if (drag && !drag.from) {
+        // The dock has yet to take its last step, and takes this one with it.
+        drag.pull = { ...drag.pull, moved: plus(drag.pull.moved, by) };
+        return;
+      }
+      state.drag = {
+        grab: none,
+        pull: { moved: by, beyond: none },
+        snaps: false,
+        dropped: true,
+      };
       settle();
     },
   };

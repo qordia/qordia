@@ -3,7 +3,7 @@ import { type ModuleContext, defineModule } from '@qordia/module';
 import { createDesk } from '@qordia/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { beside, buttonOf, cleanUp, desk, found, set } from './desk.fixture';
+import { beside, buttonOf, cleanUp, desk, found, rightClick, set } from './desk.fixture';
 import dock from './index';
 
 /** A desk with a dock with `settings`, which calls `calls` to open an app or focus a window. */
@@ -54,6 +54,7 @@ describe("the dock's apps", () => {
         'Blotter, window 1: Channel 2',
         'Blotter, window 2',
         'New window of Blotter',
+        'Pin Blotter to the dock',
       ]);
     });
     expect(document.querySelector<HTMLElement>('.q-dock-badge')?.dataset['glyph']).toBe('2');
@@ -69,10 +70,8 @@ describe("an app's windows in the dock", () => {
     const started = await calling();
     await started.connect('blotter');
     const button = await buttonOf('blotter', 'Blotter, open');
-    const rightClick = () => {
-      const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
-      button.dispatchEvent(event);
-      expect(event.defaultPrevented).toBe(true);
+    const expand = () => {
+      expect(rightClick(button), 'no menu of the browser').toBe(false);
     };
     for (const leave of [
       () => {
@@ -84,11 +83,15 @@ describe("an app's windows in the dock", () => {
       () => {
         button.click();
       },
-      rightClick,
+      expand,
       () => window.dispatchEvent(new Event('blur')),
     ]) {
-      rightClick();
-      expect(beside('blotter')).toEqual(['Blotter, window 1', 'New window of Blotter']);
+      expand();
+      expect(beside('blotter')).toEqual([
+        'Blotter, window 1',
+        'New window of Blotter',
+        'Pin Blotter to the dock',
+      ]);
       leave();
       expect(beside('blotter')).toEqual([]);
     }
@@ -100,8 +103,8 @@ describe('an app whose windows showed as the last one closed', () => {
     const started = await calling();
     const { fdc3 } = await started.connect('blotter');
     const button = await buttonOf('blotter', 'Blotter, open');
-    button.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
-    expect(beside('blotter')).toHaveLength(2);
+    rightClick(button);
+    expect(beside('blotter')).toHaveLength(3);
     // Nothing answers a page whose window has closed.
     fdc3.close().catch(() => undefined);
     await buttonOf('blotter', 'Blotter');
@@ -131,7 +134,7 @@ describe("the button of an app, by the dock's settings", () => {
     const started = await calling({ open }, { showWindows: false });
     await started.connect('blotter');
     const button = await buttonOf('blotter', 'Blotter');
-    button.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    rightClick(button);
     button.click();
     expect(open.mock.calls).toEqual([['blotter']]);
     expect([button.dataset['open'], beside('blotter')]).toEqual(['none', []]);

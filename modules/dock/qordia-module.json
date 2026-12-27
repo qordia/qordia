@@ -4,7 +4,7 @@
   "version": "0.1.0-rc.0",
   "engine": "~0.1.0",
   "title": "Dock",
-  "description": "Opens the desk's apps, brings their windows to the front, can put those on user channels, runs the buttons the desk's modules contribute, signs the user out, and floats or lies along an edge of the screen, which it can keep.",
+  "description": "Opens the desk's apps, which the user can pin, brings their windows to the front, can put those on user channels, runs the buttons the desk's modules contribute, signs the user out, and floats or lies along an edge of the screen, which it can keep.",
   "main": "dist/index.js",
   "permissions": [
     "apps.launch",
@@ -56,7 +56,13 @@
         "type": "boolean",
         "default": true,
         "title": "Show the apps",
-        "description": "Whether the dock has a button for each of the desk's apps. Off, only those that are open have one."
+        "description": "Whether the dock has a button for each of the desk's apps. Off, only those that are pinned or open have one."
+      },
+      "pinning": {
+        "type": "boolean",
+        "default": true,
+        "title": "Pin apps",
+        "description": "Whether the user can pin apps, from the right click on an app's button. The pinned apps come first."
       },
       "showWindows": {
         "type": "boolean",

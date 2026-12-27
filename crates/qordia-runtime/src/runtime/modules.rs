@@ -12,7 +12,6 @@ use qordia_modules::{Loaded, ModuleId, Slot};
 use qordia_permissions::Principal;
 use qordia_types::ModuleInfo;
 use qordia_types::choice_requested_v1::ChoiceApp;
-use qordia_types::monitor_v1 as wire;
 use qordia_types::windows_v1::WindowEventType;
 use qordia_windows::{
     Change, Content, HostEvent, Keyboard, Kind, Size, Style, WindowRegistry, WindowSpec,
@@ -21,6 +20,7 @@ use qordia_windows::{
 use super::Runtime;
 use super::slots::{SlotWindow, slot_of};
 use super::texts::Texts;
+use super::windows::Owned;
 use crate::error::RuntimeError;
 use crate::reloading::Changed;
 
@@ -67,9 +67,14 @@ impl Runtime {
             }
             instance
         };
+        // A slot's window may show with nobody signed in, and is nobody's.
+        if let Some(user) = self.owner().filter(|_| slot.is_none()) {
+            lock(&self.owned).insert(instance.clone(), Owned::by(user));
+        }
         let asked = (self.ports.host).open(self.module_spec(loaded, instance.clone()));
         if asked.is_err() {
             // A refused request gets no report from the host, so free its place here.
+            lock(&self.owned).remove(&instance);
             self.module_windows().registry.release(&instance)?;
         }
         Ok(asked?)
@@ -309,6 +314,7 @@ impl Runtime {
         }
         drop(windows);
         if gone {
+            lock(&self.owned).remove(instance);
             self.edges_gone([instance]);
         }
         if let HostEvent::OpenFailed { reason, .. } = event {
@@ -336,21 +342,6 @@ impl Runtime {
     /// Whether the window of `instance` is a module's, which its module shows.
     pub(super) fn module_shows(&self, instance: &InstanceId) -> bool {
         self.module_windows().shown.contains(instance)
-    }
-
-    /// The monitors as the module window `me` sees them, at its own scale, or at the primary
-    /// monitor's until it has opened.
-    pub(super) fn monitors_seen_by(&self, me: &InstanceId) -> Vec<wire::Monitor> {
-        let monitors = self.monitors_now();
-        let opened = self.module_windows().registry.window(me).ok();
-        let primary = monitors.first().map(|monitor| monitor.dpi);
-        let Some(dpi) = opened.map(|window| window.state.corner.dpi).or(primary) else {
-            return Vec::new();
-        };
-        monitors
-            .iter()
-            .map(|monitor| monitor.seen_at(dpi))
-            .collect()
     }
 
     pub(super) fn module_by(&self, app: &AppId) -> Option<&Loaded> {

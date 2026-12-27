@@ -1,6 +1,7 @@
 //! Keeping windows on the monitors there are.
 
-use qordia_core::lock;
+use qordia_core::{InstanceId, lock};
+use qordia_types::monitor_v1 as wire;
 use qordia_types::monitors_changed_v1::{MonitorsChanged, MonitorsChangedType};
 use qordia_windows::{Monitor, Spot, Window, bring_back};
 
@@ -44,6 +45,21 @@ impl Runtime {
         let mut monitors = lock(&self.monitors);
         monitors.note(&now, SETTLING + 1);
         monitors.seen.clone()
+    }
+
+    /// The monitors as the module window `me` sees them, at its own scale, or at the primary
+    /// monitor's until it has opened.
+    pub(super) fn monitors_seen_by(&self, me: &InstanceId) -> Vec<wire::Monitor> {
+        let monitors = self.monitors_now();
+        let opened = self.module_windows().registry.window(me).ok();
+        let primary = monitors.first().map(|monitor| monitor.dpi);
+        let Some(dpi) = opened.map(|window| window.state.corner.dpi).or(primary) else {
+            return Vec::new();
+        };
+        monitors
+            .iter()
+            .map(|monitor| monitor.seen_at(dpi))
+            .collect()
     }
 
     /// Brings windows back from a monitor that is gone, has each module window that keeps a strip

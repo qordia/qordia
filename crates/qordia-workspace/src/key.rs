@@ -5,6 +5,7 @@ use core::fmt;
 use qordia_core::{AppKey, CoreError, IdRejection, Limit};
 use serde::{Deserialize, Serialize};
 
+use crate::state::StateOf;
 use crate::store::StoreError;
 
 /// The key of a document in its place: 1 to [`Limit::DocumentKeyBytes`] bytes of UTF-8 with no
@@ -49,17 +50,18 @@ impl Key {
         Self::within("shared/", name)
     }
 
-    /// The key of the setting `name` of the module whose key is `module`.
+    /// The key of the setting or the state `name` of the module whose key is `module`.
     ///
     /// # Errors
     ///
     /// As [`Self::parse`].
-    pub fn of_module_setting(module: &AppKey, name: &str) -> Result<Self, CoreError> {
+    pub fn of_module(module: &AppKey, name: &str) -> Result<Self, CoreError> {
         Self::within(&format!("module/{module}/"), name)
     }
 
-    /// The key of the module and the name of the setting with this key, if it is a module's.
-    pub(crate) fn module_setting(&self) -> Option<(&str, &str)> {
+    /// The key of the module and the name of its setting or state with this key, if it is a
+    /// module's.
+    pub(crate) fn module(&self) -> Option<(&str, &str)> {
         self.0.strip_prefix("module/")?.split_once('/')
     }
 
@@ -77,13 +79,16 @@ impl Key {
         self.0.strip_prefix("shortcut/")
     }
 
-    /// What apps call the state with this key, and the app whose own it is, if they do not share it.
-    pub(crate) fn state(&self) -> Option<(&str, Option<&str>)> {
+    /// Whose the state with this key is, and what they call it.
+    pub(crate) fn state(&self) -> Option<(StateOf<'_>, &str)> {
         if let Some(name) = self.0.strip_prefix("shared/") {
-            return Some((name, None));
+            return Some((StateOf::Shared, name));
+        }
+        if let Some((module, name)) = self.module() {
+            return Some((StateOf::Module(module), name));
         }
         let (app, name) = self.0.strip_prefix("app/")?.split_once('/')?;
-        Some((name, Some(app)))
+        Some((StateOf::App(app), name))
     }
 
     /// The key that a store or a state service gave.
@@ -160,6 +165,18 @@ mod tests {
             let blotter = Key::of_app(&app("blotter"), &name).unwrap();
             prop_assert!(Key::of_app(&app("chart"), &other).ok() != Some(blotter.clone()));
             prop_assert!(Key::shared(&other).ok() != Some(blotter));
+        }
+
+        #[test]
+        fn an_app_and_a_module_with_one_key_share_nothing(
+            name in "(app/chart/|module/chart/|shared/)?[a-z/]{1,9}",
+            other in "(app/chart/|module/chart/|shared/)?[a-z/]{1,9}",
+        ) {
+            let chart = AppKey::of(&AppId::parse("chart").unwrap()).unwrap();
+            let module = Key::of_module(&chart, &name).unwrap();
+            prop_assert_eq!(module.state(), Some((StateOf::Module("chart"), name.as_str())));
+            prop_assert!(Key::of_app(&chart, &other).ok() != Some(module.clone()));
+            prop_assert!(Key::shared(&other).ok() != Some(module));
         }
     }
 }

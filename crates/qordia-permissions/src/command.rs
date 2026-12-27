@@ -177,11 +177,11 @@ impl Command {
 /// Who may call a command.
 pub(crate) enum Grant {
     /// Every app and module: the FDC3 API, the standard contract between a desktop agent and
-    /// its apps, and the windows [`check_window`](crate::check_window) allows.
+    /// its apps, the windows [`check_window`](crate::check_window) allows, and the state
+    /// [`check_state`](crate::check_state) does.
     Everyone,
-    /// Every app, but no module: what concerns an app's own window and manifest entry, the
-    /// app's state, the user and access tokens. Modules keep only their settings, and learn
-    /// nothing of the user.
+    /// Every app, but no module: what concerns an app's own window and manifest entry, the user
+    /// and access tokens. Modules learn nothing of the user.
     Apps,
     /// Every app whose manifest entry has an `agent` section: the tools of agents.
     Agents,
@@ -215,14 +215,11 @@ impl Command {
             }
             Self::SignIn | Self::CancelSignIn => Listed(Needs::AuthSignIn),
             Self::CurrentWindow
-            | Self::DeleteState
             | Self::GetManifest
             | Self::GetSavedState
-            | Self::GetState
             | Self::GetToken
             | Self::GetUser
-            | Self::SaveAppState
-            | Self::SetState => Grant::Apps,
+            | Self::SaveAppState => Grant::Apps,
             Self::ShowWindow
             | Self::GetSession
             | Self::ListMonitors
@@ -246,6 +243,9 @@ impl Command {
             | Self::MoveWindow
             | Self::ResizeWindow
             | Self::WatchEvents
+            | Self::GetState
+            | Self::SetState
+            | Self::DeleteState
             | Self::GetTheme
             | Self::SetThemeMode => Grant::Everyone,
             // The tools of agents and their gateway. A test has the list, so that no other command gets

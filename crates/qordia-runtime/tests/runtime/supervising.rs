@@ -164,17 +164,19 @@ fn an_extension_joins_once_as_itself_with_what_a_module_may_do() {
     let caller = Caller::Bridge(program.clone());
     let watching = desk.call_as(&caller, Command::WatchEvents, &json!({}));
     assert!(watching.ok().is_null());
-    for (command, args) in [
-        (Command::GetState, json!({ "key": "prices" })),
-        (Command::GetUser, json!({})),
-    ] {
-        let refused = desk.call_as(&caller, command, &args).error();
-        assert_eq!(
-            refused.0,
-            ErrorCode::PermissionDenied,
-            "for apps: {refused:?}"
-        );
-    }
+    let refused = desk.call_as(&caller, Command::GetUser, &json!({})).error();
+    assert_eq!(
+        refused.0,
+        ErrorCode::PermissionDenied,
+        "for apps: {refused:?}"
+    );
+    let last = json!({ "key": "last", "value": 101 });
+    desk.call_as(&caller, Command::SetState, &last).ok();
+    let kept = desk.call_as(&caller, Command::GetState, &json!({ "key": "last" }));
+    assert_eq!(kept.ok(), 101);
+    let (event, hearing) = desk.bridge.events.take().pop().unwrap();
+    assert_eq!(event["value"], 101);
+    assert_eq!(hearing, core::slice::from_ref(&program));
     sign_out(&desk);
     let ended = desk.bridge.take_ended();
     assert!(ended.iter().any(|(gone, _)| *gone == program), "{ended:?}");

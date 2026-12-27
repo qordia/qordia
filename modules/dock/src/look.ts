@@ -5,16 +5,19 @@ import { type DockSize, THICKNESS, type Where, isSide } from './place';
 
 /** The settings that place the dock. */
 export const PLACING = ['position', 'size', 'reserve', 'autoHide'] as const;
-/** The settings of what the dock may leave out. */
-const PARTS = ['showApps', 'showWindows', 'showChannels', 'showTools'] as const;
+/** The settings of what the dock shows of the apps. */
+export const APPS = ['showApps', 'pinning', 'showWindows', 'showChannels'] as const;
 /** Every setting the dock reads. */
-export const SETTINGS = [...PLACING, ...PARTS] as const;
+export const SETTINGS = [...PLACING, ...APPS, 'showTools'] as const;
 
 /** The dock's settings, by name. */
-export interface Look extends Record<(typeof PARTS)[number] | 'reserve' | 'autoHide', boolean> {
+export interface Look extends Shows, Record<'reserve' | 'autoHide' | 'showTools', boolean> {
   position: Where;
   size: DockSize;
 }
+
+/** The dock's settings of what it shows of the apps, by name. */
+export type Shows = Record<(typeof APPS)[number], boolean>;
 
 /** The dock's bar, and the groups of it its settings may leave out. */
 export interface Bar {

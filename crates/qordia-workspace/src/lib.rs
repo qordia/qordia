@@ -29,7 +29,7 @@ pub use save::{Documents, put};
 pub use segment::{from_segment, to_segment};
 pub use setting::{SettingKey, SettingOf};
 pub use snapshot::{VERSION, open};
-pub use state::StateKey;
+pub use state::{StateKey, StateOf};
 pub use store::{
     Etag, Expected, Page, StateStore, StoreError, Stored, check_value, decode, encode,
 };

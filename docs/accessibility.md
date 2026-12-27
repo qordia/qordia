@@ -16,6 +16,7 @@ which is a draft. The apps on a desk are their developers' to check.
 | Go to the dock | Run "Show the dock" from the launcher, then press Tab |
 | Put a window on another channel | On Windows, press Alt+Space in the window, then H, then pick the channel. Where the dock's `showChannels` is on, also press the round button after the window there, then the channel's number |
 | Read notifications, and press their buttons | Run "Show notifications" from the launcher or the tray menu |
+| Pin an app to the dock, or unpin it | On its button in the dock, press Shift+F10 or the menu key, then Tab to the pin |
 | Move the dock | Press the arrow keys on its grip, which take it off an edge too. Its setting `position` puts it on an edge |
 | Reach the tray menu | Press Windows+B, then the arrow keys |
 | Give any command a key of its own | Open Settings from the tray menu, then Shortcuts |
@@ -68,7 +69,7 @@ No program can hear. Before a release, do this with Narrator (Windows+Ctrl+Enter
 2. Run "Show the dock". Go through it with Tab: each button says what it does, and whether its app is open. Open a
    second window of an app, press its button, and go through its windows: each says its channel. With
    `showChannels` on, put one on another channel. On Windows, do it from the window's own menu too, with
-   Alt+Space.
+   Alt+Space. Press Shift+F10 on an app's button, and pin the app.
 3. Have an app raise an intent that two apps handle. The question is read before the first choice.
 4. Have an app send a notification, once with each value of "Toasts". Then press its button from the
    history.

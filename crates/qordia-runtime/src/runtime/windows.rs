@@ -29,7 +29,7 @@ pub(super) struct Start {
     pub(super) by: Option<AppId>,
 }
 
-/// What belongs to an app window.
+/// What belongs to a window of an app, or of a module.
 pub(super) struct Owned {
     /// Whose session it opened in.
     pub(super) user: UserKey,
@@ -37,6 +37,17 @@ pub(super) struct Owned {
     pub(super) state: Option<Value>,
     /// When the desk asked for it, until its page first joins the agent.
     pub(super) asked: Option<Timestamp>,
+}
+
+impl Owned {
+    /// What belongs to a window of `user`'s that is not restored.
+    pub(super) const fn by(user: UserKey) -> Self {
+        Self {
+            user,
+            state: None,
+            asked: None,
+        }
+    }
 }
 
 impl Runtime {
@@ -320,13 +331,13 @@ impl Runtime {
         instances.map(|(instance, _)| instance.clone()).collect()
     }
 
-    /// Every instance of `user`'s, of the apps that `picks` accepts.
+    /// Those of [`Self::audience`] that are `user`'s.
     pub(super) fn windows_of(
         &self,
         user: &UserKey,
-        picks: impl Fn(&App) -> bool,
+        picks: impl Fn(Principal<'_>) -> bool,
     ) -> Vec<InstanceId> {
-        let mut instances = self.instances_of(picks);
+        let mut instances = self.audience(picks);
         let owned = lock(&self.owned);
         instances.retain(|instance| owned.get(instance).is_some_and(|o| o.user == *user));
         instances

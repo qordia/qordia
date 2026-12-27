@@ -6,7 +6,10 @@ use qordia_core::{AppId, Classify, ErrorCode};
 use qordia_manifest::Permission;
 use qordia_modules::fakes::listed;
 use qordia_modules::{Loaded, Registry, parse};
-use qordia_permissions::{Command, Origin, Principal, check_command, check_window, decide};
+use qordia_permissions::{
+    Command, Origin, Principal, check_command, check_state, check_window, decide,
+};
+use qordia_types::state_event_v1::StateScope;
 use semver::Version;
 use serde_json::{Value, json};
 use url::Url;
@@ -70,7 +73,7 @@ fn a_module_has_fdc3_and_no_app_only_commands() {
     let dock = loaded(&[], None);
     let dock = Principal::Module(&dock);
     assert_eq!(check_command(dock, Command::Fdc3Post), Ok(()));
-    for command in [Command::GetToken, Command::GetState, Command::GetUser] {
+    for command in [Command::GetToken, Command::GetSavedState, Command::GetUser] {
         let refused = check_command(dock, command).unwrap_err().to_string();
         assert_eq!(
             refused,
@@ -88,6 +91,23 @@ fn a_module_has_fdc3_and_no_app_only_commands() {
             format!(
                 "module `acme.dock` needs the `{permission}` permission in its qordia-module.json"
             )
+        );
+    }
+}
+
+#[test]
+fn a_module_keeps_state_of_its_own_and_shares_none() {
+    let dock = loaded(&[], None);
+    let dock = Principal::Module(&dock);
+    for command in [Command::GetState, Command::SetState, Command::DeleteState] {
+        assert_eq!(check_command(dock, command), Ok(()));
+    }
+    assert_eq!(check_state(dock, StateScope::App), Ok(()));
+    for scope in [StateScope::User, StateScope::Team, StateScope::Machine] {
+        let refused = check_state(dock, scope).unwrap_err();
+        assert_eq!(
+            refused.to_string(),
+            "module `acme.dock` keeps state of its own only: the scope `app`"
         );
     }
 }

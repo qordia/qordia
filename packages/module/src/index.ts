@@ -53,3 +53,4 @@ export type { ChoiceRequest, IntentChoices } from './intents';
 export type { Broadcast, Interceptors, Verdict } from './interceptors';
 export type { ModuleNotifications, ShownNotification } from './notifications';
 export type { Settings } from './settings';
+export type { ModuleState } from './state';

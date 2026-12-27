@@ -1,19 +1,20 @@
 /**
  * Qordia's dock: a bar along an edge of the primary monitor, or floating. It opens the desk's apps,
- * marks those that are open and brings their windows to the front, can put windows on other user
- * channels, runs the buttons the desk's modules contribute, signs the user out on a desk they sign in to, and can
- * keep its edge of the screen, so windows maximise beside it, or hide beyond it.
+ * which the user can pin, marks those that are open and brings their windows to the front, can put
+ * windows on other user channels, runs the buttons the desk's modules contribute, signs the user out
+ * on a desk they sign in to, and can keep its edge of the screen, so windows maximise beside it, or
+ * hide beyond it.
  *
  * @packageDocumentation
  */
 import { type DockItemInfo, defineModule } from '@qordia/module';
 import { adoptKit, onScaleChange } from '@qordia/ui-kit';
 
-import { appButtons } from './apps';
+import { PINS, appButtons } from './apps';
 import { grip } from './grip';
 import { type Bar, PLACING, SETTINGS } from './look';
 import { CSS, group, signOutTile, tile } from './parts';
-import { failed, placement } from './placement';
+import { failed, placeLeft, placement } from './placement';
 import { type Context, english } from './strings';
 
 /** The events after which the dock lists the open windows again. */
@@ -46,7 +47,7 @@ function itemTiles({ commands, strings }: Context, items: readonly DockItemInfo[
  * listed again as they change.
  */
 async function barOf(ctx: Context): Promise<Bar> {
-  const { module, fdc3, windows, dock, auth, events, strings } = ctx;
+  const { module, fdc3, windows, dock, auth, events, state, strings } = ctx;
   const granted = (permission: (typeof module.permissions)[number]) =>
     module.permissions.includes(permission);
   const launches = granted('apps.launch');
@@ -59,6 +60,10 @@ async function barOf(ctx: Context): Promise<Bar> {
   ]);
   const picks = granted('channels.manage');
   const buttons = appButtons(ctx, { apps, channels, launches, picks });
+  if (launches) {
+    // Before the dock shows, so that no button moves.
+    await state.subscribe(PINS, buttons.pins).catch(failed('read the pinned apps'));
+  }
   if (manages) {
     await Promise.all(CHANGES.map((type) => events.on(type, buttons.refresh)));
     buttons.refresh();
@@ -81,9 +86,9 @@ export default defineModule({
   async activate(ctx) {
     adoptKit(CSS);
     const { module, settings, window, commands, strings } = ctx;
-    const bar = await barOf(ctx);
+    const [bar, left] = await Promise.all([barOf(ctx), placeLeft(ctx)]);
     document.body.replaceChildren(bar.main);
-    const { settle, arrange, enter, relook, relayOut, movable } = placement(ctx, bar);
+    const { settle, arrange, enter, relook, relayOut, movable } = placement(ctx, bar, left);
     bar.main.prepend(grip(strings, movable));
     // Listening before the dock first reads its settings, so it misses no change.
     const placing: readonly string[] = PLACING;

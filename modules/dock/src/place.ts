@@ -55,6 +55,14 @@ export interface Spot {
   readonly y: number;
 }
 
+/** The spot that `kept`, which the desk kept for the dock, is, if it is one. */
+export function spotOf(kept: unknown): Spot | undefined {
+  const { monitor, x, y } = (kept ?? {}) as Partial<Record<keyof Spot, unknown>>;
+  const share = (at: unknown): at is number => typeof at === 'number' && at >= 0 && at <= 1;
+  const names = monitor === null || typeof monitor === 'string';
+  return names && share(x) && share(y) ? { monitor, x, y } : undefined;
+}
+
 /** The spot of a dock of `size` with its corner at `corner` on `monitor`, or as near as fits there. */
 export function spotAt({ name, area }: Monitor, corner: Position, size: Size): Spot {
   const share = (from: number, long: number, whole: number) =>

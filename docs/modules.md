@@ -149,6 +149,7 @@ window, such as in a test, it only returns `definition`. The context has:
 - `notifications`: see [below](#showing-notifications).
 - `commands` and `dock`: see [below](#commands-and-dock-items).
 - `settings`: see [below](#settings).
+- `state`: any JSON that the module keeps for the user: see [below](#state).
 - `theme`: the desk's look, and the user's mode, as in
   [`@qordia/platform`](platform.md#the-desks-look).
 - `strings`: the module's strings in the user's locale: see [below](#its-strings).
@@ -160,8 +161,7 @@ window, such as in a test, it only returns `definition`. The context has:
 - `inspector`: `snapshot()`, which needs `desk.inspect`, on a desk started with `--dev`: see
   [below](#inspecting-the-desk).
 
-A module gets no access tokens and nothing of the user, and keeps nothing but the user's values of
-its settings. Every call rejects
+A module gets no access tokens and nothing of the user. Every call rejects
 with a `QordiaError`. One the module lacks a permission for rejects with `permission_denied`, whose
 message names the permission and the file to add it to: the module's `qordia-module.json`, or the
 desk's `qordia.json` when the desk's entry for the module leaves it out.
@@ -306,6 +306,27 @@ IT may lock a setting by its id, the module's id, a `.` and its name, such as
 `acme.toasts.seconds` (see [locked settings](policy.md#locked-settings)). Then `get` has the
 team's value, the desk's or the default, and `set` rejects with `permission_denied`, its `details.lockedBy`
 `policy`.
+
+## State
+
+What the user picks for a module is best a setting, which the desk can give a value and policy can lock.
+For anything else, such as a list or what the user did last, a module keeps state, which needs no
+permission:
+
+```ts
+await state.set('seen', ['news-1', 'news-2']);
+// With the value now, or null, and each time it changes.
+await state.subscribe('seen', showSeen);
+```
+
+`get`, `set`, `delete` and `subscribe` are as an app has them in
+[`@qordia/platform`](platform.md#state), with the same limits: 64 keys, and 64 KiB of JSON for a value.
+Only the module reaches its state, and it shares none, so there is no `scope`. The state is the
+signed-in user's, and follows them to their other computers if the desk has a
+[state service](state-service.md), unless it was set with `{ sensitive: true }`. The program of an
+[extension](manifest.md#extensions) has the same `state` from `@qordia/node`. A page can still save in
+`deactivate` as its user signs out. One that shows the `sign-in` or `splash` slot has no state, and its
+calls reject with `unauthenticated`.
 
 ## Intercepting broadcasts
 
@@ -512,13 +533,19 @@ unlisted, on a desk started with `--dev`.
 `@qordia/dock` is a bar over other windows that floats, or lies along an edge of the primary monitor.
 The user drags it by the grip at its start, to any monitor. Let go with the pointer at an edge of the
 primary monitor, it goes along that edge, and dragged off, it floats again; an outline shows when
-letting go takes it elsewhere. With the keyboard, the arrow keys on the grip move it.
+letting go takes it elsewhere. With the keyboard, the arrow keys on the grip move it. It floats where the
+user left it when the desk starts again, on that computer. While the monitor it was on is not there, it
+shows on the primary one. A desk whose `state.local.mode` is
+[`memory`](manifest.md#layouts-and-state) forgets the place as it quits.
 
 It has one button for each of the desk's apps, open or not. A line under the button says that the app is
 open, a longer one that it has several windows. Pressing the button opens the app, or brings its window
 to the front. If the app has several, they show beside the button, each with its number and its user
-channel, with a **+** that opens another. A right click, or the menu key, shows them for one window too.
-Escape hides them, as going to another window does. Then come the desk's dock items, and last, on a desk
+channel, with a **+** that opens another. A right click, or the menu key, shows them for one window too,
+with a button that pins the app, also for an app that is not open. Escape hides them, as going to
+another window does. Pinned apps come first in the dock, in the order the user pinned them. The pins go
+with the user to their other computers if the desk has a [state service](state-service.md); if two of
+those change them while apart, the later change wins. Then come the desk's dock items, and last, on a desk
 users sign in to, a power tile if the dock is granted `auth.signOut`. Pressing it shows a
 Sign out button, which signs the user out; Escape, pressing the tile again, or going to another
 window hides it. The launcher and the settings page have a dock item each, as the notification center
@@ -527,11 +554,12 @@ settings, each of which applies as it changes:
 
 | Setting | Values | Default |
 |---|---|---|
-| `position` | `left`, `right`, `top`, `bottom`, or `floating`: a bar as long as its buttons need, near the top of the primary monitor until the user moves it; it goes back there when the desk starts again. Dragging the dock to an edge or off it sets it, unless machine policy locks it | `floating` |
+| `position` | `left`, `right`, `top`, `bottom`, or `floating`: a bar as long as its buttons need, near the top of the primary monitor until the user moves it. Dragging the dock to an edge or off it sets it, unless machine policy locks it | `floating` |
 | `size` | `small`, `medium` or `large` buttons: a dock 44, 52 or 60 pixels deep | `medium` |
 | `reserve` | `true` keeps its edge on Windows, with `screen.reserve` granted, so windows maximise beside it; not while it floats or hides | `false` |
 | `autoHide` | `true` slides it off its edge while the pointer is elsewhere and another window is active, leaving 4 pixels for the pointer to find, and back when it gets the keyboard; not on an edge beside the taskbar or another monitor, where it stays | `false` |
-| `showApps` | `false` leaves out the apps that are not open | `true` |
+| `showApps` | `false` leaves out the apps that are neither pinned nor open | `true` |
+| `pinning` | `false` leaves out the pin buttons, and the pinned apps are no longer first | `true` |
 | `showWindows` | `false` makes the dock a launcher only: it does not say which apps are open, and a button always opens another window | `true` |
 | `showChannels` | `true` puts a ring after each window's button, in its channel's colour with its number in it, or after the app's button if that has one window. Pressing the ring shows the channels to put the window on. A desk that runs on macOS turns it on, as windows have no channel menu there | `false` |
 | `showTools` | `false` leaves out the modules' dock items | `true` |

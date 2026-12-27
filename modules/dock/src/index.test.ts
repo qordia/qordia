@@ -4,7 +4,7 @@ import { createDesk } from '@qordia/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import manifest from '../qordia-module.json';
-import { beside, buttonOf, cleanUp, desk, found, renamed, set } from './desk.fixture';
+import { beside, buttonOf, cleanUp, desk, found, renamed, rightClick, set } from './desk.fixture';
 import dock from './index';
 
 /** A module with a command, and a dock item that runs it. */
@@ -189,7 +189,7 @@ describe('the dock, as the desk grants it', () => {
     await started.connect('blotter');
     const button = await buttonOf('blotter', 'Blotter, open');
     expect(document.querySelectorAll('.q-dock-app')).toHaveLength(1);
-    button.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    rightClick(button);
     expect(beside('blotter')).toEqual(['Blotter, window 1']);
   });
 

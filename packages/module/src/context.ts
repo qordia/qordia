@@ -27,6 +27,7 @@ import { type IntentChoices, createIntents } from './intents';
 import { type Interceptors, createInterceptors } from './interceptors';
 import { type ModuleNotifications, createModuleNotifications } from './notifications';
 import { type Settings, createSettings } from './settings';
+import type { ModuleState } from './state';
 
 /**
  * What a module's code gets. Every call rejects with a `QordiaError`. One that needs a permission
@@ -66,6 +67,8 @@ export interface ModuleContext<Name extends string = string> {
   readonly interceptors: Interceptors;
   /** The settings the module declares, for the signed-in user. */
   readonly settings: Settings;
+  /** What the module keeps for the signed-in user. */
+  readonly state: ModuleState;
   /** The desk's look, and the user's mode. */
   readonly theme: Theme;
   /**
@@ -156,6 +159,7 @@ export function createContext(
     auth,
     notifications,
     channels,
+    state,
     theme,
     settings: deskSettings,
   } = createPlatform(connection);
@@ -178,6 +182,7 @@ export function createContext(
     dock: createDock(connection),
     interceptors: createInterceptors(connection),
     settings: createSettings(connection),
+    state,
     theme,
     strings,
     deskSettings,

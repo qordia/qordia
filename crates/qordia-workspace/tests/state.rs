@@ -8,8 +8,8 @@ use qordia_core::{AppId, AppKey, Limit, Timestamp};
 use qordia_types::state_event_v1::StateScope;
 use qordia_workspace::fakes::{MemoryStore, place};
 use qordia_workspace::{
-    Documents, Kind, Owner, Place, PlatformId, StateKey, StateStore, StoreError, SyncedKind,
-    UserKey, sync,
+    Documents, Kind, Owner, Place, PlatformId, StateKey, StateOf, StateStore, StoreError,
+    SyncedKind, UserKey, sync,
 };
 use serde_json::{Value, json};
 
@@ -72,6 +72,34 @@ fn each_scope_has_a_value_of_its_own() {
     desk.0.remove_state(&mine).unwrap();
     desk.0.remove_state(&mine).unwrap();
     assert_eq!(desk.get(&mine), None);
+}
+
+/// What the module whose key is `module` calls `name`, for alice.
+fn of_module(module: &str, name: &str) -> StateKey {
+    let module = AppKey::of(&AppId::parse(module).unwrap()).unwrap();
+    StateKey::of_module(platform(), user("alice"), &module, name).unwrap()
+}
+
+#[test]
+fn a_module_has_state_apart_from_an_app_with_its_key() {
+    let desk = Desk::new();
+    let (app, module) = (
+        key("alice", "chart", StateScope::App),
+        of_module("chart", "theme"),
+    );
+    desk.set(&app, json!("light"), false).unwrap();
+    assert_eq!(desk.get(&module), None);
+    desk.set(&module, json!("dark"), true).unwrap();
+    assert_eq!(desk.get(&app), Some(json!("light")));
+    assert_eq!(desk.get(&module), Some(json!("dark")));
+    let named = (StateScope::App, "theme", StateOf::Module("chart"));
+    assert_eq!(module.name(), named);
+    assert_eq!(
+        app.name(),
+        (StateScope::App, "theme", StateOf::App("chart"))
+    );
+    desk.0.remove_state(&module).unwrap();
+    assert_eq!(desk.get(&app), Some(json!("light")));
 }
 
 #[test]
@@ -151,7 +179,7 @@ fn a_deleted_key_has_no_value_from_another_computer_either() {
     miri,
     ignore = "some 400 saves, slow under Miri; the test step runs it"
 )]
-fn one_app_leaves_room_for_the_others() {
+fn one_app_or_module_leaves_room_for_the_others() {
     let (desk, service) = (Desk::new(), MemoryStore::new());
     let key = |app, n: usize| named("alice", app, StateScope::App, &n.to_string());
     let set = |app, n| desk.set(&key(app, n), json!(n), false);
@@ -179,6 +207,12 @@ fn one_app_leaves_room_for_the_others() {
         set("chart", 4 * max + n).unwrap();
     }
     set("news", 0).unwrap();
+    let module = |n: usize| desk.set(&of_module("chart", &n.to_string()), json!(n), true);
+    for n in 0..max {
+        module(n).unwrap();
+    }
+    let full = module(max);
+    assert!(matches!(full, Err(StoreError::Limit(_))), "{full:?}");
 }
 
 #[test]

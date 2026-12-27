@@ -4,6 +4,7 @@ use core::time::Duration;
 use std::mem;
 
 use qordia_core::{InstanceId, Limit, Timestamp, lock};
+use qordia_permissions::Principal;
 use qordia_types::workspace_event_v1::{WorkspaceEvent, WorkspaceEventType};
 use qordia_types::workspace_v1::{SavedWindow, WorkspaceSnapshot};
 use qordia_windows::{HostError, Window, locate};
@@ -50,7 +51,7 @@ impl Runtime {
 
     /// Asks the pages of `user` for what they keep. The desk is saved once they had time to answer.
     pub(super) fn save(&self, user: UserKey, workspace: Option<(Key, Reply)>) {
-        let audience = self.windows_of(&user, |_| true);
+        let audience = self.windows_of(&user, |who| matches!(who, Principal::App(_)));
         let save = Save {
             user,
             since: self.ports.clock.now(),

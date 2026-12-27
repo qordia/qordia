@@ -11,6 +11,8 @@ export const english = {
   windowsOf: 'Windows of {app}',
   windowOfApp: '{app}, window {number}',
   newWindow: 'New window of {app}',
+  pin: 'Pin {app} to the dock',
+  unpin: 'Unpin {app} from the dock',
   onChannel: '{window}: {channel}',
   onNoChannel: '{window}: no channel',
   changeChannel: '{window}: {channel}. Change channel',

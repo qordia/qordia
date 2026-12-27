@@ -2,8 +2,12 @@ import type { Channel } from '@finos/fdc3-standard';
 import type { WindowInfo } from '@qordia/module';
 
 import { onChannel, paint } from './channels';
-import { group, labelled } from './parts';
+import { group, labelled, strokes } from './parts';
 import type { OwnStrings } from './strings';
+
+/** A pin, and one struck out. */
+const PIN = 'M8 3h8M10 3v6l-4 5h12l-4-5V3M12 14v7';
+const UNPIN = `${PIN}M4 4l16 16`;
 
 /** An app as the dock shows it. */
 export interface ShownApp {
@@ -11,7 +15,9 @@ export interface ShownApp {
   title: string;
   /** Its windows, or none if the dock shows none. */
   windows: readonly WindowInfo[];
-  /** Whether those show beside its button. */
+  /** Whether the user pinned it; `undefined` when they cannot. */
+  pinned: boolean | undefined;
+  /** Whether its windows, and the button that pins it, show beside its button. */
   expanded: boolean;
 }
 
@@ -21,6 +27,8 @@ export interface RowParts {
   focus: (window: WindowInfo) => void;
   /** Opens another window of the app; `undefined` when the dock may not. */
   another: ((appId: string) => void) | undefined;
+  /** Pins the app, or takes its pin out. */
+  pin: (appId: string, pinned: boolean) => void;
   /** The channel picker of the window, called `name`, if the dock shows those. */
   picker: (window: WindowInfo, name: string) => HTMLElement[];
   /** The channel to show on the window's own button, if it is on one and has no picker. */
@@ -48,20 +56,21 @@ export function mark(strings: OwnStrings, button: HTMLElement, app: ShownApp): v
 }
 
 /**
- * The windows of an app, each a button with its number, and one that opens another. Each button's
- * `data-key` finds it again after the dock redraws.
+ * The windows of an app, each a button with its number, one that opens another if it has any, and one
+ * that pins the app. Each button's `data-key` finds it again after the dock redraws.
  */
 export function windowRow(
   strings: OwnStrings,
-  { appId, title: app, windows }: ShownApp,
-  { focus, another, picker, badge }: RowParts,
+  { appId, title: app, windows, pinned }: ShownApp,
+  { focus, another, pin, picker, badge }: RowParts,
 ): HTMLElement {
-  const row = group(strings.text('windowsOf', { app }), 'q-dock-windows');
+  const label = windows.length > 0 ? strings.text('windowsOf', { app }) : app;
+  const row = group(label, 'q-dock-windows');
   for (const [at, window] of windows.entries()) {
     const name = strings.text('windowOfApp', { app, number: at + 1 });
     const channel = badge(window);
-    const label = channel === undefined ? name : onChannel(strings, name, channel);
-    const made = numbered(String(at + 1), label, `${window.instanceId} window`, () => {
+    const named = channel === undefined ? name : onChannel(strings, name, channel);
+    const made = inRow(String(at + 1), named, `${window.instanceId} window`, () => {
       focus(window);
     });
     if (channel !== undefined) {
@@ -72,19 +81,26 @@ export function windowRow(
     }
     row.append(made, ...picker(window, name));
   }
-  if (another !== undefined) {
+  if (another !== undefined && windows.length > 0) {
     const open = (): void => {
       another(appId);
     };
-    row.append(numbered('+', strings.text('newWindow', { app }), `${appId} new`, open));
+    row.append(inRow('+', strings.text('newWindow', { app }), `${appId} new`, open));
+  }
+  if (pinned !== undefined) {
+    const turn = (): void => {
+      pin(appId, !pinned);
+    };
+    const does = strings.text(pinned ? 'unpin' : 'pin', { app });
+    row.append(inRow(strokes(pinned ? UNPIN : PIN), does, `${appId} pin`, turn));
   }
   return row;
 }
 
-/** A square button that shows `text`, named `label`, with the `data-key` `key`. */
-function numbered(text: string, label: string, key: string, onClick: () => void) {
+/** A square button that shows `face`, named `label`, with the `data-key` `key`. */
+function inRow(face: string | Element, label: string, key: string, onClick: () => void) {
   const made = labelled('q-flat q-dock-tile', label, onClick);
-  made.textContent = text;
+  made.append(face);
   made.dataset['key'] = key;
   return made;
 }

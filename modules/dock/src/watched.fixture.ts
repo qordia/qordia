@@ -26,6 +26,8 @@ interface Watched {
   onReserve?: () => void;
   onSet?: () => Promise<void>;
   onMonitors?: () => void;
+  /** What the desk keeps of where the dock was. */
+  left?: unknown;
 }
 
 /**
@@ -35,7 +37,7 @@ interface Watched {
  */
 export async function watchedEdge(
   keeps: { now: boolean },
-  { from = onTheLeft, locked = [], onReserve, onSet, onMonitors }: Watched = {},
+  { from = onTheLeft, locked = [], onReserve, onSet, onMonitors, left }: Watched = {},
 ) {
   const reserved: (ReservedEdge | null)[] = [];
   const placed: Placement[] = [];
@@ -43,8 +45,11 @@ export async function watchedEdge(
   let context: ModuleContext | undefined;
   const watched = defineModule({
     ...dock,
-    activate(ctx) {
+    async activate(ctx) {
       context = ctx;
+      if (left !== undefined) {
+        await ctx.state.set('place', left, { sensitive: true });
+      }
       const window = {
         ...ctx.window,
         monitors: () => {
@@ -73,7 +78,7 @@ export async function watchedEdge(
           await ctx.settings.set(name, value);
         },
       };
-      return dock.activate({ ...ctx, window, settings });
+      await dock.activate({ ...ctx, window, settings });
     },
   });
   const started = await createDesk(desk, {

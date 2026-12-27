@@ -1,3 +1,4 @@
+import { type ModuleContext, defineModule } from '@qordia/module';
 import { describe, expect, it, vi } from 'vitest';
 
 import { createDesk } from './index';
@@ -38,5 +39,32 @@ describe('state', () => {
     await expect(chart.state.set('theme', 'dark', { sensitive: true })).rejects.toMatchObject({
       code: 'conflict',
     });
+  });
+});
+
+describe("a module's state", () => {
+  it('is its own, and it hears it change', async () => {
+    let context: ModuleContext | undefined;
+    const definition = defineModule({
+      activate(ctx) {
+        context = ctx;
+      },
+    });
+    const log = { id: 'acme.log', version: '1.0.0', engine: '*', title: 'Log', main: 'index.js' };
+    const desk = await createDesk(manifest, { modules: [{ manifest: log, definition }] });
+    if (!context) throw new Error('the module has not activated');
+    const { state } = context;
+    const heard: unknown[] = [];
+    await state.subscribe('seen', (value) => heard.push(value));
+
+    await state.set('seen', ['a'], { sensitive: true });
+    expect(await state.get('seen')).toEqual(['a']);
+    const chart = await desk.connect('chart');
+    expect(await chart.state.get('seen')).toBeNull();
+    await chart.state.set('seen', ['b']);
+    await state.delete('seen');
+
+    expect(heard).toEqual([null, ['a'], null]);
+    expect(await chart.state.get('seen')).toEqual(['b']);
   });
 });

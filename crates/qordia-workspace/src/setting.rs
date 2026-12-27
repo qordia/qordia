@@ -45,7 +45,7 @@ impl SettingKey {
             SettingScope::Machine => Kind::LocalSettings,
         };
         let place = users(desk, user, kind);
-        let key = Key::of_module_setting(module, name)?;
+        let key = Key::of_module(module, name)?;
         Ok(Self { place, key })
     }
 
@@ -67,7 +67,7 @@ impl SettingKey {
     pub fn at(place: Place, key: Key) -> Option<Self> {
         let is_setting = place.kind == Kind::Synced(SyncedKind::Settings)
             && matches!(place.owner, Owner::User(_))
-            && (key.module_setting().is_some() || key.shortcut().is_some());
+            && (key.module().is_some() || key.shortcut().is_some());
         is_setting.then_some(Self { place, key })
     }
 
@@ -83,8 +83,8 @@ impl SettingKey {
         if let Some(command) = self.key.shortcut() {
             return SettingOf::Command(command);
         }
-        debug_assert!(self.key.module_setting().is_some(), "made only for these");
-        let (module, name) = self.key.module_setting().unwrap_or_default();
+        debug_assert!(self.key.module().is_some(), "made only for these");
+        let (module, name) = self.key.module().unwrap_or_default();
         SettingOf::Module { module, name }
     }
 }
@@ -104,7 +104,7 @@ pub enum SettingOf<'a> {
 }
 
 /// The place of `user`'s documents of `kind` on the desk.
-const fn users(desk: PlatformId, user: UserKey, kind: Kind) -> Place {
+pub(crate) const fn users(desk: PlatformId, user: UserKey, kind: Kind) -> Place {
     Place {
         desk,
         owner: Owner::User(user),

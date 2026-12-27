@@ -93,6 +93,9 @@ pub enum Denied {
     /// Only modules may call the command.
     #[error("`{}` is for modules, not apps", .0.name())]
     ModulesOnly(Command),
+    /// Only apps share state.
+    #[error("module `{0}` keeps state of its own only: the scope `app`")]
+    OwnStateOnly(ModuleId),
     /// Only an agent has tools.
     #[error("`{}` is for agents: apps with an `agent` section in the desk's manifest", .0.name())]
     AgentsOnly(Command),
@@ -154,18 +157,17 @@ pub fn check_window(who: Principal<'_>, owner: &AppId) -> Result<(), Denied> {
     }
 }
 
-/// Whether `who` may use the state in `scope`: its own always, and what apps share with
-/// `state.shared`.
+/// Whether `who` may use the state in `scope`: its own always, and what apps share if it is an app
+/// with `state.shared`.
 ///
 /// # Errors
 ///
 /// [`Denied`] when it may not.
 pub fn check_state(who: Principal<'_>, scope: StateScope) -> Result<(), Denied> {
-    match scope {
-        StateScope::App => Ok(()),
-        StateScope::User | StateScope::Team | StateScope::Machine => {
-            listed(who, Permission::StateShared)
-        }
+    match (scope, who) {
+        (StateScope::App, _) => Ok(()),
+        (_, Principal::App(_)) => listed(who, Permission::StateShared),
+        (_, Principal::Module(loaded)) => Err(Denied::OwnStateOnly(loaded.module.id.clone())),
     }
 }
 

@@ -77,7 +77,8 @@ saveButton.addEventListener('click', async () => {
 
 ## Take it to the user's other computers
 
-With a storage service, a user's saved layouts, state, settings and theme follow them. The desk
+With a storage service, a user's saved layouts, state, settings, theme and the apps they pinned to the
+dock follow them. The desk
 needs [sign-in](manifest.md#sign-in), so that the service knows whose they are, and the service's
 address:
 
@@ -93,6 +94,7 @@ offline until it can. These stay on the computer:
 - the last session, so on a new computer the desk opens with the user's default workspace, or the
   next in [the list above](#what-the-desk-saves-by-itself);
 - what an app sets with `sensitive: true` or in the `machine` scope;
+- where the user left the dock;
 - what web pages store for themselves, such as cookies.
 
 [Run your own server](run-a-server.md) sets one up.

@@ -79,6 +79,62 @@ describe('a floating dock', () => {
     await at(620, 84);
     expect(await context.settings.get('position')).toBe('floating');
   });
+
+  it('takes a press of an arrow key once, also one that comes as it moves', async () => {
+    let moves = false;
+    const onMonitors = () => {
+      if (moves) {
+        moves = false;
+        handle().key('ArrowDown');
+      }
+    };
+    const watched = { from: manifest, onMonitors };
+    const { placed, shows, context } = await watchedEdge({ now: true }, watched);
+    await vi.waitFor(() => {
+      expect(placed.at(-1)?.position).toEqual({ x: 660, y: 12 });
+    });
+    moves = true;
+    handle().key('ArrowDown');
+    await shownAgain(context, shows);
+    expect(placed.at(-1)?.position).toEqual({ x: 660, y: 44 });
+  });
+});
+
+describe('a dock the user moved before', () => {
+  const places = async (left: unknown) => {
+    const { placed, context, desk } = await watchedEdge({ now: true }, { from: manifest, left });
+    const at = (x: number, y: number) =>
+      vi.waitFor(() => {
+        expect(placed.at(-1)?.position).toEqual({ x, y });
+      });
+    return { at, context, desk };
+  };
+
+  it('shows where they left it, and keeps where they move it next', async () => {
+    const { at, context } = await places({ monitor: null, x: 0.25, y: 0.5 });
+    await at(480, 540);
+    handle().key('ArrowDown');
+    await at(480, 556);
+    await vi.waitFor(async () => {
+      const kept = await context.state.get('place');
+      expect(kept).toEqual({ monitor: 'main', x: 0.25, y: 556 / 1080 });
+    });
+  });
+
+  it('shows on the primary monitor while its own is not there', async () => {
+    const { at, desk } = await places({ monitor: 'beside', x: 0.25, y: 0.5 });
+    await at(480, 540);
+    desk.setMonitors(two(96));
+    await at(2400, 540);
+  });
+
+  it.each([['top'], [{ monitor: 'main', x: 'left', y: 0 }], [{ monitor: 'main', x: 0, y: 2 }]])(
+    'shows as if they had not, when the desk kept %j',
+    async (left) => {
+      const { at } = await places(left);
+      await at(660, 12);
+    },
+  );
 });
 
 describe('a dock nobody moved', () => {

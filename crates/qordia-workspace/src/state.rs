@@ -1,4 +1,4 @@
-//! State that apps keep: where each key is, and how a value stays on this computer.
+//! State that apps and modules keep: where each key is, and how a value stays on this computer.
 
 use qordia_core::{AppKey, CoreError, Limit, Timestamp};
 use qordia_types::state_event_v1::StateScope;
@@ -7,8 +7,20 @@ use serde_json::Value;
 use crate::key::Key;
 use crate::place::{Kind, Owner, Place, PlatformId, SyncedKind, UserKey};
 use crate::save::Documents;
+use crate::setting::users;
 use crate::store::{StoreError, Stored, check_value};
 use crate::sync::entries;
+
+/// Whose a state key is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StateOf<'a> {
+    /// Only the app's with this key.
+    App(&'a str),
+    /// Only the module's with this key, which an app may have too.
+    Module(&'a str),
+    /// Every app's that may use its scope.
+    Shared,
+}
 
 /// A state key: the place and the key of its document.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -44,6 +56,22 @@ impl StateKey {
         Ok(Self { place, key })
     }
 
+    /// What the module whose key is `module` calls `name`, for `user` of the desk.
+    ///
+    /// # Errors
+    ///
+    /// [`CoreError`] for a name that is no key.
+    pub fn of_module(
+        desk: PlatformId,
+        user: UserKey,
+        module: &AppKey,
+        name: &str,
+    ) -> Result<Self, CoreError> {
+        let place = users(desk, user, Kind::Synced(SyncedKind::State));
+        let key = Key::of_module(module, name)?;
+        Ok(Self { place, key })
+    }
+
     /// The state whose document is `key` in `place`, if it is state.
     #[must_use]
     pub fn at(place: Place, key: Key) -> Option<Self> {
@@ -57,17 +85,18 @@ impl StateKey {
         &self.place.owner
     }
 
-    /// Its scope, what apps call it there, and the app whose own it is, if they do not share it.
+    /// Its scope, what those who use it call it there, and whose it is.
     #[must_use]
-    pub fn name(&self) -> (StateScope, &str, Option<&str>) {
-        let (name, app) = self.key.state().unwrap_or((self.key.as_str(), None));
-        let scope = match (&self.place.owner, app) {
-            (Owner::User(_), Some(_)) => StateScope::App,
-            (Owner::User(_), None) => StateScope::User,
+    pub fn name(&self) -> (StateScope, &str, StateOf<'_>) {
+        let shared = (StateOf::Shared, self.key.as_str());
+        let (of, name) = self.key.state().unwrap_or(shared);
+        let scope = match (&self.place.owner, of) {
+            (Owner::User(_), StateOf::App(_) | StateOf::Module(_)) => StateScope::App,
+            (Owner::User(_), StateOf::Shared) => StateScope::User,
             (Owner::Team | Owner::Role(_) | Owner::TeamOf(_), _) => StateScope::Team,
             (Owner::Machine, _) => StateScope::Machine,
         };
-        (scope, name, app)
+        (scope, name, of)
     }
 
     /// Where it is when it is sensitive, and otherwise.
@@ -97,7 +126,7 @@ impl Documents {
     /// # Errors
     ///
     /// [`StoreError::NotSensitive`] when the key has a value that may leave it, [`StoreError::Limit`]
-    /// when the value is too large or its app has too many keys, and otherwise as [`Self::save`].
+    /// when the value is too large or its app or module has too many keys, and otherwise as [`Self::save`].
     pub fn set_state(
         &self,
         at: &StateKey,
@@ -133,17 +162,18 @@ impl Documents {
         Ok(())
     }
 
-    /// Checks that one app does not take the room of the others with the new key `at`.
+    /// Checks that one app or module does not take the room of the others with the new key `at`.
     fn check_room(&self, at: &StateKey) -> Result<(), StoreError> {
-        let Some((_, Some(app))) = at.key.state() else {
+        let (_, _, of) = at.name();
+        if of == StateOf::Shared {
             return Ok(());
-        };
+        }
         let mut own = 1;
         for place in at.places() {
             let entries = entries(&place, &*self.store)?;
             own += entries
                 .keys()
-                .filter(|key| key.state().is_some_and(|(_, of)| of == Some(app)))
+                .filter(|key| key.state().is_some_and(|(other, _)| other == of))
                 .count();
         }
         Ok(Limit::KeysPerApp.check(own)?)

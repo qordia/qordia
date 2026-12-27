@@ -4,6 +4,7 @@
 use core::time::Duration;
 
 use qordia_core::{InstanceId, Limit};
+use qordia_manifest::Manifest;
 use qordia_permissions::Command;
 use qordia_runtime::{Caller, Fetched};
 use qordia_types::ErrorCode;
@@ -41,7 +42,12 @@ pub(crate) fn module_window(desk: &Desk) -> WindowSpec {
 
 /// A desk where alice has signed in, with the module `acme.audit`. Every window has opened.
 fn signed_in() -> (Desk, InstanceId) {
-    let desk = desk_with_modules(manifest_with_sign_in(), &[audit()]);
+    signed_in_with(manifest_with_sign_in())
+}
+
+/// The same for the desk of `manifest`.
+pub(crate) fn signed_in_with(manifest: Manifest) -> (Desk, InstanceId) {
+    let desk = desk_with_modules(manifest, &[audit()]);
     let mut opened = signed_in_on(&desk).into_iter();
     let audit = opened.find(|spec| spec.kind == Kind::Module).unwrap();
     (desk, audit.instance)
@@ -109,8 +115,8 @@ fn a_module_calls_with_its_own_permissions() {
     );
     let token = refused(Command::GetToken, json!({ "scopes": [] })).1;
     assert_eq!(token, "`get_token` is for apps, not modules");
-    let state = refused(Command::GetState, json!({ "key": "seen" })).1;
-    assert_eq!(state, "`get_state` is for apps, not modules");
+    let work = refused(Command::GetSavedState, json!({})).1;
+    assert_eq!(work, "`get_saved_state` is for apps, not modules");
     let user = refused(Command::GetUser, json!({})).1;
     assert_eq!(user, "`get_user` is for apps, not modules");
     let dock = desk.open("dock");

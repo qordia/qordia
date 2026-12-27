@@ -33,7 +33,9 @@ settings. Three things that people who come from other desktops ask for are stil
 - **Pins and the place are state, not settings.** A setting is one text, number or yes-or-no that a desk
   can preset and policy can lock. A list of pins and a place on a named monitor are neither. Modules get
   `state.get` and `state.set`, which only apps have now, with a store of their own for each module's id.
-  The place stays on its computer, as a monitor does.
+  The place stays on its computer, as a monitor does. The button that pins an app is in the row that a
+  right click shows beside the app's button. Pinned apps come first and the others stay, so the dock
+  is the same until somebody pins one.
 - **A dock item may show a count**, such as unread notifications: `dock.setBadge(id, count)`, which only
   the module that contributes the item may call.
 - **The user can put the dock along an edge of any monitor**, not only the primary one. Windows keeps an

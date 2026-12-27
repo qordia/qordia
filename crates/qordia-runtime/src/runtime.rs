@@ -9,6 +9,7 @@ mod calls;
 mod choices;
 mod choosing;
 mod commanding;
+mod controlling;
 mod copying;
 mod describing;
 mod desk_settings;
@@ -144,7 +145,7 @@ pub struct Runtime {
     broker: Option<Mutex<Broker<Reply>>>,
     /// Held only to read or write it.
     session: Mutex<Session>,
-    /// What belongs to each app window. Held only to read or write it.
+    /// What belongs to each window of an app or a module. Held only to read or write it.
     owned: Mutex<BTreeMap<InstanceId, Owned>>,
     /// The programs on the desk's local bridge.
     clients: Mutex<bridge::Clients>,

@@ -1,0 +1,77 @@
+//! Calls that close, focus, move and resize windows.
+
+use qordia_core::InstanceId;
+use qordia_permissions::{Command, Principal, check_window};
+use qordia_types::windows_v1 as wire;
+use qordia_windows::{Kind, Size, Spot};
+use serde::Deserialize;
+use serde_json::Value;
+
+use super::Runtime;
+use super::calls::{need, read};
+use crate::error::RuntimeError;
+
+/// What a call asks of a window.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Asked {
+    instance_id: Option<String>,
+    position: Option<wire::Position>,
+    size: Option<wire::Size>,
+}
+
+impl Runtime {
+    /// The calls of `me`, a window or program of `who`, that control the window `args` names.
+    pub(super) fn control(
+        &self,
+        me: &InstanceId,
+        who: Principal<'_>,
+        command: Command,
+        args: &Value,
+    ) -> Result<(), RuntimeError> {
+        let host = &self.ports.host;
+        let asked: Asked = read(args)?;
+        let target = self.target(me, who, asked.instance_id)?;
+        match command {
+            Command::CloseWindow => host.close(&target)?,
+            Command::FocusWindow => host.focus(&target)?,
+            Command::MoveWindow => {
+                let position = need(asked.position, "position")?.try_into()?;
+                host.move_to(&target, Spot::Position(position))?;
+            }
+            Command::ResizeWindow => {
+                let kind = match self.module_of(&target) {
+                    Some(_) => Kind::Module,
+                    None => Kind::App,
+                };
+                let size = need(asked.size, "size")?;
+                host.resize(&target, Size::of(kind, size.width, size.height)?)?;
+            }
+            other => {
+                let why = format!("`{}` does not control a window", other.name());
+                return Err(RuntimeError::BadCall(why));
+            }
+        }
+        Ok(())
+    }
+
+    /// The app instance `id` names, whose window `who` must be allowed to control, or with no
+    /// `id` a module's own window, `me`. Nobody controls the windows of a locked desk, so no app
+    /// can bring one back. No page learns an id before the native window exists, so the host has
+    /// it even if it is yet to say so.
+    fn target(
+        &self,
+        me: &InstanceId,
+        who: Principal<'_>,
+        id: Option<String>,
+    ) -> Result<InstanceId, RuntimeError> {
+        self.viewer()?;
+        if let (Principal::Module(_), None) = (who, &id) {
+            return Ok(me.clone());
+        }
+        let id = need(id, "instanceId")?;
+        let target = InstanceId::parse(&id)?;
+        check_window(who, &self.app_of(&target)?.id)?;
+        Ok(target)
+    }
+}

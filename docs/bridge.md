@@ -162,7 +162,7 @@ which need no window:
 
 | Command | What it does |
 |---|---|
-| `get_state`, `set_state`, `delete_state` | Read, write and delete the desk's state, in the scopes the app's `permissions` allow. |
+| `get_state`, `set_state`, `delete_state` | Read, write and delete the desk's state, in the scopes the app's `permissions` allow. An extension has its own only. |
 | `watch_events` | Hear the desk's events from then on, each as a `qordiaEvent` whose `payload` is the event, such as `session.changed` and `state.changed`. |
 | `get_token` | Get an access token for a service, as the [token broker](security/auth.md) gives a window. |
 | `get_user` | Learn who is signed in. |

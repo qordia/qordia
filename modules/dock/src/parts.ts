@@ -199,7 +199,7 @@ export function signOutTile(strings: OwnStrings, signOut: () => void): HTMLEleme
   const offer = labelled('q-flat q-dock-tile', strings.text('signOutOffer'), () => {
     expand(!confirm.isConnected);
   });
-  offer.append(powerIcon());
+  offer.append(strokes('M12 3v9M6.3 6.3a8 8 0 1 0 11.4 0'));
   offer.setAttribute('aria-expanded', 'false');
   part.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && confirm.isConnected) {
@@ -214,8 +214,8 @@ export function signOutTile(strings: OwnStrings, signOut: () => void): HTMLEleme
   return part;
 }
 
-/** A power symbol in the text's colour. */
-function powerIcon(): SVGSVGElement {
+/** An icon that draws `path`, in a square of 24, in the text's colour. */
+export function strokes(path: string): SVGSVGElement {
   const SVG = 'http://www.w3.org/2000/svg';
   const icon = document.createElementNS(SVG, 'svg');
   const look = {
@@ -224,13 +224,14 @@ function powerIcon(): SVGSVGElement {
     stroke: 'currentColor',
     'stroke-width': '2',
     'stroke-linecap': 'round',
+    'stroke-linejoin': 'round',
     'aria-hidden': 'true',
   };
   for (const [name, value] of Object.entries(look)) {
     icon.setAttribute(name, value);
   }
-  const path = document.createElementNS(SVG, 'path');
-  path.setAttribute('d', 'M12 3v9M6.3 6.3a8 8 0 1 0 11.4 0');
-  icon.append(path);
+  const drawn = document.createElementNS(SVG, 'path');
+  drawn.setAttribute('d', path);
+  icon.append(drawn);
   return icon;
 }

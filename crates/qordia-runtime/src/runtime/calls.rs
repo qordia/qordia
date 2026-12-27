@@ -4,11 +4,11 @@ use qordia_agents::{Act, Grant};
 use qordia_auth::{AppScopes, check_scopes};
 use qordia_core::{AppId, InstanceId};
 use qordia_manifest::App;
-use qordia_permissions::{Command, Denied, Principal, check_command, check_sign_in, check_window};
+use qordia_permissions::{Command, Denied, Principal, check_command, check_sign_in};
 use qordia_types::fdc3::AppIntent;
 use qordia_types::reserved_edge_v1::ReservedEdge;
 use qordia_types::windows_v1 as wire;
-use qordia_windows::{Kind, Position, Size, Spot, WindowError};
+use qordia_windows::{Position, Size, Spot, WindowError};
 use qordia_workspace::Key;
 use serde::Deserialize;
 use serde_json::{Map, Value};
@@ -310,8 +310,8 @@ impl Runtime {
         }
     }
 
-    /// The calls of `me`, a window of `who`, about app windows, FDC3, workspaces and what apps
-    /// keep.
+    /// The calls of `me`, a window or program of `who`, about app windows, FDC3, workspaces and what
+    /// apps and modules keep.
     fn run_for(
         &self,
         me: &InstanceId,
@@ -320,7 +320,6 @@ impl Runtime {
         args: Args,
         all: &Value,
     ) -> Result<Answer, RuntimeError> {
-        let host = &self.ports.host;
         match command {
             Command::ListWindows => return Ok(Answer::Windows(self.windows_for(who)?)),
             Command::ListMonitors => return Ok(Answer::Monitors(self.monitors_seen_by(me))),
@@ -330,57 +329,18 @@ impl Runtime {
                 return Ok(Answer::Whether(self.reserve_edge(me, args.reserved)?));
             }
             Command::Fdc3Post => self.fdc3_post(me, &need(args.message, "message")?)?,
-            Command::CloseWindow if args.instance_id.is_none() => host.close(me)?,
-            Command::CloseWindow => host.close(&self.target(me, who, args.instance_id)?)?,
-            Command::FocusWindow => host.focus(&self.target(me, who, args.instance_id)?)?,
+            Command::CloseWindow if args.instance_id.is_none() => self.ports.host.close(me)?,
+            Command::CloseWindow
+            | Command::FocusWindow
+            | Command::MoveWindow
+            | Command::ResizeWindow => self.control(me, who, command, all)?,
             Command::JoinChannel => {
                 let target = InstanceId::parse(&need(args.instance_id, "instanceId")?)?;
                 self.join_channel(&target, args.channel_id.as_deref())?;
             }
-            Command::MoveWindow => {
-                let position = need(args.position, "position")?.try_into()?;
-                host.move_to(
-                    &self.target(me, who, args.instance_id)?,
-                    Spot::Position(position),
-                )?;
-            }
-            Command::ResizeWindow => {
-                let target = self.target(me, who, args.instance_id)?;
-                let kind = match self.module_of(&target) {
-                    Some(_) => Kind::Module,
-                    None => Kind::App,
-                };
-                let size = need(args.size, "size")?;
-                host.resize(&target, Size::of(kind, size.width, size.height)?)?;
-            }
-            other => {
-                return match who {
-                    Principal::App(app) => self.run_kept(me, app, other, args.name, all),
-                    Principal::Module(_) => self.run_workspaces(me, other, args.name),
-                };
-            }
+            other => return self.run_kept(me, who, other, args.name, all),
         }
         Ok(Answer::Passed)
-    }
-
-    /// The app instance `id` names, whose window `who` must be allowed to control, or with no
-    /// `id` a module's own window, `me`. Nobody controls the windows of a locked desk, so no app
-    /// can bring one back. No page learns an id before the native window exists, so the host has
-    /// it even if it is yet to say so.
-    fn target(
-        &self,
-        me: &InstanceId,
-        who: Principal<'_>,
-        id: Option<String>,
-    ) -> Result<InstanceId, RuntimeError> {
-        self.viewer()?;
-        if let (Principal::Module(_), None) = (who, &id) {
-            return Ok(me.clone());
-        }
-        let id = need(id, "instanceId")?;
-        let target = InstanceId::parse(&id)?;
-        check_window(who, &self.app_of(&target)?.id)?;
-        Ok(target)
     }
 }
 
