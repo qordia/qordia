@@ -12,7 +12,7 @@ updates:
     groups:
       npm:
         update-types: [minor, patch]
-    # TypeScript stays on 5, and the site's VitePress 1 needs Vite 5.
+    # TypeScript stays on 5, and the site's VitePress 1 on Vite 6.
     ignore:
       - dependency-name: typescript
         update-types: [version-update:semver-major]
