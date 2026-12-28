@@ -27,7 +27,8 @@ export default defineConfig({
         'packages/*/src/{main,cli}.ts',
         'packages/cli/src/commands/**',
       ],
-      reporter: ['text'],
+      // The second is for Codecov (.github/workflows/ci.yml).
+      reporter: ['text', 'lcovonly'],
       thresholds: { lines: 90, functions: 90, branches: 90, statements: 90 },
     },
   },

@@ -1,0 +1,31 @@
+name: Scorecard
+
+# OpenSSF Scorecard's checks of how the repository is run, published for the README's badge. Its API
+# takes them only from a job that runs these actions alone:
+# https://github.com/ossf/scorecard-action#workflow-restrictions
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '29 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scorecard:
+    name: Scorecard
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: ossf/scorecard-action@23f22cd43608bae7a1f1fa2603d7314dee9538a5 # v2.6.0
+        with:
+          results_file: results.json
+          results_format: json
+          publish_results: true

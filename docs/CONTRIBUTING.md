@@ -109,7 +109,9 @@ behaviour, needs a nightly toolchain and half an hour, so leave it to CI.
 - A change to a public API needs its docs changed and a changeset, from `pnpm changeset`.
 - New features come with tests.
 
-Keep pull requests small, and say in each what you ran.
+Keep pull requests small, and say in each what you ran. CI sends what the tests cover to
+[Codecov](https://codecov.io/gh/qordia/qordia), which only shows it: the floors that fail are in
+`crates/xtask/src/layers.rs` and `vitest.config.ts`.
 
 ## The website
 
@@ -150,6 +152,14 @@ part, and the next key's, are in `packages/cli/runtime-keys.json`, which the CLI
 trust, and the workflow refuses a key that file does not hold, and a tag unless it holds the next
 key. To withdraw a version with a known hole, add it to `tools/release/withdrawn.json` before the
 next release: launchers that verify that release no longer choose it.
+
+## Report a bug, or ask for something
+
+[Open an issue](https://github.com/qordia/qordia/issues/new), once you have looked through
+[those already there](https://github.com/qordia/qordia/issues?q=is%3Aissue). For a bug, say which
+version of Qordia and which operating system you have, what you did, and what happened. Issues are
+public, so leave out the zip of [diagnostics](telemetry.md#diagnostics), which names you and your
+computer.
 
 ## Found a security hole?
 

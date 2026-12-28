@@ -167,6 +167,10 @@ only by a reviewed pull request:
   VitePress 1 runs on Vite 6), Node.js's types (with the oldest Node.js we support), syn and
   prettyplease (together), the `windows` crate (with Tauri's), and the images' Rust (with
   `rust-toolchain.toml`) and Node.js (from one LTS line to the next).
+- **Pins.** The workflows name each action by its commit, and the Dockerfiles each base image by its
+  digest, as a tag can move to other code. Dependabot moves both. A fix in a base image therefore
+  reaches our images only once its pull request is merged. The images' Rust it leaves alone, so
+  change that tag and its digest together.
 - **Age.** pnpm takes no version under three days old (`minimumReleaseAge` in
   `pnpm-workspace.yaml`), even for a package added by hand, which leaves time for a malicious
   one to be found and taken down. It refuses a lockfile that holds one too. A fix of an advisory
@@ -185,7 +189,11 @@ only by a reviewed pull request:
   npm package in `pnpm-lock.yaml`, as the published packages bundle some that they do not depend
   on. One that does not apply goes, with why, in `deny.toml`'s `ignore` for a crate, or in
   `pnpm-workspace.yaml`'s `auditConfig.ignoreGhsas` for an npm package. The Security workflow
-  runs both each day, so an advisory published after the last commit fails too.
+  runs both each day, so an advisory published after the last commit fails too. OpenSSF
+  Scorecard counts one of any severity, so each that we accept goes in `osv-scanner.toml` as well.
+- **Code scanning.** CodeQL checks each pull request and `main`. The Scorecard workflow
+  publishes [OpenSSF Scorecard's](https://scorecard.dev/viewer/?uri=github.com/qordia/qordia) checks
+  of how the repository is run.
 
 ## Setting it up
 
@@ -241,4 +249,6 @@ keys.
    ```
 
 7. In the repository's settings, turn on immutable releases, so a published release's files and
-   tag cannot change; secret scanning with push protection; and Dependabot security updates.
+   tag cannot change; secret scanning with push protection; Dependabot security updates;
+   CodeQL's default setup; auto-merge; and a ruleset on `main` that requires the check `CI passed` and
+   CodeQL's results. Codecov needs its GitHub app on the repository, and no token.

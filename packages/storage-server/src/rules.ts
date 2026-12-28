@@ -48,7 +48,8 @@ export function ifMatch(request: IncomingMessage): string {
       'the request needs an `If-Match` with an ETag, or `If-None-Match: *` for a new document';
     throw new Refusal(428, 'invalid_input', why);
   }
-  return etag.replace(/^"+|"+$/g, '');
+  // The lookbehind keeps a long run of quotes from taking a time that grows with its square.
+  return etag.replace(/^"+|(?<!")"+$/g, '');
 }
 
 /** The ETag a write expects at its key: `null` for none, with `If-None-Match: *`. */

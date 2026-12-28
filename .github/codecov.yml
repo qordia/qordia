@@ -1,0 +1,12 @@
+# The gates hold the floors on coverage (docs/ENGINEERING_STANDARDS.md), so Codecov fails nothing.
+coverage:
+  status:
+    project:
+      default:
+        informational: true
+    patch:
+      default:
+        informational: true
+comment: false
+ignore:
+  - '**/generated/**'

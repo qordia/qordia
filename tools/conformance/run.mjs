@@ -4,12 +4,14 @@
 // WebView2's DevTools protocol. See docs/conformance.md.
 import { writeFileSync } from 'node:fs';
 
-import { evaluate, page, poll, until } from '../runtime/devtools.mjs';
+import { call, evaluate, openApp, page, pages, poll, until } from '../runtime/devtools.mjs';
 import { build, drive, forget } from '../runtime/launch.mjs';
 import { buildNodeTests, runInNode } from './bridge.mjs';
 import { DIR, buildSuite, serveSuite, writeDesk } from './suite.mjs';
 
-const CONFORMANCE_APP = '/apps/app/index.html';
+/** Where the pages of the suite's apps are, and that of the app that runs the tests. */
+const APPS = '/apps/';
+const CONFORMANCE_APP = `${APPS}app/index.html`;
 /** The page of the intent resolver module. */
 const RESOLVER = 'module-qordia-intent-resolver';
 /** The choices the resolver shows. It clears them once the user answers. */
@@ -106,6 +108,7 @@ try {
 async function runAll(port) {
   const app = await page(port, CONFORMANCE_APP, 60_000);
   await ready(app);
+  await openOnce(port);
   const results = await runPack(app, '#testSuite', '#runButton', 'All', PACK_TIMEOUT);
   /** @param {string} test */
   const manual = async (test) => {
@@ -125,9 +128,30 @@ async function runAll(port) {
  * @returns {Promise<Result[]>}
  */
 async function runOverBridge(port) {
+  await openOnce(port);
   const results = await runInNode('All', PACK_TIMEOUT);
   await runResolverTests(port, results, (test) => runInNode(test, TEST_TIMEOUT));
   return results;
+}
+
+/**
+ * Opens each mock app once and closes it, from the dock, before the tests. An app's first window is
+ * its slowest, as WebView2 makes the app a profile, and the first ones of a desk wait for its modules
+ * too. On a busy computer that takes longer than a test waits, which for some is five seconds.
+ * @param {number} port
+ */
+async function openOnce(port) {
+  const dock = await openApp(port, DOCK);
+  const apps = /** @type {{ appId: string }[]} */ (await call(dock, 'list_apps'));
+  const open = (await pages(port)).filter(({ url }) => url.includes(APPS));
+  const seen = new Set(open.map(({ id }) => id));
+  for (const { appId } of apps.filter((app) => app.appId !== 'Conformance1')) {
+    const window = await call(dock, 'launch_app', { appId });
+    const { instanceId } = /** @type {{ instanceId: string }} */ (window);
+    const { id } = await openApp(port, APPS, seen);
+    seen.add(id);
+    await call(dock, 'close_window', { instanceId });
+  }
 }
 
 /**

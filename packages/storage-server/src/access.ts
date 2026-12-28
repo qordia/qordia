@@ -89,7 +89,7 @@ async function discover(issuer: string, keys?: string): Promise<JWTVerifyGetKey>
   if (keys !== undefined) {
     return createRemoteJWKSet(new URL(keys), options);
   }
-  const at = `${issuer.replace(/\/+$/, '')}/.well-known/openid-configuration`;
+  const at = `${issuer.replace(/(?<!\/)\/+$/, '')}/.well-known/openid-configuration`;
   const response = await fetch(at, { signal: AbortSignal.timeout(15_000) });
   const document = (await response.json()) as { issuer?: unknown; jwks_uri?: unknown };
   if (document.issuer !== issuer || typeof document.jwks_uri !== 'string') {

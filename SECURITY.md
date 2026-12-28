@@ -6,8 +6,8 @@
 do not open a public issue or pull request for it.
 
 Say which commit you tested, on which operating system, and the steps that show the problem. Only
-you and the maintainers can read the report. Once it is fixed we publish an advisory, and credit you
-in it if you want that.
+you and the maintainers can read the report. Once the vulnerability is fixed we publish an advisory,
+and credit you in it if you want that.
 
 ## What we fix
 
