@@ -1,10 +1,34 @@
 
 # cargo-vet audits file
 
+[[audits.futures-lite]]
+who = "Claude Code, for sujitn"
+criteria = "safe-to-deploy"
+delta = "2.6.1 -> 2.7.0"
+notes = "Read the changes to the code, without its tests and examples."
+
 [[audits.getrandom]]
 who = "sujitn <sujitnair@msn.com>"
 criteria = "safe-to-deploy"
 delta = "0.4.3 -> 0.4.4"
+
+[[audits.mac-notification-sys]]
+who = "Claude Code, for sujitn"
+criteria = "safe-to-deploy"
+delta = "0.6.15 -> 0.6.16"
+notes = "Read the changes to the code, without its tests and examples."
+
+[[audits.notify-rust]]
+who = "Claude Code, for sujitn"
+criteria = "safe-to-deploy"
+delta = "4.19.0 -> 4.19.1"
+notes = "Read the changes to the code, without its tests and examples."
+
+[[audits.plist]]
+who = "Claude Code, for sujitn"
+criteria = "safe-to-deploy"
+delta = "1.10.5 -> 1.11.0"
+notes = "Read the changes to the code, without its tests and examples."
 
 [[audits.r-efi]]
 who = "sujitn <sujitnair@msn.com>"
@@ -15,6 +39,42 @@ delta = "6.0.0 -> 7.2.0"
 who = "sujitn <sujitnair@msn.com>"
 criteria = "safe-to-deploy"
 delta = "0.7.0 -> 0.8.0"
+
+[[audits.tar]]
+who = "Claude Code, for sujitn"
+criteria = "safe-to-deploy"
+delta = "0.4.46 -> 0.4.47"
+notes = "Read the changes to the code, without its tests and examples."
+
+[[audits.tracing]]
+who = "Claude Code, for sujitn"
+criteria = "safe-to-deploy"
+delta = "0.1.44 -> 0.1.45"
+notes = "Read the changes to the code, without its tests and examples."
+
+[[audits.tracing-attributes]]
+who = "Claude Code, for sujitn"
+criteria = "safe-to-deploy"
+delta = "0.1.31 -> 0.1.32"
+notes = "Read the changes to the code, without its tests and examples."
+
+[[audits.tracing-subscriber]]
+who = "Claude Code, for sujitn"
+criteria = "safe-to-deploy"
+delta = "0.3.23 -> 0.3.24"
+notes = "Read the changes to the code, without its tests and examples."
+
+[[audits.x509-cert]]
+who = "Claude Code, for sujitn"
+criteria = "safe-to-deploy"
+delta = "0.3.1 -> 0.3.2"
+notes = "Read the changes to the code, without its tests and examples."
+
+[[audits.zip]]
+who = "Claude Code, for sujitn"
+criteria = "safe-to-deploy"
+delta = "9.9.0 -> 9.10.1"
+notes = "Read the changes to the code, without its tests and examples."
 
 [[trusted.global-hotkey]]
 criteria = "safe-to-deploy"
