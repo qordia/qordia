@@ -249,5 +249,6 @@ keys.
    ```
 
 7. In the repository's settings, turn on immutable releases, so a published release's files and
-   tag cannot change; secret scanning with push protection; Dependabot security updates; and
-   CodeQL's default setup. Codecov needs its GitHub app on the repository, and no token.
+   tag cannot change; secret scanning with push protection; Dependabot security updates;
+   CodeQL's default setup; auto-merge; and a ruleset on `main` that requires the check `CI passed` and
+   CodeQL's results. Codecov needs its GitHub app on the repository, and no token.
