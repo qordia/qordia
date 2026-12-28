@@ -3,11 +3,12 @@
 // stand-in for Anthropic's API and on one for Ollama's, where only the manifest's endpoint differs, and
 // its page reaches nothing but the desk.
 //   `node tools/agents/copilot.mjs [ollama | anthropic]` does the same by hand, with the real model.
-// Ollama needs `ollama pull qwen3:8b`. Anthropic needs a key: the first run says how to give it.
+// Ollama needs `ollama pull qwen3:8b`. Anthropic needs a key, which it asks for.
 import { equal, ok } from 'node:assert/strict';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { resolve } from 'node:path';
+import { basename, resolve } from 'node:path';
 import { text } from 'node:stream/consumers';
 import { pathToFileURL } from 'node:url';
 
@@ -22,6 +23,7 @@ import { changeKey } from './gateway.mjs';
 import { KEY, answerWith } from './models.mjs';
 
 const ID = 'copilot-test';
+const ID_BY_HAND = 'copilot-test-by-hand';
 const DIR = 'target/agents/copilot';
 /** Beside the example desk's own manifest, which names its pages from there. */
 const DESK = resolve('examples/copilot-test.local.json');
@@ -61,7 +63,9 @@ const ANTHROPIC = {
 
 /** Runs the copilot on a stand-in for each model. */
 export async function copilot() {
-  const { scriptedModel } = await testing();
+  const { scriptedModel } = /** @type {typeof import('../../packages/testing/src/model')} */ (
+    await fromSource('packages/testing/src/model.ts')
+  );
   for (const provider of /** @type {const} */ (['anthropic', 'ollama'])) {
     const model = await serveModel(scriptedModel(TURNS));
     writeExample(DESK, ID, provider, model.url);
@@ -89,15 +93,20 @@ export async function copilot() {
 }
 
 /**
- * `scriptedModel` of `@qordia/testing`, from its source alone: the package's other types are for pages.
+ * What the TypeScript file `source` exports.
+ * @param {string} source
+ * @returns {Promise<unknown>}
  */
-async function testing() {
-  const outfile = resolve(DIR, 'model.mjs');
-  const entryPoints = ['packages/testing/src/model.ts'];
-  await bundle({ entryPoints, bundle: true, format: 'esm', outfile });
-  /** @type {unknown} */
-  const module = await import(pathToFileURL(outfile).href);
-  return /** @type {typeof import('../../packages/testing/src/model')} */ (module);
+async function fromSource(source) {
+  const outfile = resolve(DIR, `${basename(source, '.ts')}.mjs`);
+  await bundle({
+    entryPoints: [source],
+    bundle: true,
+    platform: 'node',
+    format: 'esm',
+    outfile,
+  });
+  return import(pathToFileURL(outfile).href);
 }
 
 /**
@@ -172,19 +181,23 @@ async function opensChart(port, pid) {
   const ask = `const box = document.querySelector('textarea'); box.value = '${QUESTION}'; box.form.requestSubmit()`;
   await evaluate(copilot, `(() => { ${ask}; })()`);
 
-  await allow(
-    port,
-    /^Copilot wants (to open Chart|Chart to handle ViewChart)$/,
-    undefined,
-    PATIENCE,
-  );
+  const answered = until(
+    copilot,
+    "document.querySelector('.box button').textContent === 'Ask'",
+    2 * PATIENCE,
+  ).then(async () => String(await evaluate(copilot, "document.querySelector('main').innerText")));
+  const wants = /^Copilot wants (to open Chart|Chart to handle ViewChart)$/;
+  await Promise.race([
+    allow(port, wants, undefined, PATIENCE),
+    answered.then((said) => {
+      throw new Error(`the copilot asked for no chart. Its window says:\n${said}`);
+    }),
+  ]);
   const opened = await openApp(port, 'app-chart.', new Set([chart.id]));
   await until(opened, shows, 20_000);
 
-  await until(copilot, "document.querySelector('.box button').textContent === 'Ask'", PATIENCE);
+  console.log((await answered).replaceAll(/^/gm, '  '));
   await closed(port, APPROVAL, 10_000);
-  const said = "document.querySelector('main').innerText";
-  console.log(String(await evaluate(copilot, said)).replaceAll(/^/gm, '  '));
   const approvals = auditRecords(pid).filter(({ type }) => type === 'approval.asked');
   equal(approvals.length, 1, 'the user is asked once');
   return copilot;
@@ -207,6 +220,22 @@ async function reachesNothing(copilot, { url, requests }) {
   ok(await evaluate(copilot, own), 'the page calls the runtime by its scheme');
 }
 
+/** The key for Anthropic that the user types, or nothing to keep the one that the desk by hand has. */
+async function askForKey() {
+  const { typed } = /** @type {typeof import('../../packages/cli/src/typed')} */ (
+    await fromSource('packages/cli/src/typed.ts')
+  );
+  const entry = `agent:${ID_BY_HAND} ${new URL(ANTHROPIC.url).origin}`;
+  const kept = spawnSync('cmdkey', ['/list'], { encoding: 'utf8' }).stdout.includes(entry);
+  const orKept = kept ? ', or Enter for the one that you gave before' : '';
+  const key = (await typed(`Key for Anthropic${orKept}: `)).trim();
+  if (key === '' && !kept) {
+    console.error('The desk has no key for Anthropic, and none was given.');
+    process.exit(2);
+  }
+  return key;
+}
+
 /**
  * Runs the copilot on the real model of `provider`. Its desk keeps its key from one run to the next.
  * @param {string} provider
@@ -216,14 +245,10 @@ async function byHand(provider) {
     console.error('Usage: node tools/agents/copilot.mjs [ollama | anthropic]');
     process.exit(2);
   }
-  const first = !existsSync(DESK_BY_HAND);
-  writeExample(DESK_BY_HAND, `${ID}-by-hand`, provider);
-  if (first && provider === 'anthropic') {
-    const set = `node packages/cli/dist/cli.js key set anthropic --manifest ${DESK_BY_HAND}`;
-    console.log(`Give the desk its key, then run this again: ${set}`);
-    return;
-  }
+  writeExample(DESK_BY_HAND, ID_BY_HAND, provider);
+  const key = provider === 'anthropic' ? await askForKey() : '';
   build();
+  if (key !== '') equal(changeKey(DESK_BY_HAND, '--set-key', provider, key), 0);
   const test = async (/** @type {number} */ port, /** @type {number} */ pid) => {
     await opensChart(port, pid);
   };

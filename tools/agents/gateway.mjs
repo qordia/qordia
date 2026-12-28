@@ -76,7 +76,7 @@ export function changeKey(desk, flag, endpoint, input = '') {
   const args = [flag, endpoint, '--manifest', desk];
   const env = { ...process.env, QORDIA_TEST_WEBVIEW2_MINIMUM: '999.0.0.0' };
   const { status, stderr } = spawnSync(RUNTIME, args, { input, encoding: 'utf8', env });
-  ok(!stderr.includes(KEY), 'it does not print the key');
+  ok(input === '' || !stderr.includes(input), 'it does not print the key');
   console.log(stderr.trim());
   return status;
 }
