@@ -1,6 +1,6 @@
 # Claude Code build plan: Qordia, a Tauri desktop interop platform
 
-This plan is meant for Claude Code. It builds an open, developer-friendly alternative to Here (formerly OpenFin) and interop.io (Finsemble / Glue42) on Tauri 2 and FDC3 2.2.
+This plan is meant for Claude Code. It builds an open, developer-friendly platform for desktop interop on Tauri 2 and FDC3.
 
 Background and reasoning are in the plan doc: https://claude.ai/artifact/XRwePVonDqH2yvh8p9Rus6
 
@@ -935,7 +935,7 @@ Tasks:
 - `qordia add app <name>` and `qordia add module <name>` (web module), and `qordia add extension <name> --node | --rust | --dotnet` (out-of-process).
 - `qordia validate`: manifest and module checks with file, line and fix.
 - `qordia package` with two modes, neither of which compiles:
-  - **Shared runtime (default, like OpenFin):** publish `qordia.json` and the static app bundles to any web server. Users with the Qordia runtime installed open `qordia://launch?manifest=<url>`. The CLI prints the link and a desktop shortcut file.
+  - **Shared runtime (default):** publish `qordia.json` and the static app bundles to any web server. Users with the Qordia runtime installed open `qordia://launch?manifest=<url>`. The CLI prints the link and a desktop shortcut file.
   - **Branded installer:** copy the prebuilt runtime, apply name and icon (Windows resource editing via a Node library such as rcedit, macOS `Info.plist` and `.icns`), embed `qordia.json` and app bundles as resources, and produce an MSI/NSIS or DMG with downloadable tooling. Re-signing with the customer's certificate is a documented, optional step.
 - `qordia doctor`: checks Node, WebView2, the runtime cache, signatures and manifest validity. It never asks for Rust unless the user works on a Rust extension.
 - Every error message names the problem, the file and line, and the fix, with a docs link.
@@ -1537,7 +1537,7 @@ This is what people who work on such desks do by hand. It is what the acceptance
 | Saves a workspace, quits, or takes the team's workspace | Tabs, their order, the one in front and the groups come back with the rest | W1, W2 |
 
 Not in these milestones:
-- **Panes**, which are apps side by side in one window with a splitter between them. Snapped windows cover most of it. The prototype shows two pages in one frame with a splitter that follows the pointer (4 ms a step), so W2 must not rule them out. They get a milestone of their own if the pilot splits windows.
+- **Panes**, which are apps side by side in one window with a splitter between them. Snapped windows cover most of it. The prototype shows two pages in one frame with a splitter that follows the pointer (4 ms a step), so W2 must not rule them out. The pilot does not split windows, so they wait until somebody needs them.
 - **Windows of other programs.** Only the desk's app windows snap to each other and share a frame. Modules' windows, such as the dock, and the desk's own pages never do.
 - **A tab strip that a module draws**, and title bars of our own (ADR 0018).
 - **macOS.** It has window tabs of its own, which Tauri can turn on (`tabbing_identifier`), and nothing like the message that a window gets while it is dragged. A desk there opens a saved layout as separate windows until there is a design for it.
