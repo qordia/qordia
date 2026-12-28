@@ -34,7 +34,7 @@ pub static SCHEMAS: [(&str, &str); 16] = [
     ),
     (
         "OpenApp",
-        "{\"additionalProperties\":false,\"description\":\"Open an app of the desk in a new window, with a context if you give one. The user approves it first.\",\"properties\":{\"appId\":{\"description\":\"The app, as find_apps names it.\",\"type\":\"string\"},\"context\":{\"description\":\"The context: an object whose `type` says what it is, such as fdc3.instrument.\",\"type\":\"object\"}},\"required\":[\"appId\"],\"title\":\"OpenApp\",\"type\":\"object\"}",
+        "{\"additionalProperties\":false,\"description\":\"Open an app of the desk, such as a chart, in a new window, with a context for it to show if you give one. The user approves it first.\",\"properties\":{\"appId\":{\"description\":\"The app, as find_apps names it.\",\"type\":\"string\"},\"context\":{\"description\":\"The context: an object whose `type` says what it is, such as fdc3.instrument.\",\"type\":\"object\"}},\"required\":[\"appId\"],\"title\":\"OpenApp\",\"type\":\"object\"}",
     ),
     (
         "OpenWindows",
@@ -46,7 +46,7 @@ pub static SCHEMAS: [(&str, &str); 16] = [
     ),
     (
         "RaiseIntent",
-        "{\"additionalProperties\":false,\"description\":\"Have an app handle an FDC3 intent, such as ViewChart, with a context. It opens the app if need be. When several apps handle the intent, the answer lists them: call it again with the appId of one. For an intent that is a tool of its own, use that tool. The user approves it first.\",\"properties\":{\"appId\":{\"description\":\"The app to handle it, as find_apps names it. Leave it out when one app handles it.\",\"type\":\"string\"},\"context\":{\"description\":\"The context: an object whose `type` says what it is, such as fdc3.instrument.\",\"type\":\"object\"},\"intent\":{\"description\":\"The intent, such as ViewChart.\",\"type\":\"string\"}},\"required\":[\"intent\",\"context\"],\"title\":\"RaiseIntent\",\"type\":\"object\"}",
+        "{\"additionalProperties\":false,\"description\":\"Have an app do something by an FDC3 intent, such as StartCall, with a context. To open an app, use open_app instead. When several apps handle the intent, nothing is done and the answer lists them: call it again with the appId of one. For an intent that is a tool of its own, use that tool. The user approves it first.\",\"properties\":{\"appId\":{\"description\":\"The app to handle it, as find_apps names it. Leave it out when one app handles it.\",\"type\":\"string\"},\"context\":{\"description\":\"The context: an object whose `type` says what it is, such as fdc3.instrument.\",\"type\":\"object\"},\"intent\":{\"description\":\"The intent, such as ViewChart.\",\"type\":\"string\"}},\"required\":[\"intent\",\"context\"],\"title\":\"RaiseIntent\",\"type\":\"object\"}",
     ),
     (
         "RaisedIntent",
