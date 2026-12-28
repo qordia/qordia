@@ -67,7 +67,7 @@ async function withCopilot(npm) {
   const known = new Set(bom.components.map(({ purl }) => purl));
   const held = (await copilotPackages()).map(({ name, version, licence }) => {
     const [short = name, group] = name.split('/').reverse();
-    const purl = `pkg:npm/${name.replace('@', '%40')}@${version}`;
+    const purl = `pkg:npm/${name.replaceAll('@', '%40')}@${version}`;
     const scope = group === undefined ? {} : { group };
     const licenses = [{ expression: licence }];
     return { type: 'library', ...scope, name: short, version, purl, 'bom-ref': purl, licenses };
