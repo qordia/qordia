@@ -3,7 +3,7 @@ import { type ModuleContext, defineModule } from '@qordia/module';
 import { createDesk } from '@qordia/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { beside, buttonOf, cleanUp, desk, found, rightClick, set } from './desk.fixture';
+import { beside, buttonOf, cleanUp, desk, found, rightClick, set, shows } from './desk.fixture';
 import dock from './index';
 
 afterEach(cleanUp);
@@ -24,12 +24,6 @@ async function pinned(pins: unknown, settings = {}, calls: Partial<ModuleContext
   return { started, state: context.state };
 }
 
-const shown = () =>
-  [...document.querySelectorAll<HTMLElement>('.q-dock-app')].map((app) => app.dataset['app']);
-const shows = (...apps: string[]) =>
-  vi.waitFor(() => {
-    expect(shown()).toEqual(apps);
-  });
 /** Presses what pins or unpins the app `name`, whose button is `button`. */
 async function turn(button: HTMLElement, does: string) {
   rightClick(button);

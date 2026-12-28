@@ -5,12 +5,16 @@ use tauri::{AppHandle, Runtime, WebviewUrl, WebviewWindow, WebviewWindowBuilder}
 use url::Url;
 
 use crate::environment::{Profile, build_window};
-#[cfg(windows)]
 use crate::frame;
 use crate::host::{opened, put};
 use crate::protect;
 use crate::webview::{address, may_visit, origin, preload};
 use crate::window_label;
+
+/// Whether the window of `spec` is built see-through, for the system to draw a backdrop behind its page.
+fn is_clear(spec: &WindowSpec) -> bool {
+    spec.translucent && crate::appearance::draws_backdrops()
+}
 
 /// The window of `spec`, which opens on `start` and may go to `page`, with the keyboard if `keyboard`
 /// says so.
@@ -31,7 +35,7 @@ fn describe<'a, R: Runtime>(
         .min_inner_size(min_width, min_height)
         .resizable(spec.resizable)
         .decorations(spec.style.frame)
-        .transparent(spec.translucent && crate::appearance::draws_backdrops())
+        .transparent(is_clear(spec))
         .always_on_top(spec.style.always_on_top)
         .skip_taskbar(!spec.style.taskbar)
         .focusable(spec.keyboard != Keyboard::Never)
@@ -74,9 +78,13 @@ pub(crate) fn build<R: Runtime>(
     // The webview of a module would take the keyboard as it is made, though hidden: the window gets
     // it when its module asks.
     let keyboard = keyboard && spec.kind == Kind::App;
+    let failed = |error: tauri::Error| HostError::Failed(error.to_string());
+    if is_clear(spec) {
+        let label = window_label(spec.kind, &spec.key, &spec.instance);
+        frame::see_through(app, label).map_err(failed)?;
+    }
     let builder = describe(app, spec, (start, page.clone()), keyboard);
     let window = build_window(builder, &Profile::of(spec), app).map_err(HostError::Failed)?;
-    let failed = |error: tauri::Error| HostError::Failed(error.to_string());
     #[cfg(windows)]
     {
         protect::finish(&window, spec.protection).map_err(HostError::Failed)?;
@@ -92,7 +100,7 @@ pub(crate) fn build<R: Runtime>(
     }
     match spec.kind {
         Kind::App => opened(&window).map_err(failed)?,
-        Kind::Module => crate::frame::module_ready(&window),
+        Kind::Module => frame::module_ready(&window),
     }
     Ok(window)
 }

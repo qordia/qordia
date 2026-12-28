@@ -3,6 +3,10 @@
 use std::sync::{Arc, Mutex};
 
 use qordia_core::{InstanceId, lock};
+#[cfg(windows)]
+use qordia_types::placed_window_v1::PlacedWindow;
+#[cfg(windows)]
+use qordia_windows::Placement;
 use qordia_windows::{
     Area, Corner, DeskText, Frame, HostError, Keyboard, Kind, Monitor, Position, Question, Size,
     Spot, StoppedText, Strip, WindowHost, WindowLook, WindowSpec,
@@ -19,6 +23,8 @@ use crate::making::build;
 use crate::remaking::rebuild;
 use crate::reports::{News, Reports};
 use crate::sign_in::{SIGN_IN, raise};
+#[cfg(windows)]
+use crate::steady;
 use crate::webview::page_address;
 use crate::{page_of, window_label, window_of};
 
@@ -52,11 +58,11 @@ impl<R: Runtime> TauriWindowHost<R> {
     }
 
     /// Has the window of `instance` do something.
-    fn tell(
+    fn tell<T>(
         &self,
         instance: &InstanceId,
-        request: impl FnOnce(&WebviewWindow<R>) -> tauri::Result<()>,
-    ) -> Result<(), HostError> {
+        request: impl FnOnce(&WebviewWindow<R>) -> tauri::Result<T>,
+    ) -> Result<T, HostError> {
         let window = window_of(&self.app, instance);
         let window = window.ok_or_else(|| HostError::NoSuchWindow(instance.clone()))?;
         request(&window).map_err(|error| HostError::Failed(error.to_string()))
@@ -98,6 +104,9 @@ impl<R: Runtime> WindowHost for TauriWindowHost<R> {
     }
 
     fn move_to(&self, instance: &InstanceId, spot: Spot) -> Result<(), HostError> {
+        edges::let_go(&self.app, instance);
+        #[cfg(windows)]
+        steady::give_up(&self.app, instance);
         self.tell(instance, |window| put(window, spot))
     }
 
@@ -130,7 +139,28 @@ impl<R: Runtime> WindowHost for TauriWindowHost<R> {
 
     fn resize(&self, instance: &InstanceId, size: Size) -> Result<(), HostError> {
         let size = LogicalSize::new(size.width(), size.height());
+        edges::let_go(&self.app, instance);
+        #[cfg(windows)]
+        steady::uncut(&self.app, instance);
         self.tell(instance, |window| window.set_size(size))
+    }
+
+    #[cfg(windows)]
+    fn place(
+        &self,
+        instance: &InstanceId,
+        placement: &Placement,
+    ) -> Result<PlacedWindow, HostError> {
+        edges::let_go(&self.app, instance);
+        self.tell(instance, |window| {
+            steady::place(window, instance, placement.clone())
+        })
+    }
+
+    #[cfg(windows)]
+    fn settled(&self, instance: &InstanceId) -> Result<(), HostError> {
+        steady::settle(&self.app, instance);
+        Ok(())
     }
 
     fn focus(&self, instance: &InstanceId) -> Result<(), HostError> {
@@ -148,10 +178,12 @@ impl<R: Runtime> WindowHost for TauriWindowHost<R> {
     fn show(&self, instance: &InstanceId, shown: bool) -> Result<(), HostError> {
         self.tell(instance, |window| {
             if shown {
-                show_quietly(window)
-            } else {
-                hide(window)
+                return show_quietly(window);
             }
+            // The picture of a window does not hide with it.
+            #[cfg(windows)]
+            steady::give_up(&self.app, instance);
+            hide(window)
         })
     }
 

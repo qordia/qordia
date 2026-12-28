@@ -17,6 +17,16 @@ export const desk: Parameters<typeof createDesk>[0] = {
     { ...app('chart', 'Chart'), icons: [{ src: 'chart/icon.png' }] },
   ],
 };
+/** A desk that gives its apps categories, but for one. */
+export const sorted: typeof desk = {
+  ...desk,
+  apps: [
+    { ...app('blotter', 'Blotter'), categories: ['orders', 'Market data'] },
+    { ...app('chart', 'Chart'), categories: ['charts', 'Charts', ' '] },
+    app('notes', 'Notes'),
+    { ...app('quotes', 'Quotes'), categories: ['market data'] },
+  ],
+};
 /** The dock's manifest, with other defaults for its settings that are on or off. */
 export function set(values: Partial<Record<keyof typeof manifest.contributes.settings, boolean>>) {
   const own = structuredClone(manifest) as ModuleManifest;
@@ -66,6 +76,21 @@ export const beside = (appId: string) =>
   [...document.querySelectorAll(`[data-app="${appId}"] .q-dock-windows .q-dock-tile`)].map((tile) =>
     tile.getAttribute('aria-label'),
   );
+
+/** The apps the dock's bar has a button for, in its order. */
+export const shown = () =>
+  [...document.querySelectorAll<HTMLElement>('.q-dock-app')].map((made) => made.dataset['app']);
+/** Waits until the dock's bar has the buttons of `apps`. */
+export const shows = (...apps: string[]) =>
+  vi.waitFor(() => {
+    expect(shown()).toEqual(apps);
+  });
+
+/** Has the page, which has no layout here, say that each element is `width` by `height`. */
+export const lays = (width: number, height = 52) =>
+  vi
+    .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+    .mockReturnValue(new DOMRect(0, 0, width, height));
 
 /** Takes away what a test left on the page. */
 export function cleanUp(): void {

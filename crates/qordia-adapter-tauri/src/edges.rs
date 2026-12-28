@@ -16,7 +16,7 @@ use tauri::{AppHandle, Manager, Runtime};
 #[cfg(windows)]
 use shell::Held;
 #[cfg(windows)]
-pub(crate) use shell::{apply, hold, look, look_later};
+pub(crate) use shell::{apply, hold, let_go, look, look_later, rect, set_quietly};
 
 /// The strips the windows are to keep, and the app bars of those that keep one.
 #[derive(Default)]
@@ -40,6 +40,10 @@ pub(crate) const fn apply<R: Runtime>(_: &WebviewWindow<R>, _: &InstanceId) {}
 /// No window keeps a strip off Windows.
 #[cfg(not(windows))]
 pub(crate) const fn hold<R: Runtime>(_: &WebviewWindow<R>, _: &InstanceId) {}
+
+/// No window keeps a strip off Windows.
+#[cfg(not(windows))]
+pub(crate) const fn let_go<R: Runtime>(_: &AppHandle<R>, _: &InstanceId) {}
 
 /// No window keeps a strip off Windows, so none needs fitting to the work area.
 #[cfg(not(windows))]
@@ -125,19 +129,24 @@ mod shell {
             }
             drop(wanted);
             give_back(app, instance);
-            if latest && let Err(error) = lie_along(window, strip) {
+            if latest && let Err(error) = lie_along(window, instance, strip) {
                 tracing::warn!(%instance, %error, "cannot put a window along an edge of the screen");
             }
         }
     }
 
-    /// Puts `window` all along the edge of `strip` in the primary monitor's work area.
-    fn lie_along<R: Runtime>(window: &WebviewWindow<R>, strip: Strip) -> tauri::Result<()> {
+    /// Puts `window`, of `instance`, all along the edge of `strip` in the primary monitor's work area.
+    fn lie_along<R: Runtime>(
+        window: &WebviewWindow<R>,
+        instance: &InstanceId,
+        strip: Strip,
+    ) -> tauri::Result<()> {
         let Some(primary) = primary(window)? else {
             return Ok(());
         };
         put(
             window,
+            instance,
             along(primary.work, strip.edge(), strip.depth(&primary)),
         )
     }
@@ -177,7 +186,7 @@ mod shell {
             corrections: 0,
         };
         lock(&edges.bars).insert(instance.clone(), held);
-        put(window, granted)
+        put(window, instance, granted)
     }
 
     /// Puts `window`, of `instance`, back in its strip if it keeps one and has just left it: once
@@ -194,18 +203,33 @@ mod shell {
             return;
         }
         let granted = held.granted;
-        let position = window.outer_position().ok();
-        let size = window.inner_size().ok();
-        let there = position == Some(PhysicalPosition::new(granted.x, granted.y))
-            && size == Some(PhysicalSize::new(granted.width, granted.height));
-        if there {
+        if lies_at(window, granted) {
             return;
         }
+        let position = window.outer_position().ok();
         held.corrections = held.corrections.saturating_add(1);
         drop(bars);
         tracing::info!(%instance, ?position, "a window left its strip, so it goes back");
-        if let Err(error) = put(window, granted) {
+        if let Err(error) = put(window, instance, granted) {
             tracing::warn!(%instance, %error, "cannot put a window back in its strip");
+        }
+    }
+
+    /// Has the window of `instance` stay where its own module is about to put it, off its strip too:
+    /// [`hold`] is for moves by the system. It lasts until the window is given its strip again.
+    pub(crate) fn let_go<R: Runtime>(app: &AppHandle<R>, instance: &InstanceId) {
+        if !lock(&app.state::<Edges>().wanted).contains_key(instance) {
+            return;
+        }
+        let (windows, module) = (app.clone(), instance.clone());
+        // On the main thread, after a strip asked for before and ahead of the move.
+        let letting = app.run_on_main_thread(move || {
+            if let Some(held) = lock(&windows.state::<Edges>().bars).get_mut(&module) {
+                held.corrections = CORRECTIONS;
+            }
+        });
+        if let Err(error) = letting {
+            tracing::warn!(%instance, %error, "cannot let a window leave its strip");
         }
     }
 
@@ -281,9 +305,12 @@ mod shell {
         Ok(fitted(outer, window.inner_size()?.width, work))
     }
 
-    /// Moves `window` to `area` as the system moves a maximised window: it stays maximised, is
-    /// not raised and does not get the keyboard.
-    fn set_quietly<R: Runtime>(window: &WebviewWindow<R>, area: Area) -> tauri::Result<()> {
+    /// Moves `window` to `area` in one step, as the system moves a maximised window: it stays
+    /// maximised, is not raised and does not get the keyboard.
+    pub(crate) fn set_quietly<R: Runtime>(
+        window: &WebviewWindow<R>,
+        area: Area,
+    ) -> tauri::Result<()> {
         let length = |length: u32| i32::try_from(length).unwrap_or(i32::MAX);
         let at = winsafe::POINT::with(area.x, area.y);
         let size = winsafe::SIZE::with(length(area.width), length(area.height));
@@ -295,7 +322,23 @@ mod shell {
         set.map_err(|error| std::io::Error::other(error).into())
     }
 
-    fn put<R: Runtime>(window: &WebviewWindow<R>, area: Area) -> tauri::Result<()> {
+    fn lies_at<R: Runtime>(window: &WebviewWindow<R>, area: Area) -> bool {
+        let position = window.outer_position().ok();
+        let size = window.inner_size().ok();
+        position == Some(PhysicalPosition::new(area.x, area.y))
+            && size == Some(PhysicalSize::new(area.width, area.height))
+    }
+
+    /// Puts `window` at `area`, if it is not there already, as its module may have put it there.
+    fn put<R: Runtime>(
+        window: &WebviewWindow<R>,
+        instance: &InstanceId,
+        area: Area,
+    ) -> tauri::Result<()> {
+        if lies_at(window, area) {
+            return Ok(());
+        }
+        crate::steady::give_up(window.app_handle(), instance);
         window.set_position(PhysicalPosition::new(area.x, area.y))?;
         window.set_size(PhysicalSize::new(area.width, area.height))
     }
@@ -319,7 +362,7 @@ mod shell {
         }
     }
 
-    fn rect(area: Area) -> Rect {
+    pub(crate) fn rect(area: Area) -> Rect {
         let end = |start: i32, length: u32| start.saturating_add_unsigned(length);
         Rect {
             left: area.x,

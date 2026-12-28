@@ -1,12 +1,14 @@
 import type { ModuleContext } from '@qordia/module';
 
 import type { Apps } from './apps';
+import { px } from './parts';
 import { type DockSize, THICKNESS, type Where, isSide } from './place';
+import { STEP } from './unfold';
 
 /** The settings that place the dock. */
 export const PLACING = ['position', 'size', 'reserve', 'autoHide'] as const;
 /** The settings of what the dock shows of the apps. */
-export const APPS = ['showApps', 'pinning', 'showWindows', 'showChannels'] as const;
+export const APPS = ['showMenu', 'showApps', 'pinning', 'showWindows', 'showChannels'] as const;
 /** Every setting the dock reads. */
 export const SETTINGS = [...PLACING, ...APPS, 'showTools'] as const;
 
@@ -40,13 +42,17 @@ export function layOut({ main, apps, tools }: Bar, look: Look, locked: boolean):
   main.classList.toggle('q-dock-side', isSide(look.position));
   main.classList.toggle('q-dock-floating', look.position === 'floating');
   main.classList.toggle('q-dock-fixed', locked && look.position !== 'floating');
-  main.style.setProperty('--dock-thick', `${String(THICKNESS[look.size])}px`);
+  document.body.style.setProperty('--dock-thick', px(THICKNESS[look.size]));
   apps.show(look);
   tools.hidden = !look.showTools;
 }
 
 /** How long `bar` is as it floats, with all its buttons in sight, in at most `room` pixels. */
 export function lengthOf({ main }: Bar, room: number): number {
-  main.style.setProperty('--dock-room', `${String(room)}px`);
-  return Math.ceil(main.getBoundingClientRect().width);
+  main.style.setProperty('--dock-room', px(room));
+  const { width } = main.getBoundingClientRect();
+  const long = Math.min(Math.ceil(width / STEP) * STEP, room);
+  // What its window has after it, there too where the window ends with it, so that it stays in place.
+  main.style.setProperty('--dock-spare', px(Math.max(0, long - width)));
+  return long;
 }

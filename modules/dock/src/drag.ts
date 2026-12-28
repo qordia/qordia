@@ -1,7 +1,6 @@
 import type { Monitor, Position, Size } from '@qordia/module';
 
 import {
-  AWAY,
   type Edge,
   type Spot,
   type Where,
@@ -9,6 +8,7 @@ import {
   edgeAt,
   floating,
   holds,
+  keptAlong,
   spotAt,
 } from './place';
 
@@ -104,14 +104,12 @@ function start(primary: Monitor, drag: Drag, dock: Dragged): Position {
     return floating(here, at, size).position;
   }
   const thick = size.height;
-  const docked = along(primary, where, thick);
-  const [dx, dy] = kept ? AWAY[where] : [0, 0];
-  const corner = plus(docked.position, { x: dx * thick, y: dy * thick });
+  const docked = (kept ? keptAlong : along)(primary, where, thick);
   if (drag.grab.x <= size.width) {
-    return corner;
+    return docked.position;
   }
   // The grip is at the far end of a bar whose buttons run from the right.
   const shorter = docked.size.width - size.width;
   drag.grab = plus(drag.grab, { x: -shorter, y: 0 });
-  return plus(corner, { x: shorter, y: 0 });
+  return plus(docked.position, { x: shorter, y: 0 });
 }

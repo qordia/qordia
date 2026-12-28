@@ -191,6 +191,9 @@ pub struct ModuleWindow {
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub always_on_top: ::std::option::Option<bool>,
+    ///Whether the window shows the backdrop that a theme puts behind module windows, such as Windows 11's Mica. Defaults to true. One that does not is always in the theme's own colours, and can show only parts of itself under such a theme too.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub backdrop: ::std::option::Option<bool>,
     ///Whether the window takes the keyboard when the user clicks it. Defaults to true. One that does not, such as for toasts, leaves the keyboard with the app the user works in.
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub focusable: ::std::option::Option<bool>,

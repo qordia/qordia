@@ -38,9 +38,19 @@ pub(crate) fn check(
         version: record.version.clone(),
         tooltip: record.tooltip.clone(),
         description: record.description.clone(),
+        categories: named(&record.categories),
         icons: images(&record.icons, &at("icons"), base, issues),
         screenshots: images(&record.screenshots, &at("screenshots"), base, issues),
     }
+}
+
+/// The `categories` that have a name, without the spaces around it.
+fn named(categories: &[String]) -> Vec<String> {
+    let names = categories.iter().map(|category| category.trim());
+    names
+        .filter(|name| !name.is_empty())
+        .map(str::to_owned)
+        .collect()
 }
 
 /// `images`, found at `path`, with each `src` resolved to a network URL.

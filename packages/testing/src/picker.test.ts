@@ -26,13 +26,17 @@ describe('a channel picker', () => {
         context = ctx;
       },
     });
-    const desk = await createDesk(manifest, { modules: [{ manifest: picker, definition }] });
+    const [first, ...others] = manifest.apps;
+    if (!first) throw new Error('the desk has no app');
+    const sorted = { ...manifest, apps: [{ ...first, categories: ['orders'] }, ...others] };
+    const desk = await createDesk(sorted, { modules: [{ manifest: picker, definition }] });
     const { fdc3: blotter } = await desk.connect('blotter');
     // The desk is made once every module has activated.
     if (!context) throw new Error('the module has not activated');
     const ctx = context;
     const apps = await ctx.windows.apps();
-    expect(apps[0]).toMatchObject({ appId: 'blotter', title: 'Blotter' });
+    expect(apps[0]).toMatchObject({ appId: 'blotter', title: 'Blotter', categories: ['orders'] });
+    expect(apps[1], 'one the manifest gives none').not.toHaveProperty('categories');
 
     const heard: WindowEvent[] = [];
     await ctx.events.on('window.channelChanged', (event) => heard.push(event));

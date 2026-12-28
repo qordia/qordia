@@ -19,6 +19,8 @@ mod processes;
 #[cfg(windows)]
 mod proxy;
 #[cfg(windows)]
+mod still;
+#[cfg(windows)]
 mod system_menu;
 #[cfg(windows)]
 #[cfg(test)]
@@ -46,6 +48,8 @@ pub use pages::{PageProcess, main_frame, page_processes};
 pub use processes::{ProcessFailure, on_process_failed};
 #[cfg(windows)]
 pub use proxy::{ProxySettings, pac_answer, proxy_settings};
+#[cfg(windows)]
+pub use still::{Still, cut};
 #[cfg(windows)]
 pub use system_menu::on_system_menu;
 #[cfg(windows)]

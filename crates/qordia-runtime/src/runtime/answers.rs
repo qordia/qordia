@@ -1,11 +1,13 @@
 //! What calls answer with.
 
 use qordia_auth::AccessToken;
+use qordia_manifest::App;
 use qordia_types::agent_tool_v1::{AgentTool, FoundApps, OpenWindows, ToolContext};
 use qordia_types::desk_setting_changed_v1::SettingInfo;
 use qordia_types::desk_snapshot_v1::DeskSnapshot;
 use qordia_types::fdc3::AppMetadata;
 use qordia_types::monitor_v1::Monitor;
+use qordia_types::placed_window_v1::PlacedWindow;
 use qordia_types::session_v1::SessionState;
 use qordia_types::shortcut_info_v1::ShortcutInfo;
 use qordia_types::theme_changed_v1::ThemeState;
@@ -19,6 +21,25 @@ use serde_json::Value;
 
 use super::choosing::Chosen;
 
+/// An app of the desk: as FDC3 describes it, and the categories its manifest entry gives, which FDC3's
+/// metadata has no field for.
+#[derive(Clone, Debug, Serialize)]
+pub struct DeskApp {
+    #[serde(flatten)]
+    metadata: AppMetadata,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    categories: Vec<String>,
+}
+
+impl From<&App> for DeskApp {
+    fn from(app: &App) -> Self {
+        Self {
+            metadata: qordia_fdc3::app_metadata(app),
+            categories: app.listing.categories.clone(),
+        }
+    }
+}
+
 /// What a call answers with, as JSON.
 #[derive(Clone, Debug, Serialize)]
 #[serde(untagged)]
@@ -26,7 +47,7 @@ pub enum Answer {
     /// `null`: the runtime has passed it on. What comes of it arrives as a message or an event.
     Passed,
     /// `list_apps`.
-    Apps(Vec<AppMetadata>),
+    Apps(Vec<DeskApp>),
     /// `get_manifest`.
     Manifest(Box<manifest_v1::App>),
     /// `launch_app` and `current_window`.
@@ -55,6 +76,8 @@ pub enum Answer {
     /// `show_on_system`: whether the operating system shows it; `reserve_edge`: whether the desk
     /// keeps strips along the edges of the screen at all.
     Whether(bool),
+    /// `place_window`.
+    Placed(PlacedWindow),
     /// `kept_copy`: `null` when there is none for the window.
     Copy(Option<KeptCopy>),
     /// `list_commands`.

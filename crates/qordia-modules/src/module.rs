@@ -85,6 +85,8 @@ pub struct Window {
     pub resizable: bool,
     /// Whether it takes the keyboard when people click it.
     pub focusable: bool,
+    /// Whether it shows the backdrop that a theme puts behind module windows.
+    pub backdrop: bool,
     /// How it looks.
     pub style: Style,
 }
@@ -188,6 +190,7 @@ fn window(record: &record::ModuleWindow, issues: &mut Issues) -> Option<Window> 
         size,
         resizable: record.resizable.unwrap_or(true),
         focusable: record.focusable.unwrap_or(true),
+        backdrop: record.backdrop.unwrap_or(true),
         style: Style {
             frame: record.frame.unwrap_or(Style::NORMAL.frame),
             always_on_top: record.always_on_top.unwrap_or(Style::NORMAL.always_on_top),

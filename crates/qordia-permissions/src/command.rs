@@ -66,6 +66,10 @@ pub enum Command {
     MoveWindow,
     /// Resize a window.
     ResizeWindow,
+    /// Move and resize the calling module's window at once.
+    PlaceWindow,
+    /// Say that the calling module's page has drawn at the size its window was placed at.
+    SettleWindow,
     /// Bring a window to the front.
     FocusWindow,
     /// Put an app's window on a user channel, or on none.
@@ -221,6 +225,8 @@ impl Command {
             | Self::GetUser
             | Self::SaveAppState => Grant::Apps,
             Self::ShowWindow
+            | Self::PlaceWindow
+            | Self::SettleWindow
             | Self::GetSession
             | Self::ListMonitors
             | Self::ListCommands

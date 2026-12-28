@@ -215,6 +215,22 @@ pub fn fitted(outer: Area, inner_width: u32, work: Area) -> Option<Area> {
     (outer != fits).then_some(fits)
 }
 
+/// What of a window stays where it is as the window goes from `before` to `after`: the smaller of the
+/// two, if it lies in the other and the window's top left corner moves. A system that draws a window
+/// from that corner then shows it out of place until the window has drawn itself again.
+#[must_use]
+pub fn stays(before: Area, after: Area) -> Option<Area> {
+    if (before.x, before.y) == (after.x, after.y) {
+        return None;
+    }
+    let holds = |whole: Area, part: Area| {
+        whole.shared(part) == (i64::from(part.width), i64::from(part.height))
+    };
+    [(after, before), (before, after)]
+        .into_iter()
+        .find_map(|(whole, part)| holds(whole, part).then_some(part))
+}
+
 /// The monitor that has most of `window`, or else the first.
 fn nearest<'a>(window: &WindowState, monitors: &'a [Monitor]) -> Option<&'a Monitor> {
     let area = Area::of(window.corner, window.size);

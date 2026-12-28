@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 
 const MANIFEST: &str = r#"{"platform": {"id": "d", "name": "D"}, "apps": [
     {"appId": "blotter", "title": "Blotter", "type": "web", "details": {"url": "blotter/index.html"},
-     "icons": [{"src": "icons/blotter.png"}]}
+     "icons": [{"src": "icons/blotter.png"}], "categories": ["orders", " market data", ""]}
 ]}"#;
 
 fn request(kind: &str, payload: &Value) -> String {
@@ -45,8 +45,12 @@ fn a_connected_instance_is_answered() {
     let info = &out["messages"][0];
     assert_eq!(info["to"], blotter);
     assert_eq!(info["message"]["type"], "getInfoResponse");
-    let icon = &info["message"]["payload"]["implementationMetadata"]["appMetadata"]["icons"];
-    assert_eq!(icon[0]["src"], "https://desk.example/icons/blotter.png");
+    let app = &info["message"]["payload"]["implementationMetadata"]["appMetadata"];
+    assert_eq!(
+        app["icons"][0]["src"],
+        "https://desk.example/icons/blotter.png"
+    );
+    assert_eq!(app["categories"], Value::Null, "FDC3 has no such field");
     let stranger = post(&desk, "stranger", &request);
     assert_eq!(stranger["answers"][0][1]["Err"]["code"], "not_found");
 }
@@ -204,6 +208,10 @@ fn a_modules_window_is_reported_as_the_desk_starts_and_calls_as_the_module() {
     );
     let apps = call(audit, "list_apps")["answers"][0][1].take();
     assert_eq!(apps["Ok"][0]["appId"], "blotter");
+    assert_eq!(
+        apps["Ok"][0]["categories"],
+        json!(["orders", "market data"])
+    );
     let blotter = desk.open("blotter").unwrap();
     let app = call(&blotter, "current_module")["answers"][0][1].take();
     assert_eq!(app, json!({ "Ok": null }));

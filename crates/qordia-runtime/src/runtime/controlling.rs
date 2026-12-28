@@ -1,13 +1,15 @@
 //! Calls that close, focus, move and resize windows.
 
-use qordia_core::InstanceId;
+use qordia_core::{InstanceId, Limit};
 use qordia_permissions::{Command, Principal, check_window};
+use qordia_types::monitor_v1::Rect;
 use qordia_types::windows_v1 as wire;
-use qordia_windows::{Kind, Size, Spot};
+use qordia_windows::{Kind, Part, Placement, Size, Spot};
 use serde::Deserialize;
 use serde_json::Value;
 
 use super::Runtime;
+use super::answers::Answer;
 use super::calls::{need, read};
 use crate::error::RuntimeError;
 
@@ -18,6 +20,9 @@ struct Asked {
     instance_id: Option<String>,
     position: Option<wire::Position>,
     size: Option<wire::Size>,
+    shown: Option<bool>,
+    focus: Option<bool>,
+    parts: Option<Vec<Rect>>,
 }
 
 impl Runtime {
@@ -53,6 +58,41 @@ impl Runtime {
             }
         }
         Ok(())
+    }
+
+    /// The calls that only the module of the window `me` makes: to show or hide it, to move and resize it
+    /// at once, and, where the host waits for that, to say that its page has drawn since.
+    pub(super) fn control_own(
+        &self,
+        me: &InstanceId,
+        command: Command,
+        args: &Value,
+    ) -> Result<Answer, RuntimeError> {
+        let host = &self.ports.host;
+        let asked: Asked = read(args)?;
+        match command {
+            Command::ShowWindow => {
+                let shown = need(asked.shown, "shown")?;
+                self.show_window(me, shown, asked.focus.unwrap_or(false))?;
+            }
+            Command::PlaceWindow => {
+                self.viewer()?;
+                let size = need(asked.size, "size")?;
+                let parts = need(asked.parts, "parts")?;
+                Limit::WindowParts.check(parts.len())?;
+                let placement = Placement {
+                    at: need(asked.position, "position")?.try_into()?,
+                    size: Size::of(Kind::Module, size.width, size.height)?,
+                    parts: parts
+                        .into_iter()
+                        .map(Part::try_from)
+                        .collect::<Result<_, _>>()?,
+                };
+                return Ok(Answer::Placed(host.place(me, &placement)?));
+            }
+            _ => host.settled(me)?,
+        }
+        Ok(Answer::Passed)
     }
 
     /// The app instance `id` names, whose window `who` must be allowed to control, or with no

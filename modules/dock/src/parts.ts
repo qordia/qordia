@@ -3,29 +3,36 @@ import { button, tokenVar } from '@qordia/ui-kit';
 
 import type { OwnStrings } from './strings';
 
+/** `length` pixels, as CSS has them. */
+export const px = (length: number): string => `${String(length)}px`;
+
 const border = tokenVar('color.border');
 /** A group of the dock that shows, after another that does. */
 const later = '.q-dock-group:not([hidden], :empty) ~ .q-dock-group';
 
 export const CSS = `
+/* On the body, as its menu goes beside the bar. */
+body { --dock-thick: 52px; }
 main {
   /* The tiles fill the dock's thickness but for its padding and a little room. */
-  --dock-thick: 52px;
   --dock-tile: calc(var(--dock-thick) - 16px);
   --dock-icon: calc(var(--dock-tile) * 2 / 3);
+  position: fixed;
+  top: 0;
+  left: 0;
   display: flex;
   align-items: center;
   gap: 4px;
   box-sizing: border-box;
   width: 100vw;
-  height: 100vh;
+  height: var(--dock-thick);
   padding: 6px;
   overflow: auto;
   scrollbar-width: thin;
 }
 /* The bar scrolls, not the page, which is for a moment smaller than a bar that grows. */
 :root { overflow: hidden; }
-main.q-dock-side { flex-direction: column; }
+main.q-dock-side { flex-direction: column; width: var(--dock-thick); height: 100vh; }
 /* As long as its buttons need, which its window then is too. */
 main.q-dock-floating { width: max-content; max-width: var(--dock-room); }
 /* Letting go now takes the dock elsewhere than where it is. */
@@ -71,7 +78,8 @@ main.q-dock-side > .q-dock-grip { width: auto; height: 20px; }
 .q-dock-tile img { width: var(--dock-icon); height: var(--dock-icon); }
 .q-dock-tile svg { width: calc(var(--dock-icon) - 4px); height: calc(var(--dock-icon) - 4px); }
 /* The line under an app that is open, longer if it has several windows. */
-.q-dock-tile[data-open='one']::after, .q-dock-tile[data-open='several']::after {
+.q-dock-tile[data-open='one']::after, .q-dock-tile[data-open='several']::after,
+[data-open='one'] > .q-dock-face::after, [data-open='several'] > .q-dock-face::after {
   content: '';
   position: absolute;
   inset-block-end: 0;
@@ -79,7 +87,7 @@ main.q-dock-side > .q-dock-grip { width: auto; height: 20px; }
   border-block-end: 3px solid ${tokenVar('color.accent')};
   border-radius: 2px;
 }
-.q-dock-tile[data-open='several']::after { width: 20px; }
+.q-dock-tile[data-open='several']::after, [data-open='several'] > .q-dock-face::after { width: 20px; }
 /* The Sign out button covers the tile before its own, so none moves from under the pointer. */
 .q-dock-session { position: relative; }
 .q-dock-confirm {
@@ -132,9 +140,40 @@ main.q-dock-side .q-dock-confirm { inset-block-end: calc(100% + 4px); inset-inli
 /** A button of class `className`, named `label` for people and screen readers. */
 export function labelled(className: string, label: string, onClick: () => void): HTMLButtonElement {
   const made = button('', className, onClick);
-  made.title = label;
-  made.setAttribute('aria-label', label);
+  relabel(made, label);
   return made;
+}
+
+/** Names `button` `label` for people and screen readers. */
+export function relabel(button: HTMLElement, label: string): void {
+  button.title = label;
+  button.setAttribute('aria-label', label);
+}
+
+/**
+ * Has `on` show the first of `icons`, or the first letter of `title` when there is none or it does not
+ * load. A `lazy` one loads once it shows.
+ */
+export function face(
+  on: HTMLElement,
+  title: string,
+  icons: readonly Icon[] | undefined,
+  loading: 'eager' | 'lazy' = 'eager',
+): void {
+  const letter = Array.from(title)[0]?.toUpperCase() ?? '';
+  const src = icons?.[0]?.src;
+  if (src === undefined) {
+    on.textContent = letter;
+    return;
+  }
+  const image = document.createElement('img');
+  image.alt = '';
+  image.addEventListener('error', () => {
+    on.textContent = letter;
+  });
+  image.loading = loading;
+  image.src = src;
+  on.append(image);
 }
 
 /**
@@ -147,26 +186,47 @@ export function tile(
   onClick: () => void,
 ): HTMLButtonElement {
   const made = labelled('q-flat q-dock-tile', title, onClick);
-  const letter = Array.from(title)[0]?.toUpperCase() ?? '';
-  const src = icons?.[0]?.src;
-  if (src === undefined) {
-    made.textContent = letter;
-  } else {
-    const image = document.createElement('img');
-    image.alt = '';
-    image.addEventListener('error', () => {
-      made.textContent = letter;
-    });
-    image.src = src;
-    made.append(image);
-  }
+  face(made, title, icons);
   return made;
 }
 
-/** A group of the dock's buttons, named `label` for screen readers. */
+/**
+ * Has `close` close what `button` shows, and answer whether it was open: at Escape in one of `parts`,
+ * which gives `button` the keyboard back, at a press or the keyboard going elsewhere in the dock, and as
+ * the user goes to another window. By what happens elsewhere, not by focus leaving a button: WebKit does
+ * not focus a pressed button, so what it shows would go before the press reached it.
+ */
+export function dismisses(
+  parts: readonly HTMLElement[],
+  button: HTMLElement,
+  close: () => boolean,
+): void {
+  for (const part of parts) {
+    part.addEventListener('keydown', ({ key }) => {
+      if (key === 'Escape' && close()) {
+        button.focus();
+      }
+    });
+  }
+  const heard = ({ target }: Event): void => {
+    if (!parts.some((part) => target instanceof Node && part.contains(target))) {
+      close();
+    }
+  };
+  document.addEventListener('pointerdown', heard);
+  document.addEventListener('focusin', heard);
+  window.addEventListener('blur', close);
+}
+
+/** A group of the bar's buttons, named `label` for screen readers. */
 export function group(label: string, className = ''): HTMLElement {
+  return named(label, `q-dock-group ${className}`.trim());
+}
+
+/** What belongs together, of class `className`, named `label` for screen readers. */
+export function named(label: string, className: string): HTMLElement {
   const made = document.createElement('div');
-  made.className = `q-dock-group ${className}`.trim();
+  made.className = className;
   made.setAttribute('role', 'group');
   made.setAttribute('aria-label', label);
   return made;
@@ -189,27 +249,16 @@ export function signOutTile(strings: OwnStrings, signOut: () => void): HTMLEleme
     }
     offer.setAttribute('aria-expanded', String(expanded));
   };
-  // By what happens elsewhere, not by focus leaving the tile: WebKit does not focus a pressed
-  // button, so the button would go before the press reached it.
-  const elsewhere = (event: Event): void => {
-    if (confirm.isConnected && !(event.target instanceof Node && part.contains(event.target))) {
-      expand(false);
-    }
-  };
   const offer = labelled('q-flat q-dock-tile', strings.text('signOutOffer'), () => {
     expand(!confirm.isConnected);
   });
   offer.append(strokes('M12 3v9M6.3 6.3a8 8 0 1 0 11.4 0'));
   offer.setAttribute('aria-expanded', 'false');
-  part.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && confirm.isConnected) {
-      expand(false);
-      offer.focus();
-    }
+  dismisses([part], offer, () => {
+    const open = confirm.isConnected;
+    expand(false);
+    return open;
   });
-  document.addEventListener('pointerdown', elsewhere);
-  document.addEventListener('focusin', elsewhere);
-  window.addEventListener('blur', elsewhere);
   part.append(offer);
   return part;
 }

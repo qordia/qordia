@@ -149,8 +149,9 @@ only by a reviewed pull request:
   Actions and the images' base) with the minor and patch versions at least seven days old, and
   one for each major version. Security updates do not wait the seven days. Some major versions
   move only by hand, so `.github/dependabot.yml` ignores them: TypeScript, Vite (the site's
-  VitePress 1 runs on Vite 6), syn and prettyplease (together), the `windows` crate (with Tauri's),
-  and the images' Rust (with `rust-toolchain.toml`) and Node.js (from one LTS line to the next).
+  VitePress 1 runs on Vite 6), Node.js's types (with the oldest Node.js we support), syn and
+  prettyplease (together), the `windows` crate (with Tauri's), and the images' Rust (with
+  `rust-toolchain.toml`) and Node.js (from one LTS line to the next).
 - **Age.** pnpm takes no version under three days old (`minimumReleaseAge` in
   `pnpm-workspace.yaml`), even for a package added by hand, which leaves time for a malicious
   one to be found and taken down. It refuses a lockfile that holds one too. A fix of an advisory
@@ -170,11 +171,6 @@ only by a reviewed pull request:
   on. One that does not apply goes, with why, in `deny.toml`'s `ignore` for a crate, or in
   `pnpm-workspace.yaml`'s `auditConfig.ignoreGhsas` for an npm package. The Security workflow
   runs both each day, so an advisory published after the last commit fails too.
-- **FOSSA.** The FOSSA workflow sends [FOSSA](https://fossa.com) the names and versions of the crates
-  and npm packages that `main` ships, which shows their licences and advisories. `.fossa.yml` says what
-  it leaves out. It also leaves out development dependencies, and so the few that our packages bundle,
-  which `cargo xtask check audit` covers. It fails no pull request. Its key is the repository secret
-  `FOSSA_API_KEY`, a push-only token of FOSSA.
 
 ## Setting it up
 

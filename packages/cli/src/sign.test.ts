@@ -61,7 +61,7 @@ describe('signed desks', () => {
     for (const coordinate of [jwk['x'], jwk['y']]) {
       expect(Buffer.from(coordinate ?? '', 'base64url')).toHaveLength(32);
     }
-    expect(jwk['kid']).toEqual(await calculateJwkThumbprint(jwk as JWK));
+    expect(jwk['kid']).toEqual(await calculateJwkThumbprint(jwk));
     const pem = readFileSync(path);
     expect(() => writeKey(path)).toThrow('exists already');
     expect(readFileSync(path)).toEqual(pem);

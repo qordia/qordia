@@ -2,11 +2,11 @@ import type { Channel } from '@finos/fdc3-standard';
 import type { WindowInfo } from '@qordia/module';
 
 import { onChannel, paint } from './channels';
-import { group, labelled, strokes } from './parts';
+import { group, labelled, relabel, strokes } from './parts';
 import type { OwnStrings } from './strings';
 
 /** A pin, and one struck out. */
-const PIN = 'M8 3h8M10 3v6l-4 5h12l-4-5V3M12 14v7';
+export const PIN = 'M8 3h8M10 3v6l-4 5h12l-4-5V3M12 14v7';
 const UNPIN = `${PIN}M4 4l16 16`;
 
 /** An app as the dock shows it. */
@@ -37,7 +37,7 @@ export interface RowParts {
 
 /** Has `button`, of the app `app`, say whether that is open, by name and by the line under it. */
 export function mark(strings: OwnStrings, button: HTMLElement, app: ShownApp): void {
-  const { title, windows, expanded } = app;
+  const { title, windows } = app;
   const count = windows.length;
   const [open, name] =
     count > 1
@@ -46,9 +46,12 @@ export function mark(strings: OwnStrings, button: HTMLElement, app: ShownApp): v
         ? ['one', strings.text('appOpen', { app: title })]
         : ['none', title];
   button.dataset['open'] = open;
-  button.title = name;
-  button.setAttribute('aria-label', name);
-  if (count > 1 || expanded) {
+  relabel(button, name);
+}
+
+/** Has `button`, of the app `app`, say whether its windows show beside it, where they can. */
+export function markExpanded(button: HTMLElement, { windows, expanded }: ShownApp): void {
+  if (windows.length > 1 || expanded) {
     button.setAttribute('aria-expanded', String(expanded));
   } else {
     button.removeAttribute('aria-expanded');

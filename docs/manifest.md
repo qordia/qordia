@@ -93,6 +93,9 @@ as the app's FDC3 metadata. Other apps load the images, so each `src` must be an
 (or http on localhost), or a path relative to a manifest that came from such a URL. An app
 lists at most 16 icons and 16 screenshots.
 
+`categories` groups the app in the [dock's menu](modules.md#qordias-own-modules), such as
+`["charts", "market data"]`, and `windows.apps()` gives them. An app may be in several.
+
 `interop.intents.listensFor` names the intents the app handles, as in AppD:
 
 ```json

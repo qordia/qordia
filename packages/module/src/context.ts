@@ -16,6 +16,8 @@ import {
   type DeskSnapshot,
   type ModuleInfo,
   type Monitor,
+  type PlacedWindow,
+  type Rect,
   type ReservedEdge,
   type SessionState,
   wholePosition,
@@ -26,6 +28,7 @@ import { type Commands, type Dock, createCommands, createDock } from './commands
 import { type IntentChoices, createIntents } from './intents';
 import { type Interceptors, createInterceptors } from './interceptors';
 import { type ModuleNotifications, createModuleNotifications } from './notifications';
+import { pageSize, redrawn } from './redrawn';
 import { type Settings, createSettings } from './settings';
 import type { ModuleState } from './state';
 
@@ -111,14 +114,35 @@ export interface Inspector {
   snapshot(): Promise<DeskSnapshot>;
 }
 
+/**
+ * Where the module's window goes, and the parts of it that show, such as a bar and the menu that opens
+ * from it. What is not in a part shows what is behind the window, which gets the presses there too.
+ *
+ * The window moves and changes size at once, and what is in its old and its new place holds still
+ * meanwhile, so the page has to keep that where it is on the screen. The call resolves once the page has
+ * drawn at its new size. This is so on Windows, for a window with no frame, and with no backdrop: see
+ * `window.backdrop` in the module's manifest. Elsewhere all of the window shows.
+ */
+export interface PartedPlacement extends Required<Placement> {
+  /**
+   * In logical pixels from the window's top left corner: at most 4, or none for all of it to show. They
+   * are for this size: all of the window shows again once it has another, or a call gives a size and no
+   * `parts`, or the theme starts to show a backdrop behind it.
+   */
+  parts: Rect[];
+}
+
 /** The module's own window. */
 export interface ThisWindow {
   /** Shows the window, and with `focus` gives it the keyboard. */
   show(options?: { focus?: boolean }): Promise<void>;
   /** Hides the window. `window.close()`, and the user closing it, hide it too. */
   hide(): Promise<void>;
-  /** Moves the window, resizes its content, or both, in logical pixels as `monitors` gives them. */
-  setBounds(bounds: Placement): Promise<void>;
+  /**
+   * Moves the window, resizes its content, or both, in logical pixels as `monitors` gives them. Answers
+   * whether only the `parts` it was given show, rather than all of the window.
+   */
+  setBounds(bounds: Placement | PartedPlacement): Promise<boolean>;
   /** The monitors, the primary one first, in the pixels `setBounds` takes now. */
   monitors(): Promise<Monitor[]>;
   /**
@@ -191,18 +215,54 @@ export function createContext(
   };
 }
 
+/**
+ * Places the module's window and its parts, and tells the runtime once the page has drawn at its new
+ * size, if that waits for it. Answers whether only the parts show.
+ */
+async function placeParts(connection: Connection, { position, size, parts }: PartedPlacement) {
+  const before = pageSize();
+  const { cut, waits } = await connection.invoke<PlacedWindow>('place_window', {
+    position: wholePosition(position),
+    size: wholeSize(size),
+    parts: parts.map((part) => ({ ...wholePosition(part), ...wholeSize(part) })),
+  });
+  if (waits) {
+    await redrawn(before);
+    await connection.invoke('settle_window');
+  }
+  return cut;
+}
+
+/** Whether `bounds` name the parts of the window that show. A module may give `undefined` for none. */
+function hasParts(bounds: Placement | PartedPlacement): bounds is PartedPlacement {
+  return (bounds as Partial<PartedPlacement>).parts !== undefined;
+}
+
 /** The module's own window, over `connection`. */
 function createWindow(connection: Connection): ThisWindow {
+  /** The last time the window was placed: with parts, its page draws for that before the next. */
+  let last: Promise<unknown> = Promise.resolve();
+  const place = async (bounds: Placement | PartedPlacement): Promise<boolean> => {
+    if (hasParts(bounds)) {
+      return placeParts(connection, bounds);
+    }
+    const { position, size } = bounds;
+    if (position) {
+      await connection.invoke('move_window', { position: wholePosition(position) });
+    }
+    if (size) {
+      await connection.invoke('resize_window', { size: wholeSize(size) });
+    }
+    return false;
+  };
   return {
     show: ({ focus = false } = {}) => connection.invoke('show_window', { shown: true, focus }),
     hide: () => connection.invoke('show_window', { shown: false }),
-    async setBounds({ position, size }) {
-      if (position) {
-        await connection.invoke('move_window', { position: wholePosition(position) });
-      }
-      if (size) {
-        await connection.invoke('resize_window', { size: wholeSize(size) });
-      }
+    setBounds(bounds) {
+      const next = () => place(bounds);
+      const placed = last.then(next, next);
+      last = placed;
+      return placed;
     },
     monitors: () => connection.invoke('list_monitors'),
     reserveEdge: (reserved) => connection.invoke('reserve_edge', { reserved }),

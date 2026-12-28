@@ -1,0 +1,19 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://qordia.app/schemas/ipc/qordia/placed-window.v1.json",
+  "title": "PlacedWindow",
+  "description": "What the desk did as a module placed its window and the parts of it that show.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["cut", "waits"],
+  "properties": {
+    "cut": {
+      "description": "Whether only those parts show, rather than all of the window.",
+      "type": "boolean"
+    },
+    "waits": {
+      "description": "Whether the desk holds a still picture of the window until its page says that it has drawn at its new size.",
+      "type": "boolean"
+    }
+  }
+}

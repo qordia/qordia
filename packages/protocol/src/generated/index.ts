@@ -22,6 +22,7 @@ export type * from './ipc-qordia-monitor-v1';
 export type * from './ipc-qordia-monitors-changed-v1';
 export type * from './ipc-qordia-notification-created-v1';
 export type * from './ipc-qordia-notification-request-v1';
+export type * from './ipc-qordia-placed-window-v1';
 export type * from './ipc-qordia-qordia-call-v1';
 export type * from './ipc-qordia-reserved-edge-v1';
 export type * from './ipc-qordia-session-v1';

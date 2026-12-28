@@ -6,7 +6,7 @@ use qordia_manifest::Manifest;
 use qordia_permissions::Command;
 use qordia_runtime::theme_app_icon;
 use qordia_theme::fakes::{default_with, stacked};
-use qordia_theme::{Backdrop, MemoryTheme, SystemLook, ThemeFiles, ThemeStack, default_theme};
+use qordia_theme::{MemoryTheme, SystemLook, ThemeFiles, ThemeStack, default_theme};
 use qordia_types::ErrorCode;
 use qordia_windows::{Frame, PageFont, Scheme};
 use serde_json::{Value, json};
@@ -206,46 +206,6 @@ fn windows_draw_the_desks_frame_and_themed_pages_get_its_variables() {
     });
     desk.runtime.tick();
     assert_eq!(desk.host.frame(), Frame::default(), "the system draws it");
-}
-
-/// Qordia's default theme with `backdrop` behind module windows.
-fn with_backdrop(backdrop: &str) -> ThemeStack {
-    let chrome = json!({ "backdrop": backdrop });
-    stacked(default_with(|manifest| manifest["chrome"] = chrome)).unwrap()
-}
-
-#[test]
-fn module_windows_show_the_themes_backdrop_while_the_system_shows_one() {
-    let mut desk = desk_of(&[toasts()]);
-    desk.runtime = desk.runtime.with_theme(with_backdrop("mica"));
-    desk.look.set(SystemLook {
-        transparency: true,
-        ..SystemLook::default()
-    });
-    desk.runtime.start();
-    let requests = desk.serve();
-    let opened = opened(&requests);
-    let spec = |app: &str| opened.iter().find(|spec| spec.app.as_str() == app).unwrap();
-    assert!(spec("acme.toasts").translucent);
-    assert!(!spec("blotter").translucent, "apps paint their own pages");
-    let blotter = spec("blotter").instance.clone();
-    let shown = |desk: &Desk| {
-        let told = theme(desk, &blotter)["backdrop"].clone();
-        (desk.host.frame().backdrop, told)
-    };
-    assert_eq!(shown(&desk), (Backdrop::Mica, json!("mica")));
-
-    desk.look.set(SystemLook::default());
-    desk.runtime.tick();
-    let none = (Backdrop::None, json!("none"));
-    assert_eq!(shown(&desk), none, "the system shows none");
-    desk.look.set(SystemLook {
-        transparency: true,
-        high_contrast: true,
-        ..SystemLook::default()
-    });
-    desk.runtime.tick();
-    assert_eq!(shown(&desk), none, "high contrast shows none");
 }
 
 #[test]

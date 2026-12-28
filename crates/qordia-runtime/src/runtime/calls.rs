@@ -15,7 +15,7 @@ use serde_json::{Map, Value};
 
 use super::Runtime;
 use super::agents::Sent;
-use super::answers::{Answer, Reply};
+use super::answers::{Answer, DeskApp, Reply};
 use super::caller::Caller;
 use super::publishing::TeamChange;
 use super::windows::Start;
@@ -34,8 +34,6 @@ struct Args {
     scopes: Option<Vec<String>>,
     name: Option<Key>,
     role: Option<String>,
-    shown: Option<bool>,
-    focus: Option<bool>,
     reserved: Option<ReservedEdge>,
     app_intents: Option<Vec<AppIntent>>,
     context: Option<Map<String, Value>>,
@@ -177,8 +175,9 @@ impl Runtime {
             Command::ListApps => {
                 // Those it can launch: not one that runs outside the desk.
                 let apps = self.apps().filter(|app| app.source.has_windows());
-                let apps = apps.map(qordia_fdc3::app_metadata);
-                Ok(Next::Answer(Answer::Apps(apps.collect())))
+                Ok(Next::Answer(Answer::Apps(
+                    apps.map(DeskApp::from).collect(),
+                )))
             }
             Command::LaunchApp => {
                 let app = AppId::parse(&need(args.app_id, "appId")?)?;
@@ -270,11 +269,10 @@ impl Runtime {
                 self.show_window(me, false, false)?;
                 Ok(Next::Answer(Answer::Passed))
             }
-            (Command::ShowWindow, Principal::Module(_)) => {
-                let (shown, focus) = (need(args.shown, "shown")?, args.focus.unwrap_or(false));
-                self.show_window(me, shown, focus)?;
-                Ok(Next::Answer(Answer::Passed))
-            }
+            (
+                Command::ShowWindow | Command::PlaceWindow | Command::SettleWindow,
+                Principal::Module(_),
+            ) => self.control_own(me, command, all).map(Next::Answer),
             (Command::ListenChoices | Command::AnswerChoice, Principal::Module(_)) => {
                 self.run_choices(me, command, all)?;
                 Ok(Next::Answer(Answer::Passed))
@@ -323,7 +321,7 @@ impl Runtime {
         match command {
             Command::ListWindows => return Ok(Answer::Windows(self.windows_for(who)?)),
             Command::ListMonitors => return Ok(Answer::Monitors(self.monitors_seen_by(me))),
-            Command::GetTheme => return Ok(Answer::Theme(Box::new(self.get_theme()?))),
+            Command::GetTheme => return Ok(Answer::Theme(Box::new(self.get_theme(who)?))),
             Command::SetThemeMode => self.set_theme_mode(all)?,
             Command::ReserveEdge => {
                 return Ok(Answer::Whether(self.reserve_edge(me, args.reserved)?));

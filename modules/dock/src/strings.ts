@@ -5,6 +5,8 @@ import type { ModuleContext, Strings } from '@qordia/module';
  * `qordia.dock.<name>`.
  */
 export const english = {
+  allApps: 'All apps',
+  otherApps: 'Other',
   apps: 'Apps',
   appOpen: '{app}, open',
   appWindows: '{app}, {count} windows open',

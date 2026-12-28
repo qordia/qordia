@@ -26,7 +26,7 @@ describe("the dock's size and edge", () => {
     });
     const bar = document.querySelector('main');
     expect(bar?.classList.contains('q-dock-side')).toBe(true);
-    expect(bar?.style.getPropertyValue('--dock-thick')).toBe('60px');
+    expect(document.body.style.getPropertyValue('--dock-thick')).toBe('60px');
   });
 });
 
