@@ -3,6 +3,9 @@ import { button, tokenVar } from '@qordia/ui-kit';
 
 import type { OwnStrings } from './strings';
 
+/** `length` pixels, as CSS has them. */
+export const px = (length: number): string => `${String(length)}px`;
+
 const border = tokenVar('color.border');
 /** A group of the dock that shows, after another that does. */
 const later = '.q-dock-group:not([hidden], :empty) ~ .q-dock-group';

@@ -107,7 +107,7 @@ impl Runtime {
             },
             style: window.map_or(Style::NORMAL, |window| window.style),
             theme: self.page_theme(),
-            translucent: self.translucent(),
+            translucent: self.translucent(loaded),
         }
     }
 

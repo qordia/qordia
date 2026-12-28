@@ -21,7 +21,7 @@
   "definitions": {
     "Rect": {
       "title": "Rect",
-      "description": "A part of the desktop, from the top left of the primary monitor.",
+      "description": "A part of the desktop, from the top left of the primary monitor, or of a window, from its own.",
       "type": "object",
       "additionalProperties": false,
       "required": ["x", "y", "width", "height"],

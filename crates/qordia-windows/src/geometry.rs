@@ -72,6 +72,13 @@ pub(crate) fn physical(pixels: i64, dpi: u32) -> i32 {
     i32::try_from(pixels).unwrap_or(if pixels < 0 { i32::MIN } else { i32::MAX })
 }
 
+/// `length`, if it is from `min` to `max`.
+pub(crate) fn axis(length: i64, min: u32, max: u32) -> Option<u32> {
+    u32::try_from(length)
+        .ok()
+        .filter(|length| (min..=max).contains(length))
+}
+
 /// `pixels * by / over`, rounded.
 fn scaled(pixels: i64, by: u32, over: u32) -> i64 {
     let over = i64::from(over.max(1));
@@ -137,11 +144,6 @@ impl Size {
     /// [`WindowError::SizeOutOfRange`] when either axis is outside its range.
     pub fn of(kind: Kind, width: i64, height: i64) -> Result<Self, WindowError> {
         let min = Self::min(kind);
-        let axis = |value: i64, min: u32, max: u32| {
-            u32::try_from(value)
-                .ok()
-                .filter(|v| (min..=max).contains(v))
-        };
         let w = axis(width, min.width, Self::MAX.width);
         let h = axis(height, min.height, Self::MAX.height);
         let (Some(width), Some(height)) = (w, h) else {

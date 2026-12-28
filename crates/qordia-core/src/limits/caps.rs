@@ -140,7 +140,7 @@ impl Limit {
             | Self::SystemNotifications
             | Self::ProxyRequests
             | Self::SendRetries => 5,
-            Self::NotificationButtons => 4,
+            Self::NotificationButtons | Self::WindowParts => 4,
             Self::Retries | Self::AgentActionsShown => 3,
             _ => 0,
         }

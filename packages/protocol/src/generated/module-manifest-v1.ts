@@ -131,6 +131,10 @@ export interface ModuleWindow {
    * Whether the window takes the keyboard when the user clicks it. Defaults to true. One that does not, such as for toasts, leaves the keyboard with the app the user works in.
    */
   focusable?: boolean;
+  /**
+   * Whether the window shows the backdrop that a theme puts behind module windows, such as Windows 11's Mica. Defaults to true. One that does not is always in the theme's own colours, and can show only parts of itself under such a theme too.
+   */
+  backdrop?: boolean;
 }
 /**
  * What the module adds to the desk. Every id starts with the module's id and a `.`.

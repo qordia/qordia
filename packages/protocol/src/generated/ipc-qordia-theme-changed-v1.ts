@@ -39,7 +39,7 @@ export interface ThemeState {
    */
   reducedMotion: boolean;
   /**
-   * What module windows show behind their pages now: the theme's backdrop, or `none` while the system shows none. A module page paints its own background while it is `none`, and leaves it clear for the backdrop otherwise.
+   * What module windows show behind their pages now: the theme's backdrop, or `none` while the system shows none, or if the module's manifest says that its window has none. A module page paints its own background while it is `none`, and leaves it clear for the backdrop otherwise.
    */
   backdrop: Backdrop;
   tokens: ThemeTokens;

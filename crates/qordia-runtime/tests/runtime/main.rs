@@ -8,6 +8,7 @@ mod answered;
 mod approvals;
 mod asking;
 mod auditing;
+mod backdrops;
 mod bridge;
 mod calls;
 mod cancelling;

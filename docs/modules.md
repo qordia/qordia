@@ -52,8 +52,9 @@ export default defineModule({
 - `permissions`: what the module may use, from the same list as apps', plus those for modules only
   (see [the manifest](manifest.md#modules)). The desk may give it fewer.
 - `window`: the size and look of its window: `width`, `height`, `resizable`, `frame`,
-  `alwaysOnTop`, `taskbar`, and `focusable`, which a window for toasts turns off so a click on it
-  leaves the keyboard with the app the user works in.
+  `alwaysOnTop`, `taskbar`, `focusable`, which a window for toasts turns off so a click on it
+  leaves the keyboard with the app the user works in, and `backdrop`, which `false` keeps solid under a
+  [theme](theming.md) that puts Mica or Acrylic behind module windows.
 - `contributes`: what the module adds to the desk, such as `commands` and `dockItems` (see
   [below](#commands-and-dock-items)), `settings` (see [below](#settings)),
   `notificationActions` (see [below](#showing-notifications)), `interceptors` (see
@@ -76,6 +77,27 @@ window has moved to a monitor that scales differently. `setBounds` moves the win
 corner, resizes its content, or both, rounding to whole pixels. A module's window without a frame
 has no shadow, so its content starts at its corner, and may be as small as 32 by 32, so a bar or a
 one-line toast fits; an app's window is at least 200 by 150.
+
+A window that opens a menu or a panel beside what it shows, as the dock does, gives `setBounds` its
+`parts` too: the rectangles of the window that show, at most four, from its top left corner.
+
+```js
+await ctx.window.setBounds({
+  position: { x: 100, y: 100 },
+  size: { width: 600, height: 460 },
+  parts: [
+    { x: 0, y: 0, width: 300, height: 52 }, // the bar
+    { x: 0, y: 60, width: 600, height: 400 }, // its menu
+  ],
+});
+```
+
+What is not in a part shows what is behind the window, which gets the presses there. What is in both the
+old and the new place of the window holds still until the page has drawn at the new size, and then the
+call resolves, so keep that part of the page where it is on the screen. With `parts: []` all of the window
+shows, and holds still in the same way. This is for a window without a frame, on Windows. Elsewhere, and
+under a theme with a [backdrop](theming.md), all of the window shows, and the call resolves with `false`.
+A window that needs its parts under such a theme too has `"backdrop": false` in its manifest.
 
 `window.place(where)` does both: it moves the window where `where(monitors)` says, then sets its
 bounds where `where` says with the monitors as they are then. This puts a 360 by 200 window in the
@@ -545,8 +567,8 @@ On a desk that gives its apps [`categories`](manifest.md#apps), the dock starts 
 It opens a menu of every app by name, under its categories: in the manifest's order, and last, under
 Other, the apps with none. Pressing an app there does what its button in the dock does, and the pin beside
 its name pins it. An app in a category has a button in the dock only while it is pinned or open, so a desk
-of many apps keeps a short dock. The menu opens away from the dock's edge, or under a floating dock, or
-over it where there is no room. Escape closes it, as picking an app, a press elsewhere and going to
+of many apps keeps a short dock. The menu opens away from the dock's edge, or as a panel of its own under a
+floating dock, or over it where there is no room. Escape closes it, as picking an app, a press elsewhere and going to
 another window do.
 
 The dock has one button for each of the other apps, open or not. A line under the button says that the

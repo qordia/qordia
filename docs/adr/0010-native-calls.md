@@ -47,6 +47,68 @@ window, asks the shell where it may go, and gives its edge back when dropped. It
 (see above). The shell answers every question about where a bar may go, even about one it has
 forgotten, so the only sign that it forgot is that it takes a second registration.
 
+### A window that grows without what is in it moving
+
+The dock's window grows as its menu opens. Along the bottom or the right of the screen its top left
+corner moves as it does, and the bar has to stay where it is. Windows moves a window at once, while
+WebView2, a process of its own, draws the page at the new size one to three frames later. Until then the
+window shows its old picture from its new corner: the bar jumps as far as the menu is high, and back.
+Moving and resizing in one call does not help, as it is the page that is late.
+
+- `window.setBounds` with a position, a size and `parts` is one command, `place_window`
+  (`WindowHost::place`). The Tauri adapter moves and resizes the window in one step: one that moved
+  first could lie on the next monitor for a moment, and take its scale. `qordia-windows` rounds each edge
+  to whole pixels for itself (`Placement`), so an edge that two places share stays where it is at any
+  scale. Without `parts`,
+  `setBounds` moves and resizes a window as before.
+- If the window shows, its top left corner moves, and its old or new place holds the other, the
+  adapter first shows a picture of the smaller one, which is what stays, and has nothing of the window
+  itself show.
+- The page answers with `settle_window` (`WindowHost::settled`) three frames after it has the new
+  size. The window then shows again, under its picture, which ends 100 ms later, as the screen can be
+  a frame or two later still. If the page says nothing, both happen after 250 ms. The picture ends at
+  once as the window hides or moves in any other way.
+- `qordia-sys-windows` has the `Still`: a window of the system's own class, owned by the one it stands
+  in for, so that it stays above that and goes with it. It takes the presses until the window shows
+  again, and never the keyboard. The picture is of the module's own window (`PrintWindow`), not of the
+  screen. An empty window region hides the window meanwhile, as hiding it would take its keyboard and
+  stop its page drawing. It uses winsafe where that has a safe wrapper, which it does for all but
+  `PrintWindow` and `CreateWindowExW`.
+- A window kept out of screenshots gets no picture. Nor does one of which only parts stay, as a picture has
+  no gaps: only a window that changes size with its menu open moves so.
+- A dock that keeps its edge goes back on its strip with `setBounds` as its menu closes, and then asks
+  for the strip again, as the desk shows no picture when it puts a window on its strip.
+
+### A window of which only parts show
+
+A floating dock is short, and its menu is wide. One rectangle around both would make the bar seem to
+grow with the menu, so the menu is a panel of its own, a little away from the bar.
+
+- `parts` of `setBounds` are the rectangles of the window that show, at most four (`Limit::WindowParts`).
+  They become the window's region. What is not in one shows what is behind the window, which gets the
+  presses there. A second window for the menu would need the kernel to open and place it, and both to
+  have the keyboard.
+- `setBounds` answers whether the window was cut. macOS and Linux show all of it, so the dock then has
+  its menu touch the bar.
+- With no `parts`, the region is all of the window. It is not taken away, as Windows then draws its old
+  frame, with round corners, for one frame. The adapter takes it away once the window has another size than
+  the one its parts are for, its module resizes it without any, its page starts again, or the theme gives
+  it a backdrop. A minimised window keeps it.
+- A window with a frame has no region, as the system would cut the frame too. Nor has a window with a
+  backdrop (`mica` or `acrylic`): the system draws that over the whole window, whatever its region, and
+  an old title bar shows through the page. So a module's manifest can say `window.backdrop: false`, as
+  the dock's does. Its window is then built solid, and its page hears that there is no backdrop
+  (`ThemeState.backdrop`). Little is lost: Windows shows a backdrop only in the window that has the
+  keyboard, so a dock at rest was solid before too.
+- The bar's length, and what the window grows by, are multiples of 4 logical pixels, which are whole
+  pixels of the screen at 125, 150 and 175 % too. A bar at the far end of its window would else be drawn
+  a pixel away from where it is alone.
+- Filmed on a 4K screen at 150 % and 144 Hz, beside a monitor at 100 %, with the dock along the bottom,
+  along the right with and without its strip, and floating at five places, for 14 to 30 turns of each:
+  the bar looked the same in every frame, and so it did under a mica and an acrylic theme. Before, it
+  was out of place at least once in each turn where the window's corner moves. The menu's apps can go a
+  frame or two before its panel does.
+
 ### Reserving an edge
 
 - A module may keep a strip along an edge of the primary monitor for its own window, with the

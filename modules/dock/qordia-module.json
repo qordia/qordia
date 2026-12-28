@@ -19,7 +19,8 @@
     "frame": false,
     "resizable": false,
     "alwaysOnTop": true,
-    "taskbar": false
+    "taskbar": false,
+    "backdrop": false
   },
   "contributes": {
     "commands": [{ "id": "qordia.dock.show", "title": "Show the dock", "tray": true }],

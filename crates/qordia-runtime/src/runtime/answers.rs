@@ -7,6 +7,7 @@ use qordia_types::desk_setting_changed_v1::SettingInfo;
 use qordia_types::desk_snapshot_v1::DeskSnapshot;
 use qordia_types::fdc3::AppMetadata;
 use qordia_types::monitor_v1::Monitor;
+use qordia_types::placed_window_v1::PlacedWindow;
 use qordia_types::session_v1::SessionState;
 use qordia_types::shortcut_info_v1::ShortcutInfo;
 use qordia_types::theme_changed_v1::ThemeState;
@@ -75,6 +76,8 @@ pub enum Answer {
     /// `show_on_system`: whether the operating system shows it; `reserve_edge`: whether the desk
     /// keeps strips along the edges of the screen at all.
     Whether(bool),
+    /// `place_window`.
+    Placed(PlacedWindow),
     /// `kept_copy`: `null` when there is none for the window.
     Copy(Option<KeptCopy>),
     /// `list_commands`.

@@ -8,7 +8,7 @@ use qordia_permissions::Command;
 use qordia_types::ErrorCode;
 use qordia_types::reserved_edge_v1::{Edge, ReservedEdge};
 use qordia_windows::fakes::{Request, monitor};
-use qordia_windows::{Area, HostEvent, Monitor, Size, Strip};
+use qordia_windows::{Area, HostEvent, Kind, Monitor, Position, Size, Spot, Strip};
 use serde_json::{Value, json};
 
 use crate::choosing::{signed_in_with, window};
@@ -54,6 +54,47 @@ pub(crate) fn reserve(desk: &Desk, me: &InstanceId, reserved: Option<&ReservedEd
 pub(crate) fn show(desk: &Desk, me: &InstanceId, shown: bool) {
     let args = json!({ "shown": shown });
     desk.call_module(me, Command::ShowWindow, &args).ok();
+}
+
+#[test]
+fn a_module_places_its_own_window_and_the_parts_of_it_that_show() {
+    let (desk, dock) = signed_in();
+    let place = |parts: Value| {
+        // As deep as a bar, which no app's window may be. An app's window is not for it to place.
+        let bar = json!({ "instanceId": desk.open("blotter").to_string(), "parts": parts,
+            "position": { "x": 0, "y": 988 }, "size": { "width": 1920, "height": 52 } });
+        desk.host.take();
+        let answered = desk.call_module(&dock, Command::PlaceWindow, &bar);
+        (answered, desk.host.take())
+    };
+    let part = json!({ "x": 0, "y": 0, "width": 200, "height": 52 });
+    // This host neither cuts a window nor waits for its page, as off Windows.
+    let (placed_so, asked) = place(json!([part, part, part, part]));
+    let size = Size::of(Kind::Module, 1920, 52).unwrap();
+    let placed = [
+        Request::Move(dock.clone(), Spot::Position(Position { x: 0, y: 988 })),
+        Request::Resize(dock.clone(), size),
+    ];
+    let whole = json!({ "cut": false, "waits": false });
+    assert_eq!((placed_so.ok(), asked), (whole, placed.to_vec()));
+    let (all, asked) = place(json!([]));
+    assert_eq!((all.ok()["cut"].clone(), asked.len()), (json!(false), 2));
+    let drawn = desk.call_module(&dock, Command::SettleWindow, &json!({}));
+    assert_eq!(drawn.ok(), Value::Null);
+
+    let thin = json!({ "x": 0, "y": 0, "width": 200, "height": 0 });
+    let refusals = [
+        (Value::Null, ErrorCode::InvalidInput),
+        (json!([thin]), ErrorCode::InvalidInput),
+        (
+            json!([part, part, part, part, part]),
+            ErrorCode::LimitExceeded,
+        ),
+    ];
+    for (parts, code) in refusals {
+        let (refused, asked) = place(parts);
+        assert_eq!((refused.error().0, asked), (code, vec![]));
+    }
 }
 
 #[test]

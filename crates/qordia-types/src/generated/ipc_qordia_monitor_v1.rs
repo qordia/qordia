@@ -12,7 +12,7 @@ pub struct Monitor {
     pub name: ::std::option::Option<::std::string::String>,
     pub work: Rect,
 }
-///A part of the desktop, from the top left of the primary monitor.
+///A part of the desktop, from the top left of the primary monitor, or of a window, from its own.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct Rect {

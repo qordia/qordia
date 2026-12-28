@@ -2,7 +2,8 @@
 
 - Status: accepted
 - Date: 2026-12-25, changed 2026-12-26 once people had seen it: an app has one button, and which signs
-  of its channel a window has by default; and 2026-12-27: one menu of all apps, not one for each category
+  of its channel a window has by default; and 2026-12-27: one menu of all apps, not one for each category,
+  which is a panel of its own beside a floating dock
 - Milestone: none yet; Part D of the build plan has window management
 - Changes: ADR 0009, where a module keeps no state of its own but its settings
 
@@ -32,7 +33,13 @@ settings. Three things that people who come from other desktops ask for are stil
   so a desk that gives none looks as it did.
 - **The menu is part of the dock's own window.** The window grows away from its edge as the menu opens, and
   shrinks as it closes. The menu then has the theme's look, the icons of apps, and closes at Escape or
-  once the user goes elsewhere, as the launcher does. The kernel does not change.
+  once the user goes elsewhere, as the launcher does. The kernel opens no second window for it.
+- **The bar never changes as the menu opens.** A floating dock that became as wide as its menu looked like
+  another dock. So its menu is a panel of its own, 8 pixels over or under the bar, and what is behind the
+  dock shows between them. A dock along an edge is as long as its menu already, so there the two touch. ADR
+  0010 has how the window shows only these two parts, on Windows, and how the bar holds still.
+- **The dock is solid under a theme with a backdrop.** Windows draws Mica and Acrylic over a whole window,
+  between the bar and its menu too, and only while the window has the keyboard.
 - **`windows.apps()` gives each app's categories** beside FDC3's metadata, which has no field for them.
   FDC3's own calls answer as before. The type is FDC3's with that one field more, so it is written by
   hand: a schema of ours would copy FDC3's.

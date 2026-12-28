@@ -64,12 +64,13 @@ describe("the dock's place", () => {
 describe("the dock's edge", () => {
   it('keeps its edge once its reserve setting is on, and places itself where the desk keeps none', async () => {
     const keeps = { now: true };
-    const { reserved, placed, context } = await watchedEdge(keeps);
+    const { reserved, placed, shows, context } = await watchedEdge(keeps);
     const { settings } = context;
-    // Off by default, it gives back any strip it kept, and places itself.
+    // Off by default, it gives back any strip it kept, and places itself before it shows.
     await vi.waitFor(() => {
-      expect([reserved, placed.length > 0]).toEqual([[null], true]);
+      expect(shows).toHaveLength(1);
     });
+    expect([reserved, placed.length > 0]).toEqual([[null], true]);
     placed.length = 0;
     await settings.set('reserve', true);
     await vi.waitFor(() => {

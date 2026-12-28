@@ -1,6 +1,7 @@
 import {
   type ModuleContext,
   type ModuleManifest,
+  type PartedPlacement,
   type Placement,
   type ReservedEdge,
   defineModule,
@@ -29,6 +30,8 @@ interface Watched {
   onMonitors?: () => void;
   /** What the desk keeps of where the dock was. */
   left?: unknown;
+  /** Whether the desk has only the parts of a window show that it is given, as on Windows. It does. */
+  cuts?: boolean;
 }
 
 /**
@@ -38,7 +41,7 @@ interface Watched {
  */
 export async function watchedEdge(
   keeps: { now: boolean },
-  { from = onTheLeft, on = desk, locked = [], onReserve, onSet, onMonitors, left }: Watched = {},
+  { from = onTheLeft, on = desk, locked = [], left, cuts = true, ...hears }: Watched = {},
 ) {
   const reserved: (ReservedEdge | null)[] = [];
   const placed: Placement[] = [];
@@ -54,16 +57,17 @@ export async function watchedEdge(
       const window = {
         ...ctx.window,
         monitors: () => {
-          onMonitors?.();
+          hears.onMonitors?.();
           return ctx.window.monitors();
         },
-        setBounds: (bounds: Placement) => {
+        setBounds: async (bounds: Placement | PartedPlacement) => {
           placed.push(bounds);
-          return ctx.window.setBounds(bounds);
+          await ctx.window.setBounds(bounds);
+          return cuts && 'parts' in bounds && bounds.parts.length > 0;
         },
         reserveEdge: async (edge: ReservedEdge | null) => {
           reserved.push(edge);
-          onReserve?.();
+          hears.onReserve?.();
           await ctx.window.reserveEdge(edge);
           return keeps.now;
         },
@@ -75,7 +79,7 @@ export async function watchedEdge(
       const settings: ModuleContext['settings'] = {
         ...ctx.settings,
         set: async (name, value) => {
-          await onSet?.();
+          await hears.onSet?.();
           await ctx.settings.set(name, value);
         },
       };

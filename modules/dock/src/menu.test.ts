@@ -38,6 +38,15 @@ function inMenu(label: string): HTMLElement {
   if (!button) throw new Error(`the menu has no ${label}`);
   return button;
 }
+/** Shows a floating dock whose buttons need `wide` pixels. Answers where its window goes from then on. */
+async function shut(wide: number) {
+  lays(wide, 199);
+  const { placed } = await watchedEdge({ now: true }, { from: manifest, on: sorted });
+  await vi.waitFor(() => {
+    expect(placed.at(-1)?.size).toEqual({ width: 300, height: 52 });
+  });
+  return placed;
+}
 const press = (key: string, more: KeyboardEventInit = {}) =>
   document.activeElement?.dispatchEvent(
     new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...more }),
@@ -167,29 +176,36 @@ describe("the window of a dock's menu", () => {
   it('grows under a floating dock as it opens, and shrinks as it closes', async () => {
     lays(300, 199);
     const { placed } = await watchedEdge({ now: true }, { from: manifest, on: sorted });
-    const at = (width: number, height: number) =>
+    const position = { x: 810, y: 12 };
+    const lies = (bounds: object) =>
       vi.waitFor(() => {
-        expect(placed.at(-1)).toEqual({ position: { x: 810, y: 12 }, size: { width, height } });
+        expect(placed.at(-1)).toEqual({ position, ...bounds });
       });
-    await at(300, 52);
+    const size = { width: 300, height: 52 };
+    const bar = { x: 0, y: 0, ...size };
+    await lies({ size });
     await open();
-    await at(300, 252);
+    // The menu is a panel of its own, and the bar stays as it is.
+    const menu = { x: 0, y: 60, width: 300, height: 200 };
+    await lies({ size: { width: 300, height: 260 }, parts: [bar, menu] });
     expect(document.body.dataset['menu']).toBe('below');
     press('Escape');
     (await opener()).focus();
     press('Escape');
-    await at(300, 52);
+    await lies({ size, parts: [] });
     await vi.waitFor(() => {
       expect(document.body.dataset['menu']).toBeUndefined();
     });
   });
 
+  it('is a whole number of steps long, and its bar as long as its buttons', async () => {
+    await shut(297);
+    const main = document.querySelector('main');
+    expect(main?.style.getPropertyValue('--dock-spare')).toBe('3px');
+  });
+
   it('shrinks also if the menu closes as it grows', async () => {
-    lays(300, 199);
-    const { placed } = await watchedEdge({ now: true }, { from: manifest, on: sorted });
-    await vi.waitFor(() => {
-      expect(placed.at(-1)?.size).toEqual({ width: 300, height: 52 });
-    });
+    const placed = await shut(300);
     const heights: (number | undefined)[] = [];
     placed.push = ({ size }) => {
       window.dispatchEvent(new Event('blur'));
@@ -197,9 +213,33 @@ describe("the window of a dock's menu", () => {
     };
     await open();
     await vi.waitFor(() => {
-      expect(heights).toEqual([252, 52]);
+      expect(heights).toEqual([260, 52]);
     });
     expect(panel()?.hidden).toBe(true);
+  });
+});
+
+describe('the menu of a floating dock on a desk that shows all of its window', () => {
+  it('touches the bar', async () => {
+    lays(300, 199);
+    const { placed } = await watchedEdge(
+      { now: true },
+      { from: manifest, on: sorted, cuts: false },
+    );
+    const heights = () => placed.slice(-3).map(({ size }) => size?.height);
+    await open();
+    await vi.waitFor(() => {
+      expect(heights()).toEqual([52, 260, 252]);
+    });
+    expect(document.body.hasAttribute('data-apart')).toBe(false);
+    window.dispatchEvent(new Event('blur'));
+    await vi.waitFor(() => {
+      expect(heights()).toEqual([260, 252, 52]);
+    });
+    await open();
+    await vi.waitFor(() => {
+      expect(heights(), 'it knows by now').toEqual([252, 52, 252]);
+    });
   });
 });
 
@@ -216,12 +256,12 @@ describe('the window of the menu of a dock that keeps its edge', () => {
     const grown = () =>
       vi.waitFor(() => {
         const bounds = { position: { x: 0, y: 880 }, size: { width: 1920, height: 252 } };
-        expect(watched.placed.at(-1)).toEqual(bounds);
+        expect(watched.placed.at(-1)).toEqual({ ...bounds, parts: [] });
       });
     return { ...watched, grown };
   }
 
-  it('grows from the edge, and gets its strip back as the menu closes', async () => {
+  it('grows from the edge, and goes back on its strip as the menu closes', async () => {
     const { reserved, placed, grown } = await kept();
     await open();
     await grown();
@@ -231,8 +271,9 @@ describe('the window of the menu of a dock that keeps its edge', () => {
     await vi.waitFor(() => {
       expect(document.body.dataset['menu']).toBeUndefined();
     });
+    const size = { width: 1920, height: 52 };
+    expect(placed).toEqual([{ position: { x: 0, y: 1080 }, size, parts: [] }]);
     expect(reserved.slice(1)).toEqual([{ edge: 'bottom', thickness: 52 }]);
-    expect(placed, 'the desk puts it there').toEqual([]);
   });
 
   it('grows again once the dock has shown, which puts it on its strip', async () => {

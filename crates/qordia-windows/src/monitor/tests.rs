@@ -264,6 +264,30 @@ fn a_window_without_a_frame_fills_the_work_area_exactly() {
     assert_eq!(fitted(WHOLE, WHOLE.width, UNDER_STRIP), Some(UNDER_STRIP));
 }
 
+#[test]
+fn what_stays_of_a_window_is_the_smaller_of_two_places_in_one_another() {
+    let bar = Area {
+        x: 0,
+        y: 2010,
+        width: 3840,
+        height: 78,
+    };
+    let with_menu = Area {
+        y: 1788,
+        height: 300,
+        ..bar
+    };
+    assert_eq!(stays(bar, with_menu), Some(bar));
+    assert_eq!(stays(with_menu, bar), Some(bar));
+    // Its corner stays, so it is drawn where it was.
+    let below = Area { height: 300, ..bar };
+    assert_eq!(stays(bar, below), None);
+    assert_eq!(stays(bar, bar), None);
+    // It goes elsewhere, whatever it covers of where it was.
+    assert_eq!(stays(bar, Area { y: 2000, ..bar }), None);
+    assert_eq!(stays(bar, Area { x: 1, ..with_menu }), None);
+}
+
 prop_compose! {
     fn any_area()(
         x in -20_000..20_000, y in -20_000..20_000, width in 1_u32..9000, height in 1_u32..6000,

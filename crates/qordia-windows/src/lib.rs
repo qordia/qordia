@@ -10,6 +10,7 @@ mod edge;
 mod geometry;
 mod host;
 mod monitor;
+mod placement;
 mod protection;
 mod registry;
 mod spec;
@@ -27,7 +28,8 @@ pub use host::{
     ChannelIcon, ChannelMenu, Frame, FrameColors, HostError, HostEvent, PageFailure, Scheme, Spot,
     WindowHost, WindowLook, WindowState,
 };
-pub use monitor::{Area, Monitor, bring_back, fitted, locate, restore};
+pub use monitor::{Area, Monitor, bring_back, fitted, locate, restore, stays};
+pub use placement::{Part, Placement};
 pub use protection::Protection;
 pub use registry::{Change, Window, WindowRegistry};
 pub use spec::{Content, Keyboard, Kind, PageFont, PageTheme, Storage, Style, WindowSpec};
@@ -64,6 +66,17 @@ pub enum WindowError {
         /// The smallest size for the window's kind.
         min: Size,
     },
+    /// A part of a window that is empty, or larger than [`Size::MAX`].
+    #[error(
+        "a part of a window {width}x{height} large is outside 1x1 to {}x{}",
+        Size::MAX.width(), Size::MAX.height()
+    )]
+    PartOutOfRange {
+        /// The requested width.
+        width: i64,
+        /// The requested height.
+        height: i64,
+    },
     /// A strip along an edge of the screen deeper than [`Strip::MAX_THICKNESS`].
     #[error("a strip {0} pixels deep is deeper than {max}", max = Strip::MAX_THICKNESS)]
     ThicknessOutOfRange(u64),
@@ -85,6 +98,7 @@ impl Classify for WindowError {
             Self::UnknownInstance(_) => ErrorCode::NotFound,
             Self::StillOpening(_) => ErrorCode::Conflict,
             Self::SizeOutOfRange { .. }
+            | Self::PartOutOfRange { .. }
             | Self::PositionOutOfRange { .. }
             | Self::ThicknessOutOfRange(_) => ErrorCode::InvalidInput,
         }

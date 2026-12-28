@@ -120,6 +120,8 @@ fn a_module_may_call_its_commands_and_those_a_permission_could_grant_on_its_own_
     assert_eq!(access.origin, Origin::Local);
     for (command, allowed) in [
         (Command::ShowWindow, true),
+        (Command::PlaceWindow, true),
+        (Command::SettleWindow, true),
         (Command::ListMonitors, true),
         (Command::ReserveEdge, true),
         (Command::GetSession, true),
