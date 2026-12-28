@@ -46,7 +46,9 @@ terminal, not an administrator's, where WebView2 ignores the DevTools port it is
 under `target/conformance`. It serves the suite on localhost and starts the runtime on a desk
 made from the suite's own app directory. Only two things change in that directory: the apps'
 URLs point at the local server, and `MockAppId`, which has no `title`, takes its `name`. Nothing
-in the tests or the mock apps changes. The run over IPC fails unless all 137 tests run and pass.
+in the tests or the mock apps changes. Before the tests, the harness opens each mock app once from
+the dock and closes it: an app's first window is its slowest, and on a busy computer takes longer than
+the five seconds that some tests wait. The run over IPC fails unless all 137 tests run and pass.
 Its results are saved in `target/conformance/report.json`, and the runtime's log in
 `target/conformance/runtime.log`.
 
