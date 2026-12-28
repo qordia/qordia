@@ -1441,7 +1441,7 @@ Acceptance:
 - [x] On the example desk, "open a chart for the instrument in the blotter" opens the chart app with that context, after one approval. `pnpm test:agents` does so with stand-ins for Anthropic and Ollama, and `qwen3:8b` on Ollama did it itself in 6 of 6 runs on 28 Dec 2026.
 - [x] It works with an Anthropic endpoint and with Ollama with no code change, only a change of endpoint in the manifest. `node tools/agents/copilot.mjs anthropic` and `… ollama` each open the chart with the real model, `claude-opus-5-6` and `qwen3:8b`, and `pnpm test:agents` does so with stand-ins for both.
 - [x] A desk without it still works, and another agent app can take its place. Nothing in the runtime names it. `pnpm test:create` makes desks without it, and one whose agents are from `qordia add agent`.
-- [ ] Keyboard use and a screen reader pass E9's checks. (`pnpm test:accessibility` finds no problem in the copilot's 18 pages, and the tests use it by keyboard. Nobody has listened to it with a screen reader yet, as with the rest of the desk since E9.)
+- [x] Keyboard use and a screen reader pass E9's checks. `pnpm test:accessibility` finds no problem in the copilot's 18 pages, the tests use it by keyboard, and the maintainer went through it with a screen reader on 28 Dec 2026. Nobody has listened to the rest of the desk yet, as E9 says.
 
 Prompt:
 ```
