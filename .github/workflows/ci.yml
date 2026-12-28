@@ -84,7 +84,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
+        # Intel, as release.yml: often no Apple silicon runner takes a job in time.
+        os: [windows-latest, macos-26-intel]
     runs-on: ${{ matrix.os }}
     # An hour and a quarter on Windows, and more than an hour and a half with no caches.
     timeout-minutes: 120
@@ -249,7 +250,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
+        os: [windows-latest, macos-26-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
