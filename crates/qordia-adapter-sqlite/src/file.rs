@@ -177,6 +177,19 @@ mod tests {
         );
     }
 
+    /// The file is what `with_layout` wrote with SQLCipher 4.20, which 0.1.0-rc.3 has.
+    #[test]
+    fn the_file_of_an_older_runtime_opens() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("state.db");
+        let older = include_bytes!("../tests/fixtures/sqlcipher-4.20.db");
+        fs::write(&path, older).unwrap();
+        let (place, name) = layout();
+        let store = SqliteStore::open(&path, Ok(key())).unwrap();
+        let read = store.read(&place, &name).unwrap().unwrap();
+        assert_eq!(read.document, document(1));
+    }
+
     #[test]
     fn a_desk_without_a_usable_file_still_has_a_store() {
         let folder = tempfile::tempdir().unwrap();

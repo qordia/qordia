@@ -943,8 +943,9 @@ version = "0.1.25"
 criteria = "safe-to-deploy"
 
 [[exemptions.libsqlite3-sys]]
-version = "0.40.0"
+version = "0.41.0"
 criteria = "safe-to-deploy"
+notes = "Same publisher as 0.40. Read its build script; the rest is SQLite's own C code and generated bindings to it."
 
 [[exemptions.link-section]]
 version = "0.19.4"
@@ -1467,8 +1468,9 @@ version = "0.2.0"
 criteria = "safe-to-deploy"
 
 [[exemptions.rusqlite]]
-version = "0.43.0"
+version = "0.44.0"
 criteria = "safe-to-deploy"
+notes = "Same publisher as 0.43. Not read: much of it is the API that wraps SQLite, which our tests of the desk's file run."
 
 [[exemptions.rust-ini]]
 version = "0.21.3"
@@ -1699,12 +1701,19 @@ version = "0.8.1"
 criteria = "safe-to-deploy"
 
 [[exemptions.sqlcipher-src]]
-version = "420.0.0+sqlcipher-4.20.0-sqlite-3.54.1-libtomcrypt-1.18.2"
+version = "421.0.0+sqlcipher-4.21.0-sqlite-3.54.1-libtomcrypt-1.18.2"
 criteria = "safe-to-deploy"
+notes = "Published by the same repository's workflow as 420. SQLCipher's and SQLite's own C code, too long to read."
+
+[[exemptions.sqlcipher-src]]
+version = "422.0.0+sqlcipher-4.22.0-sqlite-3.55.0-libtomcrypt-1.18.2"
+criteria = "safe-to-deploy"
+notes = "Only in the build for WebAssembly, through sqlite-wasm-rs, which nothing we ship has."
 
 [[exemptions.sqlite-wasm-rs]]
-version = "0.6.3"
+version = "0.7.1"
 criteria = "safe-to-deploy"
+notes = "Only in the build for WebAssembly, which nothing we ship has."
 
 [[exemptions.stable_deref_trait]]
 version = "1.2.1"
