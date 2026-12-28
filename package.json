@@ -63,7 +63,7 @@
     "@qordia/storage-server": "workspace:*",
     "@qordia/storage-sqlserver": "workspace:*",
     "@types/estree": "^1.0.11",
-    "@types/node": "^22.20.7",
+    "@types/node": "^22.20.8",
     "@types/oidc-provider": "^9.16.1",
     "@vitest/coverage-v8": "^5.1.2",
     "ajv": "^8.20.0",
