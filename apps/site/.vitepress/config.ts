@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { type HeadConfig, type SiteConfig, defineConfig } from 'vitepress';
-import { type Plugin, normalizePath } from 'vite';
+import { type Plugin, defaultClientConditions, defaultServerConditions, normalizePath } from 'vite';
 
 import { HOST, LEFT_OUT, address, resolveLink, route, slug } from '../src/links';
 import { copyOf } from '../src/llms';
@@ -92,8 +92,9 @@ export default defineConfig({
   buildEnd: publish,
   vite: {
     publicDir: join(import.meta.dirname, '../public'),
-    // In this repository the SDK builds from source.
-    resolve: { conditions: ['@qordia/source'] },
+    // In this repository the SDK builds from source, for the browser and for the static pages.
+    resolve: { conditions: ['@qordia/source', ...defaultClientConditions] },
+    ssr: { resolve: { conditions: ['@qordia/source', ...defaultServerConditions] } },
     plugins: [vueForDocs],
   },
 });

@@ -67,16 +67,17 @@ jobs:
       - name: Test
         run: pnpm test
 
-      # `qordia mcp` as the MCP Inspector sees it, in both protocol eras. docs/ai-coding-tools.md
-      - name: MCP
-        run: pnpm test:mcp
-
       - name: API reference
         run: pnpm reference
 
-      # It fails on a link in the docs that leads nowhere.
+      # It fails on a link in the docs that leads nowhere. It is before MCP, which builds the
+      # packages' `dist`: site.yml has none, so the site must build without.
       - name: Website
         run: pnpm --filter @qordia/site run build:site
+
+      # `qordia mcp` as the MCP Inspector sees it, in both protocol eras. docs/ai-coding-tools.md
+      - name: MCP
+        run: pnpm test:mcp
 
   build:
     name: ${{ matrix.os }}
