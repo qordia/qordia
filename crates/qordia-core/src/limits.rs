@@ -283,7 +283,7 @@ pub enum Limit {
     EndpointToolNameLength,
     /// Longest key of a model or an MCP server that the user keeps, in bytes: Windows keeps 2,560.
     EndpointKeyLength,
-    /// Longest name of a model that a record has, in bytes.
+    /// Longest name of a model that a manifest or a record has, in bytes.
     ModelNameLength,
     /// Most calls of tools one agent makes in a minute, refused ones included.
     AgentCallsPerMinute,

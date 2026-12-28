@@ -41,12 +41,12 @@ pub use agents::{check_unmarked, intent_tool, is_tool_name, is_unseen};
 pub use apps::for_modules_only;
 pub use categories::Category;
 pub use check::{
-    is_exact_version, is_identifier, is_module_id, is_plain, is_platform_id, key_path, not_blank,
-    short_name, within,
+    is_exact_version, is_identifier, is_module_id, is_platform_id, key_path, not_blank, short_name,
+    within,
 };
 pub use decode::{decode, utf8_text};
 pub use desk_id::is_desk_id;
-pub use endpoints::{Endpoint, EndpointAuth, endpoint_tool};
+pub use endpoints::{Endpoint, EndpointAuth, endpoint_tool, is_model_name};
 pub use entry::{ModuleEntry, ModuleSource};
 pub use error::{Issue, Issues, ManifestError};
 pub use hotkey::{Hotkey, hotkey_keys};

@@ -89,6 +89,29 @@ fn a_desk_lists_what_its_agents_call_and_how_it_signs_in_there() {
 }
 
 #[test]
+fn a_model_endpoint_can_say_what_to_ask_for() {
+    let max = Limit::ModelNameLength.max();
+    let model = |name: &str| json!({ "name": name, "api": "openai-chat-completions" });
+    for name in ["qwen3:8b", "meta/llama-4@latest", &"m".repeat(max)] {
+        let mut desk = desk();
+        desk["agents"]["endpoints"][1]["model"] = model(name);
+        let desk = parsed(&desk, &local());
+        let named = desk.endpoints().iter().map(|it| json!(it.model));
+        assert_eq!(
+            named.collect::<Vec<_>>(),
+            [Value::Null, model(name), Value::Null]
+        );
+    }
+
+    for name in ["", "sell all of it", &"m".repeat(max + 1)] {
+        let problem = problem(0, json!({ "model": model(name) }), "model.name");
+        assert_eq!(problem, format!("`{name}` is not the name of a model"));
+    }
+    let problem = problem(2, json!({ "model": model("qwen3:8b") }), "model");
+    assert_eq!(problem, "an MCP server has no model");
+}
+
+#[test]
 fn an_endpoint_covers_what_its_url_says() {
     let desk = parsed(&desk(), &local());
     let covers = |endpoint: &Endpoint, raw: &str| endpoint.covers(&url(raw));

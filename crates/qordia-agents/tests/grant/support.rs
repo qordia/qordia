@@ -70,7 +70,8 @@ pub(crate) fn desk_where(interop: &Value, tools: &[&str]) -> Manifest {
             "roles": { "grants": { "trader": ["traders"] } },
         },
         "agents": { "endpoints": [
-            { "id": "claude", "kind": "model", "url": "https://api.anthropic.com/v1/", "auth": { "type": "key" } },
+            { "id": "claude", "kind": "model", "url": "https://api.anthropic.com/v1/", "auth": { "type": "key" },
+              "model": { "name": "claude-opus-5-6", "api": "anthropic-messages" } },
             { "id": "gemini", "kind": "model", "url": "https://generativelanguage.googleapis.com/", "auth": { "type": "key" } },
             { "id": "notes", "kind": "mcp", "url": "https://notes.acme.example/mcp", "auth": { "type": "none" },
               "tools": { "search": { "risk": "read" }, "delete": { "risk": "irreversible" }, "post": { "risk": "change" } } },

@@ -8,6 +8,9 @@ pub struct AgentEndpoint {
     ///What agents and audit records call it: at most 64 lowercase letters, digits and hyphens, such as `claude`. No app's tools may start with it too, as those of the app `prices` start with `prices__`.
     pub id: ::std::string::String,
     pub kind: EndpointKind,
+    ///For a model: what agents ask for there. An agent that reads it, as the copilot does, changes its model with the manifest alone. It does not keep an agent from asking for another model there.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub model: ::std::option::Option<EndpointModel>,
     ///For an MCP server: the tools that agents may use there, by the names the server gives them, such as `search_notes`. An agent lists each it may use as `<endpoint>__<tool>`.
     #[serde(
         default,
@@ -734,6 +737,14 @@ impl ::std::convert::TryFrom<::std::string::String> for EndpointKind {
         value.parse()
     }
 }
+///The model that agents ask for at an endpoint.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct EndpointModel {
+    pub api: ModelApi,
+    ///Its name in requests, such as `claude-opus-5-6` or `qwen3:8b`: at most 128 letters, digits, `-`, `_`, `.`, `:`, `/`, `@` and `+`.
+    pub name: ::std::string::String,
+}
 ///A tool of an MCP server.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]
 #[serde(deny_unknown_fields)]
@@ -1019,6 +1030,64 @@ impl ::std::convert::TryFrom<::std::string::String> for ModeChoice {
 impl ::std::default::Default for ModeChoice {
     fn default() -> Self {
         ModeChoice::System
+    }
+}
+///The API that a model's endpoint speaks, whoever serves it.
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd,
+)]
+pub enum ModelApi {
+    ///Anthropic's Messages API.
+    #[serde(rename = "anthropic-messages")]
+    AnthropicMessages,
+    ///OpenAI's Responses API.
+    #[serde(rename = "openai-responses")]
+    OpenaiResponses,
+    ///OpenAI's Chat Completions API, which many other servers speak too, such as Ollama.
+    #[serde(rename = "openai-chat-completions")]
+    OpenaiChatCompletions,
+}
+impl ::std::fmt::Display for ModelApi {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::AnthropicMessages => f.write_str("anthropic-messages"),
+            Self::OpenaiResponses => f.write_str("openai-responses"),
+            Self::OpenaiChatCompletions => f.write_str("openai-chat-completions"),
+        }
+    }
+}
+impl ::std::str::FromStr for ModelApi {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "anthropic-messages" => Ok(Self::AnthropicMessages),
+            "openai-responses" => Ok(Self::OpenaiResponses),
+            "openai-chat-completions" => Ok(Self::OpenaiChatCompletions),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str> for ModelApi {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for ModelApi {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
     }
 }
 ///A module that extends the desk, such as its dock or its launcher.

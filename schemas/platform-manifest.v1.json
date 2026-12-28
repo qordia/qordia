@@ -291,6 +291,10 @@
         "auth": {
           "$ref": "#/definitions/EndpointAuth"
         },
+        "model": {
+          "description": "For a model: what agents ask for there. An agent that reads it, as the copilot does, changes its model with the manifest alone. It does not keep an agent from asking for another model there.",
+          "$ref": "#/definitions/EndpointModel"
+        },
         "tools": {
           "description": "For an MCP server: the tools that agents may use there, by the names the server gives them, such as `search_notes`. An agent lists each it may use as `<endpoint>__<tool>`.",
           "type": "object",
@@ -311,6 +315,40 @@
         {
           "description": "An MCP server, over Streamable HTTP. Agents may list its tools, and use those of its `tools` that they list, each use as any other tool's: with the user's approval, and an audit record.",
           "const": "mcp"
+        }
+      ]
+    },
+    "EndpointModel": {
+      "title": "EndpointModel",
+      "description": "The model that agents ask for at an endpoint.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "api"],
+      "properties": {
+        "name": {
+          "description": "Its name in requests, such as `claude-opus-5-6` or `qwen3:8b`: at most 128 letters, digits, `-`, `_`, `.`, `:`, `/`, `@` and `+`.",
+          "type": "string"
+        },
+        "api": {
+          "$ref": "#/definitions/ModelApi"
+        }
+      }
+    },
+    "ModelApi": {
+      "title": "ModelApi",
+      "description": "The API that a model's endpoint speaks, whoever serves it.",
+      "oneOf": [
+        {
+          "description": "Anthropic's Messages API.",
+          "const": "anthropic-messages"
+        },
+        {
+          "description": "OpenAI's Responses API.",
+          "const": "openai-responses"
+        },
+        {
+          "description": "OpenAI's Chat Completions API, which many other servers speak too, such as Ollama.",
+          "const": "openai-chat-completions"
         }
       ]
     },
