@@ -254,9 +254,9 @@ M0 to M4 are done. Enterprise milestones E1 to E12 were added after the enterpri
 | 20 | AI4: The agent gateway | AI1, E3 | 2 to 2.5 weeks |
 | 21 | AI5: Agents in TypeScript: SDK, templates and tests | AI3, AI4 | 1.5 weeks |
 | 22 | AI6: The reference copilot | AI5 | 2 weeks |
-| 23 | W1: Snapped windows and groups (proposed) | M5, E9 | 3 weeks |
-| 24 | W2: Tabs (proposed) | W1 | 4 weeks |
-| 25 | W3: Apps that come from another container (proposed) | W2, and a list of their calls | 1 week |
+| 23 | W1: Snapped windows and groups | M5, E9 | 3 weeks |
+| 24 | W2: Tabs | W1 | 4 weeks |
+| 25 | W3: Apps that come from another container | W2, and a list of their calls | 1 week |
 | After the pilot | AI7: MCP Apps: agents' views as desk windows | AI4, AI6 | 2 weeks |
 | After the pilot | AI8: Agent governance for IT | AI4 | 2 weeks |
 | After the pilot | AI9: Beyond finance: a clinical desk over FHIRcast | AI6 | 1 week |
@@ -267,7 +267,7 @@ Only E1 has to run before M5. E2 to E4 are placed before M5 because what they ne
 
 The AI milestones AI0 to AI9 were added and approved on 20 Dec 2026. AI1 to AI6 run before the pilot and AI7 to AI9 after it. Their rules and the review behind them are under "AI milestones: agents on the desk" below.
 
-The window milestones W1 to W3 were proposed on 28 Dec 2026, to run before the pilot. They are under "Window milestones: snapped windows and tabs" below.
+The window milestones W1 to W3 were added and approved on 28 Dec 2026, to run before the pilot. They are under "Window milestones: snapped windows and tabs" below.
 
 Rules for every E milestone:
 - **Managed by default.** Machine policy beats the manifest (E2). Any new setting is checked against policy before use.
@@ -1090,7 +1090,7 @@ Do the macOS parity milestone. List what needs a Mac by hand and what CI's macOS
 
 ## AI milestones: agents on the desk (added 20 Dec 2026)
 
-Part D planned one line for AI: a built-in MCP server after the pilot. These milestones replace it with a plan for agents. They come from a review on 20 Dec 2026 of the owner's research notes against the standards, the rival products and this code base. Sources are at the end of this file. The owner approved the plan on 20 Dec 2026, with every recommendation.
+Part D planned one line for AI: a built-in MCP server after the pilot. These milestones replace it with a plan for agents. They come from a review on 20 Dec 2026 of the owner's research notes against the standards, the rival products and this code base. Sources are at the end of this file, except the rivals' own pages. The owner approved the plan on 20 Dec 2026, with every recommendation.
 
 ### The thesis, checked
 
@@ -1098,11 +1098,11 @@ The owner's notes say Qordia should be the open, governed place where any agent 
 
 | Claim | Verdict | Evidence (Dec 2026) |
 |---|---|---|
-| Open and model-agnostic; rivals bundle an assistant | Partly holds | Here's AI Center and interop.io's io.Assist are bundled assistants, but both vendors call themselves model-agnostic and let a firm bring its own model or its own AI UI. "Model-agnostic" no longer sets Qordia apart; "open source, no licence key, no assistant required" does. |
-| Not finance-only; none of the interop vendors compete there | Does not hold | Here sells to contact centres, government and healthcare. The claim holds against interop.io, whose markets are all in finance. We found no open, standards-based agent desktop outside finance, and no use of FDC3 there. |
-| Agent-ready developer experience | Partly holds | `llms.txt` docs are table stakes; interop.io has them. We found no rival whose agents use the same manifest and TypeScript SDK as its apps. |
-| Governance included, not upsold | Partly holds | Rivals have approval dialogs. interop.io's AI layer needs a licence key. Microsoft sells agent governance separately (Agent 365, USD 15 a user a month). We found no rival that documents a tamper-evident audit log of agent actions, or control of agents through Group Policy and MDM. |
-| Two-way MCP; no one else pitches both | Does not hold | interop.io ships an MCP server (`@interopio/mcp-core`) and shows MCP Apps inline or as workspace windows. Here ships an MCP server, and its headless agents with approvals are in preview. |
+| Open and model-agnostic; rivals bundle an assistant | Partly holds | Two rivals bundle an assistant, but both call themselves model-agnostic and let a firm bring its own model or its own AI UI. "Model-agnostic" no longer sets Qordia apart; "open source, no licence key, no assistant required" does. |
+| Not finance-only; none of the interop vendors compete there | Does not hold | One rival sells to contact centres, government and healthcare. The claim holds against another, whose markets are all in finance. We found no open, standards-based agent desktop outside finance, and no use of FDC3 there. |
+| Agent-ready developer experience | Partly holds | `llms.txt` docs are table stakes; one rival has them. We found no rival whose agents use the same manifest and TypeScript SDK as its apps. |
+| Governance included, not upsold | Partly holds | Rivals have approval dialogs. One rival's AI layer needs a licence key. Microsoft sells agent governance separately (Agent 365, USD 15 a user a month). We found no rival that documents a tamper-evident audit log of agent actions, or control of agents through Group Policy and MDM. |
+| Two-way MCP; no one else pitches both | Does not hold | One rival ships an MCP server and shows MCP Apps inline or as workspace windows. Another ships an MCP server, and its headless agents with approvals are in preview. |
 
 The positioning these milestones build towards, confirmed by the owner on 20 Dec 2026:
 1. **Open, with no licence key.** The MCP server, the agent gateway and the reference copilot are open source and run on the same signed runtime as every desk. No bundled assistant is needed: the copilot is an app that a firm can replace.
@@ -1520,7 +1520,7 @@ Do AI milestone AI9. First show me the FHIRcast-to-FDC3 mapping, the context typ
 
 ## Window milestones: snapped windows and tabs (added 28 Dec 2026)
 
-Part D had one line for this: snapping, docking groups and tabbed windows, once Tauri has several webviews in a window without `unstable`. A pilot whose people work in tabs and snapped windows all day cannot wait for that. Research and a prototype on 28 Dec 2026 found a way that needs nothing unstable of Tauri, so these run before the pilot. **Status: proposed.** Each milestone starts with its design step, and ADR 0030 stays "proposed" until the owner accepts it.
+Part D had one line for this: snapping, docking groups and tabbed windows, once Tauri has several webviews in a window without `unstable`. A pilot whose people work in tabs and snapped windows all day cannot wait for that. Research and a prototype on 28 Dec 2026 found a way that needs nothing unstable of Tauri, so these run before the pilot. The owner approved this specification on 28 Dec 2026 (ADR 0030). Each milestone still starts with its design step, which checks it against the code as it is by then.
 
 ### What people do, and what the desk does for it
 
@@ -1585,7 +1585,7 @@ What it did not show, so the milestones must:
 
 **Goal:** windows meet each other's edges as the user drags them, stay together as a group, and come back so.
 
-Design (proposed, to confirm in the design step):
+Design (approved 28 Dec 2026, to check against the code in the design step):
 
 - **The maths is pure, in `qordia-windows`** (`snapping.rs`), on `Area` in physical pixels:
   - `snap(moving, others, work_areas, reach)` gives how far to shift the windows that move, so that the nearest edge within `reach` meets: outer edge to outer edge, and lined up with the other's near corner. The two axes are independent, and a tie goes to the shorter shift.
@@ -1664,14 +1664,14 @@ Acceptance (`pnpm test:windows` unless it says otherwise; those marked ² need t
 
 Prompt:
 ```
-Do window milestone W1. Read "Window milestones" in docs/BUILD_PLAN.md and docs/adr/0030-tabs-and-snapped-windows.md first. Check the proposed design against the code as it is now, and show me the ports, the sys crate's API, the snapshot schema version 2 with its migration, and the settings, with what you would change and why. Wait for my OK.
+Do window milestone W1. Read "Window milestones" in docs/BUILD_PLAN.md and docs/adr/0030-tabs-and-snapped-windows.md first. Check the design against the code as it is now, and show me the ports, the sys crate's API, the snapshot schema version 2 with its migration, and the settings, with what you would change and why. Wait for my OK.
 ```
 
 ## W2: Tabs (needs W1; about 4 weeks)
 
 **Goal:** several apps share one window as tabs, and the user drags them in, along and out without a page noticing.
 
-Design (proposed, to confirm in the design step):
+Design (approved 28 Dec 2026, to check against the code in the design step):
 
 - **A frame** is a window of the runtime's own, which `qordia-adapter-tauri` makes: the system's title bar and, under it, a page of ours, the strip. It has no app instance. It exists only while two or more windows are tabs of it; with one left, that app's window takes its place, at the same corner and size. An app alone in its window has no strip.
 - **An app keeps its window**, which is hidden while its page is lent. So its label, IPC, capability, protection, listeners and registry entry stay as they are, and nothing of Tauri's `unstable` is needed.
@@ -1812,8 +1812,8 @@ Do window milestone W3. I will give you the list of calls the pilot's apps make.
 ## E11: Coexistence, .NET client and procurement pack (needs E1 and M7; about 2 weeks)
 
 Tasks:
-- **Agent Bridging 3.0 (experimental flag):** connect Qordia to an existing Here or io.Connect desk, so customers can move one desk at a time.
-- **Migration shims** (Part D): W3 proposes a guide in their place, as Qordia copies no other vendor's API.
+- **Agent Bridging 3.0 (experimental flag):** connect Qordia to the desktop agent of another product, so customers can move one desk at a time.
+- **Migration shims** (Part D): W3 has a guide in their place, as Qordia copies no other vendor's API.
 - **.NET client** (moved here from Part D), generated from the vendored DACP schemas. Java waits for the FDC3 3.1 Java binding.
 - **Procurement pack:** security whitepaper, data-flow diagrams, SIG Lite and CAIQ answers, VPAT (from E9), the support policy (E8) and the pen-test summary. SOC 2 Type II only if Qordia offers a hosted service.
 - **Licence:** Apache-2.0 for its patent grant, and DCO sign-off for contributors (if not already decided in M0).
@@ -1874,7 +1874,6 @@ Start these only after a pilot:
 - WebView2 enterprise management: https://learn.microsoft.com/microsoft-edge/webview2/concepts/enterprise
 - WebView2 Downgrade Version policy (RM561329): https://mc.merill.net/message/RM561329
 - CSA note on EU CRA reporting: https://labs.cloudsecurityalliance.org/research/csa-research-note-eu-cra-reporting-deadline-20260903-csa-sty/
-- io.Connect Desktop 10.4 changelog: https://docs.interop.io/desktop/getting-started/changelog/platform/10-4/index.md
 
 # Sources for the AI milestones
 
@@ -1898,12 +1897,6 @@ Read on 20 Dec 2026.
 - Agent Skills specification: https://agentskills.io/specification
 - Vercel AI SDK 7: https://vercel.com/blog/ai-sdk-7
 - Ollama OpenAI compatibility: https://docs.ollama.com/api/openai-compatibility
-- Here AI Center: https://resources.here.io/docs/guide/users/ai-center/
-- Here MCP server: https://resources.here.io/docs/guide/devs/mcp-server/
-- Here, AI in the enterprise browser (Aug 2026): https://www.here.io/blog/product/the-ai-enterprise-browser-inside-here-studio
-- interop.io MCP core: https://cdn.jsdelivr.net/npm/@interopio/mcp-core@1.2.1/readme.md
-- interop.io io.Assist capabilities (MCP Apps, approvals): https://docs-ai.interop.io/modules/io-assist-ng/capabilities
-- interop.io llms.txt: https://docs.interop.io/llms.txt
 - Microsoft Agent 365: https://microsoft.com/en-us/security/blog/2026/05/01/microsoft-agent-365-now-generally-available-expands-capabilities-and-integrations
 - GitHub Copilot MCP allowlists: https://blog.github.com/changelog/2026-08-06-mcp-allowlists-in-enterprise-managed-settings/
 - OWASP Top 10 for Agentic Applications 2026: https://genai.owasp.org/top-10-for-agentic-applications-2026/

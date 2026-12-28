@@ -1,6 +1,6 @@
 # 0030: Tabs and snapped windows
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-28
 - Milestones: W1 and W2
 - Changes: ADR 0018, which gives each window one webview and the desk no tabs. That stays true of the
