@@ -17,6 +17,12 @@ pub(crate) fn installed_desk<R: tauri::Runtime>(context: &tauri::Context<R>) -> 
     resources(context).map(|resources| resources.join("desk"))
 }
 
+/// The file with the licences of the packages of others in the runtime, which a release has.
+pub(crate) fn notices<R: tauri::Runtime>(context: &tauri::Context<R>) -> Option<PathBuf> {
+    let file = resources(context)?.join("licenses/THIRD_PARTY_NOTICES.txt");
+    file.is_file().then_some(file)
+}
+
 /// The folder of the runtime's bundled resources, as Tauri finds it: its program's on Windows, and
 /// its app's `Contents/Resources` on macOS.
 fn resources<R: tauri::Runtime>(context: &tauri::Context<R>) -> Option<PathBuf> {

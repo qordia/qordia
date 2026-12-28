@@ -14,6 +14,8 @@ ARG SERVICE
 # Without it, the line after would copy the whole folder.
 RUN test -n "$SERVICE"
 COPY --from=build /src/target/release/$SERVICE /usr/local/bin/service
+# With the notices that `node tools/release/notices.mjs $SERVICE` writes for a release, if there.
+COPY LICENSE-APACHE LICENSE-MIT NOTICE THIRD_PARTY_NOTICES.tx[t] /usr/share/doc/qordia/
 USER nobody
 ENV QORDIA_LISTEN=0.0.0.0:8787
 EXPOSE 8787

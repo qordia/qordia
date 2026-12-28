@@ -8,6 +8,7 @@
 //! rules. Generic over the Tauri runtime, so tests drive the same code on the mock runtime.
 #![forbid(unsafe_code)]
 
+mod about_page;
 mod appearance;
 mod approval_page;
 mod approving;

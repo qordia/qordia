@@ -159,10 +159,10 @@ fn render(root: &Path, files: &[String]) -> Result<Vec<Output>> {
         path: format!("{RUST_DIR}/mod.rs"),
         text: rustfmt(root, "mod", &rust_mod(&modules))?,
     });
-    for script in ["preload", "guard"] {
+    for file in ["preload.js", "preload.notices.json", "guard.js"] {
         outputs.push(Output {
-            path: format!("{PRELOAD_DIR}/{script}.js"),
-            text: node(root, &["tools/bundle.mjs", script])?,
+            path: format!("{PRELOAD_DIR}/{file}"),
+            text: node(root, &["tools/bundle.mjs", file])?,
         });
     }
     outputs.extend(templates);

@@ -32,12 +32,15 @@ export const RELEASE = MAC
 
 /**
  * Builds the runtime as `build` says: on macOS as an app, which is where it finds its own modules.
+ * `configs` are files of settings for `tauri build`, over those in `tauri.conf.json`.
  * @param {Build} [build]
+ * @param {string[]} [configs]
  */
-export function buildRuntime(build = DEBUG) {
+export function buildRuntime(build = DEBUG, configs = []) {
   if (build.targets.length > 0) run('rustup', ['target', 'add', ...build.targets], '.');
   const bundle = MAC ? ['--bundles', 'app'] : ['--no-bundle'];
-  run('pnpm', ['--filter', '@qordia/shell', 'tauri', 'build', ...build.args, ...bundle], '.');
+  const args = [...build.args, ...bundle, ...configs.flatMap((file) => ['--config', file])];
+  run('pnpm', ['--filter', '@qordia/shell', 'tauri', 'build', ...args], '.');
 }
 
 /** Where the fourth part of a launcher's file version starts for each kind of pre-release. */
@@ -106,7 +109,8 @@ export function runtimeProgram(os) {
 
 /**
  * Copies the runtime of `build` into the folder `files`, and returns the path of its program there:
- * on Windows and Linux the program and its modules beside it, on macOS its app.
+ * on Windows and Linux the program, with its modules and a release's licences beside it, on macOS
+ * its app.
  * @param {Build} build
  * @param {string} files
  */
@@ -118,7 +122,9 @@ export function copyRuntime(build, files) {
   }
   const program = runtimeProgram(process.platform);
   cpSync(join(build.folder, program), join(files, program));
-  cpSync(join(build.folder, 'modules'), join(files, 'modules'), { recursive: true });
+  for (const folder of build === RELEASE ? ['modules', 'licenses'] : ['modules']) {
+    cpSync(join(build.folder, folder), join(files, folder), { recursive: true });
+  }
   chmodSync(join(files, program), 0o755);
   return program;
 }

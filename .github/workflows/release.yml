@@ -124,8 +124,9 @@ jobs:
       - name: Build the packages
         run: pnpm build
 
-      - name: Pack them, and bundle the signing
+      - name: Pack them with their licences, and bundle the signing
         run: |
+          node tools/release/notices.mjs packages
           pnpm --filter './packages/*' --filter './modules/*' --filter '!@qordia/runtime-*' \
             pack --pack-destination "$RUNNER_TEMP/packages/npm"
           node tools/release/bundle.mjs "$RUNNER_TEMP/packages/signer"
@@ -448,6 +449,10 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ github.token }}
 
+      - name: The licences of what it holds
+        if: matrix.service
+        run: rustup toolchain install && node tools/release/notices.mjs ${{ matrix.service }}
+
       - name: Push it to GHCR
         id: push
         shell: bash
@@ -465,6 +470,7 @@ jobs:
             pushed=$(helm push "$RUNNER_TEMP"/chart/*.tgz "oci://${name%/*}" 2>&1 | tee /dev/stderr)
             digest=$(sed -n 's/^Digest: //p' <<< "$pushed")
           else
+            if [ -n "$SERVICE" ]; then test -s THIRD_PARTY_NOTICES.txt; fi
             docker build -f "$DOCKERFILE" ${SERVICE:+--build-arg "SERVICE=$SERVICE"} -t "$name:$version" .
             docker push "$name:$version"
             digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$name:$version" | cut -d@ -f2)

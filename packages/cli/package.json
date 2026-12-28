@@ -35,7 +35,8 @@
     "schemas",
     "templates",
     "wasm/cli.js",
-    "wasm/cli_bg.wasm"
+    "wasm/cli_bg.wasm",
+    "THIRD_PARTY_NOTICES.txt"
   ],
   "scripts": {
     "build": "pnpm run build:wasm && pnpm run build:copy && tsup src/index.ts src/program.ts src/cli.ts --format esm --dts --clean && pnpm run build:preview",

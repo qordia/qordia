@@ -260,7 +260,8 @@ fn run(
         serve_bundles(watch_pages(builder), desk.manifest.apps()).map_err(|e| e.to_string())?;
     let version = context.package_info().version.to_string();
     let name = &desk.manifest.platform().name;
-    let builder = serve_theme(builder, desk.theme.as_ref(), name, &version);
+    let notices = folders::notices(&context);
+    let builder = serve_theme(builder, desk.theme.as_ref(), name, &version, notices);
     let (audit, headless) = (Arc::clone(&desk.audit), desk.headless);
     let app = serve_modules(builder, desk.modules.modules())
         .map_err(|e| e.to_string())?

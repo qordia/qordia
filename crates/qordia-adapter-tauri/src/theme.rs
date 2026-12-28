@@ -2,7 +2,7 @@
 //! the files its package names as assets, each with a content type fixed by its extension and a
 //! policy under which nothing runs, so that an SVG runs no script even when a window opens it.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use percent_encoding::percent_decode_str;
@@ -33,20 +33,22 @@ struct Shown {
 
 /// Registers the scheme of the theme: the pages of the desk named `desk`, on the runtime at
 /// `version`, in `theme`, or Qordia's default theme when it has none; and the assets of `theme`'s
-/// package, when it can read their files. Manages the [`Brand`] that the splash and the tray's
-/// About item need, so neither shows without it.
+/// package, when it can read their files. The About page links to the licences in the file
+/// `notices`, if there is one. Manages the [`Brand`] that the splash and the tray's About item need,
+/// so neither shows without it.
 pub fn serve_theme<R: Runtime>(
     builder: Builder<R>,
     theme: Option<&ThemeStack>,
     desk: &str,
     version: &str,
+    notices: Option<PathBuf>,
 ) -> Builder<R> {
     let plain = theme.is_none().then(default_theme).and_then(Result::ok);
     let plain = plain.map(ThemeStack::plain);
     let Some(theme) = theme.or(plain.as_ref()) else {
         return builder;
     };
-    let pages = Arc::new(own_pages(theme, desk, version));
+    let pages = Arc::new(own_pages(theme, desk, version).with_notices(notices));
     let shown = Arc::new(Shown {
         pages: Arc::clone(&pages),
         assets: theme

@@ -3,7 +3,7 @@
 Every computer that runs Qordia takes a runtime only if Qordia's release key signed it. This page
 says where that key is, who can use it, what a computer trusts, and how the key changes, as
 [ADR 0022](../adr/0022-release-key.md) decided; how each file of a release shows where it was
-built and from what; and how what it is built from is chosen.
+built and from what; the licences it carries; and how what it is built from is chosen.
 
 ## What is signed
 
@@ -36,6 +36,21 @@ A tag's release is published only once `gh attestation verify` accepts every fil
 code is attested: a tag's, or the default branch's in a run started by hand. npm packages also carry
 npm's own provenance: npm publishes them with the workflow's identity, which each package trusts
 (trusted publishing), and no token.
+
+## The licences it carries
+
+The runtime holds the code of some hundreds of open-source packages. `THIRD_PARTY_NOTICES.txt` lists
+each one with its version, its licence and where its source is, and gives the texts of the licences.
+It is in the runtime's folder `licenses`, or in its app's `Contents/Resources/licenses` on macOS, with
+Qordia's own licences, so every download of the runtime has it, the signed statement lists it, and the
+About window links to it. A Windows launcher's packages are in the file of the runtime that its MSI
+installs. The images of the state service and the admin service have theirs in
+`/usr/share/doc/qordia`, and the npm packages with WebAssembly (`@qordia/cli`, `@qordia/testing` and
+`@qordia/theme`) beside their `package.json`.
+
+`tools/release/notices.mjs` writes the files as a release is built, from the licence files in each
+package. `cargo xtask check notices` fails when a package comes without one and has no licence whose
+standard text we have.
 
 ## Checking a download
 
