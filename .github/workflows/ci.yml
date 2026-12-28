@@ -38,9 +38,12 @@ jobs:
       - name: Install Rust
         run: rustup toolchain install
 
+      # Pull requests use main's caches and save none: GitHub keeps 10 GB of them in all, and a few
+      # pull requests' would push out main's, which every build starts from.
       - uses: Swatinem/rust-cache@v2
         with:
           cache-on-failure: true
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - uses: taiki-e/install-action@v2
         with:
@@ -83,7 +86,8 @@ jobs:
       matrix:
         os: [windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 90
+    # An hour and a quarter on Windows, and more than an hour and a half with no caches.
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
 
@@ -100,6 +104,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           cache-on-failure: true
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - uses: taiki-e/install-action@v2
         with:
@@ -311,6 +316,8 @@ jobs:
         run: rustup toolchain install
 
       - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - uses: actions/setup-python@v7
         with:
