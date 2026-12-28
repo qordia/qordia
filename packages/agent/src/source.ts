@@ -19,3 +19,11 @@ export interface ToolSource {
    */
   callTool(use: ToolUse, options?: { signal?: AbortSignal }): Promise<CallToolResult>;
 }
+
+/** A part of a tool's result. */
+export type Part = CallToolResult['content'][number];
+
+/** What a model reads of `part`. */
+export function textOf(part: Part): string {
+  return part.type === 'text' ? part.text : JSON.stringify(part);
+}

@@ -5,5 +5,6 @@
  * @packageDocumentation
  */
 export { deskTools } from './desk';
+export { labelled } from './labelled';
 export { type McpOptions, mcpClient } from './mcp';
 export type { ToolSource, ToolUse } from './source';

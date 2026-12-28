@@ -1,8 +1,7 @@
 import type { Tool } from '@modelcontextprotocol/client';
-import { toBase64 } from '@qordia/protocol';
+import { inTurn, toBase64 } from '@qordia/protocol';
 
 import type { McpOptions } from './mcp';
-import { inTurn } from './turns';
 
 /** Hashes of tools' definitions, by the server's names for them. */
 type Hashes = Readonly<Record<string, string>>;

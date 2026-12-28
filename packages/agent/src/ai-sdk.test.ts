@@ -3,7 +3,7 @@ import { ToolLoopAgent } from 'ai';
 import { MockLanguageModelV4 } from 'ai/test';
 import { describe, expect, it, vi } from 'vitest';
 
-import { aiTools } from './ai-sdk';
+import { aiTools, deskFetch } from './ai-sdk';
 import type { ToolSource } from './source';
 
 const text = (it: string): CallToolResult => ({ content: [{ type: 'text', text: it }] });
@@ -97,6 +97,30 @@ describe('the result of a tool', () => {
         },
       },
     ]);
+  });
+});
+
+describe('deskFetch', () => {
+  const answering = (response: Response) =>
+    deskFetch({ fetch: () => Promise.resolve(response) })('https://api.example/v1/');
+
+  it('rejects with what the desk refused', async () => {
+    const [type, message, reason] = ['limit_exceeded', 'at most 120 a minute', 'tooManyRequests'];
+    const refused = Response.json(
+      { error: { type, message, reason } },
+      { status: 429, headers: { 'qordia-refused': reason } },
+    );
+    await expect(answering(refused)).rejects.toMatchObject({
+      name: 'QordiaError',
+      code: type,
+      message,
+      details: { reason },
+    });
+  });
+
+  it("leaves a provider's own refusal to its SDK", async () => {
+    const busy = Response.json({ error: { message: 'slow down' } }, { status: 429 });
+    await expect(answering(busy)).resolves.toBe(busy);
   });
 });
 
