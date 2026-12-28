@@ -5,14 +5,16 @@
 // release.
 import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, globSync, readFileSync, renameSync, rmSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 
 const PACKAGE = /name = "openssl-src"\nversion = "([^"]+)"/;
 
 const version = PACKAGE.exec(readFileSync('Cargo.lock', 'utf8'))?.[1];
 if (version === undefined) throw new Error('Cargo.lock has no openssl-src');
 const built = resolve('target/openssl', version);
-if (!existsSync(built)) {
+// Not the folder alone: CI's cache of `target` keeps it with its files gone.
+if (!existsSync(join(built, 'include/openssl/opensslv.h'))) {
+  rmSync(built, { recursive: true, force: true });
   const target = resolve('target/openssl/build');
   const unset = { OPENSSL_DIR: undefined, OPENSSL_NO_VENDOR: undefined, OPENSSL_STATIC: undefined };
   execFileSync('cargo', ['build', '--package', 'openssl-sys', '--target-dir', target], {
