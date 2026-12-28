@@ -2,8 +2,8 @@ import type { DeskApp } from '@qordia/module';
 import { moveByKeys, tokenVar } from '@qordia/ui-kit';
 
 import { PIN, type ShownApp, mark } from './entry';
-import { dismisses, face, group, labelled, named, px, relabel, strokes } from './parts';
-import { grouped } from './shown';
+import { dismisses, face, group, labelled, named, picture, px, relabel, strokes } from './parts';
+import { type Desk, unsorted } from './shown';
 import type { OwnStrings } from './strings';
 import { APART, COLUMN, GAP, PADDING } from './unfold';
 
@@ -53,12 +53,16 @@ body:not([data-menu]) > .q-dock-menu { opacity: 0; pointer-events: none; }
 }
 .q-dock-section { padding-top: 8px; break-inside: avoid; }
 .q-dock-section h2 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   margin: 0;
   padding: 2px 8px;
   color: ${tokenVar('color.textMuted')};
   font-size: ${tokenVar('font.size.sm')};
   font-weight: ${tokenVar('font.weight.strong')};
 }
+.q-dock-section h2 img { width: 16px; height: 16px; }
 .q-dock-item { display: flex; }
 .q-dock-item > button { min-height: 36px; padding: 4px 8px; }
 .q-dock-open {
@@ -90,28 +94,22 @@ const COLUMNS = 3;
 /** The apps of a category, under its name. */
 interface Section {
   title: string;
+  icon?: string | undefined;
   apps: DeskApp[];
 }
 
-/**
- * The apps by category, both in the desk's order, and last, under `other`, those with none. Categories
- * that differ only in case are one.
- */
-function sectionsOf(apps: readonly DeskApp[], other: string): Section[] {
-  const found = new Map<string, Section>();
-  for (const app of apps) {
-    for (const category of app.categories ?? []) {
-      const key = category.toLowerCase();
-      const [first = '', ...rest] = category;
-      const section = found.get(key) ?? { title: first.toUpperCase() + rest.join(''), apps: [] };
-      found.set(key, section);
-      if (!section.apps.includes(app)) {
-        section.apps.push(app);
-      }
-    }
+/** The apps by category, both in the desk's order, and last, under `other`, those with none. */
+function sectionsOf(desk: Desk, other: string): Section[] {
+  const sections: Section[] = desk.categories.map(({ title, icon, apps }) => ({
+    title,
+    icon,
+    apps: desk.apps.filter(({ appId }) => apps.includes(appId)),
+  }));
+  const rest = unsorted(desk);
+  if (sections.length > 0 && rest.length > 0) {
+    sections.push({ title: other, apps: rest });
   }
-  const none = apps.filter(({ categories }) => categories === undefined);
-  return [...found.values(), ...(none.length > 0 ? [{ title: other, apps: none }] : [])];
+  return sections;
 }
 
 /** What the user does with the menu. */
@@ -134,6 +132,8 @@ export interface Menu {
   heightAt: (width: number) => number;
   /** How many columns of apps it is best shown in, where there is room. */
   columns: number;
+  /** Opens it, where the dock offers it, and gives the keyboard to its first app. */
+  enter: () => void;
   /** Has the dock offer the menu, or not, and show it if `open`, with each app as `shown` has it. */
   show: (offered: boolean, open: boolean, shown: (app: DeskApp) => ShownApp) => void;
 }
@@ -169,10 +169,10 @@ function item(strings: OwnStrings, app: DeskApp, { press, pin }: MenuActs) {
   return { app, element, button, show };
 }
 
-/** `items`, under the heading `title`. */
-function sectionOf(title: string, items: readonly HTMLElement[]): HTMLElement {
+/** `items`, under the heading `title`, after its `icon` if it has one. */
+function sectionOf({ title, icon }: Section, items: readonly HTMLElement[]): HTMLElement {
   const heading = document.createElement('h2');
-  heading.textContent = title;
+  heading.append(...(icon === undefined ? [] : [picture(icon, '', 'lazy')]), title);
   const section = named(title, 'q-dock-section');
   section.append(heading, ...items);
   return section;
@@ -180,23 +180,24 @@ function sectionOf(title: string, items: readonly HTMLElement[]): HTMLElement {
 
 /**
  * The button, named `label`, that has `turn` open or close `panel`. Escape, pressed on it or in `panel`,
- * closes that, as going elsewhere does. Opened with a key, `panel` gives the keyboard to `first`, and
- * a held Enter does not press that too.
+ * closes that, as going elsewhere does. Opened with a key, `panel` takes the keyboard by `enter`, and
+ * a held Enter does not press what has it then too.
  */
 function opens(
   label: string,
+  icon: string | undefined,
   panel: HTMLElement,
-  first: HTMLElement | undefined,
-  turn: MenuActs['turn'],
+  { turn, enter }: Pick<MenuActs, 'turn'> & Pick<Menu, 'enter'>,
 ): HTMLButtonElement {
   const button = labelled('q-flat q-dock-tile', label, () => undefined);
-  button.append(strokes(SQUARES));
+  const squares = strokes(SQUARES);
+  button.append(icon === undefined ? squares : picture(icon, squares));
   button.setAttribute('aria-controls', panel.id);
   button.addEventListener('click', ({ detail }) => {
-    turn(panel.hidden);
-    if (!panel.hidden && detail === 0) {
-      // The window has yet to grow, so there is nowhere to scroll to.
-      first?.focus({ preventScroll: true });
+    if (panel.hidden && detail === 0) {
+      enter();
+    } else {
+      turn(panel.hidden);
     }
   });
   panel.addEventListener('keydown', (event) => {
@@ -215,11 +216,11 @@ function opens(
 }
 
 /**
- * The menu of the desk's `apps`, by category, and the button that opens it. Escape, a press or the
+ * The menu of the apps of `desk`, by category, and the button that opens it. Escape, a press or the
  * keyboard going elsewhere in the dock, or going to another window closes it. Opened with a key, it
  * takes the keyboard, and moves it by the arrow keys.
  */
-export function appsMenu(strings: OwnStrings, apps: readonly DeskApp[], acts: MenuActs): Menu {
+export function appsMenu(strings: OwnStrings, desk: Desk, acts: MenuActs): Menu {
   const label = strings.text('allApps');
   const panel = named(label, 'q-dock-menu');
   panel.id = 'q-dock-menu';
@@ -227,18 +228,25 @@ export function appsMenu(strings: OwnStrings, apps: readonly DeskApp[], acts: Me
   const list = document.createElement('div');
   list.className = 'q-dock-sections';
   panel.append(list);
-  const sections = grouped(apps) ? sectionsOf(apps, strings.text('otherApps')) : [];
-  const items = sections.flatMap(({ title, apps: its }) => {
-    const made = its.map((app) => item(strings, app, acts));
+  const sections = sectionsOf(desk, strings.text('otherApps'));
+  const items = sections.flatMap((section) => {
+    const made = section.apps.map((app) => item(strings, app, acts));
     list.append(
       sectionOf(
-        title,
+        section,
         made.map(({ element }) => element),
       ),
     );
     return made;
   });
-  const button = opens(label, panel, items[0]?.button, acts.turn);
+  const enter = (): void => {
+    acts.turn(true);
+    if (!panel.hidden) {
+      // The window has yet to grow, so there is nowhere to scroll to.
+      items[0]?.button.focus({ preventScroll: true });
+    }
+  };
+  const button = opens(label, desk.menuIcon, panel, { turn: acts.turn, enter });
   const opener = group(label);
   opener.append(button);
   moveByKeys(
@@ -254,6 +262,7 @@ export function appsMenu(strings: OwnStrings, apps: readonly DeskApp[], acts: Me
       // And its border.
       return Math.ceil(list.getBoundingClientRect().height) + 1;
     },
+    enter,
     columns: Math.min(COLUMNS, Math.ceil((items.length + sections.length) / LINES)),
     show(offered, open, shown) {
       const turned = panel.hidden === open;

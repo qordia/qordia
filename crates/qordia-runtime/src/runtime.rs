@@ -63,6 +63,7 @@ use qordia_strings::{Locale, Strings};
 use qordia_theme::{ThemeStack, default_theme};
 use qordia_windows::{DeskText, Kind, WindowError, WindowRegistry};
 use qordia_workspace::Documents;
+use url::Url;
 
 pub use answers::{Answer, DeskApp, Reply};
 pub use bridge::Joining;
@@ -167,6 +168,8 @@ pub struct Runtime {
     theme: Option<ThemeStack>,
     /// Whether the desk's own icon loaded, which wins over the theme's in the tray.
     own_icon: bool,
+    /// The icons of the desk's categories, as `data:` URLs by category key.
+    category_icons: BTreeMap<String, Url>,
     /// The strings of the desk's theme and string packages.
     strings: Strings,
     /// The system's locale, if known.
@@ -224,12 +227,12 @@ impl Runtime {
         let admitted = Arc::new(admitted);
         let auth = manifest.auth();
         let broker = auth.map(|auth| Broker::new(manifest.desk_id(), auth));
-        let keys = Mutex::new(admitted.modules.commands().to_vec());
         Self {
             manifest,
             all_modules: modules,
             team: RoleDefaults::new(),
             agent: Mutex::new(Agent::new(Arc::clone(&admitted.directory))),
+            keys: Mutex::new(admitted.modules.commands().to_vec()),
             admitted: Mutex::new(admitted),
             registry: Mutex::new(WindowRegistry::new()),
             module_windows: Mutex::default(),
@@ -259,6 +262,7 @@ impl Runtime {
             telling: Mutex::new(()),
             theme: default_theme().ok().map(ThemeStack::plain),
             own_icon: false,
+            category_icons: BTreeMap::new(),
             strings: Strings::default(),
             system_locale: None,
             given_locales: Mutex::default(),
@@ -270,7 +274,6 @@ impl Runtime {
             keyboard: Mutex::default(),
             copied: Mutex::default(),
             copy_notice: OnceLock::new(),
-            keys,
             uncleared: AtomicBool::new(false),
             activity: None,
             reloading: None,

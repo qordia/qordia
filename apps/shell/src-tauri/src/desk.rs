@@ -34,6 +34,7 @@ use tauri::image::Image;
 use tauri::{App, Manager, async_runtime};
 
 use crate::bridge::{Bridge, open_bridge};
+use crate::icons::Icons;
 use crate::{audit, crashes, diagnostics};
 
 /// A desk with its manifest and modules loaded, ready to start.
@@ -48,7 +49,7 @@ pub(crate) struct Desk {
     pub(crate) team: RoleDefaults,
     /// The strings of its theme and string packages.
     pub(crate) strings: Strings,
-    pub(crate) icon: Option<Image<'static>>,
+    pub(crate) icons: Icons,
     pub(crate) network: Network,
     /// The keyring, which keeps the user's tokens and the tokens of module registries.
     pub(crate) secrets: Arc<OsKeyring>,
@@ -74,7 +75,8 @@ pub(crate) fn setup(app: &mut App, desk: Desk) -> Result<(), Box<dyn Error>> {
         .with_dev(desk.dev)
         .with_headless(desk.headless)
         .with_approvals(&desk.policies)
-        .with_own_icon(desk.icon.is_some())
+        .with_own_icon(desk.icons.desk.is_some())
+        .with_category_icons(desk.icons.categories)
         .with_unmanaged(!desk.policies.is_managed())
         .with_team(desk.team)
         .with_strings(desk.strings, system_locale());
@@ -88,7 +90,13 @@ pub(crate) fn setup(app: &mut App, desk: Desk) -> Result<(), Box<dyn Error>> {
     let watched = (policies, &desk.kept, &desk.network, &desk.secrets);
     let health = report_health(app, &runtime, watched);
     let launched = desk.from_launcher.is_some();
-    show_in_system(app, (desk.headless, launched), desk.icon, desk.kept, health)?;
+    show_in_system(
+        app,
+        (desk.headless, launched),
+        desk.icons.desk,
+        desk.kept,
+        health,
+    )?;
     if desk.offline {
         runtime.opened_offline();
     }

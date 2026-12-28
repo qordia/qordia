@@ -1,7 +1,9 @@
 //! What a desk's manifest names on this computer, as the runtime reads it: what `qordia package`
 //! copies, and what `qordia validate` reports.
 
-use qordia_manifest::{AppSource, Issue, Manifest, ModuleSource, key_path, ships_with_runtime};
+use qordia_manifest::{
+    AppSource, Issue, Manifest, ModuleEntry, ModuleSource, key_path, ships_with_runtime,
+};
 use serde::Serialize;
 use url::Url;
 
@@ -95,11 +97,16 @@ fn named(manifest: &Manifest) -> Desk {
             desk.bundle(format!("apps[{i}].details.url"), root, entry);
         }
     }
+    for (i, category) in manifest.categories().iter().enumerate() {
+        if let Some(icon) = &category.icon {
+            desk.file(format!("categories[{i}].icon"), icon);
+        }
+    }
     for (i, entry) in manifest.modules().iter().enumerate() {
-        desk.source(format!("modules[{i}].source"), &entry.source, true);
+        desk.module(&format!("modules[{i}]"), entry, true);
     }
     for (i, entry) in manifest.extensions().iter().enumerate() {
-        desk.source(format!("extensions[{i}].source"), &entry.source, false);
+        desk.module(&format!("extensions[{i}]"), entry, false);
     }
     if let Some(source) = &manifest.theme().source {
         desk.source("theme.source".to_owned(), source, false);
@@ -152,6 +159,14 @@ impl Desk {
         self.local.push(Local { path, url, page });
     }
 
+    /// The module or extension that `entry`, at `path`, lists, and the icons it gives its dock items.
+    fn module(&mut self, path: &str, entry: &ModuleEntry, own: bool) {
+        self.source(format!("{path}.source"), &entry.source, own);
+        for (item, icon) in &entry.icons {
+            self.file(key_path(&format!("{path}.icons"), item), icon);
+        }
+    }
+
     /// Where a package comes from: of the modules the runtime ships, if `own` may be, none.
     fn source(&mut self, path: String, source: &ModuleSource, own: bool) {
         match source {
@@ -190,8 +205,13 @@ mod tests {
         let manifest = json!({
             "platform": { "id": "d", "name": "D", "icon": "icon.png" },
             "apps": [app("a", "apps/a/dist/index.html?x=1#y"), app("b", "https://b.example/")],
+            "categories": [
+                { "name": "news" },
+                { "name": "orders", "icon": "icons/orders.svg" },
+                { "name": "charts", "icon": "https://icons.example/charts.svg" }
+            ],
             "modules": [
-                { "source": "@qordia/dock" },
+                { "source": "@qordia/dock", "icons": { "qordia.dock.menu": "icons/menu.svg" } },
                 { "source": "./modules/log" },
                 { "source": "@acme/audit" },
                 { "source": "@qordia/inspector" }
@@ -206,6 +226,11 @@ mod tests {
         let local = [
             ("platform.icon", "file:///C:/desk/icon.png"),
             ("apps[0].details.url", "file:///C:/desk/apps/a/dist/"),
+            ("categories[1].icon", "file:///C:/desk/icons/orders.svg"),
+            (
+                "modules[0].icons[\"qordia.dock.menu\"]",
+                "file:///C:/desk/icons/menu.svg",
+            ),
             ("modules[1].source", "file:///C:/desk/modules/log/"),
         ];
         let paths: Vec<(&str, &str)> = desk["local"]

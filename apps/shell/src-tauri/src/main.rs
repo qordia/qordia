@@ -13,6 +13,7 @@ mod crashes;
 mod desk;
 mod diagnostics;
 mod folders;
+mod icons;
 mod launcher;
 #[cfg(windows)]
 mod watchdog;
@@ -22,6 +23,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Arc;
 
+use futures_util::future::join5;
 #[cfg(windows)]
 use qordia_adapter_audit::run_watcher;
 use qordia_adapter_audit::{LocalFolder, run_crash_watcher, start_logging, watch_for_crashes};
@@ -40,16 +42,14 @@ use qordia_policy::{Policies, PolicyError};
 use qordia_runtime::{
     AUDIT_WAIT, KeptManifests, KeyChange, ManifestSource, ModuleFolders, Oversight, admit_runtime,
     check_headless, check_headless_modules, dev_flag, forget_key, forget_unpinned, from_launcher,
-    headless_flag, keep_key, key_change, load_bytes, load_manifest, load_modules, load_strings,
-    load_team, load_theme, manifest_source, other_runtime, read_policy, settle, sign_in_link,
-    theme_app_icon,
+    headless_flag, keep_key, key_change, load_manifest, load_modules, load_strings, load_team,
+    load_theme, manifest_source, other_runtime, read_policy, settle, sign_in_link,
 };
-use qordia_theme::ThemeStack;
-use tauri::image::Image;
 use tauri::plugin::TauriPlugin;
 use url::Url;
 
 use crate::desk::Desk;
+use crate::icons::Icons;
 
 fn main() -> ExitCode {
     run_crash_watcher();
@@ -163,16 +163,16 @@ fn open(
     // manifests, then their icons. Only a large pinned module, loaded for the first time, takes
     // longer.
     let keyring = secrets.as_ref();
-    let (icon, (mut modules, mut left_out), theme, strings, team) =
-        tauri::async_runtime::block_on(futures_util::future::join5(
-            desk_icon(&manifest, &fetch),
+    let (icons, (mut modules, mut left_out), theme, strings, team) =
+        tauri::async_runtime::block_on(join5(
+            Icons::load(&manifest, &fetch),
             load_modules(&manifest, &version, &fetch, folders, oversight, keyring),
             load_theme(&manifest, &version, &fetch, folders, oversight, keyring),
             load_strings(&manifest, &version, &fetch, folders, oversight, keyring),
             load_team(&manifest, &fetch, oversight, pinned.as_deref()),
         ));
     let (theme, strings, team) = settle(&mut modules, theme, strings, team, &mut left_out);
-    if let Some(icon) = windows_icon(icon.as_ref(), theme.as_ref()) {
+    if let Some(icon) = icons.of_windows(theme.as_ref()) {
         context.set_default_window_icon(Some(icon));
     }
     let desk = Desk {
@@ -182,7 +182,7 @@ fn open(
         theme,
         team,
         strings,
-        icon,
+        icons,
         network,
         secrets,
         dev,
@@ -366,26 +366,6 @@ fn identify<R: tauri::Runtime>(mut context: tauri::Context<R>, desk_id: &str) ->
 /// Info.plist under a fixed symbol, so a second expansion (as in the tests) would not link.
 fn context<R: tauri::Runtime>() -> tauri::Context<R> {
     tauri::generate_context!()
-}
-
-/// The icon of the desk's windows: its own, else its theme's app icon, else `None` for the
-/// runtime's.
-fn windows_icon(
-    own: Option<&Image<'static>>,
-    theme: Option<&ThemeStack>,
-) -> Option<Image<'static>> {
-    own.cloned()
-        .or_else(|| qordia_adapter_tauri::icon(&theme_app_icon(theme?)?))
-}
-
-/// The desk's icon, or `None` to keep the runtime's own when there is none or it is unusable.
-async fn desk_icon(manifest: &Manifest, fetch: &HttpFetch) -> Option<Image<'static>> {
-    let url = manifest.platform().icon.as_ref()?;
-    let loaded = load_bytes(url, Limit::IconBytes.max(), fetch).await;
-    let bytes = loaded
-        .inspect_err(|error| tracing::warn!(%error, "cannot load the desk icon"))
-        .ok()?;
-    qordia_adapter_tauri::icon(&bytes.body)
 }
 
 #[cfg(test)]

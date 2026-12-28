@@ -10,7 +10,7 @@ use qordia_workspace::PlatformId;
 use crate::error::{Issue, Issues, ManifestError};
 use crate::location::Base;
 use crate::model::{Manifest, Platform, Source, Workspace, WorkspaceId};
-use crate::{agents, apps, auth, endpoints, modules, state, strings, team, theme};
+use crate::{agents, apps, auth, categories, endpoints, modules, state, strings, team, theme};
 use qordia_windows::Protection;
 
 pub(crate) const SPLIT: &str = "split the desk into several manifests";
@@ -27,6 +27,7 @@ pub(crate) fn check(
     let auth = manifest.auth.as_ref();
     let granted = auth.and_then(|auth| auth.roles.as_ref());
     let apps = apps::apps(&manifest.apps, &scopes, granted, base, &mut issues);
+    let categories = categories::check(&manifest.categories, base, &mut issues);
     agents::check(manifest, &mut issues);
     let state = state::check(manifest, &scopes, &mut issues);
     let endpoints = endpoints::check(manifest, &scopes, &state, &mut issues);
@@ -59,6 +60,7 @@ pub(crate) fn check(
         desk_id,
         platform,
         apps,
+        categories,
         endpoints,
         workspaces,
         start_workspace,

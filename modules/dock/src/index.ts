@@ -54,14 +54,18 @@ async function barOf(ctx: Context): Promise<Bar> {
     module.permissions.includes(permission);
   const launches = granted('apps.launch');
   const manages = granted('windows.manage');
-  const [apps, channels, items, session] = await Promise.all([
+  const [apps, categories, channels, items, session] = await Promise.all([
     launches ? windows.apps() : [],
+    launches ? dock.categories() : [],
     manages ? fdc3.getUserChannels() : [],
     dock.items(),
     granted('auth.signOut') ? auth.getSession() : null,
   ]);
   const picks = granted('channels.manage');
-  const buttons = appButtons(ctx, { apps, channels, launches, picks });
+  // The desk may give the menu's button an icon. The dock has that button itself, before the others.
+  const own = items.find(({ id }) => id === `${module.id}.menu`);
+  const menuIcon = own?.icon;
+  const buttons = appButtons(ctx, { apps, categories, menuIcon, channels, launches, picks });
   if (launches) {
     // Before the dock shows, so that no button moves.
     await state.subscribe(PINS, buttons.pins).catch(failed('read the pinned apps'));
@@ -70,7 +74,10 @@ async function barOf(ctx: Context): Promise<Bar> {
     await Promise.all(CHANGES.map((type) => events.on(type, buttons.refresh)));
     buttons.refresh();
   }
-  const tools = itemTiles(ctx, items);
+  const tools = itemTiles(
+    ctx,
+    items.filter((item) => item !== own),
+  );
   const main = document.createElement('main');
   main.append(buttons.menu.opener, buttons.element, tools);
   if (session !== null) {
@@ -119,5 +126,9 @@ export default defineModule({
     // The way back after the user closes or minimises the dock, which has no taskbar button, and
     // the way to it by keyboard.
     await commands.handle(`${module.id}.show`, enter);
+    await commands.handle(`${module.id}.open-menu`, () => {
+      enter();
+      menu.enter();
+    });
   },
 });

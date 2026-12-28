@@ -60,6 +60,7 @@ runs does not change it.
 | `auth` | no | How users sign in ([below](#sign-in)). Without it, nobody does. |
 | `state` | no | How layouts and app state are kept ([below](#layouts-and-state)). |
 | `modules` | no | Modules that extend the desk ([below](#modules)). Without it, the desk gets Qordia's own. |
+| `categories` | no | The titles, icons and order of the groups of apps in the dock's menu ([below](#categories)). |
 | `extensions` | no | Programs, in any language, that the runtime starts and that join the desk ([below](#extensions)). |
 | `theme` | no | The desk's look ([below](#theme)). Without it, the desk has Qordia's default theme. |
 | `strings` | no | String packages that translate the desk's modules or change their words ([below](#strings)). |
@@ -94,7 +95,8 @@ as the app's FDC3 metadata. Other apps load the images, so each `src` must be an
 lists at most 16 icons and 16 screenshots.
 
 `categories` groups the app in the [dock's menu](modules.md#qordias-own-modules), such as
-`["charts", "market data"]`, and `windows.apps()` gives them. An app may be in several.
+`["charts", "market data"]`, and `windows.apps()` gives them. An app may be in several. The desk says how
+each shows in its own [`categories`](#categories).
 
 `interop.intents.listensFor` names the intents the app handles, as in AppD:
 
@@ -149,6 +151,52 @@ Qordia adds eight fields:
   `@layer qordia.theme, app;`. `off` gives them nothing, and on Windows their `prefers-color-scheme`
   is the system's rather than the desk's.
 
+### Categories
+
+`categories` says how the desk groups its apps in the [dock's menu](modules.md#qordias-own-modules):
+
+```json
+"categories": [
+  { "name": "orders", "title": "Orders", "icon": "./icons/orders.svg" },
+  { "name": "market data" }
+]
+```
+
+- `name` (required): the category as apps have it in their `categories`, in capitals or not. Each is listed
+  once.
+- `title`: its name for people. Without it, the menu shows `name` with a capital first letter.
+- `icon`: an [icon file](#icons-in-the-dock) to show before the title.
+
+The menu has the categories in this order. Those that apps have and the desk does not list come after them,
+in the order the apps have them. One with no app for the user is not shown. A desk lists at most 64.
+
+### Icons in the dock
+
+The desk may give icons to its categories and, by a module's `icons`, to the buttons in the dock:
+
+```json
+"modules": [
+  { "source": "@qordia/dock", "icons": { "qordia.dock.menu": "./icons/apps.svg" } },
+  { "source": "@qordia/launcher", "icons": { "qordia.launcher.dock": "./icons/search.svg" } }
+]
+```
+
+Each is an SVG, PNG, WebP or ICO file of at most 64 KiB: a path relative to the manifest, or an https URL.
+The desk reads them as it opens. One that it cannot read is logged, and the button keeps its own icon, and
+the category only its title. An icon does not take the theme's colours, so give an SVG its own for a dark
+desk:
+
+```svg
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#555" stroke-width="2">
+  <style>@media (prefers-color-scheme: dark) { svg { stroke: #ddd; } }</style>
+  <circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5L21 21" />
+</svg>
+```
+
+An app's button shows the first of the app's own [`icons`](#apps).
+
+A runtime older than `categories` and `icons` does not open a desk that has them.
+
 ### Modules
 
 Modules add to the desk: its dock, launcher, notification center and intent resolver are modules,
@@ -194,6 +242,10 @@ menu and a second start do.
 - `settings`: values for the settings the module declares, by name.
 - `hotkeys`: keys for the module's commands, by command id, in place of the module's own. They
   work while a window of the desk has the keyboard; see [hotkeys](modules.md#commands-and-dock-items).
+- `icons`: icons for the module's buttons in the dock, by dock item id, in place of the module's own. Each
+  is an [icon file](#icons-in-the-dock). A module's `qordia-module.json` has the ids under `dockItems`.
+  Those of Qordia's own are `qordia.dock.menu`, the **All apps** button, `qordia.launcher.dock`,
+  `qordia.notification-center.dock` and `qordia.settings.dock`.
 
 A pinned module's `.tgz` on a registry that wants sign-in, as most companies' do, is fetched with
 the registry's token. The token is never written in the manifest: it is kept in the user's

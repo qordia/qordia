@@ -1,0 +1,24 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://qordia.app/schemas/ipc/qordia/category-info.v1.json",
+  "title": "CategoryInfo",
+  "description": "A category of the desk's apps, and which of them are in it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["title", "apps"],
+  "properties": {
+    "title": {
+      "description": "Its name for people.",
+      "type": "string"
+    },
+    "icon": {
+      "description": "Its image, as a `data:` URL, if the desk gives it one that loads.",
+      "type": "string"
+    },
+    "apps": {
+      "description": "The ids of its apps that open in windows and are for the user, in the desk's order.",
+      "type": "array",
+      "items": { "type": "string" }
+    }
+  }
+}

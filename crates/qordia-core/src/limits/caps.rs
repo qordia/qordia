@@ -84,7 +84,8 @@ impl Limit {
             | Self::StandingGrants => 256,
             Self::DocumentDepth | Self::StringLocales | Self::GatewayRequestsPerMinute => 120,
             Self::StateDepth | Self::ClientCertificates | Self::SendBatch => 100,
-            Self::Workspaces
+            Self::Categories
+            | Self::Workspaces
             | Self::AppChannels
             | Self::PrivateChannels
             | Self::Activity

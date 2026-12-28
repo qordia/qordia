@@ -288,7 +288,12 @@ hotkeys.
 `commands.list()` gives every module's commands, each with its module's id and title
 (`moduleTitle`), and `dock.items()` the dock items, lowest `order` first, for a dock to show. An item's `icon` is an SVG, PNG, WebP or ICO file of at most 64 KiB,
 which the desk reads as it loads the module and gives as a `data:` URL; an icon it cannot read is
-left out and logged. The test desk reads no icons.
+left out and logged. The desk may give an item [another icon](manifest.md#icons-in-the-dock). The test
+desk reads no icons.
+
+`dock.categories()` gives a module with `apps.launch` the categories of the apps that `windows.apps()`
+lists, in the order to show them, each with its `title`, the ids of its `apps` and its `icon`, if it has
+one.
 
 ## Settings
 
@@ -564,8 +569,8 @@ shows on the primary one. A desk whose `state.local.mode` is
 [`memory`](manifest.md#layouts-and-state) forgets the place as it quits.
 
 On a desk that gives its apps [`categories`](manifest.md#apps), the dock starts with an **All apps** button.
-It opens a menu of every app by name, under its categories: in the manifest's order, and last, under
-Other, the apps with none. Pressing an app there does what its button in the dock does, and the pin beside
+It opens a menu of every app by name, under its categories: in the order, and with the titles and icons,
+that the [desk gives them](manifest.md#categories), and last, under Other, the apps with none. Pressing an app there does what its button in the dock does, and the pin beside
 its name pins it. An app in a category has a button in the dock only while it is pinned or open, so a desk
 of many apps keeps a short dock. The menu opens away from the dock's edge, or as a panel of its own under a
 floating dock, or over it where there is no room. Escape closes it, as picking an app, a press elsewhere and going to
@@ -608,7 +613,9 @@ changes, or a bar moves to another edge. On Windows it also does so at once as t
 work area changes size. The desk moves a dock that keeps its edge. It shows an app's first icon, or
 the first letter of its title when it has none or it does not load. It has no taskbar button: its
 command `qordia.dock.show` puts it back after the user closes or minimises it, and gives it the
-keyboard.
+keyboard. `qordia.dock.open-menu` does so too, and opens the menu, if the dock has it, with the keyboard on
+its first app. The desk may give either a key, by the module's `hotkeys`. The **All apps** button is the
+dock item `qordia.dock.menu`, so another dock on the desk shows it as well, and it opens this one's menu.
 
 It shows only what the desk grants it: without `apps.launch` it has no app tiles and shows each
 window by its first letter, without `windows.manage` no open windows, and without

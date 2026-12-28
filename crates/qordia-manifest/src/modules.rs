@@ -12,6 +12,7 @@ use crate::check::{SPLIT, key_path, within};
 use crate::entry::{ModuleEntry, ModuleSource};
 use crate::error::{Issue, Issues};
 use crate::hotkey::Hotkey;
+use crate::image::image;
 use crate::integrity::Integrity;
 use crate::location::{Base, is_loopback};
 use crate::package::is_package_name;
@@ -145,6 +146,7 @@ fn module(
     let roles = roles_listed(record.roles.as_ref(), &at("roles"), granted, issues);
     within(&at("settings"), record.settings.len(), limit, fix, issues);
     within(&at("hotkeys"), record.hotkeys.len(), limit, fix, issues);
+    within(&at("icons"), record.icons.len(), limit, fix, issues);
     let source = issues.keep(entry_source(
         &record.source,
         record.integrity.as_deref(),
@@ -172,7 +174,22 @@ fn module(
         roles,
         settings: record.settings.clone(),
         hotkeys: hotkeys(&record.hotkeys, &at("hotkeys"), issues),
+        icons: icons(&record.icons, &at("icons"), base, issues),
     })
+}
+
+/// The desk's icons for the module's dock items, by item id.
+fn icons(
+    raw: &BTreeMap<String, String>,
+    path: &str,
+    base: &Base,
+    issues: &mut Issues,
+) -> BTreeMap<String, Url> {
+    let icons = raw.iter().filter_map(|(item, icon)| {
+        let icon = image(icon, &key_path(path, item), base, issues)?;
+        Some((item.clone(), icon))
+    });
+    icons.collect()
 }
 
 /// The desk's keys for the module's commands, by command id.

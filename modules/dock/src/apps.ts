@@ -76,7 +76,7 @@ export function appButtons(ctx: Context, desk: Desk): Apps {
     menu.show(offered, state.menu, ({ appId }) => shownApp(desk, state, appId));
   };
   const acts = actsOn(ctx, state, change);
-  const menu = appsMenu(strings, desk.apps, {
+  const menu = appsMenu(strings, desk, {
     turn(open) {
       change({ ...CLOSED, menu: open });
     },

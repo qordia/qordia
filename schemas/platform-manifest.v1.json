@@ -21,6 +21,13 @@
         "$ref": "#/definitions/App"
       }
     },
+    "categories": {
+      "description": "How the desk groups its apps, in this order: the title and icon of each of the `categories` that apps have. One that no app has is not shown, and those left out come after these, under their own names.",
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/Category"
+      }
+    },
     "workspaces": {
       "description": "Named sets of apps to open together.",
       "type": "array",
@@ -491,6 +498,28 @@
         }
       }
     },
+    "Category": {
+      "title": "Category",
+      "description": "A category of apps, as the desk shows it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": {
+          "description": "The category as apps have it in their `categories`, such as `market data`, in capitals or not.",
+          "type": "string"
+        },
+        "title": {
+          "description": "Its name for people. Defaults to `name`, with a capital first letter.",
+          "type": "string"
+        },
+        "icon": {
+          "description": "Its image, an SVG, PNG, WebP or ICO file of at most 64 KiB: a path relative to this manifest, or an https URL.",
+          "type": "string",
+          "format": "uri-reference"
+        }
+      }
+    },
     "Icon": {
       "title": "Icon",
       "description": "An image for the app.",
@@ -889,6 +918,14 @@
           "type": "object",
           "additionalProperties": {
             "type": "string"
+          }
+        },
+        "icons": {
+          "description": "Icons for the module's dock items, by item id, in place of those it declares, such as `{ \"qordia.launcher.dock\": \"./icons/search.svg\" }`. Each is an SVG, PNG, WebP or ICO file of at most 64 KiB: a path relative to this manifest, or an https URL.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "format": "uri-reference"
           }
         }
       }

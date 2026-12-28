@@ -23,7 +23,13 @@
     "backdrop": false
   },
   "contributes": {
-    "commands": [{ "id": "qordia.dock.show", "title": "Show the dock", "tray": true }],
+    "commands": [
+      { "id": "qordia.dock.show", "title": "Show the dock", "tray": true },
+      { "id": "qordia.dock.open-menu", "title": "Open the apps menu" }
+    ],
+    "dockItems": [
+      { "id": "qordia.dock.menu", "title": "All apps", "command": "qordia.dock.open-menu" }
+    ],
     "settings": {
       "position": {
         "type": "string",

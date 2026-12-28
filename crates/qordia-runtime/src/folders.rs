@@ -41,7 +41,7 @@ pub(crate) fn manifest_in(folder: &Url) -> Url {
 }
 
 /// The folder of the file at `url`.
-fn folder_of(url: &Url) -> Url {
+pub(crate) fn folder_of(url: &Url) -> Url {
     let mut folder = url.clone();
     let path = url.path();
     let end = path.rfind('/').map_or(0, |slash| slash + 1);

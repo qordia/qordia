@@ -88,3 +88,34 @@ describe('commands', () => {
     });
   });
 });
+
+describe("the desk's categories", () => {
+  it('reach a module that may launch apps, as the desk names and orders them', async () => {
+    let listed: Promise<unknown> | undefined;
+    const docking = defineModule({
+      activate(ctx) {
+        listed = ctx.dock.categories();
+      },
+    });
+    const [blotter, chart] = manifest.apps;
+    if (!blotter || !chart) throw new Error('the desk has two apps');
+    const desk = {
+      ...manifest,
+      apps: [
+        { ...blotter, categories: ['orders'] },
+        { ...chart, categories: ['charts', 'orders'] },
+      ],
+      categories: [{ name: 'Charts', title: 'Charting' }],
+    };
+    const launching = { ...dock, permissions: ['apps.launch' as const] };
+    await createDesk(desk, { modules: [{ manifest: launching, definition: docking }] });
+    await vi.waitFor(() => {
+      expect(listed).toBeDefined();
+    });
+
+    await expect(listed).resolves.toEqual([
+      { title: 'Charting', apps: ['chart'] },
+      { title: 'Orders', apps: ['blotter', 'chart'] },
+    ]);
+  });
+});

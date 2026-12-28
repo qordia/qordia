@@ -150,6 +150,22 @@ export function relabel(button: HTMLElement, label: string): void {
   button.setAttribute('aria-label', label);
 }
 
+/** The image at `src`, or `instead` of one that does not load. A `lazy` one loads once it shows. */
+export function picture(
+  src: string,
+  instead: Node | string,
+  loading: 'eager' | 'lazy' = 'eager',
+): HTMLImageElement {
+  const image = document.createElement('img');
+  image.alt = '';
+  image.addEventListener('error', () => {
+    image.replaceWith(instead);
+  });
+  image.loading = loading;
+  image.src = src;
+  return image;
+}
+
 /**
  * Has `on` show the first of `icons`, or the first letter of `title` when there is none or it does not
  * load. A `lazy` one loads once it shows.
@@ -158,22 +174,11 @@ export function face(
   on: HTMLElement,
   title: string,
   icons: readonly Icon[] | undefined,
-  loading: 'eager' | 'lazy' = 'eager',
+  loading?: 'eager' | 'lazy',
 ): void {
   const letter = Array.from(title)[0]?.toUpperCase() ?? '';
   const src = icons?.[0]?.src;
-  if (src === undefined) {
-    on.textContent = letter;
-    return;
-  }
-  const image = document.createElement('img');
-  image.alt = '';
-  image.addEventListener('error', () => {
-    on.textContent = letter;
-  });
-  image.loading = loading;
-  image.src = src;
-  on.append(image);
+  on.append(src === undefined ? letter : picture(src, letter, loading));
 }
 
 /**

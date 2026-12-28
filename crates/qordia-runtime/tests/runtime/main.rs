@@ -29,6 +29,7 @@ mod gauges;
 mod granting;
 mod headless;
 mod hotkeys;
+mod icons;
 mod inspecting;
 mod intercepting;
 mod launcher;

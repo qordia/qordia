@@ -14,7 +14,7 @@ which is a draft. The apps on a desk are their developers' to check.
 | Open an app, restore a layout, run any command | Press Ctrl+Space in a window of the desk, then type its name |
 | Save the open windows as a workspace, or delete one | Press Ctrl+Space, type "save" or "delete", then pick it |
 | Go to the dock | Run "Show the dock" from the launcher, then press Tab |
-| Open an app from the dock | Press Enter on **All apps**, on a desk that has it, then the arrow keys. Tab goes to the pin beside each app |
+| Open an app from the dock | Press Enter on **All apps**, on a desk that has it, or the key the desk gives `qordia.dock.open-menu`, then the arrow keys. Tab goes to the pin beside each app |
 | Put a window on another channel | On Windows, press Alt+Space in the window, then H, then pick the channel. Where the dock's `showChannels` is on, also press the round button after the window there, then the channel's number |
 | Read notifications, and press their buttons | Run "Show notifications" from the launcher or the tray menu |
 | Pin an app to the dock, or unpin it | On its button in the dock, press Shift+F10 or the menu key, then Tab to the pin |

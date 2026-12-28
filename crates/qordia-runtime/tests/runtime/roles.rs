@@ -36,6 +36,8 @@ fn desk(more: &[Value]) -> Desk {
     let manifest = fixture_with(|manifest| {
         manifest["auth"] = sign_in_settings();
         manifest["auth"]["roles"] = json!({ "grants": { "trader": ["g1"], "risk": ["g2"] } });
+        manifest["apps"][0]["categories"] = json!(["orders"]);
+        manifest["apps"][1]["categories"] = json!(["charts"]);
         manifest["apps"][1]["roles"] = json!(["trader"]);
         manifest["apps"][2]["roles"] = json!(["risk", "trader"]);
     });
@@ -74,6 +76,15 @@ fn apps(desk: &Desk, home: &InstanceId) -> Vec<String> {
     ids.collect()
 }
 
+/// The titles of the categories of the apps `home` may launch.
+fn categories(desk: &Desk, home: &InstanceId) -> Vec<String> {
+    let listed = desk.call_module(home, Command::ListCategories, &json!({}));
+    let listed = listed.ok();
+    let listed = listed.as_array().unwrap().iter();
+    let titles = listed.map(|it| it["title"].as_str().unwrap().to_owned());
+    titles.collect()
+}
+
 /// The commands of the tray menu.
 fn tray(desk: &Desk) -> Vec<String> {
     let commands = desk.host.text().unwrap().commands.into_iter();
@@ -96,6 +107,7 @@ fn someone_without_the_role_has_neither_the_app_nor_the_module() {
     assert_eq!(names(&windows), ["acme.home", "blotter"], "not the chart");
     let home = window(&windows, "acme.home");
     assert_eq!(apps(&desk, &home), ["blotter", "dock"]);
+    assert_eq!(categories(&desk, &home), ["Orders"], "not the charts");
     assert_eq!(tray(&desk), NOTHING);
 
     let launch = |id: &str| {

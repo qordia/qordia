@@ -209,6 +209,8 @@ fn the_desk_sets_keys_and_earlier_commands_keep_theirs() {
         ),
     );
     first.entry.hotkeys = desk_keys(&[("acme.one.other", "Alt+O"), ("acme.one.gone", "Alt+G")]);
+    let icon = Url::parse("https://acme.example/icon.svg").unwrap();
+    first.entry.icons = BTreeMap::from([("acme.one.dock".to_owned(), icon)]);
     let mut second = listed(
         "acme.two",
         &commands(
@@ -239,6 +241,7 @@ fn the_desk_sets_keys_and_earlier_commands_keep_theirs() {
         problems,
         [
             "module `acme.one`: it has no command `acme.one.gone` for the desk's hotkey\n  fix: use the id of one of its commands",
+            "module `acme.one`: it has no dock item `acme.one.dock` for the desk's icon\n  fix: use the id of one of its dock items",
             "module `acme.two`: `Ctrl+K` for `acme.two.find` is already the key of `acme.one.open`\n  fix: set another key for `acme.two.find` in the desk's `hotkeys` for the module",
         ]
     );

@@ -376,6 +376,19 @@ pub struct Auth {
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub session: ::std::option::Option<SessionPolicy>,
 }
+///A category of apps, as the desk shows it.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Category {
+    ///Its image, an SVG, PNG, WebP or ICO file of at most 64 KiB: a path relative to this manifest, or an https URL.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub icon: ::std::option::Option<::std::string::String>,
+    ///The category as apps have it in their `categories`, such as `market data`, in capitals or not.
+    pub name: ::std::string::String,
+    ///Its name for people. Defaults to `name`, with a capital first letter.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub title: ::std::option::Option<::std::string::String>,
+}
 ///Context types the app broadcasts and listens for on user channels.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Default, Eq, PartialEq)]
 #[serde(deny_unknown_fields)]
@@ -1018,6 +1031,12 @@ pub struct Module {
         skip_serializing_if = "::std::collections::BTreeMap::is_empty"
     )]
     pub hotkeys: ::std::collections::BTreeMap<::std::string::String, ::std::string::String>,
+    ///Icons for the module's dock items, by item id, in place of those it declares, such as `{ "qordia.launcher.dock": "./icons/search.svg" }`. Each is an SVG, PNG, WebP or ICO file of at most 64 KiB: a path relative to this manifest, or an https URL.
+    #[serde(
+        default,
+        skip_serializing_if = "::std::collections::BTreeMap::is_empty"
+    )]
+    pub icons: ::std::collections::BTreeMap<::std::string::String, ::std::string::String>,
     ///Pins the module to one `.tgz`, given as `source`: its sha512 hash as npm writes `dist.integrity`, such as `sha512-…`. `npm view <package> dist.tarball dist.integrity` prints both. The module runs only if the file matches.
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub integrity: ::std::option::Option<::std::string::String>,
@@ -1212,6 +1231,9 @@ pub struct PlatformManifest {
     pub apps: ::std::vec::Vec<App>,
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub auth: ::std::option::Option<Auth>,
+    ///How the desk groups its apps, in this order: the title and icon of each of the `categories` that apps have. One that no app has is not shown, and those left out come after these, under their own names.
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub categories: ::std::vec::Vec<Category>,
     ///Extensions: modules whose `qordia-module.json` has a `process`, a program in any language that the runtime starts after sign-in and stops as the user signs out, and starts again if it fails. Each joins the desk over its local bridge as itself, with what its entry grants it. Each comes from an npm package installed beside this manifest, or a folder relative to it, never from a URL or a `.tgz`, so a desk from a URL has none. Machine policy may turn the bridge, and with it extensions, off.
     #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
     pub extensions: ::std::vec::Vec<Module>,

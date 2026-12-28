@@ -133,7 +133,7 @@ pub async fn load_modules(
     let listed = runnable(listed, manifest.location(), audit, &mut left_out);
     let apps: Vec<AppId> = manifest.apps().iter().map(|app| app.id.clone()).collect();
     let (mut registry, problems) = Registry::build(listed, &apps, version);
-    registry.set_icons(crate::icons::read_icons(&registry, fetch).await);
+    registry.set_icons(crate::icons::read_icons(&registry, manifest.location(), fetch).await);
     registry.set_locks(policies.locked_settings());
     for problem in problems {
         let Some(from) = &problem.left_out else {
