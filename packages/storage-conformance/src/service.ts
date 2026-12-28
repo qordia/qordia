@@ -143,7 +143,7 @@ export interface Group {
  */
 export async function run(service: ServiceUnderTest, groups: readonly Group[]): Promise<Result[]> {
   const { token, otherToken, badTokens = [], team } = service;
-  const url = service.url.replace(/\/+$/, '');
+  const url = service.url.replace(/(?<!\/)\/+$/, '');
   const can = await capabilitiesOf(url, token);
   const all = groups.flatMap(({ checks, needs }) =>
     Object.entries(checks).map(([name, check]) => {

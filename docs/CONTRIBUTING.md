@@ -109,7 +109,9 @@ behaviour, needs a nightly toolchain and half an hour, so leave it to CI.
 - A change to a public API needs its docs changed and a changeset, from `pnpm changeset`.
 - New features come with tests.
 
-Keep pull requests small, and say in each what you ran.
+Keep pull requests small, and say in each what you ran. CI sends what the tests cover to
+[Codecov](https://codecov.io/gh/qordia/qordia), which only shows it: the floors that fail are in
+`crates/xtask/src/layers.rs` and `vitest.config.ts`.
 
 ## The website
 

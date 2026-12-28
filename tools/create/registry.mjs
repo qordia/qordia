@@ -10,7 +10,7 @@ import { basename, join } from 'node:path';
 import { listen, stopServer, untar } from '../runtime/programs.mjs';
 
 /** Where npm finds every other package. */
-const UPSTREAM = 'https://registry.npmjs.org';
+const UPSTREAM = 'https://registry.npmjs.org/';
 /** Names a release publishes, which npm must never take from the public registry in a test. */
 const OURS = /^(@qordia\/|create-qordia$)/;
 
@@ -45,7 +45,7 @@ export async function serveRegistry(packs) {
     if (found === undefined && OURS.test(name ?? '')) {
       response.writeHead(404).end();
     } else if (found === undefined) {
-      response.writeHead(302, { location: `${UPSTREAM}${request.url ?? '/'}` }).end();
+      response.writeHead(302, { location: `${UPSTREAM}${(request.url ?? '/').slice(1)}` }).end();
     } else if (tarball === undefined) {
       response.writeHead(200, { 'content-type': 'application/json' });
       response.end(JSON.stringify(packument(found, base)));

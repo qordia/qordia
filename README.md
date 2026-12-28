@@ -1,5 +1,9 @@
 # <picture><source media="(prefers-color-scheme: dark)" srcset="apps/site/public/brand/qordia-wordmark-dark.svg"><img src="apps/site/public/brand/qordia-wordmark-light.svg" alt="Qordia" height="64"></picture>
 
+[![CodeQL](https://github.com/qordia/qordia/actions/workflows/github-code-scanning/codeql/badge.svg?branch=main)](https://github.com/qordia/qordia/actions/workflows/github-code-scanning/codeql)
+[![Codecov](https://codecov.io/gh/qordia/qordia/branch/main/graph/badge.svg)](https://codecov.io/gh/qordia/qordia)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/qordia/qordia/badge)](https://scorecard.dev/viewer/?uri=github.com/qordia/qordia)
+
 Qordia is a free, open-source program for Windows. It runs your company's web apps side by side, each
 in its own window, and links them through [FDC3 3.0](docs/fdc3.md), so that when you pick a customer
 in one, the others turn to it. It is built on Tauri 2.

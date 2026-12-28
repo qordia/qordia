@@ -1,6 +1,6 @@
 # The storage server with the first-party providers, and their dependencies at the versions
 # pnpm-lock.yaml pins. Build it from the root of the repository: docs/storage-server.md.
-FROM node:22-trixie-slim AS build
+FROM node:22-trixie-slim@sha256:45721e27b64d8e502e2f73c1662ecc4ec1e21da6c750402cbff7b508b4e42298 AS build
 RUN corepack enable
 WORKDIR /src
 COPY . .
@@ -20,7 +20,7 @@ RUN pnpm install --frozen-lockfile --filter qordia --filter-prod "$IMAGE..." \
 
 # Installed as the docs say, so `npm install` adds a provider of your own in an image made from
 # this. Offline, so npm fails rather than take a dependency that is not already there.
-FROM node:22-trixie-slim
+FROM node:22-trixie-slim@sha256:45721e27b64d8e502e2f73c1662ecc4ec1e21da6c750402cbff7b508b4e42298
 WORKDIR /app
 COPY --from=build /app .
 COPY --from=build /packs /packs
