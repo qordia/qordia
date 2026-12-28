@@ -1,0 +1,26 @@
+# Accepted advisories, for OpenSSF Scorecard, which reads this file: the crates' are those of
+# `deny.toml`, so change both, and the npm packages' are below the severity that `pnpm audit` fails.
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0370"
+reason = "zvariant is unmaintained: through zbus 5, on Linux"
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0371"
+reason = "zbus_names is unmaintained: through zbus 5, on Linux"
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0372"
+reason = "zvariant_derive is unmaintained: through zbus 5, on Linux"
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0724"
+reason = "zbus 5, through tauri-plugin-single-instance on Linux, where the desk could miss that a second one was started"
+
+[[IgnoredVulns]]
+id = "GHSA-c859-jr93-m5j4"
+reason = "minimatch 10, through TypeDoc 0.28, which does not call the function at fault"
+
+[[IgnoredVulns]]
+id = "GHSA-g3hv-75wg-m249"
+reason = "minimatch 10, through TypeDoc 0.28, which matches only the patterns of our own typedoc.json"
