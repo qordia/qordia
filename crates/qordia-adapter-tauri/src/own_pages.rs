@@ -3,8 +3,8 @@
 //! stylesheet, which follows the mode the desk's windows are in, and the theme's fonts and images
 //! from the theme's scheme, where they are served.
 
-use core::fmt::Write as _;
 use std::collections::BTreeMap;
+use std::path::PathBuf;
 use std::sync::Mutex;
 
 use qordia_core::{ApprovalId, InstanceId, lock};
@@ -12,6 +12,7 @@ use qordia_theme::{Assets, ThemeStack, css_string, stylesheet};
 use qordia_windows::{ApprovalText, DeskText, StoppedText};
 use url::Url;
 
+use crate::about_page::{self, About, NOTICES};
 use crate::approval_page;
 use crate::brand::{ABOUT, SPLASH};
 use crate::bundle::html_escaped;
@@ -32,9 +33,10 @@ pub(crate) struct OwnPages {
     /// The About page's heading, and the values of its rows, in any locale.
     heading: String,
     values: [String; 3],
-    /// The About page's title and document, once the runtime gives the desk's text. Held only
-    /// to read or write it.
-    about: Mutex<Option<(String, String)>>,
+    /// The file with the licences of what the runtime holds, which a release has.
+    notices: Option<PathBuf>,
+    /// The About page, once the runtime gives the desk's text. Held only to read or write it.
+    about: Mutex<Option<About>>,
     /// The documents in place of apps, by the window they are in. Held only to read or write it.
     stopped: Mutex<BTreeMap<InstanceId, String>>,
     /// The documents of the approvals that wait. Held only to read or write it.
@@ -42,6 +44,12 @@ pub(crate) struct OwnPages {
 }
 
 impl OwnPages {
+    /// With a page of the licences in the file `notices`, if there is one.
+    pub(crate) fn with_notices(mut self, notices: Option<PathBuf>) -> Self {
+        self.notices = notices;
+        self
+    }
+
     /// The page at `path` on the theme's scheme, if one is there for the webview labelled `label`:
     /// that of an approval is for its own window alone.
     pub(crate) fn at(&self, label: &str, path: &str) -> Option<String> {
@@ -51,7 +59,8 @@ impl OwnPages {
         }
         match path.strip_prefix('/') {
             Some(SPLASH) => Some(self.splash.clone()),
-            Some(ABOUT) => lock(&self.about).as_ref().map(|(_, page)| page.clone()),
+            Some(ABOUT) => lock(&self.about).as_ref().map(|about| about.page.clone()),
+            Some(NOTICES) => self.notices(),
             Some(other) => {
                 let instance = InstanceId::parse(other.strip_prefix(STOPPED)?).ok()?;
                 lock(&self.stopped).get(&instance).cloned()
@@ -63,7 +72,14 @@ impl OwnPages {
     /// The About page's title, once the runtime gives the desk's text.
     pub(crate) fn about(&self) -> Option<String> {
         let about = lock(&self.about);
-        about.as_ref().map(|(title, _)| title.clone())
+        about.as_ref().map(|about| about.title.clone())
+    }
+
+    /// The page of the licences, on a desk with an About page to come from.
+    fn notices(&self) -> Option<String> {
+        let About { lang, title, .. } = lock(&self.about).clone()?;
+        let body = about_page::notices(self.notices.as_ref()?, &title)?;
+        Some(document(&lang, &html_escaped(&title), &self.style, &body))
     }
 
     /// Makes the page for the window of `instance` that says its app stopped, in the words of
@@ -104,15 +120,13 @@ impl OwnPages {
     /// Makes the About page again with `text`, with none when the runtime gives it no title.
     pub(crate) fn set_text(&self, text: &DeskText) {
         let about = text.about.as_ref().map(|title| {
-            let mut rows = String::new();
-            for (term, value) in text.about_labels.iter().zip(&self.values) {
-                let (term, value) = (html_escaped(term), html_escaped(value));
-                let _written = write!(rows, "<dt>{term}</dt><dd>{value}</dd>");
+            let notices = self.notices.is_some();
+            let body = about_page::body(text, &self.heading, &self.values, notices);
+            About {
+                lang: text.lang.clone(),
+                title: title.clone(),
+                page: document(&text.lang, &html_escaped(title), &self.style, &body),
             }
-            // The labels' own script sets which way the rows run.
-            let body = format!("{}<dl dir=\"auto\">{rows}</dl>", self.heading);
-            let page = document(&text.lang, &html_escaped(title), &self.style, &body);
-            (title.clone(), page)
         });
         *lock(&self.about) = about;
     }
@@ -141,9 +155,7 @@ p{color:var(--q-color-text-muted)}\
 background:var(--q-color-accent);color:var(--q-color-text-on-accent);text-decoration:none}\
 .again:focus-visible{outline:2px solid var(--q-color-focus);outline-offset:2px}\
 .logo{max-width:12rem;max-height:6rem}\
-.art{position:fixed;inset:0;width:100%;height:100%;object-fit:cover}\
-dl{display:grid;grid-template-columns:auto auto;gap:var(--q-space-xs) var(--q-space-md);margin:0}\
-dt{color:var(--q-color-text-muted)}dd{margin:0}";
+.art{position:fixed;inset:0;width:100%;height:100%;object-fit:cover}";
 
 /// The pages of the desk named `desk`, on the runtime at `version`, in `theme`. The splash shows
 /// the theme's splash image, else its logo and product name; the About page, once the runtime
@@ -172,6 +184,7 @@ pub(crate) fn own_pages(theme: &ThemeStack, desk: &str, version: &str) -> OwnPag
         ],
         style,
         heading,
+        notices: None,
         about: Mutex::default(),
         stopped: Mutex::default(),
         approvals: Mutex::default(),
@@ -203,8 +216,9 @@ fn style(theme: &ThemeStack) -> String {
         ))
     });
     let faces: String = faces.collect();
-    let approvals = approval_page::LAYOUT;
-    format!("{}{faces}{LAYOUT}{approvals}", tokens.unwrap_or_default())
+    let (approvals, about) = (approval_page::LAYOUT, about_page::LAYOUT);
+    let tokens = tokens.unwrap_or_default();
+    format!("{tokens}{faces}{LAYOUT}{approvals}{about}")
 }
 
 /// The theme's logo, its dark one on dark and high-contrast pages, or nothing.

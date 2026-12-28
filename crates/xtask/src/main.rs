@@ -31,8 +31,9 @@ const USAGE: &str = "usage: cargo xtask <command>
 
 commands:
   check [--except] [STEP...]
-           run quality gates: fmt, hygiene, deps, codegen, clippy, machete, deny, jscpd, test,
-           miri (all of them when no step is named, or all but those after --except)
+           run quality gates: fmt, hygiene, deps, codegen, clippy, machete, deny, notices, vet,
+           audit, jscpd, test, miri (all of them when no step is named, or all but those after
+           --except)
   codegen  regenerate Rust and TypeScript types from schemas/";
 
 fn main() -> ExitCode {

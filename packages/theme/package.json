@@ -32,7 +32,8 @@
   "files": [
     "dist",
     "src/generated/*.css",
-    "wasm/theme_bg.wasm"
+    "wasm/theme_bg.wasm",
+    "THIRD_PARTY_NOTICES.txt"
   ],
   "scripts": {
     "build": "pnpm run build:wasm && tsup src/index.ts src/engine.ts --format esm --dts --clean",

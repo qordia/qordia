@@ -23,6 +23,10 @@ apps/launcher/gen/
 # tauri-plugin writes the qordia plugin's permission files here on every build.
 crates/qordia-adapter-tauri/permissions/
 
+# `tools/release/notices.mjs` writes the licences that a release carries here.
+/LICENSE
+THIRD_PARTY_NOTICES.txt
+
 # wasm-pack writes each package's WebAssembly here (`pnpm build`).
 packages/*/wasm/
 # The CLI's build copies the templates, the docs' pages and the schemas into its package.

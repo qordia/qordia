@@ -401,7 +401,7 @@ The runtime's own text is under `qordia.desk.`: the settings it declares (such a
 | `collectDiagnostics`, `signOut`, `quit` | Collect diagnostics, Sign out, Quit (the tray) |
 | `about` | About {product} (the tray and the About page) |
 | `unmanaged` | {desk} (unmanaged) (the tray, where machine policy does not manage the computer) |
-| `aboutDesk`, `aboutRuntime`, `aboutTheme` | Desk, Runtime, Theme (the About page) |
+| `aboutDesk`, `aboutRuntime`, `aboutTheme`, `aboutNotices` | Desk, Runtime, Theme, Third-party notices (the About page) |
 | `notified`, `newNotification` | {app}: {title}, New notification (system notifications) |
 | `copyStays` | What you copied in {desk} cannot be pasted here. (what is pasted where a [copy may not go](data-protection.md#what-leaves-a-window)) |
 | `approvalTitle` | {agent} asks for your approval (the window of an [approval](agents.md#approvals), as are the rows up to `approvalWait`) |

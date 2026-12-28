@@ -95,7 +95,7 @@ pnpm test
 ```
 
 The first runs the gates that CI does: formatting, lints, which crate may depend on which, licences,
-advisories, the audits of each crate, copied code, tests and coverage. A crate you add or update
+their texts, advisories, the audits of each crate, copied code, tests and coverage. A crate you add or update
 fails `vet` until it is audited or exempted ([dependencies](security/releases.md#dependencies)).
 `cargo xtask check deps clippy` runs only the ones you name. Miri, which looks for undefined
 behaviour, needs a nightly toolchain and half an hour, so leave it to CI.

@@ -25,6 +25,8 @@ pub struct DeskText {
     pub quit: String,
     /// The About page's labels of the desk, the runtime and the theme.
     pub about_labels: [String; 3],
+    /// The About page's link to the licences of what the runtime holds.
+    pub about_notices: String,
 }
 
 /// What the tray says of the desk's agents: those that are on the desk, and those the user stopped.

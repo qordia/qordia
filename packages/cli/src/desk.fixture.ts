@@ -9,7 +9,8 @@ import { afterAll } from 'vitest';
 export function newFolders(name: string): () => string {
   const root = mkdtempSync(join(tmpdir(), `qordia-${name}-`));
   afterAll(() => {
-    rmSync(root, { recursive: true, force: true });
+    // Windows may hold a program for a moment after it ends.
+    rmSync(root, { recursive: true, force: true, maxRetries: 8 });
   });
   let made = 0;
   return () => {

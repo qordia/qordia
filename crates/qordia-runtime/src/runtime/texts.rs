@@ -35,6 +35,8 @@ pub enum OwnText {
     AboutRuntime,
     /// The About page's label of the theme.
     AboutTheme,
+    /// The About page's link to the licences of what the runtime holds.
+    AboutNotices,
     /// A system notification's title while the user is signed in, with `{app}` and `{title}`.
     Notified,
     /// A system notification's text while nobody is signed in.
@@ -83,6 +85,7 @@ impl OwnText {
             Self::AboutDesk => ("aboutDesk", "Desk"),
             Self::AboutRuntime => ("aboutRuntime", "Runtime"),
             Self::AboutTheme => ("aboutTheme", "Theme"),
+            Self::AboutNotices => ("aboutNotices", "Third-party notices"),
             Self::Notified => ("notified", "{app}: {title}"),
             Self::NewNotification => ("newNotification", "New notification"),
             Self::DidNotRun => ("didNotRun", "It did not run: {error}"),
@@ -283,6 +286,7 @@ impl Runtime {
                 own(OwnText::AboutRuntime),
                 own(OwnText::AboutTheme),
             ],
+            about_notices: own(OwnText::AboutNotices),
         }
     }
 }
