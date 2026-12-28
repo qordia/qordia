@@ -4,6 +4,7 @@
 *.png binary
 *.ico binary
 *.icns binary
+*.db binary
 
 crates/qordia-types/src/generated/** linguist-generated=true
 packages/protocol/src/generated/** linguist-generated=true
