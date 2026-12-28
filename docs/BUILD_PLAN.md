@@ -1,6 +1,6 @@
 # Claude Code build plan: Qordia, a Tauri desktop interop platform
 
-This plan is meant for Claude Code. It builds an open, developer-friendly alternative to Here (formerly OpenFin) and interop.io (Finsemble / Glue42) on Tauri 2 and FDC3 2.2.
+This plan is meant for Claude Code. It builds an open, developer-friendly platform for desktop interop on Tauri 2 and FDC3.
 
 Background and reasoning are in the plan doc: https://claude.ai/artifact/XRwePVonDqH2yvh8p9Rus6
 
@@ -254,6 +254,9 @@ M0 to M4 are done. Enterprise milestones E1 to E12 were added after the enterpri
 | 20 | AI4: The agent gateway | AI1, E3 | 2 to 2.5 weeks |
 | 21 | AI5: Agents in TypeScript: SDK, templates and tests | AI3, AI4 | 1.5 weeks |
 | 22 | AI6: The reference copilot | AI5 | 2 weeks |
+| 23 | W1: Snapped windows and groups | M5, E9 | 3 weeks |
+| 24 | W2: Tabs | W1 | 4 weeks |
+| 25 | W3: Apps that come from another container | W2, and a list of their calls | 1 week |
 | After the pilot | AI7: MCP Apps: agents' views as desk windows | AI4, AI6 | 2 weeks |
 | After the pilot | AI8: Agent governance for IT | AI4 | 2 weeks |
 | After the pilot | AI9: Beyond finance: a clinical desk over FHIRcast | AI6 | 1 week |
@@ -263,6 +266,8 @@ M0 to M4 are done. Enterprise milestones E1 to E12 were added after the enterpri
 Only E1 has to run before M5. E2 to E4 are placed before M5 because what they need is already done, but they can move later if the pilot needs M5 sooner.
 
 The AI milestones AI0 to AI9 were added and approved on 20 Dec 2026. AI1 to AI6 run before the pilot and AI7 to AI9 after it. Their rules and the review behind them are under "AI milestones: agents on the desk" below.
+
+The window milestones W1 to W3 were added and approved on 28 Dec 2026, to run before the pilot. They are under "Window milestones: snapped windows and tabs" below.
 
 Rules for every E milestone:
 - **Managed by default.** Machine policy beats the manifest (E2). Any new setting is checked against policy before use.
@@ -930,7 +935,7 @@ Tasks:
 - `qordia add app <name>` and `qordia add module <name>` (web module), and `qordia add extension <name> --node | --rust | --dotnet` (out-of-process).
 - `qordia validate`: manifest and module checks with file, line and fix.
 - `qordia package` with two modes, neither of which compiles:
-  - **Shared runtime (default, like OpenFin):** publish `qordia.json` and the static app bundles to any web server. Users with the Qordia runtime installed open `qordia://launch?manifest=<url>`. The CLI prints the link and a desktop shortcut file.
+  - **Shared runtime (default):** publish `qordia.json` and the static app bundles to any web server. Users with the Qordia runtime installed open `qordia://launch?manifest=<url>`. The CLI prints the link and a desktop shortcut file.
   - **Branded installer:** copy the prebuilt runtime, apply name and icon (Windows resource editing via a Node library such as rcedit, macOS `Info.plist` and `.icns`), embed `qordia.json` and app bundles as resources, and produce an MSI/NSIS or DMG with downloadable tooling. Re-signing with the customer's certificate is a documented, optional step.
 - `qordia doctor`: checks Node, WebView2, the runtime cache, signatures and manifest validity. It never asks for Rust unless the user works on a Rust extension.
 - Every error message names the problem, the file and line, and the fix, with a docs link.
@@ -1085,7 +1090,7 @@ Do the macOS parity milestone. List what needs a Mac by hand and what CI's macOS
 
 ## AI milestones: agents on the desk (added 20 Dec 2026)
 
-Part D planned one line for AI: a built-in MCP server after the pilot. These milestones replace it with a plan for agents. They come from a review on 20 Dec 2026 of the owner's research notes against the standards, the rival products and this code base. Sources are at the end of this file. The owner approved the plan on 20 Dec 2026, with every recommendation.
+Part D planned one line for AI: a built-in MCP server after the pilot. These milestones replace it with a plan for agents. They come from a review on 20 Dec 2026 of the owner's research notes against the standards, the rival products and this code base. Sources are at the end of this file, except the rivals' own pages. The owner approved the plan on 20 Dec 2026, with every recommendation.
 
 ### The thesis, checked
 
@@ -1093,11 +1098,11 @@ The owner's notes say Qordia should be the open, governed place where any agent 
 
 | Claim | Verdict | Evidence (Dec 2026) |
 |---|---|---|
-| Open and model-agnostic; rivals bundle an assistant | Partly holds | Here's AI Center and interop.io's io.Assist are bundled assistants, but both vendors call themselves model-agnostic and let a firm bring its own model or its own AI UI. "Model-agnostic" no longer sets Qordia apart; "open source, no licence key, no assistant required" does. |
-| Not finance-only; none of the interop vendors compete there | Does not hold | Here sells to contact centres, government and healthcare. The claim holds against interop.io, whose markets are all in finance. We found no open, standards-based agent desktop outside finance, and no use of FDC3 there. |
-| Agent-ready developer experience | Partly holds | `llms.txt` docs are table stakes; interop.io has them. We found no rival whose agents use the same manifest and TypeScript SDK as its apps. |
-| Governance included, not upsold | Partly holds | Rivals have approval dialogs. interop.io's AI layer needs a licence key. Microsoft sells agent governance separately (Agent 365, USD 15 a user a month). We found no rival that documents a tamper-evident audit log of agent actions, or control of agents through Group Policy and MDM. |
-| Two-way MCP; no one else pitches both | Does not hold | interop.io ships an MCP server (`@interopio/mcp-core`) and shows MCP Apps inline or as workspace windows. Here ships an MCP server, and its headless agents with approvals are in preview. |
+| Open and model-agnostic; rivals bundle an assistant | Partly holds | Two rivals bundle an assistant, but both call themselves model-agnostic and let a firm bring its own model or its own AI UI. "Model-agnostic" no longer sets Qordia apart; "open source, no licence key, no assistant required" does. |
+| Not finance-only; none of the interop vendors compete there | Does not hold | One rival sells to contact centres, government and healthcare. The claim holds against another, whose markets are all in finance. We found no open, standards-based agent desktop outside finance, and no use of FDC3 there. |
+| Agent-ready developer experience | Partly holds | `llms.txt` docs are table stakes; one rival has them. We found no rival whose agents use the same manifest and TypeScript SDK as its apps. |
+| Governance included, not upsold | Partly holds | Rivals have approval dialogs. One rival's AI layer needs a licence key. Microsoft sells agent governance separately (Agent 365, USD 15 a user a month). We found no rival that documents a tamper-evident audit log of agent actions, or control of agents through Group Policy and MDM. |
+| Two-way MCP; no one else pitches both | Does not hold | One rival ships an MCP server and shows MCP Apps inline or as workspace windows. Another ships an MCP server, and its headless agents with approvals are in preview. |
 
 The positioning these milestones build towards, confirmed by the owner on 20 Dec 2026:
 1. **Open, with no licence key.** The MCP server, the agent gateway and the reference copilot are open source and run on the same signed runtime as every desk. No bundled assistant is needed: the copilot is an app that a firm can replace.
@@ -1513,6 +1518,289 @@ Prompt:
 Do AI milestone AI9. First show me the FHIRcast-to-FDC3 mapping, the context types and the sample desk. Wait for my OK. Keep the example out of the runtime and its packages.
 ```
 
+## Window milestones: snapped windows and tabs (added 28 Dec 2026)
+
+Part D had one line for this: snapping, docking groups and tabbed windows, once Tauri has several webviews in a window without `unstable`. A pilot whose people work in tabs and snapped windows all day cannot wait for that. Research and a prototype on 28 Dec 2026 found a way that needs nothing unstable of Tauri, so these run before the pilot. The owner approved this specification on 28 Dec 2026 (ADR 0030). Each milestone still starts with its design step, which checks it against the code as it is by then.
+
+### What people do, and what the desk does for it
+
+This is what people who work on such desks do by hand. It is what the acceptance checks hold the desk to.
+
+| What the user does | What happens | In |
+|---|---|---|
+| Drags a window near another, or near the edge of the screen's work area | It meets that edge, and lines up with the other's corners | W1 |
+| Lets go of it there | The two are a group: dragging either moves both, and they come to the front, minimise and come back together | W1 |
+| Drags the edge that two windows of a group share | Both change size, and neither gets smaller than its least | W1 |
+| Holds Ctrl as they drag | The window moves alone, meets nothing, and leaves its group | W1 |
+| Drops a window on another's title bar, or on its tabs | The two are tabs of one window | W2 |
+| Drags a tab along the strip, out of it, or onto another strip | It changes place, becomes a window that goes on with the pointer, or joins the other window | W2 |
+| Saves a workspace, quits, or takes the team's workspace | Tabs, their order, the one in front and the groups come back with the rest | W1, W2 |
+
+Not in these milestones:
+- **Panes**, which are apps side by side in one window with a splitter between them. Snapped windows cover most of it. The prototype shows two pages in one frame with a splitter that follows the pointer (4 ms a step), so W2 must not rule them out. The pilot does not split windows, so they wait until somebody needs them.
+- **Windows of other programs.** Only the desk's app windows snap to each other and share a frame. Modules' windows, such as the dock, and the desk's own pages never do.
+- **A tab strip that a module draws**, and title bars of our own (ADR 0018).
+- **macOS.** It has window tabs of its own, which Tauri can turn on (`tabbing_identifier`), and nothing like the message that a window gets while it is dragged. A desk there opens a saved layout as separate windows until there is a design for it.
+
+### What the prototype showed
+
+It is a Tauri program of its own, in `prototypes/window-groups` on the maintainer's branch `window-groups-prototype`, which is neither published nor to be merged. It measures itself on Windows 11, WebView2 159, with one screen at 100% and one at 150%. It compared two ways to make tabs, neither of which needs `unstable`:
+
+- **Lent page.** A frame is a window with the system's title bar and a page of ours below it, the strip. Each app keeps its own window, hidden, and the frame borrows its page: `SetParent` on the child window that wry puts each webview in.
+- **Windows on top.** Each app's window, with no frame, is kept above the area under the strip.
+
+| Measured, over several runs | Lent page | Windows on top |
+|---|---|---|
+| Tab switch until the page shows, never blank | 2 to 12 ms, 13 at most | 4 ms, 8 at most |
+| Page against its strip while the window moves | never apart | up to 3 px apart, 16 px in a fast drag |
+| Page's edge against the window's as it changes size | up to 7 px behind | up to 7 px behind |
+| A frame kept out of screenshots keeps its page out | yes | no, each window needs it |
+| A page behind another tab | hidden: events arrive in 1 ms as before, timers run once a second | says it is visible, and works at full speed |
+| A tab out of its frame and in again, 100 times | page, typed text and timers kept, 13 to 16 ms each | the same, 34 ms each |
+
+**So W2 uses the lent page.** Both ways also passed these: a group of two moves in 3 ms a step and never looks more than 2 px apart; pages have the scale and size of their frame on a screen of another scale and back; maximising and restoring; a layout saved and opened with its tabs, order, front tab and groups. The lent page alone was tried with these: a group keeps its shape, with no gap, on a screen of another scale and back; and UI Automation sees one window with the tabs, their names and the page in front.
+
+With the real pointer, a tab dragged out became a window that went on with the pointer in the 6 drags that were measured, about 70 ms after the press, and was a tab again in all 11 drops on the strip. A press in a lent page gave it the keyboard in the one run that measured it right. In the first run of all, the press did not reach the frame, and we do not know why. The session was then disconnected, so a run of 20 is still to do: `cargo run -- --hands out\hands.json` in the prototype.
+
+What it did not show, so the milestones must:
+- a page with a browser profile of its own, or whose browser process ends or hangs, in a frame;
+- a group that minimises or maximises, and a tab that lands under the pointer (the prototype puts it last);
+- the keyboard going to and from a lent page in every case: Alt+Tab, a press on the title bar, a dialog that closes;
+- a screen reader's own voice, and Remote Desktop;
+- Windows' own snapping while ours is on, tried by hand.
+
+### Rules for both
+
+- **One owner.** `qordia-windows` holds the arrangement: which windows are tabs of one frame, in which order, which is in front, and which are snapped together. The adapter reports what the user did and lays out what it is told. Neither the adapter nor a page decides.
+- **A window is an app instance, in a tab or not.** Its id, permissions, protection, channel, listeners and saved state stay as they are. No app has to know of tabs.
+- **A page is never loaded again** because its window joined, left, moved or changed place.
+- **Everything visible has a setting**, under `qordia.desk` like the channel signs, with calm defaults. The desk's own value is in its manifest, in a new `windows` section (`own_desk` in `runtime/settings.rs` reads it), and teams, users and `LockedSettings` in machine policy work as they do for any other.
+- **Dragging is never the only way** (WCAG 2.2, 2.5.7). Each thing done by dragging is also in a menu that the keyboard opens.
+- **Bounded**: each limit is in `limits.rs` with a boundary test.
+- **Zero compile.** Nothing here is work for an app's developer.
+- **Our own names and our own design.** Work from this section and from what users see. Do not open, copy or port other vendors' APIs, documentation, packages or sample code.
+- **Each ends with** its docs, the site's pages, a changeset, CLAUDE.md's Architecture section and the engineering gates, as every milestone does.
+
+## W1: Snapped windows and groups (needs M5 and E9; about 3 weeks)
+
+**Goal:** windows meet each other's edges as the user drags them, stay together as a group, and come back so.
+
+Design (approved 28 Dec 2026, to check against the code in the design step):
+
+- **The maths is pure, in `qordia-windows`** (`snapping.rs`), on `Area` in physical pixels:
+  - `snap(moving, others, work_areas, reach)` gives how far to shift the windows that move, so that the nearest edge within `reach` meets: outer edge to outer edge, and lined up with the other's near corner. The two axes are independent, and a tie goes to the shorter shift.
+  - `touch(a, b, least)` says whether two windows share an edge for at least `least` pixels.
+  - `move_line(windows, of, side, to, least)` moves a shared edge, and everything that lies on it, as far as each window's least size allows.
+  - `at_scale(windows, of, corner, from_dpi, to_dpi)` lays a group out again around the window being dragged. It scales lines, not widths, so windows that touched still do.
+- **`Arrangement`**, in the same crate, holds the groups: sets of two or more windows, no window in two of them. W2 adds the tabs to it. `WindowRegistry` owns the only one.
+- **What the user sees of a window** is not what the desk knows of it. `WindowState` has the outer corner, with the border that nobody sees, and the size of the content. It gains `seen: Area`, in physical pixels (`DWMWA_EXTENDED_FRAME_BOUNDS`), so that who touches whom is decided in `qordia-windows` and not in the adapter.
+- **Ports.** `WindowHost` gains three calls, and `HostEvent` one event. `FakeWindowHost` and the WebAssembly host get them too:
+
+  ```rust
+  /// How windows meet each other as the user drags them, or `None` to leave them alone.
+  fn snap(&self, how: Option<Snapping>);
+  /// Which windows belong together, from now on. The host moves nothing for it.
+  fn arrange(&self, arrangement: &Arrangement) -> Result<(), HostError>;
+  /// Puts windows where the user is to see them, all at once.
+  fn lay_out(&self, windows: &[(InstanceId, Area)]) -> Result<(), HostError>;
+
+  /// The user let go of a window that they dragged, or of its edge. `freed` if they held Ctrl.
+  Dragged { instance: InstanceId, freed: bool }
+  ```
+
+- **`qordia-sys-windows` gains `drag.rs`**: one subclass for a window, in the manner of `system_menu.rs`, with a safe callback that gets `Began`, `Moving(&mut Area)`, `Sizing(Side, &mut Area)` and `Ended`, for `WM_ENTERSIZEMOVE`, `WM_MOVING`, `WM_SIZING` and `WM_EXITSIZEMOVE`. It always passes the message on, as wry needs `WM_MOVING`.
+- **The adapter** (`snapping.rs`) takes one picture of the windows as a drag begins and holds no lock after that. It works out the wish from what the system would do, so a window lets go again as the pointer goes on. It moves the rest of the group in one batch, `DeferWindowPos` (winsafe has it), and does it twice where a monitor changed a window's size. It uses `seen` throughout.
+- **Not in `WM_WINDOWPOSCHANGING`**: that also comes for Windows' own snapping, maximising and full screen.
+- **What a group does:**
+  - Activating one brings the others up behind it. Minimising one minimises all, and restoring one restores all.
+  - A window that is maximised leaves the others where they are, and is back among them once restored.
+  - A window that a program moves, by `windows.move`, moves alone and leaves its group. One that a program resizes stays if it still touches.
+  - After a monitor goes away, a group comes back to the screen as one.
+- **Settings:** `qordia.desk.snapWindows` (`true`) and `qordia.desk.snapDistance` (`12`, from 4 to 48 logical pixels).
+- **Without the pointer:** each app window's system menu gains **Snap to**, with the other windows by title and the side to go to, and **Leave the group**. The menu has only Channels today, and only where the app shows one: `WindowLook.menu` becomes a list of menus, `system_menu.rs` hears of more than one, and `HostEvent` gains what the user picked.
+- **`@qordia/platform`:** `WindowInfo` gains `snapped: string[]`, the other windows of its group, and `WindowEventType` gains `window.arranged`. No call to snap a window until somebody needs one.
+- **Saved layouts, `WorkspaceSnapshot` version 2**, in a new file, `schemas/workspace.v2.json`, that has what both milestones need:
+
+  ```jsonc
+  {
+    "schemaVersion": 2,
+    // As today, and "maximised": true for a window that was. Its bounds are then those it goes back to.
+    "windows": [ … ],
+    // Windows that are snapped together, by their `instanceId`. Of a frame with tabs, the one in front.
+    "snapped": [["<instanceId>", "<instanceId>"]],
+    // Windows that are tabs of one frame, in order. W1 writes none, and opens these as windows.
+    "tabs": [{ "windows": ["<instanceId>", "<instanceId>"], "shown": "<instanceId>" }],
+    // As today.
+    "channels": [ … ]
+  }
+  ```
+
+  - `MIGRATIONS` gets its first entry, version 1 to 2, which adds two empty lists.
+  - It is the same document for the last session, for a user's workspaces and for a team's. So all three keep tabs and groups, on the computer and through every storage service, with no change to those services.
+  - Teams with runtimes of both versions: an older one neither opens a version 2 workspace nor saves over it. It does replace the last session, as ADR 0007 has it, so going back to it loses the tabs and groups of that session. The docs say so.
+  - Today a maximised window is saved with its maximised size and comes back at that size, not maximised. The registry now keeps the last place it had before, and `WindowSpec` gains `maximised`.
+  - A window that does not come back, as its app is gone or not for the user's role, drops out of its group. A group of one is no group.
+  - Bounds are logical, so on a screen of another scale the restored windows of a group can be a pixel apart. The restore puts them on one line again before they show.
+- **Limits:** `WindowsPerGroup`, 32.
+
+Tasks, in the order of their commits:
+1. `seen` and the place before maximising in `WindowState` and the registry, and layouts version 2 with `maximised`.
+2. The maths and `Arrangement`, with their property tests.
+3. `drag.rs`, the three calls and `Dragged`, and what a group does.
+4. Settings, the system menu, `WindowInfo.snapped` and `window.arranged`.
+5. `tools/windows/run.mjs` (`pnpm test:windows`). Nothing in `tools/` moves the pointer or takes pictures of a window as it moves, and `WM_MOVING` cannot be sent from another process, so it needs a helper that uses `SendInput` and reads pixels, as the prototype's `test.rs` does. It refuses to run in a locked or disconnected session, where it would measure nothing.
+6. Docs: a new page, `docs/windows.md`, with `platform.md`, `save-state.md`, `manifest.md` and `policy.md`.
+
+Acceptance (`pnpm test:windows` unless it says otherwise; those marked ² need two screens of different scale):
+- [ ] A window dragged within reach of another meets its edge to the pixel, the two move as one, the shared edge resizes both, neither gets below its least size, and Ctrl takes one out.
+- [ ] ² A group dragged to a screen of another scale has no gap there, nor once it is back.
+- [ ] While a group of 8 moves, the desk's own work takes 8 ms a step at most in a release build, and no picture shows two of them more than 2 px apart.
+- [ ] Minimising, maximising and restoring one window of a group does what the design says.
+- [ ] Groups and maximised windows come back after a quit, from a user's workspace, and from a team's workspace for another user. A version 1 layout still opens, and a layout with a window whose app is gone opens without it.
+- [ ] With `snapWindows` off, windows behave as they do now. Machine policy can lock it.
+- [ ] By keyboard alone, through the system menu, a user snaps two windows and takes them apart.
+- [ ] Property tests: no two moving windows change place against each other; no window ends up in two groups; `snap` never moves a window further than `reach`.
+- [ ] By hand, the maintainer: Windows' own snapping, snap layouts and Win+arrow keys still work, and snapping feels right.
+
+Prompt:
+```
+Do window milestone W1. Read "Window milestones" in docs/BUILD_PLAN.md and docs/adr/0030-tabs-and-snapped-windows.md first. Check the design against the code as it is now, and show me the ports, the sys crate's API, the snapshot schema version 2 with its migration, and the settings, with what you would change and why. Wait for my OK.
+```
+
+## W2: Tabs (needs W1; about 4 weeks)
+
+**Goal:** several apps share one window as tabs, and the user drags them in, along and out without a page noticing.
+
+Design (approved 28 Dec 2026, to check against the code in the design step):
+
+- **A frame** is a window of the runtime's own, which `qordia-adapter-tauri` makes: the system's title bar and, under it, a page of ours, the strip. It has no app instance. It exists only while two or more windows are tabs of it; with one left, that app's window takes its place, at the same corner and size. An app alone in its window has no strip.
+- **An app keeps its window**, which is hidden while its page is lent. So its label, IPC, capability, protection, listeners and registry entry stay as they are, and nothing of Tauri's `unstable` is needed.
+- **`qordia-sys-windows` gains `lend.rs`** with a safe API: `lend(page, frame)`, `give_back(page)`, `fit(page, area)` and `show(page, bool)`. The prototype found what each has to do:
+  - The child window that wry made is the one to move. The controller's `ParentWindow` gives it.
+  - wry sizes that child from its own window, which is hidden now, so `fit` sets the child's place and the controller's `Bounds`, and tells the controller that its parent moved. A lent page needs this each time the frame moves, changes size or changes scale.
+  - Before a page is lent, its own window gets the frame's place and size, so that it has the scale of that screen.
+  - The new page shows before the old one hides, so nothing blank shows between them.
+  - A page behind another is told that it is hidden (`IsVisible`), so it saves work as a background tab of a browser does. Events still reach it at once. Timers run once a second.
+  - wry goes on laying the lent page out for the window it came from: any `WM_SIZE` there puts it at that window's size again. So the hidden window is sized only when its page is given back, or by `lend.rs`, which puts the page back in its place after.
+  - The keyboard goes to the page in front through its controller, on the frame's `WM_SETFOCUS`. The frame's own webview would take it for the strip, so `lend.rs` does not pass that message on.
+  - Tauri's focus events keep their label, as they come from the page. A page that moves between windows sends a few in a row, so the adapter reports the last one.
+- **One place knows what the user sees.** Much of the adapter takes an app's window for the one on the screen. All of it goes through one function, `seen(instance)`, which gives the frame of a lent page and else the app's own window. This comes first, as a change of its own that changes nothing the desk does. It covers:
+  - `host.rs`: move, resize, focus, show and hide, title, look, and `show_apps`, which knows only windows of apps: without it, a frame stays on a locked desk, and unlocking shows the empty window of each lent page.
+  - `reports.rs` and `plugin.rs`: the runtime drops the events of a window that is no app's. The adapter reports a frame's place, size and focus for each of its tabs, or saved bounds and `WindowInfo` go stale.
+  - `monitors.rs` in the runtime, which brings windows back from a monitor that went: once for a frame, not once for each tab.
+  - `edges.rs`, which fits maximised windows beside the dock's edge.
+  - `dialogs.rs`, `channel_menu.rs`, `channel_icon.rs` and `frame.rs`: a dialog's owner, the menu, the icon, the title bar's colours.
+- **What a frame shows** is that of the tab in front: title, channel sign, agent colours, icon. It has one taskbar button and one place in Alt+Tab.
+- **Protection:** a frame stays out of screenshots while any of its tabs has to, from before that page is lent until after it is given back. If the system cannot do it, the page is not lent (`protect.rs` fails closed the same way). A frame that waits has none of it left. Everything else that `protection` blocks is in the page and goes with it.
+- **Agents:** the sign that an agent has a window shows on its tab too, also behind another.
+- **The strip page** is one of the runtime's own pages, in the desk's theme and language, and the first of them that needs a script: About, the splash and the approval window have none, and their policy runs none. So it gets a capability of its own, with only its own calls, which the adapter answers: show, move, take out, close, and what its tabs are. It sees titles, icons and channels, and nothing of the pages.
+- **What the strip is to a screen reader:** a `tablist` with one stop for the Tab key. Arrow keys move between tabs, Delete closes one, and Shift+F10 opens a menu with Move to a new window, Move left, Move right, Move to window…, and Close.
+- **Keys:** Ctrl+Tab and Ctrl+Shift+Tab go to the next and the previous tab, Ctrl+1 to Ctrl+9 to one by number, and F6 from the page to the strip and back. The SDK's preload script listens for them after the page has, and asks the desk only if the page did not use them (`defaultPrevented`). They do nothing while the keyboard is in a frame of another origin inside the page. No webview tells the desk of keys that a page left, so there is no better way short of taking them from the page.
+- **Dragging a tab:**
+  1. The strip captures the pointer. Within the strip, the tab changes place.
+  2. 24 logical pixels outside it, the runtime takes the tab out: the app's own window shows under the pointer, and Tauri's `start_dragging` hands it to the system's own move, so everything of W1 holds.
+  3. Over another strip or title bar, that window is marked as the target. Letting go there makes a tab, at the place under the pointer.
+- **`Arrangement` gains the tabs**: for each frame its windows in order and the one in front, two at least, no window in two frames. In a group, a frame counts as one window. `HostEvent` gains `TabAsked` for what the strip asks, and `Dragged` gains `onto`.
+- **A frame that waits.** Making a window with a page takes too long under a pointer, so the desk keeps one hidden from the time the desk is idle, while tabs are on. It costs about 20 MB. A frame that is done with becomes the one that waits.
+- **When things go wrong:**
+  - `remaking.rs` makes an app's window again after a crash or a hang, takes its place from the old one and shows it. For a tab, it makes it hidden (`WindowSpec` says so) and lends the new page at the same place among the tabs.
+  - `failures.rs` closes a window of the runtime's own whose page fails, which here would take the tabs with it. For a strip it loads the page again, and the apps' pages stay.
+  - Signing out, locking and opening another layout close or hide the frame first, so its last tab does not show as a window for a moment.
+  - Closing a frame closes each of its tabs as its own close button would.
+- **Settings:** `qordia.desk.tabs` (`true`), `tabIcons` (`true`), `tabCloseButtons` (`true`), `tabChannels` (`true`, the channel's dot on each tab). With `tabs` off, a saved layout opens its tabs as windows.
+- **`@qordia/platform`:**
+
+  ```ts
+  interface WindowInfo {
+    /** The windows that share its frame, in the order of their tabs, itself among them. Empty if it has none. */
+    tabs: string[];
+    /** Whether it is in front, and not behind another tab or minimised. */
+    shown: boolean;
+  }
+  /** Opens a window of `appId`, as a tab beside `tabWith` if that is given. */
+  open(appId: string, placement?: Placement & { tabWith?: string }): Promise<WindowInfo>;
+  /** Makes a window a tab of the frame of another, last or at `index`. */
+  tab(instanceId: string, onto: string, index?: number): Promise<void>;
+  /** Takes a window out of its frame. */
+  untab(instanceId: string, position?: Position): Promise<void>;
+  ```
+
+  - An app does this with its own windows, and with others' if it has `windows.manage`. `focus` shows the tab too. `move` and `resize` on a tab move and resize its frame.
+  - Agents get neither call, nor `tabWith`: `qordia-agents` refuses them until a milestone places them. `move_window`, which agents have, refuses a frame that holds a tab the agent may not move.
+- **The dock** keeps a button for each app, and its list of windows shows the tab that is picked.
+- **Saved layouts:** the desk now writes `tabs` in version 2, and opens them as tabs. Each window's `bounds` stay those of its page at the frame's corner, so it can open as a window by itself, as it does with `tabs` off.
+- **Limits:** `TabsPerFrame`, 32.
+
+Tasks, in the order of their commits:
+1. Run the prototype again, with `--hands`, on two screens. If a tab does not leave with the pointer 20 of 20 times, settle that first.
+2. `seen(instance)`, with nothing changed for the user.
+3. `lend.rs`, with a test that fails if wry stops keeping each webview in a child window.
+4. The tabs in `Arrangement`, in saved layouts and in `qordia.desk.tabs`.
+5. The frame and the strip: `tab`, `untab`, `tabWith`, the menus and the keys. Everything works without dragging now.
+6. Lock, sign-out, recovery, protection and dialogs.
+7. Dragging a window onto a title bar, and tabs along, out and in.
+8. The frame that waits.
+9. Docs: `docs/windows.md`, `platform.md`, `save-state.md`, `manifest.md`, `accessibility.md`, `data-protection.md` and the site.
+
+Acceptance (`pnpm test:windows` unless it says otherwise; those marked ² need two screens of different scale):
+- [ ] With the pointer, a window dropped on a title bar makes tabs, a tab changes place, is dragged out in one gesture, and dropped on another window's strip lands under the pointer, 20 of 20 times.
+- [ ] Through 100 moves in and out, a page keeps its text, its scroll, an open WebSocket and its FDC3 listeners, and is never loaded again.
+- [ ] A tab switch shows the page within 50 ms and nothing blank. The same for a tab that was behind for 10 minutes, in a run of its own.
+- [ ] A broadcast reaches a tab behind another within 20 ms of one in front.
+- [ ] Two apps with browser profiles of their own share a frame. When the page of one ends or hangs, it comes back as the tab it was, and the other goes on (`pnpm test:crashes`).
+- [ ] A frame with a protected tab is out of a screenshot whichever tab is in front, and shows again once that tab has left (`pnpm test:protection`).
+- [ ] A locked desk shows no frame and no tab's empty window, nor does unlocking or signing out.
+- [ ] Tabs, their order, the one in front and a frame in a group come back after a quit, from a user's workspace and from a team's workspace. With `tabs` off, the same layout opens as windows.
+- [ ] By keyboard alone, a user makes tabs of two windows, goes between them, changes their order and takes one out. The strip passes the checks of `pnpm test:accessibility`, which has to learn to open one of the runtime's own pages.
+- [ ] ² On a screen of another scale, a frame's page has the scale and the size of its area, to the pixel.
+- [ ] A desk that makes no tabs has one more window than before, hidden, and it is made only once the desk's apps have loaded.
+- [ ] By hand, the maintainer: a screen reader, a Remote Desktop session, and Windows' own snapping of a frame.
+
+Prompt:
+```
+Do window milestone W2. Read "Window milestones" in docs/BUILD_PLAN.md and docs/adr/0030-tabs-and-snapped-windows.md first, and run the prototype if the branch window-groups-prototype is there. First show me the sys crate's API, `seen(instance)` with each call that goes through it, `Arrangement` with its tabs, the strip's page with its messages, the schema and the .d.ts. Wait for my OK.
+```
+
+## W3: Apps that come from another container (needs W2 and a list of what they call; about 1 week)
+
+**Goal:** a team that has its apps in another desktop container moves them, by changing its own code, with a guide that names a Qordia way for each thing the apps do.
+
+Qordia does not imitate another vendor's API: CLAUDE.md rules it out, and it would tie us to names and behaviour that are not ours. Teams call Qordia's own API and `window.fdc3`. One that wants to change many apps at once writes a small adapter in its own repository, over `@qordia/platform`. This takes the place of the shims that E11 and Part D planned.
+
+Start with a list from the team: which calls its apps and its shell make, and what for. Then decide each row that it needs. What we know today, by the job:
+
+| The job | With Qordia today | To decide |
+|---|---|---|
+| Share context, raise and handle intents | `window.fdc3` (3.0) | An app on FDC3 2.x that uses what 3.0 removed changes those calls, or E10 |
+| Pick who handles an intent | The intent resolver module, or one of your own | |
+| Open another app | `windows.open`, `fdc3.open` | |
+| Open an app at one of its routes | One manifest entry for each route, or a context that says what to show | `route` in `windows.open`, kept to the entry's own origin and saved with the layout |
+| Move, size, focus and close windows | `windows` | |
+| Minimise, maximise and restore | | `windows.minimize`, `maximize` and `restore`, and `state` in `WindowInfo` |
+| Tabs, groups, layouts | W1, W2 and `workspaces` | |
+| Send messages that are not contexts | FDC3 app and private channels, `state.subscribe`, and intents that return a result | |
+| Keep an app's state in a layout | `app.onSaveState` | |
+| Notifications | `notifications.create` | Changing one, taking it back, and hearing of a press |
+| Sign in and get tokens | `auth` | |
+| Windows that a page opens itself, for a menu or a report | `window.open` does nothing | Whether an app may open windows of its own origin |
+| Downloads | The webview's own list | |
+| Keys | A module's commands | Keys for an app |
+| Start a program | An extension, which the desk starts | |
+
+Tasks:
+- What the list needs of the right column, one design each.
+- `docs/moving-to-qordia.md`: the table above, with an example for each row, how to turn a shell's configuration into `qordia.json`, and how to run both desks side by side while moving. It names no vendor and shows no code of one.
+- A desk of the examples that has one app on several routes, as tabs.
+
+Acceptance:
+- [ ] Each call on the team's list has a row in the guide, with a Qordia way or a plain "not yet".
+- [ ] An app with three routes opens as three tabs, and comes back so.
+
+Prompt:
+```
+Do window milestone W3. I will give you the list of calls the pilot's apps make. First show me each call with its Qordia way or the gap, and a design for each gap worth closing. Wait for my OK. Keep the team's name, code and URLs out of the repository. Do not open another vendor's documentation or packages.
+```
+
 ## After the pilot
 
 - **From M9 (tracked TODO):** the program an installer installs takes the theme's `appIcon` when the desk has no `platform.icon`, as the runtime's windows do. `qordia-theme` resolves a theme's assets already (`assets.rs`), but `@qordia/theme/engine` does not give them, and a packaged desk's theme is a folder of the desk or a pinned `.tgz`: the engine gives them first, then `packages/cli/src/installer/stage.ts` falls back to them.
@@ -1524,8 +1812,8 @@ Do AI milestone AI9. First show me the FHIRcast-to-FDC3 mapping, the context typ
 ## E11: Coexistence, .NET client and procurement pack (needs E1 and M7; about 2 weeks)
 
 Tasks:
-- **Agent Bridging 3.0 (experimental flag):** connect Qordia to an existing Here or io.Connect desk, so customers can move one desk at a time.
-- **Migration shims** (Part D): keep as planned, after bridging.
+- **Agent Bridging 3.0 (experimental flag):** connect Qordia to the desktop agent of another product, so customers can move one desk at a time.
+- **Migration shims** (Part D): W3 has a guide in their place, as Qordia copies no other vendor's API.
 - **.NET client** (moved here from Part D), generated from the vendored DACP schemas. Java waits for the FDC3 3.1 Java binding.
 - **Procurement pack:** security whitepaper, data-flow diagrams, SIG Lite and CAIQ answers, VPAT (from E9), the support policy (E8) and the pen-test summary. SOC 2 Type II only if Qordia offers a hosted service.
 - **Licence:** Apache-2.0 for its patent grant, and DCO sign-off for contributors (if not already decided in M0).
@@ -1556,11 +1844,11 @@ Start these only after a pilot:
 - **More language SDKs:** .NET, Python and Java clients for the M7 bridge, generated from the same `schemas/ipc/`.
 - **AI:** moved to the AI milestones in Part C (20 Dec 2026). The MCP server among them is a Node.js package on the bridge, not a Rust adapter, and uses the same permission checks.
 - **Browser agent:** the same SDK running against an FDC3 2.2 browser-resident agent (evaluate FINOS Sail `@finos/sail-desktop-agent`, or ship `qordia-fdc3` as WASM).
-- **Window management:** snapping, docking groups and tabbed windows, and from E9 custom title bars with the `title-bar` slot. The maths goes in `qordia-windows`. E9's spike found Tauri 2.13's multi-webview not ready (ADR 0018), so start once Tauri has it without `unstable`.
+- **Window management:** snapping, groups and tabs moved to the window milestones W1 and W2 in Part C (28 Dec 2026), which do not need Tauri's `unstable`. Left here: apps side by side in one window, and from E9 custom title bars with the `title-bar` slot, once Tauri has several webviews in a window without `unstable` (ADR 0018).
 - **Enterprise auth:** Windows integrated auth (Kerberos), client certificates and mTLS, and multiple profiles.
 - **Admin:** a remote app directory and config server.
 - **Excel:** an Excel adapter.
-- **Migration:** shims for common Here / OpenFin and io.Connect calls, in a separate package.
+- **Migration:** W3 has a guide for apps that come from another container. Qordia ships no copy of another vendor's API (CLAUDE.md).
 - *Note (3 Dec 2026):* some of these now have E milestones. Kerberos and client certificates are in E3, the remote app directory and config server in E6, the window management spike in E9, and the .NET client and agent bridging in E11.
 
 # Tips for running this with Claude Code
@@ -1586,7 +1874,6 @@ Start these only after a pilot:
 - WebView2 enterprise management: https://learn.microsoft.com/microsoft-edge/webview2/concepts/enterprise
 - WebView2 Downgrade Version policy (RM561329): https://mc.merill.net/message/RM561329
 - CSA note on EU CRA reporting: https://labs.cloudsecurityalliance.org/research/csa-research-note-eu-cra-reporting-deadline-20260903-csa-sty/
-- io.Connect Desktop 10.4 changelog: https://docs.interop.io/desktop/getting-started/changelog/platform/10-4/index.md
 
 # Sources for the AI milestones
 
@@ -1610,12 +1897,6 @@ Read on 20 Dec 2026.
 - Agent Skills specification: https://agentskills.io/specification
 - Vercel AI SDK 7: https://vercel.com/blog/ai-sdk-7
 - Ollama OpenAI compatibility: https://docs.ollama.com/api/openai-compatibility
-- Here AI Center: https://resources.here.io/docs/guide/users/ai-center/
-- Here MCP server: https://resources.here.io/docs/guide/devs/mcp-server/
-- Here, AI in the enterprise browser (Aug 2026): https://www.here.io/blog/product/the-ai-enterprise-browser-inside-here-studio
-- interop.io MCP core: https://cdn.jsdelivr.net/npm/@interopio/mcp-core@1.2.1/readme.md
-- interop.io io.Assist capabilities (MCP Apps, approvals): https://docs-ai.interop.io/modules/io-assist-ng/capabilities
-- interop.io llms.txt: https://docs.interop.io/llms.txt
 - Microsoft Agent 365: https://microsoft.com/en-us/security/blog/2026/05/01/microsoft-agent-365-now-generally-available-expands-capabilities-and-integrations
 - GitHub Copilot MCP allowlists: https://blog.github.com/changelog/2026-08-06-mcp-allowlists-in-enterprise-managed-settings/
 - OWASP Top 10 for Agentic Applications 2026: https://genai.owasp.org/top-10-for-agentic-applications-2026/
