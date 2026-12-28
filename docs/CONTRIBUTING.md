@@ -153,6 +153,14 @@ trust, and the workflow refuses a key that file does not hold, and a tag unless 
 key. To withdraw a version with a known hole, add it to `tools/release/withdrawn.json` before the
 next release: launchers that verify that release no longer choose it.
 
+## Report a bug, or ask for something
+
+[Open an issue](https://github.com/qordia/qordia/issues/new), once you have looked through
+[those already there](https://github.com/qordia/qordia/issues?q=is%3Aissue). For a bug, say which
+version of Qordia and which operating system you have, what you did, and what happened. Issues are
+public, so leave out the zip of [diagnostics](telemetry.md#diagnostics), which names you and your
+computer.
+
 ## Found a security hole?
 
 Please don't open an issue. [Report it privately](https://github.com/qordia/qordia/security/advisories/new).
