@@ -4,7 +4,7 @@
 // others in the preload. Called by `cargo xtask codegen`; run that instead of this script.
 import { build } from 'esbuild';
 
-import { npmNotice } from './licences.mjs';
+import { bundledNotices } from './licences.mjs';
 
 const [what = '', name = ''] = process.argv.slice(2);
 /** @type {Record<string, { entry: string, format: import('esbuild').Format, notice: string }>} */
@@ -53,17 +53,6 @@ const [output] = outputFiles;
 if (output === undefined) {
   throw new Error(`esbuild built no ${what}`);
 }
-process.stdout.write(what === NOTICES ? notices(metafile) : output.text);
-
-/**
- * The notices of the npm packages whose code is in the bundle that `metafile` describes, as JSON.
- * @param {import('esbuild').Metafile} metafile
- */
-function notices({ outputs }) {
-  const files = Object.values(outputs).flatMap(({ inputs }) => Object.entries(inputs));
-  const folders = files.flatMap(([file, { bytesInOutput }]) => {
-    const folder = /^.*node_modules\/(?:@[^/]+\/)?[^/]+(?=\/)/.exec(file)?.[0];
-    return folder === undefined || bytesInOutput === 0 ? [] : [folder];
-  });
-  return `${JSON.stringify([...new Set(folders)].sort().map(npmNotice), null, 2)}\n`;
-}
+process.stdout.write(
+  what === NOTICES ? `${JSON.stringify(bundledNotices(metafile), null, 2)}\n` : output.text,
+);

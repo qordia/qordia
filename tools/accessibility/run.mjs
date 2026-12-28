@@ -1,37 +1,41 @@
 // `pnpm test:accessibility`: checks every page of Qordia's own modules that `qordia theme preview`
-// shows, in light, dark and a contrast theme, in Microsoft Edge, whose engine WebView2 is. axe finds no
-// problem in them, nor after each button that expands something is pressed; Tab reaches every control,
-// and each shows that it has the keyboard. Windows only. See docs/accessibility.md.
+// shows, and the copilot in the states it has, in light, dark and a contrast theme, in Microsoft Edge,
+// whose engine WebView2 is. axe finds no problem in them, nor after each button that expands something
+// is pressed; Tab reaches every control, and each shows that it has the keyboard. Windows only. See
+// docs/accessibility.md.
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdirSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 import { ask, evaluate, sendKey, until } from '../runtime/devtools.mjs';
-import { CLI, freePort, serves } from '../runtime/programs.mjs';
+import { CLI, freePort, serveFolder, serves } from '../runtime/programs.mjs';
 import { problems } from './axe.mjs';
+import { copilotPages } from './copilot.mjs';
 
 /** @typedef {import('../runtime/devtools.mjs').Page} Page */
 
 const PROFILE = resolve('target/accessibility');
+const COPILOT = resolve('target/accessibility-copilot');
 const EDGE = join(process.env['ProgramFiles(x86)'] ?? '', 'Microsoft/Edge/Application/msedge.exe');
 /** Has Edge leave the user's account, their extensions and its own updates out of the test. */
 const QUIET = [
   ...['--no-first-run', '--disable-extensions', '--disable-sync', '--disable-component-update'],
   ...['--disable-background-networking', '--disable-features=msImplicitSignin'],
 ];
-/** Resolves to what the page says, once nothing on it has changed for half a second. */
+/** Resolves to what the page says, once nothing on it has changed for half a second and it is not busy. */
 const DRAWN = `new Promise((done) => {
   let timer;
   const wait = () => {
     clearTimeout(timer);
     timer = setTimeout(() => {
-      if (document.body.querySelector('button') ?? document.body.innerText) {
+      const drawn = document.body.querySelector('button') ?? document.body.innerText;
+      if (drawn && document.body.ariaBusy !== 'true') {
         done(document.body.innerText);
       }
     }, 500);
   };
-  new MutationObserver(wait).observe(document, { subtree: true, childList: true });
+  new MutationObserver(wait).observe(document, { subtree: true, childList: true, attributes: true });
   wait();
 })`;
 /** What a control is called. */
@@ -51,8 +55,10 @@ const FOCUSED = `(({ activeElement: at }) => ({
   shows: getComputedStyle(at).outlineStyle !== 'none',
 }))(document)`;
 
-rmSync(PROFILE, { recursive: true, force: true });
-mkdirSync(PROFILE, { recursive: true });
+for (const folder of [PROFILE, COPILOT]) {
+  rmSync(folder, { recursive: true, force: true });
+  mkdirSync(folder, { recursive: true });
+}
 const shown = await freePort();
 const gallery = `http://127.0.0.1:${String(shown)}/`;
 const theme = ['crates/qordia-theme/default', '--no-open', '--port', String(shown)];
@@ -67,20 +73,27 @@ const edge = spawn(
   [...QUIET, '--headless=new', debugging, `--user-data-dir=${PROFILE}`, 'about:blank'],
   { stdio: 'ignore' },
 );
+const copilot = await serveFolder(COPILOT);
 try {
   await serves(preview, 'the preview', gallery, 'its error is above');
   await serves(edge, 'Edge', `${devtools}/version`, EDGE);
   const html = await (await fetch(gallery)).text();
   const frames = [...html.matchAll(/<iframe src="([^"]+)" title="([^"]+)"/g)];
   if (frames.length === 0) throw new Error('the gallery shows no page');
-  let found = 0;
-  for (const [, src = '', title = ''] of frames) {
-    found += await check(new URL(src.replaceAll('&amp;', '&'), gallery).href, title);
+  const pages = frames.map(([, src = '', title = '']) => {
+    return { url: new URL(src.replaceAll('&amp;', '&'), gallery).href, title };
+  });
+  const looks = await (await fetch(new URL('theme.json', gallery))).text();
+  for (const { path, title } of await copilotPages(COPILOT, looks)) {
+    pages.push({ url: new URL(path, copilot.url).href, title });
   }
-  if (found > 0) throw new Error(`${String(found)} problems in ${String(frames.length)} pages`);
-  console.log(`Accessibility: no problem in ${String(frames.length)} pages.`);
+  let found = 0;
+  for (const { url, title } of pages) found += await check(url, title);
+  if (found > 0) throw new Error(`${String(found)} problems in ${String(pages.length)} pages`);
+  console.log(`Accessibility: no problem in ${String(pages.length)} pages.`);
 } finally {
   preview.kill();
+  await copilot.stop();
   if (edge.kill()) await once(edge, 'exit');
   rmSync(PROFILE, { recursive: true, force: true, maxRetries: 20, retryDelay: 500 });
 }

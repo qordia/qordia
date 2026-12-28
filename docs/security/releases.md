@@ -25,7 +25,7 @@ GitHub keeps it:
   that built it, on GitHub's runners.
 - A [CycloneDX](https://cyclonedx.org) SBOM of what each file holds, all of them in the release's
   `qordia-sboms-<version>.tar.gz`. `npm.cdx.json` describes our
-  npm packages; `qordia-runtime-<platform>.cdx.json` each platform's runtime, of the crates built
+  npm packages, with what the copilot's page holds; `qordia-runtime-<platform>.cdx.json` each platform's runtime, of the crates built
   for it; and `qordia-launcher-win32-<arch>.cdx.json` each Windows launcher. The MSIs hold a runtime
   and a launcher, so both describe them. The crates' SBOMs list build dependencies too, as some of
   them build C code into the program, such as OpenSSL's and SQLCipher's.

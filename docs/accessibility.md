@@ -1,8 +1,8 @@
 # Accessibility
 
 Qordia's own windows are made to meet [WCAG 2.2](https://www.w3.org/TR/WCAG22/) A and AA: the dock,
-launcher, notifications, intent resolver, settings and inspector, and the sign-in, splash and About
-pages. What was checked, and what was not yet, is in the [conformance report](accessibility-conformance.md),
+launcher, notifications, intent resolver, settings and inspector, the sign-in, splash and About pages,
+and the [copilot](copilot.md). What was checked, and what was not yet, is in the [conformance report](accessibility-conformance.md),
 which is a draft. The apps on a desk are their developers' to check.
 
 ## For people who use a desk
@@ -57,7 +57,7 @@ instead. A channel shows its number as well as its colour, on windows and in the
 ## How Qordia is checked
 
 `pnpm test:accessibility` opens every page of `qordia theme preview`, which shows Qordia's modules in
-light, dark and a contrast theme, in Microsoft Edge. It fails if axe finds any WCAG A or AA problem, if Tab
+light, dark and a contrast theme, in Microsoft Edge, and the copilot at each stage of a chat. It fails if axe finds any WCAG A or AA problem, if Tab
 does not reach a control, or if one does not show that it has the keyboard. The tests of the real runtime run
 axe as well: on the modules and the splash (`pnpm test:theme`), the sign-in page (`pnpm test:sign-in`) and the
 page of an app that stopped (`pnpm test:resilience`). All of them run in CI, on Windows.
@@ -79,3 +79,6 @@ No program can hear. Before a release, do this with Narrator (Windows+Ctrl+Enter
    history.
 5. In Settings, change a setting, type a wrong number, and hear why it is refused.
 6. Sign out, then in.
+7. On a desk with the copilot, ask it to open an app. Hear that it is waiting, and go to the desk's question.
+   Allow it, and hear the answer once it is whole. Ask again and deny it. Then open **Chats**, go back to the
+   first one and delete it.

@@ -6,13 +6,14 @@ import { addApp, addModule } from '../add-web';
 import { DEFAULT_FRAMEWORK, FRAMEWORKS, type Framework } from '../create';
 import { deskFile } from '../desk';
 import { MANIFEST, NO_INSTALL, reportAdded } from './added';
-import { addAgentCommand } from './agent';
+import { addAgentCommand, addCopilotCommand } from './agent';
 import { report } from './report';
 
 export function addCommands(program: Command): void {
   const add = program.command('add').description('Add to a desk.');
   addWebCommands(add);
   addAgentCommand(add);
+  addCopilotCommand(add);
   add
     .command('extension')
     .argument('<name>', "the extension's name, such as pricer")

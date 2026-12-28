@@ -18,9 +18,10 @@ const READS_NOTHING =
   'its interop.userChannels.listensFor, such as fdc3.instrument.';
 
 /** An app of a desk's manifest, as far as an agent's entry follows from it. */
-interface App {
+export interface App {
   appId?: unknown;
   type?: unknown;
+  details?: { url?: unknown };
   agent?: { endpoints?: string[] };
   interop?: {
     userChannels?: Contexts;

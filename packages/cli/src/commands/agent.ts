@@ -5,13 +5,13 @@ import {
   AGENT_TEMPLATES,
   type AgentTemplate,
   DEFAULT_AGENT_TEMPLATE,
-  DEFAULT_PROVIDER,
-  PROVIDERS,
-  type Provider,
   addAgentApp,
 } from '../add-agent-app';
+import { addCopilot } from '../add-copilot';
 import { deskFile } from '../desk';
 import { CLIENTS, type ClientName, thisComputer } from '../mcp-clients';
+import { DEFAULT_PROVIDER, PROVIDERS, type Provider } from '../model-endpoint';
+import { npmShown } from '../npm';
 import { MANIFEST, NO_INSTALL, reportAdded } from './added';
 
 /** `add agent`, among the parts that `add` adds. */
@@ -26,11 +26,7 @@ export function addAgentCommand(add: Command): void {
         .choices(Object.keys(AGENT_TEMPLATES))
         .default(DEFAULT_AGENT_TEMPLATE),
     )
-    .addOption(
-      new Option('--provider <provider>', 'who runs its model')
-        .choices(Object.keys(PROVIDERS))
-        .default(DEFAULT_PROVIDER),
-    )
+    .addOption(provider())
     .option(...NO_INSTALL)
     .addOption(
       new Option('--client <client>', `make an MCP client the agent: ${clients.join(', ')}`)
@@ -61,6 +57,33 @@ export function addAgentCommand(add: Command): void {
       console.log(change.lines.join('\n'));
       writeChange(change);
     });
+}
+
+/** `add copilot`, Qordia's own agent. */
+export function addCopilotCommand(add: Command): void {
+  add
+    .command('copilot')
+    .addOption(provider())
+    .option(...MANIFEST)
+    .option(...NO_INSTALL)
+    .description(
+      "Adds Qordia's copilot, a chat that sees what the desk's apps share and works with them: " +
+        "installs its package, @qordia/copilot, and lists it in the manifest's apps, with what the " +
+        "desk's other apps share and mark for agents, and its model in agents.endpoints.",
+    )
+    .action(async (options: { provider: Provider; manifest: string; install: boolean }) => {
+      const { manifest } = deskFile(options.manifest);
+      const npm = options.install ? npmShown : undefined;
+      const copilot = await addCopilot(options.provider, manifest, npm);
+      await reportAdded('the copilot', copilot, manifest, false);
+    });
+}
+
+/** Who runs the model of a new agent. */
+function provider(): Option {
+  return new Option('--provider <provider>', 'who runs its model')
+    .choices(Object.keys(PROVIDERS))
+    .default(DEFAULT_PROVIDER);
 }
 
 /** `qordia remove`, which has only `agent`. */

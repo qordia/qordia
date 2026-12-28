@@ -26,6 +26,7 @@ const ROOTS = [
   '@qordia/module',
   '@qordia/node',
   '@qordia/agent',
+  '@qordia/copilot',
   '@qordia/testing',
 ];
 

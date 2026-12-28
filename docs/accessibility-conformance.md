@@ -4,7 +4,7 @@ This draft follows the Voluntary Product Accessibility Template (VPAT) 2.5Rev, I
 revised Section 508 standards and EN 301 549 v3.2.1. It becomes a report once people have done the checks
 it lists as not done.
 
-- **Product:** the Qordia runtime and its own modules, before version 1.0, on Windows 11.
+- **Product:** the Qordia runtime, its own modules and its copilot, before version 1.0, on Windows 11.
 - **Date:** December 2026.
 - **Not covered:** the apps on a desk, themes other than the default one, and macOS.
 - **How it was evaluated:** with axe-core 4.14 in light, dark and a contrast theme, with Tab and the keys of

@@ -95,12 +95,14 @@ function onReach({ target }: Event): void {
                 down for IT.
               </p>
               <p>
-                Write the agent yourself, starting from one that runs, and test it without a model.
-                Or let Claude Desktop, VS Code or Cursor be it, with one command and no code. The
-                person at the desk is asked before one comes in from outside.
+                Start with ours, a chat that opens apps when you ask it to. Or write your own from
+                one that runs, and test it without a model. Or let Claude Desktop, VS Code or Cursor
+                be it, with one command and no code. The person at the desk is asked before one
+                comes in from outside.
               </p>
               <p>
                 <a href="/docs/agents">What an agent may do</a>,
+                <a href="/docs/copilot">the copilot</a>,
                 <a href="/docs/write-an-agent">write one</a>, or
                 <a href="/docs/mcp">use the desk from Claude</a>
               </p>
@@ -421,8 +423,9 @@ function onReach({ target }: Event): void {
               <td><StateMark done="half">In the next release</StateMark></td>
               <td>
                 Comes with the release after 0.1.0-rc.2. An agent reads by itself, and asks the
-                person before it changes anything. MCP clients, such as Claude Desktop, join as
-                agents: <a href="/docs/mcp">tested</a> with the MCP Inspector so far
+                person before it changes anything. <a href="/docs/copilot">Qordia's copilot</a> is
+                one, on a model of yours. MCP clients, such as Claude Desktop, join as agents:
+                <a href="/docs/mcp">tested</a> with the MCP Inspector so far
               </td>
             </tr>
             <tr>

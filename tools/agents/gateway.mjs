@@ -49,15 +49,15 @@ export async function gateway() {
   writeFileSync(`${DIR}/analyst/index.html`, page.replaceAll(/<\/script>(?!$)/g, '<\\/script>'));
   forget(ID);
   try {
-    equal(changeKey(desk, '--set-key', KEY), 0);
+    equal(changeKey(desk, '--set-key', 'claude', KEY), 0);
     await drive(desk, `${DIR}/asked.log`, (port, pid) => asks(models, elsewhere.url, port, pid));
     deepEqual(elsewhere.asked, [], 'nothing went elsewhere');
-    equal(changeKey(desk, '--remove-key'), 0);
+    equal(changeKey(desk, '--remove-key', 'claude'), 0);
     const allowed = [`${models.url}/v1/`];
     const env = testPolicy(DIR, 'narrowed', { AllowedAgentEndpoints: allowed });
     await drive(desk, `${DIR}/narrowed.log`, (port, pid) => narrowed(models, port, pid), env);
   } finally {
-    changeKey(desk, '--remove-key');
+    changeKey(desk, '--remove-key', 'claude');
     forget(ID);
     models.close();
     elsewhere.close();
@@ -65,14 +65,15 @@ export async function gateway() {
 }
 
 /**
- * Has the runtime change the key of `claude` on `desk` as `flag` says, and returns its exit code. It
+ * Has the runtime change the key of `endpoint` on `desk` as `flag` says, and returns its exit code. It
  * opens no window, so a computer without a WebView2 that is new enough will do.
  * @param {string} desk
  * @param {string} flag
+ * @param {string} endpoint
  * @param {string} [input]
  */
-function changeKey(desk, flag, input = '') {
-  const args = [flag, 'claude', '--manifest', desk];
+export function changeKey(desk, flag, endpoint, input = '') {
+  const args = [flag, endpoint, '--manifest', desk];
   const env = { ...process.env, QORDIA_TEST_WEBVIEW2_MINIMUM: '999.0.0.0' };
   const { status, stderr } = spawnSync(RUNTIME, args, { input, encoding: 'utf8', env });
   ok(!stderr.includes(KEY), 'it does not print the key');

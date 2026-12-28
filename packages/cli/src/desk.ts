@@ -33,7 +33,7 @@ export function deskFile(given: string): DeskManifest {
 }
 
 /** The version `runtime.version` names in the manifest `text`, which the runtime checks. */
-function runtimeVersionIn(text: string): string | undefined {
+export function runtimeVersionIn(text: string): string | undefined {
   try {
     const { runtime } = JSON.parse(text) as { runtime?: { version?: unknown } };
     return typeof runtime?.version === 'string' ? runtime.version : undefined;

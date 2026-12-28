@@ -10,7 +10,7 @@
   },
   "scripts": {
     "build": "pnpm -r --if-present run build",
-    "dev": "pnpm --filter @qordia/example-chart run build && pnpm --filter @qordia/shell run dev",
+    "dev": "pnpm --filter @qordia/example-chart --filter @qordia/copilot run build && pnpm --filter @qordia/shell run dev",
     "dev:audit": "pnpm --filter @qordia/example-chart --filter @qordia/example-audit-log run build && pnpm --filter @qordia/shell run dev:audit",
     "lint": "tsc -p tsconfig.json && pnpm -r --if-present run typecheck && node --max-old-space-size=6144 node_modules/eslint/bin/eslint.js . && prettier --check .",
     "format": "prettier --write .",
@@ -18,7 +18,7 @@
     "reference": "typedoc",
     "site": "pnpm -r --if-present run build:wasm && pnpm reference && pnpm --filter @qordia/site run build:site",
     "conformance": "node tools/conformance/run.mjs",
-    "test:agents": "pnpm --filter @qordia/cli... --filter @qordia/node... build && node tools/agents/run.mjs",
+    "test:agents": "pnpm --filter @qordia/cli... --filter @qordia/node... --filter @qordia/copilot... --filter @qordia/example-chart... build && node tools/agents/run.mjs",
     "test:audit": "pnpm --filter @qordia/cli... build && node tools/audit/run.mjs",
     "test:telemetry": "pnpm --filter @qordia/cli... build && node tools/telemetry/run.mjs",
     "test:crashes": "node tools/crashes/run.mjs",

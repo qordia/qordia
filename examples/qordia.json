@@ -13,7 +13,8 @@
       "type": "web",
       "description": "Today's trades, from a static bundle with no web server.",
       "details": { "url": "blotter/index.html" },
-      "window": { "width": 720, "height": 420 }
+      "window": { "width": 720, "height": 420 },
+      "interop": { "userChannels": { "broadcasts": ["fdc3.instrument"] } }
     },
     {
       "appId": "chart",
@@ -24,6 +25,7 @@
       "permissions": ["apps.launch"],
       "window": { "width": 640, "height": 420 },
       "interop": {
+        "userChannels": { "listensFor": ["fdc3.instrument"] },
         "intents": {
           "listensFor": {
             "ViewChart": { "displayName": "View Chart", "contexts": ["fdc3.instrument"] }
@@ -45,8 +47,40 @@
           }
         }
       }
+    },
+    {
+      "appId": "copilot",
+      "title": "Copilot",
+      "type": "web",
+      "description": "Works with the desk's other apps for you, on a language model.",
+      "details": { "url": "copilot/node_modules/@qordia/copilot/dist/index.html" },
+      "permissions": ["windows.manage", "apps.launch"],
+      "window": { "width": 420, "height": 620 },
+      "interop": { "userChannels": { "listensFor": ["fdc3.instrument"] } },
+      "agent": {
+        "tools": [
+          "find_apps",
+          "get_context",
+          "list_windows",
+          "share_context",
+          "raise_intent",
+          "open_app"
+        ],
+        "endpoints": ["ollama"]
+      }
     }
   ],
+  "agents": {
+    "endpoints": [
+      {
+        "id": "ollama",
+        "kind": "model",
+        "url": "http://localhost:11434/v1/",
+        "auth": { "type": "none" },
+        "model": { "name": "qwen3:8b", "api": "openai-chat-completions" }
+      }
+    ]
+  },
   "workspaces": [
     {
       "id": "trading",

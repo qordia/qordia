@@ -1,0 +1,11 @@
+{
+  "name": "@qordia/example-copilot",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Has Qordia's copilot installed for the example desk, as `qordia add copilot` does for a desk.",
+  "license": "MIT OR Apache-2.0",
+  "type": "module",
+  "dependencies": {
+    "@qordia/copilot": "workspace:*"
+  }
+}

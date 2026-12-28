@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -43,6 +43,18 @@ it('qordia package names the endpoints that a desk from a web server cannot reac
   });
   const notes = await packageShared(desk(models), {});
   expect(notes.filter((note) => note.includes('cannot call ollama of'))).toHaveLength(1);
+});
+
+it('qordia package writes an app that is an npm package, which nothing installs there', async () => {
+  const manifest = desk();
+  const text = readFileSync(manifest, 'utf8').replaceAll('apps/a/', 'node_modules/@acme/a/');
+  writeFiles(dirname(manifest), {
+    'qordia.json': text,
+    'node_modules/@acme/a/dist/index.html': '<title>A</title>',
+  });
+  await packageShared(manifest, {});
+  const page = 'dist/web/node_modules/@acme/a/dist/index.html';
+  expect(existsSync(join(dirname(manifest), page))).toBe(true);
 });
 
 describe('qordia package', () => {

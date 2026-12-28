@@ -64,10 +64,11 @@ describe("qordia dev's apps", () => {
           app('b', 'https://b.example/'),
           app('c', 'apps/a/dist/c.html'),
           app('d', 'pages/d.html'),
-          { appId: 'e', title: 'E', type: 'web' },
+          app('e', 'node_modules/@acme/e/dist/index.html'),
+          { appId: 'f', title: 'F', type: 'web' },
         ],
         [],
-        { ...VITE, 'apps/a/package.json': '{}' },
+        { ...VITE, 'apps/a/package.json': '{}', 'node_modules/@acme/e/package.json': '{}' },
       );
       const { started, file } = await serveApps(manifest);
       try {
@@ -76,10 +77,11 @@ describe("qordia dev's apps", () => {
         const urls = apps.map(({ details }) => details?.url);
         const [served = ''] = urls;
         expect(served).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/index\.html$/);
-        expect(urls.slice(1, 4)).toEqual([
+        expect(urls.slice(1, 5)).toEqual([
           'https://b.example/',
           served.replace('index.html', 'c.html'),
           'pages/d.html',
+          'node_modules/@acme/e/dist/index.html',
         ]);
         expect(await (await fetch(served)).text()).toBe('served');
       } finally {

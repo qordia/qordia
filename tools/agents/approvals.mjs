@@ -1,7 +1,7 @@
 // What the user is asked as an agent of `pnpm test:agents` changes something: the runtime's own
 // window says what it wants, takes no keyboard, and only a click in it answers. Each answer, and
 // closing the window, is in the audit file. The tray lists what the agent did, and stops it.
-import { deepEqual, equal, ok, rejects } from 'node:assert/strict';
+import { deepEqual, equal, match, ok, rejects } from 'node:assert/strict';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 import { auditRecords } from '../runtime/audit.mjs';
@@ -135,18 +135,22 @@ export async function answer(asked, answer) {
 }
 
 /**
- * Allows what the desk asks its user for once, which is that `wants`. The next question opens as soon
- * as one is answered, so this passes over the pages `answered`, by their ids, and adds its own.
+ * Allows what the desk asks its user for once, which `wants` is or matches, within `timeout` ms. The next
+ * question opens as soon as one is answered, so this passes over the pages `answered`, by their ids, and
+ * adds its own.
  * @param {number} port
- * @param {string} wants
+ * @param {string | RegExp} wants
  * @param {Set<string>} [answered]
+ * @param {number} [timeout]
  */
-export async function allow(port, wants, answered = new Set()) {
-  const asked = await page(port, APPROVAL, 20_000, answered);
+export async function allow(port, wants, answered = new Set(), timeout = 20_000) {
+  const asked = await page(port, APPROVAL, timeout, answered);
   answered.add(asked.id);
   const title = "document.querySelector('h1')?.textContent";
   await until(asked, `${title} !== undefined`, 10_000);
-  equal(await evaluate(asked, title), wants);
+  const said = String(await evaluate(asked, title));
+  if (typeof wants === 'string') equal(said, wants);
+  else match(said, wants);
   await answer(asked, 'once');
 }
 

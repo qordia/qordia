@@ -32,14 +32,7 @@ export async function serveModels() {
       });
       asked.push({ method, path, headers, body });
       if (path === '/mcp') {
-        const given = new Request(`http://127.0.0.1${path}`, {
-          method,
-          headers: /** @type {Record<string, string>} */ (headers),
-          ...(body === '' ? {} : { body }),
-        });
-        const answer = await mcp.fetch(given);
-        response.writeHead(answer.status, Object.fromEntries(answer.headers));
-        response.end(Buffer.from(await answer.arrayBuffer()));
+        await answerWith((given) => mcp.fetch(given), { method, path, headers, body }, response);
       } else if (path === '/v1/moved') {
         response.writeHead(307, { location: '/elsewhere' }).end();
       } else if (path === '/v1/messages' && headers['x-api-key'] !== KEY) {
@@ -70,6 +63,23 @@ export async function serveModels() {
       server.close();
     },
   };
+}
+
+/**
+ * Answers the request `asked` in `response` as `handler`, which takes those of `fetch`, does.
+ * @param {(request: Request) => Promise<Response>} handler
+ * @param {Asked} asked
+ * @param {import('node:http').ServerResponse} response
+ */
+export async function answerWith(handler, { method, path, headers, body }, response) {
+  const given = new Request(`http://127.0.0.1${path}`, {
+    method,
+    headers: /** @type {Record<string, string>} */ (headers),
+    ...(body === '' ? {} : { body }),
+  });
+  const answer = await handler(given);
+  response.writeHead(answer.status, Object.fromEntries(answer.headers));
+  response.end(Buffer.from(await answer.arrayBuffer()));
 }
 
 /** The MCP server's tools: one reads, one changes something, and one is no agent's. */
