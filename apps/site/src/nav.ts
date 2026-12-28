@@ -27,6 +27,7 @@ export const SIDEBAR: Group[] = [
       page('Node.js programs', '/docs/node'),
       page('Programs outside the desk', '/docs/bridge'),
       page('Agents', '/docs/agents'),
+      page('The copilot', '/docs/copilot'),
       page('Write an agent', '/docs/write-an-agent'),
       page('Models and MCP servers', '/docs/gateway'),
       page('Claude and other MCP clients', '/docs/mcp'),

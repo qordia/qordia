@@ -139,7 +139,7 @@ function refused(error: unknown): Response {
     throw new TypeError(message, { cause: error });
   }
   const reason = typeof details['reason'] === 'string' ? details['reason'] : code;
-  // `x-should-retry` keeps the SDKs of Anthropic and OpenAI from sending it again.
+  // `x-should-retry` keeps the SDKs of Anthropic and OpenAI from sending it again, but not the AI SDK.
   const headers = { 'qordia-refused': reason, 'x-should-retry': 'false' };
   return Response.json({ error: { type: code, message, reason } }, { status, headers });
 }

@@ -9,6 +9,7 @@ import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import { innerTexts, licenceTexts, noticesText, npmNotice } from '../licences.mjs';
+import { copilotPackages } from './copilot.mjs';
 import { PLATFORMS } from './sboms.mjs';
 
 /** @typedef {import('../licences.mjs').Notice} Notice */
@@ -155,6 +156,9 @@ function packageNotices(all, folder) {
   return noticesText(`@qordia/${folder}`, [...linked, ...bundled]);
 }
 
+/** The notices of the copilot's package. */
+const copilotNotices = async () => noticesText('@qordia/copilot', await copilotPackages());
+
 /**
  * @param {Map<string, Crate>} all
  * @param {string} service
@@ -189,6 +193,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     for (const platform of Object.keys(PLATFORMS)) runtimeNotices(all, platform);
     for (const folder of folders) packageNotices(all, folder);
     for (const service of SERVICES) serviceNotices(all, service);
+    await copilotNotices();
   } else if (rest.length === 0 && what === 'packages') {
     // pnpm packs the root's into each package that has none.
     writeFileSync(
@@ -200,6 +205,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     for (const folder of folders) {
       writeFileSync(join('packages', folder, FILE), packageNotices(all, folder));
     }
+    writeFileSync(join('packages/copilot', FILE), await copilotNotices());
   } else if (rest.length === 0 && SERVICES.includes(what)) {
     writeFileSync(FILE, serviceNotices(all, what));
   } else {

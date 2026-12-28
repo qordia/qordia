@@ -219,7 +219,7 @@ impl<'de> ::serde::Deserialize<'de> for NotifyTitle {
             })
     }
 }
-///Open an app of the desk in a new window, with a context if you give one. The user approves it first.
+///Open an app of the desk, such as a chart, in a new window, with a context for it to show if you give one. The user approves it first.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct OpenApp {
@@ -255,7 +255,7 @@ pub struct OpenedAppAppIdentifier {
     )]
     pub instance_id: ::std::option::Option<::std::string::String>,
 }
-///Have an app handle an FDC3 intent, such as ViewChart, with a context. It opens the app if need be. When several apps handle the intent, the answer lists them: call it again with the appId of one. For an intent that is a tool of its own, use that tool. The user approves it first.
+///Have an app do something by an FDC3 intent, such as StartCall, with a context. To open an app, use open_app instead. When several apps handle the intent, nothing is done and the answer lists them: call it again with the appId of one. For an intent that is a tool of its own, use that tool. The user approves it first.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct RaiseIntent {

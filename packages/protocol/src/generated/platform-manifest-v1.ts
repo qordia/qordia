@@ -92,6 +92,13 @@ export type LocalMode = 'cache' | 'memory';
  */
 export type ModeChoice = 'system' | 'light' | 'dark';
 /**
+ * The API that a model's endpoint speaks, whoever serves it.
+ *
+ * This interface was referenced by `PlatformManifest`'s JSON-Schema
+ * via the `definition` "ModelApi".
+ */
+export type ModelApi = 'anthropic-messages' | 'openai-responses' | 'openai-chat-completions';
+/**
  * A header that takes a key.
  *
  * This interface was referenced by `PlatformManifest`'s JSON-Schema
@@ -660,6 +667,10 @@ export interface AgentEndpoint {
   url: string;
   auth: EndpointAuth;
   /**
+   * For a model: what agents ask for there. An agent that reads it, as the copilot does, changes its model with the manifest alone. It does not keep an agent from asking for another model there.
+   */
+  model?: EndpointModel;
+  /**
    * For an MCP server: the tools that agents may use there, by the names the server gives them, such as `search_notes`. An agent lists each it may use as `<endpoint>__<tool>`.
    */
   tools?: {
@@ -954,4 +965,17 @@ export interface StringPackage {
    * Pins the package to one `.tgz`, given as `source`: its sha512 hash as npm writes `dist.integrity`. The package is used only if the file matches.
    */
   integrity?: string;
+}
+/**
+ * The model that agents ask for at an endpoint.
+ *
+ * This interface was referenced by `PlatformManifest`'s JSON-Schema
+ * via the `definition` "EndpointModel".
+ */
+export interface EndpointModel {
+  /**
+   * Its name in requests, such as `claude-opus-5-6` or `qwen3:8b`: at most 128 letters, digits, `-`, `_`, `.`, `:`, `/`, `@` and `+`.
+   */
+  name: string;
+  api: ModelApi;
 }

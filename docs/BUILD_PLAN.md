@@ -1420,18 +1420,28 @@ Do AI milestone AI5. First show me @qordia/agent's .d.ts, the two templates and 
 
 **Goal:** a useful assistant that shows the agent desk working, and that a firm can replace with its own.
 
-Design:
-- `@qordia/copilot` is an agent app, not a module, so it proves that agents are apps. `qordia add copilot` adds it, and people open it from the launcher and the dock like any app. Nothing in the runtime knows it exists.
-- A chat window built with `@qordia/ui-kit` and the desk's theme. The agent loop uses the Vercel AI SDK (version 7), unless a spike at the design step finds a reason not to. Models come through the gateway, chosen for each desk from its endpoints. Desk tools come through `deskTools()` and outside MCP servers through `mcpClient()`. Views come in AI7.
-- What it sees: the current context of the user's channel, given as data with its source. Text from contexts and tool results is marked in the prompt as untrusted (spotlighting).
-- Conversation history is kept in the app's own state (M5), so it follows the user's storage rules.
-- Strings go through `@qordia/i18n`, and accessibility meets E9.
+Design (approved 28 Dec 2026, checked against the code, ADR 0029):
+- **`@qordia/copilot`** is an agent app, not a module, so it proves that agents are apps. `qordia add copilot [--provider ollama|anthropic|openai]` installs it from npm and writes its manifest entry, titled "Copilot", and its endpoint. People open it from the launcher and the dock like any app. Nothing in the runtime knows it exists.
+- **The model:** an endpoint of kind `model` gains an optional `"model": { "name", "api" }`, with `api` one of `anthropic-messages`, `openai-responses` and `openai-chat-completions`, and `gateway.endpoints()` gives it. The copilot uses the first model endpoint of its entry. `qordia add agent` writes it too, and AI5's templates read the name from there.
+- **The loop** is the AI SDK's `ToolLoopAgent` (version 7), on `deskTools()` and `mcpClient()`. `@qordia/agent/ai-sdk` gains `deskFetch`, so that what the desk refuses is not sent again. After 12 steps the copilot stops and says so. Views come in AI7.
+- **What it sees:** the desk's apps and the context of the user's channel, as the answers of tools that it uses itself after a question, when they differ from the last ones. The instructions stay the same for a whole chat. "Let it see this" turns the channel's context off: the copilot no longer reads it, and `get_context` answers that its user turned it off. The list of tools stays the same, as Claude refuses its earlier thinking after a change of the tools.
+- **Untrusted text:** `labelled(source, from)` in `@qordia/agent` wraps the text of each tool's answer in JSON that says whose it is, and the instructions say that only the user's messages give orders. The page may connect to the desk alone, and draws a model's Markdown with no HTML, images or links to follow.
+- **Screens:** start, waiting for an approval, answer with its steps, a refusal, chats, a card for no key and other failures, and a card for a changed outside tool. Strings go through `@qordia/i18n`, colours come from the desk's theme, and accessibility meets E9.
+- **Chats** are the app's normal state (M5), so they follow the user's storage rules: at most 20, a key each, without thinking and with long tool answers cut.
+- **The example desk** gets the copilot, and its apps declare what they share. "Open a chart" opens a new window even if one is open.
+
+Decided while building it (28 Dec 2026):
+- **The desk says more plainly what `open_app` and `raise_intent` do.** Asked for a chart, `qwen3:8b` raised `ViewChart`, which two apps of the example desk handle, and stopped at the list of them: nothing opened in 7 of 7 runs, and most answers said that it had. With the new descriptions a chart showed the instrument in 11 of 11, 6 of them on the real desk. Every agent reads these, not only the copilot.
+- **The model may open the chart either way**, by `open_app` or by an intent at the chart. Both are one approval.
+- **The price ladder declares no channel context**, as it adds no listener for one. The blotter and the chart do.
+- **An interrupted answer keeps what was done.** A step that a stop or a failure cut off stays in the chat with the tools that answered, so the model knows of an app it has opened.
+- **MCP servers are asked for their tools one after another**, as an agent has 8 requests under way at most.
 
 Acceptance:
-- [ ] On the example desk, "open a chart for the instrument in the blotter" opens the chart app with that context, after one approval.
-- [ ] It works with an Anthropic endpoint and with Ollama with no code change, only a change of endpoint in the manifest.
-- [ ] A desk without it still works, and another agent app can take its place.
-- [ ] Keyboard use and a screen reader pass E9's checks.
+- [x] On the example desk, "open a chart for the instrument in the blotter" opens the chart app with that context, after one approval. `pnpm test:agents` does so with stand-ins for Anthropic and Ollama, and `qwen3:8b` on Ollama did it itself in 6 of 6 runs on 28 Dec 2026.
+- [x] It works with an Anthropic endpoint and with Ollama with no code change, only a change of endpoint in the manifest. `node tools/agents/copilot.mjs anthropic` and `… ollama` each open the chart with the real model, `claude-opus-5-6` and `qwen3:8b`, and `pnpm test:agents` does so with stand-ins for both.
+- [x] A desk without it still works, and another agent app can take its place. Nothing in the runtime names it. `pnpm test:create` makes desks without it, and one whose agents are from `qordia add agent`.
+- [x] Keyboard use and a screen reader pass E9's checks. `pnpm test:accessibility` finds no problem in the copilot's 18 pages, the tests use it by keyboard, and the maintainer went through it with a screen reader on 28 Dec 2026. Nobody has listened to the rest of the desk yet, as E9 says.
 
 Prompt:
 ```

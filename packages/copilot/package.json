@@ -1,0 +1,37 @@
+{
+  "name": "@qordia/copilot",
+  "version": "0.1.0-rc.3",
+  "description": "The copilot of a Qordia desk: a chat that sees what the desk's apps share and works with them, on the model the desk names.",
+  "license": "MIT OR Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/qordia/qordia.git",
+    "directory": "packages/copilot"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "files": [
+    "dist",
+    "THIRD_PARTY_NOTICES.txt"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@ai-sdk/anthropic": "4.0.128",
+    "@ai-sdk/openai": "4.0.144",
+    "@ai-sdk/openai-compatible": "3.0.112",
+    "@finos/fdc3": "3.0.1",
+    "@qordia/agent": "workspace:*",
+    "@qordia/i18n": "workspace:*",
+    "@qordia/platform": "workspace:*",
+    "@qordia/protocol": "workspace:*",
+    "@qordia/testing": "workspace:*",
+    "@qordia/ui-kit": "workspace:*",
+    "ai": "7.1.20",
+    "marked": "18.4.4"
+  }
+}

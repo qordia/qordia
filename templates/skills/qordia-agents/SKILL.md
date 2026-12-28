@@ -20,7 +20,9 @@ tools, asks its user before it changes something, calls models for it, and recor
 3. `npm run dev` opens the desk. Open a page's agent from the desk's launcher, and start a program with
    `npm start -w apps/<name>`.
 
-To make an MCP client such as Claude Desktop the agent instead, with no code, give `--client`.
+To make an MCP client such as Claude Desktop the agent instead, with no code, give `--client`. For a
+ready-made chat that opens apps and shares contexts, run `npx qordia add copilot`: its code is in a
+package, so write an agent instead where the user wants to change what it does.
 
 ## The files
 

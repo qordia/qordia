@@ -18,6 +18,10 @@
       "description": "Where it is.",
       "type": "string"
     },
+    "model": {
+      "description": "For a model: what to ask for there, if the desk's manifest says.",
+      "$ref": "../../platform-manifest.v1.json#/definitions/EndpointModel"
+    },
     "tools": {
       "description": "The tools of an MCP server that the agent may use, by the server's names. None for a model.",
       "type": "array",

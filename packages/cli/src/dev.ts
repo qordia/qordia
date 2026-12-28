@@ -150,7 +150,10 @@ interface Served {
   readonly started: Started;
 }
 
-/** The apps of `manifest` in `desk` whose page is in a project of the desk with a package.json. */
+/**
+ * The apps of `manifest` in `desk` whose page is in a project of the desk with a package.json. An npm
+ * package that is an app, such as `@qordia/copilot`, is built already.
+ */
 function builtApps(desk: string, manifest: { apps?: unknown }): Built[] {
   const apps = Array.isArray(manifest.apps) ? (manifest.apps as unknown[]) : [];
   const built: Built[] = [];
@@ -158,6 +161,7 @@ function builtApps(desk: string, manifest: { apps?: unknown }): Built[] {
     const url = (app as { details?: { url?: unknown } } | null)?.details?.url;
     if (typeof url !== 'string' || /^[a-z][a-z0-9+.-]*:/i.test(url)) return;
     const page = resolve(desk, url);
+    if (relative(desk, page).split(sep).includes('node_modules')) return;
     const project = projectOf(desk, page);
     if (project === undefined) return;
     // What Vite builds into dist/, its dev server serves from the project.

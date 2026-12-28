@@ -108,7 +108,7 @@ export class McpServer {
     const endpoint = endpoints.find(({ id, kind }) => id === this.#endpoint && kind === 'mcp');
     if (endpoint === undefined) {
       const message = `the agent may call no MCP server ${this.#endpoint}`;
-      throw new QordiaError({ code: 'not_found', message });
+      throw new QordiaError({ code: 'not_found', message, details: { reason: 'noEndpoint' } });
     }
     const client = new Client(
       { name: 'qordia-agent', version },

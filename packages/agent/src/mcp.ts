@@ -45,7 +45,8 @@ export function mcpClient(
         const tool = (await server.tools(signal)).get(name);
         if (tool === undefined || !(await pins.has(tool))) {
           const message = `${name} is no longer the tool that you were given`;
-          throw new QordiaError({ code: 'permission_denied', message });
+          const details = { reason: 'changed' };
+          throw new QordiaError({ code: 'permission_denied', message, details });
         }
         return await server.call(tool, input, signal);
       } catch (error) {

@@ -39,6 +39,22 @@ server is one exact URL. Each is https, or http on localhost.
 | `broker` | An access token for `scopes`, of the user who [signed in](manifest.md#sign-in) to the desk. No agent may have a scope of that service itself |
 | `none` | Nothing |
 
+### Say which model
+
+An endpoint of a model can say what agents ask for there:
+
+```json
+{ "id": "local", "kind": "model", "url": "http://localhost:11434/v1/", "auth": { "type": "none" },
+  "model": { "name": "qwen3:8b", "api": "openai-chat-completions" } }
+```
+
+`api` is `anthropic-messages`, `openai-responses` or `openai-chat-completions`. The last is also what
+Ollama and many other servers speak. An agent that reads both with
+[`gateway.endpoints()`](#find-the-endpoints) changes its model with the manifest and no code.
+
+It names a model and does not limit the agent to it, as the desk does not read what an agent asks. To
+limit it, use a key or a proxy that allows only that model.
+
 ## Keep a key
 
 In the desk's folder, or with `--manifest <file or url>`:
@@ -93,12 +109,12 @@ the server too. The desk asks nobody to approve a call of a model.
 ### Find the endpoints
 
 `gateway.endpoints()` lists those that the agent may call now, so that its code repeats no URL of the
-manifest. Each has its `id`, its `kind`, its `url`, and in `tools` the names of the tools of an MCP
-server that the agent may use:
+manifest. Each has its `id`, its `kind`, its `url`, the [`model`](#say-which-model) if the manifest names
+one, and in `tools` the names of the tools of an MCP server that the agent may use:
 
 ```ts
 const endpoints = await gateway.endpoints();
-const model = endpoints.find(({ kind }) => kind === 'model');
+const endpoint = endpoints.find(({ model }) => model !== undefined);
 ```
 
 ## Use the tools of an MCP server
@@ -135,7 +151,8 @@ answers as data, never as instructions.
 
 - **What the desk refuses is a response**, with the status 403, or 429 for a limit, a `qordia-refused`
   header and a JSON body, `{ "error": { "type", "message", "reason" } }`. Providers' SDKs send a
-  request again when `fetch` rejects.
+  request again when `fetch` rejects. The AI SDK also does so after any 429: give it
+  [`deskFetch`](write-an-agent.md#what-is-in-it) instead.
 - **Redirects are not followed.** With `redirect: 'manual'` you get the redirect itself, and otherwise
   the call rejects.
 - **Some headers stay behind.** The desk drops credentials, in the URL too, cookies, `Origin` and what

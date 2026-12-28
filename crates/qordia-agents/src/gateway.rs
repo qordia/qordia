@@ -9,8 +9,7 @@ mod reply;
 use core::time::Duration;
 use std::collections::BTreeMap;
 
-use qordia_core::Limit;
-use qordia_manifest::is_plain;
+use qordia_manifest::is_model_name;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use url::Url;
@@ -68,11 +67,12 @@ pub(crate) fn model(body: &[u8]) -> Option<String> {
         model: String,
     }
     let Named { model } = serde_json::from_slice(body).ok()?;
-    is_plain(&model, b"-_.:/@+", Limit::ModelNameLength).then_some(model)
+    is_model_name(&model).then_some(model)
 }
 
 #[cfg(test)]
 mod tests {
+    use qordia_core::Limit;
     use serde_json::json;
 
     use super::*;

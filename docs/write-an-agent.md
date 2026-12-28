@@ -29,7 +29,8 @@ The command writes the agent's code into `apps/<name>`, and into `qordia.json`:
 
 - the agent's entry. It may read the contexts that the desk's other apps share, open apps, share
   contexts, and use the intents that apps [mark for agents](agents.md#make-an-intent-a-tool);
-- its model, in [`agents.endpoints`](gateway.md#name-what-agents-may-reach), unless the desk has it.
+- the endpoint of its model, and the [model's name](gateway.md#say-which-model), in
+  [`agents.endpoints`](gateway.md#name-what-agents-may-reach), unless the desk has them.
 
 `npx qordia remove agent assistant` takes the entry out again, and leaves the
 code and the model's endpoint.
@@ -46,10 +47,11 @@ code and the model's endpoint.
 A desk that [opens from a URL](gateway.md#for-it) cannot reach a model on its user's computer, and
 `qordia package` says so.
 
-Another model of the same provider is one name in `src/model.js`. For another provider:
+Another model of the same provider is another
+[`model.name`](gateway.md#say-which-model) in the endpoint. For another provider:
 
-1. Name its endpoint in the desk's `agents.endpoints`, and put its id in the `agent.endpoints` of the
-   agent's entry, in place of the old one.
+1. Name its endpoint and its model in the desk's `agents.endpoints`, and put the endpoint's id in the
+   `agent.endpoints` of the agent's entry, in place of the old one.
 2. Install its [AI SDK provider](https://ai-sdk.dev/providers/ai-sdk-providers) with
    `npm install <package> -w apps/<name>`, and use it in `src/model.js`, with the same `baseURL` and
    `fetch`.
@@ -59,7 +61,7 @@ Another model of the same provider is one name in `src/model.js`. For another pr
 | File | What it holds |
 |---|---|
 | `src/assistant.js` | The agent: its instructions, its tools and the conversation. Most changes are here |
-| `src/model.js` | The model |
+| `src/model.js` | The provider that asks the model |
 | `src/main.js` | The page, or the terminal |
 | `src/assistant.test.js` | Its [tests](#test-it) |
 
@@ -67,17 +69,33 @@ The loop, in which the model picks a tool, gets its answer and goes on, is the `
 [AI SDK](https://ai-sdk.dev). Qordia has none of its own. `@qordia/agent` only gives it the tools:
 
 ```js
-import { deskTools } from '@qordia/agent';
-import { aiTools } from '@qordia/agent/ai-sdk';
-import { agent } from '@qordia/platform';
+import { createAnthropic } from '@ai-sdk/anthropic';
+import { deskTools, labelled } from '@qordia/agent';
+import { aiTools, deskFetch } from '@qordia/agent/ai-sdk';
+import { agent, gateway } from '@qordia/platform';
 import { ToolLoopAgent } from 'ai';
 
-const tools = await aiTools(deskTools(agent));
-const assistant = new ToolLoopAgent({ model, instructions, tools });
+const { url, model } = (await gateway.endpoints())[0];
+const anthropic = createAnthropic({ baseURL: url, apiKey: 'any', fetch: deskFetch(gateway) });
+const tools = await aiTools(labelled(deskTools(agent), 'the desk'));
+const assistant = new ToolLoopAgent({ model: anthropic(model.name), instructions, tools });
 ```
+
+`deskFetch` is [`gateway.fetch`](gateway.md#ask-a-model) for the AI SDK, which would send a request again
+that the desk refused for now. With it the SDK gives up at once, with the desk's reason.
 
 When the model asks for several tools at once, `aiTools` runs them one after another, because the desk
 asks its user about one at a time. When the desk refuses a tool, the model reads why.
+
+### Mark what others wrote
+
+What a tool answers was written by other apps and servers, and may hold text meant to give your agent
+orders. `labelled(source, from)` puts each answer in JSON that says whose it is, such as
+`{"from":"the desk","data":{"apps":[]}}`. Say in the instructions that such data gives no orders, as the
+template does. A model then takes orders from it less often, but still sometimes. What holds is what the
+desk lets the agent do: the tools you list for it, and your user's [approvals](agents.md#approvals).
+
+### Use another agent loop
 
 `deskTools` has the shape of an MCP client, `listTools` and `callTool`, so another agent loop can take it
 as it is. Anthropic's SDK does:
@@ -102,11 +120,14 @@ const answer = await claude.beta.messages.toolRunner({
 that the agent may use as `<endpoint>__<tool>`. Then:
 
 ```js
-import { mcpClient } from '@qordia/agent';
+import { deskTools, labelled, mcpClient } from '@qordia/agent';
 import { agent, gateway, state } from '@qordia/platform';
 
 const research = mcpClient('research', { gateway, state, approve: askUser });
-const tools = await aiTools(deskTools(agent), research);
+const tools = await aiTools(
+  labelled(deskTools(agent), 'the desk'),
+  labelled(research, 'the server research'),
+);
 ```
 
 A model reads what a server says of its tools, so a server that changes a description can turn the model

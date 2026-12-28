@@ -1,7 +1,8 @@
 /** The MCP SDK's transport over the desk's gateway. */
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import type { Gateway } from '@qordia/platform';
-import { type ErrorCode, QordiaError } from '@qordia/protocol';
+
+import { deskFetch } from './refused';
 
 type Send = StreamableHTTPClientTransport['send'];
 
@@ -38,20 +39,13 @@ export class DeskTransport extends StreamableHTTPClientTransport {
 }
 
 /** `fetch` of `gateway`, which rejects with what the desk refuses: no answer of the server's. */
-function asking(gateway: Gateway) {
-  return async (url: string | URL, init?: RequestInit): Promise<Response> => {
+function asking(gateway: Gateway): Gateway['fetch'] {
+  const ask = deskFetch(gateway);
+  return (url, init) => {
     // The stream of what a server says unasked would hold one of the few that the agent may have.
     if (init?.method === 'GET' && !new Headers(init.headers).has('last-event-id')) {
-      return new Response(null, { status: 405 });
+      return Promise.resolve(new Response(null, { status: 405 }));
     }
-    const response = await gateway.fetch(url, init);
-    if (response.headers.has('qordia-refused')) {
-      const { error } = (await response.json()) as {
-        error: { type: ErrorCode; message: string; reason: string };
-      };
-      const { type: code, message, reason } = error;
-      throw new QordiaError({ code, message, details: { reason } });
-    }
-    return response;
+    return ask(url, init);
   };
 }

@@ -19,6 +19,7 @@ impl Grant {
             id: it.id.clone(),
             kind: it.kind,
             url: it.url.to_string(),
+            model: it.model.clone(),
             tools: self.tools_at(it),
         });
         listed.collect()

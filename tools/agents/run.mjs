@@ -5,8 +5,9 @@
 // audit file, which `qordia audit verify` checks, names the agent and the user for each use of a
 // tool. A third agent changes things, as the user allows and denies it. Then machine policy keeps
 // the agents off the desk. An MCP client uses the desk through `@qordia/mcp-server` as well, and on a
-// desk of their own agents ask models and an MCP server (`gateway.mjs`). Windows only for now. See
-// docs/agents.md, docs/mcp.md and docs/gateway.md.
+// desk of their own agents ask models and an MCP server (`gateway.mjs`). Then Qordia's copilot works on
+// the example desk (`copilot.mjs`). Windows only for now. See docs/agents.md, docs/mcp.md,
+// docs/gateway.md and docs/copilot.md.
 import { deepEqual, equal, ok, rejects } from 'node:assert/strict';
 
 import { connect } from '@qordia/node';
@@ -17,6 +18,7 @@ import { build, drive, forget, testApp, testPolicy, writeDesk } from '../runtime
 import { SIGN_IN_PAGE, clickSignIn, serveSignIn } from '../sign-in/serve.mjs';
 import { signIn } from '../sign-in/user.mjs';
 import { APPROVAL, answer, approvals } from './approvals.mjs';
+import { copilot } from './copilot.mjs';
 import { gateway } from './gateway.mjs';
 import { headless, installServer, mcp } from './mcp.mjs';
 
@@ -40,6 +42,7 @@ try {
   await run('mcp', {}, (port, pid, blotter) => mcp(desk, ID, port, pid, blotter));
   await runHeadless();
   await gateway();
+  await copilot();
   await run('refused', { AgentsEnabled: false }, keepOff);
   console.log('Agents: all checks passed.');
 } finally {

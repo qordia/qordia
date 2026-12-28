@@ -8,6 +8,7 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import { run } from '../runtime/programs.mjs';
+import { copilotPackages } from './copilot.mjs';
 
 /**
  * Each platform the runtime is released for: the Rust target of its crates, which the universal
@@ -52,6 +53,29 @@ function crateSbom(out, folder, target, name) {
   renameSync(join(folder, name), join(out, name));
 }
 
+/** @typedef {{ components: { purl: string }[] }} Bom */
+
+/**
+ * `npm`, pnpm's SBOM of our packages, with what the copilot's page holds: pnpm tells only of what npm
+ * installs with a package.
+ * @param {string} npm
+ */
+async function withCopilot(npm) {
+  /** @type {unknown} */
+  const parsed = JSON.parse(npm);
+  const bom = /** @type {Bom} */ (parsed);
+  const known = new Set(bom.components.map(({ purl }) => purl));
+  const held = (await copilotPackages()).map(({ name, version, licence }) => {
+    const [short = name, group] = name.split('/').reverse();
+    const purl = `pkg:npm/${name.replaceAll('@', '%40')}@${version}`;
+    const scope = group === undefined ? {} : { group };
+    const licenses = [{ expression: licence }];
+    return { type: 'library', ...scope, name: short, version, purl, 'bom-ref': purl, licenses };
+  });
+  const components = [...bom.components, ...held.filter(({ purl }) => !known.has(purl))];
+  return JSON.stringify({ ...bom, components }, null, 2);
+}
+
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const [folder, ...rest] = process.argv.slice(2);
   if (folder === undefined || rest.length > 0) {
@@ -61,10 +85,11 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const out = resolve(folder);
   mkdirSync(out, { recursive: true });
   const npm = execFileSync('pnpm', ['sbom', '--sbom-format', 'cyclonedx', '--prod'], {
+    encoding: 'utf8',
     maxBuffer: 64 * 1024 * 1024,
     shell: process.platform === 'win32',
   });
-  writeFileSync(join(out, NPM_SBOM), npm);
+  writeFileSync(join(out, NPM_SBOM), await withCopilot(npm));
   for (const [platform, { target, msi }] of Object.entries(PLATFORMS)) {
     crateSbom(out, 'apps/shell/src-tauri', target, runtimeSbom(platform));
     if (msi !== undefined) crateSbom(out, 'apps/launcher', target, launcherSbom(msi));

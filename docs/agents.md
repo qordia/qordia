@@ -6,7 +6,8 @@ desk. What sets it apart is that the desk's manifest says what it may do, and th
 records what it does. Whatever API it calls, the same rules hold. [ADR 0023](adr/0023-agents-as-apps.md)
 has the reasons.
 
-`npx qordia add agent` writes one that runs, for you to change: see [write an agent](write-an-agent.md).
+`npx qordia add copilot` puts [Qordia's copilot](copilot.md) on a desk, and `npx qordia add agent` writes
+an agent that runs, for you to change: see [write an agent](write-an-agent.md).
 Claude Desktop, VS Code, Cursor and other MCP clients can be agents too, with no code: see
 [use the desk from an MCP client](mcp.md).
 

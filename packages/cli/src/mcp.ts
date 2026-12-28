@@ -11,14 +11,7 @@ import { SEARCH } from '@qordia/site/sections';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { z } from 'zod';
 
-import {
-  AGENT_TEMPLATES,
-  DEFAULT_AGENT_TEMPLATE,
-  DEFAULT_PROVIDER,
-  PROVIDERS,
-  type Provider,
-  addAgentApp,
-} from './add-agent-app';
+import { AGENT_TEMPLATES, DEFAULT_AGENT_TEMPLATE, addAgentApp } from './add-agent-app';
 import { addExtension } from './add-extension';
 import { addApp, addModule } from './add-web';
 import type { Added } from './adding';
@@ -26,6 +19,7 @@ import { DEFAULT_FRAMEWORK, FRAMEWORKS } from './create';
 import { deskFile } from './desk';
 import { type Docs, loadDocs, readSchema, schemaNames } from './docs';
 import { isInside } from './files';
+import { DEFAULT_PROVIDER, PROVIDERS, type Provider } from './model-endpoint';
 import { ownVersion } from './own';
 import { validation } from './validate';
 

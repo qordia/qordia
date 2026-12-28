@@ -7,6 +7,9 @@ pub struct GatewayEndpoint {
     ///Its id in the desk's manifest.
     pub id: ::std::string::String,
     pub kind: super::platform_manifest_v1::EndpointKind,
+    ///For a model: what to ask for there, if the desk's manifest says.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub model: ::std::option::Option<super::platform_manifest_v1::EndpointModel>,
     ///The tools of an MCP server that the agent may use, by the server's names. None for a model.
     pub tools: ::std::vec::Vec<::std::string::String>,
     ///Where it is.

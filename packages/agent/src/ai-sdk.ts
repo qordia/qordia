@@ -4,17 +4,18 @@
  * @packageDocumentation
  */
 import type { CallToolResult, Tool } from '@modelcontextprotocol/client';
+import { type InTurn, inTurn } from '@qordia/protocol';
 import { type ToolResultPart, type ToolSet, dynamicTool, jsonSchema } from 'ai';
 
-import type { ToolSource } from './source';
-import { type InTurn, inTurn } from './turns';
+import { type Part, type ToolSource, textOf } from './source';
+
+export { deskFetch } from './refused';
 
 type ModelOutput = ToolResultPart['output'];
 type ModelPart = Extract<
   Extract<ModelOutput, { type: 'content' }>['value'][number],
   { type: 'text' | 'file' }
 >;
-type Part = CallToolResult['content'][number];
 
 /**
  * The tools of `sources` that there are now, for the `tools` of the AI SDK's `generateText`,
@@ -67,8 +68,4 @@ function modelPart(part: Part): ModelPart {
     return { type: 'file', mediaType: part.mimeType, data: { type: 'data', data: part.data } };
   }
   return { type: 'text', text: textOf(part) };
-}
-
-function textOf(part: Part): string {
-  return part.type === 'text' ? part.text : JSON.stringify(part);
 }

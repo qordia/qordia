@@ -63,7 +63,8 @@ fn an_agent_learns_where_its_endpoints_are_and_which_tools_it_may_use_there() {
     let listed = |grant: &Grant| serde_json::to_value(grant.endpoints()).unwrap();
     let theirs = |tools: &[&str]| {
         json!([
-            { "id": "claude", "kind": "model", "url": "https://api.anthropic.com/v1/", "tools": [] },
+            { "id": "claude", "kind": "model", "url": "https://api.anthropic.com/v1/",
+              "model": { "name": "claude-opus-5-6", "api": "anthropic-messages" }, "tools": [] },
             { "id": "notes", "kind": "mcp", "url": NOTES, "tools": tools },
         ])
     };

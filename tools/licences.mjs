@@ -86,6 +86,19 @@ export function npmNotice(folder) {
   };
 }
 
+/**
+ * The notices of the npm packages whose code is in the bundle that `metafile` describes.
+ * @param {import('esbuild').Metafile} metafile
+ */
+export function bundledNotices({ outputs }) {
+  const files = Object.values(outputs).flatMap(({ inputs }) => Object.entries(inputs));
+  const folders = files.flatMap(([file, { bytesInOutput }]) => {
+    const folder = /^.*node_modules\/(?:@[^/]+\/)?[^/]+(?=\/)/.exec(file)?.[0];
+    return folder === undefined || bytesInOutput === 0 ? [] : [folder];
+  });
+  return [...new Set(folders)].sort().map(npmNotice);
+}
+
 const RULE = '='.repeat(80);
 
 /**

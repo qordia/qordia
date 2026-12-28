@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 
 import { checkName, checkOpens, issuesOf, listed, readDesk } from './adding';
-import { agentEntry, appsOf, readsNothing } from './agent-entry';
+import { type App, agentEntry, appsOf, readsNothing } from './agent-entry';
 import { editedJson } from './files';
 import {
   CLIENTS,
@@ -21,6 +21,9 @@ import {
   startsServer,
 } from './mcp-clients';
 import { signAgain } from './sign';
+
+/** The page of an app that is an npm package, whose name it gives. */
+const PACKAGE_PAGE = /^node_modules\/((?:@[^/]+\/)?[^/]+)\//;
 
 /** What a command says, a line each, and then the files that it writes. */
 export interface Change {
@@ -136,7 +139,7 @@ export async function removeAgent(
   if (at !== -1) {
     writeFileSync(manifest, without);
     lines.push(`Removed the agent ${name} from ${manifest}.`, ...signAgain(manifest));
-    lines.push(...leftOf(name, manifest, apps[at]?.agent?.endpoints ?? []));
+    lines.push(...leftOf(name, manifest, apps[at] ?? {}));
   }
   if (lines.length === 0) {
     const none = `the desk has no agent ${name}, and no client's settings name it`;
@@ -145,13 +148,19 @@ export async function removeAgent(
   return [...lines, ...skipped];
 }
 
-/** What the desk of `manifest` still has of the agent `name`, which called `endpoints`. */
-function leftOf(name: string, manifest: string, endpoints: string[]): string[] {
+/** What the desk of `manifest` still has of the agent `name`, whose entry was `app`. */
+function leftOf(name: string, manifest: string, { details, agent }: App): string[] {
   const code = join(dirname(manifest), 'apps', name);
   const lines = existsSync(code) ? [`Its code is still in ${code}: delete it if you like.`] : [];
-  return endpoints.length === 0
-    ? lines
-    : [...lines, `The desk's agents.endpoints still has what it called: ${endpoints.join(', ')}.`];
+  const [, installed] = PACKAGE_PAGE.exec(String(details?.url)) ?? [];
+  if (installed !== undefined) {
+    lines.push(`Its package is still installed: npm uninstall ${installed} takes it away.`);
+  }
+  const endpoints = agent?.endpoints ?? [];
+  if (endpoints.length > 0) {
+    lines.push(`The desk's agents.endpoints still has what it called: ${endpoints.join(', ')}.`);
+  }
+  return lines;
 }
 
 /**

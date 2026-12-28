@@ -18,3 +18,4 @@ export {
 } from './connection';
 export { QordiaError } from './error';
 export { wholePosition, wholeSize } from './pixels';
+export { type InTurn, inTurn } from './turns';

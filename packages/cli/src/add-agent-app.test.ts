@@ -4,15 +4,17 @@ import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { removeAgent } from './add-agent';
-import { type AgentTemplate, type Provider, addAgentApp } from './add-agent-app';
+import { type AgentTemplate, addAgentApp } from './add-agent-app';
 import { createDesk } from './create';
 import { newFolders, plainDesk, readJson, withModels } from './desk.fixture';
+import type { Provider } from './model-endpoint';
+import { ownVersion } from './own';
 
 const folder = newFolders('agent-app');
 
 interface Desk {
   apps: { appId: string; type: string; agent?: { tools: string[]; endpoints: string[] } }[];
-  agents: { endpoints: { id: string; url: string }[] };
+  agents: { endpoints: { id: string; url: string; model?: { name: string; api: string } }[] };
 }
 
 const deskIn = (manifest: string) => readJson(manifest) as Desk;
@@ -43,6 +45,7 @@ describe('qordia add agent, from a template', () => {
         kind: 'model',
         url: 'http://localhost:11434/v1/',
         auth: { type: 'none' },
+        model: { name: 'qwen3:8b', api: 'openai-chat-completions' },
       },
     ]);
     expect(notes.join('\n')).toMatch(/ollama pull qwen3:8b[^]*launcher/);
@@ -50,11 +53,11 @@ describe('qordia add agent, from a template', () => {
   });
 
   it.each([
-    ['web', 'anthropic', '@ai-sdk/anthropic', 'claude-opus-5-6'],
-    ['node', 'openai', '@ai-sdk/openai', 'gpt-6.3-astra'],
+    ['web', 'anthropic', '@ai-sdk/anthropic', 'anthropic-messages'],
+    ['node', 'openai', '@ai-sdk/openai', 'openai-responses'],
   ] as [AgentTemplate, Provider, string, string][])(
     'writes a %s agent with a model of %s, whose key the desk asks for',
-    async (template, provider, sdk, model) => {
+    async (template, provider, sdk, api) => {
       const manifest = plainDesk(folder());
       const { folder: added, notes } = await addAgentApp('helper', template, provider, manifest);
       expect(notes.join('\n')).toContain(`npx qordia key set ${provider}`);
@@ -64,7 +67,7 @@ describe('qordia add agent, from a template', () => {
         dependencies: { [sdk]: '^4.0.0' },
       });
       expect(textOf(added, 'src/model.js')).toContain(`from '${sdk}'`);
-      expect(textOf(added, 'src/model.js')).toContain(`'${model}'`);
+      expect(deskIn(manifest).agents.endpoints[0]?.model?.api).toBe(api);
       expect(existsSync(join(added, 'index.html'))).toBe(template === 'web');
     },
   );
@@ -78,6 +81,32 @@ describe("a desk's endpoints", () => {
     const { apps, agents } = deskIn(manifest);
     expect(agents.endpoints.map(({ id }) => id)).toEqual(['mine', 'anthropic']);
     expect(apps.map(({ agent }) => agent?.endpoints)).toEqual([['mine'], ['anthropic']]);
+  });
+
+  it('say which model to ask for, which a new agent leaves as it is', async () => {
+    const manifest = plainDesk(folder(), withModels({ mine: 'http://localhost:11434/v1/' }));
+    await addAgentApp('one', 'node', 'ollama', manifest);
+    const desk = deskIn(manifest);
+    const [mine] = desk.agents.endpoints;
+    expect(mine?.model).toEqual({ name: 'qwen3:8b', api: 'openai-chat-completions' });
+
+    const model = { name: 'gpt-oss:20b', api: 'openai-chat-completions' };
+    writeFileSync(
+      manifest,
+      JSON.stringify({ ...desk, agents: { endpoints: [{ ...mine, model }] } }),
+    );
+    const { notes } = await addAgentApp('two', 'node', 'ollama', manifest);
+    expect(notes.join('\n')).toContain('ollama pull gpt-oss:20b');
+    expect(deskIn(manifest).agents.endpoints).toEqual([{ ...mine, model }]);
+  });
+
+  it('may need the runtime of this CLI, which the desk is told if it names another', async () => {
+    const add = async (version: string) => {
+      const manifest = plainDesk(folder(), `,\n  "runtime": { "version": "${version}" }`);
+      return (await addAgentApp('helper', 'node', 'ollama', manifest)).notes.join('\n');
+    };
+    expect(await add('0.0.1')).toContain(`set its runtime.version to ${ownVersion()}`);
+    expect(await add(ownVersion())).not.toContain('runtime.version');
   });
 
   it('are not written over: a desk that would not open stays as it is', async () => {

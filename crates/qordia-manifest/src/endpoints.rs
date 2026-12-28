@@ -5,7 +5,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use qordia_core::{AppId, AppKey, Limit, Scope};
 use qordia_types::manifest_v1::{
-    self as record, AgentEndpoint, EndpointAuthType, EndpointKind, KeyHeader, ToolRisk,
+    self as record, AgentEndpoint, EndpointAuthType, EndpointKind, EndpointModel, KeyHeader,
+    ToolRisk,
 };
 use url::Url;
 
@@ -27,6 +28,8 @@ pub struct Endpoint {
     pub url: Url,
     /// How the desk signs in there.
     pub auth: EndpointAuth,
+    /// What agents ask for at a model's, if the manifest says.
+    pub model: Option<EndpointModel>,
     /// The tools of an MCP server that agents may use, by the server's names.
     pub tools: BTreeMap<String, ToolRisk>,
 }
@@ -86,6 +89,12 @@ pub fn endpoint_tool(endpoint: &str, tool: &str) -> String {
     format!("{endpoint}__{tool}")
 }
 
+/// Whether `name` could be a model's, as providers name them: `meta/llama-4@latest`, `gpt-oss:20b`.
+#[must_use]
+pub fn is_model_name(name: &str) -> bool {
+    is_plain(name, b"-_.:/@+", Limit::ModelNameLength)
+}
+
 /// The checked `agents.endpoints` of `manifest`, with their scopes among `desk`, the desk's, and
 /// apart from those for the services of `state`. One with a problem is left out.
 pub(crate) fn check(
@@ -139,6 +148,9 @@ fn endpoint(
 ) -> Option<Endpoint> {
     let url = issues.keep(address(&record.url, &at("url")));
     let auth = auth(&record.auth, at, desk, issues);
+    if let Some(model) = &record.model {
+        check_model(model, record.kind, &at("model"), issues);
+    }
     let path = at("tools");
     if record.kind == EndpointKind::Model && !record.tools.is_empty() {
         let problem = "only an MCP server has tools";
@@ -159,10 +171,27 @@ fn endpoint(
         kind: record.kind,
         url: url?,
         auth,
+        model: record.model.clone(),
         tools: tools
             .map(|(name, tool)| (name.clone(), tool.risk))
             .collect(),
     })
+}
+
+/// Checks what an endpoint of `kind` says of its `model`, at `path`.
+fn check_model(model: &EndpointModel, kind: EndpointKind, path: &str, issues: &mut Issues) {
+    if kind != EndpointKind::Model {
+        let problem = "an MCP server has no model";
+        issues.push(Issue::new(path, problem, "remove it"));
+    }
+    if !is_model_name(&model.name) {
+        let problem = format!("`{}` is not the name of a model", model.name);
+        let max = Limit::ModelNameLength.max();
+        let fix = format!(
+            "use the provider's name for it, of at most {max} letters, digits and `-_.:/@+`"
+        );
+        issues.push(Issue::new(format!("{path}.name"), problem, fix));
+    }
 }
 
 fn address(raw: &str, path: &str) -> Result<Url, Issue> {
