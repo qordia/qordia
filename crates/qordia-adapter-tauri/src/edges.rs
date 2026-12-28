@@ -16,7 +16,7 @@ use tauri::{AppHandle, Manager, Runtime};
 #[cfg(windows)]
 use shell::Held;
 #[cfg(windows)]
-pub(crate) use shell::{apply, hold, look, look_later};
+pub(crate) use shell::{apply, hold, let_go, look, look_later};
 
 /// The strips the windows are to keep, and the app bars of those that keep one.
 #[derive(Default)]
@@ -40,6 +40,10 @@ pub(crate) const fn apply<R: Runtime>(_: &WebviewWindow<R>, _: &InstanceId) {}
 /// No window keeps a strip off Windows.
 #[cfg(not(windows))]
 pub(crate) const fn hold<R: Runtime>(_: &WebviewWindow<R>, _: &InstanceId) {}
+
+/// No window keeps a strip off Windows.
+#[cfg(not(windows))]
+pub(crate) const fn let_go<R: Runtime>(_: &AppHandle<R>, _: &InstanceId) {}
 
 /// No window keeps a strip off Windows, so none needs fitting to the work area.
 #[cfg(not(windows))]
@@ -206,6 +210,24 @@ mod shell {
         tracing::info!(%instance, ?position, "a window left its strip, so it goes back");
         if let Err(error) = put(window, granted) {
             tracing::warn!(%instance, %error, "cannot put a window back in its strip");
+        }
+    }
+
+    /// Has the window of `instance` stay where its own module is about to put it, off its strip too:
+    /// [`hold`] is for moves by the system. It lasts until the window is given its strip again.
+    pub(crate) fn let_go<R: Runtime>(app: &AppHandle<R>, instance: &InstanceId) {
+        if !lock(&app.state::<Edges>().wanted).contains_key(instance) {
+            return;
+        }
+        let (windows, module) = (app.clone(), instance.clone());
+        // On the main thread, after a strip asked for before and ahead of the move.
+        let letting = app.run_on_main_thread(move || {
+            if let Some(held) = lock(&windows.state::<Edges>().bars).get_mut(&module) {
+                held.corrections = CORRECTIONS;
+            }
+        });
+        if let Err(error) = letting {
+            tracing::warn!(%instance, %error, "cannot let a window leave its strip");
         }
     }
 

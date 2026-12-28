@@ -47,7 +47,9 @@ export function grip(strings: OwnStrings, dock: Movable): HTMLButtonElement {
   made.addEventListener('pointerdown', (event) => {
     if (event.button === 0 && held === undefined) {
       const { pointerId: id, screenX, screenY, clientX, clientY } = event;
-      const grab = { x: clientX, y: clientY };
+      // From the bar's corner, which is not the window's while the dock's menu is open.
+      const bar = made.parentElement?.getBoundingClientRect() ?? { x: 0, y: 0 };
+      const grab = { x: clientX - bar.x, y: clientY - bar.y };
       held = { id, screen: { x: screenX, y: screenY }, own: byWindow(event), grab, drags: false };
       made.setPointerCapture(id);
     }

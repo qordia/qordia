@@ -24,7 +24,7 @@ function Ticker() {
 
 An app controls its own windows. It needs `apps.launch` in its
 [manifest permissions](manifest.md) to list the desk's apps (`windows.apps()`, as FDC3
-`AppMetadata`) and open windows,
+`AppMetadata` with each app's `categories`) and open windows,
 and `windows.manage` to list, control and hear of other apps'.
 
 Each window says which user channel its app is on, as `channel`, or `null`, and its

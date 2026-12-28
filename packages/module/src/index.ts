@@ -36,6 +36,7 @@ export {
   type WindowInfo,
 } from '@qordia/protocol';
 export type {
+  DeskApp,
   DeskSettings,
   NewNotification,
   NotificationAction,

@@ -89,17 +89,18 @@ await window.place(([primary]) => {
 });
 ```
 
-`window.reserveEdge({ edge, thickness })`, with the `screen.reserve` permission, keeps a strip
-along `edge` (`left`, `top`, `right` or `bottom`) of the primary monitor, `thickness` logical
-pixels deep and at most 400, for the window while it shows, and puts the window there. Windows
-then leave the strip out of every program's work area, so other windows maximise beside it, as
-beside the taskbar. On some displays the system does not fit a window maximised before the strip
-appears: the desk fits its own two seconds later, and another program's stays with its top under
-the strip until the user restores and maximises it again ([ADR 0010](adr/0010-native-calls.md)). If the window moves in the two seconds after it
-claims its strip, as the system may move it, the desk puts it back, up to three times. The desk
-gives the strip back while the window hides, and as it closes or its page reloads;
-`reserveEdge(null)` gives it back for good. It resolves with whether the desk keeps strips at all,
-which only Windows does, so elsewhere place the window yourself:
+`window.reserveEdge({ edge, thickness })`, with the `screen.reserve` permission, keeps a strip along
+`edge` (`left`, `top`, `right` or `bottom`) of the primary monitor, `thickness` logical pixels deep and
+at most 400, for the window while it shows, and puts the window there. Windows then leave the strip out
+of every program's work area, so other windows maximise beside it, as beside the taskbar. On some
+displays the system does not fit a window maximised before the strip appears: the desk fits its own two
+seconds later, and another program's stays with its top under the strip until the user restores and
+maximises it again ([ADR 0010](adr/0010-native-calls.md)). If the system moves the window in the two
+seconds after it claims its strip, the desk puts it back, up to three times. The module may move it off
+the strip, or make it larger, as the dock does for its menu, with `setBounds`: the strip stays kept. The
+desk gives the strip back while the window hides, and as it closes or its page reloads;
+`reserveEdge(null)` gives it back for good. It resolves with whether the desk keeps strips at all, which
+only Windows does, so elsewhere place the window yourself:
 
 ```ts
 const kept = await window.reserveEdge({ edge: 'left', thickness: 52 });
@@ -457,6 +458,8 @@ developer's desk allows, and while nobody is signed in it rejects with `unauthen
 it:
 - `adoptKit(css)` styles the page, then adds the page's own `css`, if any.
 - `pickList(items, label, onPick)` is a list to pick one item from, by mouse or keyboard.
+- `moveByKeys(list, buttons)` has the up and down arrow keys, Home and End move between the `buttons` in
+  `list`, as they do in a pick list.
 - `toast({ from, title, body, actions, close }, onClose)` is a notification's card, whose close
   button is named `close` for screen readers.
 - `button(text, className, onClick)` is a button. The class `q-flat` gives it no border, and a
@@ -538,19 +541,27 @@ user left it when the desk starts again, on that computer. While the monitor it 
 shows on the primary one. A desk whose `state.local.mode` is
 [`memory`](manifest.md#layouts-and-state) forgets the place as it quits.
 
-It has one button for each of the desk's apps, open or not. A line under the button says that the app is
-open, a longer one that it has several windows. Pressing the button opens the app, or brings its window
-to the front. If the app has several, they show beside the button, each with its number and its user
-channel, with a **+** that opens another. A right click, or the menu key, shows them for one window too,
-with a button that pins the app, also for an app that is not open. Escape hides them, as going to
-another window does. Pinned apps come first in the dock, in the order the user pinned them. The pins go
-with the user to their other computers if the desk has a [state service](state-service.md); if two of
-those change them while apart, the later change wins. Then come the desk's dock items, and last, on a desk
-users sign in to, a power tile if the dock is granted `auth.signOut`. Pressing it shows a
-Sign out button, which signs the user out; Escape, pressing the tile again, or going to another
-window hides it. The launcher and the settings page have a dock item each, as the notification center
-does. A user's `position` and `reserve` stay on the computer they set them on. Its
-settings, each of which applies as it changes:
+On a desk that gives its apps [`categories`](manifest.md#apps), the dock starts with an **All apps** button.
+It opens a menu of every app by name, under its categories: in the manifest's order, and last, under
+Other, the apps with none. Pressing an app there does what its button in the dock does, and the pin beside
+its name pins it. An app in a category has a button in the dock only while it is pinned or open, so a desk
+of many apps keeps a short dock. The menu opens away from the dock's edge, or under a floating dock, or
+over it where there is no room. Escape closes it, as picking an app, a press elsewhere and going to
+another window do.
+
+The dock has one button for each of the other apps, open or not. A line under the button says that the
+app is open, a longer one that it has several windows. Pressing the button opens the app, or brings its
+window to the front. If the app has several, they show beside the button, each with its number and its
+user channel, with a **+** that opens another. A right click, or the menu key, shows them for one window
+too, with a button that pins the app, also for an app that is not open. Escape hides them, as going to
+another window does. Pinned apps come first in the dock, after its menu, in the order the user pinned
+them. The pins go with the user to their other computers if the desk has a [state
+service](state-service.md); if two of those change them while apart, the later change wins. Then come
+the desk's dock items, and last, on a desk users sign in to, a power tile if the dock is granted
+`auth.signOut`. Pressing it shows a Sign out button, which signs the user out; Escape, pressing the tile
+again, or going to another window hides it. The launcher and the settings page have a dock item each, as
+the notification center does. A user's `position` and `reserve` stay on the computer they set them on.
+Its settings, each of which applies as it changes:
 
 | Setting | Values | Default |
 |---|---|---|
@@ -558,7 +569,8 @@ settings, each of which applies as it changes:
 | `size` | `small`, `medium` or `large` buttons: a dock 44, 52 or 60 pixels deep | `medium` |
 | `reserve` | `true` keeps its edge on Windows, with `screen.reserve` granted, so windows maximise beside it; not while it floats or hides | `false` |
 | `autoHide` | `true` slides it off its edge while the pointer is elsewhere and another window is active, leaving 4 pixels for the pointer to find, and back when it gets the keyboard; not on an edge beside the taskbar or another monitor, where it stays | `false` |
-| `showApps` | `false` leaves out the apps that are neither pinned nor open | `true` |
+| `showMenu` | `false` leaves out the menu, so that each app has a button whatever its categories | `true` |
+| `showApps` | `false` leaves out the apps that are neither pinned nor open. The menu still has them | `true` |
 | `pinning` | `false` leaves out the pin buttons, and the pinned apps are no longer first | `true` |
 | `showWindows` | `false` makes the dock a launcher only: it does not say which apps are open, and a button always opens another window | `true` |
 | `showChannels` | `true` puts a ring after each window's button, in its channel's colour with its number in it, or after the app's button if that has one window. Pressing the ring shows the channels to put the window on. A desk that runs on macOS turns it on, as windows have no channel menu there | `false` |

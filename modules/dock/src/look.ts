@@ -6,7 +6,7 @@ import { type DockSize, THICKNESS, type Where, isSide } from './place';
 /** The settings that place the dock. */
 export const PLACING = ['position', 'size', 'reserve', 'autoHide'] as const;
 /** The settings of what the dock shows of the apps. */
-export const APPS = ['showApps', 'pinning', 'showWindows', 'showChannels'] as const;
+export const APPS = ['showMenu', 'showApps', 'pinning', 'showWindows', 'showChannels'] as const;
 /** Every setting the dock reads. */
 export const SETTINGS = [...PLACING, ...APPS, 'showTools'] as const;
 
@@ -40,7 +40,7 @@ export function layOut({ main, apps, tools }: Bar, look: Look, locked: boolean):
   main.classList.toggle('q-dock-side', isSide(look.position));
   main.classList.toggle('q-dock-floating', look.position === 'floating');
   main.classList.toggle('q-dock-fixed', locked && look.position !== 'floating');
-  main.style.setProperty('--dock-thick', `${String(THICKNESS[look.size])}px`);
+  document.body.style.setProperty('--dock-thick', `${String(THICKNESS[look.size])}px`);
   apps.show(look);
   tools.hidden = !look.showTools;
 }

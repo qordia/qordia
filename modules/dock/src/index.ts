@@ -1,9 +1,9 @@
 /**
  * Qordia's dock: a bar along an edge of the primary monitor, or floating. It opens the desk's apps,
- * which the user can pin, marks those that are open and brings their windows to the front, can put
- * windows on other user channels, runs the buttons the desk's modules contribute, signs the user out
- * on a desk they sign in to, and can keep its edge of the screen, so windows maximise beside it, or
- * hide beyond it.
+ * which the user can pin, from a menu by category too, marks those that are open and brings their
+ * windows to the front, can put windows on other user channels, runs the buttons the desk's modules
+ * contribute, signs the user out on a desk they sign in to, and can keep its edge of the screen, so
+ * windows maximise beside it, or hide beyond it.
  *
  * @packageDocumentation
  */
@@ -13,6 +13,7 @@ import { adoptKit, onScaleChange } from '@qordia/ui-kit';
 import { PINS, appButtons } from './apps';
 import { grip } from './grip';
 import { type Bar, PLACING, SETTINGS } from './look';
+import { MENU_CSS } from './menu';
 import { CSS, group, signOutTile, tile } from './parts';
 import { failed, placeLeft, placement } from './placement';
 import { type Context, english } from './strings';
@@ -70,7 +71,7 @@ async function barOf(ctx: Context): Promise<Bar> {
   }
   const tools = itemTiles(ctx, items);
   const main = document.createElement('main');
-  main.append(buttons.element, tools);
+  main.append(buttons.menu.opener, buttons.element, tools);
   if (session !== null) {
     main.append(
       signOutTile(strings, () => {
@@ -84,10 +85,11 @@ async function barOf(ctx: Context): Promise<Bar> {
 export default defineModule({
   strings: { en: english },
   async activate(ctx) {
-    adoptKit(CSS);
+    adoptKit(CSS + MENU_CSS);
     const { module, settings, window, commands, strings } = ctx;
     const [bar, left] = await Promise.all([barOf(ctx), placeLeft(ctx)]);
-    document.body.replaceChildren(bar.main);
+    const { menu } = bar.apps;
+    document.body.replaceChildren(bar.main, menu.panel);
     const { settle, arrange, enter, relook, relayOut, movable } = placement(ctx, bar, left);
     bar.main.prepend(grip(strings, movable));
     // Listening before the dock first reads its settings, so it misses no change.
@@ -96,11 +98,12 @@ export default defineModule({
       SETTINGS.map((name) => settings.onChange(name, placing.includes(name) ? relook : relayOut)),
     );
     arrange();
-    // A floating dock is as long as its buttons need, which come and go. The bar of one along an edge
-    // always fits its window.
+    menu.panel.addEventListener('toggle', settle);
+    // A floating dock is as long as its buttons need, which come and go, and its window may be wider
+    // while its menu is open. The bar of one along an edge always fits its window.
     const { main } = bar;
     new ResizeObserver(() => {
-      if (Math.abs(main.offsetWidth - globalThis.innerWidth) > 1) {
+      if (!menu.panel.hidden || Math.abs(main.offsetWidth - globalThis.innerWidth) > 1) {
         settle();
       }
     }).observe(main);

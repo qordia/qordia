@@ -15,7 +15,7 @@ use serde_json::{Map, Value};
 
 use super::Runtime;
 use super::agents::Sent;
-use super::answers::{Answer, Reply};
+use super::answers::{Answer, DeskApp, Reply};
 use super::caller::Caller;
 use super::publishing::TeamChange;
 use super::windows::Start;
@@ -177,8 +177,9 @@ impl Runtime {
             Command::ListApps => {
                 // Those it can launch: not one that runs outside the desk.
                 let apps = self.apps().filter(|app| app.source.has_windows());
-                let apps = apps.map(qordia_fdc3::app_metadata);
-                Ok(Next::Answer(Answer::Apps(apps.collect())))
+                Ok(Next::Answer(Answer::Apps(
+                    apps.map(DeskApp::from).collect(),
+                )))
             }
             Command::LaunchApp => {
                 let app = AppId::parse(&need(args.app_id, "appId")?)?;

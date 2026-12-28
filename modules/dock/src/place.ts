@@ -43,6 +43,17 @@ export function along({ work }: Monitor, edge: Edge, thick: number): Required<Pl
   };
 }
 
+/** Where the desk keeps a dock `thick` pixels deep along `edge` of `primary`, outside the work area it leaves. */
+export function keptAlong(primary: Monitor, edge: Edge, thick: number): Required<Placement> {
+  return beyond(along(primary, edge, thick), edge, thick);
+}
+
+/** `placed`, `by` pixels further out over `edge`. */
+function beyond({ position, size }: Required<Placement>, edge: Edge, by: number) {
+  const [dx, dy] = AWAY[edge];
+  return { position: { x: position.x + dx * by, y: position.y + dy * by }, size };
+}
+
 /**
  * The place of a floating dock: its monitor's name, and how far along that monitor its corner is, from
  * 0 to 1. So it holds as the scale or the resolution changes, and as the dock gives back the strip it
@@ -139,11 +150,7 @@ export function parked(
   if (!reaches(primary, edge)) {
     return undefined;
   }
-  const shown = along(primary, edge, thick);
-  const away = thick - PEEK;
-  const [dx, dy] = AWAY[edge];
-  const { x, y } = shown.position;
-  const hidden = { position: { x: x + dx * away, y: y + dy * away }, size: shown.size };
+  const hidden = beyond(along(primary, edge, thick), edge, thick - PEEK);
   const rect = { ...hidden.position, ...hidden.size };
   return others.some(({ area }) => overlaps(area, rect)) ? undefined : hidden;
 }

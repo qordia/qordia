@@ -22,6 +22,7 @@ onTheLeft.contributes.settings.position.default = 'left';
  */
 interface Watched {
   from?: typeof manifest;
+  on?: typeof desk;
   locked?: string[];
   onReserve?: () => void;
   onSet?: () => Promise<void>;
@@ -37,7 +38,7 @@ interface Watched {
  */
 export async function watchedEdge(
   keeps: { now: boolean },
-  { from = onTheLeft, locked = [], onReserve, onSet, onMonitors, left }: Watched = {},
+  { from = onTheLeft, on = desk, locked = [], onReserve, onSet, onMonitors, left }: Watched = {},
 ) {
   const reserved: (ReservedEdge | null)[] = [];
   const placed: Placement[] = [];
@@ -81,7 +82,7 @@ export async function watchedEdge(
       await dock.activate({ ...ctx, window, settings });
     },
   });
-  const started = await createDesk(desk, {
+  const started = await createDesk(on, {
     modules: [{ manifest: from as ModuleManifest, definition: watched }],
     locked,
   });

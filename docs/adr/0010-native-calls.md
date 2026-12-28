@@ -79,7 +79,8 @@ forgotten, so the only sign that it forgot is that it takes a second registratio
   probe, which fits Windows keeping ordinary windows in work-area coordinates. So the adapter puts
   a window back in its strip as it moves or resizes in the two seconds after each claim, at most
   three times, unless it is minimised. In the probe the dock went back once for each claim and
-  stayed. A later move is left alone until the strip is kept again (below). A tool window
+  stayed. A later move is left alone until the strip is kept again (below), and so is one that the
+  window's own module asks for at any time, as the dock does to make room for its menu. A tool window
   (`WS_EX_TOOLWINDOW`) may not be moved at all; that is untested.
 - A new strip leaves the title bars of some windows out of the work area, and the desk brings back
   the windows the user cannot reach. The window host reports whether a window is maximised as it

@@ -2,17 +2,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import manifest from '../qordia-module.json';
-import { cleanUp } from './desk.fixture';
+import { cleanUp, lays } from './desk.fixture';
 import { shownAgain, watchedEdge } from './watched.fixture';
 
 afterEach(cleanUp);
-/** The page has no layout here, so this says how long the bar's buttons are. */
-const long = (width: number) =>
-  vi
-    .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
-    .mockReturnValue(new DOMRect(0, 0, width, 52));
 beforeEach(() => {
-  long(600);
+  lays(600);
 });
 
 const bar = { width: 600, height: 52 };
@@ -142,7 +137,7 @@ describe('a dock nobody moved', () => {
     const focused = vi.spyOn(document, 'hasFocus').mockReturnValue(false);
     const { placed, context } = await watchedEdge({ now: true }, { from: manifest });
     const grows = async (width: number, x: number) => {
-      long(width);
+      lays(width);
       await context.settings.set('showTools', width === 800);
       await vi.waitFor(() => {
         expect(placed.at(-1)).toMatchObject({ position: { x }, size: { width } });

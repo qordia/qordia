@@ -122,6 +122,14 @@ fn one_app(fields: &str) -> String {
 }
 
 #[test]
+fn categories_are_those_with_a_name() {
+    let text = one_app(r#", "categories": [" market data", " ", "Charts"]"#);
+    let parsed = parse(text.as_bytes(), &local()).unwrap();
+    let app = &parsed.apps()[0];
+    assert_eq!(app.listing.categories, ["market data", "Charts"]);
+}
+
+#[test]
 fn images_resolve_to_urls_other_apps_can_load() {
     let icon = |src: &str| one_app(&format!(r#", "icons": [{{"src": "{src}"}}]"#));
     let found = issues(&icon("icons/a.png"));

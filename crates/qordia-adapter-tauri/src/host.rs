@@ -98,6 +98,7 @@ impl<R: Runtime> WindowHost for TauriWindowHost<R> {
     }
 
     fn move_to(&self, instance: &InstanceId, spot: Spot) -> Result<(), HostError> {
+        edges::let_go(&self.app, instance);
         self.tell(instance, |window| put(window, spot))
     }
 
@@ -130,6 +131,7 @@ impl<R: Runtime> WindowHost for TauriWindowHost<R> {
 
     fn resize(&self, instance: &InstanceId, size: Size) -> Result<(), HostError> {
         let size = LogicalSize::new(size.width(), size.height());
+        edges::let_go(&self.app, instance);
         self.tell(instance, |window| window.set_size(size))
     }
 

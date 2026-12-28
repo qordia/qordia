@@ -327,7 +327,7 @@ pub struct App {
 }
 
 /// How an app describes itself to other FDC3 apps: the App Directory fields of its FDC3
-/// `AppMetadata`. Every image `src` is an absolute network URL.
+/// `AppMetadata`, and its categories. Every image `src` is an absolute network URL.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Listing {
     /// `version`.
@@ -336,6 +336,8 @@ pub struct Listing {
     pub tooltip: Option<String>,
     /// `description`.
     pub description: Option<String>,
+    /// `categories` that have a name, without the spaces around it.
+    pub categories: Vec<String>,
     /// `icons`.
     pub icons: Vec<Icon>,
     /// `screenshots`.

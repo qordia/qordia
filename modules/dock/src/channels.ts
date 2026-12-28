@@ -1,7 +1,7 @@
 import type { Channel } from '@finos/fdc3-standard';
 import type { WindowInfo } from '@qordia/module';
 
-import { group, labelled } from './parts';
+import { group, labelled, relabel } from './parts';
 import type { OwnStrings } from './strings';
 
 /** What the dock does when the user presses a window's channel, or one of those to put it on. */
@@ -90,9 +90,8 @@ function swatch(channel: Channel | undefined, label: string, onClick?: () => voi
 function picture(label: string): HTMLElement {
   const made = document.createElement('span');
   made.className = 'q-dock-swatch';
-  made.title = label;
   made.setAttribute('role', 'img');
-  made.setAttribute('aria-label', label);
+  relabel(made, label);
   return made;
 }
 

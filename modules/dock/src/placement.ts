@@ -2,10 +2,21 @@ import { type ModuleContext, type Monitor, QordiaError, type ReservedEdge } from
 import { failures, serially } from '@qordia/ui-kit';
 
 import { type Drag, type Shown, follow, plus } from './drag';
+import { type Folder, folder } from './fold';
 import type { Movable } from './grip';
 import { type Hider, hider } from './hide';
 import { type Bar, type Look, layOut, lengthOf, lookOf } from './look';
-import { type Spot, THICKNESS, along, floating, monitorOf, parked, spotAt, spotOf } from './place';
+import {
+  type Spot,
+  THICKNESS,
+  along,
+  floating,
+  keptAlong,
+  monitorOf,
+  parked,
+  spotAt,
+  spotOf,
+} from './place';
 
 export const failed = failures('the dock');
 
@@ -51,10 +62,17 @@ function sizeOn({ work }: Monitor, bar: Bar, look: Look) {
 }
 
 /**
- * Where the dock goes on `monitors` as `look` says: floating, at `at`, or along its edge, and
- * beyond it if `hidden`. Says too whether it can hide there.
+ * Where the dock goes on `monitors` as `look` says: floating, at `at`, or along its edge, on the strip
+ * the desk has `kept` for it, or beyond it if `hidden`. Says too on which monitor, and whether it can
+ * hide there.
  */
-function spot(monitors: Monitor[], bar: Bar, look: Look, at: Spot | undefined, hidden: boolean) {
+function spot(
+  monitors: Monitor[],
+  bar: Bar,
+  look: Look,
+  at: Spot | undefined,
+  { hidden = false, kept = false } = {},
+) {
   const [primary, ...others] = monitors;
   if (primary === undefined) {
     return undefined;
@@ -63,12 +81,17 @@ function spot(monitors: Monitor[], bar: Bar, look: Look, at: Spot | undefined, h
     const monitor = monitorOf(primary, others, at);
     const size = sizeOn(monitor, bar, look);
     const placed = floating(monitor, at, size);
-    return { placed, canHide: false, at: at ?? spotAt(monitor, placed.position, size) };
+    const now = at ?? spotAt(monitor, placed.position, size);
+    return { monitor, placed, canHide: false, at: now };
   }
   const thick = THICKNESS[look.size];
+  if (kept) {
+    const placed = keptAlong(primary, look.position, thick);
+    return { monitor: primary, placed, canHide: false, at: undefined };
+  }
   const away = parked(primary, others, look.position, thick);
   const placed = hidden && away ? away : along(primary, look.position, thick);
-  return { placed, canHide: away !== undefined, at: undefined };
+  return { monitor: primary, placed, canHide: away !== undefined, at: undefined };
 }
 
 /** Where the user left the dock before the desk last closed, if they had moved it. */
@@ -92,38 +115,71 @@ async function fresh(ctx: ModuleContext, state: Placing): Promise<Look> {
   return state.look;
 }
 
+/**
+ * Answers whether the desk keeps the strip that `look` asks for, once it has asked for it again if it
+ * `asks`: the desk then puts the dock there.
+ */
+async function keeps(
+  { module, window }: ModuleContext,
+  state: Placing,
+  look: Look,
+  asks: boolean,
+): Promise<boolean> {
+  const strip = stripOf(look);
+  if (asks) {
+    state.keepsStrips =
+      module.permissions.includes('screen.reserve') && (await window.reserveEdge(strip));
+  }
+  return strip !== null && state.keepsStrips;
+}
+
 /** One turn of placing the dock as its settings say: see `placement`. */
-async function turn(ctx: ModuleContext, bar: Bar, state: Placing, hiding: Hider): Promise<void> {
-  const { module, window } = ctx;
+async function turn(
+  ctx: ModuleContext,
+  bar: Bar,
+  state: Placing,
+  hiding: Hider,
+  folding: Folder,
+): Promise<void> {
+  const { window } = ctx;
   const { due } = state;
   state.due = undefined;
   const now = await fresh(ctx, state);
   layOut(bar, now, state.locked);
-  const strip = stripOf(now);
   if (due !== undefined) {
     // A dock that shows comes out, and hides again once the pointer is away.
     hiding.reveal();
   }
-  if (due !== undefined && module.permissions.includes('screen.reserve')) {
-    // The desk puts a dock that keeps its edge there, and keeps it again as the dock shows.
-    state.keepsStrips = await window.reserveEdge(strip);
-  }
-  const kept = strip !== null && state.keepsStrips;
+  const asks = due !== undefined || (folding.closes && state.shown.kept);
+  const kept = await keeps(ctx, state, now, asks);
   // A dock nobody moved stays in the middle, but holds still as the user presses its buttons.
   let at = kept ? undefined : (state.at ?? (document.hasFocus() ? state.rest : undefined));
-  if (!kept) {
-    await window.place((monitors) => {
-      const found = spot(monitors, bar, now, at, hiding.hidden);
-      state.canHide = found?.canHide ?? state.canHide;
-      at = found?.at;
-      return found?.placed;
-    });
+  const find = (monitors: Monitor[]) => {
+    const found = spot(monitors, bar, now, at, { hidden: hiding.hidden, kept });
+    state.canHide = found?.canHide ?? state.canHide;
+    at = found?.at;
+    return found;
+  };
+  const show = async () => {
+    if (due !== undefined) {
+      await window.show({ focus: due === 'focus' });
+    }
+  };
+  if (folding.opens) {
+    // The desk puts a dock that keeps its edge back on it as it shows.
+    await show();
+    await folding.unfold(now.position, find);
+  } else {
+    if (!kept) {
+      await (folding.closes
+        ? folding.fold(find)
+        : window.place((monitors) => find(monitors)?.placed));
+    }
+    folding.folded();
+    await show();
   }
   state.rest = at;
   state.shown = { where: now.position, at, kept };
-  if (due !== undefined) {
-    await window.show({ focus: due === 'focus' });
-  }
 }
 
 /**
@@ -148,7 +204,7 @@ async function move(
   const size = sizeOn(here, bar, floats);
   const at = follow(primary, others, drag, { ...state.shown, here, size }, dropped);
   await (dropped
-    ? ctx.window.place((monitors) => spot(monitors, bar, floats, at, false)?.placed)
+    ? ctx.window.place((monitors) => spot(monitors, bar, floats, at)?.placed)
     : ctx.window.setBounds(floating(here, at, size)));
   state.shown = { where: 'floating', at, kept: false };
 }
@@ -234,6 +290,7 @@ export function placement(ctx: ModuleContext, bar: Bar, at: Spot | undefined) {
       settle();
     },
   );
+  const folding = folder(ctx.window, bar.apps.menu);
   const remember = serially(
     () => ctx.state.set(PLACE, state.at, { sensitive: true }),
     failed('remember its place'),
@@ -241,9 +298,12 @@ export function placement(ctx: ModuleContext, bar: Bar, at: Spot | undefined) {
   const settle = serially(async () => {
     try {
       const { drag } = state;
-      await (drag
-        ? carry(ctx, bar, state, drag, { remember, relook })
-        : turn(ctx, bar, state, hiding));
+      if (drag) {
+        await carry(ctx, bar, state, drag, { remember, relook });
+        folding.folded();
+      } else {
+        await turn(ctx, bar, state, hiding, folding);
+      }
     } finally {
       bar.main.classList.toggle('q-dock-lands', state.drag?.lands === true);
     }

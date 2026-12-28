@@ -4,7 +4,7 @@
   "version": "0.1.0-rc.0",
   "engine": "~0.1.0",
   "title": "Dock",
-  "description": "Opens the desk's apps, which the user can pin, brings their windows to the front, can put those on user channels, runs the buttons the desk's modules contribute, signs the user out, and floats or lies along an edge of the screen, which it can keep.",
+  "description": "Opens the desk's apps, which the user can pin, from a menu by category too, brings their windows to the front, can put those on user channels, runs the buttons the desk's modules contribute, signs the user out, and floats or lies along an edge of the screen, which it can keep.",
   "main": "dist/index.js",
   "permissions": [
     "apps.launch",
@@ -52,11 +52,17 @@
         "title": "Hide automatically",
         "description": "Whether the dock slides off its edge while the pointer is elsewhere, and comes back when it touches the edge. Not on an edge beside the taskbar or another monitor."
       },
+      "showMenu": {
+        "type": "boolean",
+        "default": true,
+        "title": "Show the apps menu",
+        "description": "Whether a button opens a menu of the desk's apps by category, on a desk that gives them categories. An app in a category then has a button in the dock only while it is pinned or open."
+      },
       "showApps": {
         "type": "boolean",
         "default": true,
         "title": "Show the apps",
-        "description": "Whether the dock has a button for each of the desk's apps. Off, only those that are pinned or open have one."
+        "description": "Whether the dock has a button for each of the desk's apps that its menu leaves to it. Off, only those that are pinned or open have one."
       },
       "pinning": {
         "type": "boolean",

@@ -64,7 +64,7 @@ use qordia_theme::{ThemeStack, default_theme};
 use qordia_windows::{DeskText, Kind, WindowError, WindowRegistry};
 use qordia_workspace::Documents;
 
-pub use answers::{Answer, Reply};
+pub use answers::{Answer, DeskApp, Reply};
 pub use bridge::Joining;
 pub use caller::Caller;
 pub use choosing::Chosen;

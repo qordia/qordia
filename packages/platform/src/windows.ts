@@ -15,6 +15,12 @@ export interface Placement {
   size?: Size;
 }
 
+/** An app of the desk, as FDC3 describes it, and the categories its manifest entry gives. */
+export interface DeskApp extends AppMetadata {
+  /** Such as `market data` or `charts`, as the desk writes them; none if it gives none. */
+  categories?: string[];
+}
+
 /**
  * The desk's app windows. An app controls its own, and with the `windows.manage` permission
  * every app's. `close`, `move`, `resize` and `focus` resolve once the window system has been
@@ -23,9 +29,9 @@ export interface Placement {
 export interface Windows {
   /**
    * The desk's apps that open in windows, in its manifest's order, as FDC3 describes them: id,
-   * title, icons and the rest. Needs the `apps.launch` permission.
+   * title, icons and the rest, with their categories. Needs the `apps.launch` permission.
    */
-  apps(): Promise<AppMetadata[]>;
+  apps(): Promise<DeskApp[]>;
   /** Opens a window of `appId`. Needs the `apps.launch` permission. */
   open(appId: string, placement?: Placement): Promise<WindowInfo>;
   close(instanceId: string): Promise<void>;

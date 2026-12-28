@@ -41,7 +41,7 @@ export { type Platform, createPlatform } from './platform';
 export type { DeskSettings, SettingValue } from './settings';
 export type { SetOptions, State, StateOptions } from './state';
 export type { Theme } from './theme';
-export type { Placement, Windows } from './windows';
+export type { DeskApp, Placement, Windows } from './windows';
 export type { PublishOptions, Workspaces } from './workspaces';
 
 export const {
