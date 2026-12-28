@@ -85,7 +85,7 @@ const MANIFEST = 'qordia-theme.json';
  * characters, any other character a `-`.
  */
 export function themeId(name: string): string {
-  const edges = /^[.-]+|[.-]+$/g;
+  const edges = /^[.-]+|(?<![.-])[.-]+$/g;
   const id = name
     .toLowerCase()
     .replace(/[^a-z0-9.-]+/g, '-')
