@@ -1560,7 +1560,7 @@ It is a Tauri program of its own, in `prototypes/window-groups` on the maintaine
 
 **So W2 uses the lent page.** Both ways also passed these: a group of two moves in 3 ms a step and never looks more than 2 px apart; pages have the scale and size of their frame on a screen of another scale and back; maximising and restoring; a layout saved and opened with its tabs, order, front tab and groups. The lent page alone was tried with these: a group keeps its shape, with no gap, on a screen of another scale and back; and UI Automation sees one window with the tabs, their names and the page in front.
 
-With the real pointer, a tab dragged out became a window that went on with the pointer in the 6 drags that were measured, about 70 ms after the press, and was a tab again in all 11 drops on the strip. A press in a lent page gave it the keyboard in the one run that measured it right. In the first run of all, the press did not reach the frame, and we do not know why. The session was then disconnected, so a run of 20 is still to do: `cargo run -- --hands out\hands.json` in the prototype.
+With the real pointer, in a run of 20 on 29 Dec 2026, a tab dragged out became a window that went on with the pointer 20 of 20 times, about 65 ms after the press (62 to 74), and was a tab again in all 20 drops on the strip. A press in a lent page gave it the keyboard. In the first run of all, the press did not reach the frame, and we do not know why; it did not happen in the run of 20.
 
 What it did not show, so the milestones must:
 - a page with a browser profile of its own, or whose browser process ends or hangs, in a frame;
