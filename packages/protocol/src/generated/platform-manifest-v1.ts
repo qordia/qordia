@@ -916,6 +916,10 @@ export interface DeskWindows {
    * How near an edge meets another, in logical pixels, from 4 to 48. Defaults to 12.
    */
   snapDistance?: number;
+  /**
+   * Whether windows can share one frame, each a tab of it. Defaults to true.
+   */
+  tabs?: boolean;
 }
 /**
  * The team's defaults: a file (`team.v1.json`) of values for settings, keys for commands and tokens over the theme, each over the desk's own, and others over those for some of the desk's roles. Users may still give settings values of their own, unless machine policy locks them.

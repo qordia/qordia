@@ -195,11 +195,12 @@ impl Runtime {
             })
         });
         let windows: Vec<SavedWindow> = windows.collect();
+        let (snapped, tabs) = self.saved_together(&windows);
         Ok(WorkspaceSnapshot {
             schema_version: VERSION.into(),
-            snapped: self.saved_groups(&windows),
+            snapped,
             windows,
-            tabs: Vec::new(),
+            tabs,
             channels: agent.saved_channels(),
         })
     }

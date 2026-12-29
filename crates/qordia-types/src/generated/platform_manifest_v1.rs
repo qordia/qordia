@@ -626,6 +626,9 @@ pub struct DeskWindows {
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub snap_distance: ::std::option::Option<i64>,
+    ///Whether windows can share one frame, each a tab of it. Defaults to true.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub tabs: ::std::option::Option<bool>,
 }
 ///How the desk signs in to an endpoint.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]

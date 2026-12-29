@@ -9,7 +9,6 @@ use qordia_fdc3::{user_channel, user_channels};
 use qordia_manifest::App;
 use qordia_modules::{CHANNEL_BORDER, CHANNEL_ICON, CHANNEL_NAME};
 use qordia_windows::{ChannelIcon, ChannelMenu, WindowLook};
-use serde_json::Value;
 
 use super::Runtime;
 use super::agents::CHANGED;
@@ -51,18 +50,12 @@ impl Runtime {
         }
     }
 
-    /// The signs of its channel that the user has each window show, which hold while the desk is
-    /// locked, as the desk is still theirs.
+    /// The signs of its channel that the user has each window show.
     fn signs(&self) -> Signs {
-        let owner = self.owner();
-        let is_on = |name| {
-            let value = self.own_value_for(name, owner.clone());
-            value.as_ref().and_then(Value::as_bool).unwrap_or_default()
-        };
         Signs {
-            icon: is_on(CHANNEL_ICON),
-            name: is_on(CHANNEL_NAME),
-            border: is_on(CHANNEL_BORDER),
+            icon: self.is_on(CHANNEL_ICON),
+            name: self.is_on(CHANNEL_NAME),
+            border: self.is_on(CHANNEL_BORDER),
         }
     }
 
@@ -83,6 +76,7 @@ impl Runtime {
     pub(super) fn dress_tick(&self) {
         if self.redress.swap(false, Ordering::Relaxed) {
             self.snap_as_set();
+            self.share_as_set();
             for instance in self.instances_of(|_| true) {
                 self.dress(&instance);
             }

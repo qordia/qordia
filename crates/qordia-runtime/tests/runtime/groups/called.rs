@@ -43,7 +43,7 @@ pub(super) fn apart() -> (Desk, InstanceId, [InstanceId; 2]) {
 }
 
 /// The app of `by` snaps the window of `instance` to `side` of that of `to`.
-fn snap(
+pub(super) fn snap(
     desk: &Desk,
     by: &InstanceId,
     instance: &InstanceId,
@@ -73,7 +73,13 @@ fn unsnap(desk: &Desk, by: &InstanceId, instance: &InstanceId) -> Answered {
 }
 
 /// The app of `by` moves the window of `instance` with its group.
-fn move_group(desk: &Desk, by: &InstanceId, instance: &InstanceId, x: i32, y: i32) -> Answered {
+pub(super) fn move_group(
+    desk: &Desk,
+    by: &InstanceId,
+    instance: &InstanceId,
+    x: i32,
+    y: i32,
+) -> Answered {
     let position = json!({ "x": x, "y": y });
     let args = json!({ "instanceId": instance.as_str(), "position": position, "group": true });
     desk.call(by, Command::MoveWindow, &args)

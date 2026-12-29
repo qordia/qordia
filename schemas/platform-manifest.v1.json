@@ -1102,6 +1102,10 @@
         "snapDistance": {
           "description": "How near an edge meets another, in logical pixels, from 4 to 48. Defaults to 12.",
           "type": "integer"
+        },
+        "tabs": {
+          "description": "Whether windows can share one frame, each a tab of it. Defaults to true.",
+          "type": "boolean"
         }
       }
     },

@@ -299,7 +299,7 @@ impl WindowRegistry {
     /// The window of `instance` is gone, or never opened.
     fn remove(&mut self, instance: &InstanceId) {
         self.windows.remove(instance);
-        self.arrangement.leave(instance);
+        self.arrangement.remove(instance);
     }
 
     /// Number of windows, opening or open.

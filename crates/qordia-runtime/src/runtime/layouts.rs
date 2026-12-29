@@ -256,7 +256,8 @@ impl Runtime {
         let windows: Vec<(SavedWindow, InstanceId)> = reserved.collect();
         self.agent().restore(snapshot.channels, &windows);
         let monitors = self.monitors_now();
-        let together = self.join_saved(&snapshot.snapped, &windows, &monitors);
+        self.share_saved(&snapshot.tabs, &windows);
+        let together = self.join_saved(&snapshot.snapped, &snapshot.tabs, &windows, &monitors);
         let opened = windows.into_iter().filter(|(window, instance)| {
             let place = together.get(instance).copied();
             let place = place.or_else(|| restore(&window.monitor, &window.bounds, &monitors));

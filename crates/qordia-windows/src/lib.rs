@@ -29,7 +29,7 @@ pub mod fakes;
 use qordia_core::{Classify, CoreError, ErrorCode, InstanceId};
 
 pub use approving::{ApprovalText, Approver, Clicks, Written};
-pub use arrangement::{Arrangement, Places};
+pub use arrangement::{Arrangement, Places, Tabs};
 pub use edge::{Strip, along};
 pub use event::{DragEnd, HostEvent, MenuPick, PageFailure, WindowState};
 pub use geometry::{Corner, Position, Size};

@@ -110,6 +110,7 @@ impl Limit {
         match self {
             Self::WindowsPerApp
             | Self::WindowsPerGroup
+            | Self::TabsPerFrame
             | Self::ContextTypesPerIntent
             | Self::ContextTypesPerListener
             | Self::ContributionsPerModule

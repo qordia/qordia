@@ -10,11 +10,14 @@ fn with(json: &str) -> String {
 }
 
 #[test]
-fn windows_snap_as_the_desk_has_it_or_as_by_default() {
+fn windows_belong_together_as_the_desk_has_it_or_as_by_default() {
     let windows = |text: &str| parse(text.as_bytes(), &local()).unwrap().windows().clone();
     assert_eq!(windows(&manifest("", "", "")), DeskWindows::default());
-    let off = windows(&with(r#"{"snap": false, "snapDistance": 48}"#));
+    let off = windows(&with(
+        r#"{"snap": false, "snapDistance": 48, "tabs": false}"#,
+    ));
     assert_eq!((off.snap, off.snap_distance), (Some(false), Some(48)));
+    assert_eq!(off.tabs, Some(false));
 }
 
 #[test]

@@ -20,10 +20,6 @@ impl Runtime {
         to: InstanceId,
         side: Side,
     ) -> Result<(), RuntimeError> {
-        if to == *instance {
-            let why = "a window cannot be snapped to itself";
-            return Err(RuntimeError::BadCall(why.to_owned()));
-        }
         self.look_at(&[instance, &to])?;
         let beside = Beside {
             to,
@@ -113,10 +109,11 @@ impl Runtime {
         let monitors = self.monitors_now();
         let mut grouping = lock(&self.grouping);
         grouping.is_ready()?;
-        let others: Vec<&InstanceId> = grouping.told.others(instance).collect();
-        for other in &others {
+        for other in grouping.told.beside(instance) {
             self.check_control(who, other)?;
         }
+        let instance = &grouping.told.known_as(instance).clone();
+        let others: Vec<&InstanceId> = grouping.told.others(instance).collect();
         let (state, _) = self.piece(instance)?;
         let areas = others.iter().map(|other| Ok(self.piece(other)?.1.seen));
         let areas = areas.collect::<Result<Vec<_>, RuntimeError>>()?;
@@ -138,9 +135,10 @@ impl Runtime {
         lock(&self.grouping).is_ready()?;
         let registry = self.registry();
         let arrangement = registry.arrangement();
-        let each = |instance| core::iter::once(instance).chain(arrangement.others(instance));
-        let instances = instances.iter().copied();
-        let all: Vec<InstanceId> = instances.flat_map(each).cloned().collect();
+        let groups = instances
+            .iter()
+            .flat_map(|instance| arrangement.group_of(instance));
+        let all: Vec<InstanceId> = groups.cloned().collect();
         drop(registry);
         self.ports.host.report_now(&all);
         Ok(())

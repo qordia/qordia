@@ -4,6 +4,7 @@ mod asked;
 mod called;
 mod monitors;
 mod opened;
+mod tabs;
 
 use qordia_core::InstanceId;
 use qordia_permissions::Command;

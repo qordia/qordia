@@ -38,14 +38,11 @@ impl Runtime {
     /// How near windows meet as the user drags them, as the settings have it now. `None` if they do not
     /// snap together, or not on this host.
     pub(super) fn snap_distance(&self) -> Option<u32> {
-        if !self.ports.host.snaps() {
+        if !self.ports.host.snaps() || !self.is_on(SNAP_WINDOWS) {
             return None;
         }
-        let owner = self.owner();
-        let value = |name| self.own_value_for(name, owner.clone());
-        let is_on = value(SNAP_WINDOWS)?.as_bool()?;
-        let distance = u32::try_from(value(SNAP_DISTANCE)?.as_u64()?).ok()?;
-        is_on.then_some(distance)
+        let distance = self.own_value_for(SNAP_DISTANCE, self.owner())?;
+        u32::try_from(distance.as_u64()?).ok()
     }
 
     /// Has windows snap together as the settings have it. If they no longer do, no group stays.
@@ -113,20 +110,26 @@ impl Runtime {
     ) -> Result<(Corner, Size), RuntimeError> {
         let monitors = self.monitors_now();
         let mut grouping = lock(&self.grouping);
-        let (state, window) = self.piece(instance)?;
+        let instance = grouping.told.known_as(instance).clone();
+        if instance == *grouping.told.known_as(&beside.to) {
+            let why = "a window cannot be snapped to its own frame";
+            return Err(RuntimeError::BadCall(why.to_owned()));
+        }
+        let (state, window) = self.piece(&instance)?;
         let wish = beside
             .size
             .map_or(window, |size| state.sized(size).piece(window.fixed));
         let dpi = state.corner.dpi;
-        let (area, mut put) = self.room(&grouping, beside, Some(instance), wish, dpi, &monitors)?;
+        let (area, mut put) =
+            self.room(&grouping, beside, Some(&instance), wish, dpi, &monitors)?;
         if area != window.seen {
             put.push((instance.clone(), area));
         }
         if !put.is_empty() {
             self.ports.host.lay_out(&put)?;
         }
-        self.registry().snapped(instance, &beside.to);
-        self.rearranged(&mut grouping, instance);
+        self.registry().snapped(&instance, &beside.to);
+        self.rearranged(&mut grouping, &instance);
         Ok(state.framed(area))
     }
 
@@ -147,8 +150,8 @@ impl Runtime {
     }
 
     /// Where `window`, which is as large as on a monitor of `dpi`, goes to be where `beside` says, with the
-    /// windows there that make room for it, and where those go. It is that of `instance` unless it has yet to
-    /// open.
+    /// windows there that make room for it, and where those go. It is that of `instance`, which the groups know
+    /// its frame by, unless it has yet to open.
     fn room(
         &self,
         grouping: &Grouping,
@@ -178,8 +181,9 @@ impl Runtime {
             && !moved.is_empty()
         {
             let who = self.owner_of(by)?;
-            let mut windows = moved.iter();
-            if !windows.all(|(window, _)| self.check_control(who, window).is_ok()) {
+            let frames = moved.iter().map(|(window, _)| window);
+            let mut windows = frames.flat_map(|window| grouping.told.sharing(window));
+            if !windows.all(|window| self.check_control(who, window).is_ok()) {
                 return Err(RuntimeError::NoRoom);
             }
         }

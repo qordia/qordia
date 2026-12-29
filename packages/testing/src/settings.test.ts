@@ -90,10 +90,11 @@ describe('desk settings', () => {
       ['qordia.desk.locale', 'system', 'default'],
       ['qordia.desk.snapDistance', 12, 'default'],
       ['qordia.desk.snapWindows', true, 'default'],
+      ['qordia.desk.tabs', true, 'default'],
       ['qordia.desk.themeMode', 'system', 'default'],
       ['acme.toasts.seconds', 5, 'default'],
     ]);
-    expect(listed[7]?.module).toEqual({ id: 'acme.toasts', title: 'Toasts' });
+    expect(listed.at(-1)?.module).toEqual({ id: 'acme.toasts', title: 'Toasts' });
 
     await deskSettings.set('acme.toasts.seconds', 8);
     await deskSettings.set('acme.toasts.seconds', null);
@@ -121,6 +122,7 @@ describe('desk settings', () => {
       ['qordia.desk.locale', false],
       ['qordia.desk.snapDistance', false],
       ['qordia.desk.snapWindows', false],
+      ['qordia.desk.tabs', false],
       ['qordia.desk.themeMode', false],
     ];
     await expect(locks()).resolves.toEqual([...unlocked, ['acme.toasts.seconds', true]]);

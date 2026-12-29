@@ -39,9 +39,22 @@ impl WindowRegistry {
         self.arrangement.scale_by(instance);
     }
 
-    /// Has no window belong with another any more.
+    /// Has no window be snapped to another any more.
     pub fn part(&mut self) {
-        self.arrangement = Arrangement::default();
+        self.arrangement.part();
+    }
+
+    /// Has no window share its frame with another any more.
+    pub fn unshare(&mut self) {
+        self.arrangement.unshare();
+    }
+
+    /// Makes `windows` tabs of one frame, as [`Arrangement::share`] does. They may still be opening.
+    pub fn share(&mut self, windows: &[InstanceId], shown: Option<&InstanceId>) {
+        let ours = windows.iter();
+        let ours = ours.filter(|instance| self.windows.contains_key(*instance));
+        let ours: Vec<InstanceId> = ours.cloned().collect();
+        self.arrangement.share(&ours, shown);
     }
 
     /// Looks at every group, with its windows still at `places`, as [`Arrangement::settle`] does.
@@ -56,12 +69,13 @@ impl WindowRegistry {
         self.arrangement.join(ours);
     }
 
-    /// Where those of `shown` are that are at their own places.
+    /// Where those of `shown` are that are at their own places, each frame once.
     fn places(&self, shown: &[InstanceId]) -> Places {
+        let shown = shown.iter().map(|one| self.arrangement.known_as(one));
         let place = |instance: &InstanceId| match self.windows.get(instance)?.state {
             Lifecycle::Open(state) if !state.is_away() => Some((instance.clone(), state.seen)),
             _ => None,
         };
-        shown.iter().filter_map(place).collect()
+        shown.filter_map(place).collect()
     }
 }

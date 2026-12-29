@@ -4,7 +4,7 @@
 use qordia_core::{AppId, AppKey, CoreError, lock};
 use qordia_modules::{
     CHANNEL_BORDER, CHANNEL_ICON, CHANNEL_NAME, DESK_ID, Declared, LOCALE, Loaded, Registry,
-    SNAP_DISTANCE, SNAP_WINDOWS, Source, THEME_MODE,
+    SNAP_DISTANCE, SNAP_WINDOWS, Source, TABS, THEME_MODE,
 };
 use qordia_permissions::{Command, check_command};
 use qordia_types::desk_setting_changed_v1::{DeskSettingChanged, DeskSettingChangedType};
@@ -128,6 +128,13 @@ impl Runtime {
         Some(self.value_of(&declared, kept.as_ref()).0)
     }
 
+    /// Whether the runtime's own setting `name` is on for the one whose windows are open, also while the desk
+    /// is locked.
+    pub(super) fn is_on(&self, name: &str) -> bool {
+        let value = self.own_value_for(name, self.owner());
+        value.and_then(|value| value.as_bool()).unwrap_or_default()
+    }
+
     /// Tells pages what the value of the setting at `at` has become, when it is the signed-in
     /// user's, kept where the setting is now, and policy does not lock it, as then the user's
     /// value is not used: the pages with `settings.manage`, and the pages of its module, or for
@@ -221,6 +228,7 @@ impl Runtime {
             CHANNEL_BORDER => theme.channels.border.map(Value::from),
             SNAP_WINDOWS => windows.snap.map(Value::from),
             SNAP_DISTANCE => windows.snap_distance.map(Value::from),
+            TABS => windows.tabs.map(Value::from),
             _ => None,
         }
     }

@@ -3,16 +3,15 @@
 
 mod asked;
 mod called;
+mod saved;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::mem;
 
 use qordia_core::{InstanceId, lock};
 use qordia_types::windows_v1::WindowEventType;
-use qordia_types::workspace_v2::SavedWindow;
 use qordia_windows::{
-    Area, Arrangement, Corner, DragEnd, Monitor, Piece, Saved, Size, WindowState, bring_back,
-    close_up, gather, restore_together,
+    Area, Arrangement, DragEnd, Monitor, Piece, WindowState, bring_back, close_up, gather,
 };
 
 use super::Runtime;
@@ -88,8 +87,7 @@ impl Runtime {
             torn,
             ..
         } = grouping;
-        let is_other =
-            |other: &InstanceId| other != instance && told.others(instance).all(|one| one != other);
+        let is_other = |other: &InstanceId| told.group_of(instance).all(|one| one != other);
         still.retain(|other, _| is_other(other));
         torn.retain(|other, _| is_other(other));
         last.clear();
@@ -103,8 +101,8 @@ impl Runtime {
     /// The instances of the windows that are snapped together with that of `instance`.
     pub(super) fn snapped_to(&self, instance: &InstanceId) -> Vec<String> {
         let registry = self.registry();
-        let others = registry.arrangement().others(instance);
-        others.map(ToString::to_string).collect()
+        let beside = registry.arrangement().beside(instance);
+        beside.map(ToString::to_string).collect()
     }
 
     /// Tells the host which windows belong together, if that has changed, and of each that has others with
@@ -282,46 +280,6 @@ impl Runtime {
     /// Whether the user cannot change the size of the window of `instance`.
     fn is_fixed(&self, instance: &InstanceId) -> bool {
         self.app_of(instance).is_ok_and(|app| !app.resizable)
-    }
-
-    /// Makes the groups `snapped` of a layout, whose `windows` are about to open, and answers where each
-    /// of those goes that comes back with its group. Where windows do not snap, each opens alone.
-    pub(super) fn join_saved(
-        &self,
-        snapped: &[Vec<String>],
-        windows: &[(SavedWindow, InstanceId)],
-        monitors: &[Monitor],
-    ) -> BTreeMap<InstanceId, (Corner, Size)> {
-        let mut places = BTreeMap::new();
-        if self.snap_distance().is_none() {
-            return places;
-        }
-        for ids in snapped {
-            let group = windows
-                .iter()
-                .filter(|(window, _)| ids.contains(&window.instance_id));
-            let saved = group.clone().map(|(window, instance)| Saved {
-                monitor: &window.monitor,
-                bounds: &window.bounds,
-                fixed: self.is_fixed(instance),
-            });
-            let together = restore_together(&saved.collect::<Vec<_>>(), monitors);
-            let instances = group.map(|(_, instance)| instance.clone());
-            places.extend(instances.clone().zip(together.into_iter().flatten()));
-            self.registry().join(instances);
-        }
-        places
-    }
-
-    /// The groups to save with `windows`, by their ids there.
-    pub(super) fn saved_groups(&self, windows: &[SavedWindow]) -> Vec<Vec<String>> {
-        let is_saved = |id: &String| windows.iter().any(|window| window.instance_id == *id);
-        let registry = self.registry();
-        let groups = registry.arrangement().groups().iter().map(|group| {
-            let ids = group.iter().map(ToString::to_string);
-            ids.filter(is_saved).collect::<Vec<String>>()
-        });
-        groups.filter(|group| group.len() > 1).collect()
     }
 }
 
