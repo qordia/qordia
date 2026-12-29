@@ -13,6 +13,7 @@ use crate::approval_page::approval_of;
 use crate::approving::give;
 use crate::reports::{News, Reports};
 use crate::sign_in::SIGN_IN;
+use crate::strip_page::is_strip;
 use crate::{desk, instance_of};
 
 /// Hears of each failure of the page of `window`, which was just built.
@@ -64,6 +65,14 @@ fn failed<R: Runtime>(app: &AppHandle<R>, label: &str, how: PageFailure) {
         return;
     }
     tracing::warn!(label, ?how, "a page of the desk's own failed");
+    if is_strip(label)
+        && how != PageFailure::BrowserEnded
+        && let Some(frame) = app.get_webview_window(label)
+    {
+        // The pages below go on, and it asks for its tabs again.
+        frame.reload().ok();
+        return;
+    }
     let (app, label) = (app.clone(), label.to_owned());
     tauri::async_runtime::spawn_blocking(move || {
         // Before its window closes, which would say that the user closed it.

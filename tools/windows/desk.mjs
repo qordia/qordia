@@ -3,8 +3,9 @@ import { deepEqual, ok } from 'node:assert/strict';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { isDeepStrictEqual } from 'node:util';
 
-import { evaluate, openApp, poll } from '../runtime/devtools.mjs';
+import { evaluate, openApp, poll, windows } from '../runtime/devtools.mjs';
 
+/** @typedef {import('../runtime/devtools.mjs').Page} Page */
 /** @typedef {import('./pointer.mjs').Area} Area */
 /** @typedef {import('./pointer.mjs').Pointer} Pointer */
 
@@ -77,6 +78,24 @@ export function settled(pointer, apps = APPS) {
     return isDeepStrictEqual(await all(), before) ? before : undefined;
   };
   return poll(same, 20_000, 'the windows were not still');
+}
+
+/**
+ * Waits until the desk says that `key` of each app's window is as in `expected`, or for windows that are
+ * together, that there are so many.
+ * @param {Page} page
+ * @param {'state' | 'snapped' | 'tabs' | 'shown'} key
+ * @param {Record<string, string | number | boolean>} expected
+ */
+export async function become(page, key, expected) {
+  const said = async () => {
+    const all = (await windows(page)).map((window) => {
+      const value = window[key];
+      return [window.appId, Array.isArray(value) ? value.length : value];
+    });
+    return isDeepStrictEqual(Object.fromEntries(all), expected) || undefined;
+  };
+  await poll(said, 10_000, `${key} was not ${JSON.stringify(expected)}`);
 }
 
 /**

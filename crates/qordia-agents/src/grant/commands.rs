@@ -74,6 +74,8 @@ impl Grant {
             | Command::GetUser
             | Command::KeepCopy
             | Command::SaveAppState
+            // The user's keys, which its page left.
+            | Command::SwitchTab
             | Command::WatchEvents => Asked::Own,
             _ => Asked::Never,
         }

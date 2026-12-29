@@ -34,6 +34,11 @@ export interface Strings<Name extends string = string> {
 /** The scripts written right to left, by their ISO 15924 codes. */
 const RIGHT_TO_LEFT = new Set(['Adlm', 'Arab', 'Hebr', 'Nkoo', 'Rohg', 'Syrc', 'Thaa']);
 
+/** The direction that the script of `locale` runs in. */
+export function direction(locale: string): 'ltr' | 'rtl' {
+  return RIGHT_TO_LEFT.has(new Intl.Locale(locale).maximize().script ?? '') ? 'rtl' : 'ltr';
+}
+
 /** A placeholder: a name of letters and digits, starting with a letter, in braces. */
 const PLACEHOLDER = /\{([A-Za-z][A-Za-z0-9]*)\}/g;
 
@@ -59,7 +64,7 @@ export function createStrings(chain: readonly string[], given: Catalogs, own: Ca
   return {
     locale,
     userLocale,
-    dir: RIGHT_TO_LEFT.has(new Intl.Locale(locale).maximize().script ?? '') ? 'rtl' : 'ltr',
+    dir: direction(locale),
     text(name, values = {}) {
       for (const { at, catalogs } of found) {
         for (const catalog of catalogs) {

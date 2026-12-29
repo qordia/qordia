@@ -152,7 +152,10 @@ mod shell {
     }
 
     fn primary<R: Runtime>(window: &WebviewWindow<R>) -> tauri::Result<Option<Monitor>> {
-        Ok(window.primary_monitor()?.as_ref().map(crate::host::monitor))
+        Ok(window
+            .primary_monitor()?
+            .as_ref()
+            .map(crate::screen::monitor))
     }
 
     /// Registers `window` as an app bar, or again if the shell has forgotten it, has it keep
@@ -277,15 +280,20 @@ mod shell {
         }
     }
 
-    /// Fits `window` as [`misfit`] says, if it is an app's or a module's.
+    /// Fits `window` as [`misfit`] says, if it shows the pages of apps or a module's.
     fn fit<R: Runtime>(window: &WebviewWindow<R>) -> tauri::Result<()> {
-        let Some((_, instance)) = crate::page_of(window.label()) else {
+        let label = window.label();
+        if crate::page_of(label).is_none() && !crate::strip_page::is_strip(label) {
             return Ok(());
-        };
+        }
         let Some(area) = misfit(window)? else {
             return Ok(());
         };
-        tracing::info!(%instance, ?area, "a maximised window did not fit the work area, so it is fitted");
+        tracing::info!(
+            label,
+            ?area,
+            "a maximised window did not fit the work area, so it is fitted"
+        );
         set_quietly(window, area)
     }
 
@@ -299,9 +307,9 @@ mod shell {
         let Some(monitor) = window.current_monitor()? else {
             return Ok(None);
         };
-        let outer = crate::host::area(window.outer_position()?, window.outer_size()?);
+        let outer = crate::screen::area(window.outer_position()?, window.outer_size()?);
         let work = monitor.work_area();
-        let work = crate::host::area(work.position, work.size);
+        let work = crate::screen::area(work.position, work.size);
         Ok(fitted(outer, window.inner_size()?.width, work))
     }
 
@@ -319,7 +327,7 @@ mod shell {
             return Ok(());
         };
         let set = hwnd.SetWindowPos(winsafe::HwndPlace::None, at, size, quietly);
-        set.map_err(|error| std::io::Error::other(error).into())
+        set.map_err(crate::showing::refused)
     }
 
     fn lies_at<R: Runtime>(window: &WebviewWindow<R>, area: Area) -> bool {

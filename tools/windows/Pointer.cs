@@ -121,6 +121,11 @@ public static class Pointer {
     return Say(seen.Left, seen.Top, seen.Right, seen.Bottom);
   }
 
+  // Whether the user sees a window of that title at all.
+  public static bool Shows(uint pid, string title) {
+    return Look(pid, title) != IntPtr.Zero;
+  }
+
   public static uint Dpi(uint pid, string title) {
     return GetDpiForWindow(Find(pid, title));
   }
@@ -235,22 +240,28 @@ public static class Pointer {
     Thread.Sleep(300);
   }
 
-  // Opens the menu of the window that has the keyboard with Alt+Space, and types `letters`, each of which
-  // picks an item.
-  public static string Menu(uint pid, string title, string letters) {
+  static readonly Dictionary<string, ushort> Codes = new Dictionary<string, ushort> {
+    { "alt", 0x12 }, { "ctrl", 0x11 }, { "shift", 0x10 }, { "delete", 0x2E }, { "enter", 0x0D },
+    { "left", 0x25 }, { "right", 0x27 }, { "space", 0x20 }, { "tab", 0x09 }, { "f4", 0x73 },
+    { "f6", 0x75 }, { "f10", 0x79 },
+  };
+
+  // Presses the last of `keys` while the ones before it are down, as in "ctrl shift tab", in the window that
+  // has the keyboard. If that opens a menu, `letters` each pick an item of it.
+  public static string Type(uint pid, string title, string keys, string letters) {
     if (!IsInFront(pid, title)) throw new Exception(title + " does not have the keyboard");
-    Hold(0x12, true);
-    Press(0x20);
-    Hold(0x12, false);
+    // The code of the key of a letter or a digit is that of its capital.
+    ushort[] codes = keys.Split(' ').Select(key => Codes.ContainsKey(key) ? Codes[key] : key[0]).ToArray();
+    foreach (ushort code in codes) Hold(code, true);
+    foreach (ushort code in codes.Reverse()) Hold(code, false);
     foreach (char letter in letters) {
       Thread.Sleep(300);
       if (FindWindow("#32768", null) == IntPtr.Zero) throw new Exception("no menu is open for " + letter);
-      // The code of a letter's key is that of its capital.
       Press(letter);
     }
     Thread.Sleep(700);
     if (FindWindow("#32768", null) != IntPtr.Zero) throw new Exception("a menu is still open");
-    return Seen(pid, title);
+    return keys;
   }
 
   static void Press(ushort key) {

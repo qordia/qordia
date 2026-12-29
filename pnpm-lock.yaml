@@ -682,6 +682,15 @@ importers:
         specifier: 12.3.2
         version: 12.3.2
 
+  packages/strip:
+    dependencies:
+      '@qordia/i18n':
+        specifier: workspace:*
+        version: link:../i18n
+      '@qordia/protocol':
+        specifier: workspace:*
+        version: link:../protocol
+
   packages/testing:
     dependencies:
       '@finos/fdc3-standard':

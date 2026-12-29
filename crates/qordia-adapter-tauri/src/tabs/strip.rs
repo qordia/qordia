@@ -1,0 +1,178 @@
+//! The windows that show the pages of others, and the strips of tabs in them.
+
+use std::sync::Arc;
+
+use qordia_core::{InstanceId, Srgb8, hex};
+use qordia_sys_windows::ask_for_menu;
+use qordia_types::strip_v1::{StripAction, StripAsk, StripChannel, StripState, StripTab};
+use qordia_windows::{Kind, Size, TabAsk, TabLook, Tabs, WindowLook};
+use tauri::ipc::{Channel, Invoke};
+use tauri::webview::NewWindowResponse;
+use tauri::{AppHandle, Manager, Runtime, Webview, WebviewUrl, WebviewWindowBuilder};
+
+use super::{close, known, settle_soon};
+use crate::environment::{Profile, build_window};
+use crate::frame::DeskFrame;
+use crate::reports::{News, Reports};
+use crate::showing::hwnd_of;
+use crate::strip_page::{HEIGHT, PATH};
+use crate::theme::THEME_SCHEME;
+use crate::webview::address;
+use crate::{scheme_origin, window_of};
+
+/// Makes a frame more on a worker, hidden. It is of use once its strip has loaded.
+pub(super) fn build<R: Runtime>(app: &AppHandle<R>) {
+    let (app, label) = (app.clone(), known(app).add_frame());
+    tauri::async_runtime::spawn_blocking(move || {
+        let Err(error) = open(&app, &label) else {
+            return;
+        };
+        tracing::warn!(label, error, "cannot make a window for tabs");
+        {
+            let mut known = known(&app);
+            known.frames.remove(&label);
+            known.has_failed = true;
+        }
+        if let Some(window) = app.get_webview_window(&label) {
+            window.destroy().ok();
+        }
+        settle_soon(&app);
+    });
+}
+
+fn open<R: Runtime>(app: &AppHandle<R>, label: &str) -> Result<(), String> {
+    let page = address(&format!("{}{PATH}", scheme_origin(THEME_SCHEME)));
+    let page = page.map_err(|error| error.to_string())?;
+    let (stays, least) = (page.clone(), Size::min(Kind::App));
+    let height = f64::from(least.height()) + f64::from(HEIGHT);
+    let builder = WebviewWindowBuilder::new(app, label, WebviewUrl::External(page))
+        .visible(false)
+        .focused(false)
+        .min_inner_size(least.width().into(), height)
+        .on_navigation(move |url| *url == stays)
+        .on_new_window(|_, _| NewWindowResponse::Deny);
+    build_window(builder, &Profile::desk(), app).map(drop)
+}
+
+/// Has the strip of the frame labelled `label` show its tabs as they are now.
+pub(super) fn tell<R: Runtime>(app: &AppHandle<R>, label: &str) {
+    let Some(tabs) = known(app).tabs_in(label).cloned() else {
+        return;
+    };
+    let looks = app.state::<DeskFrame>();
+    let windows = tabs.windows().iter();
+    let shown = windows.map(|instance| {
+        let look = window_of(app, instance).and_then(|own| looks.look(own.label()));
+        tab(instance, look)
+    });
+    let shown = shown.collect();
+    let told = {
+        let mut known = known(app);
+        let Some(how) = known.how.clone() else { return };
+        let state = StripState {
+            lang: how.text.lang,
+            label: how.text.tabs,
+            close: how.close_buttons.then_some(how.text.close),
+            tabs: shown,
+            shown: tabs.shown().to_string(),
+        };
+        let frame = known.frames.get_mut(label);
+        let Some(frame) = frame.filter(|frame| frame.told.as_ref() != Some(&state)) else {
+            return;
+        };
+        frame.told = Some(state.clone());
+        frame.strip.clone().map(|strip| (strip, state))
+    };
+    if let Some((strip, state)) = told
+        && let Err(error) = strip.send(state)
+    {
+        tracing::debug!(label, %error, "a strip is gone");
+    }
+}
+
+fn tab(instance: &InstanceId, look: Option<WindowLook>) -> StripTab {
+    let WindowLook { by_agent, tab, .. } = look.unwrap_or_default();
+    let TabLook {
+        title,
+        icon,
+        channel,
+    } = tab;
+    let channel = channel.map(|(name, Srgb8 { red, green, blue })| StripChannel {
+        color: format!("#{}", hex(&[red, green, blue])),
+        name,
+    });
+    StripTab {
+        instance_id: instance.to_string(),
+        title,
+        icon,
+        channel,
+        by_agent,
+    }
+}
+
+/// Runs a call of a strip's page, which only the windows of strips may make.
+pub(crate) fn invoked<R: Runtime>(invoke: Invoke<R>) -> bool {
+    let calls: fn(Invoke<R>) -> bool = tauri::generate_handler![watch_strip, ask_strip];
+    calls(invoke)
+}
+
+/// `watch_strip`: what the strip shows goes down `channel`, now and after each change.
+#[tauri::command]
+async fn watch_strip<R: Runtime>(webview: Webview<R>, channel: Channel<StripState>) {
+    let app = webview.app_handle();
+    if let Some(frame) = known(app).frames.get_mut(webview.label()) {
+        frame.strip = Some(channel);
+        // One that has loaded again knows nothing.
+        frame.told = None;
+    }
+    settle_soon(app);
+}
+
+/// Brings the tab of `instance` to the front.
+fn show<R: Runtime>(app: &AppHandle<R>, instance: &InstanceId) {
+    let reports = app.state::<Arc<Reports>>();
+    reports.add(instance.clone(), News::TabAsked(TabAsk::Show));
+}
+
+/// Brings the tab of `instance` to the front, and gives its page the keyboard.
+pub(super) fn enter<R: Runtime>(app: &AppHandle<R>, instance: &InstanceId) {
+    let is_front = {
+        let mut known = known(app);
+        known.wanted = Some(instance.clone());
+        known.in_front_of(instance).is_some()
+    };
+    if is_front {
+        // Nothing else changes.
+        settle_soon(app);
+    } else {
+        show(app, instance);
+    }
+}
+
+/// `ask_strip`: what the user asks of one of the strip's tabs. Of any other it does nothing, as the tab may
+/// have just gone.
+#[tauri::command]
+async fn ask_strip<R: Runtime>(webview: Webview<R>, ask: StripAsk) {
+    let (app, label) = (webview.app_handle(), webview.label());
+    let Ok(instance) = InstanceId::parse(&ask.instance_id) else {
+        return;
+    };
+    let is_in = |tabs: &Tabs| tabs.windows().contains(&instance);
+    if !known(app).tabs_in(label).is_some_and(is_in) {
+        return;
+    }
+    match (ask.what, ask.menu) {
+        (StripAction::Show, _) => show(app, &instance),
+        (StripAction::Page, _) => enter(app, &instance),
+        (StripAction::Close, _) => close(app, &[instance]),
+        (StripAction::Menu, Some(menu)) => {
+            known(app).menu = Some((instance, menu));
+            let window = app.get_webview_window(label);
+            let hwnd = window.as_ref().and_then(hwnd_of);
+            if let Some(Err(error)) = hwnd.map(|hwnd| ask_for_menu(hwnd.ptr().addr())) {
+                tracing::warn!(label, %error, "a tab has no menu");
+            }
+        }
+        (StripAction::Menu, None) => {}
+    }
+}

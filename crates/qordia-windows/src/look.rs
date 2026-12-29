@@ -6,7 +6,7 @@ use qordia_types::theme_v1::Backdrop;
 use crate::tabbing::TabLook;
 
 /// What tells an app's window from the desk's others.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct WindowLook {
     /// Its title.
     pub title: String,

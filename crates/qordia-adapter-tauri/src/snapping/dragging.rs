@@ -7,17 +7,17 @@ use std::time::Instant;
 
 use qordia_core::{InstanceId, lock};
 use qordia_sys_windows::{Drag, Edge, Rect, drags_outline, is_arranged, on_drag};
-use qordia_windows::{Area, DragEnd, Held, Kind, Piece, Side, WindowState};
+use qordia_windows::{Area, DragEnd, Held, Piece, Side, WindowState};
 use tauri::{AppHandle, Manager, Runtime, WebviewWindow, Window};
 use winsafe::{DwmAttr, GetAsyncKeyState, HWND, co};
 
 use super::placing::{Border, put, visible_area};
-use super::{Shown, Together, all_shown, handle};
-use crate::host::monitors;
-use crate::page_of;
+use super::{Shown, Together, all_shown, arrangement};
 use crate::reports::{News, Reports, place};
-use crate::seen::seen;
-use crate::showing::system_handle;
+use crate::screen::monitors;
+use crate::seen::{seen, shows_apps};
+use crate::showing::{hwnd_of, made_handle};
+use crate::tabs::known_as;
 
 /// The windows that the user has hold of. However that ends, the runtime hears of it as this drops.
 struct Dragged<R: Runtime> {
@@ -40,21 +40,25 @@ struct Dragged<R: Runtime> {
     steps: (u32, Duration),
 }
 
-/// Has `window`, if it is an app's, meet others and take its group along as the user drags it.
+/// Has `window`, if it shows the pages of apps, meet others and take its group along as the user drags it.
 pub(crate) fn window_ready<R: Runtime>(window: &Window<R>) {
-    let Some((Kind::App, instance)) = page_of(window.label()) else {
+    let label = window.label().to_owned();
+    if !shows_apps(&label) {
+        return;
+    }
+    let Some(hwnd) = made_handle(window) else {
         return;
     };
-    let hwnd = window.hwnd().ok().and_then(|ours| system_handle(ours.0));
-    let Some(hwnd) = hwnd else { return };
     let app = window.app_handle().clone();
     let dragged = RefCell::new(None);
-    let of = instance.clone();
+    let its = label.clone();
     let heard = move |what: Drag<'_>| {
         // Out of it meanwhile, as moving windows has the system tell them.
         let mut had: Option<Dragged<R>> = dragged.take();
         match (what, &mut had) {
-            (Drag::Began, _) => had = Dragged::begin(&app, &of),
+            (Drag::Began, _) => {
+                had = known_as(&app, &its).and_then(|instance| Dragged::begin(&app, &instance));
+            }
             (Drag::Moving(to), Some(had)) => had.step(to, None),
             (Drag::Sizing { across, down, to }, Some(had)) => had.step(to, Some([across, down])),
             (Drag::Ended, Some(ending)) => {
@@ -66,7 +70,7 @@ pub(crate) fn window_ready<R: Runtime>(window: &Window<R>) {
         dragged.replace(had);
     };
     if let Err(error) = on_drag(hwnd.ptr().addr(), heard) {
-        tracing::warn!(%instance, %error, "a window meets no other as the user drags it");
+        tracing::warn!(label, %error, "a window meets no other as the user drags it");
     }
 }
 
@@ -76,7 +80,7 @@ impl<R: Runtime> Dragged<R> {
         let distance = lock(&app.state::<Together>().how).as_ref()?.distance;
         let window = seen(app, instance)?;
         let (hwnd, state) = shown(&window)?;
-        let arrangement = lock(&app.state::<Together>().arrangement).clone();
+        let arrangement = arrangement(app);
         // One that is maximised, or that the system snapped, gets its own size back, and is not where
         // its group is.
         let is_away = state.is_away() || state.aside;
@@ -240,7 +244,7 @@ const fn side(edge: Edge) -> Side {
 /// `window` and where it is, if the user can see it: not one that is hidden, minimised, or on another
 /// virtual desktop.
 pub(super) fn shown<R: Runtime>(window: &WebviewWindow<R>) -> Option<(HWND, WindowState)> {
-    let hwnd = handle(window)?;
+    let hwnd = hwnd_of(window)?;
     if !hwnd.IsWindowVisible() || hwnd.IsIconic() || is_cloaked(&hwnd) {
         return None;
     }

@@ -11,6 +11,8 @@ use url::Url;
 use crate::brand::Brand;
 use crate::making::build;
 use crate::reports::{News, Reports};
+#[cfg(windows)]
+use crate::tabs;
 use crate::webview::{address, page_address};
 use crate::{window_label, window_of};
 
@@ -49,6 +51,8 @@ pub(crate) fn rebuild<R: Runtime>(
         // It may have closed as soon as it opened.
         if closes || made.is_err() || window_of(&app, &spec.instance).is_none() {
             clear(&app, &spec).ok();
+            #[cfg(windows)]
+            tabs::closing(&app, core::slice::from_ref(&spec.instance));
             reports.add(spec.instance, News::Closed);
         } else {
             // Where it is now, which may not be where the other was.
@@ -74,6 +78,10 @@ fn replace<R: Runtime>(
     };
     clear(app, spec)?;
     let window = build(app, spec, page, keyboard)?;
+    #[cfg(windows)]
+    if spec.kind == Kind::App {
+        tabs::opened(&window, &spec.instance, spec.tab);
+    }
     let put = minimised.and_then(|placed| match placed {
         // One that is hidden with the other apps would show.
         Some(placed) if window.is_visible()? => minimised::put(&window, placed),
@@ -122,7 +130,7 @@ mod minimised {
     use tauri::{Runtime, WebviewWindow};
     use winsafe::{WINDOWPLACEMENT, co};
 
-    use crate::showing::handle;
+    use crate::showing::{handle, refused};
 
     /// How the system has `window`, if it is minimised.
     pub(super) fn of<R: Runtime>(
@@ -132,7 +140,7 @@ mod minimised {
             return Ok(None);
         };
         let mut placed = WINDOWPLACEMENT::default();
-        window.GetWindowPlacement(&mut placed).map_err(other)?;
+        window.GetWindowPlacement(&mut placed).map_err(refused)?;
         Ok((placed.showCmd == co::SW::SHOWMINIMIZED).then_some(placed))
     }
 
@@ -145,11 +153,7 @@ mod minimised {
             return Ok(());
         };
         placed.showCmd = co::SW::SHOWMINNOACTIVE;
-        hwnd.SetWindowPlacement(&placed).map_err(other)
-    }
-
-    fn other(error: co::ERROR) -> tauri::Error {
-        std::io::Error::other(error).into()
+        hwnd.SetWindowPlacement(&placed).map_err(refused)
     }
 }
 

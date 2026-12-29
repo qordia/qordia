@@ -39,6 +39,7 @@ pub use generated::ipc_qordia_setting_changed_v1 as setting_changed_v1;
 pub use generated::ipc_qordia_shortcut_info_v1 as shortcut_info_v1;
 pub use generated::ipc_qordia_state_event_v1 as state_event_v1;
 pub use generated::ipc_qordia_strings_v1::StringsInfo;
+pub use generated::ipc_qordia_strip_v1 as strip_v1;
 pub use generated::ipc_qordia_theme_changed_v1 as theme_changed_v1;
 pub use generated::ipc_qordia_user_v1::User;
 pub use generated::ipc_qordia_windows_v1 as windows_v1;

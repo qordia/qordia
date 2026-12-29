@@ -1,6 +1,6 @@
 //! Windows of apps that meet each other as the user drags them, and that stay together once they do, on
 //! Windows (ADR 0030). Which belong together, the runtime says. Everything here but [`snap`],
-//! [`arrange`] and [`lay_out`] is for the main thread, which owns the windows.
+//! [`arrange`], [`arrangement`] and [`lay_out`] is for the main thread, which owns the windows.
 
 mod dragging;
 mod naming;
@@ -15,10 +15,10 @@ use tauri::{AppHandle, Manager, Runtime, WebviewWindow};
 use winsafe::{HWND, HwndPlace, POINT, SIZE, co};
 
 use crate::seen::{all_seen, seen};
-use crate::showing;
+use crate::showing::hwnd_of;
 
 pub(crate) use dragging::{is_cloaked, window_ready};
-pub(crate) use naming::others_by_title;
+pub(crate) use naming::{others_by_title, others_to_share};
 pub(crate) use placing::visible_area;
 
 /// What the adapter knows of windows that belong together.
@@ -55,7 +55,12 @@ pub(crate) fn is_in_group<R: Runtime>(app: &AppHandle<R>, instance: &InstanceId)
     !app.state::<Together>().others(instance).is_empty()
 }
 
-/// `WindowHost::arrange`.
+/// Which windows belong together, as the runtime said last.
+pub(crate) fn arrangement<R: Runtime>(app: &AppHandle<R>) -> Arrangement {
+    lock(&app.state::<Together>().arrangement).clone()
+}
+
+/// Has windows belong together as `arrangement` says.
 pub(crate) fn arrange<R: Runtime>(app: &AppHandle<R>, arrangement: &Arrangement) {
     let together = app.state::<Together>();
     arrangement.clone_into(&mut lock(&together.arrangement));
@@ -76,11 +81,7 @@ pub(crate) fn lay_out<R: Runtime>(
     })
 }
 
-fn handle<R: Runtime>(window: &WebviewWindow<R>) -> Option<HWND> {
-    showing::handle(window).ok().flatten()
-}
-
-/// The window of an app that the user sees at its own place.
+/// The window of an app that the user sees.
 struct Shown<R: Runtime> {
     instance: InstanceId,
     window: WebviewWindow<R>,
@@ -98,8 +99,13 @@ impl<R: Runtime> Shown<R> {
 
 /// The windows of apps that the user sees at their own places.
 fn all_shown<R: Runtime>(app: &AppHandle<R>) -> impl Iterator<Item = Shown<R>> {
+    all_visible(app).filter(|shown| !shown.state.is_away())
+}
+
+/// Those and the ones that are maximised.
+fn all_visible<R: Runtime>(app: &AppHandle<R>) -> impl Iterator<Item = Shown<R>> {
     all_seen(app).filter_map(|(instance, window)| {
-        let (hwnd, state) = dragging::shown(&window).filter(|(_, state)| !state.is_away())?;
+        let (hwnd, state) = dragging::shown(&window)?;
         Some(Shown {
             instance,
             window,
@@ -111,7 +117,7 @@ fn all_shown<R: Runtime>(app: &AppHandle<R>) -> impl Iterator<Item = Shown<R>> {
 
 /// `window`, unless it is minimised, maximised or full screen.
 fn at_own_place<R: Runtime>(window: &WebviewWindow<R>) -> Option<HWND> {
-    let hwnd = handle(window)?;
+    let hwnd = hwnd_of(window)?;
     let is_away = hwnd.IsIconic() || hwnd.IsZoomed() || window.is_fullscreen().unwrap_or(false);
     (!is_away).then_some(hwnd)
 }
@@ -131,11 +137,14 @@ pub(crate) fn changed<R: Runtime>(window: &WebviewWindow<R>, instance: &Instance
     let others = others.filter_map(|other| Some((seen(app, &other)?, other)));
     let others: Vec<(WebviewWindow<R>, InstanceId)> = others.collect();
     // Before they are, as each comes here for itself.
-    for instance in others.iter().map(|(_, other)| other).chain([instance]) {
+    let arrangement = arrangement(app);
+    let all = others.iter().map(|(_, other)| other).chain([instance]);
+    // Of a frame each tab, as the groups know it by another one once that leaves.
+    for tab in all.flat_map(|known_as| arrangement.sharing(known_as)) {
         if is_minimised {
-            minimised.insert(instance.clone());
+            minimised.insert(tab.clone());
         } else {
-            minimised.remove(instance);
+            minimised.remove(tab);
         }
     }
     drop(minimised);
@@ -147,7 +156,7 @@ pub(crate) fn changed<R: Runtime>(window: &WebviewWindow<R>, instance: &Instance
     // Each that came back took the keyboard.
     if !is_minimised
         && !others.is_empty()
-        && let Some(hwnd) = handle(window)
+        && let Some(hwnd) = hwnd_of(window)
     {
         hwnd.SetForegroundWindow();
     }

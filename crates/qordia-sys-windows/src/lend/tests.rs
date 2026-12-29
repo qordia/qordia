@@ -11,7 +11,7 @@ use super::*;
 
 /// A window of `width` by `height` pixels.
 #[allow(unsafe_code)]
-fn window(width: i32, height: i32) -> HWND {
+pub(crate) fn window(width: i32, height: i32) -> HWND {
     // SAFETY: the class is the system's own, whose procedure handles every message, and it takes no
     // parameter.
     let made = unsafe {
@@ -115,6 +115,9 @@ fn another_window_shows_a_page_until_it_goes_back() {
     assert_eq!((place(&child), size(&page)), ((below, true), (400, 310)));
     lent.fit(area(0, 50, 200, 100)).unwrap();
     assert_eq!(place(&child), (area(0, 50, 200, 100), true));
+    assert_eq!(size(&page), (200, 50));
+    // As the frame is while it is minimised.
+    lent.fit(area(0, 0, 0, 0)).unwrap();
     assert_eq!(size(&page), (200, 50));
 
     drop(lent);

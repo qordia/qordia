@@ -30,9 +30,12 @@ impl Runtime {
 
     /// Has windows share frames as the settings have it. If they no longer do, each gets its own back.
     pub(super) fn share_as_set(&self) {
-        let how = self.has_tabs().then(|| Tabbing {
-            close_buttons: self.is_on(TAB_CLOSE_BUTTONS),
-            text: tab_text(&self.texts()),
+        let how = self.has_tabs().then(|| {
+            let texts = self.texts();
+            Tabbing {
+                close_buttons: self.is_on(TAB_CLOSE_BUTTONS),
+                text: tab_text(self.own_lang(&texts), &texts),
+            }
         });
         let mut grouping = lock(&self.grouping);
         if how.is_none() {
@@ -153,9 +156,10 @@ impl Runtime {
     }
 }
 
-fn tab_text(texts: &Texts<'_>) -> TabText {
+fn tab_text(lang: String, texts: &Texts<'_>) -> TabText {
     let say = |phrase| texts.phrase(phrase, &[]);
     TabText {
+        lang,
         tabs: say(TAB_STRIP),
         close: say(CLOSE_TAB),
         out: say(TAB_OUT),

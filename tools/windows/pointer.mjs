@@ -50,6 +50,17 @@ export class Pointer {
   }
 
   /**
+   * Types `keys` in the window titled `title`, which has the keyboard, and picks an item with each of
+   * `letters` in the menus that opens.
+   * @param {string} title
+   * @param {string} keys
+   * @param {string} [letters]
+   */
+  async type(title, keys, letters = '') {
+    await this.of('Type', title, keys, letters);
+  }
+
+  /**
    * What the user sees of the window titled `title`.
    * @param {string} title
    */

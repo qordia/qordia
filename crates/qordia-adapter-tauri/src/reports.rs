@@ -13,13 +13,14 @@ use std::time::Duration;
 use qordia_core::{InstanceId, lock};
 use qordia_windows::{Area, Corner, HostError, HostEvent, Kind, PageFailure, Size, WindowState};
 #[cfg(windows)]
-use qordia_windows::{DragEnd, MenuPick};
+use qordia_windows::{DragEnd, MenuPick, TabAsk};
 use tauri::{AppHandle, Manager, PhysicalPosition, Runtime, WebviewWindow};
 
 use crate::brand::Brand;
 use crate::environment::answered;
-use crate::host::{area, dpi};
+use crate::screen::{area, dpi};
 use crate::seen::seen;
+use crate::strip_page;
 use crate::{desk, page_of, pages};
 
 /// How long news gathers before it is reported: a frame at 60 Hz.
@@ -51,6 +52,12 @@ pub(crate) enum News {
     /// The user picked something of the desk's in its system menu.
     #[cfg(windows)]
     Picked(MenuPick),
+    /// The user asked this of it, as a tab.
+    #[cfg(windows)]
+    TabAsked(TabAsk),
+    /// It cannot be a tab.
+    #[cfg(windows)]
+    NotTab,
 }
 
 #[derive(Debug, Default)]
@@ -117,6 +124,12 @@ impl Reports {
         closes.unwrap_or(false)
     }
 
+    /// Whether the window of `instance` is being made again.
+    #[cfg(windows)]
+    pub(crate) fn is_remade(&self, instance: &InstanceId) -> bool {
+        lock(&self.pending).rebuilding.contains_key(instance)
+    }
+
     /// Notes that a window of `instance` is gone.
     pub(crate) fn gone(&self, instance: InstanceId) {
         self.update(|pending| {
@@ -131,15 +144,18 @@ impl Reports {
         lock(&self.pending).focused.as_ref() == Some(instance)
     }
 
-    /// Notes that the window of `instance` gained or lost the keyboard.
+    /// Notes that the window of `instance` gained or lost the keyboard. The one that had it has news too, as
+    /// nothing tells of a page that changes places as it loses it.
     pub(crate) fn focus(&self, instance: InstanceId, focused: bool) {
         self.update(|pending| {
-            if focused {
-                pending.focused = Some(instance.clone());
-            } else if pending.focused.as_ref() == Some(&instance) {
-                pending.focused = None;
+            let before = if focused {
+                pending.focused.replace(instance.clone())
+            } else {
+                pending.focused.take_if(|had_it| *had_it == instance)
+            };
+            for changed in before.into_iter().chain([instance]) {
+                pending.add(changed, News::Changed);
             }
-            pending.add(instance, News::Changed);
         });
     }
 
@@ -159,6 +175,17 @@ impl Reports {
             focused: pending.focused.clone(),
             waiting: std::mem::take(&mut pending.waiting),
         }
+    }
+
+    /// Lets the changes of a [`FRAME`] gather, but keeps nobody waiting who asked for something.
+    fn gather(&self) {
+        let only_changes = |pending: &mut Pending| {
+            let mut news = pending.news.iter();
+            pending.waiting.is_empty() && news.all(|(_, news)| *news == News::Changed)
+        };
+        let pending = lock(&self.pending);
+        // It fails only if a thread panicked, and what is there is to report all the same.
+        drop(self.ready.wait_timeout_while(pending, FRAME, only_changes));
     }
 }
 
@@ -183,7 +210,7 @@ pub(crate) fn start<R: Runtime>(app: AppHandle<R>) -> std::io::Result<()> {
             for told in taken.waiting {
                 told.send(()).ok();
             }
-            thread::sleep(FRAME);
+            reports.gather();
         }
     };
     let thread = thread::Builder::new().name("qordia-reports".to_owned());
@@ -259,6 +286,10 @@ fn events<R: Runtime>(
         #[cfg(windows)]
         (News::Picked(what), _) => vec![HostEvent::Picked { instance, what }],
         #[cfg(windows)]
+        (News::TabAsked(what), _) => vec![HostEvent::TabAsked { instance, what }],
+        #[cfg(windows)]
+        (News::NotTab, _) => vec![HostEvent::NotTab(instance)],
+        #[cfg(windows)]
         (News::DragBegan, _) => vec![HostEvent::DragBegan(instance)],
         #[cfg(windows)]
         (News::DragEnded { with, end }, _) => {
@@ -303,7 +334,8 @@ fn placed<R: Runtime>(window: &WebviewWindow<R>, instance: &InstanceId) -> Optio
 pub(crate) fn place<R: Runtime>(window: &WebviewWindow<R>, focused: bool) -> Option<WindowState> {
     let scale = window.scale_factor().ok()?;
     let position = window.outer_position().ok()?;
-    let size = window.inner_size().ok()?.to_logical(scale);
+    let size = window.inner_size().ok()?.to_logical::<u32>(scale);
+    let above = strip_page::height_in(window);
     let corner = Corner {
         x: position.x,
         y: position.y,
@@ -312,7 +344,7 @@ pub(crate) fn place<R: Runtime>(window: &WebviewWindow<R>, focused: bool) -> Opt
     let kind = page_of(window.label()).map_or(Kind::App, |(kind, _)| kind);
     Some(WindowState {
         corner,
-        size: Size::nearest(kind, size.width, size.height),
+        size: Size::nearest(kind, size.width, size.height.saturating_sub(above)),
         seen: visible_area(window, position).ok()?,
         minimised: false,
         maximised: window.is_maximized().unwrap_or(false)
@@ -325,7 +357,7 @@ pub(crate) fn place<R: Runtime>(window: &WebviewWindow<R>, focused: bool) -> Opt
 /// `WindowState::aside`.
 #[cfg(windows)]
 fn is_aside<R: Runtime>(window: &WebviewWindow<R>) -> bool {
-    let hwnd = crate::showing::handle(window).ok().flatten();
+    let hwnd = crate::showing::hwnd_of(window);
     hwnd.is_some_and(|hwnd| {
         qordia_sys_windows::is_arranged(hwnd.ptr().addr()) || crate::snapping::is_cloaked(&hwnd)
     })

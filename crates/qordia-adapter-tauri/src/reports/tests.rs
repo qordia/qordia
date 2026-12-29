@@ -55,7 +55,10 @@ fn the_keyboard_is_with_the_window_that_gained_it_last() {
     let (reports, ids) = (Reports::default(), SequentialIdGen::new());
     let (a, b) = (InstanceId::generate(&ids), InstanceId::generate(&ids));
     reports.focus(a.clone(), true);
+    assert_eq!(reports.take().focused, Some(a.clone()));
     reports.focus(b.clone(), true);
+    let news = [(a.clone(), News::Changed), (b.clone(), News::Changed)];
+    assert_eq!(reports.take().news, news, "a is without it now");
     reports.focus(a, false);
     assert_eq!(reports.take().focused, Some(b.clone()));
     reports.focus(b, false);

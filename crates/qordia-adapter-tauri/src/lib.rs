@@ -27,6 +27,8 @@ mod host;
 mod hotkeys;
 mod locale;
 mod making;
+#[cfg(windows)]
+mod menus;
 mod notifier;
 mod own_pages;
 mod pages;
@@ -34,6 +36,7 @@ mod plugin;
 mod protect;
 mod remaking;
 mod reports;
+mod screen;
 mod seen;
 mod showing;
 mod sign_in;
@@ -41,9 +44,12 @@ mod sign_in;
 mod snapping;
 #[cfg(windows)]
 mod steady;
+mod strip_page;
 mod system;
 #[cfg(windows)]
 mod system_menu;
+#[cfg(windows)]
+mod tabs;
 mod theme;
 mod tray;
 mod usage;

@@ -40,6 +40,7 @@ pub mod ipc_qordia_setting_changed_v1;
 pub mod ipc_qordia_shortcut_info_v1;
 pub mod ipc_qordia_state_event_v1;
 pub mod ipc_qordia_strings_v1;
+pub mod ipc_qordia_strip_v1;
 pub mod ipc_qordia_theme_changed_v1;
 pub mod ipc_qordia_user_v1;
 pub mod ipc_qordia_windows_v1;

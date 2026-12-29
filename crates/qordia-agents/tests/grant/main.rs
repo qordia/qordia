@@ -285,14 +285,20 @@ fn each_command_is_the_agents_own_business_or_a_tool_or_refused() {
     ] {
         assert_eq!(asks(command, false), "never");
     }
+}
+
+#[test]
+fn what_has_rules_of_its_own_is_the_agents_own_business() {
+    let grant = grant(&[]);
     for command in [
         Command::GetToken,
         Command::ListTools,
         Command::CallTool,
         Command::ListEndpoints,
         Command::GatewaySend,
+        Command::SwitchTab,
     ] {
-        assert_eq!(asks(command, false), "own");
+        assert_eq!(asks(&grant, command, &json!({})), "own");
     }
 }
 

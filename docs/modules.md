@@ -546,7 +546,7 @@ first of the chain, which dates and numbers follow though no strings may be in i
 `new Intl.DateTimeFormat(ctx.strings.userLocale)`. The user picks the locale with the setting
 `qordia.desk.locale`, `system` by default, and the module's page loads again when it changes. On a
 desk that gives no strings, a module shows its own. `@qordia/i18n` gives the same lookup to any page,
-with `createStrings(chain, given, own)`. Qordia's own modules keep their English strings in each
+with `createStrings(chain, given, own)`, and `direction(locale)` the direction alone. Qordia's own modules keep their English strings in each
 module's `src/strings.ts`, the names a string package translates.
 
 ## Qordia's own modules

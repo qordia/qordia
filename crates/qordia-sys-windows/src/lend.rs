@@ -1,5 +1,7 @@
 //! Lending the page of a window to another, which shows it as one of its tabs (ADR 0030).
 
+use core::cell::Cell;
+use core::ptr;
 use std::rc::Rc;
 
 use webview2_com::Microsoft::Web::WebView2::Win32::{
@@ -8,7 +10,8 @@ use webview2_com::Microsoft::Web::WebView2::Win32::{
 use windows::Win32::Foundation::{HWND as Container, RECT};
 use windows_sys::Win32::Foundation::ERROR_INVALID_WINDOW_HANDLE;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    SWP_SHOWWINDOW, WINDOWPOS, WM_SETFOCUS, WM_SIZE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING,
+    PostMessageW, SWP_NOACTIVATE, SWP_SHOWWINDOW, WINDOWPOS, WM_CONTEXTMENU, WM_SETFOCUS, WM_SIZE,
+    WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING,
 };
 use winsafe::{HWND, HwndPlace, POINT, SIZE, co};
 
@@ -26,6 +29,8 @@ pub struct Lent {
     child: HWND,
     /// The window it belongs to.
     owner: HWND,
+    /// Where it is in the window that has it, once it is anywhere there.
+    at: Cell<Option<Rect>>,
     /// There for as long as the page is away.
     _away: Rc<()>,
 }
@@ -55,6 +60,7 @@ pub fn lend(
         page: page.clone(),
         child,
         owner: handle(owner),
+        at: Cell::new(None),
         _away: away,
     };
     lent.show(false)?;
@@ -66,7 +72,8 @@ pub fn lend(
 }
 
 impl Lent {
-    /// Puts the page at `area` of the client area of the window that shows it, in pixels.
+    /// Puts the page at `area` of the client area of the window that shows it, in pixels. With no room there,
+    /// as while that window is minimised, the page keeps its size, as it does in a window of its own.
     ///
     /// # Errors
     ///
@@ -74,6 +81,21 @@ impl Lent {
     #[allow(unsafe_code)]
     pub fn fit(&self, area: Rect) -> Result<(), SysError> {
         let (width, height) = (area.right - area.left, area.bottom - area.top);
+        if width <= 0 || height <= 0 {
+            return Ok(());
+        }
+        if self.at.get() != Some(area) {
+            self.place(area, width, height)?;
+            self.at.set(Some(area));
+        }
+        // SAFETY: the call is on a reference that lives until it returns.
+        unsafe { self.page.NotifyParentWindowPositionChanged() }.map_err(failed(
+            "ICoreWebView2Controller::NotifyParentWindowPositionChanged",
+        ))
+    }
+
+    #[allow(unsafe_code)]
+    fn place(&self, area: Rect, width: i32, height: i32) -> Result<(), SysError> {
         self.child
             .SetWindowPos(
                 HwndPlace::None,
@@ -88,13 +110,8 @@ impl Lent {
             right: width,
             bottom: height,
         };
-        // SAFETY: both calls are on a reference that lives until they return.
-        let set = unsafe {
-            self.page
-                .SetBounds(bounds)
-                .and_then(|()| self.page.NotifyParentWindowPositionChanged())
-        };
-        set.map_err(failed("ICoreWebView2Controller::SetBounds"))
+        // SAFETY: the call is on a reference that lives until it returns.
+        unsafe { self.page.SetBounds(bounds) }.map_err(failed("ICoreWebView2Controller::SetBounds"))
     }
 
     /// Shows the page over all else in its window, or hides it, as a browser hides a tab behind another.
@@ -133,6 +150,12 @@ impl Lent {
         .map_err(failed("ICoreWebView2Controller::MoveFocus"))
     }
 
+    /// Whether the keyboard is in the page.
+    #[must_use]
+    pub fn has_keyboard(&self) -> bool {
+        HWND::GetFocus().is_some_and(|focus| focus == self.child || self.child.IsChild(&focus))
+    }
+
     /// Puts the page back in its own window, all over it.
     fn give_back(&self) -> Result<(), SysError> {
         self.child
@@ -142,6 +165,7 @@ impl Lent {
             .owner
             .GetClientRect()
             .map_err(refused("GetClientRect"))?;
+        self.at.set(None);
         self.fit(Rect {
             right: whole.right,
             bottom: whole.bottom,
@@ -162,13 +186,13 @@ impl Drop for Lent {
 }
 
 /// Whether a window whose page is lent is not to get this message. It stays hidden, also where Tauri would
-/// show it, as when its page was full screen and no longer is.
+/// show it, as when its page was full screen and no longer is, and gets no keyboard, as when that begins.
 #[allow(unsafe_code)]
 fn keeps_out((message, _, long): Message) -> bool {
     if message == WM_WINDOWPOSCHANGING {
         // SAFETY: the message carries a `WINDOWPOS` of the system's own.
         if let Some(to) = unsafe { given::<WINDOWPOS>(long) } {
-            to.flags &= !SWP_SHOWWINDOW;
+            to.flags = (to.flags & !SWP_SHOWWINDOW) | SWP_NOACTIVATE;
         }
     }
     // wry lays the page out for its own window at each of these.
@@ -201,6 +225,24 @@ pub enum FrameNews {
     /// It got the keyboard, which is for the page in front. It hears nothing of it itself, as its own
     /// webview would take it.
     Keyboard,
+    /// Someone has [`ask_for_menu`] ask for a menu.
+    Menu,
+}
+
+/// Has the window whose handle is `frame` hear [`FrameNews::Menu`] soon, on its own thread and out of
+/// whatever that does now, as an open menu keeps it from ending that.
+///
+/// # Errors
+///
+/// [`SysError`] when there is no such window.
+#[allow(unsafe_code)]
+pub fn ask_for_menu(frame: usize) -> Result<(), SysError> {
+    // SAFETY: the message carries no pointer, and the call answers 0 for a handle that names no window.
+    let posted = unsafe { PostMessageW(ptr::without_provenance_mut(frame), WM_CONTEXTMENU, 0, 0) };
+    if posted == 0 {
+        return Err(SysError::last("PostMessage"));
+    }
+    Ok(())
 }
 
 /// Tells `heard`, on this thread, what happens to the window whose handle is `frame`, in place of whoever
@@ -210,18 +252,27 @@ pub enum FrameNews {
 ///
 /// [`SysError`] when there is no such window, or this thread did not make it.
 pub fn on_frame(frame: usize, heard: impl Fn(FrameNews) + 'static) -> Result<(), SysError> {
-    listen(frame, Listener::Frame, move |(message, ..)| match message {
-        WM_WINDOWPOSCHANGED => {
-            heard(FrameNews::Placed);
-            false
-        }
-        WM_SETFOCUS => {
-            heard(FrameNews::Keyboard);
-            true
-        }
-        _ => false,
-    })
+    listen(
+        frame,
+        Listener::Frame,
+        move |(message, wide, _)| match message {
+            WM_WINDOWPOSCHANGED => {
+                heard(FrameNews::Placed);
+                false
+            }
+            WM_SETFOCUS => {
+                heard(FrameNews::Keyboard);
+                true
+            }
+            // The system's own names the window that the user clicked in.
+            WM_CONTEXTMENU if wide == 0 => {
+                heard(FrameNews::Menu);
+                true
+            }
+            _ => false,
+        },
+    )
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

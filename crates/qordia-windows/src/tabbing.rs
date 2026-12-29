@@ -15,6 +15,8 @@ pub struct Tabbing {
 /// picks the item.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TabText {
+    /// The locale that they are in.
+    pub lang: String,
     /// The name of a frame's strip of tabs, for screen readers.
     pub tabs: String,
     /// What the button of a tab does that closes it.
@@ -34,7 +36,7 @@ pub struct TabText {
 }
 
 /// What the tab of an app's window shows.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct TabLook {
     /// Its title.
     pub title: String,

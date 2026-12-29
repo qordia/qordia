@@ -31,6 +31,7 @@ export type * from './ipc-qordia-setting-changed-v1';
 export type * from './ipc-qordia-shortcut-info-v1';
 export type * from './ipc-qordia-state-event-v1';
 export type * from './ipc-qordia-strings-v1';
+export type * from './ipc-qordia-strip-v1';
 export type * from './ipc-qordia-theme-changed-v1';
 export type * from './ipc-qordia-user-v1';
 export type * from './ipc-qordia-windows-v1';
