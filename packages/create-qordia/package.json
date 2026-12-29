@@ -2,6 +2,18 @@
   "name": "create-qordia",
   "version": "0.1.0-rc.3",
   "description": "Makes a Qordia desk with two linked apps: npx create-qordia my-desk. It is qordia create, from @qordia/cli.",
+  "homepage": "https://qordia.app/docs/start",
+  "keywords": [
+    "qordia",
+    "create",
+    "desktop",
+    "web-apps",
+    "micro-frontends",
+    "fdc3",
+    "interop",
+    "tauri",
+    "ai-agents"
+  ],
   "license": "MIT OR Apache-2.0",
   "repository": {
     "type": "git",

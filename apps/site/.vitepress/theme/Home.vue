@@ -2,6 +2,7 @@
 import { createDemo } from '../../src/demo/demo';
 import { MANIFEST, MODULE, REFUSED } from '../../src/figures';
 import { REPOSITORY } from '../../src/links';
+import { WHAT } from '../../src/what';
 import AgentDesk from './AgentDesk.vue';
 import ChannelDot from './ChannelDot.vue';
 import CodeFigure from './CodeFigure.vue';
@@ -24,11 +25,10 @@ function onReach({ target }: Event): void {
     <SiteHeader />
     <div class="hero wrap">
       <div class="open">
-        <h1>Get your web apps on speaking terms.</h1>
+        <h1>Turn your web apps into one desktop.</h1>
         <p class="lead">
-          Qordia is a free, open-source program for Windows. It opens the web apps your company
-          already has, each in its own window, and links them. Pick a customer in one, and the
-          others turn to it.
+          Qordia is a free, open-source platform that runs web apps and micro-frontends in native
+          windows, and links them. Pick a customer in one, and the others turn to it.
         </p>
         <p class="actions">
           <a class="button" href="/docs/start">Build a desk</a>
@@ -36,7 +36,8 @@ function onReach({ target }: Event): void {
         </p>
         <p class="small">
           <code>npx create-qordia my-desk</code><br />
-          A release candidate is out. It needs only Node.js.
+          A release candidate is out, for Windows. It needs only Node.js.<br />
+          <a href="/docs/platforms#macos">macOS is in beta.</a>
         </p>
       </div>
       <DemoDesk :controls="controls" />
@@ -46,6 +47,24 @@ function onReach({ target }: Event): void {
   <main id="content">
     <!-- What the page's own cord reaches: the parts that hear the desk above. -->
     <div class="live" @pointerover="onReach" @focusin="onReach">
+      <section id="what" class="band wrap">
+        <h2>You bring the apps. The rest is here.</h2>
+        <p>
+          It's for one developer with a web app or two, and for a company with the apps of many
+          teams.
+        </p>
+        <table aria-label="What Qordia does" class="what">
+          <tbody>
+            <tr v-for="{ part, what, href, more } in WHAT" :key="part">
+              <th scope="row">{{ part }}</th>
+              <td>
+                {{ what }} <a :href="href">{{ more }}</a>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
       <section class="band wrap">
         <ChannelDot class="tap" :channel="1" aria-hidden="true" />
         <h2>What one click does</h2>
@@ -87,7 +106,7 @@ function onReach({ target }: Event): void {
               <p>
                 Before an agent changes anything, such as opening an app, Qordia asks the person in
                 a window that no app can answer. Unless they say yes, it doesn't happen, and they
-                can stop the agent from the tray. Agents come with the release after 0.1.0-rc.2.
+                can stop the agent from the tray.
               </p>
               <p>
                 You bring the model. An agent asks it through the desk, which keeps the key, so no
@@ -95,10 +114,10 @@ function onReach({ target }: Event): void {
                 down for IT.
               </p>
               <p>
-                Start with ours, a chat that opens apps when you ask it to. Or write your own from
-                one that runs, and test it without a model. Or let Claude Desktop, VS Code or Cursor
-                be it, with one command and no code. The person at the desk is asked before one
-                comes in from outside.
+                Write your own from one that runs, and test it without a model. Or let Claude
+                Desktop, VS Code or Cursor be it, with one command and no code. The person at the
+                desk is asked before one comes in from outside. The release after 0.1.0-rc.3 brings
+                one of ours, a chat that opens apps when you ask it to.
               </p>
               <p>
                 <a href="/docs/agents">What an agent may do</a>,
@@ -420,11 +439,11 @@ function onReach({ target }: Event): void {
             </tr>
             <tr>
               <th scope="row">AI agents as apps on the desk</th>
-              <td><StateMark done="half">In the next release</StateMark></td>
+              <td><StateMark done="half">Release candidate</StateMark></td>
               <td>
-                Comes with the release after 0.1.0-rc.2. An agent reads by itself, and asks the
-                person before it changes anything. <a href="/docs/copilot">Qordia's copilot</a> is
-                one, on a model of yours. MCP clients, such as Claude Desktop, join as agents:
+                An agent reads by itself, and asks the person before it changes anything.
+                <a href="/docs/copilot">Qordia's copilot</a>, one on a model of yours, comes with
+                the release after 0.1.0-rc.3. MCP clients, such as Claude Desktop, join as agents:
                 <a href="/docs/mcp">tested</a> with the MCP Inspector so far
               </td>
             </tr>
@@ -447,7 +466,7 @@ function onReach({ target }: Event): void {
             </tr>
             <tr>
               <th scope="row">macOS</th>
-              <td><StateMark done="none">Not tried</StateMark></td>
+              <td><StateMark done="none">Beta, not tried</StateMark></td>
               <td>
                 It builds and passes its tests on a Mac in CI. Nobody has used a desk on one yet.
                 <a href="/docs/platforms">Supported platforms</a>
@@ -730,6 +749,10 @@ h2 {
 @media (min-width: 641px) {
   .commands th {
     width: 52%;
+  }
+
+  .what th {
+    width: 34%;
   }
 }
 

@@ -1,4 +1,4 @@
-# Agents
+# AI agents on the desk
 
 An agent is an app that a language model drives: it reads what the user is looking at and uses the
 desk's tools. On a desk it is an app like the others, a page in a window or a program outside the

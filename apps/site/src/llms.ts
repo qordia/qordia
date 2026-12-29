@@ -5,7 +5,7 @@
  */
 import { HOST, LEFT_OUT, address, resolveLink, route } from './links';
 import { SIDEBAR } from './nav';
-import { linkText } from './sections';
+import { linkText, plain } from './sections';
 
 /** A file of `docs/`, such as `adr/README.md`, and its text. */
 export interface Source {
@@ -63,17 +63,43 @@ function titleOf(copy: string): string {
 }
 
 /**
- * The first sentence of the paragraph after a page's title, with its links as their text. A
- * sentence that leads into a list ends at its colon. None if the title is followed by a list,
- * a table, a quote or code, as decision records are.
+ * The paragraph after a page's title, with its links as their text. None if the title is followed by
+ * a list, a table, a quote or code, as decision records are.
  */
-export function firstSentence(copy: string): string | undefined {
+function opening(copy: string): string | undefined {
   const after = copy.slice(copy.search(/^# /m)).split('\n').slice(1).join('\n').trimStart();
   const paragraph = after.split(/\n\s*\n/)[0] ?? '';
   if (paragraph === '' || /^([-*+] |[>|#]|`{3}|~{3}|\d+\. )/.test(paragraph)) return undefined;
-  const text = linkText(paragraph).replace(/\s+/g, ' ');
+  return linkText(paragraph).replace(/\s+/g, ' ').trim();
+}
+
+/** The first sentence of a page, if it opens with one. One that leads into a list ends at its colon. */
+export function firstSentence(copy: string): string | undefined {
+  const text = opening(copy);
+  if (text === undefined) return undefined;
   const end = /[.:](?=\s|$)/.exec(text);
   return end === null ? text : `${text.slice(0, end.index)}.`;
+}
+
+/** About as much of a page's description as a search engine shows. */
+const DESCRIPTION = 160;
+
+/**
+ * What a search engine shows under a page's title: the page's first sentence, and those after it
+ * that fit. A page that opens with none, as decision records do, is described by its title.
+ */
+export function descriptionOf(copy: string): string {
+  const text = opening(copy);
+  if (text === undefined) return `From the docs of Qordia: ${plain(titleOf(copy))}.`;
+  const [first = '', ...rest] = plain(text)
+    .replace(/:$/, '.')
+    .split(/(?<=\.)\s/);
+  let description = first;
+  for (const sentence of rest) {
+    if (description.length + 1 + sentence.length > DESCRIPTION) break;
+    description += ` ${sentence}`;
+  }
+  return description;
 }
 
 /** A page: its Markdown copy, and the site's file of it. */

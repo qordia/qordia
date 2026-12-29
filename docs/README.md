@@ -1,8 +1,12 @@
 # What Qordia is
 
-Qordia is a free, open-source program for Windows. It runs your company's web apps side by side,
-each in its own window, and links them, so that when you pick a customer in one, the others turn to
-it.
+Qordia is a free, open-source platform that turns web apps into one desktop. Each app runs in a native
+window of its own, whatever it is built with, and the apps work together: pick a customer in one, and the
+others turn to it. It runs on Windows, and [macOS is in beta](platforms.md#macos).
+
+It is for anyone who wants web apps on the desktop: one developer, who makes a desk of a web app or two and
+gives people [an installer](cli.md#an-installer) of it, or a company that brings together the apps of many
+teams.
 
 A set of apps that belong together is a **desk**. One file, the [manifest](manifest.md), describes
 it: which apps it has, where they are, and which open together. The program that reads the file is
@@ -23,6 +27,7 @@ own.
 | See it run | [Build and run a desk](start.md) |
 | Build a desk with Claude Code, Codex, Copilot or Cursor | [Build with an AI coding tool](ai-coding-tools.md) |
 | Put your web apps on a desk | [The desk manifest](manifest.md) |
+| Bring the apps of several teams together | [Micro-frontends on the desktop](micro-frontends.md) |
 | Have an app tell the others what is picked | [FDC3 3.0 in Qordia](fdc3.md) |
 | Keep what users arrange and pick | [Save layouts and state](save-state.md) |
 | Have it follow them to other computers | [Run your own server](run-a-server.md) |
@@ -31,6 +36,7 @@ own.
 | Let it ask models and MCP servers | [Models and MCP servers](gateway.md) |
 | Use a desk from Claude Desktop, VS Code or Cursor | [The desk as an MCP server](mcp.md) |
 | Add to the desk itself | [Writing a module](modules.md) and [themes](theming.md) |
+| Give people your desk as a program to install | [An installer](cli.md#an-installer) |
 | Decide whether it may run at work | [The page for IT](it.md) and [supported platforms](platforms.md) |
 | Pick a file from a release | [Which file to download](downloads.md) |
 | Change Qordia | [How to contribute](CONTRIBUTING.md) |
@@ -40,4 +46,5 @@ own.
 Release candidates of Qordia 0.1.0 are on npm and GitHub. Making a desk needs only
 Node.js: `npx create-qordia my-desk` ([build and run a desk](start.md)). Its MSIs are not signed
 with Authenticode yet, so SmartScreen warns a user who downloads one. It is tested on Windows 11.
-The macOS version builds and passes its tests on CI, and nobody has used a desk on a Mac yet.
+The macOS version is a beta: it builds and passes its tests on CI, and nobody has used a desk on a
+Mac yet.

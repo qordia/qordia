@@ -2,6 +2,15 @@
   "name": "@qordia/agent",
   "version": "0.1.0-rc.0",
   "description": "The tools of a Qordia desk's agents, for a language model: the desk's own and those of MCP servers, as an MCP client has them or for the AI SDK.",
+  "homepage": "https://qordia.app/docs/write-an-agent",
+  "keywords": [
+    "qordia",
+    "ai-agents",
+    "mcp",
+    "ai-sdk",
+    "tools",
+    "desktop"
+  ],
   "license": "MIT OR Apache-2.0",
   "repository": {
     "type": "git",

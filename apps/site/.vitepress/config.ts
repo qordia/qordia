@@ -1,10 +1,10 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { type HeadConfig, type SiteConfig, defineConfig } from 'vitepress';
 import { type Plugin, defaultClientConditions, defaultServerConditions, normalizePath } from 'vite';
 
-import { HOST, LEFT_OUT, address, resolveLink, route, slug } from '../src/links';
-import { copyOf } from '../src/llms';
+import { HOST, LEFT_OUT, REPOSITORY, address, resolveLink, route, slug } from '../src/links';
+import { copyOf, descriptionOf } from '../src/llms';
 import { publish } from './publish';
 
 const DOCS = join(import.meta.dirname, '../../../docs');
@@ -28,10 +28,29 @@ function markdownOf(page: string, { pages, rewrites }: SiteConfig): HeadConfig[]
     : [['link', { rel: 'alternate', type: 'text/markdown', href: `/${copy}` }]];
 }
 
+const SUMMARY =
+  'Free, open-source platform that turns web apps and micro-frontends into one desktop of native, linked windows. For Windows, with macOS in beta.';
+
+/** What search engines read of the home page: which kind of thing Qordia is, and where it lives. */
+const PRODUCT: HeadConfig = [
+  'script',
+  { type: 'application/ld+json' },
+  JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'SoftwareApplication',
+    name: 'Qordia',
+    description: SUMMARY,
+    url: `${HOST}/`,
+    applicationCategory: 'DeveloperApplication',
+    operatingSystem: 'Windows 11',
+    offers: { '@type': 'Offer', price: 0, priceCurrency: 'USD' },
+    sameAs: [REPOSITORY, 'https://www.npmjs.com/package/create-qordia'],
+  }),
+];
+
 export default defineConfig({
   title: 'Qordia',
-  description:
-    "A free, open-source program for Windows that runs your company's web apps side by side and links them.",
+  description: SUMMARY,
   lang: 'en',
   srcDir: DOCS,
   // `docs/api` is the SDK reference that `pnpm reference` writes, in HTML.
@@ -42,6 +61,8 @@ export default defineConfig({
   outDir: 'dist',
   cacheDir: 'node_modules/.vitepress',
   sitemap: { hostname: HOST },
+  // Each page's last commit, for the sitemap.
+  lastUpdated: true,
   themeConfig: { search: { provider: 'local' } },
   markdown: {
     // The docs are plain Markdown, so `<tenant id>` in one is text, not a tag.
@@ -76,6 +97,10 @@ export default defineConfig({
     ['meta', { property: 'og:image', content: `${HOST}/card.png` }],
     ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
   ],
+  transformPageData({ description, filePath }) {
+    if (description !== '' || copyOf(filePath) === undefined) return;
+    return { description: descriptionOf(readFileSync(join(DOCS, filePath), 'utf8')) };
+  },
   transformHead: ({ page, title, description, assets, siteConfig }): HeadConfig[] => [
     ['link', { rel: 'canonical', href: HOST + address(page) }],
     ...markdownOf(page, siteConfig),
@@ -83,6 +108,7 @@ export default defineConfig({
     ['meta', { property: 'og:url', content: HOST + address(page) }],
     ['meta', { property: 'og:title', content: title }],
     ['meta', { property: 'og:description', content: description }],
+    ...(page === 'index.md' ? [PRODUCT] : []),
     ...assets
       .filter((file) => /radio-canada(-big)?-latin-wght-normal/.test(file))
       .map((href): HeadConfig => {

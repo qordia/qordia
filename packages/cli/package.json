@@ -2,6 +2,17 @@
   "name": "@qordia/cli",
   "version": "0.1.0-rc.3",
   "description": "The qordia CLI: make, run and check Qordia desks with Node.js alone. It runs the signed Qordia runtime, which it takes from npm or downloads, and checks before it runs it.",
+  "homepage": "https://qordia.app/docs/cli",
+  "keywords": [
+    "qordia",
+    "cli",
+    "desktop",
+    "web-apps",
+    "micro-frontends",
+    "fdc3",
+    "interop",
+    "tauri"
+  ],
   "license": "MIT OR Apache-2.0",
   "repository": {
     "type": "git",
