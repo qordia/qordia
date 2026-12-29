@@ -138,7 +138,8 @@ For maintainers. A release is the version in `packages/cli/package.json`, which 
 3. Approve its two jobs: one signs the runtime, in the `release-signing` environment, and the other
    publishes the GitHub release and the npm packages, in `release`, once every file is attested and
    `gh attestation verify` accepts the attestations. Then it pushes the images and the chart to
-   GHCR, and runs the quick start from npm on runners with no Rust.
+   GHCR, lists `@qordia/mcp-server` in the MCP Registry, and runs the quick start from npm on
+   runners with no Rust.
 4. A pull request that changes `release.yml`, `tools/release` or the launcher builds and signs a
    release with a key made for the run, and tries publishing it with npm's dry run, which publishes
    nothing. So does running the workflow by hand, which on `main` also attests the release and
