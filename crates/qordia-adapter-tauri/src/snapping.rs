@@ -10,15 +10,16 @@ use std::collections::BTreeSet;
 use std::sync::Mutex;
 
 use qordia_core::{InstanceId, lock};
-use qordia_windows::{Area, Arrangement, Kind, SnapMenu, Snapping, WindowState};
+use qordia_windows::{Area, Arrangement, SnapMenu, Snapping, WindowState};
 use tauri::{AppHandle, Manager, Runtime, WebviewWindow};
 use winsafe::{HWND, HwndPlace, POINT, SIZE, co};
 
-use crate::{page_of, showing, window_of};
+use crate::seen::{all_seen, seen};
+use crate::showing;
 
 pub(crate) use dragging::{is_cloaked, window_ready};
 pub(crate) use naming::others_by_title;
-pub(crate) use placing::seen;
+pub(crate) use placing::visible_area;
 
 /// What the adapter knows of windows that belong together.
 #[derive(Default)]
@@ -67,9 +68,9 @@ pub(crate) fn lay_out<R: Runtime>(
 ) -> tauri::Result<()> {
     let (desk, windows) = (app.clone(), windows.to_vec());
     app.run_on_main_thread(move || {
-        let shown = windows.iter().filter_map(|(instance, area)| {
-            Some((at_own_place(&window_of(&desk, instance)?)?, *area))
-        });
+        let shown = windows
+            .iter()
+            .filter_map(|(instance, area)| Some((at_own_place(&seen(&desk, instance)?)?, *area)));
         let shown: Vec<(HWND, Area)> = shown.collect();
         placing::put(shown.iter().map(|(hwnd, area)| (hwnd, *area)));
     })
@@ -97,9 +98,7 @@ impl<R: Runtime> Shown<R> {
 
 /// The windows of apps that the user sees at their own places.
 fn all_shown<R: Runtime>(app: &AppHandle<R>) -> impl Iterator<Item = Shown<R>> {
-    let windows = app.webview_windows().into_iter();
-    windows.filter_map(|(label, window)| {
-        let (_, instance) = page_of(&label).filter(|(kind, _)| *kind == Kind::App)?;
+    all_seen(app).filter_map(|(instance, window)| {
         let (hwnd, state) = dragging::shown(&window).filter(|(_, state)| !state.is_away())?;
         Some(Shown {
             instance,
@@ -129,7 +128,7 @@ pub(crate) fn changed<R: Runtime>(window: &WebviewWindow<R>, instance: &Instance
     }
     // Less those that are still opening.
     let others = together.others(instance).into_iter();
-    let others = others.filter_map(|other| Some((window_of(app, &other)?, other)));
+    let others = others.filter_map(|other| Some((seen(app, &other)?, other)));
     let others: Vec<(WebviewWindow<R>, InstanceId)> = others.collect();
     // Before they are, as each comes here for itself.
     for instance in others.iter().map(|(_, other)| other).chain([instance]) {
@@ -168,9 +167,8 @@ fn follow<R: Runtime>(window: &WebviewWindow<R>, minimised: bool) -> tauri::Resu
 
 /// The window of `instance` came to the front: brings the others of its group up behind it.
 pub(crate) fn raise_others<R: Runtime>(app: &AppHandle<R>, instance: &InstanceId) {
-    let find = |instance: &InstanceId| {
-        at_own_place(&window_of(app, instance)?).filter(HWND::IsWindowVisible)
-    };
+    let find =
+        |instance: &InstanceId| at_own_place(&seen(app, instance)?).filter(HWND::IsWindowVisible);
     let others = app.state::<Together>().others(instance);
     for other in others.iter().filter_map(find) {
         let Some(front) = find(instance) else {

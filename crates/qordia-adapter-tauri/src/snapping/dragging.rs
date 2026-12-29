@@ -11,12 +11,13 @@ use qordia_windows::{Area, DragEnd, Held, Kind, Piece, Side, WindowState};
 use tauri::{AppHandle, Manager, Runtime, WebviewWindow, Window};
 use winsafe::{DwmAttr, GetAsyncKeyState, HWND, co};
 
-use super::placing::{Border, put, seen};
+use super::placing::{Border, put, visible_area};
 use super::{Shown, Together, all_shown, handle};
 use crate::host::monitors;
+use crate::page_of;
 use crate::reports::{News, Reports, place};
+use crate::seen::seen;
 use crate::showing::system_handle;
-use crate::{page_of, window_of};
 
 /// The windows that the user has hold of. However that ends, the runtime hears of it as this drops.
 struct Dragged<R: Runtime> {
@@ -73,7 +74,7 @@ impl<R: Runtime> Dragged<R> {
     /// The user took hold of the window of `instance`. `None` if windows do not meet.
     fn begin(app: &AppHandle<R>, instance: &InstanceId) -> Option<Self> {
         let distance = lock(&app.state::<Together>().how).as_ref()?.distance;
-        let window = window_of(app, instance)?;
+        let window = seen(app, instance)?;
         let (hwnd, state) = shown(&window)?;
         let arrangement = lock(&app.state::<Together>().arrangement).clone();
         // One that is maximised, or that the system snapped, gets its own size back, and is not where
@@ -189,7 +190,7 @@ impl<R: Runtime> Dragged<R> {
             longest_ms = longest.as_secs_f64() * 1000.0,
             "a drag ended"
         );
-        let (were, now) = (self.held.areas(), seen(first));
+        let (were, now) = (self.held.areas(), visible_area(first));
         if first.IsZoomed() || is_arranged(first.ptr().addr()) {
             return put(self.places(&were).skip(1));
         }

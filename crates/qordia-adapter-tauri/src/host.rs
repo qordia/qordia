@@ -22,6 +22,7 @@ use crate::frame;
 use crate::making::build;
 use crate::remaking::rebuild;
 use crate::reports::{News, Reports};
+use crate::seen::{all_seen, seen};
 use crate::showing::{Hidden, hide, show_quietly};
 use crate::sign_in::{SIGN_IN, raise};
 use crate::webview::page_address;
@@ -43,16 +44,33 @@ impl<R: Runtime> TauriWindowHost<R> {
         Self { app }
     }
 
-    /// Has the window of `instance` do something.
+    /// Has the window that the user sees the page of `instance` in do something.
     fn tell<T>(
         &self,
         instance: &InstanceId,
         request: impl FnOnce(&WebviewWindow<R>) -> tauri::Result<T>,
     ) -> Result<T, HostError> {
-        let window = window_of(&self.app, instance);
-        let window = window.ok_or_else(|| HostError::NoSuchWindow(instance.clone()))?;
-        request(&window).map_err(|error| HostError::Failed(error.to_string()))
+        carry_out(seen(&self.app, instance), instance, request)
     }
+
+    /// Has the window of `instance` itself do something, which is about its page.
+    fn tell_own(
+        &self,
+        instance: &InstanceId,
+        request: impl FnOnce(&WebviewWindow<R>) -> tauri::Result<()>,
+    ) -> Result<(), HostError> {
+        carry_out(window_of(&self.app, instance), instance, request)
+    }
+}
+
+/// Does `request` with `window`, that of `instance`.
+fn carry_out<R: Runtime, T>(
+    window: Option<WebviewWindow<R>>,
+    instance: &InstanceId,
+    request: impl FnOnce(&WebviewWindow<R>) -> tauri::Result<T>,
+) -> Result<T, HostError> {
+    let window = window.ok_or_else(|| HostError::NoSuchWindow(instance.clone()))?;
+    request(&window).map_err(|error| HostError::Failed(error.to_string()))
 }
 
 impl<R: Runtime> WindowHost for TauriWindowHost<R> {
@@ -83,7 +101,7 @@ impl<R: Runtime> WindowHost for TauriWindowHost<R> {
             return Ok(());
         }
         // A module's window hides when asked to close, so it is destroyed instead.
-        self.tell(instance, |window| match page_of(window.label()) {
+        self.tell_own(instance, |window| match page_of(window.label()) {
             Some((Kind::Module, _)) => window.destroy(),
             _ => window.close(),
         })
@@ -215,7 +233,7 @@ impl<R: Runtime> WindowHost for TauriWindowHost<R> {
     }
 
     fn reload(&self, instance: &InstanceId) -> Result<(), HostError> {
-        self.tell(instance, WebviewWindow::reload)
+        self.tell_own(instance, WebviewWindow::reload)
     }
 
     fn rebuild(&self, spec: WindowSpec, stopped: Option<StoppedText>) -> Result<(), HostError> {
@@ -247,17 +265,15 @@ impl<R: Runtime> WindowHost for TauriWindowHost<R> {
         let hidden = self.app.state::<Hidden>();
         let mut hidden = lock(&hidden.0);
         *hidden = !shown;
-        let mut windows = self.app.webview_windows();
-        // Modules' windows show only when their modules want them shown, and the desk's own pages
-        // when it shows them.
-        windows.retain(|label, _| matches!(page_of(label), Some((Kind::App, _))));
         if shown {
             edges::look_later(&self.app);
         }
-        for (label, window) in windows {
+        // Modules' windows show only when their modules want them shown, and the desk's own pages
+        // when it shows them.
+        for (instance, window) in all_seen(&self.app) {
             let done = if shown { window.show() } else { window.hide() };
             if let Err(error) = done {
-                tracing::warn!(label, %error, "cannot show or hide a window");
+                tracing::warn!(%instance, %error, "cannot show or hide a window");
             }
         }
     }

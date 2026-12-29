@@ -34,6 +34,7 @@ mod plugin;
 mod protect;
 mod remaking;
 mod reports;
+mod seen;
 mod showing;
 mod sign_in;
 #[cfg(windows)]
@@ -114,7 +115,8 @@ fn instance_of(label: &str) -> Option<InstanceId> {
     page_of(label).map(|(_, instance)| instance)
 }
 
-/// The window of an app's or a module's instance.
+/// The window of an app's or a module's instance, which has its page. What is about the window on the
+/// screen asks [`seen::seen`] for it.
 fn window_of<R: Runtime>(app: &AppHandle<R>, instance: &InstanceId) -> Option<WebviewWindow<R>> {
     let desk = desk(app)?;
     let (kind, key) = desk.window_key(instance).ok()?;

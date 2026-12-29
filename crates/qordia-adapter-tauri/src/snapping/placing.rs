@@ -18,7 +18,7 @@ pub(super) struct Border {
 impl Border {
     /// That of `window`, or `None` once it is gone.
     pub(super) fn of(window: &HWND) -> Option<Self> {
-        let (outer, seen) = (window.GetWindowRect().ok()?, rect(seen(window)?));
+        let (outer, seen) = (window.GetWindowRect().ok()?, rect(visible_area(window)?));
         Some(Self {
             left: seen.left.saturating_sub(outer.left),
             top: seen.top.saturating_sub(outer.top),
@@ -50,7 +50,7 @@ impl Border {
 }
 
 /// What the user sees of `window`, without its [`Border`].
-pub(crate) fn seen(window: &HWND) -> Option<Area> {
+pub(crate) fn visible_area(window: &HWND) -> Option<Area> {
     match window.DwmGetWindowAttribute(co::DWMWA::EXTENDED_FRAME_BOUNDS) {
         Ok(DwmAttr::ExtendedFrameBounds(RECT {
             left,
@@ -73,7 +73,7 @@ pub(crate) fn seen(window: &HWND) -> Option<Area> {
 pub(super) fn put<'a>(windows: impl Iterator<Item = (&'a HWND, Area)>) {
     let mut windows: Vec<(&HWND, Area)> = windows.collect();
     for _ in 0..2 {
-        windows.retain(|(window, area)| seen(window).is_some_and(|now| now != *area));
+        windows.retain(|(window, area)| visible_area(window).is_some_and(|now| now != *area));
         if windows.is_empty() {
             return;
         }

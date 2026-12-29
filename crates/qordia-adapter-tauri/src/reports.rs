@@ -19,7 +19,8 @@ use tauri::{AppHandle, Manager, PhysicalPosition, Runtime, WebviewWindow};
 use crate::brand::Brand;
 use crate::environment::answered;
 use crate::host::{area, dpi};
-use crate::{desk, page_of, pages, window_of};
+use crate::seen::seen;
+use crate::{desk, page_of, pages};
 
 /// How long news gathers before it is reported: a frame at 60 Hz.
 const FRAME: Duration = Duration::from_millis(16);
@@ -246,7 +247,7 @@ fn events<R: Runtime>(
     news: &News,
     focused: bool,
 ) -> Vec<HostEvent> {
-    let window = window_of(app, instance);
+    let window = seen(app, instance);
     let instance = instance.clone();
     match (news.clone(), window) {
         (News::Closed, _) => vec![HostEvent::Closed(instance)],
@@ -262,7 +263,7 @@ fn events<R: Runtime>(
         #[cfg(windows)]
         (News::DragEnded { with, end }, _) => {
             // Where each is, as it may have more news to come.
-            let each = with.iter().filter_map(|id| Some((window_of(app, id)?, id)));
+            let each = with.iter().filter_map(|id| Some((seen(app, id)?, id)));
             let mut events: Vec<HostEvent> = each.filter_map(|(w, id)| placed(&w, id)).collect();
             events.push(HostEvent::DragEnded { instance, end });
             events
@@ -312,7 +313,7 @@ pub(crate) fn place<R: Runtime>(window: &WebviewWindow<R>, focused: bool) -> Opt
     Some(WindowState {
         corner,
         size: Size::nearest(kind, size.width, size.height),
-        seen: seen(window, position).ok()?,
+        seen: visible_area(window, position).ok()?,
         minimised: false,
         maximised: window.is_maximized().unwrap_or(false)
             || window.is_fullscreen().unwrap_or(false),
@@ -338,15 +339,15 @@ const fn is_aside<R: Runtime>(_: &WebviewWindow<R>) -> bool {
 
 /// What the user sees of `window`, whose top left corner is at `position`: on Windows less than all
 /// of it, as an invisible border around it takes the pointer.
-fn seen<R: Runtime>(
+fn visible_area<R: Runtime>(
     window: &WebviewWindow<R>,
     position: PhysicalPosition<i32>,
 ) -> tauri::Result<Area> {
     #[cfg(windows)]
     if let Some(hwnd) = crate::showing::handle(window)?
-        && let Some(seen) = crate::snapping::seen(&hwnd)
+        && let Some(area) = crate::snapping::visible_area(&hwnd)
     {
-        return Ok(seen);
+        return Ok(area);
     }
     Ok(area(position, window.outer_size()?))
 }
