@@ -134,10 +134,9 @@ fn a_window_goes_where_it_was_dragged_out_to() {
     let mut known = with_frames(1);
     let plan = known.plan(&sharing(&[&[&a, &b, &c]]));
     lend(&mut known, &plan);
-    let spot = Spot::Position(qordia_windows::Position { x: 10, y: 20 });
-    known.out = Some((b.clone(), spot));
+    known.out = Some((b.clone(), Out::Held));
     let plan = known.plan(&sharing(&[]));
-    assert_eq!(plan.leaving, [(a, None), (b, Some(spot)), (c, None)]);
+    assert_eq!(plan.leaving, [(a, None), (b, Some(Out::Held)), (c, None)]);
     assert_eq!(known.out, None);
 }
 
@@ -212,11 +211,27 @@ fn the_keyboard_stays_with_its_window_or_goes_to_what_shows_in_its_place() {
     let arrangement = sharing(&[&[&a, &b, &c]]);
     let plan = known.plan(&arrangement);
     lend(&mut known, &plan);
-    assert_eq!(known.heir(b.clone(), &plan), Some(b.clone()));
+    assert_eq!(known.heir(Some(b.clone()), &plan), Some(b.clone()));
+    let held = Plan {
+        leaving: vec![(b.clone(), None), (c.clone(), Some(Out::Held))],
+        ..Plan::default()
+    };
+    assert_eq!(known.heir(Some(b.clone()), &held), Some(c.clone()));
     known.closes(&a);
     let plan = known.plan(&arrangement);
-    assert_eq!(known.heir(a.clone(), &plan), Some(b.clone()));
+    assert_eq!(known.heir(Some(a.clone()), &plan), Some(b.clone()));
     known.closes(&b);
     let plan = known.plan(&arrangement);
-    assert_eq!(known.heir(b, &plan), Some(c));
+    assert_eq!(known.heir(Some(b), &plan), Some(c));
+}
+
+#[test]
+fn what_the_user_drops_on_a_strip_goes_between_the_tabs_there() {
+    let mut frame = Frame::default();
+    assert_eq!(frame.place_at(50), None);
+    let places = |frame: &Frame, at: [i32; 5]| at.map(|across| frame.place_at(across).unwrap());
+    frame.middles = vec![-40, 60, 160];
+    assert_eq!(places(&frame, [-90, 0, 60, 61, 900]), [0, 1, 1, 2, 3]);
+    frame.middles.reverse();
+    assert_eq!(places(&frame, [900, 100, 60, 59, -90]), [0, 1, 1, 2, 3]);
 }

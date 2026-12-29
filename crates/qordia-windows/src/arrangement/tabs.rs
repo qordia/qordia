@@ -130,6 +130,42 @@ impl Arrangement {
         Ok(())
     }
 
+    /// Whether the frame of `onto` has room for `instance` and those that share its frame.
+    ///
+    /// # Errors
+    ///
+    /// [`CoreError::LimitExceeded`] if it would have more tabs than it may.
+    pub fn check_room(&self, instance: &InstanceId, onto: &InstanceId) -> Result<(), CoreError> {
+        Limit::TabsPerFrame.check(self.sharing(onto).len() + self.sharing(instance).len())
+    }
+
+    /// Makes `instance` and those that share its frame tabs of the frame of `onto`, at `index` or last, as
+    /// [`Self::tab`] does. They keep their order, and the one of them that was in front.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::check_room`]. Nothing changes then.
+    pub fn merge(
+        &mut self,
+        instance: &InstanceId,
+        onto: &InstanceId,
+        index: Option<usize>,
+    ) -> Result<(), CoreError> {
+        if self.sharing(onto).contains(instance) {
+            return Ok(());
+        }
+        self.check_room(instance, onto)?;
+        let (coming, shown) = (
+            self.sharing(instance).to_vec(),
+            self.front(instance).clone(),
+        );
+        for (nth, window) in coming.iter().enumerate() {
+            self.tab(window, onto, index.map(|index| index + nth))?;
+        }
+        self.show(&shown);
+        Ok(())
+    }
+
     /// Takes `instance` out of the frame it shares, and so out of the group of that. The one after it comes
     /// to the front if it was there, or else the one before.
     pub fn untab(&mut self, instance: &InstanceId) {

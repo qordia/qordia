@@ -67,6 +67,13 @@ impl Held {
         windows
     }
 
+    /// Whether the window they hold becomes a tab of one that they drop it on. One of a group takes that along
+    /// instead, unless it is `freed` from it.
+    #[must_use]
+    pub const fn may_drop(&self, freed: bool) -> bool {
+        freed || self.windows.len() == 1
+    }
+
     /// Whether `area` has an edge on the line of the edge `side` of the window they hold.
     fn shares(&self, side: Side, area: Area) -> bool {
         let (start, end) = side.axis().span(area);

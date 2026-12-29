@@ -1,16 +1,14 @@
 //! The menu of a tab. It is one of the system's, as the page of the app covers all that is below the strip.
 
-use std::sync::Arc;
-
 use qordia_core::InstanceId;
 use qordia_types::strip_v1::StripMenu;
 use qordia_windows::{TabAsk, TabText, Tabs};
 use tauri::{AppHandle, Manager, Runtime, WebviewWindow};
 use winsafe::{HMENU, POINT, SysResult, co};
 
+use super::strip::asks;
 use super::{close, known};
 use crate::menus::{Picks, only_if};
-use crate::reports::{News, Reports};
 use crate::showing::{handle, refused};
 use crate::snapping;
 use crate::strip_page::is_strip;
@@ -39,10 +37,7 @@ pub(super) fn open<R: Runtime>(frame: &WebviewWindow<R>) {
     };
     match pick(frame, &instance, &at, &tabs, &text) {
         Ok(None) => {}
-        Ok(Some(Pick::Ask(ask))) => {
-            let reports = app.state::<Arc<Reports>>();
-            reports.add(instance, News::TabAsked(ask));
-        }
+        Ok(Some(Pick::Ask(ask))) => asks(app, instance, ask),
         Ok(Some(Pick::Close)) => close(app, &[instance]),
         Err(error) => tracing::warn!(%instance, %error, "a tab has no menu"),
     }

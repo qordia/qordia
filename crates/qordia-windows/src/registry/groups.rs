@@ -21,8 +21,18 @@ impl WindowRegistry {
     }
 
     /// The user ended their drag of the window of `instance`, or of its edge, as `end` says: it and its
-    /// group join the windows they touch, or it leaves its group.
-    pub fn dragged(&mut self, instance: &InstanceId, end: &DragEnd, monitors: &[Monitor]) {
+    /// group join the windows they touch, or it leaves its group, or it and those that share its frame are
+    /// tabs of another, as [`Arrangement::merge`] has it.
+    ///
+    /// # Errors
+    ///
+    /// [`WindowError`] unless it and that other are open, or if that has no room. Nothing changes then.
+    pub fn dragged(
+        &mut self,
+        instance: &InstanceId,
+        end: &DragEnd,
+        monitors: &[Monitor],
+    ) -> Result<(), WindowError> {
         match end {
             DragEnd::LetGo { shown, scaled } => {
                 let places = self.places(shown);
@@ -30,8 +40,14 @@ impl WindowRegistry {
                 self.arrangement.scale_by(scaled);
             }
             DragEnd::Freed => self.arrangement.leave(instance),
+            DragEnd::Onto { window, index } => {
+                self.window(instance)?;
+                self.window(window)?;
+                self.arrangement.merge(instance, window, *index)?;
+            }
             DragEnd::Nothing => {}
         }
+        Ok(())
     }
 
     /// The user sent the window of `instance` to that of `to`. It leaves its own group and joins that one's,

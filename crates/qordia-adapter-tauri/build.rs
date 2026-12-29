@@ -6,6 +6,8 @@
 fn main() {
     let commands = qordia_permissions::Command::ALL.iter();
     let names = commands.map(|command| command.name());
-    let names: Vec<_> = names.chain(["watch_strip", "ask_strip"]).collect();
+    let names: Vec<_> = names
+        .chain(["watch_strip", "lay_strip", "ask_strip"])
+        .collect();
     tauri_plugin::Builder::new(&names).build();
 }

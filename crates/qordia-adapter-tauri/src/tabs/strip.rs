@@ -5,7 +5,9 @@ use std::thread;
 
 use qordia_core::{InstanceId, Srgb8, hex};
 use qordia_sys_windows::ask_for_menu;
-use qordia_types::strip_v1::{StripAction, StripAsk, StripChannel, StripState, StripTab};
+use qordia_types::strip_v1::{
+    StripAction, StripAsk, StripChannel, StripLayout, StripMenu, StripState, StripTab,
+};
 use qordia_windows::{Kind, PageFailure, Size, TabAsk, TabLook, Tabs, WindowLook};
 use tauri::ipc::{Channel, Invoke};
 use tauri::webview::NewWindowResponse;
@@ -113,18 +115,21 @@ pub(super) fn tell<R: Runtime>(app: &AppHandle<R>, label: &str) {
     let shown = shown.collect();
     let told = {
         let mut known = known(app);
-        let Some(how) = known.how.clone() else { return };
+        let how = known.how.clone();
+        let (Some(how), Some(frame)) = (how, known.frames.get_mut(label)) else {
+            return;
+        };
         let state = StripState {
             lang: how.text.lang,
             label: how.text.tabs,
             close: how.close_buttons.then_some(how.text.close),
             tabs: shown,
             shown: tabs.shown().to_string(),
+            drop_at: frame.drop_at,
         };
-        let frame = known.frames.get_mut(label);
-        let Some(frame) = frame.filter(|frame| frame.told.as_ref() != Some(&state)) else {
+        if frame.told.as_ref() == Some(&state) {
             return;
-        };
+        }
         frame.told = Some(state.clone());
         frame.strip.clone().map(|strip| (strip, state))
     };
@@ -157,7 +162,7 @@ fn tab(instance: &InstanceId, look: Option<WindowLook>) -> StripTab {
 
 /// Runs a call of a strip's page, which only the windows of strips may make.
 pub(crate) fn invoked<R: Runtime>(invoke: Invoke<R>) -> bool {
-    let calls: fn(Invoke<R>) -> bool = tauri::generate_handler![watch_strip, ask_strip];
+    let calls: fn(Invoke<R>) -> bool = tauri::generate_handler![watch_strip, lay_strip, ask_strip];
     calls(invoke)
 }
 
@@ -173,10 +178,27 @@ async fn watch_strip<R: Runtime>(webview: Webview<R>, channel: Channel<StripStat
     settle_soon(app);
 }
 
-/// Brings the tab of `instance` to the front.
-fn show<R: Runtime>(app: &AppHandle<R>, instance: &InstanceId) {
+/// `lay_strip`: where the strip shows its tabs, after each change.
+#[tauri::command]
+async fn lay_strip<R: Runtime>(webview: Webview<R>, layout: StripLayout) {
+    if let Some(frame) = known(webview.app_handle()).frames.get_mut(webview.label()) {
+        frame.middles = layout.middles;
+    }
+}
+
+/// Has the strip in the window labelled `label`, if it has one, mark the `place` among its tabs that the
+/// window would get which the user holds over them, or none.
+pub(crate) fn aim<R: Runtime>(app: &AppHandle<R>, label: &str, place: Option<usize>) {
+    if let Some(frame) = known(app).frames.get_mut(label) {
+        frame.drop_at = place.and_then(|place| u32::try_from(place).ok());
+    }
+    tell(app, label);
+}
+
+/// Has the runtime hear that the user asks `what` of the tab of `instance`.
+pub(super) fn asks<R: Runtime>(app: &AppHandle<R>, instance: InstanceId, what: TabAsk) {
     let reports = app.state::<Arc<Reports>>();
-    reports.add(instance.clone(), News::TabAsked(TabAsk::Show));
+    reports.add(instance, News::TabAsked(what));
 }
 
 /// Brings the tab of `instance` to the front, and gives its page the keyboard.
@@ -190,7 +212,7 @@ pub(super) fn enter<R: Runtime>(app: &AppHandle<R>, instance: &InstanceId) {
         // Nothing else changes.
         settle_soon(app);
     } else {
-        show(app, instance);
+        asks(app, instance.clone(), TabAsk::Show);
     }
 }
 
@@ -206,18 +228,25 @@ async fn ask_strip<R: Runtime>(webview: Webview<R>, ask: StripAsk) {
     if !known(app).tabs_in(label).is_some_and(is_in) {
         return;
     }
-    match (ask.what, ask.menu) {
-        (StripAction::Show, _) => show(app, &instance),
-        (StripAction::Page, _) => enter(app, &instance),
-        (StripAction::Close, _) => close(app, &[instance]),
-        (StripAction::Menu, Some(menu)) => {
-            known(app).menu = Some((instance, menu));
-            let window = app.get_webview_window(label);
-            let hwnd = window.as_ref().and_then(hwnd_of);
-            if let Some(Err(error)) = hwnd.map(|hwnd| ask_for_menu(hwnd.ptr().addr())) {
-                tracing::warn!(label, %error, "a tab has no menu");
-            }
-        }
-        (StripAction::Menu, None) => {}
+    let index = ask.index.and_then(|index| usize::try_from(index).ok());
+    match (ask.what, ask.menu, index) {
+        (StripAction::Show, ..) => asks(app, instance, TabAsk::Show),
+        (StripAction::Page, ..) => enter(app, &instance),
+        (StripAction::Close, ..) => close(app, &[instance]),
+        (StripAction::Drag, ..) => asks(app, instance, TabAsk::Drag),
+        (StripAction::Place, _, Some(index)) => asks(app, instance, TabAsk::Place(index)),
+        (StripAction::Menu, Some(menu), _) => open_menu(app, label, instance, menu),
+        // It says too little.
+        (StripAction::Place | StripAction::Menu, ..) => {}
+    }
+}
+
+/// Has the system open the menu of the tab of `instance`, in the frame labelled `label`, where `menu` says.
+fn open_menu<R: Runtime>(app: &AppHandle<R>, label: &str, instance: InstanceId, menu: StripMenu) {
+    known(app).menu = Some((instance, menu));
+    let window = app.get_webview_window(label);
+    let hwnd = window.as_ref().and_then(hwnd_of);
+    if let Some(Err(error)) = hwnd.map(|hwnd| ask_for_menu(hwnd.ptr().addr())) {
+        tracing::warn!(label, %error, "a tab has no menu");
     }
 }

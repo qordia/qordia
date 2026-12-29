@@ -6,7 +6,7 @@ use qordia_core::{InstanceId, lock};
 #[cfg(windows)]
 use qordia_types::placed_window_v1::PlacedWindow;
 #[cfg(windows)]
-use qordia_windows::{Area, Arrangement, Placement, Snapping, Tabbing};
+use qordia_windows::{Area, Arrangement, Out, Placement, Snapping, Tabbing};
 use qordia_windows::{
     DeskText, Frame, HostError, Kind, Monitor, Question, Size, Spot, StoppedText, Strip,
     TitleButton, WindowHost, WindowLook, WindowSpec,
@@ -161,7 +161,7 @@ impl<R: Runtime> WindowHost for TauriWindowHost<R> {
     }
 
     #[cfg(windows)]
-    fn arrange(&self, arrangement: &Arrangement, out: Option<(&InstanceId, Spot)>) {
+    fn arrange(&self, arrangement: &Arrangement, out: Option<(&InstanceId, Out)>) {
         tabs::arrange(&self.app, arrangement, out);
     }
 

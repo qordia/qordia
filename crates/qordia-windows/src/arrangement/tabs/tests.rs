@@ -50,6 +50,34 @@ fn a_window_becomes_a_tab_in_front_at_the_place_asked_for() {
 }
 
 #[test]
+fn a_frame_goes_into_another_with_all_its_tabs() {
+    let mut arrangement = three();
+    arrangement.show(&id(2));
+    arrangement.move_to(&id(1), &id(6));
+    arrangement.tab(&id(5), &id(4), None).unwrap();
+    arrangement.merge(&id(3), &id(5), Some(1)).unwrap();
+    let merged = has(&[4, 1, 2, 3, 5], 2);
+    assert_eq!(frame(&arrangement, 4), merged);
+    assert_eq!(arrangement.frames().len(), 1);
+    assert_eq!(groups(&arrangement), of(&[]), "it has left its group");
+    arrangement.merge(&id(1), &id(5), Some(0)).unwrap();
+    assert_eq!(frame(&arrangement, 4), merged, "it is there");
+    arrangement.merge(&id(4), &id(7), None).unwrap();
+    assert_eq!(frame(&arrangement, 7), has(&[7, 4, 1, 2, 3, 5], 2));
+
+    let room = u64::try_from(Limit::TabsPerFrame.max()).unwrap() - 6;
+    let most: Vec<InstanceId> = (100..=100 + room).map(id).collect();
+    arrangement.share(&most, None);
+    let before = arrangement.clone();
+    assert!(arrangement.check_room(&id(7), &id(100)).is_err());
+    assert!(arrangement.merge(&id(7), &id(100), None).is_err());
+    assert_eq!(arrangement, before);
+    arrangement.untab(&id(100));
+    assert_eq!(arrangement.check_room(&id(7), &id(101)), Ok(()));
+    arrangement.merge(&id(7), &id(101), None).unwrap();
+}
+
+#[test]
 fn the_next_tab_comes_to_the_front_as_the_one_there_leaves() {
     let mut arrangement = three();
     arrangement.show(&id(2));

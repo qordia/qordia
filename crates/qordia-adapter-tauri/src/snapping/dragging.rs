@@ -7,17 +7,19 @@ use std::time::Instant;
 
 use qordia_core::{InstanceId, lock};
 use qordia_sys_windows::{Drag, Edge, Rect, drags_outline, is_arranged, on_drag};
-use qordia_windows::{Area, DragEnd, Held, Piece, Side, WindowState};
+use qordia_windows::{Area, Corner, DragEnd, Held, Side, Spot};
 use tauri::{AppHandle, Manager, Runtime, WebviewWindow, Window};
-use winsafe::{DwmAttr, GetAsyncKeyState, HWND, co};
+use winsafe::{DwmAttr, GetAsyncKeyState, GetCursorPos, HWND, HwndPlace, co};
 
+use super::dropping::{Target, targets, under_pointer};
+use super::group::Group;
 use super::placing::{Border, put, visible_area};
-use super::{Shown, Together, all_shown, arrangement};
-use crate::reports::{News, Reports, place};
-use crate::screen::monitors;
-use crate::seen::{seen, shows_apps};
+use super::{Shown, Together, all_visible, arrangement, stack};
+use crate::reports::{News, Reports};
+use crate::screen::{dpi, monitors, physical};
+use crate::seen::shows_apps;
 use crate::showing::{hwnd_of, made_handle};
-use crate::tabs::known_as;
+use crate::tabs;
 
 /// The windows that the user has hold of. However that ends, the runtime hears of it as this drops.
 struct Dragged<R: Runtime> {
@@ -27,6 +29,12 @@ struct Dragged<R: Runtime> {
     windows: Vec<(InstanceId, HWND)>,
     /// The windows of apps that it may join, or is with, and itself.
     shown: Vec<InstanceId>,
+    /// The windows that it may become a tab of.
+    targets: Vec<Target<R>>,
+    /// Which of those it would, and at which place among its tabs, if they let go now.
+    over: Option<(usize, Option<usize>)>,
+    /// The one of those whose bar they took hold over, until the pointer has left that.
+    from: Option<usize>,
     /// The one of `windows` that `held` has its scale from.
     scaled: InstanceId,
     /// Whether they drag with the mouse. With the keyboard, Ctrl moves a window by less.
@@ -57,7 +65,8 @@ pub(crate) fn window_ready<R: Runtime>(window: &Window<R>) {
         let mut had: Option<Dragged<R>> = dragged.take();
         match (what, &mut had) {
             (Drag::Began, _) => {
-                had = known_as(&app, &its).and_then(|instance| Dragged::begin(&app, &instance));
+                had =
+                    tabs::known_as(&app, &its).and_then(|instance| Dragged::begin(&app, &instance));
             }
             (Drag::Moving(to), Some(had)) => had.step(to, None),
             (Drag::Sizing { across, down, to }, Some(had)) => had.step(to, Some([across, down])),
@@ -75,66 +84,44 @@ pub(crate) fn window_ready<R: Runtime>(window: &Window<R>) {
 }
 
 impl<R: Runtime> Dragged<R> {
-    /// The user took hold of the window of `instance`. `None` if windows do not meet.
+    /// The user took hold of the window of `instance`. `None` if windows neither meet nor share frames.
     fn begin(app: &AppHandle<R>, instance: &InstanceId) -> Option<Self> {
-        let distance = lock(&app.state::<Together>().how).as_ref()?.distance;
-        let window = seen(app, instance)?;
-        let (hwnd, state) = shown(&window)?;
-        let arrangement = arrangement(app);
-        // One that is maximised, or that the system snapped, gets its own size back, and is not where
-        // its group is.
-        let is_away = state.is_away() || state.aside;
-        let group: Vec<&InstanceId> = if is_away {
-            Vec::new()
-        } else {
-            arrangement.others(instance).collect()
-        };
-        let mut windows = vec![(instance.clone(), hwnd)];
-        let mut pieces = vec![piece(&window, &state)];
-        let (mut others, mut seen) = (Vec::new(), vec![instance.clone()]);
-        let scaled = arrangement.scaled_by(instance);
-        let mut scaled_at = (instance.clone(), state.corner.dpi);
-        for other in all_shown(app).filter(|other| other.instance != *instance) {
-            let is_of_group = group.contains(&&other.instance);
-            if is_of_group || other.may_join() {
-                seen.push(other.instance.clone());
-            }
-            let Shown {
-                instance: id,
-                window,
-                hwnd,
-                state,
-            } = other;
-            if !is_of_group {
-                others.push(state.seen);
-                continue;
-            }
-            if id == *scaled {
-                scaled_at = (id.clone(), state.corner.dpi);
-            }
-            pieces.push(piece(&window, &state));
-            windows.push((id, hwnd));
+        let together = app.state::<Together>();
+        let was_tab = lock(&together.out).take().as_ref() == Some(instance);
+        let distance = lock(&together.how).as_ref().map(|how| how.distance);
+        if distance.is_none() && !tabs::are_on(app) {
+            return None;
         }
-        let (scaled, scale) = scaled_at;
+        let (first, others): (Vec<Shown<R>>, Vec<Shown<R>>) =
+            all_visible(app).partition(|shown| shown.instance == *instance);
+        let first = first.into_iter().next()?;
+        let targets = targets(app, &first, &others);
+        // A tab came to where the pointer is.
+        let from = (!was_tab).then(|| under_pointer(app, &targets, &first.hwnd));
+        let dpi = first.state.corner.dpi;
+        let group = Group::of(first, others, &arrangement(app));
+        let (scaled, scale) = group.scaled;
         let monitors = monitors(app).unwrap_or_default();
         let held = Held {
-            windows: pieces,
-            dpi: state.corner.dpi,
+            windows: group.pieces,
+            dpi,
             scale,
-            others,
+            others: group.others,
             work: monitors.iter().map(|monitor| monitor.work).collect(),
-            distance,
+            distance: distance.unwrap_or(0),
         };
         app.state::<Arc<Reports>>()
             .add(instance.clone(), News::DragBegan);
         Some(Self {
             app: app.clone(),
             held,
-            windows,
-            shown: seen,
+            windows: group.windows,
+            shown: group.shown,
+            targets,
+            over: None,
+            from: from.flatten().map(|(at, _)| at),
             scaled,
-            // Whichever of its buttons is the first one.
-            with_mouse: GetAsyncKeyState(co::VK::LBUTTON) || GetAsyncKeyState(co::VK::RBUTTON),
+            with_mouse: is_button_down(),
             outline: drags_outline(),
             last: None,
             end: DragEnd::Nothing,
@@ -146,6 +133,9 @@ impl<R: Runtime> Dragged<R> {
     /// that `edges` names. Changes that, and moves the others.
     fn step(&mut self, to: &mut Rect, edges: Option<[Option<Edge>; 2]>) {
         let began = Instant::now();
+        let freed = self.with_mouse && GetAsyncKeyState(co::VK::CONTROL);
+        let may_drop = self.with_mouse && edges.is_none() && self.held.may_drop(freed);
+        let over = if may_drop { self.aimed_at() } else { None };
         let Some((_, first)) = self.windows.first() else {
             return;
         };
@@ -153,9 +143,8 @@ impl<R: Runtime> Dragged<R> {
             return;
         };
         let (wish, dpi) = (border.within(*to), first.GetDpiForWindow());
-        let freed = self.with_mouse && GetAsyncKeyState(co::VK::CONTROL);
         let areas = match edges {
-            _ if freed => self.held.alone(wish),
+            _ if freed || over.is_some() => self.held.alone(wish),
             None => self.held.moved(wish, dpi),
             Some(edges) => {
                 let sides = edges.into_iter().flatten().map(side);
@@ -171,8 +160,47 @@ impl<R: Runtime> Dragged<R> {
             *to = border.around(*area);
         }
         self.last = Some((areas, freed));
+        self.aim(over);
         let (count, longest) = self.steps;
         self.steps = (count.saturating_add(1), longest.max(began.elapsed()));
+    }
+
+    /// The window whose bar the pointer is on, and the place there. Not the one that theirs covered as they took
+    /// hold of it, until the pointer has left that: they may only want theirs a little aside.
+    fn aimed_at(&mut self) -> Option<(usize, Option<usize>)> {
+        let (_, first) = self.windows.first()?;
+        let over = under_pointer(&self.app, &self.targets, first);
+        if over.map(|(at, _)| at) != self.from {
+            self.from = None;
+        }
+        over.filter(|_| self.from.is_none())
+    }
+
+    /// Marks the window that they would drop theirs on now, and has theirs go behind it, where it does not
+    /// cover the mark. The one before that has it no longer.
+    fn aim(&mut self, over: Option<(usize, Option<usize>)>) {
+        let before = core::mem::replace(&mut self.over, over);
+        if before == over {
+            return;
+        }
+        let (left, at) = (before.map(|(at, _)| at), over.map(|(at, _)| at));
+        let target = |at: Option<usize>| self.targets.get(at?);
+        if left != at
+            && let Some((_, first)) = self.windows.first()
+        {
+            if let Some(left) = target(left) {
+                left.unmark(&self.app);
+            }
+            let front = target(at).and_then(|now| {
+                now.mark();
+                hwnd_of(&now.window)
+            });
+            let top = HwndPlace::Place(co::HWND_PLACE::TOP);
+            stack(first, front.map_or(top, HwndPlace::Hwnd));
+        }
+        if let Some(now) = target(at) {
+            now.aim(&self.app, over.and_then(|(_, place)| place));
+        }
     }
 
     fn places(&self, areas: &[Area]) -> impl Iterator<Item = (&HWND, Area)> {
@@ -195,10 +223,23 @@ impl<R: Runtime> Dragged<R> {
             "a drag ended"
         );
         let (were, now) = (self.held.areas(), visible_area(first));
+        let is_back = now.as_ref() == were.first() && now.as_ref() != areas.first();
+        // Whatever the system does with a window at that edge of the screen.
+        if let Some((target, index)) = self.over.take_if(|_| !is_back)
+            && let Some(target) = self.targets.get(target)
+        {
+            // It stays behind that one until it is a tab there.
+            target.unmark(&self.app);
+            self.end = DragEnd::Onto {
+                window: target.instance.clone(),
+                index,
+            };
+            return;
+        }
         if first.IsZoomed() || is_arranged(first.ptr().addr()) {
             return put(self.places(&were).skip(1));
         }
-        if now.as_ref() == were.first() && now.as_ref() != areas.first() {
+        if is_back {
             return put(self.places(&were));
         }
         put(self.places(areas));
@@ -217,6 +258,7 @@ impl<R: Runtime> Dragged<R> {
 
 impl<R: Runtime> Drop for Dragged<R> {
     fn drop(&mut self) {
+        self.aim(None);
         let with: Vec<InstanceId> = self.windows.drain(..).map(|(id, _)| id).collect();
         let Some(instance) = with.first().cloned() else {
             return;
@@ -227,9 +269,39 @@ impl<R: Runtime> Drop for Dragged<R> {
     }
 }
 
-/// `window`, which is as `state` says, as one of a group.
-fn piece<R: Runtime>(window: &WebviewWindow<R>, state: &WindowState) -> Piece {
-    state.piece(!window.is_resizable().unwrap_or(true))
+/// Where the pointer has hold of the title bar of a window that comes to it, from the left end of that and
+/// from its top, in logical pixels.
+const GRIP: (u32, u32) = (120, 16);
+
+/// Where `window` goes for the pointer to have hold of its title bar. None if there is no pointer, as when the
+/// session has just been locked.
+pub(crate) fn in_hand<R: Runtime>(window: &WebviewWindow<R>) -> Option<Spot> {
+    let at = GetCursorPos().ok()?;
+    let (width, scale) = (window.outer_size().ok()?.width, window.scale_factor().ok()?);
+    let middle = i32::try_from(width / 2).unwrap_or(i32::MAX);
+    Some(Spot::Corner(Corner {
+        x: at.x.saturating_sub(physical(GRIP.0, scale).min(middle)),
+        y: at.y.saturating_sub(physical(GRIP.1, scale)),
+        dpi: dpi(scale),
+    }))
+}
+
+/// Has the user drag `window`, of `instance`, which was a tab until now, if they still hold the button of the
+/// mouse down.
+pub(crate) fn go_on<R: Runtime>(
+    window: &WebviewWindow<R>,
+    instance: &InstanceId,
+) -> tauri::Result<()> {
+    if !is_button_down() {
+        return Ok(());
+    }
+    *lock(&window.state::<Together>().out) = Some(instance.clone());
+    window.start_dragging()
+}
+
+/// Whether the user holds a button of the mouse down, whichever of them is the first one.
+fn is_button_down() -> bool {
+    GetAsyncKeyState(co::VK::LBUTTON) || GetAsyncKeyState(co::VK::RBUTTON)
 }
 
 const fn side(edge: Edge) -> Side {
@@ -241,14 +313,10 @@ const fn side(edge: Edge) -> Side {
     }
 }
 
-/// `window` and where it is, if the user can see it: not one that is hidden, minimised, or on another
-/// virtual desktop.
-pub(super) fn shown<R: Runtime>(window: &WebviewWindow<R>) -> Option<(HWND, WindowState)> {
-    let hwnd = hwnd_of(window)?;
-    if !hwnd.IsWindowVisible() || hwnd.IsIconic() || is_cloaked(&hwnd) {
-        return None;
-    }
-    Some((hwnd, place(window, false)?))
+/// Whether the user can see the window of `hwnd`, unless others cover it: not one that is hidden, minimised, or
+/// on another virtual desktop.
+pub(super) fn is_in_sight(hwnd: &HWND) -> bool {
+    hwnd.IsWindowVisible() && !hwnd.IsIconic() && !is_cloaked(hwnd)
 }
 
 /// Whether the system shows the window of `hwnd` nowhere, though it is open, as on another virtual desktop.

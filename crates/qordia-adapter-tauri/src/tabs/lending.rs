@@ -6,13 +6,13 @@ use std::rc::Rc;
 
 use qordia_core::InstanceId;
 use qordia_sys_windows::{Lent, Rect, lend};
-use tauri::{LogicalSize, Runtime, WebviewWindow};
+use tauri::{Runtime, WebviewWindow};
 use winsafe::{HWND, WINDOWPLACEMENT, co};
 
 use crate::edges::set_quietly;
 use crate::screen::area;
 use crate::showing::{handle, refused};
-use crate::strip_page::height_in;
+use crate::strip_page::pixels_in;
 
 thread_local! {
     /// Each by the window that it belongs to. Held only to read or write it, as what is done with a page
@@ -67,20 +67,13 @@ pub(super) fn fit<R: Runtime>(page: &Lent, frame: &WebviewWindow<R>) -> tauri::R
 /// while it is full screen.
 fn page_area<R: Runtime>(frame: &WebviewWindow<R>, hwnd: &HWND) -> tauri::Result<Rect> {
     let whole = hwnd.GetClientRect().map_err(refused)?;
-    let top = physical(height_in(frame), frame.scale_factor()?);
+    let top = pixels_in(frame)?;
     Ok(Rect {
         left: 0,
         top: top.min(whole.bottom),
         right: whole.right,
         bottom: whole.bottom,
     })
-}
-
-/// The height `logical` on a screen that scales by `scale`, in physical pixels.
-pub(super) fn physical(logical: u32, scale: f64) -> i32 {
-    LogicalSize::new(logical, logical)
-        .to_physical::<i32>(scale)
-        .height
 }
 
 /// Has `to` be where `from` is and as large, and maximised or minimised as that is once it shows. Neither is

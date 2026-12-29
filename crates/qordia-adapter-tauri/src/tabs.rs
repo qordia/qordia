@@ -14,7 +14,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use qordia_core::{InstanceId, lock};
 use qordia_sys_windows::{FrameNews, on_frame};
 use qordia_types::manifest_v1::Allowance;
-use qordia_windows::{Arrangement, Spot, Tabbing, Tabs, WindowSpec};
+use qordia_windows::{Arrangement, Out, Tabbing, Tabs, WindowSpec};
 use tauri::{AppHandle, Manager, Runtime, WebviewWindow, Window, WindowEvent};
 use winsafe::HWND;
 
@@ -27,7 +27,7 @@ use plan::Known;
 
 pub(crate) use keys::switch;
 pub(crate) use menu::share_menu;
-pub(crate) use strip::{failed, invoked};
+pub(crate) use strip::{aim, failed, invoked};
 
 /// The windows that share frames. Held only to read or write it, and never while a window is asked for
 /// anything.
@@ -51,15 +51,26 @@ pub(crate) fn set_tabs<R: Runtime>(app: &AppHandle<R>, how: Option<Tabbing>) {
     settle_soon(app);
 }
 
+/// Whether windows can share a frame.
+pub(crate) fn are_on<R: Runtime>(app: &AppHandle<R>) -> bool {
+    known(app).how.is_some()
+}
+
+/// The place among the tabs of the window labelled `label` of what the user drops `across` pixels from its
+/// left edge. None if it has no tabs.
+pub(crate) fn place_at<R: Runtime>(app: &AppHandle<R>, label: &str, across: i32) -> Option<usize> {
+    known(app).frames.get(label)?.place_at(across)
+}
+
 /// `WindowHost::arrange`.
 pub(crate) fn arrange<R: Runtime>(
     app: &AppHandle<R>,
     arrangement: &Arrangement,
-    out: Option<(&InstanceId, Spot)>,
+    out: Option<(&InstanceId, Out)>,
 ) {
-    if let Some((instance, spot)) = out {
+    if let Some((instance, out)) = out {
         // First, so that whoever finds that it has left its frame knows where to.
-        known(app).out = Some((instance.clone(), spot));
+        known(app).out = Some((instance.clone(), out));
     }
     snapping::arrange(app, arrangement);
     settle_soon(app);

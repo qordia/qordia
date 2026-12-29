@@ -155,3 +155,18 @@ proptest! {
         }
     }
 }
+
+#[test]
+fn only_a_window_that_leaves_its_group_or_has_none_is_dropped_on_another() {
+    let one = area(0, 0, 400, 300);
+    let alone = held(&[one]);
+    let of_two = held(&[one, area(400, 0, 800, 300)]);
+    assert_eq!(
+        [false, true].map(|freed| alone.may_drop(freed)),
+        [true, true]
+    );
+    assert_eq!(
+        [false, true].map(|freed| of_two.may_drop(freed)),
+        [false, true]
+    );
+}

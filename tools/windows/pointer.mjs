@@ -9,6 +9,9 @@ import { startPowershell } from '../runtime/programs.mjs';
 /** @typedef {'title' | 'left' | 'right'} Part */
 /** @typedef {'maximised' | 'minimised' | ''} State */
 /** @typedef {{ left: number, top: number, right: number, bottom: number }} Area */
+/** @typedef {{ x: number, y: number }} Dot */
+/** The keys that the user holds or presses meanwhile. */
+/** @typedef {'' | 'ctrl' | 'escape' | 'ctrl escape'} Held */
 
 const PROGRAM = fileURLToPath(new URL('Pointer.cs', import.meta.url));
 
@@ -100,10 +103,22 @@ export class Pointer {
    * @param {Part} part
    * @param {number} across
    * @param {number} down
-   * @param {'' | 'ctrl' | 'escape' | 'ctrl escape'} [held]
+   * @param {Held} [held]
    */
   async drag(title, part, across, down, held = '') {
     return area(await this.of('Drag', title, part, across, down, held));
+  }
+
+  /**
+   * Drags whatever is at `from` to `to` over `ms`.
+   * @param {Dot} from
+   * @param {Dot} to
+   * @param {Held} [held]
+   * @param {number} [ms]
+   */
+  async go(from, to, held = '', ms = 250) {
+    const places = [from.x, from.y, to.x, to.y].map(Math.round);
+    await this.ask('Go', ...places, held, ms);
   }
 
   /**

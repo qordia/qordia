@@ -12,7 +12,7 @@ use std::mem;
 use qordia_core::{InstanceId, lock};
 use qordia_types::windows_v1::WindowEventType;
 use qordia_windows::{
-    Area, Arrangement, DragEnd, Monitor, Piece, Spot, Tabs, WindowState, bring_back, close_up,
+    Area, Arrangement, DragEnd, Monitor, Out, Piece, Tabs, WindowState, bring_back, close_up,
     gather,
 };
 
@@ -88,10 +88,19 @@ impl Runtime {
         let monitors = self.monitors_now();
         let mut grouping = lock(&self.grouping);
         grouping.held = false;
-        // Unless snapping went off meanwhile.
-        if *end != DragEnd::Nothing && grouping.snaps {
-            self.registry().dragged(instance, end, &monitors);
-            self.rearranged(&mut grouping, instance);
+        let may = match end {
+            DragEnd::Onto { window, .. } => self.check_sharing(instance, window),
+            // Unless snapping went off meanwhile.
+            DragEnd::LetGo { .. } | DragEnd::Freed if grouping.snaps => Ok(()),
+            _ => return,
+        };
+        let done = may.and_then(|()| Ok(self.registry().dragged(instance, end, &monitors)?));
+        match done {
+            Ok(()) => self.rearranged(&mut grouping, instance),
+            Err(error) => {
+                tracing::info!(%instance, %error, "a window dropped on another is no tab");
+                self.to_front(instance);
+            }
         }
     }
 
@@ -135,8 +144,8 @@ impl Runtime {
         self.tell_of_groups(grouping, None);
     }
 
-    /// As [`Self::tell_groups`], when the window in `out` leaves its frame and goes to that spot.
-    fn tell_of_groups(&self, grouping: &mut Grouping, out: Option<(&InstanceId, Spot)>) {
+    /// As [`Self::tell_groups`], when the window in `out` leaves its frame and goes there.
+    fn tell_of_groups(&self, grouping: &mut Grouping, out: Option<(&InstanceId, Out)>) {
         let now = self.registry().arrangement().clone();
         if now == grouping.told {
             return;

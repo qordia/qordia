@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use qordia_core::{ErrorCode, Limit};
 use qordia_types::audit_event_v1::ApprovalAnswer;
-use qordia_windows::{Position, TabAsk, TitleButton};
+use qordia_windows::{Out, Position, TabAsk, TitleButton};
 use serde_json::Value;
 
 use super::called::{WIDTH, apart, put, snap};
@@ -41,6 +41,12 @@ fn ask(desk: &Desk, instance: &InstanceId, what: TabAsk) {
     report(desk, &HostEvent::TabAsked { instance, what });
 }
 
+/// The user drops the window of `instance` on the title bar of that of `onto`.
+fn drop_on(desk: &Desk, instance: &InstanceId, onto: &InstanceId, index: Option<usize>) {
+    let window = onto.clone();
+    dragged(desk, instance, DragEnd::Onto { window, index });
+}
+
 /// The window of `instance` as the dock `dock` has it.
 fn info(desk: &Desk, dock: &InstanceId, instance: &InstanceId) -> Value {
     let listed = desk.call(dock, Command::ListWindows, &json!({})).ok();
@@ -49,8 +55,15 @@ fn info(desk: &Desk, dock: &InstanceId, instance: &InstanceId) -> Value {
     found.unwrap().clone()
 }
 
+/// The windows that the host has just been asked to bring to the front.
+fn focused(desk: &Desk) -> Vec<Request> {
+    let mut asked = desk.host.take();
+    asked.retain(|request| matches!(request, Request::Focus(_)));
+    asked
+}
+
 /// The spot that the host puts the window at that has just left its frame.
-fn out(desk: &Desk) -> (InstanceId, Spot) {
+fn out(desk: &Desk) -> (InstanceId, Out) {
     let served = desk.serve();
     let [Request::Share(_, Some(out))] = &served[..] else {
         panic!("{served:?}");
@@ -99,7 +112,7 @@ fn an_app_makes_tabs_orders_them_and_takes_one_out() {
     untab(&desk, &dock, chart, &position).ok();
     assert_eq!(frames(&desk), []);
     let spot = Spot::Position(Position { x: 300, y: 200 });
-    assert_eq!(out(&desk), (chart.clone(), spot));
+    assert_eq!(out(&desk), (chart.clone(), Out::At(spot)));
     let alone = info(&desk, &dock, chart);
     assert_eq!(
         (&alone["tabs"], &alone["position"]),
@@ -117,7 +130,7 @@ fn a_window_that_leaves_its_frame_stays_in_reach() {
         desk.serve();
         untab(&desk, &dock, &chart, &Value::Null).ok();
         let (left, spot) = out(&desk);
-        let Spot::Corner(corner) = spot else {
+        let Out::At(Spot::Corner(corner)) = spot else {
             panic!("{spot:?}")
         };
         assert_eq!((left, corner.x, corner.y), (chart, to.0, to.1));
@@ -276,11 +289,39 @@ fn the_user_asks_things_of_tabs() {
     assert_eq!(frames(&desk), [(three, dock.clone())]);
     ask(&desk, &dock, TabAsk::Out);
     assert_eq!(frames(&desk), [(turned, blotter.clone())]);
-    // The host cannot have the chart there, and says so again when it is out.
-    for _ in 0..2 {
-        report(&desk, &HostEvent::NotTab(chart.clone()));
+    // The host cannot have the blotter there, and says so again when it is out. The user may have dropped it
+    // behind the chart.
+    desk.host.take();
+    for asked in [vec![Request::Focus(blotter.clone())], vec![]] {
+        report(&desk, &HostEvent::NotTab(blotter.clone()));
         assert_eq!(frames(&desk), []);
+        assert_eq!(focused(&desk), asked);
     }
+}
+
+#[test]
+fn a_tab_that_the_user_drags_out_is_a_tab_again_where_they_drop_it() {
+    let (desk, dock, [blotter, chart]) = shared();
+    ask(&desk, &blotter, TabAsk::Drag);
+    assert_eq!(frames(&desk), []);
+    assert_eq!(out(&desk), (blotter.clone(), Out::Held));
+
+    drop_on(&desk, &blotter, &chart, None);
+    let two = vec![chart.clone(), blotter.clone()];
+    assert_eq!(frames(&desk), [(two, blotter.clone())]);
+    drop_on(&desk, &dock, &blotter, Some(1));
+    let three = vec![chart.clone(), dock.clone(), blotter.clone()];
+    assert_eq!(frames(&desk), [(three.clone(), dock)]);
+    drop_on(&desk, &InstanceId::parse("i-gone").unwrap(), &blotter, None);
+    assert_eq!(frames(&desk)[0].0, three);
+    desk.host.take();
+    drop_on(&desk, &chart, &InstanceId::parse("i-gone").unwrap(), None);
+    assert_eq!(frames(&desk)[0].0, three);
+    assert_eq!(
+        focused(&desk),
+        [Request::Focus(chart)],
+        "not behind what is gone"
+    );
 }
 
 #[test]
@@ -316,6 +357,8 @@ fn tabs_look_as_the_user_has_it() {
     set_any(&desk, &page, "qordia.desk.tabs", &json!(false)).ok();
     desk.runtime.tick();
     assert_eq!(desk.host.tabbing(), None);
+    drop_on(&desk, &page, &chart, None);
+    assert_eq!(frames(&desk), []);
 }
 
 #[test]

@@ -11,7 +11,7 @@ use crate::monitor::{Area, Monitor};
 use crate::placement::Placement;
 use crate::snapping::Snapping;
 use crate::spec::WindowSpec;
-use crate::tabbing::Tabbing;
+use crate::tabbing::{Out, Tabbing};
 use crate::text::{DeskText, Question, StoppedText};
 
 /// The `WindowHost` port: creates, places and closes native windows. `qordia-adapter-tauri`
@@ -188,7 +188,7 @@ pub trait WindowHost: Send + Sync {
     /// two get the frame where the one is that the groups know it by, and one that is left alone keeps its
     /// place. One that leaves goes to the spot in `out`, if that is about it, and else stays there too. The
     /// host reports [`HostEvent::NotTab`] of one that it cannot put in its frame.
-    fn arrange(&self, _arrangement: &Arrangement, _out: Option<(&InstanceId, Spot)>) {}
+    fn arrange(&self, _arrangement: &Arrangement, _out: Option<(&InstanceId, Out)>) {}
 
     /// Requests that each of `windows` go where the user is then to see it, all in one step. One that is
     /// minimised or maximised stays so, and where it is. The host reports

@@ -54,6 +54,14 @@ pub(crate) fn monitor(monitor: &tauri::Monitor) -> Monitor {
     }
 }
 
+/// The length `logical` on a screen that scales by `scale`, in physical pixels.
+#[cfg(windows)]
+pub(crate) fn physical(logical: u32, scale: f64) -> i32 {
+    LogicalSize::new(logical, logical)
+        .to_physical::<i32>(scale)
+        .height
+}
+
 /// The pixels per inch of something scaled by `factor`.
 pub(crate) fn dpi(factor: f64) -> u32 {
     LogicalSize::new(96, 96).to_physical(factor).width

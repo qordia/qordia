@@ -27,6 +27,12 @@
     "shown": {
       "description": "The instance id of the tab in front.",
       "type": "string"
+    },
+    "dropAt": {
+      "description": "The place among the tabs, from 0, that the window would get which the user holds over them.",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
     }
   },
   "definitions": {
@@ -85,7 +91,27 @@
           "type": "string"
         },
         "what": { "$ref": "#/definitions/StripAction" },
-        "menu": { "$ref": "#/definitions/StripMenu" }
+        "menu": { "$ref": "#/definitions/StripMenu" },
+        "index": {
+          "description": "For `place`, which place among the tabs, from 0.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      }
+    },
+    "StripLayout": {
+      "title": "StripLayout",
+      "description": "Where the strip shows its tabs.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["middles"],
+      "properties": {
+        "middles": {
+          "description": "The middle of each, in their order, in physical pixels from the left edge of the page.",
+          "type": "array",
+          "items": { "type": "integer", "format": "int32" }
+        }
       }
     },
     "StripMenu": {
@@ -127,9 +153,9 @@
     },
     "StripAction": {
       "title": "StripAction",
-      "description": "`show` brings the tab to the front, `page` gives its page the keyboard too, `menu` opens its menu, and `close` closes the window.",
+      "description": "`show` brings the tab to the front, `page` gives its page the keyboard too, `menu` opens its menu, `place` has it go to another place among the tabs, `drag` has it go on with the pointer as a window of its own, and `close` closes the window.",
       "type": "string",
-      "enum": ["show", "page", "menu", "close"]
+      "enum": ["show", "page", "menu", "place", "drag", "close"]
     }
   }
 }

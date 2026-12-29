@@ -125,6 +125,14 @@ pub enum DragEnd {
         /// The window of its group, or it, whose monitor's scale they all have.
         scaled: InstanceId,
     },
+    /// They let go of it over the title bar of another window, or over the strip of tabs there: it and those
+    /// that share its frame are to be tabs of that one.
+    Onto {
+        /// The other window.
+        window: InstanceId,
+        /// The place among its tabs, counted from zero. None if it has none yet.
+        index: Option<usize>,
+    },
     /// They let go of it while they held the key that takes a window out of its group.
     Freed,
     /// They took it back or never moved it, the system snapped or maximised the window for it, or the

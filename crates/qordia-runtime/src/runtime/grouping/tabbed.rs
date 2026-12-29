@@ -4,7 +4,7 @@
 use qordia_core::{InstanceId, lock};
 use qordia_modules::{TAB_CLOSE_BUTTONS, TABS};
 use qordia_permissions::Principal;
-use qordia_windows::{Position, Spot, TabAsk, TabText, Tabbing, Tabs};
+use qordia_windows::{Out, Position, Spot, TabAsk, TabText, Tabbing, Tabs};
 
 use super::Runtime;
 use crate::error::RuntimeError;
@@ -68,17 +68,35 @@ impl Runtime {
         onto: &InstanceId,
         index: Option<usize>,
     ) -> Result<(), RuntimeError> {
-        if !self.has_tabs() {
-            return Err(RuntimeError::NoTabs);
-        }
-        if self.is_fixed(instance) || self.is_fixed(onto) {
-            return Err(RuntimeError::FixedSize);
-        }
+        self.check_sharing(instance, onto)?;
         let mut grouping = lock(&self.grouping);
         grouping.is_free()?;
         self.registry().tab(instance, onto, index)?;
         self.rearranged(&mut grouping, onto);
         Ok(())
+    }
+
+    /// Whether the window of `instance` can share the frame of `onto`.
+    pub(super) fn check_sharing(
+        &self,
+        instance: &InstanceId,
+        onto: &InstanceId,
+    ) -> Result<(), RuntimeError> {
+        if !self.has_tabs() {
+            Err(RuntimeError::NoTabs)
+        } else if self.is_fixed(instance) || self.is_fixed(onto) {
+            Err(RuntimeError::FixedSize)
+        } else {
+            Ok(())
+        }
+    }
+
+    /// Has the user see the window of `instance` again, which they dropped on another, and which stayed behind
+    /// that to become a tab there.
+    pub(super) fn to_front(&self, instance: &InstanceId) {
+        if let Err(error) = self.ports.host.focus(instance) {
+            tracing::warn!(%instance, %error, "a window stays behind another");
+        }
     }
 
     /// Takes the window of `instance` out of the frame it shares, if it does. It goes to `position`, or a
@@ -89,14 +107,16 @@ impl Runtime {
         position: Option<Position>,
     ) -> Result<(), RuntimeError> {
         let monitors = self.monitors_now();
+        let aside = Spot::Corner(self.registry().window(instance)?.apart(&monitors));
+        self.leave_frame(instance, Out::At(position.map_or(aside, Spot::Position)))
+    }
+
+    /// Takes the window of `instance` out of the frame it shares, if it does, and has it go where `out` says.
+    fn leave_frame(&self, instance: &InstanceId, out: Out) -> Result<(), RuntimeError> {
         let mut grouping = lock(&self.grouping);
         grouping.is_free()?;
-        let mut registry = self.registry();
-        let aside = Spot::Corner(registry.window(instance)?.apart(&monitors));
-        registry.untab(instance);
-        drop(registry);
-        let spot = position.map_or(aside, Spot::Position);
-        self.tell_of_groups(&mut grouping, Some((instance, spot)));
+        self.registry().untab(instance);
+        self.tell_of_groups(&mut grouping, Some((instance, out)));
         self.rearranged(&mut grouping, instance);
         Ok(())
     }
@@ -122,6 +142,7 @@ impl Runtime {
             TabAsk::Place(index) => self.tab(instance, instance, Some(*index)),
             TabAsk::Onto(onto) => self.tab(instance, onto, None),
             TabAsk::Out => self.untab(instance, None),
+            TabAsk::Drag => self.leave_frame(instance, Out::Held),
         };
         if let Err(error) = done {
             tracing::info!(%instance, %error, "a window stays in its frame");
@@ -151,8 +172,12 @@ impl Runtime {
     pub(in crate::runtime) fn not_tab(&self, instance: &InstanceId) {
         tracing::warn!(%instance, "a window cannot share a frame");
         let mut grouping = lock(&self.grouping);
+        let tabs = self.registry().arrangement().tabs(instance).cloned();
         self.registry().untab(instance);
         self.rearranged(&mut grouping, instance);
+        if tabs.is_some_and(|tabs| tabs.shown() == instance) {
+            self.to_front(instance);
+        }
     }
 }
 

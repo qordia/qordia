@@ -3,6 +3,8 @@
 //! [`arrange`], [`arrangement`] and [`lay_out`] is for the main thread, which owns the windows.
 
 mod dragging;
+mod dropping;
+mod group;
 mod naming;
 mod placing;
 
@@ -10,14 +12,15 @@ use std::collections::BTreeSet;
 use std::sync::Mutex;
 
 use qordia_core::{InstanceId, lock};
-use qordia_windows::{Area, Arrangement, SnapMenu, Snapping, WindowState};
+use qordia_windows::{Area, Arrangement, Piece, SnapMenu, Snapping, WindowState};
 use tauri::{AppHandle, Manager, Runtime, WebviewWindow};
 use winsafe::{HWND, HwndPlace, POINT, SIZE, co};
 
+use crate::reports::place;
 use crate::seen::{all_seen, seen};
 use crate::showing::hwnd_of;
 
-pub(crate) use dragging::{is_cloaked, window_ready};
+pub(crate) use dragging::{go_on, in_hand, is_cloaked, window_ready};
 pub(crate) use naming::{others_by_title, others_to_share};
 pub(crate) use placing::visible_area;
 
@@ -30,6 +33,8 @@ pub(crate) struct Together {
     arrangement: Mutex<Arrangement>,
     /// The windows that were minimised at their last change, or are to be with their group.
     minimised: Mutex<BTreeSet<InstanceId>>,
+    /// The window that was a tab until now, and that the user is to drag on.
+    out: Mutex<Option<InstanceId>>,
 }
 
 impl Together {
@@ -95,6 +100,17 @@ impl<R: Runtime> Shown<R> {
     fn may_join(&self) -> bool {
         !self.state.aside
     }
+
+    /// It as one of the windows that move together.
+    fn piece(&self) -> Piece {
+        self.state
+            .piece(!self.window.is_resizable().unwrap_or(true))
+    }
+
+    /// Whether it can share a frame. One that its app has be of one size cannot, as a frame would not be.
+    fn may_share(&self) -> bool {
+        self.window.is_resizable().unwrap_or(false)
+    }
 }
 
 /// The windows of apps that the user sees at their own places.
@@ -105,7 +121,8 @@ fn all_shown<R: Runtime>(app: &AppHandle<R>) -> impl Iterator<Item = Shown<R>> {
 /// Those and the ones that are maximised.
 fn all_visible<R: Runtime>(app: &AppHandle<R>) -> impl Iterator<Item = Shown<R>> {
     all_seen(app).filter_map(|(instance, window)| {
-        let (hwnd, state) = dragging::shown(&window)?;
+        let hwnd = hwnd_of(&window).filter(dragging::is_in_sight)?;
+        let state = place(&window, false)?;
         Some(Shown {
             instance,
             window,
@@ -183,11 +200,17 @@ pub(crate) fn raise_others<R: Runtime>(app: &AppHandle<R>, instance: &InstanceId
         let Some(front) = find(instance) else {
             return;
         };
-        let stays = co::SWP::NOMOVE | co::SWP::NOSIZE | co::SWP::NOACTIVATE;
-        let (at, size) = (POINT::default(), SIZE::default());
-        // One that has just gone needs no raising.
-        let _raised = other.SetWindowPos(HwndPlace::Hwnd(front), at, size, stays);
+        stack(&other, HwndPlace::Hwnd(front));
     }
+}
+
+/// Puts `window` at `place` among the windows in front of and behind each other. One that has just gone needs
+/// none.
+fn stack(window: &HWND, place: HwndPlace) {
+    let stays = co::SWP::NOMOVE | co::SWP::NOSIZE | co::SWP::NOACTIVATE;
+    window
+        .SetWindowPos(place, POINT::default(), SIZE::default(), stays)
+        .ok();
 }
 
 /// Whether the window of `instance` was minimised at its last change.

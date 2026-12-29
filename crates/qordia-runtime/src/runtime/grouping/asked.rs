@@ -93,8 +93,10 @@ impl Runtime {
     /// Takes the window of `instance` out of its group, as if the user had dragged it out.
     pub(in crate::runtime) fn leave_asked(&self, instance: &InstanceId) {
         let mut grouping = lock(&self.grouping);
-        self.registry().dragged(instance, &DragEnd::Freed, &[]);
-        self.rearranged(&mut grouping, instance);
+        let freed = self.registry().dragged(instance, &DragEnd::Freed, &[]);
+        if freed.is_ok() {
+            self.rearranged(&mut grouping, instance);
+        }
     }
 
     /// Puts the window of `instance` where `beside` says, and in the group there. Answers where its top left

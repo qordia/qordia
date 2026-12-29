@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
-import type { StripAsk, StripState } from '@qordia/protocol';
+import type { StripAsk, StripLayout, StripState } from '@qordia/protocol';
 import { beforeEach, expect, test, vi } from 'vitest';
 
 import { createStrip } from './strip';
 
 const ask = vi.fn<(ask: StripAsk) => void>();
+const lay = vi.fn<(layout: StripLayout) => void>();
 let list: HTMLElement;
 let show: (state: StripState) => void;
 
@@ -27,7 +28,7 @@ beforeEach(() => {
   ask.mockClear();
   document.body.innerHTML = '<div role="tablist"></div>';
   list = document.querySelector<HTMLElement>('[role=tablist]') ?? document.body;
-  show = createStrip(list, ask);
+  show = createStrip(list, ask, lay);
 });
 
 test('a strip has a tab for each window, and one stop for the Tab key', () => {
@@ -91,6 +92,52 @@ test('the pointer picks a tab, closes one and opens its menu', () => {
     [{ instanceId: 'b', what: 'close' }],
     [{ instanceId: 'b', what: 'menu', menu: { x: 7, y: 9, rightToLeft: false } }],
   ]);
+});
+
+test('the desk hears once where the tabs are, now and as the strip scrolls or gets another size', () => {
+  lay.mockClear();
+  show(state(['a', 'b'], 'a'));
+  const are = (left: number) => {
+    tabs().forEach((tab, index) => {
+      const area = new DOMRect(left + index * 100, 4, 99, 32);
+      vi.spyOn(tab, 'getBoundingClientRect').mockReturnValue(area);
+    });
+  };
+  are(0);
+  vi.stubGlobal('devicePixelRatio', 1.5);
+  window.dispatchEvent(new Event('resize'));
+  window.dispatchEvent(new Event('resize'));
+  show(state(['a', 'b'], 'a', { dropAt: 1 }));
+  are(-40);
+  list.dispatchEvent(new Event('scroll'));
+  expect(lay.mock.calls).toEqual([
+    [{ middles: [0, 0] }],
+    [{ middles: [74, 224] }],
+    [{ middles: [14, 164] }],
+  ]);
+  vi.unstubAllGlobals();
+});
+
+test('the strip shows its tab in front as that or their order changes, and else stays as it is scrolled', () => {
+  const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView').mockReturnValue();
+  show(state(['a', 'b', 'c'], 'a'));
+  show(state(['a', 'b', 'c'], 'a', { dropAt: 2 }));
+  expect(scrolled).toHaveBeenCalledTimes(1);
+  show(state(['a', 'b', 'c'], 'b'));
+  show(state(['b', 'a', 'c'], 'b'));
+  expect(scrolled.mock.contexts).toEqual([0, 0, 0].map((_, time) => tabs()[time === 0 ? 1 : 0]));
+  scrolled.mockRestore();
+});
+
+test('the strip shows where a window would land that the user holds over it', () => {
+  const marks = (more: Partial<StripState>) => {
+    show(state(['a', 'b'], 'a', more));
+    return tabs().map((tab) => tab.className);
+  };
+  expect(marks({ dropAt: 0 })).toEqual(['tab before', 'tab']);
+  expect(marks({ dropAt: 1 })).toEqual(['tab', 'tab before']);
+  expect(marks({ dropAt: 2 })).toEqual(['tab', 'tab after']);
+  expect(marks({})).toEqual(['tab', 'tab']);
 });
 
 test('once the pointer has closed a tab, the page in front gets the keyboard, and only then', () => {

@@ -14,14 +14,13 @@ pub(crate) fn others_by_title<R: Runtime>(
     titled(app, instance, all_shown(app).filter(Shown::may_join))
 }
 
-/// The windows whose frame the one of `instance` can share, as [`others_by_title`] has them. None if its
-/// app has it be of one size, which such a frame would not be.
+/// The windows whose frame the one of `instance` can share, as [`others_by_title`] has them. None unless it
+/// can share one itself.
 pub(crate) fn others_to_share<R: Runtime>(
     app: &AppHandle<R>,
     instance: &InstanceId,
 ) -> Vec<(InstanceId, String)> {
-    let may_share = |shown: &Shown<R>| shown.window.is_resizable().unwrap_or(false);
-    titled(app, instance, all_visible(app).filter(may_share))
+    titled(app, instance, all_visible(app).filter(Shown::may_share))
 }
 
 /// `windows` but that of `instance`, from left to right, each with a title of its own. None unless that is

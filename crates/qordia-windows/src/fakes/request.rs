@@ -12,6 +12,7 @@ use crate::geometry::{Corner, Position, Size};
 use crate::host::{Spot, TitleButton};
 use crate::monitor::Area;
 use crate::spec::{Keyboard, Kind, WindowSpec};
+use crate::tabbing::Out;
 use crate::text::{Question, StoppedText};
 
 /// Where a window opens that has no spot of its own.
@@ -47,7 +48,7 @@ pub enum Request {
     /// `WindowHost::lay_out`.
     LayOut(Vec<(InstanceId, Area)>),
     /// `WindowHost::arrange`, with other frames than before.
-    Share(Vec<Tabs>, Option<(InstanceId, Spot)>),
+    Share(Vec<Tabs>, Option<(InstanceId, Out)>),
     /// `WindowHost::show_apps`.
     ShowApps(bool),
     /// `WindowHost::show_sign_in`.
@@ -167,9 +168,11 @@ impl Desktop {
             }
             Request::Press(instance, button) => self.pressed(instance, *button, arrangement),
             Request::Share(frames, out) => {
-                let mut events = out.as_ref().map_or_else(Vec::new, |(left, spot)| {
-                    self.put(left, |own| own.0 = corner(*spot))
-                });
+                let mut events = match out {
+                    Some((left, Out::At(spot))) => self.put(left, |own| own.0 = corner(*spot)),
+                    // The pointer says where that goes.
+                    Some((_, Out::Held)) | None => Vec::new(),
+                };
                 for tabs in frames {
                     events.extend(self.share(tabs.windows(), tabs.known_as()));
                 }

@@ -5,16 +5,16 @@
 use std::sync::Arc;
 
 use qordia_core::InstanceId;
-use qordia_windows::{Spot, Tabs};
+use qordia_windows::{Out, Tabs};
 use tauri::{AppHandle, Manager, Runtime, WebviewWindow};
 
-use super::lending::{at_own_size, borrow, fit, give_back, page, physical, stand_in};
+use super::lending::{at_own_size, borrow, fit, give_back, page, stand_in};
 use super::plan::Plan;
 use super::{is_foreground, known, shown_in, strip};
 use crate::frame::{DeskFrame, dress};
 use crate::protect::is_out_of_captures;
 use crate::reports::{News, Reports};
-use crate::screen::put;
+use crate::screen::{physical, put};
 use crate::seen::seen;
 use crate::showing::{handle, hide, refused, show_unless_hidden};
 use crate::strip_page::HEIGHT;
@@ -24,7 +24,7 @@ use crate::{snapping, window_of};
 struct Keyboard {
     /// The one whose page showed where the keyboard was, if the page had it, and not the strip above.
     page: Option<InstanceId>,
-    /// The one that is to have it: the one that had it, or if that is closing, what shows in its place.
+    /// The one that is to have it.
     heir: Option<InstanceId>,
 }
 
@@ -32,10 +32,9 @@ impl Keyboard {
     fn now<R: Runtime>(app: &AppHandle<R>, plan: &Plan) -> Self {
         let holder = holder(app);
         let has_it = |holder: &InstanceId| page(holder).is_none_or(|page| page.has_keyboard());
-        Self {
-            page: holder.clone().filter(has_it),
-            heir: holder.and_then(|holder| known(app).heir(holder, plan)),
-        }
+        let page = holder.clone().filter(has_it);
+        let heir = known(app).heir(holder, plan);
+        Self { page, heir }
     }
 }
 
@@ -65,8 +64,8 @@ pub(super) fn settle<R: Runtime>(app: &AppHandle<R>) {
     for (label, tabs) in &plan.frames {
         report(label, turn(app, label, tabs.shown()));
     }
-    for (instance, spot) in &plan.leaving {
-        let left = leave(app, instance, *spot, &keyboard);
+    for (instance, out) in &plan.leaving {
+        let left = leave(app, instance, *out, &keyboard);
         report(&instance.to_string(), left);
     }
     for (label, tabs) in &plan.frames {
@@ -152,12 +151,12 @@ pub(super) fn match_full_screen<R: Runtime>(
     frame.set_fullscreen(is_full)
 }
 
-/// Has the window of `instance` show its page itself again, at `spot` or where its frame is. One that is
-/// closing gets its page back unseen.
+/// Has the window of `instance` show its page itself again, where `out` says or where its frame is. One that
+/// is closing gets its page back unseen.
 fn leave<R: Runtime>(
     app: &AppHandle<R>,
     instance: &InstanceId,
-    spot: Option<Spot>,
+    out: Option<Out>,
     keyboard: &Keyboard,
 ) -> tauri::Result<()> {
     let (label, is_open) = {
@@ -174,9 +173,15 @@ fn leave<R: Runtime>(
     } else {
         lower(&own, instance)?;
     }
-    if let Some(spot) = spot {
+    if let Some(out) = out {
         at_own_size(&own)?;
-        put(&own, spot)?;
+        let spot = match out {
+            Out::At(spot) => Some(spot),
+            Out::Held => snapping::in_hand(&own),
+        };
+        if let Some(spot) = spot {
+            put(&own, spot)?;
+        }
     }
     if known(app).full.contains(instance) {
         own.set_fullscreen(true)?;
@@ -184,6 +189,9 @@ fn leave<R: Runtime>(
     show_unless_hidden(&own)?;
     if keyboard.heir.as_ref() == Some(instance) {
         activate(&own)?;
+    }
+    if out == Some(Out::Held) {
+        snapping::go_on(&own, instance)?;
     }
     let reports = app.state::<Arc<Reports>>();
     reports.add(instance.clone(), News::Changed);

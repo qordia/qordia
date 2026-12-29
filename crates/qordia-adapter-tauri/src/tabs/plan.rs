@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use qordia_core::InstanceId;
 use qordia_types::strip_v1::{StripMenu, StripState};
-use qordia_windows::{Arrangement, Spot, Tabbing, Tabs};
+use qordia_windows::{Arrangement, Out, Tabbing, Tabs};
 use tauri::ipc::Channel;
 
 use crate::strip_page::LABEL;
@@ -33,7 +33,7 @@ pub(super) struct Known {
     /// How many frames there have been.
     made: u64,
     /// The window that left its frame last, and where to, until it is there.
-    pub(super) out: Option<(InstanceId, Spot)>,
+    pub(super) out: Option<(InstanceId, Out)>,
     /// The window whose page the user wants the keyboard in.
     pub(super) wanted: Option<InstanceId>,
     /// Whether a frame could not be made, since the frames were last as the runtime said.
@@ -55,6 +55,10 @@ pub(super) struct Frame {
     pub(super) tabs: Option<Tabs>,
     /// The window whose page is in front.
     pub(super) front: Option<InstanceId>,
+    /// The middle of each tab in its strip, in physical pixels from its left edge.
+    pub(super) middles: Vec<i32>,
+    /// The place that the window would get among its tabs which the user holds over them.
+    pub(super) drop_at: Option<u32>,
     /// What its strip shows.
     pub(super) told: Option<StripState>,
     /// Whether its page and those in it ended with the browser process, so that another is to take its place.
@@ -67,11 +71,29 @@ pub(super) struct Plan {
     /// The frames that show tabs, and which.
     pub(super) frames: Vec<(String, Tabs)>,
     /// The windows that no longer share one, and where each goes, if not where its frame is.
-    pub(super) leaving: Vec<(InstanceId, Option<Spot>)>,
+    pub(super) leaving: Vec<(InstanceId, Option<Out>)>,
     /// The frames that show none.
     pub(super) idle: Vec<String>,
     /// The tabs that are to have a frame that is still to be made.
     pub(super) missing: Vec<Tabs>,
+}
+
+impl Frame {
+    /// The place among its tabs of what the user drops `across` pixels from its left edge. None while it shows
+    /// no tabs.
+    pub(super) fn place_at(&self, across: i32) -> Option<usize> {
+        let (first, last) = (*self.middles.first()?, *self.middles.last()?);
+        let is_past = |middle: i32| {
+            if first <= last {
+                across > middle
+            } else {
+                // From right to left.
+                across < middle
+            }
+        };
+        let past = self.middles.iter().filter(|middle| is_past(**middle));
+        Some(past.count())
+    }
 }
 
 impl Known {
@@ -144,9 +166,15 @@ impl Known {
         new.cloned().collect()
     }
 
-    /// The window that has the keyboard after `holder`, once all is as in `plan`: itself, unless it is
-    /// closing. Then it is the one in front in its frame, or the last one left of that.
-    pub(super) fn heir(&self, holder: InstanceId, plan: &Plan) -> Option<InstanceId> {
+    /// The window that has the keyboard after `holder`, once all is as in `plan`: one that the user drags out of
+    /// its frame, or else `holder` itself, unless it is closing. Then it is the one in front in its frame, or
+    /// the last one left of that.
+    pub(super) fn heir(&self, holder: Option<InstanceId>, plan: &Plan) -> Option<InstanceId> {
+        let mut leaving = plan.leaving.iter();
+        if let Some((held, _)) = leaving.find(|(_, out)| *out == Some(Out::Held)) {
+            return Some(held.clone());
+        }
+        let holder = holder?;
         if !self.closing.contains(&holder) {
             return Some(holder);
         }
@@ -221,7 +249,7 @@ impl Known {
         let left = self.tabbed.difference(&tabbed);
         let leaving = left.map(|left| {
             let out = self.out.take_if(|(out, _)| out == left);
-            (left.clone(), out.map(|(_, spot)| spot))
+            (left.clone(), out.map(|(_, out)| out))
         });
         let leaving = leaving.collect();
         self.tabbed = tabbed;

@@ -301,10 +301,15 @@ public static class Pointer {
     Hold(key, false);
   }
 
+  // Whether the pointer is there, or soon, as it moves a little after it is told to.
   static bool IsAt(Dot wanted) {
-    Dot at;
-    GetCursorPos(out at);
-    return Math.Abs(at.X - wanted.X) + Math.Abs(at.Y - wanted.Y) < 4;
+    for (int time = 0; time < 20; time++) {
+      Dot at;
+      GetCursorPos(out at);
+      if (Math.Abs(at.X - wanted.X) + Math.Abs(at.Y - wanted.Y) < 4) return true;
+      Thread.Sleep(5);
+    }
+    return false;
   }
 
   static Dot Grip(IntPtr window, string part) {
@@ -325,6 +330,12 @@ public static class Pointer {
     SetWindowPos(window, IntPtr.Zero, 0, 0, 0, 0, 0x0013);
     Pull(Grip(window, part), across, down, 12, 250, with);
     return Seen(pid, title);
+  }
+
+  // Drags whatever is at a place to another one over `ms`.
+  public static string Go(int left, int top, int toLeft, int toTop, string with, int ms) {
+    Pull(new Dot { X = left, Y = top }, toLeft - left, toTop - top, 12, ms, with);
+    return with;
   }
 
   // Drags the window there and back by its title over `ms`, and takes a picture meanwhile, again and

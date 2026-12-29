@@ -26,6 +26,8 @@ struct Drawn {
     looks: BTreeMap<String, WindowLook>,
     /// The windows built see-through, which alone show the frame's backdrop.
     clear: BTreeSet<String>,
+    /// The window that what the user drags would be a tab of now, and its colours meanwhile.
+    marked: Option<(String, FrameColors)>,
 }
 
 impl DeskFrame {
@@ -37,7 +39,9 @@ impl DeskFrame {
             frame,
             looks,
             clear,
+            marked,
         } = &*lock(&self.0);
+        let marked = marked.as_ref().filter(|(window, _)| window == label);
         let look = looks.get(label);
         let by_agent = look.is_some_and(|look| look.by_agent);
         let agents = frame.agent_colors.filter(|_| by_agent);
@@ -46,7 +50,7 @@ impl DeskFrame {
             ..colors
         });
         Frame {
-            colors,
+            colors: marked.map(|(_, colors)| *colors).or(colors),
             backdrop: if clear.contains(label) {
                 frame.backdrop
             } else {
@@ -106,6 +110,15 @@ fn redraw<R: Runtime>(window: &WebviewWindow<R>, frame: Frame) {
         crate::steady::whole(window);
     }
     clear(webview, frame.backdrop);
+}
+
+/// Draws `window` in `colors` for now, and no other one, or as the desk has it again if there are none.
+#[cfg(windows)]
+pub(crate) fn mark<R: Runtime>(window: &WebviewWindow<R>, colors: Option<FrameColors>) {
+    let marked = colors.map(|colors| (window.label().to_owned(), colors));
+    lock(&window.state::<DeskFrame>().0).marked = marked;
+    let webview: &Webview<R> = window.as_ref();
+    window_ready(&webview.window());
 }
 
 /// Notes that the window labelled `label`, which the host builds next, is see-through: on the main thread,
@@ -317,6 +330,10 @@ mod tests {
             ..colors(1)
         };
         assert_eq!(desk.of("app-1").colors, Some(bordered));
+        assert_eq!(desk.of("app-2").colors, Some(colors(1)));
+
+        lock(&desk.0).marked = Some(("app-1".to_owned(), colors(5)));
+        assert_eq!(desk.of("app-1").colors, Some(colors(5)));
         assert_eq!(desk.of("app-2").colors, Some(colors(1)));
     }
 

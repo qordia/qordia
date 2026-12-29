@@ -1,6 +1,7 @@
 import { direction } from '@qordia/i18n';
-import type { StripAsk, StripState, StripTab } from '@qordia/protocol';
+import type { StripAsk, StripLayout, StripState, StripTab } from '@qordia/protocol';
 
+import { dragTabs } from './drag';
 import { switchOf } from './switch';
 
 type Ask = (ask: StripAsk) => void;
@@ -14,12 +15,19 @@ interface Parts {
   close: HTMLElement;
 }
 
+type Tabs = ReadonlyMap<string, Parts>;
+
 /**
  * Has `list`, a `tablist`, show the tabs of the state that the answer is called with, and tells `ask`
- * what the user asks of them. The Tab key stops at the list once: the arrow keys go along it.
+ * what the user asks of them, and `lay` where they are. The Tab key stops at the list once: the arrow keys
+ * go along it.
  */
-export function createStrip(list: HTMLElement, ask: Ask): (state: StripState) => void {
-  let tabs = new Map<string, Parts>();
+export function createStrip(
+  list: HTMLElement,
+  ask: Ask,
+  lay: (layout: StripLayout) => void,
+): (state: StripState) => void {
+  let tabs: Tabs = new Map();
   let shown = '';
   let clicked = false;
   /** The pointer closes the tab of `instanceId`, and leaves the keyboard to the page that then shows. */
@@ -27,41 +35,37 @@ export function createStrip(list: HTMLElement, ask: Ask): (state: StripState) =>
     clicked = true;
     ask({ instanceId, what: 'close' });
   };
-  const has = (id: string) => tabs.get(id)?.tab === document.activeElement;
+  let laid = '';
+  const layOut = () => {
+    const middles = [...tabs.values()].map(({ tab }) => middleOf(tab));
+    if (String(middles) !== laid) {
+      laid = String(middles);
+      lay({ middles });
+    }
+  };
   // The keyboard comes to the page. It may be another tab that had it last.
   window.addEventListener('focus', () => {
     tabs.get(shown)?.tab.focus();
   });
+  window.addEventListener('resize', layOut);
+  list.addEventListener('scroll', layOut);
   document.addEventListener('contextmenu', (event) => {
     event.preventDefault();
   });
   list.addEventListener('keydown', (event) => {
-    const ids = [...tabs.keys()];
-    const at = ids.findIndex(has);
-    const id = ids[at];
-    if (id === undefined) {
-      return;
+    if (pressed(event, tabs, ask)) {
+      event.preventDefault();
     }
-    const what = isHeld(event) ? undefined : KEYS[event.key];
-    const to = goesTo(event, at, ids.length);
-    const next = to === undefined ? undefined : ids[to];
-    if (what !== undefined) {
-      ask({ instanceId: id, what });
-    } else if (next !== undefined) {
-      tabs.get(next)?.tab.focus();
-      ask({ instanceId: next, what: 'show' });
-    } else {
-      return;
-    }
-    event.preventDefault();
   });
+  dragTabs(list, () => tabs, ask);
   return (state) => {
-    const [focused] = [...tabs.keys()].filter(has);
+    const focused = [...tabs.keys()].find((id) => hasKeyboard(tabs, id));
+    const before = String([shown, ...tabs.keys()]);
     speak(list, state);
     tabs = new Map(
-      state.tabs.map((tab) => {
+      state.tabs.map((tab, index) => {
         const parts = tabs.get(tab.instanceId) ?? makeTab(tab.instanceId, ask, close);
-        fill(parts, tab, state);
+        fill(parts, tab, state, index);
         return [tab.instanceId, parts];
       }),
     );
@@ -70,13 +74,49 @@ export function createStrip(list: HTMLElement, ask: Ask): (state: StripState) =>
       clicked = false;
       ask({ instanceId: shown, what: 'page' });
     }
-    // The keyboard leaves a tab as it goes to another place, or goes.
-    list.replaceChildren(...[...tabs.values()].map(({ tab }) => tab));
-    if (focused !== undefined) {
-      (tabs.get(focused) ?? tabs.get(shown))?.tab.focus();
+    // Else the strip stays where the user has scrolled it.
+    if (String([shown, ...tabs.keys()]) !== before) {
+      // The keyboard leaves a tab as it goes to another place, or goes.
+      list.replaceChildren(...[...tabs.values()].map(({ tab }) => tab));
+      if (focused !== undefined) {
+        (tabs.get(focused) ?? tabs.get(shown))?.tab.focus();
+      }
+      tabs.get(shown)?.tab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
-    tabs.get(shown)?.tab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    layOut();
   };
+}
+
+function hasKeyboard(tabs: Tabs, id: string): boolean {
+  return tabs.get(id)?.tab === document.activeElement;
+}
+
+/** The middle of `tab`, in the physical pixels that the desk counts in. */
+function middleOf(tab: HTMLElement): number {
+  const { left, width } = tab.getBoundingClientRect();
+  return Math.round((left + width / 2) * devicePixelRatio);
+}
+
+/** Does what the key of `event` does with the one of `tabs` that has the keyboard, if anything. */
+function pressed(event: KeyboardEvent, tabs: Tabs, ask: Ask): boolean {
+  const ids = [...tabs.keys()];
+  const at = ids.findIndex((id) => hasKeyboard(tabs, id));
+  const id = ids[at];
+  if (id === undefined) {
+    return false;
+  }
+  const what = isHeld(event) ? undefined : KEYS[event.key];
+  const to = goesTo(event, at, ids.length);
+  const next = to === undefined ? undefined : ids[to];
+  if (what !== undefined) {
+    ask({ instanceId: id, what });
+  } else if (next !== undefined) {
+    tabs.get(next)?.tab.focus();
+    ask({ instanceId: next, what: 'show' });
+  } else {
+    return false;
+  }
+  return true;
 }
 
 /** Has the page say what it does in the language of the desk. */
@@ -163,13 +203,16 @@ function makeTab(instanceId: string, ask: Ask, shut: (instanceId: string) => voi
   return parts;
 }
 
-/** Has the tab of `parts` say what `of` has, as one of `state`. */
-function fill(parts: Parts, of: StripTab, state: StripState): void {
+/** Has the tab of `parts` say what `of` has, the one of `state` at `index`. */
+function fill(parts: Parts, of: StripTab, state: StripState, index: number): void {
   const { tab, icon, title, channel, close } = parts;
   const isShown = of.instanceId === state.shown;
   tab.setAttribute('aria-selected', String(isShown));
   tab.tabIndex = isShown ? 0 : -1;
   tab.classList.toggle('agent', of.byAgent);
+  const count = state.tabs.length;
+  tab.classList.toggle('before', state.dropAt === index);
+  tab.classList.toggle('after', index === count - 1 && state.dropAt === count);
   title.textContent = title.title = of.title;
   icon.hidden = of.icon === undefined;
   // Setting the same address again would load it again.

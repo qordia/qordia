@@ -19,7 +19,7 @@ use crate::look::{Frame, WindowLook};
 use crate::monitor::{Area, Monitor};
 use crate::snapping::Snapping;
 use crate::spec::WindowSpec;
-use crate::tabbing::Tabbing;
+use crate::tabbing::{Out, Tabbing};
 use crate::text::{DeskText, Question, StoppedText};
 
 pub use approver::FakeApprover;
@@ -250,10 +250,10 @@ impl WindowHost for FakeWindowHost {
         *lock(&self.tabbing) = how;
     }
 
-    fn arrange(&self, arrangement: &Arrangement, out: Option<(&InstanceId, Spot)>) {
+    fn arrange(&self, arrangement: &Arrangement, out: Option<(&InstanceId, Out)>) {
         let before = mem::replace(&mut *lock(&self.arrangement), arrangement.clone());
         if before.frames() != arrangement.frames() {
-            let out = out.map(|(instance, spot)| (instance.clone(), spot));
+            let out = out.map(|(instance, out)| (instance.clone(), out));
             lock(&self.requests).push(Request::Share(arrangement.frames().to_vec(), out));
         }
     }

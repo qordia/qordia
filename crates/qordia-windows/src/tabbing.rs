@@ -2,6 +2,8 @@
 
 use qordia_core::{InstanceId, Srgb8};
 
+use crate::host::Spot;
+
 /// How tabs behave, while windows can share a frame at all.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Tabbing {
@@ -57,4 +59,15 @@ pub enum TabAsk {
     Onto(InstanceId),
     /// That it leave its frame.
     Out,
+    /// That it leave its frame and go on with the pointer, which has hold of its tab.
+    Drag,
+}
+
+/// Where a window goes that leaves the frame it shares.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Out {
+    /// There.
+    At(Spot),
+    /// Under the pointer, which has hold of its title bar from then on.
+    Held,
 }
