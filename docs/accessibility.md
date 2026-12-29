@@ -16,6 +16,7 @@ which is a draft. The apps on a desk are their developers' to check.
 | Go to the dock | Run "Show the dock" from the launcher, then press Tab |
 | Open an app from the dock | Press Enter on **All apps**, on a desk that has it, or the key the desk gives `qordia.dock.open-menu`, then the arrow keys. Tab goes to the pin beside each app |
 | Put a window on another channel | On Windows, press Alt+Space in the window, then H, then pick the channel. Where the dock's `showChannels` is on, also press the round button after the window there, then the channel's number |
+| Snap a window to another | On Windows, press Alt+Space in the window, then P, and pick the other window and the side of it. G in place of P takes it out of its [group](windows.md) |
 | Read notifications, and press their buttons | Run "Show notifications" from the launcher or the tray menu |
 | Pin an app to the dock, or unpin it | On its button in the dock, press Shift+F10 or the menu key, then Tab to the pin |
 | Move the dock | Press the arrow keys on its grip, which take it off an edge too. Its setting `position` puts it on an edge |

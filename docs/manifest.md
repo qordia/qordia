@@ -63,6 +63,7 @@ runs does not change it.
 | `categories` | no | The titles, icons and order of the groups of apps in the dock's menu ([below](#categories)). |
 | `extensions` | no | Programs, in any language, that the runtime starts and that join the desk ([below](#extensions)). |
 | `theme` | no | The desk's look ([below](#theme)). Without it, the desk has Qordia's default theme. |
+| `windows` | no | How app windows [snap together](windows.md#settings) on Windows until the user picks: `snap` (default `true`), and `snapDistance`, how near they have to be, from 4 to 48 logical pixels (default 12). |
 | `strings` | no | String packages that translate the desk's modules or change their words ([below](#strings)). |
 | `team` | no | The team's defaults for settings, keys and the theme's tokens ([below](#team-defaults)). |
 | `runtime.version` | no | The version of the Qordia runtime the desk is made for, exactly, such as `0.4.2`. [The CLI](cli.md#the-runtime) runs that runtime. Another runtime that opens the desk logs a warning, and runs it. |
@@ -414,6 +415,7 @@ The runtime's own text is under `qordia.desk.`: the settings it declares (such a
 | `approvalWait` | No answer in {seconds} seconds means no. |
 | `changedByAgent` | {title} (changed by {agent}) (the title of a window) |
 | `onChannel`, `channelMenu`, `noChannel` | {title} ({channel}) (the title of a window), C&hannel, No channel (its [menu](fdc3.md#the-channel-of-a-window), where `&` comes before the letter that opens it) |
+| `snapMenu`, `snapLeft`, `snapRight`, `snapAbove`, `snapBelow`, `leaveGroup` | Sna&p to, To its &left, To its &right, &Above it, &Below it, Leave the &group (that menu, for [snapping without the mouse](windows.md#without-the-mouse)) |
 | `agents`, `agentStopped`, `stopAgent`, `agentAllowed`, `agentRefused` | Agents, {agent} (stopped), Stop {agent}, {tool}: allowed, {tool}: refused (the tray) |
 | `didNotRun` | It did not run: {error} (a command of the tray) |
 | `diagnosticsAt` | Diagnostics are in {file}. They name you and this computer, and hold no token, context or document. |

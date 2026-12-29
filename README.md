@@ -20,7 +20,8 @@ npm run dev
 [Build and run a desk](docs/start.md) goes on from there, and [the docs](docs/README.md) have the
 rest.
 
-A desk remembers its windows, and keeps the state of its apps on the computer: [save layouts and
+Windows that the user drags together [snap, and move as one](docs/windows.md). A desk remembers its
+windows, and keeps the state of its apps on the computer: [save layouts and
 state](docs/save-state.md). To have them follow each user to other computers, and to share layouts
 with a team, [run your own server](docs/run-a-server.md): the [storage
 server](docs/storage-server.md), with your Postgres, SQL Server, MongoDB or S3. IT can serve signed

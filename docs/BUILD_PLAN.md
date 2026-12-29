@@ -1614,7 +1614,7 @@ Design (approved 28 Dec 2026, to check against the code in the design step):
 - **What a group does:**
   - Activating one brings the others up behind it. Minimising one minimises all, and restoring one restores all.
   - A window that is maximised leaves the others where they are, and is back among them once restored.
-  - A window that a program moves, by `windows.move`, moves alone and leaves its group. One that a program resizes stays if it still touches.
+  - A window that a program moves, by `windows.move`, moves alone. It leaves its group if it no longer touches the others, and so does one that a program resizes.
   - After a monitor goes away, a group comes back to the screen as one.
 - **Settings:** `qordia.desk.snapWindows` (`true`) and `qordia.desk.snapDistance` (`12`, from 4 to 48 logical pixels).
 - **Without the pointer:** each app window's system menu gains **Snap to**, with the other windows by title and the side to go to, and **Leave the group**. The menu has only Channels today, and only where the app shows one: `WindowLook.menu` becomes a list of menus, `system_menu.rs` hears of more than one, and `HostEvent` gains what the user picked.
@@ -1652,15 +1652,29 @@ Tasks, in the order of their commits:
 6. Docs: a new page, `docs/windows.md`, with `platform.md`, `save-state.md`, `manifest.md` and `policy.md`.
 
 Acceptance (`pnpm test:windows` unless it says otherwise; those marked ² need two screens of different scale):
-- [ ] A window dragged within reach of another meets its edge to the pixel, the two move as one, the shared edge resizes both, neither gets below its least size, and Ctrl takes one out.
-- [ ] ² A group dragged to a screen of another scale has no gap there, nor once it is back.
-- [ ] While a group of 8 moves, the desk's own work takes 8 ms a step at most in a release build, and no picture shows two of them more than 2 px apart.
-- [ ] Minimising, maximising and restoring one window of a group does what the design says.
-- [ ] Groups and maximised windows come back after a quit, from a user's workspace, and from a team's workspace for another user. A version 1 layout still opens, and a layout with a window whose app is gone opens without it.
-- [ ] With `snapWindows` off, windows behave as they do now. Machine policy can lock it.
-- [ ] By keyboard alone, through the system menu, a user snaps two windows and takes them apart.
-- [ ] Property tests: no two moving windows change place against each other; no window ends up in two groups; `snap` never moves a window further than `reach`.
+- [x] A window dragged within reach of another meets its edge to the pixel, the two move as one, the shared edge resizes both, neither gets below its least size, and Ctrl takes one out.
+- [x] ² A group dragged to a screen of another scale has no gap there, nor once it is back.
+- [x] While a group of 8 moves, the desk's own work takes 8 ms a step at most in a release build, and no picture shows two of them more than 2 px apart.
+- [x] Minimising, maximising and restoring one window of a group does what the design says.
+- [x] Groups and maximised windows come back after a quit, from a user's workspace, and from a team's workspace for another user. A version 1 layout still opens, and a layout with a window whose app is gone opens without it.
+- [x] With `snapWindows` off, windows behave as they do now. Machine policy can lock it.
+- [x] By keyboard alone, through the system menu, a user snaps two windows and takes them apart.
+- [x] Property tests: no two moving windows change place against each other; no window ends up in two groups; `snap` never moves a window further than `reach`.
 - [ ] By hand, the maintainer: Windows' own snapping, snap layouts and Win+arrow keys still work, and snapping feels right.
+
+Left open when W1 was done (29 Dec 2026): the last check, which only a person can do, and Windows 10, on which nobody has run it. `pnpm test:windows` is `tools/windows/run.mjs`, which moves the pointer and so runs on a developer's computer that nobody is using, and `tools/windows/team.mjs`, for a workspace of the team, which CI runs too. The property tests are in `qordia-windows`.
+
+A step of a drag, on an optimised build with its test hooks: the desk's own part, the maths and what it does as each window moves, took 0.2 ms at most, by timers that were in the code for that measurement only. Windows and WebView2 take the rest to move the eight windows: with that, a step took 4 ms at the median, and the longest of about 270 took 6 to 10 ms, by the run. The test times whole steps, and fails at 16.7 ms, a picture at 60 Hz.
+
+Changed from the design:
+
+- An edge that the user drags to resize meets others' edges too, and those of the screen.
+- One rule says when a window leaves its group: it no longer touches it, once the user lets go or it has been still for half a second. So `windows.move` needs no rule of its own.
+- Windows join only if they are on the same monitor. One that Windows itself has snapped joins none, as it gets its old size back once the user drags it.
+- The host reports `DragBegan`, `DragEnded` with how it ended (`DragEnd`), `Minimised`, and `Picked` for the system menu. `WindowHost::snaps` says whether windows can snap on this system at all, which only Windows can.
+- The adapter fills the system menu as it opens, so the runtime does not follow every title. `WindowLook.menu` still has the channels alone.
+- A group is put back as one: when a layout opens, and after its monitor went. It gets smaller along its lines if it has to. If one of its windows would get too small, each comes back alone.
+- Its last odd pixel is taken out once all its windows are open, not before they show. They open one by one, and hiding the first until the last is there would show the desk later. The lines go where windows start, so a group does not creep from one restart to the next.
 
 Prompt:
 ```
@@ -1689,7 +1703,7 @@ Design (approved 28 Dec 2026, to check against the code in the design step):
   - `reports.rs` and `plugin.rs`: the runtime drops the events of a window that is no app's. The adapter reports a frame's place, size and focus for each of its tabs, or saved bounds and `WindowInfo` go stale.
   - `monitors.rs` in the runtime, which brings windows back from a monitor that went: once for a frame, not once for each tab.
   - `edges.rs`, which fits maximised windows beside the dock's edge.
-  - `dialogs.rs`, `channel_menu.rs`, `channel_icon.rs` and `frame.rs`: a dialog's owner, the menu, the icon, the title bar's colours.
+  - `dialogs.rs`, `system_menu.rs`, `channel_icon.rs` and `frame.rs`: a dialog's owner, the menu, the icon, the title bar's colours.
 - **What a frame shows** is that of the tab in front: title, channel sign, agent colours, icon. It has one taskbar button and one place in Alt+Tab.
 - **Protection:** a frame stays out of screenshots while any of its tabs has to, from before that page is lent until after it is given back. If the system cannot do it, the page is not lent (`protect.rs` fails closed the same way). A frame that waits has none of it left. Everything else that `protection` blocks is in the page and goes with it.
 - **Agents:** the sign that an agent has a window shows on its tab too, also behind another.
@@ -1700,7 +1714,7 @@ Design (approved 28 Dec 2026, to check against the code in the design step):
   1. The strip captures the pointer. Within the strip, the tab changes place.
   2. 24 logical pixels outside it, the runtime takes the tab out: the app's own window shows under the pointer, and Tauri's `start_dragging` hands it to the system's own move, so everything of W1 holds.
   3. Over another strip or title bar, that window is marked as the target. Letting go there makes a tab, at the place under the pointer.
-- **`Arrangement` gains the tabs**: for each frame its windows in order and the one in front, two at least, no window in two frames. In a group, a frame counts as one window. `HostEvent` gains `TabAsked` for what the strip asks, and `Dragged` gains `onto`.
+- **`Arrangement` gains the tabs**: for each frame its windows in order and the one in front, two at least, no window in two frames. In a group, a frame counts as one window. `HostEvent` gains `TabAsked` for what the strip asks, and `DragEnd::LetGo` gains `onto`.
 - **A frame that waits.** Making a window with a page takes too long under a pointer, so the desk keeps one hidden from the time the desk is idle, while tabs are on. It costs about 20 MB. A frame that is done with becomes the one that waits.
 - **When things go wrong:**
   - `remaking.rs` makes an app's window again after a crash or a hang, takes its place from the old one and shows it. For a tab, it makes it hidden (`WindowSpec` says so) and lends the new page at the same place among the tabs.

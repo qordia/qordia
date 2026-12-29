@@ -40,6 +40,10 @@ if (blotter) await channels.join(blotter.instanceId, 'fdc3.channel.2');
 
 The app hears of it as if it had joined the channel itself. A window still opening starts there.
 
+Each window also says which others it is [snapped to](windows.md), by their ids, as `snapped`, and its
+`window.arranged` event tells when that changes. A window that
+`windows.move` moves goes alone, and leaves them if it no longer touches any.
+
 ## Who signed in
 
 On a desk where [users sign in](manifest.md#sign-in), an app gets access tokens for the scopes its
@@ -253,7 +257,7 @@ manifest does not grant the call, `unauthenticated` when the user must sign in (
 
 Positions and sizes are in logical pixels. `close`, `move`, `resize` and `focus` resolve once the
 window system has been asked, and it may refuse. Events tell when something has happened:
-`app.launched`, `app.closed`, and `window.moved`, `.resized`, `.focused` and `.blurred`.
+`app.launched`, `app.closed`, and `window.moved`, `.resized`, `.focused`, `.blurred` and `.arranged`.
 
 ## Testing
 

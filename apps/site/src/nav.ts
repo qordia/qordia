@@ -23,6 +23,7 @@ export const SIDEBAR: Group[] = [
       page('The desk manifest', '/docs/manifest'),
       page('FDC3 3.0', '/docs/fdc3'),
       page('The platform SDK', '/docs/platform'),
+      page('Snap windows together', '/docs/windows'),
       page('Save layouts and state', '/docs/save-state'),
       page('Node.js programs', '/docs/node'),
       page('Programs outside the desk', '/docs/bridge'),

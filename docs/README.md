@@ -24,6 +24,7 @@ own.
 | Build a desk with Claude Code, Codex, Copilot or Cursor | [Build with an AI coding tool](ai-coding-tools.md) |
 | Put your web apps on a desk | [The desk manifest](manifest.md) |
 | Have an app tell the others what is picked | [FDC3 3.0 in Qordia](fdc3.md) |
+| Have windows snap to each other | [Snap windows together](windows.md) |
 | Keep what users arrange and pick | [Save layouts and state](save-state.md) |
 | Have it follow them to other computers | [Run your own server](run-a-server.md) |
 | Put an AI agent on a desk | [The copilot](copilot.md), and what [agents](agents.md) may do |
