@@ -4,15 +4,15 @@ use core::ptr;
 
 use windows_sys::Win32::Foundation::{HWND, LPARAM, RECT, WPARAM};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    ISMEX_NOSEND, InSendMessageEx, IsWindowArranged, SPI_GETDRAGFULLWINDOWS, SystemParametersInfoW,
-    WM_ENTERSIZEMOVE, WM_EXITSIZEMOVE, WM_MOVING, WM_SIZING, WMSZ_BOTTOM, WMSZ_BOTTOMLEFT,
-    WMSZ_BOTTOMRIGHT, WMSZ_LEFT, WMSZ_RIGHT, WMSZ_TOP, WMSZ_TOPLEFT, WMSZ_TOPRIGHT,
+    IsWindowArranged, SPI_GETDRAGFULLWINDOWS, SystemParametersInfoW, WM_ENTERSIZEMOVE,
+    WM_EXITSIZEMOVE, WM_MOVING, WM_SIZING, WMSZ_BOTTOM, WMSZ_BOTTOMLEFT, WMSZ_BOTTOMRIGHT,
+    WMSZ_LEFT, WMSZ_RIGHT, WMSZ_TOP, WMSZ_TOPLEFT, WMSZ_TOPRIGHT,
 };
 use windows_sys::core::BOOL;
 
 use crate::app_bar::{Edge, Rect, rect};
 use crate::error::SysError;
-use crate::subclass::{Listener, listen};
+use crate::subclass::{Listener, given, listen};
 
 /// What the user does with a window, with the mouse, by touch, or by keyboard from its system menu.
 #[derive(Debug, PartialEq, Eq)]
@@ -61,14 +61,10 @@ pub fn on_drag(window: usize, heard: impl Fn(Drag<'_>) + 'static) -> Result<(), 
 /// Has `heard` change the rectangle that `long`, the parameter of a message, points to.
 #[allow(unsafe_code)]
 fn change(long: LPARAM, heard: impl FnOnce(&mut Rect)) {
-    let at: *mut RECT = ptr::with_exposed_provenance_mut(long.cast_unsigned());
-    // SAFETY: the call takes null, and says who sent the message that this thread is at.
-    if at.is_null() || unsafe { InSendMessageEx(ptr::null()) } != ISMEX_NOSEND {
+    // SAFETY: both messages that come here carry a rectangle of the system's own.
+    let Some(given) = (unsafe { given::<RECT>(long) }) else {
         return;
-    }
-    // SAFETY: the message comes from this thread, where only the system sends one of these, with a
-    // rectangle of its own that nothing else uses until we return.
-    let given = unsafe { &mut *at };
+    };
     let mut to = rect(*given);
     heard(&mut to);
     *given = RECT {

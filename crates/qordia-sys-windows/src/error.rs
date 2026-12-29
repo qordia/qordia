@@ -3,6 +3,7 @@
 use core::fmt;
 
 use windows_sys::Win32::Foundation::E_ABORT;
+use winsafe::co;
 
 /// A system call that failed, and the code it gave: a Win32 error or an `HRESULT`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -42,7 +43,15 @@ impl fmt::Display for SysError {
 
 impl std::error::Error for SysError {}
 
-/// What to report when `call` fails.
+/// What to report when winsafe's `call` fails.
+pub(crate) fn refused(call: &'static str) -> impl FnOnce(co::ERROR) -> SysError {
+    move |error| SysError {
+        call,
+        code: error.raw(),
+    }
+}
+
+/// What to report when WebView2's `call` fails.
 pub(crate) fn failed<E: Into<webview2_com::Error>>(
     call: &'static str,
 ) -> impl FnOnce(E) -> SysError {

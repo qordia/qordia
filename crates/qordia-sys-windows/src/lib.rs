@@ -15,6 +15,8 @@ mod handle;
 #[cfg(windows)]
 mod icon;
 #[cfg(windows)]
+mod lend;
+#[cfg(windows)]
 mod negotiate;
 #[cfg(windows)]
 mod pages;
@@ -50,6 +52,8 @@ pub use error::SysError;
 pub use handle::window;
 #[cfg(windows)]
 pub use icon::BigIcon;
+#[cfg(windows)]
+pub use lend::{FrameNews, Lent, lend, on_frame};
 #[cfg(windows)]
 pub use negotiate::{Negotiate, Package};
 #[cfg(windows)]

@@ -4788,9 +4788,11 @@ name = "qordia-sys-windows"
 version = "0.1.0-rc.3"
 dependencies = [
  "webview2-com",
+ "windows",
  "windows-core",
  "windows-sys 0.61.2",
  "winsafe",
+ "wry",
 ]
 
 [[package]]
