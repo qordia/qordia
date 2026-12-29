@@ -7,7 +7,7 @@ use qordia_audit::{Event, Identity};
 use qordia_auth::AuthError;
 use qordia_core::{Classify, Limit, lock};
 use qordia_permissions::Command;
-use qordia_types::workspace_v1::WorkspaceSnapshot;
+use qordia_types::workspace_v2::WorkspaceSnapshot;
 use qordia_workspace::{Key, StoreError, TeamWorkspace, UserKey};
 
 use super::Runtime;

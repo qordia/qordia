@@ -35,6 +35,7 @@ mod plugin;
 mod protect;
 mod remaking;
 mod reports;
+mod showing;
 mod sign_in;
 #[cfg(windows)]
 mod steady;

@@ -1,7 +1,8 @@
 //! Saving what the channels hold and who is on them, and restoring it into a new agent.
 
 use qordia_core::InstanceId;
-use qordia_types::workspace_v1::{SavedChannel, SavedWindow};
+use qordia_types::workspace_v1::SavedChannel;
+use qordia_types::workspace_v2::SavedWindow;
 use serde_json::{Value, json};
 
 use crate::support::{Desk, INSTRUMENT, instrument, metadata};

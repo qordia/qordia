@@ -60,3 +60,4 @@ pub mod theme_tokens_v1;
 pub mod theme_v1;
 pub mod tool_shapes;
 pub mod workspace_v1;
+pub mod workspace_v2;

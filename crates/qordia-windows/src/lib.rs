@@ -9,6 +9,7 @@ mod approving;
 mod edge;
 mod geometry;
 mod host;
+mod look;
 mod monitor;
 mod placement;
 mod protection;
@@ -24,11 +25,9 @@ use qordia_core::{Classify, CoreError, ErrorCode, InstanceId};
 pub use approving::{ApprovalText, Approver, Clicks, Written};
 pub use edge::{Strip, along};
 pub use geometry::{Corner, Position, Size};
-pub use host::{
-    ChannelIcon, ChannelMenu, Frame, FrameColors, HostError, HostEvent, PageFailure, Scheme, Spot,
-    WindowHost, WindowLook, WindowState,
-};
-pub use monitor::{Area, Monitor, bring_back, fitted, locate, restore, stays};
+pub use host::{HostError, HostEvent, PageFailure, Spot, WindowHost, WindowState};
+pub use look::{ChannelIcon, ChannelMenu, Frame, FrameColors, Scheme, WindowLook};
+pub use monitor::{Area, Monitor, bring_back, fitted, locate, own_place, restore, stays};
 pub use placement::{Part, Placement};
 pub use protection::Protection;
 pub use registry::{Change, Window, WindowRegistry};

@@ -71,7 +71,7 @@ pub struct SavedWindow {
 ///A saved desk: its app windows, what each kept, and the contexts on its channels.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]
 #[serde(deny_unknown_fields)]
-pub struct WorkspaceSnapshot {
+pub struct WorkspaceSnapshotV1 {
     ///The user and app channels that held a context. Private channels end with their apps.
     pub channels: ::std::vec::Vec<SavedChannel>,
     ///The version of this schema, 1. The runtime reads it first, to migrate an older snapshot and refuse a newer one.

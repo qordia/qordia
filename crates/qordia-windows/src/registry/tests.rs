@@ -1,8 +1,11 @@
 //! The registry's lifecycle, caps and ids, with a property over any event sequence.
 
+mod places;
+
 use super::*;
 use crate::geometry::{Corner, Size};
 use crate::host::{HostError, PageFailure};
+use crate::monitor::Area;
 use proptest::prelude::*;
 use qordia_core::CoreError;
 use qordia_core::fakes::SequentialIdGen;
@@ -18,6 +21,12 @@ const STATE: WindowState = WindowState {
         dpi: 96,
     },
     size: Size::DEFAULT,
+    seen: Area {
+        x: 40,
+        y: 30,
+        width: 1024,
+        height: 798,
+    },
     maximised: false,
     focused: true,
 };
@@ -37,10 +46,7 @@ fn failed(instance: &InstanceId) -> HostEvent {
 }
 
 fn moved(instance: &InstanceId, x: i32) -> HostEvent {
-    HostEvent::Moved {
-        instance: instance.clone(),
-        corner: Corner { x, y: 0, dpi: 96 },
-    }
+    crate::fakes::moved(instance, Corner { x, y: 0, dpi: 96 })
 }
 
 fn focused(instance: &InstanceId, focused: bool) -> HostEvent {
@@ -48,6 +54,14 @@ fn focused(instance: &InstanceId, focused: bool) -> HostEvent {
         instance: instance.clone(),
         focused,
     }
+}
+
+/// A registry with one open window, the ids it takes, and the window's instance.
+fn with_chart() -> (WindowRegistry, SequentialIdGen, InstanceId) {
+    let (mut registry, ids) = (WindowRegistry::new(), SequentialIdGen::new());
+    let instance = registry.reserve(&app("chart"), &ids).unwrap();
+    registry.apply(&opened(&instance)).unwrap();
+    (registry, ids, instance)
 }
 
 #[test]
@@ -84,6 +98,7 @@ fn a_window_opens_then_closes() {
         instance: instance.clone(),
         app: blotter,
         state: STATE,
+        own: (STATE.corner, STATE.size),
     };
     let launched = registry.apply(&opened(&instance)).unwrap();
     let event = Change::Event(WindowEventType::AppLaunched, window.clone());
@@ -111,6 +126,7 @@ fn an_open_window_keeps_what_the_host_last_reported() {
         instance: instance.clone(),
         size: Size::MIN,
         maximised: true,
+        seen: STATE.seen,
     };
     let reports = [
         (moved(&instance, 5), WindowEventType::WindowMoved),
@@ -131,6 +147,7 @@ fn an_open_window_keeps_what_the_host_last_reported() {
             dpi: 96,
         },
         size: Size::MIN,
+        seen: STATE.seen,
         maximised: true,
         focused: true,
     };

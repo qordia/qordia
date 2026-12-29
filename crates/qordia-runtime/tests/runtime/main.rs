@@ -44,6 +44,7 @@ mod monitors;
 mod notifications;
 mod offline;
 mod pinning;
+mod places;
 mod publishing;
 mod recovering;
 mod releases;

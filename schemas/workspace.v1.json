@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://qordia.app/schemas/workspace.v1.json",
-  "title": "WorkspaceSnapshot",
+  "title": "WorkspaceSnapshotV1",
   "description": "A saved desk: its app windows, what each kept, and the contexts on its channels.",
   "type": "object",
   "additionalProperties": false,
@@ -28,7 +28,7 @@
   },
   "definitions": {
     "SavedWindow": {
-      "title": "SavedWindow",
+      "title": "SavedWindowV1",
       "description": "An app window.",
       "type": "object",
       "additionalProperties": false,

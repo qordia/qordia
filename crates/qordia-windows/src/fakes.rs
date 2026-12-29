@@ -1,18 +1,22 @@
-//! A recording fake of the `WindowHost` port, for tests in any crate.
+//! Fakes of the crate's ports, for tests in any crate.
 //!
 //! Enable with `qordia-windows = { workspace = true, features = ["fakes"] }`.
 
-use std::sync::{Arc, Barrier, Mutex};
+mod approver;
 
-use qordia_core::{ApprovalId, InstanceId, lock};
+use std::sync::Mutex;
 
-use crate::approving::{ApprovalText, Approver};
+use qordia_core::{InstanceId, lock};
+
 use crate::edge::Strip;
 use crate::geometry::{Corner, Position, Size};
-use crate::host::{Frame, HostError, HostEvent, Spot, WindowHost, WindowLook, WindowState};
+use crate::host::{HostError, HostEvent, Spot, WindowHost, WindowState};
+use crate::look::{Frame, WindowLook};
 use crate::monitor::{Area, Monitor};
-use crate::spec::{Keyboard, WindowSpec};
+use crate::spec::{Keyboard, Kind, WindowSpec};
 use crate::text::{DeskText, Question, StoppedText};
+
+pub use approver::FakeApprover;
 
 /// A request the fake host received.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -51,16 +55,22 @@ pub enum Request {
 
 impl Request {
     /// What a window system reports once it has done what this asks of a window. One that opens
-    /// without a spot goes to the top left.
+    /// without a spot goes to the top left, and one that opens maximised as [`maximised`] says.
     #[must_use]
     pub fn report(&self) -> Option<HostEvent> {
         Some(match self.clone() {
             Self::Open(spec) => {
                 let spot = spec.spot.unwrap_or(Spot::Position(Position { x: 0, y: 0 }));
+                let (corner, size) = if spec.maximised {
+                    maximised()
+                } else {
+                    (corner(spot), spec.size)
+                };
                 let state = WindowState {
-                    corner: corner(spot),
-                    size: spec.size,
-                    maximised: false,
+                    corner,
+                    size,
+                    seen: Area::of(corner, size),
+                    maximised: spec.maximised,
                     focused: spec.keyboard == Keyboard::AtOnce,
                 };
                 let instance = spec.instance;
@@ -68,14 +78,19 @@ impl Request {
             }
             Self::Rebuild(spec, _) => HostEvent::Rebuilt(spec.instance),
             Self::Close(instance) => HostEvent::Closed(instance),
-            Self::Move(instance, spot) => HostEvent::Moved {
-                instance,
-                corner: corner(spot),
-            },
+            Self::Move(instance, spot) => moved(&instance, corner(spot)),
             Self::Resize(instance, size) => HostEvent::Resized {
                 instance,
                 size,
                 maximised: false,
+                seen: Area::of(
+                    Corner {
+                        x: 0,
+                        y: 0,
+                        dpi: 96,
+                    },
+                    size,
+                ),
             },
             Self::Focus(instance) => HostEvent::Focused {
                 instance,
@@ -94,11 +109,32 @@ impl Request {
     }
 }
 
+/// Where a window is that is maximised on [`monitor`].
+#[must_use]
+pub fn maximised() -> (Corner, Size) {
+    let corner = Corner {
+        x: -8,
+        y: -8,
+        dpi: 96,
+    };
+    (corner, Size::nearest(Kind::App, 1920, 1050))
+}
+
 /// Where a window is that went to `spot` on a monitor without scaling.
 fn corner(spot: Spot) -> Corner {
     match spot {
         Spot::Position(Position { x, y }) => Corner { x, y, dpi: 96 },
         Spot::Corner(corner) => corner,
+    }
+}
+
+/// The report that the window of `instance` went to `corner`, at the size windows have by default.
+#[must_use]
+pub fn moved(instance: &InstanceId, corner: Corner) -> HostEvent {
+    HostEvent::Moved {
+        instance: instance.clone(),
+        corner,
+        seen: Area::of(corner, Size::DEFAULT),
     }
 }
 
@@ -310,50 +346,6 @@ impl WindowHost for FakeWindowHost {
 
     fn show_splash(&self, shown: bool) {
         lock(&self.splashes).push(shown);
-    }
-}
-
-/// The `Approver` port in memory: what it shows, until the runtime closes it.
-#[derive(Debug, Default)]
-pub struct FakeApprover {
-    shown: Mutex<Vec<(ApprovalId, ApprovalText)>>,
-    gate: Mutex<Option<Arc<Barrier>>>,
-}
-
-impl FakeApprover {
-    /// The approvals that show, oldest first.
-    #[must_use]
-    pub fn shown(&self) -> Vec<(ApprovalId, ApprovalText)> {
-        lock(&self.shown).clone()
-    }
-
-    /// Those that show, oldest first, which it forgets.
-    #[must_use]
-    pub fn take(&self) -> Vec<(ApprovalId, ApprovalText)> {
-        core::mem::take(&mut lock(&self.shown))
-    }
-
-    /// Holds up the next approval that closes, between two waits of another thread at the gate.
-    #[must_use]
-    pub fn hold_up(&self) -> Arc<Barrier> {
-        let gate = Arc::new(Barrier::new(2));
-        *lock(&self.gate) = Some(Arc::clone(&gate));
-        gate
-    }
-}
-
-impl Approver for FakeApprover {
-    fn show(&self, id: &ApprovalId, text: &ApprovalText) {
-        lock(&self.shown).push((id.clone(), text.clone()));
-    }
-
-    fn close(&self, id: &ApprovalId) {
-        lock(&self.shown).retain(|(shown, _)| shown != id);
-        let gate = lock(&self.gate).take();
-        if let Some(gate) = gate {
-            gate.wait();
-            gate.wait();
-        }
     }
 }
 

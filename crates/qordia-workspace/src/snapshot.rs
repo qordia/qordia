@@ -2,8 +2,9 @@
 //! [`Limit::DocumentBytes`].
 
 use qordia_core::{CoreError, Limit, json_length};
-use qordia_types::workspace_v1::{SavedContext, WorkspaceSnapshot};
-use serde_json::Value;
+use qordia_types::workspace_v1::SavedContext;
+use qordia_types::workspace_v2::WorkspaceSnapshot;
+use serde_json::{Value, json};
 
 use crate::revision::schema_version;
 use crate::store::{StoreError, depth};
@@ -12,10 +13,20 @@ use crate::store::{StoreError, depth};
 type Migration = fn(Value) -> Result<Value, StoreError>;
 
 /// The version of snapshots that this runtime saves.
-pub const VERSION: u8 = 1;
+pub const VERSION: u8 = 2;
 
 /// `MIGRATIONS[n]` turns version `n + 1` into `n + 2`. Version 1 is the first.
-const MIGRATIONS: [Migration; VERSION as usize - 1] = [];
+const MIGRATIONS: [Migration; VERSION as usize - 1] = [with_groups];
+
+/// Version 2 also has the groups of windows that are snapped together, or are tabs of one frame.
+fn with_groups(mut value: Value) -> Result<Value, StoreError> {
+    let snapshot = value.as_object_mut();
+    let snapshot = snapshot.ok_or_else(|| StoreError::Invalid("it is not an object".to_owned()))?;
+    snapshot.insert("schemaVersion".to_owned(), json!(2));
+    snapshot.insert("snapped".to_owned(), json!([]));
+    snapshot.insert("tabs".to_owned(), json!([]));
+    Ok(value)
+}
 
 /// Room in a document for what is around a snapshot: its revision.
 const ENVELOPE: usize = 1024;
@@ -92,27 +103,45 @@ fn remove_oldest(snapshot: &mut WorkspaceSnapshot) -> Option<SavedContext> {
 #[cfg(test)]
 mod tests {
     use qordia_types::state_v1::StateDocument;
-    use qordia_types::workspace_v1::{SavedChannel, SavedWindow};
-    use serde_json::{Map, json};
+    use qordia_types::workspace_v1::SavedChannel;
+    use qordia_types::workspace_v2::SavedWindow;
+    use serde_json::Map;
 
     use super::*;
     use crate::fakes::document;
     use crate::store::{decode, encode};
 
     fn snapshot(version: i64) -> Value {
-        json!({ "schemaVersion": version, "windows": [], "channels": [] })
+        json!({ "schemaVersion": version, "windows": [], "snapped": [], "tabs": [], "channels": [] })
     }
 
     #[test]
     fn snapshots_of_this_version_open() {
-        let opened = open(snapshot(1)).unwrap();
-        assert_eq!(opened.schema_version, 1);
-        let newer = open(snapshot(2)).unwrap_err();
+        let opened = open(snapshot(2)).unwrap();
+        assert_eq!(opened.schema_version, 2);
+        let newer = open(snapshot(3)).unwrap_err();
         assert_eq!(newer, StoreError::Newer);
-        for value in [json!({}), snapshot(0), json!({ "schemaVersion": 1 })] {
+        for value in [json!({}), snapshot(0), json!({ "schemaVersion": 2 })] {
             let error = open(value).unwrap_err();
             assert!(matches!(error, StoreError::Invalid(_)), "{error}");
         }
+    }
+
+    #[test]
+    fn a_snapshot_of_version_1_opens_without_groups() {
+        let window = json!({
+            "appId": "blotter",
+            "instanceId": "1",
+            "monitor": { "x": 0, "y": 0, "width": 1920, "height": 1080, "dpi": 96 },
+            "bounds": { "x": 0, "y": 0, "width": 800, "height": 600 },
+        });
+        let channel = json!({ "id": "fdc3.channel.1", "contexts": [] });
+        let first = json!({ "schemaVersion": 1, "windows": [window], "channels": [channel] });
+        let opened = open(first).unwrap();
+        assert_eq!(opened.schema_version, 2);
+        assert_eq!(opened.windows, [saved_window(&Value::Null)]);
+        assert_eq!(opened.channels[0].id, "fdc3.channel.1");
+        assert!(opened.snapped.is_empty() && opened.tabs.is_empty());
     }
 
     #[test]
@@ -162,8 +191,10 @@ mod tests {
             channel("fdc3.channel.2", vec![context(2, third)]),
         ];
         let full = WorkspaceSnapshot {
-            schema_version: 1,
+            schema_version: 2,
             windows: Vec::new(),
+            snapped: Vec::new(),
+            tabs: Vec::new(),
             channels,
         };
         let fitted = fit(full).unwrap();
@@ -194,7 +225,7 @@ mod tests {
             metadata: Map::new(),
         };
         let max = Limit::StateDepth.max();
-        let mut full = open(snapshot(1)).unwrap();
+        let mut full = open(snapshot(2)).unwrap();
         full.channels.push(SavedChannel {
             id: "fdc3.channel.1".to_owned(),
             contexts: vec![context(max), context(max - 1)],

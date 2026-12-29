@@ -23,6 +23,7 @@ use crate::events::Event;
 pub(super) struct Start {
     pub(super) spot: Option<Spot>,
     pub(super) size: Option<Size>,
+    pub(super) maximised: bool,
     /// What its app kept when it was saved.
     pub(super) state: Option<Value>,
     /// The agent that opens it, if one does.
@@ -90,6 +91,9 @@ impl Runtime {
             if let Some(by) = &start.by {
                 self.mark_window(instance, by);
             }
+            if let Some(Spot::Corner(corner)) = spec.spot {
+                self.registry().opens_at(instance, (corner, spec.size));
+            }
             Ok(self.ports.host.open(spec)?)
         });
         if asked.is_err() {
@@ -127,6 +131,7 @@ impl Runtime {
             copy_notice: self.copy_notice(app.into()),
             spot: start.spot,
             size: start.size.unwrap_or(app.size),
+            maximised: start.maximised,
             resizable: app.resizable,
             keyboard: if start.by.is_none() {
                 Keyboard::AtOnce

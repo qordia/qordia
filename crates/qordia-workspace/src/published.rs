@@ -1,7 +1,7 @@
 //! The team's workspaces on the state service, which decides who may change them.
 
 use qordia_core::Timestamp;
-use qordia_types::workspace_v1::WorkspaceSnapshot;
+use qordia_types::workspace_v2::WorkspaceSnapshot;
 
 use crate::key::Key;
 use crate::layouts::value;

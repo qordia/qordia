@@ -45,7 +45,7 @@ mod on_windows {
         instance: &InstanceId,
         menu: &ChannelMenu,
     ) -> Result<(), Box<dyn Error>> {
-        if let Some(hwnd) = crate::host::system_handle(window.hwnd()?.0)?
+        if let Some(hwnd) = crate::showing::system_handle(window.hwnd()?.0)?
             && put(&hwnd, menu)?
         {
             listen(window, &hwnd, instance, menu)?;

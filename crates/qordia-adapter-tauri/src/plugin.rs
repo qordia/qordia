@@ -21,10 +21,10 @@ use url::Url;
 use crate::edges::{self, Edges};
 use crate::environment::SingleSignOn;
 use crate::frame::{self, DeskFrame};
-use crate::host::Hidden;
 use crate::own_pages::says_stopped;
 use crate::pages::{self, Pages};
 use crate::reports::{self, News, Reports};
+use crate::showing::Hidden;
 #[cfg(windows)]
 use crate::steady;
 use crate::{calls, desk, instance_of, page_of};

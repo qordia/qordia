@@ -3,7 +3,7 @@
 /**
  * A saved desk: its app windows, what each kept, and the contexts on its channels.
  */
-export interface WorkspaceSnapshot {
+export interface WorkspaceSnapshotV1 {
   /**
    * The version of this schema, 1. The runtime reads it first, to migrate an older snapshot and refuse a newer one.
    */
@@ -11,7 +11,7 @@ export interface WorkspaceSnapshot {
   /**
    * The app windows, in the order they open.
    */
-  windows: SavedWindow[];
+  windows: SavedWindowV1[];
   /**
    * The user and app channels that held a context. Private channels end with their apps.
    */
@@ -20,10 +20,10 @@ export interface WorkspaceSnapshot {
 /**
  * An app window.
  *
- * This interface was referenced by `WorkspaceSnapshot`'s JSON-Schema
+ * This interface was referenced by `WorkspaceSnapshotV1`'s JSON-Schema
  * via the `definition` "SavedWindow".
  */
-export interface SavedWindow {
+export interface SavedWindowV1 {
   /**
    * The app, as the desk's manifest names it.
    */
@@ -46,7 +46,7 @@ export interface SavedWindow {
 /**
  * The monitor a window was on. It is the same one if one is there with the same area, or else with the same name.
  *
- * This interface was referenced by `WorkspaceSnapshot`'s JSON-Schema
+ * This interface was referenced by `WorkspaceSnapshotV1`'s JSON-Schema
  * via the `definition` "SavedMonitor".
  */
 export interface SavedMonitor {
@@ -78,7 +78,7 @@ export interface SavedMonitor {
 /**
  * Where a window is on its monitor, in logical pixels, so it keeps its place on one that scales differently.
  *
- * This interface was referenced by `WorkspaceSnapshot`'s JSON-Schema
+ * This interface was referenced by `WorkspaceSnapshotV1`'s JSON-Schema
  * via the `definition` "Bounds".
  */
 export interface Bounds {
@@ -102,7 +102,7 @@ export interface Bounds {
 /**
  * The contexts a channel held. One that was cleared is not among them.
  *
- * This interface was referenced by `WorkspaceSnapshot`'s JSON-Schema
+ * This interface was referenced by `WorkspaceSnapshotV1`'s JSON-Schema
  * via the `definition` "SavedChannel".
  */
 export interface SavedChannel {
@@ -118,7 +118,7 @@ export interface SavedChannel {
 /**
  * A context with its metadata, as apps received it.
  *
- * This interface was referenced by `WorkspaceSnapshot`'s JSON-Schema
+ * This interface was referenced by `WorkspaceSnapshotV1`'s JSON-Schema
  * via the `definition` "SavedContext".
  */
 export interface SavedContext {

@@ -7,6 +7,7 @@ use qordia_core::{AppId, IdGen, InstanceId, Limit};
 use qordia_types::windows_v1::WindowEventType;
 
 use crate::WindowError;
+use crate::geometry::{Corner, Size};
 use crate::host::{HostEvent, WindowState};
 
 /// Where an app window is in its life. A closed window leaves the registry.
@@ -27,6 +28,8 @@ pub struct Window {
     pub app: AppId,
     /// Where it is.
     pub state: WindowState,
+    /// Its own place: where it is, or goes back to from being maximised.
+    pub own: (Corner, Size),
 }
 
 /// What a host event did to the registry.
@@ -45,10 +48,24 @@ pub enum Change {
 struct Entry {
     app: AppId,
     state: Lifecycle,
+    /// Its own place, once it is known.
+    own: Option<(Corner, Size)>,
     /// Whether it is to close, once it is open.
     closing: bool,
     /// When it was reserved, counted in reservations.
     reserved: u64,
+}
+
+impl Entry {
+    /// The window, open in `state`.
+    fn window(&self, instance: &InstanceId, state: WindowState) -> Window {
+        Window {
+            instance: instance.clone(),
+            app: self.app.clone(),
+            state,
+            own: self.own.unwrap_or((state.corner, state.size)),
+        }
+    }
 }
 
 /// Every app window the platform knows about, with caps from [`Limit::WindowsPerApp`] and
@@ -97,6 +114,7 @@ impl WindowRegistry {
         let entry = Entry {
             app: app.clone(),
             state: Lifecycle::Opening,
+            own: None,
             closing: false,
             reserved: self.reservations,
         };
@@ -180,12 +198,16 @@ impl WindowRegistry {
             None => Err(WindowError::UnknownInstance(instance.clone())),
             Some(entry) => match entry.state {
                 Lifecycle::Opening => Err(WindowError::StillOpening(instance.clone())),
-                Lifecycle::Open(state) => Ok(Window {
-                    instance: instance.clone(),
-                    app: entry.app.clone(),
-                    state,
-                }),
+                Lifecycle::Open(state) => Ok(entry.window(instance, state)),
             },
+        }
+    }
+
+    /// Notes that the window of `instance` is to open at `own`, its own place even if it opens
+    /// maximised: the host tells only where it is then.
+    pub fn opens_at(&mut self, instance: &InstanceId, own: (Corner, Size)) {
+        if let Some(entry) = self.windows.get_mut(instance) {
+            entry.own = Some(own);
         }
     }
 
@@ -208,8 +230,8 @@ impl WindowRegistry {
     }
 
     /// Applies what the host reported. Every event is handled in every state: events that
-    /// change nothing are [`Change::Ignored`], and impossible ones are errors that leave the
-    /// registry unchanged. Until a window has opened, only whether it does matters: the report
+    /// change nothing apps hear of are [`Change::Ignored`], and impossible ones are errors that leave
+    /// the registry unchanged. Until a window has opened, only whether it does matters: the report
     /// that it has says where.
     ///
     /// # Errors
@@ -244,15 +266,19 @@ impl WindowRegistry {
                 next.ok_or_else(|| WindowError::IllegalTransition(instance.clone()))?
             }
         };
-        if what != WindowEventType::AppClosed && entry.state == Lifecycle::Open(state) {
+        // Apps do not hear of what the user sees of a window.
+        let same = matches!(
+            entry.state,
+            Lifecycle::Open(was) if WindowState { seen: state.seen, ..was } == state
+        );
+        entry.state = Lifecycle::Open(state);
+        if !state.maximised {
+            entry.own = Some((state.corner, state.size));
+        }
+        if same && what != WindowEventType::AppClosed {
             return Ok(Change::Ignored);
         }
-        entry.state = Lifecycle::Open(state);
-        let window = Window {
-            instance: instance.clone(),
-            app: entry.app.clone(),
-            state,
-        };
+        let window = entry.window(instance, state);
         if what == WindowEventType::AppClosed {
             self.windows.remove(instance);
         }
@@ -284,15 +310,23 @@ fn after(state: WindowState, event: &HostEvent) -> Option<(WindowEventType, Wind
         | HostEvent::Answered { .. }
         | HostEvent::ChannelPicked { .. } => return None,
         HostEvent::Closed(_) => (WindowEventType::AppClosed, state),
-        HostEvent::Moved { corner, .. } => {
-            let next = WindowState { corner, ..state };
+        HostEvent::Moved { corner, seen, .. } => {
+            let next = WindowState {
+                corner,
+                seen,
+                ..state
+            };
             (WindowEventType::WindowMoved, next)
         }
         HostEvent::Resized {
-            size, maximised, ..
+            size,
+            maximised,
+            seen,
+            ..
         } => {
             let next = WindowState {
                 size,
+                seen,
                 maximised,
                 ..state
             };

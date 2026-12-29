@@ -6,7 +6,7 @@ use std::mem;
 use qordia_core::{InstanceId, Limit, Timestamp, lock};
 use qordia_permissions::Principal;
 use qordia_types::workspace_event_v1::{WorkspaceEvent, WorkspaceEventType};
-use qordia_types::workspace_v1::{SavedWindow, WorkspaceSnapshot};
+use qordia_types::workspace_v2::{SavedWindow, WorkspaceSnapshot};
 use qordia_windows::{HostError, Window, locate};
 use qordia_workspace::{Key, UserKey, VERSION, check_value};
 use serde_json::Value;
@@ -183,12 +183,13 @@ impl Runtime {
         let windows = open.into_iter().filter_map(|window| {
             let owned = owned.get(&window.instance);
             let owned = owned.filter(|owned| owned.user == *user)?;
-            let (monitor, bounds) = locate(&window.state, &monitors)?;
+            let (monitor, bounds) = locate(&window, &monitors)?;
             Some(SavedWindow {
                 app_id: window.app.to_string(),
                 instance_id: window.instance.to_string(),
                 monitor,
                 bounds,
+                maximised: window.state.maximised.then_some(true),
                 channel: agent.user_channel(&window.instance).map(str::to_owned),
                 state: owned.state.clone(),
             })
@@ -196,6 +197,8 @@ impl Runtime {
         Ok(WorkspaceSnapshot {
             schema_version: VERSION.into(),
             windows: windows.collect(),
+            snapped: Vec::new(),
+            tabs: Vec::new(),
             channels: agent.saved_channels(),
         })
     }

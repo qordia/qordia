@@ -9,11 +9,15 @@ use std::thread;
 use std::time::Duration;
 
 use qordia_core::{InstanceId, lock};
-use qordia_windows::{Corner, HostError, HostEvent, Kind, PageFailure, Size, WindowState};
-use tauri::{AppHandle, Manager, Runtime, WebviewWindow};
+use qordia_windows::{Area, Corner, HostError, HostEvent, Kind, PageFailure, Size, WindowState};
+use tauri::{AppHandle, Manager, PhysicalPosition, Runtime, WebviewWindow};
+#[cfg(windows)]
+use winsafe::{DwmAttr, co::DWMWA};
 
 use crate::brand::Brand;
-use crate::host::dpi;
+use crate::host::{area, dpi};
+#[cfg(windows)]
+use crate::showing::system_handle;
 use crate::{desk, page_of, pages, window_of};
 
 /// How long news gathers before it is reported: a frame at 60 Hz.
@@ -202,16 +206,18 @@ fn events<R: Runtime>(
             let Some(state) = placed.filter(|_| shown()) else {
                 return vec![focus];
             };
-            let moved = HostEvent::Moved {
-                instance: instance.clone(),
-                corner: state.corner,
-            };
             let resized = HostEvent::Resized {
-                instance,
+                instance: instance.clone(),
                 size: state.size,
                 maximised: state.maximised,
+                seen: state.seen,
             };
-            vec![moved, resized, focus]
+            let moved = HostEvent::Moved {
+                instance,
+                corner: state.corner,
+                seen: state.seen,
+            };
+            vec![resized, moved, focus]
         }
     }
 }
@@ -219,20 +225,43 @@ fn events<R: Runtime>(
 /// Where `window` is and whether it is maximised, unless it has just gone.
 fn place<R: Runtime>(window: &WebviewWindow<R>, focused: bool) -> Option<WindowState> {
     let scale = window.scale_factor().ok()?;
-    let corner = window.outer_position().ok()?;
+    let position = window.outer_position().ok()?;
     let size = window.inner_size().ok()?.to_logical(scale);
     let corner = Corner {
-        x: corner.x,
-        y: corner.y,
+        x: position.x,
+        y: position.y,
         dpi: dpi(scale),
     };
     let kind = page_of(window.label()).map_or(Kind::App, |(kind, _)| kind);
     Some(WindowState {
         corner,
         size: Size::nearest(kind, size.width, size.height),
+        seen: seen(window, position).ok()?,
         maximised: window.is_maximized().unwrap_or(false),
         focused,
     })
+}
+
+/// What the user sees of `window`, whose top left corner is at `position`: on Windows less than all
+/// of it, as an invisible border around it takes the pointer.
+fn seen<R: Runtime>(
+    window: &WebviewWindow<R>,
+    position: PhysicalPosition<i32>,
+) -> tauri::Result<Area> {
+    #[cfg(windows)]
+    if let Some(hwnd) = system_handle(window.hwnd()?.0)?
+        && let Ok(DwmAttr::ExtendedFrameBounds(seen)) =
+            hwnd.DwmGetWindowAttribute(DWMWA::EXTENDED_FRAME_BOUNDS)
+    {
+        let length = |from: i32, to: i32| to.abs_diff(from);
+        return Ok(Area {
+            x: seen.left,
+            y: seen.top,
+            width: length(seen.left, seen.right),
+            height: length(seen.top, seen.bottom),
+        });
+    }
+    Ok(area(position, window.outer_size()?))
 }
 
 #[cfg(test)]

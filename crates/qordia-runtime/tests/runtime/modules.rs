@@ -8,7 +8,7 @@ use qordia_manifest::Manifest;
 use qordia_permissions::Command;
 use qordia_runtime::{Caller, Fetched};
 use qordia_types::ErrorCode;
-use qordia_windows::fakes::Request;
+use qordia_windows::fakes::{Request, moved};
 use qordia_windows::{
     Content, Corner, HostError, HostEvent, Keyboard, Kind, Position, Size, Spot, WindowSpec,
 };
@@ -191,10 +191,7 @@ fn a_module_places_its_own_window_on_the_monitors_there_are() {
         y: 0,
         dpi: 144,
     };
-    let moved = HostEvent::Moved {
-        instance: audit.clone(),
-        corner,
-    };
+    let moved = moved(&audit, corner);
     desk.runtime.on_host_event(&moved).unwrap();
     let monitors = desk.call_as(&module, Command::ListMonitors, &json!({}));
     assert_eq!(monitors.ok()[0]["work"]["width"], 1280);

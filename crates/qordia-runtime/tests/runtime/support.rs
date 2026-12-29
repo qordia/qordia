@@ -28,7 +28,7 @@ use qordia_runtime::{
 };
 use qordia_theme::fakes::SetLook;
 use qordia_windows::fakes::{FakeApprover, FakeWindowHost, Request};
-use qordia_windows::{Corner, HostEvent, Size, WindowState};
+use qordia_windows::{Area, Corner, HostEvent, Size, WindowState};
 use qordia_workspace::fakes::MemoryStore;
 use serde_json::{Value, json};
 use url::Url;
@@ -84,6 +84,12 @@ pub(crate) const STATE: WindowState = WindowState {
         dpi: 96,
     },
     size: Size::DEFAULT,
+    seen: Area {
+        x: 100,
+        y: 80,
+        width: 1024,
+        height: 798,
+    },
     maximised: false,
     focused: true,
 };

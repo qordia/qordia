@@ -67,20 +67,20 @@ fn replace<R: Runtime>(
     page: Url,
 ) -> Result<(), HostError> {
     let keyboard = app.state::<Arc<Reports>>().has_keyboard(&spec.instance);
-    let placed = match spec.kind {
-        Kind::App => placed::of(old),
+    let minimised = match spec.kind {
+        Kind::App => minimised::of(old),
         // It comes back hidden.
         Kind::Module => Ok(None),
     };
     clear(app, spec)?;
     let window = build(app, spec, page, keyboard)?;
-    let put = placed.and_then(|placed| match placed {
+    let put = minimised.and_then(|placed| match placed {
         // One that is hidden with the other apps would show.
-        Some(placed) if window.is_visible()? => placed::put(&window, placed),
+        Some(placed) if window.is_visible()? => minimised::put(&window, placed),
         _ => Ok(()),
     });
     if let Err(error) = put {
-        tracing::warn!(instance = %spec.instance, %error, "a window is at its own place again");
+        tracing::warn!(instance = %spec.instance, %error, "a window that was minimised shows");
     }
     Ok(())
 }
@@ -116,13 +116,13 @@ fn stopped_page<R: Runtime>(
     address(&brand.pages.stopped(&spec.instance, text, app))
 }
 
-/// Minimised and maximised windows, which Windows keeps with where they go once restored.
+/// Minimised windows, which Windows keeps with where they go once restored.
 #[cfg(windows)]
-mod placed {
+mod minimised {
     use tauri::{Runtime, WebviewWindow};
     use winsafe::{HWND, WINDOWPLACEMENT, co};
 
-    /// How `window` is, if it is minimised or maximised.
+    /// How the system has `window`, if it is minimised.
     pub(super) fn of<R: Runtime>(
         window: &WebviewWindow<R>,
     ) -> tauri::Result<Option<WINDOWPLACEMENT>> {
@@ -131,10 +131,10 @@ mod placed {
         };
         let mut placed = WINDOWPLACEMENT::default();
         window.GetWindowPlacement(&mut placed).map_err(other)?;
-        Ok((placed.showCmd != co::SW::SHOWNORMAL).then_some(placed))
+        Ok((placed.showCmd == co::SW::SHOWMINIMIZED).then_some(placed))
     }
 
-    /// Has `window` be as `placed`, which shows it.
+    /// Has `window` be as `placed`.
     pub(super) fn put<R: Runtime>(
         window: &WebviewWindow<R>,
         mut placed: WINDOWPLACEMENT,
@@ -142,14 +142,12 @@ mod placed {
         let Some(hwnd) = handle(window)? else {
             return Ok(());
         };
-        if placed.showCmd == co::SW::SHOWMINIMIZED {
-            placed.showCmd = co::SW::SHOWMINNOACTIVE;
-        }
+        placed.showCmd = co::SW::SHOWMINNOACTIVE;
         hwnd.SetWindowPlacement(&placed).map_err(other)
     }
 
     fn handle<R: Runtime>(window: &WebviewWindow<R>) -> tauri::Result<Option<HWND>> {
-        crate::host::system_handle(window.hwnd()?.0)
+        crate::showing::system_handle(window.hwnd()?.0)
     }
 
     fn other(error: co::ERROR) -> tauri::Error {
@@ -157,31 +155,21 @@ mod placed {
     }
 }
 
-/// Minimised and maximised windows. Once restored they are where the runtime places them.
+/// Minimised windows. Once restored they are where the runtime places them.
 #[cfg(not(windows))]
-mod placed {
+mod minimised {
     use tauri::{Runtime, WebviewWindow};
 
-    /// Where the window system has a window that is not at its own place.
-    #[derive(Clone, Copy)]
-    pub(super) enum Placed {
-        Minimised,
-        Maximised,
+    /// That a window is minimised.
+    pub(super) struct Minimised;
+
+    /// Whether `window` is.
+    pub(super) fn of<R: Runtime>(window: &WebviewWindow<R>) -> tauri::Result<Option<Minimised>> {
+        Ok(window.is_minimized()?.then_some(Minimised))
     }
 
-    /// How `window` is, if it is minimised or maximised.
-    pub(super) fn of<R: Runtime>(window: &WebviewWindow<R>) -> tauri::Result<Option<Placed>> {
-        if window.is_minimized()? {
-            return Ok(Some(Placed::Minimised));
-        }
-        Ok(window.is_maximized()?.then_some(Placed::Maximised))
-    }
-
-    /// Has `window` be as `placed`.
-    pub(super) fn put<R: Runtime>(window: &WebviewWindow<R>, placed: Placed) -> tauri::Result<()> {
-        match placed {
-            Placed::Minimised => window.minimize(),
-            Placed::Maximised => window.maximize(),
-        }
+    /// Minimises `window`.
+    pub(super) fn put<R: Runtime>(window: &WebviewWindow<R>, _: Minimised) -> tauri::Result<()> {
+        window.minimize()
     }
 }

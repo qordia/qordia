@@ -48,3 +48,4 @@ export type * from './team-v1';
 export type * from './theme-tokens-v1';
 export type * from './theme-v1';
 export type * from './workspace-v1';
+export type * from './workspace-v2';

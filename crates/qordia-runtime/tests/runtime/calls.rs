@@ -8,7 +8,7 @@ use qordia_core::Limit;
 use qordia_permissions::Command;
 use qordia_runtime::Caller;
 use qordia_types::ErrorCode;
-use qordia_windows::fakes::Request;
+use qordia_windows::fakes::{Request, moved};
 use qordia_windows::{Corner, HostError, HostEvent, Position, Size, Spot, WindowSpec};
 use serde_json::{Value, json};
 
@@ -166,14 +166,12 @@ fn events_reach_the_apps_that_may_control_the_window() {
     let (blotter, dock) = (desk.open("blotter"), desk.open("dock"));
     desk.events.take();
     let second = desk.open("blotter");
-    let moved = HostEvent::Moved {
-        instance: second.clone(),
-        corner: Corner {
-            x: 5,
-            y: 6,
-            dpi: 96,
-        },
+    let corner = Corner {
+        x: 5,
+        y: 6,
+        dpi: 96,
     };
+    let moved = moved(&second, corner);
     desk.runtime.on_host_event(&moved).unwrap();
     let closed = HostEvent::Closed(second.clone());
     desk.runtime.on_host_event(&closed).unwrap();

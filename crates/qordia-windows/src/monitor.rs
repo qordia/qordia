@@ -1,12 +1,14 @@
 //! Monitors, which windows are on them, and where windows go once they have changed.
 
 use core::cmp::Reverse;
+use core::slice;
 
 use qordia_types::monitor_v1 as wire;
 use qordia_types::workspace_v1::{Bounds, SavedMonitor};
 
 use crate::geometry::{Corner, Size, logical, physical};
 use crate::host::WindowState;
+use crate::registry::Window;
 use crate::spec::Kind;
 
 /// The height of a title bar, in logical pixels.
@@ -29,7 +31,7 @@ pub struct Area {
 
 impl Area {
     /// Where a window is, from its `corner` and the `size` of its content.
-    fn of(corner: Corner, size: Size) -> Self {
+    pub(crate) fn of(corner: Corner, size: Size) -> Self {
         Self {
             x: corner.x,
             y: corner.y,
@@ -111,6 +113,17 @@ impl Monitor {
         }
     }
 
+    /// Where a window of `size` at `corner` is on it.
+    fn bounds(&self, corner: Corner, size: Size) -> Bounds {
+        let along = |at: i32, start: i32| logical(i64::from(at) - i64::from(start), self.dpi);
+        Bounds {
+            x: along(corner.x, self.area.x),
+            y: along(corner.y, self.area.y),
+            width: size.width().into(),
+            height: size.height().into(),
+        }
+    }
+
     fn saved(&self) -> SavedMonitor {
         SavedMonitor {
             name: self.name.clone(),
@@ -123,18 +136,30 @@ impl Monitor {
     }
 }
 
-/// The monitor that has most of `window`, and where the window is on it. `None` without monitors.
+/// The monitor that has most of `window`, and where its own place is on it. `None` without monitors.
 #[must_use]
-pub fn locate(window: &WindowState, monitors: &[Monitor]) -> Option<(SavedMonitor, Bounds)> {
-    let monitor = nearest(window, monitors)?;
-    let along = |at: i32, start: i32| logical(i64::from(at) - i64::from(start), monitor.dpi);
-    let bounds = Bounds {
-        x: along(window.corner.x, monitor.area.x),
-        y: along(window.corner.y, monitor.area.y),
-        width: window.size.width().into(),
-        height: window.size.height().into(),
-    };
-    Some((monitor.saved(), bounds))
+pub fn locate(window: &Window, monitors: &[Monitor]) -> Option<(SavedMonitor, Bounds)> {
+    let (monitor, corner, size) = own_place(window, monitors)?;
+    Some((monitor.saved(), monitor.bounds(corner, size)))
+}
+
+/// The monitor that has most of `window`, and its own place there: where it is, or goes back to from
+/// being maximised. One maximised on another monitor than its own place is on has a place like it on
+/// that one. `None` without monitors.
+#[must_use]
+pub fn own_place<'a>(
+    window: &Window,
+    monitors: &'a [Monitor],
+) -> Option<(&'a Monitor, Corner, Size)> {
+    let monitor = nearest(window.state.corner, window.state.size, monitors)?;
+    let (corner, size) = window.own;
+    let from = nearest(corner, size, monitors)?;
+    if from == monitor {
+        return Some((monitor, corner, size));
+    }
+    let bounds = from.bounds(corner, size);
+    let (corner, size) = restore(&from.saved(), &bounds, slice::from_ref(monitor))?;
+    Some((monitor, corner, size))
 }
 
 /// Where a window goes that was at `bounds` on the monitor `saved`: there, or else within the work
@@ -193,7 +218,7 @@ pub fn bring_back(window: &WindowState, monitors: &[Monitor]) -> Option<Corner> 
     {
         return None;
     }
-    let (corner, _) = nearest(window, monitors)?.fit(window.corner, window.size);
+    let (corner, _) = nearest(corner, size, monitors)?.fit(corner, size);
     Some(corner)
 }
 
@@ -231,9 +256,9 @@ pub fn stays(before: Area, after: Area) -> Option<Area> {
         .find_map(|(whole, part)| holds(whole, part).then_some(part))
 }
 
-/// The monitor that has most of `window`, or else the first.
-fn nearest<'a>(window: &WindowState, monitors: &'a [Monitor]) -> Option<&'a Monitor> {
-    let area = Area::of(window.corner, window.size);
+/// The monitor that has most of a window of `size` at `corner`, or else the first.
+fn nearest(corner: Corner, size: Size, monitors: &[Monitor]) -> Option<&Monitor> {
+    let area = Area::of(corner, size);
     monitors.iter().min_by_key(|monitor| {
         let (width, height) = monitor.area.shared(area);
         Reverse(width.saturating_mul(height))

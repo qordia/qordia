@@ -5,7 +5,7 @@ use std::mem;
 
 use qordia_core::{AppId, InstanceId, Timestamp, lock};
 use qordia_permissions::Command;
-use qordia_types::workspace_v1::{SavedWindow, WorkspaceSnapshot};
+use qordia_types::workspace_v2::{SavedWindow, WorkspaceSnapshot};
 use qordia_windows::{Monitor, Spot, restore};
 use qordia_workspace::{Key, Layouts, UserKey};
 
@@ -284,6 +284,7 @@ impl Runtime {
         let start = Start {
             spot: place.map(|(corner, _)| Spot::Corner(corner)),
             size: place.map(|(_, size)| size),
+            maximised: window.maximised.unwrap_or(false),
             state: window.state.clone(),
             by: by.cloned(),
         };

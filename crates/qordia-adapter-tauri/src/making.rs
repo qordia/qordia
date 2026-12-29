@@ -6,8 +6,9 @@ use url::Url;
 
 use crate::environment::{Profile, build_window};
 use crate::frame;
-use crate::host::{opened, put};
+use crate::host::put;
 use crate::protect;
+use crate::showing::{maximise_quietly, opened};
 use crate::webview::{address, may_visit, origin, preload};
 use crate::window_label;
 
@@ -97,6 +98,14 @@ pub(crate) fn build<R: Runtime>(
     }
     if let Some(spot @ Spot::Corner(_)) = spec.spot {
         put(&window, spot).map_err(failed)?;
+    }
+    if spec.maximised {
+        let maximised = if keyboard {
+            window.maximize()
+        } else {
+            maximise_quietly(&window)
+        };
+        maximised.map_err(failed)?;
     }
     match spec.kind {
         Kind::App => opened(&window).map_err(failed)?,

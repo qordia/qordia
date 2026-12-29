@@ -221,6 +221,7 @@ fn a_window_under_a_new_strip_comes_back_a_whole_tick_later_unless_maximised() {
         instance: chart.clone(),
         size: Size::DEFAULT,
         maximised: true,
+        seen: monitor().area,
     };
     desk.runtime.on_host_event(&maximised).unwrap();
     desk.runtime.tick();

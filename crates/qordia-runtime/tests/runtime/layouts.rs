@@ -7,8 +7,8 @@ use qordia_core::{InstanceId, Limit};
 use qordia_permissions::Command;
 use qordia_runtime::RuntimeError;
 use qordia_types::ErrorCode;
-use qordia_windows::fakes::{Request, monitor};
-use qordia_windows::{Area, Corner, HostEvent, Spot, WindowSpec};
+use qordia_windows::fakes::{Request, moved};
+use qordia_windows::{Corner, HostEvent, Spot, WindowSpec};
 use serde_json::{Value, json};
 
 use crate::choosing::{started, window};
@@ -52,10 +52,7 @@ fn joined(desk: &Desk, app_id: &str) -> InstanceId {
 }
 
 pub(crate) fn move_to(desk: &Desk, instance: &InstanceId, x: i32, y: i32) {
-    let moved = HostEvent::Moved {
-        instance: instance.clone(),
-        corner: Corner { x, y, dpi: 96 },
-    };
+    let moved = moved(instance, Corner { x, y, dpi: 96 });
     desk.runtime.on_host_event(&moved).unwrap();
 }
 
@@ -322,43 +319,6 @@ fn apps_the_desk_no_longer_has_stay_away() {
     let next = desk_for(manifest, Arc::clone(&desk.store));
     next.runtime.start();
     assert_eq!(apps(&next.serve()), ["prices", "trades"]);
-}
-
-#[test]
-fn windows_come_back_from_a_monitor_that_is_gone() {
-    let desk = desk();
-    let area = Area {
-        x: 1920,
-        y: 0,
-        width: 1920,
-        height: 1080,
-    };
-    let side = qordia_windows::Monitor {
-        name: None,
-        area,
-        work: area,
-        dpi: 96,
-    };
-    desk.host.plug(vec![monitor(), side]);
-    open(&desk, "blotter");
-    let chart = open(&desk, "chart");
-    move_to(&desk, &chart, 2500, 100);
-    let settle = || {
-        desk.runtime.tick();
-        desk.runtime.tick();
-        desk.serve()
-    };
-    settle();
-    desk.host.plug(vec![monitor()]);
-    desk.runtime.tick();
-    assert_eq!(desk.serve(), [], "the window system may move it first");
-    desk.runtime.tick();
-    let requests = desk.serve();
-    let [Request::Move(moved, Spot::Corner(corner))] = &requests[..] else {
-        panic!("{requests:?}")
-    };
-    assert_eq!((moved, corner.x), (&chart, 1920 - 1024));
-    assert_eq!(settle(), []);
 }
 
 #[test]

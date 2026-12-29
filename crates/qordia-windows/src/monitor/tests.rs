@@ -1,6 +1,8 @@
 //! Where windows come back to as monitors change, and whether the user can reach them.
 
 use proptest::prelude::*;
+use qordia_core::fakes::SequentialIdGen;
+use qordia_core::{AppId, InstanceId};
 
 use super::*;
 
@@ -24,20 +26,36 @@ fn monitor(name: &str, x: i32, y: i32, (width, height): (u32, u32), dpi: u32) ->
 }
 
 fn window(x: i32, y: i32, dpi: u32, width: u32, height: u32) -> WindowState {
+    let (corner, size) = (
+        Corner { x, y, dpi },
+        Size::nearest(Kind::App, width, height),
+    );
     WindowState {
-        corner: Corner { x, y, dpi },
-        size: Size::nearest(Kind::App, width, height),
+        corner,
+        size,
+        seen: Area::of(corner, size),
         maximised: false,
         focused: false,
     }
 }
 
+/// The window in `state`, which goes back to `own` if it is maximised.
+fn known(state: WindowState, own: (Corner, Size)) -> Window {
+    Window {
+        instance: InstanceId::generate(&SequentialIdGen::new()),
+        app: AppId::parse("chart").unwrap(),
+        state,
+        own,
+    }
+}
+
 fn restored(window: &WindowState, before: &[Monitor], after: &[Monitor]) -> WindowState {
-    let (monitor, bounds) = locate(window, before).unwrap();
+    let (monitor, bounds) = locate(&known(*window, (window.corner, window.size)), before).unwrap();
     let (corner, size) = restore(&monitor, &bounds, after).unwrap();
     WindowState {
         corner,
         size,
+        seen: Area::of(corner, size),
         ..*window
     }
 }
@@ -79,6 +97,33 @@ fn windows_come_back_where_they_were() {
     ] {
         assert_eq!(restored(&window, &monitors, &monitors), window);
         assert_eq!(bring_back(&window, &monitors), None);
+    }
+}
+
+#[test]
+fn a_maximised_window_is_saved_where_it_is_maximised_with_its_own_place() {
+    let monitors = [
+        monitor("main", 0, 0, (1920, 1080), 96),
+        monitor("side", 1920, 0, (2880, 1620), 144),
+    ];
+    let side = Some("side");
+    let maximised = WindowState {
+        maximised: true,
+        ..window(1920 - 11, -11, 144, 1920, 1010)
+    };
+    let own = |x, y, dpi| (Corner { x, y, dpi }, Size::DEFAULT);
+    // Its own place is on that monitor, or still on the one it was maximised from, where it may have
+    // been further along than the other monitor goes.
+    let places = [
+        (own(1920 + 150, 300, 144), (100, 200)),
+        (own(100, 200, 96), (100, 200)),
+        (own(1300, 200, 96), (1920 - 1024, 200)),
+    ];
+    for (own, at) in places {
+        let (monitor, bounds) = locate(&known(maximised, own), &monitors).unwrap();
+        assert_eq!(monitor.name.as_deref(), side);
+        assert_eq!((bounds.x, bounds.y), at);
+        assert_eq!((bounds.width, bounds.height), (1024, 768));
     }
 }
 
