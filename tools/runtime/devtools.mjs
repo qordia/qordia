@@ -11,7 +11,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
  * @property {string} webSocketDebuggerUrl
  */
 /** @typedef {{ result?: { value?: unknown }, exceptionDetails?: unknown }} Evaluated */
-/** @typedef {{ instanceId: string, position: unknown, size: unknown }} WindowInfo */
+/** @typedef {import('@qordia/protocol').WindowInfo} WindowInfo */
 /**
  * A message from a page: the reply to a command, with its `id`, or an event, with its `method` and
  * `params`.
@@ -219,6 +219,16 @@ export async function crash(target) {
  */
 export function call(target, command, args) {
   return evaluate(target, invoke(command, args));
+}
+
+/**
+ * Has the page's app restore the workspace `name`. That closes the page, so it does it only once it has
+ * answered.
+ * @param {Page} target
+ * @param {string} name
+ */
+export async function restoreWorkspace(target, name) {
+  await evaluate(target, `void setTimeout(() => ${invoke('restore_workspace', { name })})`);
 }
 
 /**

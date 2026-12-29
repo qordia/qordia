@@ -35,6 +35,7 @@
     "test:protection": "node tools/protection/run.mjs",
     "test:accessibility": "pnpm --filter @qordia/cli... build && node tools/accessibility/run.mjs",
     "test:theme": "node tools/theme/run.mjs",
+    "test:windows": "pnpm --filter @qordia/storage-server... build && node tools/windows/run.mjs && node tools/windows/team.mjs",
     "test:diagnostics": "pnpm --filter @qordia/cli... build && node tools/diagnostics/run.mjs",
     "test:sign-in": "pnpm --filter @qordia/cli... build && node tools/sign-in/run.mjs && node tools/sign-in/link.mjs",
     "test:network": "pnpm --filter @qordia/storage-server... build && node tools/network/run.mjs",

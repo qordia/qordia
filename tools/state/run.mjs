@@ -7,7 +7,15 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as sleep } from 'node:timers/promises';
 
-import { call, closed, evaluate, info, invoke, openApp } from '../runtime/devtools.mjs';
+import {
+  call,
+  closed,
+  evaluate,
+  info,
+  invoke,
+  openApp,
+  restoreWorkspace,
+} from '../runtime/devtools.mjs';
 import {
   AUTOSAVE,
   build,
@@ -93,10 +101,7 @@ async function restore(port) {
   await call(chart, 'save_workspace', { name: 'Morning' });
   await evaluate(await openApp(port, 'app-blotter'), 'void setTimeout(close)');
   await closed(port, 'app-blotter', 10_000);
-  await evaluate(
-    chart,
-    `void setTimeout(() => ${invoke('restore_workspace', { name: 'Morning' })})`,
-  );
+  await restoreWorkspace(chart, 'Morning');
   await check(port);
 }
 

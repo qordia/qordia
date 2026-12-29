@@ -12,7 +12,16 @@ import { isDeepStrictEqual } from 'node:util';
 
 import { MemoryProvider } from '@qordia/storage-provider-kit';
 
-import { call, closed, evaluate, info, invoke, openApp, page, poll } from '../runtime/devtools.mjs';
+import {
+  call,
+  closed,
+  evaluate,
+  info,
+  openApp,
+  page,
+  poll,
+  restoreWorkspace,
+} from '../runtime/devtools.mjs';
 import {
   build,
   deskFolders,
@@ -56,10 +65,7 @@ const BEATEN = { x: 444, y: 111 };
 const RACE = '/workspace/Race';
 /** In the name and the value of a sensitive key. */
 const SECRET = 'Zq7secretXw3';
-/**
- * Put in the manifest, the desk's state and a page's storage, to show that the scan for credentials
- * finds what is there.
- */
+/** Put in the manifest, the desk's state and a page's storage: the scan has to find them there. */
 const MARKS = { manifest: 'Qm4manifestPv8', state: 'Qm4statePv8', page: 'Qm4pagePv8' };
 /** How long the desk may take to sync, in ms. */
 const SYNCED = 30_000;
@@ -187,7 +193,7 @@ async function race(port, service, chart, instanceId) {
   await sleep(2_000);
   ok(!service.requests.slice(stale + 1).some(writesRace), 'the desk wrote its stale layout again');
   ok(await service.has('"elsewhere"'), 'the service lost the newer layout');
-  await evaluate(chart, `void setTimeout(() => ${invoke('restore_workspace', { name: 'Race' })})`);
+  await restoreWorkspace(chart, 'Race');
   const restored = await openApp(port, 'app-chart', new Set([chart.id]));
   await movedTo(restored, { position: POSITION });
   return restored;

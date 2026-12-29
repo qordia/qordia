@@ -5,24 +5,16 @@
 import { deepEqual, equal, ok } from 'node:assert/strict';
 
 import { toSegment } from '@qordia/protocol/storage';
-import { MemoryProvider } from '@qordia/storage-provider-kit';
-import { loadDesks } from '@qordia/storage-server';
 
 import { auditRecords } from '../runtime/audit.mjs';
-import { call, evaluate, invoke, openApp, page, poll } from '../runtime/devtools.mjs';
-import { build, drive, forget, holdsSecrets, testApp, writeDesk } from '../runtime/launch.mjs';
+import { call, evaluate, invoke, openApp, poll } from '../runtime/devtools.mjs';
+import { build, forget, holdsSecrets, testApp } from '../runtime/launch.mjs';
 import { stopAll } from '../runtime/programs.mjs';
-import { SIGN_IN_PAGE, clickSignIn, serveSignIn } from '../sign-in/serve.mjs';
-import { signIn } from '../sign-in/user.mjs';
-import { serveState } from '../state/service.mjs';
+import { serveUsers } from '../state/users.mjs';
 
 /** @typedef {import('../runtime/devtools.mjs').Page} Page */
 
 const ID = 'roles-test';
-/** The folder that the storage server reads the desks' roles from. */
-const DESKS = 'target/roles';
-const DIR = `${DESKS}/${ID}`;
-const LOG = `${DIR}/runtime.log`;
 /** The groups of each user: an admin, a trader and one who is neither. */
 const GROUPS = /** @type {Record<string, string[]>} */ ({
   dana: ['g-desk-team'],
@@ -33,49 +25,27 @@ const GROUPS = /** @type {Record<string, string[]>} */ ({
 const SYNCED = 30_000;
 
 build();
-let user = '';
 /**
  * What to stop at the end, the last started first.
  * @type {(() => unknown)[]}
  */
 const stops = [];
 try {
-  const signing = await serveSignIn((url) => signIn(url, user), { groups: (id) => GROUPS[id] });
-  stops.unshift(signing.close);
-  const { issuer, env } = signing;
-  // The service reads only the roles, so the desk's manifest can get its address later.
-  writeDesk(DIR, manifest(issuer, ''));
-  const provider = new MemoryProvider();
-  const service = await serveState(provider, issuer, { desks: loadDesks(DESKS, issuer) });
-  stops.unshift(() => {
-    service.close();
+  const { again, as, service } = await serveUsers({
+    id: ID,
+    groups: (user) => GROUPS[user] ?? [],
+    manifest,
+    stops,
   });
-  const desk = writeDesk(DIR, manifest(issuer, service.url));
-  /**
-   * Runs `test` on a computer that is new to `name`, who signs in there.
-   * @param {string} name
-   * @param {(port: number, pid: number) => Promise<void>} test
-   */
-  const as = async (name, test) => {
-    user = name;
-    forget(ID);
-    const signed = async (/** @type {number} */ port, /** @type {number} */ pid) => {
-      await clickSignIn(await page(port, SIGN_IN_PAGE, 60_000));
-      await test(port, pid);
-    };
-    await drive(desk, LOG, signed, env);
-  };
   await as('dana', publish);
   await as('trent', (port) => finds(port, ['blotter', 'limits', 'Everyone', 'Traders']));
   // The desk's own token, so that the service answers as it would any program of the user's.
   const trader = service.requests.at(-1)?.authorization ?? '';
   if (holdsSecrets()) {
     // Signed in from the last run, with the groups that the provider has for the user now.
-    const again = (/** @type {string[]} */ titles) =>
-      drive(desk, LOG, (port) => finds(port, titles), env);
-    await again(['blotter', 'limits', 'Everyone', 'Traders']);
+    await again((port) => finds(port, ['blotter', 'limits', 'Everyone', 'Traders']));
     GROUPS['trent'] = ['g-operations'];
-    await again(['blotter', 'Everyone']);
+    await again((port) => finds(port, ['blotter', 'Everyone']));
   } else {
     console.warn('NOT CHECKED: a user who starts the desk again, as this logon keeps no secrets.');
   }
@@ -142,12 +112,10 @@ async function status(url, authorization) {
 }
 
 /**
- * A desk with an app for everyone and one for traders, whose users sign in at `issuer`, with its
- * storage service at `url`.
+ * A desk with an app for everyone and one for traders, whose users sign in at `issuer`.
  * @param {string} issuer
- * @param {string} url
  */
-function manifest(issuer, url) {
+function manifest(issuer) {
   const blotter = {
     ...testApp('blotter'),
     permissions: ['workspaces.manage', 'workspaces.publish'],
@@ -165,6 +133,5 @@ function manifest(issuer, url) {
     apps: [blotter, limits],
     modules: [{ source: '@qordia/launcher' }],
     workspaces: [{ id: 'all', title: 'All', apps: [{ appId: 'blotter' }] }],
-    ...(url === '' ? {} : { state: { remote: { url, scopes: ['state'] } } }),
   };
 }
