@@ -78,6 +78,17 @@ impl<R: Runtime> TauriWindowHost<R> {
     ) -> Result<(), HostError> {
         carry_out(window_of(&self.app, instance), instance, request)
     }
+
+    fn close_own(&self, instance: &InstanceId) -> Result<(), HostError> {
+        if self.app.state::<Arc<Reports>>().close_rebuilt(instance) {
+            return Ok(());
+        }
+        // A module's window hides when asked to close, so it is destroyed instead.
+        self.tell_own(instance, |window| match page_of(window.label()) {
+            Some((Kind::Module, _)) => window.destroy(),
+            _ => window.close(),
+        })
+    }
 }
 
 /// Does `request` with `window`, that of `instance`.
@@ -101,16 +112,18 @@ impl<R: Runtime> WindowHost for TauriWindowHost<R> {
     }
 
     fn close(&self, instance: &InstanceId) -> Result<(), HostError> {
-        if self.app.state::<Arc<Reports>>().close_rebuilt(instance) {
-            return Ok(());
-        }
         #[cfg(windows)]
         tabs::closing(&self.app, core::slice::from_ref(instance));
-        // A module's window hides when asked to close, so it is destroyed instead.
-        self.tell_own(instance, |window| match page_of(window.label()) {
-            Some((Kind::Module, _)) => window.destroy(),
-            _ => window.close(),
-        })
+        self.close_own(instance)
+    }
+
+    #[cfg(windows)]
+    fn close_all(&self, instances: &[InstanceId]) {
+        // All of them before the first closes, as the last tab of a frame would show by itself.
+        tabs::closing(&self.app, instances);
+        for instance in instances {
+            let _no_window = self.close_own(instance);
+        }
     }
 
     fn move_to(&self, instance: &InstanceId, spot: Spot) -> Result<(), HostError> {

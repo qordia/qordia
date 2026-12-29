@@ -4,33 +4,15 @@
 // is, whose own menu still changes its channel. A page that fails a fourth time gives way to one that
 // says so, whose link loads the app again. The runtime asks about an app that hangs, and loads it again
 // if the user says so. Each failure is in the audit file. Windows only for now. See docs/resilience.md.
-import { deepEqual, equal, notEqual, ok } from 'node:assert/strict';
+import { deepEqual, equal, ok } from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 
 import { problems } from '../accessibility/axe.mjs';
 import { auditFiles, auditRecords } from '../runtime/audit.mjs';
-import {
-  call,
-  crash,
-  evaluate,
-  info,
-  openApp,
-  page,
-  pages,
-  poll,
-  until,
-} from '../runtime/devtools.mjs';
-import {
-  BROWSER,
-  build,
-  drive,
-  forget,
-  startingDesk,
-  webViewProcesses,
-  writeDesk,
-} from '../runtime/launch.mjs';
-import { powershell } from '../runtime/programs.mjs';
-import { answer, click, pickChannel, show, windowIs } from '../runtime/window.mjs';
+import { call, crash, evaluate, info, openApp, page, pages, until } from '../runtime/devtools.mjs';
+import { back, hang, kill, mark } from '../runtime/failing.mjs';
+import { BROWSER, build, drive, forget, startingDesk, writeDesk } from '../runtime/launch.mjs';
+import { pickChannel, show, windowIs } from '../runtime/window.mjs';
 
 /** @typedef {import('../runtime/devtools.mjs').Page} Page */
 
@@ -54,13 +36,13 @@ try {
   await drive(desk, `${DIR}/runtime.log`, async (port, pid) => {
     const before = await setUp(port);
     await reload(port, before);
-    await kill(port, RENDERERS, before);
+    await restart(port, RENDERERS, before);
     await remake(port, pid, before);
     await repick(port, pid);
     await stop(port);
     // It had its tries, so it stops at once.
     await stop(port);
-    await hang(port, pid);
+    await reloadHung(port, pid);
     audited(pid);
   });
 } finally {
@@ -99,17 +81,13 @@ async function reload(port, before) {
  * @param {string} which
  * @param {import('../runtime/devtools.mjs').WindowInfo} before
  */
-async function kill(port, which, before) {
+async function restart(port, which, before) {
   const all = [BLOTTER, CHART, NEWS, DOCK];
   await mark(port, all);
-  const killed = powershell(
-    `${webViewProcesses(ID)} | Where-Object { ${which} } |
-       ForEach-Object { Stop-Process -Force -Id $_.ProcessId; $_.ProcessId }`,
-  );
-  notEqual(killed.trim(), '', 'no process was there to kill');
+  const killed = kill(ID, which);
   const [blotter] = await Promise.all(all.map((part) => back(port, part)));
   await asBefore(/** @type {Page} */ (blotter), before);
-  console.log(`Every page came back after process ${killed.trim().replace(/\s+/g, ', ')} ended.`);
+  console.log(`Every page came back after process ${killed.join(', ')} ended.`);
 }
 
 /**
@@ -122,7 +100,7 @@ async function kill(port, which, before) {
 async function remake(port, pid, before) {
   await show(pid, 'chart', 'maximised');
   await show(pid, 'news', 'minimised');
-  await kill(port, BROWSER, before);
+  await restart(port, BROWSER, before);
   await windowIs(pid, 'chart', 'maximised');
   await windowIs(pid, 'news', 'minimised');
 }
@@ -170,12 +148,9 @@ async function stop(port) {
  * @param {number} port
  * @param {number} pid
  */
-async function hang(port, pid) {
+async function reloadHung(port, pid) {
   const [chart] = /** @type {[Page]} */ (await mark(port, [CHART]));
-  await evaluate(chart, 'void setTimeout(() => { for (;;); }, 100)');
-  // WebView2 tells of no page that hangs while DevTools are connected to it, so not through them.
-  click(pid, 'chart');
-  await answer(pid, 'chart is not responding', 'Load again');
+  await hang(pid, chart, 'chart');
   await back(port, CHART);
   console.log('A page that hung loaded again once the user said so.');
 }
@@ -187,39 +162,6 @@ function audited(pid) {
   const of = (app) => failed.filter((record) => JSON.stringify(record).includes(`"${app}"`)).length;
   ok(of('blotter') >= 4, `the blotter's failures are in ${auditFiles(pid).join(', ')}`);
   ok(of('chart') >= 3, "so are the chart's");
-}
-
-/**
- * The pages at `parts`, each marked, so that one loaded again is told from them.
- * @param {number} port
- * @param {string[]} parts
- */
-function mark(port, parts) {
-  const marked = parts.map(async (part) => {
-    const target = await page(port, part, 10_000);
-    await evaluate(target, 'void (window.__old = true)');
-    return target;
-  });
-  return Promise.all(marked);
-}
-
-/**
- * The page at `part`, once it has loaded again and can call the desk.
- * @param {number} port
- * @param {string} part
- * @returns {Promise<Page>}
- */
-function back(port, part) {
-  const fresh = "window.__old === undefined && typeof __QORDIA__ === 'object'";
-  const find = async () => {
-    const there = (await pages(port)).filter(({ url }) => url.includes(part));
-    for (const target of there) {
-      // One that has crashed does not answer, or goes away.
-      if (await evaluate(target, fresh, 2_000).catch(() => false)) return target;
-    }
-    return undefined;
-  };
-  return poll(find, 60_000, `the page at ${part} did not come back`);
 }
 
 /**

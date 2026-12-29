@@ -76,6 +76,8 @@ fn a_frame_keeps_its_tabs_though_the_one_it_is_known_by_leaves_or_is_made_again(
     lend(&mut known, &plan);
     // Its page is not there while its window is made again.
     known.lent.remove(&a);
+    known.waiting.insert(a.clone());
+    assert!(known.waits(&a) && !known.waits(&b) && !known.waits(&d));
     let plan = known.plan(&sharing(&[&[&a, &b, &c]]));
     assert_eq!(plan.frames[0].0, *label);
     lend(&mut known, &plan);
@@ -108,6 +110,22 @@ fn only_the_tabs_that_no_frame_is_made_for_go_without() {
     let mut known = Known::default();
     let _loading = known.add_frame();
     assert_eq!(known.plan(&arrangement).missing.len(), 1);
+}
+
+#[test]
+fn a_frame_is_in_screenshots_again_once_its_last_protected_page_has_left() {
+    let [a, b, c] = ids();
+    let mut known = with_frames(1);
+    known.protected.extend([a.clone(), b.clone()]);
+    let plan = known.plan(&sharing(&[&[&a, &b, &c]]));
+    lend(&mut known, &plan);
+    assert!(!known.unprotects("strip:1"));
+    known.frames.get_mut("strip:1").unwrap().is_protected = true;
+    known.returns(&a);
+    assert!(!known.unprotects("strip:1"));
+    known.returns(&b);
+    assert!(known.unprotects("strip:1"));
+    assert!(!known.unprotects("strip:1"), "it is already");
 }
 
 #[test]

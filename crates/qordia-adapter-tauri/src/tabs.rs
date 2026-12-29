@@ -13,7 +13,8 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use qordia_core::{InstanceId, lock};
 use qordia_sys_windows::{FrameNews, on_frame};
-use qordia_windows::{Arrangement, Spot, Tabbing, Tabs};
+use qordia_types::manifest_v1::Allowance;
+use qordia_windows::{Arrangement, Spot, Tabbing, Tabs, WindowSpec};
 use tauri::{AppHandle, Manager, Runtime, WebviewWindow, Window, WindowEvent};
 use winsafe::HWND;
 
@@ -26,7 +27,7 @@ use plan::Known;
 
 pub(crate) use keys::switch;
 pub(crate) use menu::share_menu;
-pub(crate) use strip::invoked;
+pub(crate) use strip::{failed, invoked};
 
 /// The windows that share frames. Held only to read or write it, and never while a window is asked for
 /// anything.
@@ -64,9 +65,15 @@ pub(crate) fn arrange<R: Runtime>(
     settle_soon(app);
 }
 
-/// The window of `instance` is about to be made, hidden until it is a tab.
-pub(crate) fn opens<R: Runtime>(app: &AppHandle<R>, instance: &InstanceId) {
-    known(app).waiting.insert(instance.clone());
+/// The window of `spec`, an app's, is about to be made.
+pub(crate) fn opens<R: Runtime>(app: &AppHandle<R>, spec: &WindowSpec) {
+    let mut known = known(app);
+    if spec.tab {
+        known.waiting.insert(spec.instance.clone());
+    }
+    if spec.protection.capture == Allowance::Block {
+        known.protected.insert(spec.instance.clone());
+    }
 }
 
 /// The window of `instance` is there, `window`, and frames may borrow its page. If it `was_tab` before it
@@ -132,8 +139,12 @@ fn stand_alone<R: Runtime>(own: &WebviewWindow<R>, instance: &InstanceId) {
 
 /// The windows of `instances` are to close: what shows in the place of one that is a tab does so first.
 pub(crate) fn closing<R: Runtime>(app: &AppHandle<R>, instances: &[InstanceId]) {
-    for instance in instances {
-        known(app).closes(instance);
+    {
+        // All at once, as the main thread may look at any moment.
+        let mut known = known(app);
+        for instance in instances {
+            known.closes(instance);
+        }
     }
     settle_soon(app);
 }
@@ -150,8 +161,16 @@ fn close<R: Runtime>(app: &AppHandle<R>, tabs: &[InstanceId]) {
     }
 }
 
+/// The page of `instance` ended, and its webview with it. No frame can borrow it until it is made again.
+pub(crate) fn ended<R: Runtime>(app: &AppHandle<R>, instance: &InstanceId) {
+    known(app).open.remove(instance);
+}
+
 /// The window of `instance` is gone, and its page with it. If it `is_remade`, its tab waits for it.
 pub(crate) fn gone<R: Runtime>(app: &AppHandle<R>, instance: &InstanceId, is_remade: bool) {
+    if is_remade {
+        settling::retire_ended(app);
+    }
     {
         let mut known = known(app);
         known.full.remove(instance);
@@ -187,6 +206,16 @@ pub(crate) fn dressed<R: Runtime>(app: &AppHandle<R>, instance: &InstanceId) -> 
         }
         strip::tell(&app, &label);
     })
+}
+
+/// Whether the window of `instance` is hidden, as its page is a tab or is to be one.
+pub(crate) fn is_hidden<R: Runtime>(app: &AppHandle<R>, instance: &InstanceId) -> bool {
+    known(app).is_hidden(instance)
+}
+
+/// Whether it is, and no frame shows it, so that the user sees it nowhere.
+pub(crate) fn waits<R: Runtime>(app: &AppHandle<R>, instance: &InstanceId) -> bool {
+    known(app).waits(instance)
 }
 
 /// The frame that has the page of `instance`.
@@ -232,8 +261,7 @@ pub(crate) fn known_as<R: Runtime>(app: &AppHandle<R>, label: &str) -> Option<In
         let tabs = frame.tabs.as_ref().filter(|_| frame.front.is_some())?;
         return Some(tabs.known_as().clone());
     }
-    let is_hidden = |own: &InstanceId| known.lent.contains_key(own) || known.waiting.contains(own);
-    app_of(label).filter(|own| !is_hidden(own))
+    app_of(label).filter(|own| !known.is_hidden(own))
 }
 
 /// The app instance whose page shows in the window labelled `label`: in a frame, the one in front.
@@ -244,11 +272,11 @@ pub(crate) fn shown_in<R: Runtime>(app: &AppHandle<R>, label: &str) -> Option<In
     }
 }
 
-/// The user, or an app for them, wants the keyboard in the page of `instance`: it gets that once it is in
-/// front, also from the strip above it.
+/// The user, or an app for them, wants the keyboard in the page of `instance`, if it is a tab or is to be one:
+/// it gets that once it is in front, also from the strip above it.
 pub(crate) fn wants_keyboard<R: Runtime>(app: &AppHandle<R>, instance: &InstanceId) {
     let mut known = known(app);
-    if known.lent.contains_key(instance) {
+    if known.is_hidden(instance) {
         known.wanted = Some(instance.clone());
         // Before the frames settle, which on the main thread is at once.
         drop(known);

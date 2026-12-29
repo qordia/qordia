@@ -20,6 +20,8 @@ pub(super) struct Known {
     pub(super) waiting: BTreeSet<InstanceId>,
     /// Those that are closing or gone, though the runtime may not have heard of it yet.
     pub(super) closing: BTreeSet<InstanceId>,
+    /// Those that are to stay out of screenshots.
+    pub(super) protected: BTreeSet<InstanceId>,
     /// Those that shared a frame when the frames were last as the runtime said.
     tabbed: BTreeSet<InstanceId>,
     /// The frame that has the page of each.
@@ -45,6 +47,8 @@ pub(super) struct Known {
 pub(super) struct Frame {
     /// The way to its strip, once that has loaded.
     pub(super) strip: Option<Channel<StripState>>,
+    /// Whether it is kept out of screenshots.
+    pub(super) is_protected: bool,
     /// Whether it is where its tabs are to show.
     pub(super) is_placed: bool,
     /// The tabs that it is for. None while it waits for some.
@@ -53,6 +57,8 @@ pub(super) struct Frame {
     pub(super) front: Option<InstanceId>,
     /// What its strip shows.
     pub(super) told: Option<StripState>,
+    /// Whether its page and those in it ended with the browser process, so that another is to take its place.
+    pub(super) has_ended: bool,
 }
 
 /// What is to be done.
@@ -85,6 +91,29 @@ impl Known {
         (frame.front.as_ref() == Some(instance)).then_some(label)
     }
 
+    /// Whether the frame labelled `label` has the page of `instance`.
+    pub(super) fn has(&self, label: &str, instance: &InstanceId) -> bool {
+        self.lent.get(instance).is_some_and(|at| at == label)
+    }
+
+    /// Whether the window of `instance` is hidden, as its page is a tab or is to be one.
+    pub(super) fn is_hidden(&self, instance: &InstanceId) -> bool {
+        self.lent.contains_key(instance) || self.waiting.contains(instance)
+    }
+
+    /// Whether it is, and no frame shows it.
+    pub(super) fn waits(&self, instance: &InstanceId) -> bool {
+        self.is_hidden(instance) && self.frame_of(instance).is_none()
+    }
+
+    /// The frames that ended with the browser process, and the window whose page was in front in each.
+    pub(super) fn ended(&self) -> Vec<(String, Option<InstanceId>)> {
+        let ended = self.frames.iter().filter(|(_, frame)| frame.has_ended);
+        ended
+            .map(|(label, frame)| (label.clone(), frame.front.clone()))
+            .collect()
+    }
+
     /// A frame more, whose window is still to be made. Answers its label.
     pub(super) fn add_frame(&mut self) -> String {
         self.made += 1;
@@ -110,9 +139,8 @@ impl Known {
 
     /// Those of `tabs` whose pages the frame labelled `label` can borrow and does not have.
     pub(super) fn newcomers(&self, label: &str, tabs: &Tabs) -> Vec<InstanceId> {
-        let has = |instance: &&InstanceId| self.lent.get(*instance).is_some_and(|at| at == label);
         let windows = tabs.windows().iter();
-        let new = windows.filter(|tab| self.open.contains(*tab) && !has(tab));
+        let new = windows.filter(|tab| self.open.contains(*tab) && !self.has(label, tab));
         new.cloned().collect()
     }
 
@@ -128,8 +156,7 @@ impl Known {
             return Some(tabs.shown().clone());
         }
         let mut leaving = plan.leaving.iter().map(|(left, _)| left);
-        let left =
-            leaving.find(|left| self.open.contains(*left) && self.lent.get(*left) == Some(label));
+        let left = leaving.find(|left| self.open.contains(*left) && self.has(label, left));
         left.cloned()
     }
 
@@ -137,7 +164,18 @@ impl Known {
     pub(super) fn closes(&mut self, instance: &InstanceId) {
         self.open.remove(instance);
         self.waiting.remove(instance);
+        self.protected.remove(instance);
         self.closing.insert(instance.clone());
+    }
+
+    /// Whether the frame labelled `label` was kept out of screenshots and has no page now that needs it. It
+    /// counts as in them from then on.
+    pub(super) fn unprotects(&mut self, label: &str) -> bool {
+        if self.protected.iter().any(|page| self.has(label, page)) {
+            return false;
+        }
+        let frame = self.frames.get_mut(label);
+        frame.is_some_and(|frame| core::mem::take(&mut frame.is_protected))
     }
 
     /// Notes which frame shows which tabs from now on, so that the windows share frames as `arrangement`
@@ -208,7 +246,7 @@ impl Known {
         let known_as = tabs.known_as();
         let frame = self.frames.get(label);
         let had = frame.and_then(|frame| frame.tabs.as_ref());
-        had.is_some_and(|had| had.known_as() == known_as) || self.lent.get(known_as) == Some(label)
+        had.is_some_and(|had| had.known_as() == known_as) || self.has(label, known_as)
     }
 }
 

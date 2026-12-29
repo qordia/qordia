@@ -62,6 +62,7 @@ struct Recovery {
 #[derive(Debug, Default)]
 pub(super) struct Recovering {
     pages: BTreeMap<InstanceId, Recovery>,
+    strips: Retries,
     sign_in: Retries,
     /// When the sign-in page opens again, if it is to.
     sign_in_due: Option<Timestamp>,
@@ -314,6 +315,13 @@ impl Runtime {
         let title = texts.own(OwnText::Stopped, &[("app", &title)]);
         let body = texts.own(OwnText::ModuleStopped, &[]);
         self.ports.notifier.notify(&title, &body);
+    }
+
+    /// The page of a strip of tabs failed. Answers how long until the host loads it again, unless they failed
+    /// as often as any page may.
+    pub fn strip_failed(&self) -> Option<Duration> {
+        let now = self.ports.clock.now();
+        lock(&self.recovering).strips.after_failure(now)
     }
 
     /// The runtime's sign-in page failed, so the host closed it. It opens again, as often as any

@@ -190,6 +190,11 @@ pub(crate) fn raise_others<R: Runtime>(app: &AppHandle<R>, instance: &InstanceId
     }
 }
 
+/// Whether the window of `instance` was minimised at its last change.
+pub(crate) fn is_minimised<R: Runtime>(app: &AppHandle<R>, instance: &InstanceId) -> bool {
+    lock(&app.state::<Together>().minimised).contains(instance)
+}
+
 /// The window of `instance` is gone.
 pub(crate) fn gone<R: Runtime>(app: &AppHandle<R>, instance: &InstanceId) {
     let together = app.state::<Together>();

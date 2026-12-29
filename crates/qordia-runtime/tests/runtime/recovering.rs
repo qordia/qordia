@@ -291,6 +291,16 @@ fn the_empty_workspaces_window_shows_again() {
 }
 
 #[test]
+fn a_strip_of_tabs_loads_again_as_often_as_a_page_may() {
+    let desk = desk_with_sign_in();
+    let failed = || desk.runtime.strip_failed().map(|wait| wait.as_secs());
+    assert_eq!([failed(), failed(), failed()], [Some(1), Some(2), Some(4)]);
+    assert_eq!(failed(), None);
+    desk.wait(Duration::from_mins(10));
+    assert_eq!(failed(), Some(1));
+}
+
+#[test]
 fn the_sign_in_page_opens_again_while_nobody_is_signed_in() {
     let desk = desk_with_sign_in();
     desk.runtime.start();

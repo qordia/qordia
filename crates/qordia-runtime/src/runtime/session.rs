@@ -360,9 +360,7 @@ impl Runtime {
     /// Asks the host to close the windows of `instances`. One that is still opening has no
     /// window yet, and closes once it has.
     pub(super) fn close_windows(&self, instances: &[InstanceId]) {
-        for instance in instances {
-            let _closing = self.ports.host.close(instance);
-        }
+        self.ports.host.close_all(instances);
     }
 
     /// Closes the window of `instance`, which has just opened, if its session is over, or its user

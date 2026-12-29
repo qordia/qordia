@@ -38,6 +38,14 @@ pub trait WindowHost: Send + Sync {
     /// [`HostError`] when the host has no such window or cannot take the request.
     fn close(&self, instance: &InstanceId) -> Result<(), HostError>;
 
+    /// Requests that the windows of `instances` close as one, so that none that shares a frame shows by
+    /// itself as the others go. One that has no window yet closes once it has.
+    fn close_all(&self, instances: &[InstanceId]) {
+        for instance in instances {
+            let _no_window = self.close(instance);
+        }
+    }
+
     /// Requests that the window of `instance` move its top left corner to `spot`. The host
     /// reports [`HostEvent::Placed`] once it has.
     ///

@@ -1,15 +1,17 @@
 //! The windows that show the pages of others, and the strips of tabs in them.
 
 use std::sync::Arc;
+use std::thread;
 
 use qordia_core::{InstanceId, Srgb8, hex};
 use qordia_sys_windows::ask_for_menu;
 use qordia_types::strip_v1::{StripAction, StripAsk, StripChannel, StripState, StripTab};
-use qordia_windows::{Kind, Size, TabAsk, TabLook, Tabs, WindowLook};
+use qordia_windows::{Kind, PageFailure, Size, TabAsk, TabLook, Tabs, WindowLook};
 use tauri::ipc::{Channel, Invoke};
 use tauri::webview::NewWindowResponse;
 use tauri::{AppHandle, Manager, Runtime, Webview, WebviewUrl, WebviewWindowBuilder};
 
+use super::settling::no_frame;
 use super::{close, known, settle_soon};
 use crate::environment::{Profile, build_window};
 use crate::frame::DeskFrame;
@@ -18,7 +20,7 @@ use crate::showing::hwnd_of;
 use crate::strip_page::{HEIGHT, PATH};
 use crate::theme::THEME_SCHEME;
 use crate::webview::address;
-use crate::{scheme_origin, window_of};
+use crate::{desk, scheme_origin, window_of};
 
 /// Makes a frame more on a worker, hidden. It is of use once its strip has loaded.
 pub(super) fn build<R: Runtime>(app: &AppHandle<R>) {
@@ -28,15 +30,8 @@ pub(super) fn build<R: Runtime>(app: &AppHandle<R>) {
             return;
         };
         tracing::warn!(label, error, "cannot make a window for tabs");
-        {
-            let mut known = known(&app);
-            known.frames.remove(&label);
-            known.has_failed = true;
-        }
-        if let Some(window) = app.get_webview_window(&label) {
-            window.destroy().ok();
-        }
-        settle_soon(&app);
+        known(&app).has_failed = true;
+        drop_frame(&app, &label);
     });
 }
 
@@ -52,6 +47,56 @@ fn open<R: Runtime>(app: &AppHandle<R>, label: &str) -> Result<(), String> {
         .on_navigation(move |url| *url == stays)
         .on_new_window(|_, _| NewWindowResponse::Deny);
     build_window(builder, &Profile::desk(), app).map(drop)
+}
+
+/// The page of the strip labelled `label` failed as `how` says. It loads again and asks for its tabs, while
+/// their pages go on. If it goes on failing they get their windows back.
+pub(crate) fn failed<R: Runtime>(app: &AppHandle<R>, label: &str, how: PageFailure) {
+    if how == PageFailure::BrowserEnded {
+        ended(app, label);
+        return;
+    }
+    let (app, label) = (app.clone(), label.to_owned());
+    tauri::async_runtime::spawn_blocking(move || {
+        if let Some(wait) = desk(&app).and_then(|desk| desk.strip_failed()) {
+            thread::sleep(wait);
+            if let Some(window) = app.get_webview_window(&label) {
+                window.reload().ok();
+            }
+            return;
+        }
+        let tabs = known(&app).tabs_in(&label).cloned();
+        if let Some(tabs) = tabs {
+            // Their pages leave it before it goes.
+            no_frame(&app, &tabs);
+        } else {
+            known(&app).has_failed = true;
+            drop_frame(&app, &label);
+        }
+    });
+}
+
+/// The page of the strip labelled `label` ended with the browser process. So did those below it, and it stays
+/// in sight until the first of them is made again. One without any goes.
+fn ended<R: Runtime>(app: &AppHandle<R>, label: &str) {
+    {
+        let mut known = known(app);
+        let frame = known.frames.get_mut(label);
+        if let Some(frame) = frame.filter(|frame| frame.tabs.is_some()) {
+            frame.has_ended = true;
+            return;
+        }
+    }
+    drop_frame(app, label);
+}
+
+/// Has the frame labelled `label` go, which has no page of an app.
+fn drop_frame<R: Runtime>(app: &AppHandle<R>, label: &str) {
+    known(app).frames.remove(label);
+    if let Some(window) = app.get_webview_window(label) {
+        window.destroy().ok();
+    }
+    settle_soon(app);
 }
 
 /// Has the strip of the frame labelled `label` show its tabs as they are now.

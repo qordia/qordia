@@ -11,9 +11,9 @@ use url::Url;
 use crate::brand::Brand;
 use crate::making::build;
 use crate::reports::{News, Reports};
-#[cfg(windows)]
-use crate::tabs;
 use crate::webview::{address, page_address};
+#[cfg(windows)]
+use crate::{snapping, tabs};
 use crate::{window_label, window_of};
 
 /// How often to look whether a window has gone, and how many times, 5 seconds in all.
@@ -52,7 +52,10 @@ pub(crate) fn rebuild<R: Runtime>(
         if closes || made.is_err() || window_of(&app, &spec.instance).is_none() {
             clear(&app, &spec).ok();
             #[cfg(windows)]
-            tabs::closing(&app, core::slice::from_ref(&spec.instance));
+            {
+                tabs::closing(&app, core::slice::from_ref(&spec.instance));
+                snapping::gone(&app, &spec.instance);
+            }
             reports.add(spec.instance, News::Closed);
         } else {
             // Where it is now, which may not be where the other was.
@@ -81,6 +84,9 @@ fn replace<R: Runtime>(
     #[cfg(windows)]
     if spec.kind == Kind::App {
         tabs::opened(&window, &spec.instance, spec.tab);
+        if keyboard {
+            tabs::wants_keyboard(app, &spec.instance);
+        }
     }
     let put = minimised.and_then(|placed| match placed {
         // One that is hidden with the other apps would show.

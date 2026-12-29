@@ -47,6 +47,10 @@ public static class Pointer {
   [DllImport("dwmapi.dll")]
   static extern int DwmGetWindowAttribute(IntPtr window, int which, out Rect rect, int size);
 
+  static HashSet<Tuple<string, IntPtr>> observed;
+  static volatile bool observing;
+  static Task observer;
+
   // Answers each line of the input: the name of a method and what it takes, with tabs between them.
   public static void Serve() {
     Aware();
@@ -79,15 +83,26 @@ public static class Pointer {
   // The window, or zero while there is none.
   static IntPtr Look(uint pid, string title) {
     IntPtr found = IntPtr.Zero;
+    Visit(pid, window => {
+      if (found == IntPtr.Zero && Title(window) == title) found = window;
+    });
+    return found;
+  }
+
+  // Shows `see` each window of the process that the user can see.
+  static void Visit(uint pid, Action<IntPtr> see) {
     EnumWindows((window, data) => {
       uint owner;
       GetWindowThreadProcessId(window, out owner);
-      var text = new StringBuilder(256);
-      GetWindowText(window, text, text.Capacity);
-      if (owner == pid && IsWindowVisible(window) && text.ToString() == title) found = window;
-      return found == IntPtr.Zero;
+      if (owner == pid && IsWindowVisible(window)) see(window);
+      return true;
     }, IntPtr.Zero);
-    return found;
+  }
+
+  static string Title(IntPtr window) {
+    var text = new StringBuilder(256);
+    GetWindowText(window, text, text.Capacity);
+    return text.ToString();
   }
 
   static Rect See(IntPtr window) {
@@ -124,6 +139,23 @@ public static class Pointer {
   // Whether the user sees a window of that title at all.
   public static bool Shows(uint pid, string title) {
     return Look(pid, title) != IntPtr.Zero;
+  }
+
+  // Notes each window of the process that shows at any moment from now on, until `Observed`.
+  public static void Observe(uint pid) {
+    observed = new HashSet<Tuple<string, IntPtr>>();
+    observing = true;
+    observer = Task.Run(() => {
+      // Without a pause, as one may show for a moment only.
+      while (observing) Visit(pid, window => observed.Add(Tuple.Create(Title(window), window)));
+    });
+  }
+
+  // The titles of those, one for each window.
+  public static string Observed() {
+    observing = false;
+    observer.Wait();
+    return string.Join("\t", observed.Select(one => one.Item1).OrderBy(title => title));
   }
 
   public static uint Dpi(uint pid, string title) {

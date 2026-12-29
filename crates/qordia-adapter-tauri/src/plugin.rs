@@ -146,8 +146,12 @@ fn window_event<R: Runtime>(app: &AppHandle<R>, label: &str, event: &WindowEvent
             #[cfg(windows)]
             {
                 steady::gone(&instance);
-                snapping::gone(app, &instance);
-                tabs::gone(app, &instance, reports.is_remade(&instance));
+                let is_remade = reports.is_remade(&instance);
+                // The frame of a tab is minimised again by what is known of that.
+                if !(is_remade && tabs::is_hidden(app, &instance)) {
+                    snapping::gone(app, &instance);
+                }
+                tabs::gone(app, &instance, is_remade);
             }
             frame::gone(app, label);
             reports.gone(instance);

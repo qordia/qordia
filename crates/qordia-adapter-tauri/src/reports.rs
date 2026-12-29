@@ -312,9 +312,13 @@ fn events<R: Runtime>(
     }
 }
 
-/// Where `window`, of `instance`, is, unless it has just gone. If it is minimised, it keeps the place it
-/// had.
+/// Where `window`, of `instance`, is, unless it has just gone. If it is minimised, or a tab whose frame is
+/// not there yet, it keeps the place it had.
 fn placed<R: Runtime>(window: &WebviewWindow<R>, instance: &InstanceId) -> Option<HostEvent> {
+    #[cfg(windows)]
+    if crate::tabs::waits(window.app_handle(), instance) {
+        return None;
+    }
     let instance = instance.clone();
     if window.is_minimized().unwrap_or(true) {
         return Some(HostEvent::Minimised(instance));

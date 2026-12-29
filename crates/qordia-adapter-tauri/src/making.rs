@@ -121,8 +121,8 @@ pub(crate) fn build<R: Runtime>(
     let keyboard = keyboard && spec.kind == Kind::App && !spec.tab;
     let failed = |error: tauri::Error| HostError::Failed(error.to_string());
     #[cfg(windows)]
-    if spec.tab {
-        tabs::opens(app, &spec.instance);
+    if spec.kind == Kind::App {
+        tabs::opens(app, spec);
     }
     if is_clear(spec) {
         let label = window_label(spec.kind, &spec.key, &spec.instance);

@@ -13,8 +13,9 @@ use crate::approval_page::approval_of;
 use crate::approving::give;
 use crate::reports::{News, Reports};
 use crate::sign_in::SIGN_IN;
-use crate::strip_page::is_strip;
 use crate::{desk, instance_of};
+#[cfg(windows)]
+use crate::{strip_page::is_strip, tabs};
 
 /// Hears of each failure of the page of `window`, which was just built.
 #[cfg(windows)]
@@ -60,17 +61,18 @@ pub fn watch_pages<R: Runtime>(builder: Builder<R>) -> Builder<R> {
 )]
 fn failed<R: Runtime>(app: &AppHandle<R>, label: &str, how: PageFailure) {
     if let Some(instance) = instance_of(label) {
+        #[cfg(windows)]
+        if how == PageFailure::BrowserEnded {
+            tabs::ended(app, &instance);
+        }
         let reports = app.state::<Arc<Reports>>();
         reports.add(instance, News::PageFailed(how));
         return;
     }
     tracing::warn!(label, ?how, "a page of the desk's own failed");
-    if is_strip(label)
-        && how != PageFailure::BrowserEnded
-        && let Some(frame) = app.get_webview_window(label)
-    {
-        // The pages below go on, and it asks for its tabs again.
-        frame.reload().ok();
+    #[cfg(windows)]
+    if is_strip(label) {
+        tabs::failed(app, label, how);
         return;
     }
     let (app, label) = (app.clone(), label.to_owned());
