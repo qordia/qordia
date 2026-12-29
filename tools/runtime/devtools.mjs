@@ -230,7 +230,8 @@ export function call(target, command, args) {
  * @param {string} name
  */
 export async function restoreWorkspace(target, name) {
-  await evaluate(target, `void setTimeout(() => ${invoke('restore_workspace', { name })})`);
+  const args = JSON.stringify({ name });
+  await evaluate(target, `void setTimeout(__QORDIA__.invoke, 0, 'restore_workspace', ${args})`);
 }
 
 /**
