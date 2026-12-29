@@ -1660,9 +1660,9 @@ Acceptance (`pnpm test:windows` unless it says otherwise; those marked ² need t
 - [x] With `snapWindows` off, windows behave as they do now. Machine policy can lock it.
 - [x] By keyboard alone, through the system menu, a user snaps two windows and takes them apart.
 - [x] Property tests: no two moving windows change place against each other; no window ends up in two groups; `snap` never moves a window further than `reach`.
-- [ ] By hand, the maintainer: Windows' own snapping, snap layouts and Win+arrow keys still work, and snapping feels right.
+- [x] By hand, the maintainer: Windows' own snapping, snap layouts and Win+arrow keys still work, and snapping feels right.
 
-Left open when W1 was done (29 Dec 2026): the last check, which only a person can do, and Windows 10, on which nobody has run it. `pnpm test:windows` is `tools/windows/run.mjs`, which moves the pointer and so runs on a developer's computer that nobody is using, and `tools/windows/team.mjs`, for a workspace of the team, which CI runs too. The property tests are in `qordia-windows`.
+The maintainer did the last check on Windows 11 on 29 Dec 2026. Left open: Windows 10, on which nobody has run it. `pnpm test:windows` is `tools/windows/run.mjs`, which moves the pointer and so runs on a developer's computer that nobody is using, and `tools/windows/team.mjs`, for a workspace of the team, which CI runs too. The property tests are in `qordia-windows`.
 
 A step of a drag, on an optimised build with its test hooks: the desk's own part, the maths and what it does as each window moves, took 0.2 ms at most, by timers that were in the code for that measurement only. Windows and WebView2 take the rest to move the eight windows: with that, a step took 4 ms at the median, and the longest of about 270 took 6 to 10 ms, by the run. The test times whole steps, and fails at 16.7 ms, a picture at 60 Hz.
 
