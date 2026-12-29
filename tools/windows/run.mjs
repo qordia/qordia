@@ -1,4 +1,4 @@
-// The first half of `pnpm test:windows`: drags the windows of the real runtime with the pointer, and
+// The first part of `pnpm test:windows`: drags the windows of the real runtime with the pointer, and
 // checks that they meet each other to the pixel, stay together, and come back so. It takes the mouse for
 // two minutes, so leave that alone, and it runs only where the desktop shows: not in a locked or
 // disconnected session. Windows only. See docs/windows.md.

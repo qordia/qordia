@@ -8,10 +8,12 @@ use qordia_core::Limit;
 use qordia_permissions::Command;
 use qordia_runtime::Caller;
 use qordia_types::ErrorCode;
-use qordia_windows::fakes::{Request, moved};
-use qordia_windows::{Corner, HostError, HostEvent, Position, Size, Spot, WindowSpec};
+use qordia_windows::fakes::Request;
+use qordia_windows::{Corner, HostError, HostEvent, Position, Size, Spot, TitleButton, WindowSpec};
 use serde_json::{Value, json};
 
+use crate::choosing::{started, window};
+use crate::desk_settings::settings_page;
 use crate::support::{Answered, Desk, desk};
 
 /// Asks for a ladder from the chart, which may launch apps. Returns what the host is to open, with
@@ -53,6 +55,7 @@ fn a_launch_answers_with_the_window_once_it_is_open() {
         "focused": true,
         "channel": null,
         "snapped": [],
+        "state": "normal",
     });
     assert_eq!(answer.ok(), window);
 }
@@ -116,6 +119,9 @@ fn an_app_controls_its_own_windows() {
         (Command::MoveWindow, &at),
         (Command::ResizeWindow, &size),
         (Command::FocusWindow, &only),
+        (Command::MinimizeWindow, &only),
+        (Command::MaximizeWindow, &only),
+        (Command::RestoreWindow, &only),
         (Command::CloseWindow, &only),
     ];
     for (command, args) in calls {
@@ -125,6 +131,9 @@ fn an_app_controls_its_own_windows() {
         Request::Move(other.clone(), Spot::Position(Position { x: 1, y: 2 })),
         Request::Resize(other.clone(), Size::MIN),
         Request::Focus(other.clone()),
+        Request::Press(other.clone(), TitleButton::Minimise),
+        Request::Press(other.clone(), TitleButton::Maximise),
+        Request::Press(other.clone(), TitleButton::Restore),
         Request::Close(other),
     ];
     assert_eq!(desk.host.take(), asked);
@@ -172,10 +181,9 @@ fn events_reach_the_apps_that_may_control_the_window() {
         y: 6,
         dpi: 96,
     };
-    let moved = moved(&second, corner);
-    desk.runtime.on_host_event(&moved).unwrap();
-    let closed = HostEvent::Closed(second.clone());
-    desk.runtime.on_host_event(&closed).unwrap();
+    let there = Spot::Corner(corner);
+    desk.happens(&Request::Move(second.clone(), there));
+    desk.happens(&Request::Close(second.clone()));
     let events = desk.events.take();
     let heard: Vec<_> = events
         .iter()
@@ -190,6 +198,54 @@ fn events_reach_the_apps_that_may_control_the_window() {
     ];
     assert_eq!(heard, expected);
     assert_eq!(events[1].0["window"]["position"]["x"], 5);
+}
+
+#[test]
+fn apps_hear_that_a_window_is_minimised_maximised_or_restored() {
+    let desk = desk();
+    let me = desk.open("blotter");
+    let args = json!({ "instanceId": me.as_str() });
+    let listed = || {
+        let windows = desk.call(&me, Command::ListWindows, &json!({})).ok();
+        windows[0]["state"].clone()
+    };
+    assert_eq!(listed(), "normal");
+    desk.host.take();
+    desk.events.take();
+    let changed = "window.stateChanged";
+    let resized = ["window.resized", "window.moved", changed];
+    for (command, state, types) in [
+        (Command::MaximizeWindow, "maximized", &resized[..]),
+        (
+            Command::MinimizeWindow,
+            "minimized",
+            &[changed, "window.blurred"],
+        ),
+        (
+            Command::RestoreWindow,
+            "maximized",
+            &[changed, "window.focused"],
+        ),
+        (Command::RestoreWindow, "normal", &resized),
+    ] {
+        desk.call(&me, command, &args).ok();
+        desk.serve();
+        let heard = desk.events.take();
+        let heard = heard.iter().map(|(event, _)| event);
+        let heard = heard.map(|event| json!([event["type"], event["window"]["state"]]));
+        let expected = types.iter().map(|what| json!([what, state]));
+        assert!(heard.eq(expected), "{command:?}");
+        assert_eq!(listed(), state);
+    }
+}
+
+#[test]
+fn a_module_shows_and_hides_its_window_and_does_not_minimise_it() {
+    let (desk, opened) = started(&[settings_page()]);
+    let page = window(&opened, "acme.settings");
+    let refused = desk.call_module(&page, Command::MinimizeWindow, &json!({}));
+    let why = "a module shows and hides its window instead";
+    assert_eq!(refused.error(), (ErrorCode::InvalidInput, why.to_owned()));
 }
 
 #[test]

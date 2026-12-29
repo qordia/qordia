@@ -17,7 +17,7 @@
   "definitions": {
     "WindowEventType": {
       "title": "WindowEventType",
-      "description": "What happened: an app's window opened or closed, or an open window moved, changed size, gained or lost the keyboard, went on another user channel or on none, or was snapped to other windows or parted from them.",
+      "description": "What happened: an app's window opened or closed, or an open window moved, changed size, gained or lost the keyboard, went on another user channel or on none, was snapped to other windows or parted from them, or was minimised, maximised or restored.",
       "type": "string",
       "enum": [
         "app.launched",
@@ -27,7 +27,8 @@
         "window.focused",
         "window.blurred",
         "window.channelChanged",
-        "window.arranged"
+        "window.arranged",
+        "window.stateChanged"
       ]
     },
     "WindowInfo": {
@@ -43,7 +44,8 @@
         "size",
         "focused",
         "channel",
-        "snapped"
+        "snapped",
+        "state"
       ],
       "properties": {
         "instanceId": {
@@ -78,8 +80,17 @@
           "items": {
             "type": "string"
           }
+        },
+        "state": {
+          "$ref": "#/definitions/WindowState"
         }
       }
+    },
+    "WindowState": {
+      "title": "WindowState",
+      "description": "Whether a window is at its own place, or minimised, or maximised, as is one that shows its page on the full screen. The position and size of one that is minimised are those it had before.",
+      "type": "string",
+      "enum": ["normal", "minimized", "maximized"]
     },
     "Position": {
       "title": "Position",

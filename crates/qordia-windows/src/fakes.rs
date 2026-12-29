@@ -11,8 +11,9 @@ use qordia_core::{InstanceId, lock};
 
 use crate::arrangement::Arrangement;
 use crate::edge::Strip;
+use crate::event::HostEvent;
 use crate::geometry::Size;
-use crate::host::{HostError, Spot, WindowHost};
+use crate::host::{HostError, Spot, TitleButton, WindowHost};
 use crate::look::{Frame, WindowLook};
 use crate::monitor::{Area, Monitor};
 use crate::snapping::Snapping;
@@ -20,7 +21,8 @@ use crate::spec::WindowSpec;
 use crate::text::{DeskText, Question, StoppedText};
 
 pub use approver::FakeApprover;
-pub use request::{Request, maximised, moved};
+use request::Desktop;
+pub use request::{Request, maximised};
 
 /// Records every request. Reports nothing by itself: tests feed `HostEvent`s to the code
 /// under test, the way the real host would later.
@@ -37,6 +39,7 @@ pub struct FakeWindowHost {
     snapping: Mutex<Option<Snapping>>,
     arrangement: Mutex<Arrangement>,
     text: Mutex<Option<DeskText>>,
+    desktop: Mutex<Desktop>,
 }
 
 /// A monitor of 1920 by 1080 pixels with nothing on it.
@@ -78,6 +81,7 @@ impl FakeWindowHost {
             snapping: Mutex::default(),
             arrangement: Mutex::default(),
             text: Mutex::default(),
+            desktop: Mutex::default(),
         }
     }
 
@@ -143,6 +147,11 @@ impl FakeWindowHost {
         std::mem::take(&mut *lock(&self.requests))
     }
 
+    /// What a window system reports once it has done what `request` asks of windows.
+    pub fn reports(&self, request: &Request) -> Vec<HostEvent> {
+        lock(&self.desktop).reports(request, &lock(&self.arrangement))
+    }
+
     fn record(&self, request: Request) -> Result<(), HostError> {
         self.accept()?;
         lock(&self.requests).push(request);
@@ -177,6 +186,10 @@ impl WindowHost for FakeWindowHost {
 
     fn focus(&self, instance: &InstanceId) -> Result<(), HostError> {
         self.record(Request::Focus(instance.clone()))
+    }
+
+    fn press(&self, instance: &InstanceId, button: TitleButton) -> Result<(), HostError> {
+        self.record(Request::Press(instance.clone(), button))
     }
 
     fn show(&self, instance: &InstanceId, shown: bool) -> Result<(), HostError> {

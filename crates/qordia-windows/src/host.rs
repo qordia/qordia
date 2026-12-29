@@ -38,7 +38,7 @@ pub trait WindowHost: Send + Sync {
     fn close(&self, instance: &InstanceId) -> Result<(), HostError>;
 
     /// Requests that the window of `instance` move its top left corner to `spot`. The host
-    /// reports [`HostEvent::Moved`] once it has.
+    /// reports [`HostEvent::Placed`] once it has.
     ///
     /// # Errors
     ///
@@ -46,7 +46,7 @@ pub trait WindowHost: Send + Sync {
     fn move_to(&self, instance: &InstanceId, spot: Spot) -> Result<(), HostError>;
 
     /// Requests that the content of the window of `instance` become `size`. The host reports
-    /// [`HostEvent::Resized`] once it has.
+    /// [`HostEvent::Placed`] once it has.
     ///
     /// # Errors
     ///
@@ -90,6 +90,15 @@ pub trait WindowHost: Send + Sync {
     ///
     /// As [`Self::close`].
     fn focus(&self, instance: &InstanceId) -> Result<(), HostError>;
+
+    /// Requests that the window of `instance`, an app's, do what `button` of its title bar does. One that
+    /// shows its page on the full screen can only be minimised, as its page has it so. The host reports
+    /// [`HostEvent::Minimised`] or [`HostEvent::Placed`] once it has.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::close`].
+    fn press(&self, instance: &InstanceId, button: TitleButton) -> Result<(), HostError>;
 
     /// Requests that the window of `instance` show, leaving the keyboard where it is where the
     /// system allows, or hide. Hiding does not close it.
@@ -163,8 +172,8 @@ pub trait WindowHost: Send + Sync {
     fn arrange(&self, _arrangement: &Arrangement) {}
 
     /// Requests that each of `windows` go where the user is then to see it, all in one step. One that is
-    /// minimised or maximised stays so, and where it is. The host reports [`HostEvent::Moved`] and
-    /// [`HostEvent::Resized`] once they have.
+    /// minimised or maximised stays so, and where it is. The host reports
+    /// [`HostEvent::Placed`] once they have.
     ///
     /// # Errors
     ///
@@ -221,6 +230,18 @@ pub enum Spot {
     Position(Position),
     /// Where it was before, exactly.
     Corner(Corner),
+}
+
+/// A button of a window's title bar.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TitleButton {
+    /// Minimises the window.
+    Minimise,
+    /// Has it fill its monitor.
+    Maximise,
+    /// Has a window that is minimised back as it was before, and one that is maximised back at its own
+    /// place.
+    Restore,
 }
 
 /// Why the host could not do what it was asked.

@@ -1659,10 +1659,11 @@ Acceptance (`pnpm test:windows` unless it says otherwise; those marked ² need t
 - [x] Groups and maximised windows come back after a quit, from a user's workspace, and from a team's workspace for another user. A version 1 layout still opens, and a layout with a window whose app is gone opens without it.
 - [x] With `snapWindows` off, windows behave as they do now. Machine policy can lock it.
 - [x] By keyboard alone, through the system menu, a user snaps two windows and takes them apart.
+- [x] Added once W1 was done: an app minimises, maximises and restores windows from its code, and hears of it whoever does it.
 - [x] Property tests: no two moving windows change place against each other; no window ends up in two groups; `snap` never moves a window further than `reach`.
 - [x] By hand, the maintainer: Windows' own snapping, snap layouts and Win+arrow keys still work, and snapping feels right.
 
-The maintainer did the last check on Windows 11 on 29 Dec 2026. Left open: Windows 10, on which nobody has run it. `pnpm test:windows` is `tools/windows/run.mjs`, which moves the pointer and so runs on a developer's computer that nobody is using, and `tools/windows/team.mjs`, for a workspace of the team, which CI runs too. The property tests are in `qordia-windows`.
+The maintainer did the last check on Windows 11 on 29 Dec 2026. Left open: Windows 10, on which nobody has run it. `pnpm test:windows` is `tools/windows/run.mjs`, which moves the pointer and so runs on a developer's computer that nobody is using, with `tools/windows/team.mjs`, for a workspace of the team, and `tools/windows/control.mjs`, for what an app does from its code, which CI runs too. The property tests are in `qordia-windows`.
 
 A step of a drag, on an optimised build with its test hooks: the desk's own part, the maths and what it does as each window moves, took 0.2 ms at most, by timers that were in the code for that measurement only. Windows and WebView2 take the rest to move the eight windows: with that, a step took 4 ms at the median, and the longest of about 270 took 6 to 10 ms, by the run. The test times whole steps, and fails at 16.7 ms, a picture at 60 Hz.
 
@@ -1789,8 +1790,7 @@ Start with a list from the team: which calls its apps and its shell make, and wh
 | Pick who handles an intent | The intent resolver module, or one of your own | |
 | Open another app | `windows.open`, `fdc3.open` | |
 | Open an app at one of its routes | One manifest entry for each route, or a context that says what to show | `route` in `windows.open`, kept to the entry's own origin and saved with the layout |
-| Move, size, focus and close windows | `windows` | |
-| Minimise, maximise and restore | | `windows.minimize`, `maximize` and `restore`, and `state` in `WindowInfo` |
+| Move, size, focus, minimise, maximise, restore and close windows | `windows` | |
 | Tabs, groups, layouts | W1, W2 and `workspaces` | |
 | Send messages that are not contexts | FDC3 app and private channels, `state.subscribe`, and intents that return a result | |
 | Keep an app's state in a layout | `app.onSaveState` | |

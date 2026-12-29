@@ -328,8 +328,11 @@ impl Runtime {
             Command::CloseWindow if args.instance_id.is_none() => self.ports.host.close(me)?,
             Command::CloseWindow
             | Command::FocusWindow
+            | Command::MaximizeWindow
+            | Command::MinimizeWindow
             | Command::MoveWindow
-            | Command::ResizeWindow => self.control(me, who, command, all)?,
+            | Command::ResizeWindow
+            | Command::RestoreWindow => self.control(me, who, command, all)?,
             Command::JoinChannel => {
                 let target = InstanceId::parse(&need(args.instance_id, "instanceId")?)?;
                 self.join_channel(&target, args.channel_id.as_deref())?;

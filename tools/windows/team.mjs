@@ -1,4 +1,4 @@
-// The second half of `pnpm test:windows`: a workspace that one user publishes opens for another with its
+// The second part of `pnpm test:windows`: a workspace that one user publishes opens for another with its
 // group and its maximised window. So do one that an older runtime saved, and one with an app that the
 // desk no longer has. It needs no pointer. Windows only.
 import { deepEqual } from 'node:assert/strict';
@@ -6,7 +6,14 @@ import { setTimeout as sleep } from 'node:timers/promises';
 
 import { namespace } from '@qordia/storage-provider-kit';
 
-import { call, info, openApp, poll, restoreWorkspace } from '../runtime/devtools.mjs';
+import {
+  call,
+  info,
+  openApp,
+  poll,
+  restoreWorkspace,
+  windows as opened,
+} from '../runtime/devtools.mjs';
 import { build, forget, testApp } from '../runtime/launch.mjs';
 import { stopAll } from '../runtime/programs.mjs';
 import { pickInMenu, show } from '../runtime/window.mjs';
@@ -15,7 +22,6 @@ import { areBack, settled } from './desk.mjs';
 import { withPointer } from './pointer.mjs';
 
 /** @typedef {import('@qordia/storage-provider-kit').StorageProvider} StorageProvider */
-/** @typedef {import('../runtime/devtools.mjs').WindowInfo} WindowInfo */
 /** @typedef {import('./pointer.mjs').Pointer} Pointer */
 /** @typedef {{ instanceId: string, appId: string, maximised?: boolean }} SavedWindow */
 /** @typedef {{ schemaVersion: number, windows: SavedWindow[], snapped?: string[][], tabs?: unknown[] }} Layout */
@@ -128,7 +134,7 @@ async function opens(port, name, windows) {
   const a = await openApp(port, 'app-a.', new Set([before.id]));
   // The desk lists a window once the host has reported it, a moment after its page can ask.
   const every = async () => {
-    const all = /** @type {WindowInfo[]} */ (await call(a, 'list_windows'));
+    const all = await opened(a);
     return all.length === windows.length ? all : undefined;
   };
   const all = await poll(every, 10_000, `${name} did not open ${String(windows.length)} windows`);

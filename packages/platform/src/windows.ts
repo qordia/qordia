@@ -23,8 +23,8 @@ export interface DeskApp extends AppMetadata {
 
 /**
  * The desk's app windows. An app controls its own, and with the `windows.manage` permission
- * every app's. `close`, `move`, `resize` and `focus` resolve once the window system has been
- * asked; an event tells when it has happened.
+ * every app's. The calls that change a window resolve once the window system has been asked; an
+ * event tells when it has happened.
  */
 export interface Windows {
   /**
@@ -39,6 +39,15 @@ export interface Windows {
   resize(instanceId: string, size: Size): Promise<void>;
   /** Brings a window to the front, with the keyboard. */
   focus(instanceId: string): Promise<void>;
+  /** Minimises a window, with those it is snapped to, as its title bar's button does. */
+  minimize(instanceId: string): Promise<void>;
+  /** Has a window fill its monitor, with the keyboard, as its title bar's button does. */
+  maximize(instanceId: string): Promise<void>;
+  /**
+   * Brings a minimised window back as it was, with those it is snapped to, and puts a maximised one
+   * back at its own place. Does nothing while its page is on the full screen, which only the page ends.
+   */
+  restore(instanceId: string): Promise<void>;
   /** The window this page is in. */
   current(): Promise<WindowInfo>;
   /** The open windows this app controls, in the order they opened. */
@@ -62,6 +71,9 @@ export function createWindows(connection: Connection): Windows {
     resize: (instanceId, size) =>
       connection.invoke('resize_window', { instanceId, size: wholeSize(size) }),
     focus: (instanceId) => connection.invoke('focus_window', { instanceId }),
+    minimize: (instanceId) => connection.invoke('minimize_window', { instanceId }),
+    maximize: (instanceId) => connection.invoke('maximize_window', { instanceId }),
+    restore: (instanceId) => connection.invoke('restore_window', { instanceId }),
     current: () => connection.invoke('current_window'),
     list: () => connection.invoke('list_windows'),
     onEvent: (instanceId, handler) =>

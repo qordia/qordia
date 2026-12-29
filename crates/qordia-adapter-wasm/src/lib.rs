@@ -12,7 +12,6 @@ mod servers;
 mod sign_in;
 mod strings;
 
-use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
@@ -28,7 +27,7 @@ use qordia_runtime::{Caller, Hotkeys, Ports, Runtime, RuntimeError};
 use qordia_theme::SystemLook;
 use qordia_theme::fakes::SetLook;
 use qordia_windows::fakes::{FakeApprover, FakeWindowHost, Request};
-use qordia_windows::{Approver, HostEvent, Kind};
+use qordia_windows::{Approver, Kind};
 use qordia_workspace::fakes::MemoryStore;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -61,8 +60,6 @@ pub struct Desk {
     outbound: Arc<RecordingOutbound>,
     programs: Programs,
     answers: Arc<Mutex<Vec<Answered>>>,
-    /// The window with the keyboard.
-    focused: Cell<Option<InstanceId>>,
 }
 
 /// What a test may choose of its desk.
@@ -166,7 +163,6 @@ impl Desk {
             outbound,
             programs,
             answers: Arc::default(),
-            focused: Cell::new(None),
         };
         Ok(desk)
     }
@@ -190,8 +186,7 @@ impl Desk {
             .partition(|window| window.module);
         for window in apps {
             let instance = InstanceId::parse(&window.instance_id).map_err(|e| e.to_string())?;
-            let closed = self.runtime.on_host_event(&HostEvent::Closed(instance));
-            closed.map_err(|e| e.to_string())?;
+            self.happens(&Request::Close(instance))?;
         }
         // No page has joined yet to hear what starting did.
         self.done()?;
@@ -372,29 +367,17 @@ impl Desk {
                 }
                 _ => {}
             }
-            for report in self.reports(&request) {
-                let taken = self.runtime.on_host_event(&report);
-                taken.map_err(|e| e.to_string())?;
-            }
+            self.happens(&request)?;
         }
         Ok((launches, reloads))
     }
 
-    /// What a desktop would report after `request`. A window that opens has the keyboard.
-    fn reports(&self, request: &Request) -> impl Iterator<Item = HostEvent> {
-        let opened = match request {
-            Request::Open(spec) => Some(&spec.instance),
-            Request::Focus(instance) => Some(instance),
-            _ => None,
-        };
-        let focused = opened.and_then(|instance| {
-            let last = self.focused.replace(Some(instance.clone()));
-            last.filter(|last| last != instance)
-        });
-        let blurred = focused.map(|instance| HostEvent::Focused {
-            instance,
-            focused: false,
-        });
-        blurred.into_iter().chain(request.report())
+    /// The window system does what `request` asks.
+    fn happens(&self, request: &Request) -> Result<(), String> {
+        for report in self.host.reports(request) {
+            let taken = self.runtime.on_host_event(&report);
+            taken.map_err(|e| e.to_string())?;
+        }
+        Ok(())
     }
 }

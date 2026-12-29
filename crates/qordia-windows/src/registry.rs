@@ -38,8 +38,12 @@ pub struct Window {
 /// What a host event did to the registry.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Change {
-    /// Something happened to an open window, or to one that has just closed.
-    Event(WindowEventType, Window),
+    /// A window opened.
+    Opened(Window),
+    /// This happened to an open window, all at once.
+    Changed(Vec<WindowEventType>, Window),
+    /// An open window closed. This is how it was last.
+    Closed(Window),
     /// An opening window failed, or closed before it opened. Its slot is free again.
     Failed(InstanceId),
     /// Nothing: the instance is not in the registry, for example a repeated `Closed`, or the
@@ -247,10 +251,8 @@ impl WindowRegistry {
         let Some(entry) = self.windows.get_mut(instance) else {
             return Ok(Change::Ignored);
         };
-        let (what, state) = match (entry.state, event) {
-            (Lifecycle::Opening, HostEvent::Opened { state, .. }) => {
-                (WindowEventType::AppLaunched, *state)
-            }
+        let (was, state) = match (entry.state, event) {
+            (Lifecycle::Opening, HostEvent::Opened { state, .. }) => (None, *state),
             (Lifecycle::Opening, HostEvent::OpenFailed { .. } | HostEvent::Closed(_)) => {
                 self.remove(instance);
                 return Ok(Change::Failed(instance.clone()));
@@ -268,32 +270,30 @@ impl WindowRegistry {
                 | HostEvent::DragEnded { .. },
             )
             | (Lifecycle::Opening, _) => return Ok(Change::Ignored),
-            // Apps do not hear of it.
-            (Lifecycle::Open(state), HostEvent::Minimised(_)) => {
-                let minimised = true;
-                entry.state = Lifecycle::Open(WindowState { minimised, ..state });
-                return Ok(Change::Ignored);
+            (Lifecycle::Open(state), HostEvent::Closed(_)) => {
+                let window = entry.window(instance, state);
+                self.remove(instance);
+                return Ok(Change::Closed(window));
             }
             (Lifecycle::Open(state), _) => {
                 let next = after(state, event);
-                next.ok_or_else(|| WindowError::IllegalTransition(instance.clone()))?
+                let next = next.ok_or_else(|| WindowError::IllegalTransition(instance.clone()))?;
+                (Some(state), next)
             }
         };
-        // Nor of what the user sees of a window, or that it is back.
-        let heard = |state: WindowState| (state.corner, state.size, state.maximised, state.focused);
-        let same = matches!(entry.state, Lifecycle::Open(was) if heard(was) == heard(state));
         entry.state = Lifecycle::Open(state);
         if !state.is_away() {
             entry.own = Some((state.corner, state.size));
         }
-        if same && what != WindowEventType::AppClosed {
+        let what = was.map(|was| changes(&was, &state));
+        if what.as_ref().is_some_and(Vec::is_empty) {
             return Ok(Change::Ignored);
         }
         let window = entry.window(instance, state);
-        if what == WindowEventType::AppClosed {
-            self.remove(instance);
-        }
-        Ok(Change::Event(what, window))
+        Ok(match what {
+            Some(what) => Change::Changed(what, window),
+            None => Change::Opened(window),
+        })
     }
 
     /// The window of `instance` is gone, or never opened.
@@ -315,54 +315,61 @@ impl WindowRegistry {
     }
 }
 
-/// What `event` is for an open window in `state`, and how it leaves it. `None` for one that
-/// does not change an open window's state.
-fn after(state: WindowState, event: &HostEvent) -> Option<(WindowEventType, WindowState)> {
+/// How `event` leaves an open window in `state`. `None` for one that does not change an open window's
+/// state.
+const fn after(state: WindowState, event: &HostEvent) -> Option<WindowState> {
     Some(match *event {
         HostEvent::Opened { .. }
         | HostEvent::OpenFailed { .. }
+        | HostEvent::Closed(_)
         | HostEvent::CloseRequested(_)
         | HostEvent::PageFailed { .. }
         | HostEvent::Rebuilt(_)
         | HostEvent::Answered { .. }
         | HostEvent::Picked { .. }
         | HostEvent::DragBegan(_)
-        | HostEvent::DragEnded { .. }
-        | HostEvent::Minimised(_) => return None,
-        HostEvent::Closed(_) => (WindowEventType::AppClosed, state),
-        HostEvent::Moved { corner, seen, .. } => {
-            let next = WindowState {
-                corner,
-                seen,
-                minimised: false,
-                ..state
-            };
-            (WindowEventType::WindowMoved, next)
-        }
-        HostEvent::Resized {
+        | HostEvent::DragEnded { .. } => return None,
+        HostEvent::Minimised(_) => WindowState {
+            minimised: true,
+            ..state
+        },
+        HostEvent::Placed {
+            corner,
             size,
             maximised,
             seen,
             ..
-        } => {
-            let next = WindowState {
-                size,
-                seen,
-                minimised: false,
-                maximised,
-                ..state
-            };
-            (WindowEventType::WindowResized, next)
-        }
-        HostEvent::Focused { focused, .. } => {
-            let what = if focused {
-                WindowEventType::WindowFocused
-            } else {
-                WindowEventType::WindowBlurred
-            };
-            (what, WindowState { focused, ..state })
-        }
+        } => WindowState {
+            corner,
+            size,
+            seen,
+            minimised: false,
+            maximised,
+            focused: state.focused,
+        },
+        HostEvent::Focused { focused, .. } => WindowState { focused, ..state },
     })
+}
+
+/// What apps hear of a window that `was` so and is so `now`. They do not hear of what the user sees of
+/// it.
+fn changes(was: &WindowState, now: &WindowState) -> Vec<WindowEventType> {
+    let keyboard = if now.focused {
+        WindowEventType::WindowFocused
+    } else {
+        WindowEventType::WindowBlurred
+    };
+    let all = [
+        (was.size != now.size, WindowEventType::WindowResized),
+        (was.corner != now.corner, WindowEventType::WindowMoved),
+        (
+            was.for_apps() != now.for_apps(),
+            WindowEventType::WindowStateChanged,
+        ),
+        (was.focused != now.focused, keyboard),
+    ];
+    let changed = all.into_iter().filter(|(changed, _)| *changed);
+    changed.map(|(_, what)| what).collect()
 }
 
 #[cfg(test)]

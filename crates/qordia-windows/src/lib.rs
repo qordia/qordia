@@ -34,7 +34,7 @@ pub use edge::{Strip, along};
 pub use event::{DragEnd, HostEvent, MenuPick, PageFailure, WindowState};
 pub use geometry::{Corner, Position, Size};
 pub use held::Held;
-pub use host::{HostError, Spot, WindowHost};
+pub use host::{HostError, Spot, TitleButton, WindowHost};
 pub use look::{ChannelIcon, ChannelMenu, Frame, FrameColors, Scheme, WindowLook};
 pub use monitor::{Area, Monitor, bring_back, fitted, locate, own_place, restore, stays};
 pub use placement::{Part, Placement};

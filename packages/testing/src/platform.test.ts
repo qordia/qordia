@@ -39,6 +39,24 @@ describe('windows', () => {
     });
   });
 
+  it('minimises, maximises and restores a window, which says so', async () => {
+    const { chart } = await apps();
+    const size = { width: 300, height: 500 };
+    const { instanceId, state } = await chart.windows.open('blotter', { size });
+    expect(state).toBe('normal');
+    const heard: string[] = [];
+    await chart.events.on('window.stateChanged', ({ window }) => heard.push(window.state));
+
+    await chart.windows.maximize(instanceId);
+    await chart.windows.minimize(instanceId);
+    await chart.windows.restore(instanceId);
+    await chart.windows.restore(instanceId);
+
+    expect(heard).toEqual(['maximized', 'minimized', 'maximized', 'normal']);
+    const windows = await chart.windows.list();
+    expect(windows.find((window) => window.instanceId === instanceId)).toMatchObject({ size });
+  });
+
   it("lists and controls only the app's own windows without windows.manage", async () => {
     const { blotter, chart } = await apps();
     const other = await chart.windows.current();

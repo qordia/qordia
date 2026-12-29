@@ -1,6 +1,7 @@
 //! What the host reports of windows.
 
 use qordia_core::InstanceId;
+use qordia_types::windows_v1 as wire;
 
 use crate::geometry::{Corner, Size};
 use crate::host::HostError;
@@ -25,20 +26,12 @@ pub enum HostEvent {
         /// Why.
         reason: HostError,
     },
-    /// The window moved.
-    Moved {
+    /// The window shows here, and may have moved, changed size, or been maximised or restored.
+    Placed {
         /// Its instance.
         instance: InstanceId,
         /// Where its top left corner is now.
         corner: Corner,
-        /// What the user sees of it now.
-        seen: Area,
-    },
-    /// The window changed size, as when it was maximised or restored. The host reports it before
-    /// where the window went with it, so the registry knows a maximised window's own place.
-    Resized {
-        /// Its instance.
-        instance: InstanceId,
         /// The size of its content now.
         size: Size,
         /// Whether it is maximised now, or full screen, as when its page plays a video so.
@@ -46,7 +39,7 @@ pub enum HostEvent {
         /// What the user sees of it now.
         seen: Area,
     },
-    /// The user or an app minimised the window. The next report of where it is says that it is back.
+    /// The user or an app minimised the window. The next [`Self::Placed`] says that it is back.
     Minimised(InstanceId),
     /// The user took hold of the window, or of its edge, to drag it.
     DragBegan(InstanceId),
@@ -145,8 +138,7 @@ impl HostEvent {
         match self {
             Self::Opened { instance, .. }
             | Self::OpenFailed { instance, .. }
-            | Self::Moved { instance, .. }
-            | Self::Resized { instance, .. }
+            | Self::Placed { instance, .. }
             | Self::Focused { instance, .. }
             | Self::DragEnded { instance, .. }
             | Self::DragBegan(instance)
@@ -183,6 +175,20 @@ impl WindowState {
     #[must_use]
     pub const fn is_away(&self) -> bool {
         self.minimised || self.maximised
+    }
+
+    /// Whether it is minimised or maximised, for apps.
+    #[must_use]
+    pub const fn for_apps(&self) -> wire::WindowState {
+        match self {
+            Self {
+                minimised: true, ..
+            } => wire::WindowState::Minimized,
+            Self {
+                maximised: true, ..
+            } => wire::WindowState::Maximized,
+            _ => wire::WindowState::Normal,
+        }
     }
 
     /// It as one of a group, if it can change size or is `fixed`.

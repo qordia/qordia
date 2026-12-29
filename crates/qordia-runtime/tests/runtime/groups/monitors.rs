@@ -109,8 +109,13 @@ fn a_group_the_user_has_just_resized_keeps_that_when_the_monitors_change() {
         width: STATE.seen.width + 10,
         ..area(2120, 50)
     };
-    let resized = HostEvent::Resized {
+    let resized = HostEvent::Placed {
         instance: windows[0].clone(),
+        corner: Corner {
+            x: 2120,
+            y: 50,
+            dpi: 96,
+        },
         size: Size::DEFAULT,
         maximised: false,
         seen: wider,
@@ -170,9 +175,11 @@ fn a_group_across_two_scales_comes_back_at_the_one_it_had() {
         y: 50,
         dpi: 144,
     };
-    let moved = HostEvent::Moved {
+    let moved = HostEvent::Placed {
         instance: windows[0].clone(),
         corner,
+        size: Size::DEFAULT,
+        maximised: false,
         seen: area(2120, 50),
     };
     report(&desk, &moved);

@@ -99,20 +99,20 @@ fn a_layout_has_no_group_of_windows_that_never_open() {
 }
 
 #[test]
-fn a_minimised_window_stays_in_its_group_and_apps_do_not_hear_of_it() {
+fn a_minimised_window_stays_in_its_group() {
     let (mut registry, windows) = row(2);
     registry.join(windows.clone());
     let is_minimised =
         |registry: &WindowRegistry| registry.window(&windows[0]).unwrap().state.minimised;
     let report = HostEvent::Minimised(windows[0].clone());
-    assert_eq!(registry.apply(&report), Ok(Change::Ignored));
+    registry.apply(&report).unwrap();
     assert!(is_minimised(&registry));
     // The other goes elsewhere meanwhile.
     registry.apply(&moved(&windows[1], 9000)).unwrap();
     settle(&mut registry);
     assert_eq!(others(&registry, &windows[0]), 1);
     // It is back where it was.
-    assert_eq!(registry.apply(&moved(&windows[0], 0)), Ok(Change::Ignored));
+    registry.apply(&moved(&windows[0], 0)).unwrap();
     assert!(!is_minimised(&registry));
     settle(&mut registry);
     assert_eq!(others(&registry, &windows[0]), 0);

@@ -149,12 +149,19 @@ impl Desk {
     pub(crate) fn serve(&self) -> Vec<Request> {
         let mut served = Vec::new();
         while let requests @ [_, ..] = &self.host.take()[..] {
-            for event in requests.iter().filter_map(Request::report) {
-                self.runtime.on_host_event(&event).unwrap();
+            for request in requests {
+                self.happens(request);
             }
             served.extend_from_slice(requests);
         }
         served
+    }
+
+    /// The window system does what `request` asks, whether the desk asked or not.
+    pub(crate) fn happens(&self, request: &Request) {
+        for event in self.host.reports(request) {
+            self.runtime.on_host_event(&event).unwrap();
+        }
     }
 
     /// Lets `time` pass.

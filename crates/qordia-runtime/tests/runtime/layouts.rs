@@ -7,8 +7,8 @@ use qordia_core::{InstanceId, Limit};
 use qordia_permissions::Command;
 use qordia_runtime::RuntimeError;
 use qordia_types::ErrorCode;
-use qordia_windows::fakes::{Request, moved};
-use qordia_windows::{Corner, HostEvent, Spot, WindowSpec};
+use qordia_windows::fakes::Request;
+use qordia_windows::{Corner, HostEvent, Position, Spot, WindowSpec};
 use serde_json::{Value, json};
 
 use crate::choosing::{started, window};
@@ -52,8 +52,8 @@ fn joined(desk: &Desk, app_id: &str) -> InstanceId {
 }
 
 pub(crate) fn move_to(desk: &Desk, instance: &InstanceId, x: i32, y: i32) {
-    let moved = moved(instance, Corner { x, y, dpi: 96 });
-    desk.runtime.on_host_event(&moved).unwrap();
+    let spot = Spot::Position(Position { x, y });
+    desk.happens(&Request::Move(instance.clone(), spot));
 }
 
 pub(crate) fn instrument(ticker: &str) -> Value {
@@ -342,8 +342,8 @@ fn nothing_else_opens_while_a_layout_waits() {
         "{refused:?}"
     );
     assert_eq!(apps(&desk.host.take()), [""; 0]);
-    for event in closing.iter().filter_map(Request::report) {
-        desk.runtime.on_host_event(&event).unwrap();
+    for request in &closing {
+        desk.happens(request);
     }
     assert_eq!(apps(&desk.serve()), ["blotter", "chart", "dock", "ladder"]);
 }

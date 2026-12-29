@@ -197,6 +197,7 @@ impl Runtime {
             focused: window.state.focused,
             channel,
             snapped: self.snapped_to(&window.instance),
+            state: window.state.for_apps(),
         })
     }
 
@@ -220,7 +221,7 @@ impl Runtime {
     pub(super) fn tell_of(&self, instance: &InstanceId, what: WindowEventType) {
         let window = self.registry().window(instance);
         if let Ok(window) = window
-            && let Err(error) = self.publish(what, &window)
+            && let Err(error) = self.publish(&[what], &window)
         {
             tracing::warn!(%instance, %what, %error, "cannot tell of a window");
         }
@@ -265,32 +266,16 @@ impl Runtime {
         let change = self.registry().apply(event)?;
         let opened_or_gone = matches!(
             change,
-            Change::Event(WindowEventType::AppLaunched | WindowEventType::AppClosed, _)
-                | Change::Failed(_)
+            Change::Opened(_) | Change::Closed(_) | Change::Failed(_)
         );
         match change {
-            Change::Event(what, window) => {
+            Change::Opened(window) => self.app_opened(window)?,
+            Change::Changed(what, window) => self.publish(&what, &window)?,
+            Change::Closed(window) => {
                 let (app, instance) = (&window.app, &window.instance);
-                match what {
-                    WindowEventType::AppLaunched => {
-                        self.ports
-                            .audit
-                            .record(&Audited::AppLaunched(app, instance));
-                        self.check_capture(instance);
-                        self.dress_new(instance);
-                    }
-                    WindowEventType::AppClosed => {
-                        self.ports.audit.record(&Audited::AppClosed(app, instance));
-                        self.gone(instance);
-                    }
-                    _ => {}
-                }
-                self.publish(what, &window)?;
-                if what == WindowEventType::AppLaunched {
-                    let opened = window.instance.clone();
-                    self.close_if_over(&opened);
-                    self.resume(|call| call.instance == opened, &Ok(window));
-                }
+                self.ports.audit.record(&Audited::AppClosed(app, instance));
+                self.gone(instance);
+                self.publish(&[WindowEventType::AppClosed], &window)?;
             }
             Change::Failed(instance) => {
                 self.gone(&instance);
@@ -312,6 +297,19 @@ impl Runtime {
         Ok(())
     }
 
+    /// The app of `window` has it open.
+    fn app_opened(&self, window: Window) -> Result<(), RuntimeError> {
+        let instance = window.instance.clone();
+        let opened = Audited::AppLaunched(&window.app, &instance);
+        self.ports.audit.record(&opened);
+        self.check_capture(&instance);
+        self.dress_new(&instance);
+        self.publish(&[WindowEventType::AppLaunched], &window)?;
+        self.close_if_over(&instance);
+        self.resume(|call| call.instance == instance, &Ok(window));
+        Ok(())
+    }
+
     /// The window of `instance` has closed, or never opened.
     fn gone(&self, instance: &InstanceId) {
         lock(&self.owned).remove(instance);
@@ -319,17 +317,19 @@ impl Runtime {
         self.fdc3_gone(instance);
     }
 
-    /// Tells every instance whose app or module may control `window` what happened to it.
-    fn publish(&self, what: WindowEventType, window: &Window) -> Result<(), RuntimeError> {
-        let channel = self.channel_of(&window.instance);
-        let event = Event::Window(WindowEvent {
-            type_: what,
-            window: self.info(window, channel)?,
-        });
+    /// Tells every instance whose app or module may control `window` each of `whats` that happened to it.
+    fn publish(&self, whats: &[WindowEventType], window: &Window) -> Result<(), RuntimeError> {
+        let info = self.info(window, self.channel_of(&window.instance))?;
         let audience = self.audience(|who| {
             check_window(who, &window.app).is_ok() && self.may_hear_of(who, &window.app)
         });
-        self.announce(&event, &audience);
+        for what in whats {
+            let event = WindowEvent {
+                type_: *what,
+                window: info.clone(),
+            };
+            self.announce(&Event::Window(event), &audience);
+        }
         Ok(())
     }
 

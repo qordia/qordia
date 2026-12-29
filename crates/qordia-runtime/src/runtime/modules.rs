@@ -12,7 +12,6 @@ use qordia_modules::{Loaded, ModuleId, Slot};
 use qordia_permissions::Principal;
 use qordia_types::ModuleInfo;
 use qordia_types::choice_requested_v1::ChoiceApp;
-use qordia_types::windows_v1::WindowEventType;
 use qordia_windows::{
     Change, Content, HostEvent, Keyboard, Kind, Size, Style, WindowRegistry, WindowSpec,
 };
@@ -302,10 +301,7 @@ impl Runtime {
         }
         let over = windows.registry.closes(instance);
         let change = windows.registry.apply(event)?;
-        let gone = matches!(
-            change,
-            Change::Failed(_) | Change::Event(WindowEventType::AppClosed, _)
-        );
+        let gone = matches!(change, Change::Failed(_) | Change::Closed(_));
         let slot = slot_of(&windows.slots, instance);
         if gone {
             windows.shown.remove(instance);
@@ -321,14 +317,14 @@ impl Runtime {
         if let HostEvent::OpenFailed { reason, .. } = event {
             tracing::warn!(%instance, %reason, "a module's window did not open");
         }
-        if matches!(change, Change::Event(WindowEventType::AppLaunched, _)) {
+        if matches!(change, Change::Opened(_)) {
             self.check_capture(instance);
         }
         match change {
-            Change::Event(WindowEventType::AppLaunched, _) if over => {
+            Change::Opened(_) if over => {
                 self.close_windows(core::slice::from_ref(instance));
             }
-            Change::Event(WindowEventType::AppLaunched, _) if slot.is_some() => {
+            Change::Opened(_) if slot.is_some() => {
                 self.raise_slot(instance);
             }
             _ if gone => self.fdc3_gone(instance),

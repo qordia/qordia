@@ -6,21 +6,14 @@ use super::*;
 fn a_maximised_window_keeps_the_place_it_goes_back_to() {
     let (mut registry, ids, instance) = with_chart();
     let own = |registry: &WindowRegistry| registry.window(&instance).unwrap().own;
-    let resized = |maximised| HostEvent::Resized {
-        instance: instance.clone(),
-        size: if maximised { Size::MAX } else { Size::MIN },
-        maximised,
-        seen: STATE.seen,
-    };
-    registry.apply(&resized(true)).unwrap();
-    registry.apply(&moved(&instance, -8)).unwrap();
+    let maximised = placed(&instance, -8, Size::MAX, true);
+    registry.apply(&maximised).unwrap();
     assert_eq!(own(&registry), (STATE.corner, STATE.size));
-    registry.apply(&resized(false)).unwrap();
-    registry.apply(&moved(&instance, 5)).unwrap();
+    let back = placed(&instance, 5, Size::MIN, false);
+    registry.apply(&back).unwrap();
     let corner = Corner {
         x: 5,
-        y: 0,
-        dpi: 96,
+        ..STATE.corner
     };
     assert_eq!(own(&registry), (corner, Size::MIN));
 
@@ -47,9 +40,11 @@ fn what_the_user_sees_of_a_window_changes_without_news_for_apps() {
         width: 1010,
         ..STATE.seen
     };
-    let same_place = HostEvent::Moved {
+    let same_place = HostEvent::Placed {
         instance: instance.clone(),
         corner: STATE.corner,
+        size: STATE.size,
+        maximised: false,
         seen,
     };
     assert_eq!(registry.apply(&same_place), Ok(Change::Ignored));

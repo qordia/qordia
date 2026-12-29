@@ -74,6 +74,12 @@ pub enum Command {
     SettleWindow,
     /// Bring a window to the front.
     FocusWindow,
+    /// Minimise a window.
+    MinimizeWindow,
+    /// Maximise a window.
+    MaximizeWindow,
+    /// Put a window back that is minimised or maximised.
+    RestoreWindow,
     /// Put an app's window on a user channel, or on none.
     JoinChannel,
     /// Show or hide the calling module's window.
@@ -248,8 +254,11 @@ impl Command {
             | Self::CloseWindow
             | Self::FocusWindow
             | Self::ListWindows
+            | Self::MaximizeWindow
+            | Self::MinimizeWindow
             | Self::MoveWindow
             | Self::ResizeWindow
+            | Self::RestoreWindow
             | Self::WatchEvents
             | Self::GetState
             | Self::SetState

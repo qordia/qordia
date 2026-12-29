@@ -7,7 +7,7 @@ use qordia_core::{InstanceId, lock};
 use qordia_types::placed_window_v1::PlacedWindow;
 use qordia_windows::{
     Area, Corner, DeskText, Frame, HostError, Keyboard, Kind, Monitor, Position, Question, Size,
-    Spot, StoppedText, Strip, WindowHost, WindowLook, WindowSpec,
+    Spot, StoppedText, Strip, TitleButton, WindowHost, WindowLook, WindowSpec,
 };
 #[cfg(windows)]
 use qordia_windows::{Arrangement, Placement, Snapping};
@@ -179,6 +179,23 @@ impl<R: Runtime> WindowHost for TauriWindowHost<R> {
             window.unminimize()?;
             window.set_focus()
         })
+    }
+
+    fn press(&self, instance: &InstanceId, button: TitleButton) -> Result<(), HostError> {
+        self.tell(instance, |window| match button {
+            TitleButton::Minimise => window.minimize(),
+            TitleButton::Restore if window.is_minimized()? => window.unminimize(),
+            // Its page ends that itself.
+            _ if window.is_fullscreen()? => Ok(()),
+            TitleButton::Maximise => window.maximize(),
+            TitleButton::Restore => window.unmaximize(),
+        })?;
+        // On macOS nothing tells of a window that is minimised or comes back.
+        #[cfg(target_os = "macos")]
+        self.app
+            .state::<Arc<Reports>>()
+            .add(instance.clone(), News::Changed);
+        Ok(())
     }
 
     fn show(&self, instance: &InstanceId, shown: bool) -> Result<(), HostError> {

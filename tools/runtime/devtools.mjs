@@ -109,13 +109,15 @@ export async function until(target, expression, timeout) {
 
 /**
  * Evaluates `expression` in the page, awaits it if it is a promise, and returns its value as
- * JSON gives it. Throws if it throws, or if the page gives no answer within `timeout` ms.
+ * JSON gives it. Throws if it throws, or if the page gives no answer within `timeout` ms. With
+ * `userGesture`, it may do what a page may only do as the user clicks.
  * @param {Page} target
  * @param {string} expression
  * @param {number} [timeout]
+ * @param {boolean} [userGesture]
  */
-export async function evaluate(target, expression, timeout = 30_000) {
-  const params = { expression, awaitPromise: true, returnByValue: true };
+export async function evaluate(target, expression, timeout = 30_000, userGesture = false) {
+  const params = { expression, awaitPromise: true, returnByValue: true, userGesture };
   return outcome(await command(target, 'Runtime.evaluate', params, timeout), expression);
 }
 
@@ -238,6 +240,15 @@ export async function restoreWorkspace(target, name) {
  */
 export async function info(target) {
   return /** @type {WindowInfo} */ (await call(target, 'current_window'));
+}
+
+/**
+ * The windows that the page's app may control.
+ * @param {Page} target
+ * @returns {Promise<WindowInfo[]>}
+ */
+export async function windows(target) {
+  return /** @type {WindowInfo[]} */ (await call(target, 'list_windows'));
 }
 
 /**

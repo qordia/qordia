@@ -1,10 +1,10 @@
-//! Calls that close, focus, move and resize windows.
+//! Calls that change windows: where they are, how large, and whether they show.
 
 use qordia_core::{InstanceId, Limit};
 use qordia_permissions::{Command, Principal, check_window};
 use qordia_types::monitor_v1::Rect;
 use qordia_types::windows_v1 as wire;
-use qordia_windows::{Kind, Part, Placement, Size, Spot};
+use qordia_windows::{Kind, Part, Placement, Size, Spot, TitleButton};
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -37,9 +37,20 @@ impl Runtime {
         let host = &self.ports.host;
         let asked: Asked = read(args)?;
         let target = self.target(me, who, asked.instance_id)?;
+        let press = |button| {
+            // A module's window has no title bar, and nothing that would bring it back.
+            if self.module_of(&target).is_some() {
+                let why = "a module shows and hides its window instead";
+                return Err(RuntimeError::BadCall(why.to_owned()));
+            }
+            Ok(host.press(&target, button)?)
+        };
         match command {
             Command::CloseWindow => host.close(&target)?,
             Command::FocusWindow => host.focus(&target)?,
+            Command::MinimizeWindow => press(TitleButton::Minimise)?,
+            Command::MaximizeWindow => press(TitleButton::Maximise)?,
+            Command::RestoreWindow => press(TitleButton::Restore)?,
             Command::MoveWindow => {
                 let position = need(asked.position, "position")?.try_into()?;
                 host.move_to(&target, Spot::Position(position))?;

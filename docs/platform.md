@@ -44,6 +44,12 @@ Each window also says which others it is [snapped to](windows.md), by their ids,
 `window.arranged` event tells when that changes. A window that
 `windows.move` moves goes alone, and leaves them if it no longer touches any.
 
+`windows.minimize`, `windows.maximize` and `windows.restore` do what the buttons of a window's title bar
+do. `state` says whether a window is `normal`, `minimized` or `maximized`, as is one that shows its page
+on the full screen, and its `window.stateChanged` event tells when that changes, whoever does it. The
+windows that a window is snapped to are minimised and come back with it, also those that the app may not
+control.
+
 ## Who signed in
 
 On a desk where [users sign in](manifest.md#sign-in), an app gets access tokens for the scopes its
@@ -255,9 +261,9 @@ manifest does not grant the call, `unauthenticated` when the user must sign in (
 
 ## Where windows are
 
-Positions and sizes are in logical pixels. `close`, `move`, `resize` and `focus` resolve once the
-window system has been asked, and it may refuse. Events tell when something has happened:
-`app.launched`, `app.closed`, and `window.moved`, `.resized`, `.focused`, `.blurred` and `.arranged`.
+Positions and sizes are in logical pixels. The calls that change a window resolve once the window system
+has been asked, and it may refuse. Events tell when something has happened: `app.launched`,
+`app.closed`, and `window.moved`, `.resized`, `.focused`, `.blurred`, `.stateChanged` and `.arranged`.
 
 ## Testing
 

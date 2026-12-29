@@ -48,13 +48,7 @@ fn snapped() -> (Desk, [InstanceId; 2]) {
 /// The two windows of `opened`, both as large as windows are by default.
 fn two(desk: &Desk, opened: &[(String, InstanceId)]) -> [InstanceId; 2] {
     let windows = ["blotter", "chart"].map(|id| window(opened, id));
-    let resized = HostEvent::Resized {
-        instance: windows[0].clone(),
-        size: Size::DEFAULT,
-        maximised: false,
-        seen: area(10, 0),
-    };
-    report(desk, &resized);
+    desk.happens(&Request::Resize(windows[0].clone(), Size::DEFAULT));
     windows
 }
 

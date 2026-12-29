@@ -1,14 +1,20 @@
 //! What the fake window host is asked for, and what a window system reports of it.
 
+use std::collections::BTreeMap;
+
 use qordia_core::InstanceId;
 
+use crate::arrangement::Arrangement;
 use crate::edge::Strip;
 use crate::event::{HostEvent, WindowState};
 use crate::geometry::{Corner, Position, Size};
-use crate::host::Spot;
+use crate::host::{Spot, TitleButton};
 use crate::monitor::Area;
 use crate::spec::{Keyboard, Kind, WindowSpec};
 use crate::text::{Question, StoppedText};
+
+/// Where a window opens that has no spot of its own.
+const TOP_LEFT: Spot = Spot::Position(Position { x: 0, y: 0 });
 
 /// A request the fake host received.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -23,6 +29,8 @@ pub enum Request {
     Resize(InstanceId, Size),
     /// `WindowHost::focus`.
     Focus(InstanceId),
+    /// `WindowHost::press`.
+    Press(InstanceId, TitleButton),
     /// `WindowHost::show`.
     Show(InstanceId, bool),
     /// `WindowHost::reload`.
@@ -47,61 +55,194 @@ pub enum Request {
     Quit,
 }
 
-impl Request {
-    /// What a window system reports once it has done what this asks of a window. One that opens
-    /// without a spot goes to the top left, and one that opens maximised as [`maximised`] says.
-    #[must_use]
-    pub fn report(&self) -> Option<HostEvent> {
-        Some(match self.clone() {
-            Self::Open(spec) => {
-                let spot = spec.spot.unwrap_or(Spot::Position(Position { x: 0, y: 0 }));
-                let (corner, size) = if spec.maximised {
-                    maximised()
-                } else {
-                    (corner(spot), spec.size)
-                };
-                let state = WindowState {
-                    corner,
-                    size,
-                    seen: Area::of(corner, size),
-                    minimised: false,
-                    maximised: spec.maximised,
-                    focused: spec.keyboard == Keyboard::AtOnce,
-                };
-                let instance = spec.instance;
-                HostEvent::Opened { instance, state }
+/// A window that the fake host was asked for.
+#[derive(Debug)]
+struct Shown {
+    /// Its own place: where it is, or goes back to from being maximised.
+    own: (Corner, Size),
+    minimised: bool,
+    maximised: bool,
+}
+
+impl Default for Shown {
+    fn default() -> Self {
+        Self {
+            own: (corner(TOP_LEFT), Size::DEFAULT),
+            minimised: false,
+            maximised: false,
+        }
+    }
+}
+
+impl Shown {
+    /// Where it is, or comes back to from being minimised.
+    fn place(&self) -> (Corner, Size) {
+        if self.maximised {
+            maximised()
+        } else {
+            self.own
+        }
+    }
+
+    /// What the host reports of it, the window of `instance`.
+    fn report(&self, instance: &InstanceId) -> HostEvent {
+        let instance = instance.clone();
+        if self.minimised {
+            return HostEvent::Minimised(instance);
+        }
+        let (corner, size) = self.place();
+        HostEvent::Placed {
+            instance,
+            corner,
+            size,
+            maximised: self.maximised,
+            seen: Area::of(corner, size),
+        }
+    }
+}
+
+/// The windows that the fake host was asked for, as a window system would have them.
+#[derive(Debug, Default)]
+pub(super) struct Desktop {
+    windows: BTreeMap<InstanceId, Shown>,
+    /// The one with the keyboard.
+    focused: Option<InstanceId>,
+}
+
+impl Desktop {
+    /// What a window system reports once it has done what `request` asks of windows, those of
+    /// `arrangement` together. One that opens without a spot goes to the top left.
+    pub(super) fn reports(
+        &mut self,
+        request: &Request,
+        arrangement: &Arrangement,
+    ) -> Vec<HostEvent> {
+        match request {
+            Request::Open(spec) => self.opened(spec),
+            Request::Rebuild(spec, _) => vec![HostEvent::Rebuilt(spec.instance.clone())],
+            Request::Close(instance) => {
+                self.windows.remove(instance);
+                self.focused.take_if(|focused| focused == instance);
+                vec![HostEvent::Closed(instance.clone())]
             }
-            Self::Rebuild(spec, _) => HostEvent::Rebuilt(spec.instance),
-            Self::Close(instance) => HostEvent::Closed(instance),
-            Self::Move(instance, spot) => moved(&instance, corner(spot)),
-            Self::Resize(instance, size) => HostEvent::Resized {
-                instance,
-                size,
-                maximised: false,
-                seen: Area::of(
-                    Corner {
-                        x: 0,
-                        y: 0,
-                        dpi: 96,
-                    },
-                    size,
-                ),
-            },
-            Self::Focus(instance) => HostEvent::Focused {
-                instance,
-                focused: true,
-            },
-            Self::Show(..)
-            | Self::Reload(_)
-            | Self::Ask(..)
-            | Self::Retitle(..)
-            | Self::Reserve(..)
-            | Self::LayOut(_)
-            | Self::ShowApps(_)
-            | Self::ShowSignIn(_)
-            | Self::RaiseSignIn
-            | Self::Quit => return None,
-        })
+            Request::Move(instance, spot) => self.put(instance, |own| own.0 = corner(*spot)),
+            Request::Resize(instance, size) => self.put(instance, |own| own.1 = *size),
+            Request::Focus(instance) => {
+                let mut events = Vec::new();
+                if self.window(instance).minimised {
+                    events = self.minimise(instance, false, arrangement);
+                }
+                events.extend(self.give_keyboard(Some(instance)));
+                events
+            }
+            Request::Press(instance, button) => self.pressed(instance, *button, arrangement),
+            Request::LayOut(windows) => {
+                let each = windows.iter().flat_map(|(instance, area)| {
+                    let window = self.window(instance);
+                    let away = window.minimised || window.maximised;
+                    let dpi = window.own.0.dpi;
+                    let put = (!away).then(|| self.put(instance, |own| *own = area.window(dpi)));
+                    put.into_iter().flatten()
+                });
+                each.collect()
+            }
+            _ => Vec::new(),
+        }
+    }
+
+    fn window(&mut self, instance: &InstanceId) -> &mut Shown {
+        self.windows.entry(instance.clone()).or_default()
+    }
+
+    fn opened(&mut self, spec: &WindowSpec) -> Vec<HostEvent> {
+        let instance = spec.instance.clone();
+        let window = Shown {
+            own: (corner(spec.spot.unwrap_or(TOP_LEFT)), spec.size),
+            minimised: false,
+            maximised: spec.maximised,
+        };
+        let (corner, size) = window.place();
+        self.windows.insert(instance.clone(), window);
+        let focused = spec.keyboard == Keyboard::AtOnce;
+        let state = WindowState {
+            corner,
+            size,
+            seen: Area::of(corner, size),
+            minimised: false,
+            maximised: spec.maximised,
+            focused,
+        };
+        let mut events = vec![HostEvent::Opened { instance, state }];
+        if focused {
+            events.extend(self.give_keyboard(Some(&spec.instance)));
+        }
+        events
+    }
+
+    /// The window of `instance` goes to its own place, once that is as `change` has it. One that is
+    /// minimised stays so.
+    fn put(
+        &mut self,
+        instance: &InstanceId,
+        change: impl FnOnce(&mut (Corner, Size)),
+    ) -> Vec<HostEvent> {
+        let window = self.window(instance);
+        change(&mut window.own);
+        window.maximised = false;
+        vec![window.report(instance)]
+    }
+
+    /// The window of `instance` has the keyboard then, or if it is minimised, none has.
+    fn pressed(
+        &mut self,
+        instance: &InstanceId,
+        button: TitleButton,
+        arrangement: &Arrangement,
+    ) -> Vec<HostEvent> {
+        let mut events = match button {
+            TitleButton::Minimise => self.minimise(instance, true, arrangement),
+            TitleButton::Restore if self.window(instance).minimised => {
+                self.minimise(instance, false, arrangement)
+            }
+            TitleButton::Maximise | TitleButton::Restore => {
+                let window = self.window(instance);
+                window.maximised = button == TitleButton::Maximise;
+                window.minimised = false;
+                vec![window.report(instance)]
+            }
+        };
+        let to = (button != TitleButton::Minimise).then_some(instance);
+        events.extend(self.give_keyboard(to));
+        events
+    }
+
+    /// The window of `to` has the keyboard from now on, or none has.
+    fn give_keyboard(
+        &mut self,
+        to: Option<&InstanceId>,
+    ) -> impl Iterator<Item = HostEvent> + use<> {
+        let last = core::mem::replace(&mut self.focused, to.cloned());
+        let blurred = last.filter(|last| Some(last) != to);
+        let blurred = blurred.map(|instance| (instance, false));
+        let given = to.map(|instance| (instance.clone(), true));
+        let report = |(instance, focused)| HostEvent::Focused { instance, focused };
+        blurred.into_iter().chain(given).map(report)
+    }
+
+    /// The group of `instance` is minimised, or comes back, as one.
+    fn minimise(
+        &mut self,
+        instance: &InstanceId,
+        minimised: bool,
+        arrangement: &Arrangement,
+    ) -> Vec<HostEvent> {
+        let group = [instance].into_iter().chain(arrangement.others(instance));
+        let each = group.map(|instance| {
+            let window = self.window(instance);
+            window.minimised = minimised;
+            window.report(instance)
+        });
+        each.collect()
     }
 }
 
@@ -121,15 +262,5 @@ fn corner(spot: Spot) -> Corner {
     match spot {
         Spot::Position(Position { x, y }) => Corner { x, y, dpi: 96 },
         Spot::Corner(corner) => corner,
-    }
-}
-
-/// The report that the window of `instance` went to `corner`, at the size windows have by default.
-#[must_use]
-pub fn moved(instance: &InstanceId, corner: Corner) -> HostEvent {
-    HostEvent::Moved {
-        instance: instance.clone(),
-        corner,
-        seen: Area::of(corner, Size::DEFAULT),
     }
 }

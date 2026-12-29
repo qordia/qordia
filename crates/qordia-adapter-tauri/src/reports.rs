@@ -233,7 +233,7 @@ fn events<R: Runtime>(
         (News::DragEnded { with, end }, _) => {
             // Where each is, as it may have more news to come.
             let each = with.iter().filter_map(|id| Some((window_of(app, id)?, id)));
-            let mut events: Vec<HostEvent> = each.flat_map(|(w, id)| placed(&w, id)).collect();
+            let mut events: Vec<HostEvent> = each.filter_map(|(w, id)| placed(&w, id)).collect();
             events.push(HostEvent::DragEnded { instance, end });
             events
         }
@@ -243,34 +243,28 @@ fn events<R: Runtime>(
             place(&window, focused).map(opened).into_iter().collect()
         }
         (News::Changed, Some(window)) => {
-            let mut events = placed(&window, &instance);
-            events.push(HostEvent::Focused { instance, focused });
-            events
+            let placed = placed(&window, &instance);
+            let focused = HostEvent::Focused { instance, focused };
+            placed.into_iter().chain([focused]).collect()
         }
     }
 }
 
-/// Where `window`, of `instance`, is. If it is minimised, it keeps the place it had.
-fn placed<R: Runtime>(window: &WebviewWindow<R>, instance: &InstanceId) -> Vec<HostEvent> {
+/// Where `window`, of `instance`, is, unless it has just gone. If it is minimised, it keeps the place it
+/// had.
+fn placed<R: Runtime>(window: &WebviewWindow<R>, instance: &InstanceId) -> Option<HostEvent> {
     let instance = instance.clone();
     if window.is_minimized().unwrap_or(true) {
-        return vec![HostEvent::Minimised(instance)];
+        return Some(HostEvent::Minimised(instance));
     }
-    let Some(state) = place(window, false) else {
-        return Vec::new();
-    };
-    let resized = HostEvent::Resized {
-        instance: instance.clone(),
+    let state = place(window, false)?;
+    Some(HostEvent::Placed {
+        instance,
+        corner: state.corner,
         size: state.size,
         maximised: state.maximised,
         seen: state.seen,
-    };
-    let moved = HostEvent::Moved {
-        instance,
-        corner: state.corner,
-        seen: state.seen,
-    };
-    vec![resized, moved]
+    })
 }
 
 /// Where `window` is and whether it is maximised or full screen, unless it has just gone.

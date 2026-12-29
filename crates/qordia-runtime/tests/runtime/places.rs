@@ -3,8 +3,8 @@
 use core::time::Duration;
 
 use qordia_core::InstanceId;
-use qordia_windows::fakes::{Request, maximised, monitor};
-use qordia_windows::{Area, Corner, HostEvent, Monitor, PageFailure, Size, Spot};
+use qordia_windows::fakes::{Request, monitor};
+use qordia_windows::{Area, Corner, HostEvent, Monitor, PageFailure, Size, Spot, TitleButton};
 
 use crate::layouts::{SAVED, move_to, open, opened};
 use crate::support::{Desk, desk};
@@ -18,15 +18,8 @@ const OWN: Option<Spot> = Some(Spot::Corner(Corner {
 
 /// The user maximises the window of `instance`.
 fn maximise(desk: &Desk, instance: &InstanceId) {
-    let (corner, size) = maximised();
-    let resized = HostEvent::Resized {
-        instance: instance.clone(),
-        size,
-        maximised: true,
-        seen: monitor().work,
-    };
-    desk.runtime.on_host_event(&resized).unwrap();
-    move_to(desk, instance, corner.x, corner.y);
+    let press = Request::Press(instance.clone(), TitleButton::Maximise);
+    desk.happens(&press);
 }
 
 #[test]
