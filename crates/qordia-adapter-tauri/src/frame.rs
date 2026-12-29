@@ -274,6 +274,7 @@ const fn paint<R: Runtime>(_: &Window<R>, _: Option<FrameColors>, _: Backdrop) {
 #[cfg(test)]
 mod tests {
     use qordia_core::Srgb8;
+    use qordia_windows::TabLook;
 
     use super::*;
 
@@ -291,6 +292,11 @@ mod tests {
             by_agent: false,
             icon: None,
             border: None,
+            tab: TabLook {
+                title: "Blotter".to_owned(),
+                icon: None,
+                channel: None,
+            },
             menu: None,
         }
     }

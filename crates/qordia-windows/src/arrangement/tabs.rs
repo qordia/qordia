@@ -11,7 +11,6 @@ use super::Arrangement;
 pub struct Tabs {
     windows: Vec<InstanceId>,
     shown: InstanceId,
-    /// The one that the groups know the frame by, whichever is in front.
     known_as: InstanceId,
 }
 
@@ -26,6 +25,12 @@ impl Tabs {
     #[must_use]
     pub const fn shown(&self) -> &InstanceId {
         &self.shown
+    }
+
+    /// The one that the groups know the frame by, whichever is in front.
+    #[must_use]
+    pub const fn known_as(&self) -> &InstanceId {
+        &self.known_as
     }
 }
 
@@ -150,7 +155,7 @@ impl Arrangement {
     pub fn show(&mut self, instance: &InstanceId) {
         let mut frames = self.frames.iter_mut();
         if let Some(tabs) = frames.find(|tabs| tabs.windows.contains(instance)) {
-            tabs.shown = instance.clone();
+            instance.clone_into(&mut tabs.shown);
         }
     }
 

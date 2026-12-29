@@ -4,7 +4,7 @@ use qordia_core::{InstanceId, Limit};
 use qordia_permissions::{Command, Principal, check_window};
 use qordia_types::monitor_v1::Rect;
 use qordia_types::windows_v1 as wire;
-use qordia_windows::{Kind, Part, Placement, Size, Spot, TitleButton};
+use qordia_windows::{Kind, Part, Placement, Position, Size, Spot, TitleButton};
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -25,6 +25,8 @@ struct Asked {
     group: Option<bool>,
     to: Option<String>,
     side: Option<wire::WindowSide>,
+    onto: Option<String>,
+    index: Option<usize>,
     parts: Option<Vec<Rect>>,
 }
 
@@ -42,16 +44,21 @@ impl Runtime {
         let target = self.target(me, who, asked.instance_id)?;
         match command {
             Command::CloseWindow => host.close(&target)?,
-            Command::FocusWindow => host.focus(&target)?,
+            Command::FocusWindow => {
+                self.show_tab(&target);
+                host.focus(&target)?;
+            }
             Command::MoveWindow => {
+                self.check_frame(who, &target)?;
                 let position = need(asked.position, "position")?.try_into()?;
-                if asked.group == Some(true) && !self.snapped_to(&target).is_empty() {
+                if asked.group == Some(true) && !self.belongs_with(&target).0.is_empty() {
                     self.move_group(who, &target, position)?;
                 } else {
                     host.move_to(&target, Spot::Position(position))?;
                 }
             }
             Command::ResizeWindow => {
+                self.check_frame(who, &target)?;
                 let kind = match self.module_of(&target) {
                     Some(_) => Kind::Module,
                     None => Kind::App,
@@ -67,8 +74,8 @@ impl Runtime {
         Ok(())
     }
 
-    /// The calls of `me`, a window of `who`, that only a window of an app takes, the one `args` names: to
-    /// press a button in its title bar, to snap it to another, or to take it out of its group.
+    /// The calls of `me`, a window of `who`, that only a window of an app takes, the one `args` names. All but
+    /// those that make it a tab, or no longer one, are about its frame.
     pub(super) fn control_app(
         &self,
         me: &InstanceId,
@@ -78,8 +85,19 @@ impl Runtime {
     ) -> Result<(), RuntimeError> {
         let asked: Asked = read(args)?;
         let target = self.app_window(who, &need(asked.instance_id, "instanceId")?)?;
+        if !matches!(command, Command::TabWindow | Command::UntabWindow) {
+            self.check_frame(who, &target)?;
+        }
         let press = |button| self.ports.host.press(&target, button);
         match command {
+            Command::TabWindow => {
+                let onto = self.app_window(who, &need(asked.onto, "onto")?)?;
+                self.tab(&target, &onto, asked.index)?;
+            }
+            Command::UntabWindow => {
+                let position = asked.position.map(Position::try_from).transpose()?;
+                self.untab(&target, position)?;
+            }
             Command::SnapWindow => {
                 let to = self.app_window(who, &need(asked.to, "to")?)?;
                 self.snap_called(me, &target, to, need(asked.side, "side")?.into())?;

@@ -12,6 +12,10 @@ use crate::host::Spot;
 use crate::protection::Protection;
 
 /// Everything the host needs to open one window of an app or a module.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is a thing of its own that a window is or is not"
+)]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WindowSpec {
     /// Whose window it is.
@@ -42,6 +46,8 @@ pub struct WindowSpec {
     pub size: Size,
     /// Whether it opens maximised, and goes back to its spot and size from there.
     pub maximised: bool,
+    /// Whether it opens hidden, as it is to be a tab of a frame.
+    pub tab: bool,
     /// Whether the user can resize the window.
     pub resizable: bool,
     /// When it takes the keyboard.

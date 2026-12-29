@@ -1106,6 +1106,18 @@
         "tabs": {
           "description": "Whether windows can share one frame, each a tab of it. Defaults to true.",
           "type": "boolean"
+        },
+        "tabIcons": {
+          "description": "Whether a tab has the first of its app's `icons` before its title. Defaults to true.",
+          "type": "boolean"
+        },
+        "tabCloseButtons": {
+          "description": "Whether a tab has a button that closes it. The Delete key closes one in any case. Defaults to true.",
+          "type": "boolean"
+        },
+        "tabChannels": {
+          "description": "Whether a tab has a dot in the colour of its app's user channel, unless the app's `window.showChannel` is false. Defaults to true.",
+          "type": "boolean"
         }
       }
     },

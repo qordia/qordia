@@ -626,6 +626,24 @@ pub struct DeskWindows {
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub snap_distance: ::std::option::Option<i64>,
+    ///Whether a tab has a dot in the colour of its app's user channel, unless the app's `window.showChannel` is false. Defaults to true.
+    #[serde(
+        rename = "tabChannels",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub tab_channels: ::std::option::Option<bool>,
+    ///Whether a tab has a button that closes it. The Delete key closes one in any case. Defaults to true.
+    #[serde(
+        rename = "tabCloseButtons",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub tab_close_buttons: ::std::option::Option<bool>,
+    ///Whether a tab has the first of its app's `icons` before its title. Defaults to true.
+    #[serde(
+        rename = "tabIcons",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub tab_icons: ::std::option::Option<bool>,
     ///Whether windows can share one frame, each a tab of it. Defaults to true.
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub tabs: ::std::option::Option<bool>,

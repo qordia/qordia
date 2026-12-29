@@ -920,6 +920,18 @@ export interface DeskWindows {
    * Whether windows can share one frame, each a tab of it. Defaults to true.
    */
   tabs?: boolean;
+  /**
+   * Whether a tab has the first of its app's `icons` before its title. Defaults to true.
+   */
+  tabIcons?: boolean;
+  /**
+   * Whether a tab has a button that closes it. The Delete key closes one in any case. Defaults to true.
+   */
+  tabCloseButtons?: boolean;
+  /**
+   * Whether a tab has a dot in the colour of its app's user channel, unless the app's `window.showChannel` is false. Defaults to true.
+   */
+  tabChannels?: boolean;
 }
 /**
  * The team's defaults: a file (`team.v1.json`) of values for settings, keys for commands and tokens over the theme, each over the desk's own, and others over those for some of the desk's roles. Users may still give settings values of their own, unless machine policy locks them.

@@ -147,7 +147,8 @@ impl Runtime {
             return Some(reply);
         };
         let reply = self.for_agents(by, command, args, reply)?;
-        let tool = match by.grant.command(command, args, by.me) {
+        let is_tab = self.registry().arrangement().tabs(by.me).is_some();
+        let tool = match by.grant.command(command, args, by.me, is_tab) {
             Asked::Own => return Some(reply),
             Asked::Never => {
                 self.deny(by, command, reply);

@@ -332,7 +332,7 @@ impl Runtime {
         };
         if new {
             self.forget_activity();
-            self.snap_as_set();
+            self.together_as_set();
             self.open_modules();
             self.open_layout(user, None, None);
         }

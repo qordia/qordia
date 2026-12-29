@@ -4,7 +4,8 @@
 use qordia_core::{AppId, AppKey, CoreError, lock};
 use qordia_modules::{
     CHANNEL_BORDER, CHANNEL_ICON, CHANNEL_NAME, DESK_ID, Declared, LOCALE, Loaded, Registry,
-    SNAP_DISTANCE, SNAP_WINDOWS, Source, TABS, THEME_MODE,
+    SNAP_DISTANCE, SNAP_WINDOWS, Source, TAB_CHANNELS, TAB_CLOSE_BUTTONS, TAB_ICONS, TABS,
+    THEME_MODE,
 };
 use qordia_permissions::{Command, check_command};
 use qordia_types::desk_setting_changed_v1::{DeskSettingChanged, DeskSettingChangedType};
@@ -229,6 +230,9 @@ impl Runtime {
             SNAP_WINDOWS => windows.snap.map(Value::from),
             SNAP_DISTANCE => windows.snap_distance.map(Value::from),
             TABS => windows.tabs.map(Value::from),
+            TAB_ICONS => windows.tab_icons.map(Value::from),
+            TAB_CLOSE_BUTTONS => windows.tab_close_buttons.map(Value::from),
+            TAB_CHANNELS => windows.tab_channels.map(Value::from),
             _ => None,
         }
     }

@@ -5,6 +5,7 @@
 mod approver;
 mod request;
 
+use std::mem;
 use std::sync::Mutex;
 
 use qordia_core::{InstanceId, lock};
@@ -18,6 +19,7 @@ use crate::look::{Frame, WindowLook};
 use crate::monitor::{Area, Monitor};
 use crate::snapping::Snapping;
 use crate::spec::WindowSpec;
+use crate::tabbing::Tabbing;
 use crate::text::{DeskText, Question, StoppedText};
 
 pub use approver::FakeApprover;
@@ -37,6 +39,7 @@ pub struct FakeWindowHost {
     looks: Mutex<Vec<(InstanceId, WindowLook)>>,
     snaps: Mutex<bool>,
     snapping: Mutex<Option<Snapping>>,
+    tabbing: Mutex<Option<Tabbing>>,
     arrangement: Mutex<Arrangement>,
     reported: Mutex<Vec<Vec<InstanceId>>>,
     text: Mutex<Option<DeskText>>,
@@ -80,6 +83,7 @@ impl FakeWindowHost {
             looks: Mutex::default(),
             snaps: Mutex::new(true),
             snapping: Mutex::default(),
+            tabbing: Mutex::default(),
             arrangement: Mutex::default(),
             reported: Mutex::default(),
             text: Mutex::default(),
@@ -94,7 +98,7 @@ impl FakeWindowHost {
 
     /// The tray icons the desk was asked to show since the last look, in order.
     pub fn tray_icons(&self) -> Vec<Option<Vec<u8>>> {
-        core::mem::take(&mut *lock(&self.tray_icons))
+        mem::take(&mut *lock(&self.tray_icons))
     }
 
     /// What the desk's tray and About page were last asked to say.
@@ -104,18 +108,24 @@ impl FakeWindowHost {
 
     /// Whether the splash was asked to show or close, in order, since the last look.
     pub fn splashes(&self) -> Vec<bool> {
-        core::mem::take(&mut *lock(&self.splashes))
+        mem::take(&mut *lock(&self.splashes))
     }
 
     /// How app windows were asked to look, in order, since the last look.
     pub fn looks(&self) -> Vec<(InstanceId, WindowLook)> {
-        core::mem::take(&mut *lock(&self.looks))
+        mem::take(&mut *lock(&self.looks))
     }
 
     /// How windows meet each other now.
     #[must_use]
     pub fn snapping(&self) -> Option<Snapping> {
         lock(&self.snapping).clone()
+    }
+
+    /// How windows share frames now.
+    #[must_use]
+    pub fn tabbing(&self) -> Option<Tabbing> {
+        lock(&self.tabbing).clone()
     }
 
     /// The windows that belong together, as the desk said last.
@@ -130,7 +140,7 @@ impl FakeWindowHost {
 
     /// The windows that it was to report at once, for each time since the last look.
     pub fn reported(&self) -> Vec<Vec<InstanceId>> {
-        core::mem::take(&mut *lock(&self.reported))
+        mem::take(&mut *lock(&self.reported))
     }
 
     /// Makes every later request fail with `error`.
@@ -151,7 +161,7 @@ impl FakeWindowHost {
 
     /// The requests received since the last call, oldest first.
     pub fn take(&self) -> Vec<Request> {
-        std::mem::take(&mut *lock(&self.requests))
+        mem::take(&mut *lock(&self.requests))
     }
 
     /// What a window system reports once it has done what `request` asks of windows.
@@ -236,8 +246,16 @@ impl WindowHost for FakeWindowHost {
         *lock(&self.snapping) = how;
     }
 
-    fn arrange(&self, arrangement: &Arrangement) {
-        arrangement.clone_into(&mut lock(&self.arrangement));
+    fn set_tabs(&self, how: Option<Tabbing>) {
+        *lock(&self.tabbing) = how;
+    }
+
+    fn arrange(&self, arrangement: &Arrangement, out: Option<(&InstanceId, Spot)>) {
+        let before = mem::replace(&mut *lock(&self.arrangement), arrangement.clone());
+        if before.frames() != arrangement.frames() {
+            let out = out.map(|(instance, spot)| (instance.clone(), spot));
+            lock(&self.requests).push(Request::Share(arrangement.frames().to_vec(), out));
+        }
     }
 
     fn lay_out(&self, windows: &[(InstanceId, Area)]) -> Result<(), HostError> {

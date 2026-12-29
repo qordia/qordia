@@ -25,6 +25,12 @@ export interface OpenOptions extends Placement {
    * its `snapped` is empty.
    */
   snapTo?: SnapTo;
+  /**
+   * Opens it as a tab, in front, in the frame of this window, which this app controls. Not together with
+   * `position`, `size` or `snapTo`, as a tab has the place of its frame. If it cannot be a tab there now, or
+   * the other window has closed, it opens on its own, and its `tabs` is empty.
+   */
+  tabWith?: string;
 }
 
 /** An app of the desk, as FDC3 describes it, and the categories its manifest entry gives. */
@@ -37,6 +43,10 @@ export interface DeskApp extends AppMetadata {
  * The desk's app windows. An app controls its own, and with the `windows.manage` permission
  * every app's. The calls that change a window resolve once the window system has been asked; an
  * event tells when it has happened.
+ *
+ * Windows that share a frame are its tabs. `move`, `resize`, `minimize`, `maximize`, `restore`, `snap` and
+ * `unsnap` on one do it to the frame, and reject with the code `conflict` if it has a tab that this app may
+ * not control.
  */
 export interface Windows {
   /**
@@ -55,7 +65,7 @@ export interface Windows {
    */
   move(instanceId: string, position: Position, options?: { group?: boolean }): Promise<void>;
   resize(instanceId: string, size: Size): Promise<void>;
-  /** Brings a window to the front, with the keyboard. */
+  /** Brings a window to the front, also of the frame that it shares, with the keyboard. */
   focus(instanceId: string): Promise<void>;
   /**
    * Snaps a window to `side` of the window `to`: it goes there, past any other of the group that is in the
@@ -73,6 +83,20 @@ export interface Windows {
    * the code `conflict` while the user is dragging a window.
    */
   unsnap(instanceId: string): Promise<void>;
+  /**
+   * Makes a window a tab of the frame of `onto`, in front, at `index` among its tabs or last. One that has
+   * that frame already changes its place there. This app has to control both. Windows only.
+   *
+   * Rejects with the code `conflict` while the user is dragging a window, and if the user cannot change the
+   * size of one of the two; `unavailable` if windows do not share frames on this desk; and `limit_exceeded`
+   * if the frame has 32 tabs.
+   */
+  tab(instanceId: string, onto: string, index?: number): Promise<void>;
+  /**
+   * Takes a window out of the frame it shares, to `position` or a little aside from it. Does nothing if it
+   * shares none. Rejects with the code `conflict` while the user is dragging a window.
+   */
+  untab(instanceId: string, position?: Position): Promise<void>;
   /** Minimises a window, with those it is snapped to, as its title bar's button does. */
   minimize(instanceId: string): Promise<void>;
   /** Has a window fill its monitor, with the keyboard, as its title bar's button does. */
@@ -93,12 +117,13 @@ export interface Windows {
 export function createWindows(connection: Connection): Windows {
   return {
     apps: () => connection.invoke('list_apps'),
-    open: (appId, { position, size, snapTo } = {}) =>
+    open: (appId, { position, size, snapTo, tabWith } = {}) =>
       connection.invoke('launch_app', {
         appId,
         position: position && wholePosition(position),
         size: size && wholeSize(size),
         snapTo,
+        tabWith,
       }),
     close: (instanceId) => connection.invoke('close_window', { instanceId }),
     move: (instanceId, position, { group } = {}) =>
@@ -108,6 +133,12 @@ export function createWindows(connection: Connection): Windows {
     focus: (instanceId) => connection.invoke('focus_window', { instanceId }),
     snap: (instanceId, to, side) => connection.invoke('snap_window', { instanceId, to, side }),
     unsnap: (instanceId) => connection.invoke('unsnap_window', { instanceId }),
+    tab: (instanceId, onto, index) => connection.invoke('tab_window', { instanceId, onto, index }),
+    untab: (instanceId, position) =>
+      connection.invoke('untab_window', {
+        instanceId,
+        position: position && wholePosition(position),
+      }),
     minimize: (instanceId) => connection.invoke('minimize_window', { instanceId }),
     maximize: (instanceId) => connection.invoke('maximize_window', { instanceId }),
     restore: (instanceId) => connection.invoke('restore_window', { instanceId }),

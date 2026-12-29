@@ -8,6 +8,7 @@ use crate::host::HostError;
 use crate::monitor::{Area, length, pixels};
 use crate::snapping::{Piece, Side};
 use crate::spec::Kind;
+use crate::tabbing::TabAsk;
 
 /// What the host reports about a window it was asked for.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -87,6 +88,15 @@ pub enum HostEvent {
         /// What.
         what: MenuPick,
     },
+    /// The user asked something of the window, as a tab.
+    TabAsked {
+        /// Its instance.
+        instance: InstanceId,
+        /// What.
+        what: TabAsk,
+    },
+    /// The host cannot show the window as a tab of the frame it shares.
+    NotTab(InstanceId),
 }
 
 /// What a user picks in the system menu of a window.
@@ -149,6 +159,8 @@ impl HostEvent {
             | Self::CloseRequested(instance)
             | Self::PageFailed { instance, .. }
             | Self::Rebuilt(instance)
+            | Self::NotTab(instance)
+            | Self::TabAsked { instance, .. }
             | Self::Answered { instance, .. }
             | Self::Picked { instance, .. } => instance,
         }

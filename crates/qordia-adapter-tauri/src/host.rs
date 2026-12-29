@@ -137,7 +137,7 @@ impl<R: Runtime> WindowHost for TauriWindowHost<R> {
     }
 
     #[cfg(windows)]
-    fn arrange(&self, arrangement: &Arrangement) {
+    fn arrange(&self, arrangement: &Arrangement, _out: Option<(&InstanceId, Spot)>) {
         snapping::arrange(&self.app, arrangement);
     }
 

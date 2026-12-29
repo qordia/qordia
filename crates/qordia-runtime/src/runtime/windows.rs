@@ -16,7 +16,7 @@ use serde_json::Value;
 
 use super::Runtime;
 use super::agents::approval_wait;
-use super::grouping::Beside;
+use super::grouping::Joins;
 use crate::error::RuntimeError;
 use crate::events::Event;
 
@@ -30,8 +30,8 @@ pub(super) struct Start {
     pub(super) state: Option<Value>,
     /// The agent that opens it, if one does.
     pub(super) by: Option<AppId>,
-    /// The window that it opens snapped to, at `spot`.
-    pub(super) beside: Option<Beside>,
+    /// The window that it opens with.
+    pub(super) joins: Option<Joins>,
 }
 
 /// What belongs to a window of an app, or of a module.
@@ -42,8 +42,8 @@ pub(super) struct Owned {
     pub(super) state: Option<Value>,
     /// When the desk asked for it, until its page first joins the agent.
     pub(super) asked: Option<Timestamp>,
-    /// The window to snap it to once it is open.
-    beside: Option<Beside>,
+    /// The window that it opens with.
+    pub(super) joins: Option<Joins>,
 }
 
 impl Owned {
@@ -53,7 +53,7 @@ impl Owned {
             user,
             state: None,
             asked: None,
-            beside: None,
+            joins: None,
         }
     }
 }
@@ -92,7 +92,7 @@ impl Runtime {
                 user,
                 state: start.state,
                 asked: Some(self.ports.clock.now()),
-                beside: start.beside,
+                joins: start.joins.or(spec.tab.then_some(Joins::Frame(None))),
             };
             lock(&self.owned).insert(instance.clone(), owned);
             if let Some(by) = &start.by {
@@ -125,6 +125,7 @@ impl Runtime {
     ) -> Result<WindowSpec, RuntimeError> {
         let content =
             content(&app.source).ok_or_else(|| RuntimeError::NoWindows(app.id.clone()))?;
+        let is_tab = self.registry().arrangement().tabs(instance).is_some();
         Ok(WindowSpec {
             kind: Kind::App,
             app: app.id.clone(),
@@ -139,6 +140,7 @@ impl Runtime {
             spot: start.spot,
             size: start.size.unwrap_or(app.size),
             maximised: start.maximised,
+            tab: is_tab || matches!(start.joins, Some(Joins::Frame(_))),
             resizable: app.resizable,
             keyboard: if start.by.is_none() {
                 Keyboard::AtOnce
@@ -194,6 +196,7 @@ impl Runtime {
         window: &Window,
         channel: Option<String>,
     ) -> Result<WindowInfo, RuntimeError> {
+        let (snapped, tabs, is_in_front) = self.belongs_with(&window.instance);
         Ok(WindowInfo {
             instance_id: window.instance.to_string(),
             app_id: window.app.to_string(),
@@ -202,7 +205,9 @@ impl Runtime {
             size: window.state.size.into(),
             focused: window.state.focused,
             channel,
-            snapped: self.snapped_to(&window.instance),
+            snapped,
+            tabs,
+            shown: is_in_front && !window.state.minimised,
             state: window.state.for_apps(),
         })
     }
@@ -253,6 +258,8 @@ impl Runtime {
                 MenuPick::SnapTo { to, side } => self.snap_asked(instance, to, *side),
                 MenuPick::LeaveGroup => self.leave_asked(instance),
             },
+            HostEvent::TabAsked { instance, what } => self.tab_asked(instance, what),
+            HostEvent::NotTab(instance) => self.not_tab(instance),
             HostEvent::DragBegan(_) => self.drag_began(),
             HostEvent::DragEnded { instance, end } => self.drag_ended(instance, end),
             _ => {}
@@ -312,10 +319,7 @@ impl Runtime {
         self.dress_new(&instance);
         self.publish(&[WindowEventType::AppLaunched], &window)?;
         self.close_if_over(&instance);
-        let beside = lock(&self.owned)
-            .get_mut(&instance)
-            .and_then(|own| own.beside.take());
-        if let Some(place) = beside.and_then(|beside| self.snap_or_stay(&instance, &beside)) {
+        if let Some(place) = self.join_opened(&instance) {
             // The host has yet to report it.
             (window.state.corner, window.state.size) = place;
         }

@@ -46,11 +46,7 @@ impl Runtime {
     }
 
     /// Has windows snap together as the settings have it. If they no longer do, no group stays.
-    pub(in crate::runtime) fn snap_as_set(&self) {
-        // The windows of a user who has signed out stay as they had them until they are saved.
-        if self.owner().is_none() {
-            return;
-        }
+    pub(super) fn snap_as_set(&self) {
         let how = self.snap_distance().map(|distance| Snapping {
             distance,
             menu: snap_menu(&self.texts()),

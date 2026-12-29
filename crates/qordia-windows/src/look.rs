@@ -3,6 +3,8 @@
 use qordia_core::Srgb8;
 use qordia_types::theme_v1::Backdrop;
 
+use crate::tabbing::TabLook;
+
 /// What tells an app's window from the desk's others.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WindowLook {
@@ -16,6 +18,8 @@ pub struct WindowLook {
     pub border: Option<Srgb8>,
     /// The menu its user changes its user channel in, where windows have a menu of the system's.
     pub menu: Option<ChannelMenu>,
+    /// How its tab looks, where it shares a frame.
+    pub tab: TabLook,
 }
 
 /// The icon of a user channel: its number on its colour.

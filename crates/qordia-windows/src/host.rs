@@ -11,6 +11,7 @@ use crate::monitor::{Area, Monitor};
 use crate::placement::Placement;
 use crate::snapping::Snapping;
 use crate::spec::WindowSpec;
+use crate::tabbing::Tabbing;
 use crate::text::{DeskText, Question, StoppedText};
 
 /// The `WindowHost` port: creates, places and closes native windows. `qordia-adapter-tauri`
@@ -101,7 +102,8 @@ pub trait WindowHost: Send + Sync {
     fn press(&self, instance: &InstanceId, button: TitleButton) -> Result<(), HostError>;
 
     /// Requests that the window of `instance` show, leaving the keyboard where it is where the
-    /// system allows, or hide. Hiding does not close it.
+    /// system allows, or hide. Hiding does not close it. An app's that was to open as a tab shows this way
+    /// too, if it is to have a frame of its own after all.
     ///
     /// # Errors
     ///
@@ -167,9 +169,18 @@ pub trait WindowHost: Send + Sync {
     /// first call, not at all.
     fn snap(&self, _how: Option<Snapping>) {}
 
-    /// Notes which windows belong together from now on. They move as one as the user drags them, come to
-    /// the front together, and minimise and come back together. The host moves none for it.
-    fn arrange(&self, _arrangement: &Arrangement) {}
+    /// Has windows share frames as `how` says from now on, or with `None`, as before the first call, not at
+    /// all.
+    fn set_tabs(&self, _how: Option<Tabbing>) {}
+
+    /// Notes which windows belong together from now on. Those of a group move as one as the user drags
+    /// them, come to the front together, and minimise and come back together. The host moves none for it.
+    ///
+    /// Those that share a frame are its tabs, and the host reports of each where that frame is. The first
+    /// two get the frame where the one is that the groups know it by, and one that is left alone keeps its
+    /// place. One that leaves goes to the spot in `out`, if that is about it, and else stays there too. The
+    /// host reports [`HostEvent::NotTab`] of one that it cannot put in its frame.
+    fn arrange(&self, _arrangement: &Arrangement, _out: Option<(&InstanceId, Spot)>) {}
 
     /// Requests that each of `windows` go where the user is then to see it, all in one step. One that is
     /// minimised or maximised stays so, and where it is. The host reports

@@ -9,7 +9,7 @@ use qordia_manifest::Manifest;
 use qordia_permissions::Command;
 use qordia_runtime::Caller;
 use qordia_types::audit_event_v1::ApprovalAnswer;
-use qordia_windows::{ChannelIcon, ChannelMenu, HostEvent, MenuPick, WindowLook};
+use qordia_windows::{ChannelIcon, ChannelMenu, HostEvent, MenuPick, TabLook, WindowLook};
 use serde_json::{Value, json};
 
 use crate::agent_tools::call;
@@ -38,7 +38,7 @@ pub(crate) fn looks_of(desk: &Desk, instance: &InstanceId) -> Vec<WindowLook> {
 }
 
 /// How the window of `instance` was last asked to look, since the last look.
-fn look(desk: &Desk, instance: &InstanceId) -> Option<WindowLook> {
+pub(crate) fn look(desk: &Desk, instance: &InstanceId) -> Option<WindowLook> {
     looks_of(desk, instance).pop()
 }
 
@@ -53,7 +53,7 @@ fn showing(channels: &Value) -> Manifest {
 }
 
 /// The user picks `channel` in the system menu of the window of `instance`.
-fn pick(desk: &Desk, instance: &InstanceId, channel: Option<&str>) {
+pub(crate) fn pick(desk: &Desk, instance: &InstanceId, channel: Option<&str>) {
     let picked = HostEvent::Picked {
         instance: instance.clone(),
         what: MenuPick::Channel(channel.map(str::to_owned)),
@@ -204,6 +204,11 @@ fn an_app_may_leave_its_channel_out() {
         by_agent: false,
         icon: None,
         border: None,
+        tab: TabLook {
+            title: "Blotter".to_owned(),
+            icon: None,
+            channel: None,
+        },
         menu: None,
     };
     assert_eq!(look(&desk, &blotter), Some(plain.clone()));

@@ -2,10 +2,16 @@
 
 use qordia_core::InstanceId;
 
-use super::{Lifecycle, WindowRegistry};
+use super::{Lifecycle, Window, WindowRegistry};
+use crate::WindowError;
 use crate::arrangement::{Arrangement, Places};
-use crate::event::DragEnd;
-use crate::monitor::Monitor;
+use crate::event::{DragEnd, WindowState};
+use crate::geometry::Corner;
+use crate::monitor::{Monitor, bring_back, own_place, pixels};
+
+/// How far from its frame a window goes that leaves it, in logical pixels: enough to see the title bars of
+/// both.
+const APART: u32 = 32;
 
 impl WindowRegistry {
     /// Which windows are snapped together.
@@ -44,6 +50,32 @@ impl WindowRegistry {
         self.arrangement.part();
     }
 
+    /// Makes the window of `instance` a tab of the frame of `onto`, as [`Arrangement::tab`] does.
+    ///
+    /// # Errors
+    ///
+    /// [`WindowError`] unless both are open, or if the frame has as many tabs as it may.
+    pub fn tab(
+        &mut self,
+        instance: &InstanceId,
+        onto: &InstanceId,
+        index: Option<usize>,
+    ) -> Result<(), WindowError> {
+        self.window(instance)?;
+        self.window(onto)?;
+        Ok(self.arrangement.tab(instance, onto, index)?)
+    }
+
+    /// Takes the window of `instance` out of the frame it shares, if it does.
+    pub fn untab(&mut self, instance: &InstanceId) {
+        self.arrangement.untab(instance);
+    }
+
+    /// Brings the window of `instance` to the front of the frame it shares, if it does.
+    pub fn show(&mut self, instance: &InstanceId) {
+        self.arrangement.show(instance);
+    }
+
     /// Has no window share its frame with another any more.
     pub fn unshare(&mut self) {
         self.arrangement.unshare();
@@ -77,5 +109,28 @@ impl WindowRegistry {
             _ => None,
         };
         shown.filter_map(place).collect()
+    }
+}
+
+impl Window {
+    /// Where its top left corner goes as it leaves the frame it shares, so that the user sees both and can
+    /// reach it on one of `monitors`.
+    #[must_use]
+    pub fn apart(&self, monitors: &[Monitor]) -> Corner {
+        let own = own_place(self, monitors);
+        let (corner, size) = own.map_or(self.own, |(_, corner, size)| (corner, size));
+        let by = pixels(APART, corner.dpi);
+        let corner = Corner {
+            x: corner.x.saturating_add_unsigned(by),
+            y: corner.y.saturating_add_unsigned(by),
+            ..corner
+        };
+        let there = WindowState {
+            corner,
+            size,
+            maximised: false,
+            ..self.state
+        };
+        bring_back(&there, monitors).unwrap_or(corner)
     }
 }

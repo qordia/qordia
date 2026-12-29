@@ -100,6 +100,7 @@ impl Runtime {
             spot: None,
             size: window.map_or(Size::DEFAULT, |window| window.size),
             maximised: false,
+            tab: false,
             resizable: window.is_none_or(|window| window.resizable),
             keyboard: match window {
                 Some(window) if !window.focusable => Keyboard::Never,

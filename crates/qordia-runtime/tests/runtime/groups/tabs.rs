@@ -45,7 +45,7 @@ fn id(layout: &WorkspaceSnapshot, app: &str) -> String {
 
 /// A desk whose last layout has a ladder and the blotter in one frame, the blotter in front, and the chart
 /// snapped to that frame. `change` may make it another.
-fn with_tabs(change: impl FnOnce(&mut WorkspaceSnapshot)) -> Desk {
+pub(super) fn with_tabs(change: impl FnOnce(&mut WorkspaceSnapshot)) -> Desk {
     let (desk, _) = snapped();
     let ladder = open(&desk, "ladder");
     move_to(&desk, &ladder, 10, 0);
@@ -64,7 +64,7 @@ fn with_tabs(change: impl FnOnce(&mut WorkspaceSnapshot)) -> Desk {
 }
 
 /// The windows of each frame that the host has, and the one in front.
-fn frames(desk: &Desk) -> Vec<(Vec<InstanceId>, InstanceId)> {
+pub(super) fn frames(desk: &Desk) -> Vec<(Vec<InstanceId>, InstanceId)> {
     let arrangement = desk.host.arrangement();
     let frames = arrangement.frames().iter();
     let frames = frames.map(|tabs| (tabs.windows().to_vec(), tabs.shown().clone()));

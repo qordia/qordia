@@ -1,10 +1,11 @@
 //! What the fake window host is asked for, and what a window system reports of it.
 
 use std::collections::BTreeMap;
+use std::mem;
 
 use qordia_core::InstanceId;
 
-use crate::arrangement::Arrangement;
+use crate::arrangement::{Arrangement, Tabs};
 use crate::edge::Strip;
 use crate::event::{HostEvent, WindowState};
 use crate::geometry::{Corner, Position, Size};
@@ -45,6 +46,8 @@ pub enum Request {
     Reserve(InstanceId, Option<Strip>),
     /// `WindowHost::lay_out`.
     LayOut(Vec<(InstanceId, Area)>),
+    /// `WindowHost::arrange`, with other frames than before.
+    Share(Vec<Tabs>, Option<(InstanceId, Spot)>),
     /// `WindowHost::show_apps`.
     ShowApps(bool),
     /// `WindowHost::show_sign_in`.
@@ -56,7 +59,7 @@ pub enum Request {
 }
 
 /// A window that the fake host was asked for.
-#[derive(Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 struct Shown {
     /// Its own place: where it is, or goes back to from being maximised.
     own: (Corner, Size),
@@ -118,6 +121,32 @@ impl Desktop {
         request: &Request,
         arrangement: &Arrangement,
     ) -> Vec<HostEvent> {
+        let mut events = self.does(request, arrangement);
+        let placed = |event: &HostEvent| match event {
+            HostEvent::Placed { instance, .. } | HostEvent::Minimised(instance) => {
+                Some(instance.clone())
+            }
+            _ => None,
+        };
+        let placed: Vec<InstanceId> = events.iter().filter_map(placed).collect();
+        for instance in placed {
+            events.extend(self.share(arrangement.sharing(&instance), &instance));
+        }
+        events
+    }
+
+    /// Those of `tabs`, which share the frame of `instance`, are where it is from now on.
+    fn share(&mut self, tabs: &[InstanceId], instance: &InstanceId) -> Vec<HostEvent> {
+        let frame = self.window(instance).clone();
+        let elsewhere = tabs.iter().filter_map(|tab| {
+            let window = self.window(tab);
+            let before = mem::replace(window, frame.clone());
+            (before != frame).then(|| window.report(tab))
+        });
+        elsewhere.collect()
+    }
+
+    fn does(&mut self, request: &Request, arrangement: &Arrangement) -> Vec<HostEvent> {
         match request {
             Request::Open(spec) => self.opened(spec),
             Request::Rebuild(spec, _) => vec![HostEvent::Rebuilt(spec.instance.clone())],
@@ -137,6 +166,15 @@ impl Desktop {
                 events
             }
             Request::Press(instance, button) => self.pressed(instance, *button, arrangement),
+            Request::Share(frames, out) => {
+                let mut events = out.as_ref().map_or_else(Vec::new, |(left, spot)| {
+                    self.put(left, |own| own.0 = corner(*spot))
+                });
+                for tabs in frames {
+                    events.extend(self.share(tabs.windows(), tabs.known_as()));
+                }
+                events
+            }
             Request::LayOut(windows) => {
                 let each = windows.iter().flat_map(|(instance, area)| {
                     let window = self.window(instance);
@@ -223,7 +261,7 @@ impl Desktop {
         &mut self,
         to: Option<&InstanceId>,
     ) -> impl Iterator<Item = HostEvent> + use<> {
-        let last = core::mem::replace(&mut self.focused, to.cloned());
+        let last = mem::replace(&mut self.focused, to.cloned());
         let blurred = last.filter(|last| Some(last) != to);
         let blurred = blurred.map(|instance| (instance, false));
         let given = to.map(|instance| (instance.clone(), true));

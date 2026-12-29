@@ -2,8 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use qordia_core::{InstanceId, lock};
-use qordia_modules::TABS;
+use qordia_core::InstanceId;
 use qordia_types::workspace_v2::{SavedTabs, SavedWindow};
 use qordia_windows::{Corner, Monitor, Saved, Size, restore_together};
 
@@ -13,21 +12,6 @@ use super::Runtime;
 type Opening = [(SavedWindow, InstanceId)];
 
 impl Runtime {
-    /// Whether windows can be tabs of one frame, as the settings have it now and on this host.
-    fn has_tabs(&self) -> bool {
-        self.ports.host.snaps() && self.is_on(TABS)
-    }
-
-    /// Has windows share frames as the settings have it. If they no longer do, each gets its own back.
-    pub(in crate::runtime) fn share_as_set(&self) {
-        // The windows of a user who has signed out stay as they had them until they are saved.
-        if self.owner().is_some() && !self.has_tabs() {
-            let mut grouping = lock(&self.grouping);
-            self.registry().unshare();
-            self.tell_groups(&mut grouping);
-        }
-    }
-
     /// Makes the frames `tabs` of a layout, whose `windows` are about to open. Where windows share none,
     /// each opens alone.
     pub(in crate::runtime) fn share_saved(&self, tabs: &[SavedTabs], windows: &Opening) {

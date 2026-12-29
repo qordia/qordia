@@ -20,6 +20,7 @@ mod protection;
 mod registry;
 mod snapping;
 mod spec;
+mod tabbing;
 mod text;
 mod together;
 
@@ -42,6 +43,7 @@ pub use protection::Protection;
 pub use registry::{Change, Window, WindowRegistry};
 pub use snapping::{Piece, Side, SnapMenu, Snapping, close_up};
 pub use spec::{Content, Keyboard, Kind, PageFont, PageTheme, Storage, Style, WindowSpec};
+pub use tabbing::{TabAsk, TabLook, TabText, Tabbing};
 pub use text::{AgentAction, AgentText, AgentsText, DeskText, Question, StoppedText};
 pub use together::{Saved, gather, move_together, restore_together, snap_to};
 

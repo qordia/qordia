@@ -4,6 +4,7 @@
 mod asked;
 mod called;
 mod saved;
+mod tabbed;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::mem;
@@ -11,12 +12,13 @@ use std::mem;
 use qordia_core::{InstanceId, lock};
 use qordia_types::windows_v1::WindowEventType;
 use qordia_windows::{
-    Area, Arrangement, DragEnd, Monitor, Piece, WindowState, bring_back, close_up, gather,
+    Area, Arrangement, DragEnd, Monitor, Piece, Spot, Tabs, WindowState, bring_back, close_up,
+    gather,
 };
 
 use super::Runtime;
 use crate::error::RuntimeError;
-pub(super) use asked::Beside;
+pub(super) use called::Joins;
 
 /// The windows of groups, by instance.
 type Grouped = BTreeMap<InstanceId, WindowState>;
@@ -44,9 +46,16 @@ pub(super) struct Grouping {
 impl Grouping {
     /// Whether a window can be snapped to another now, or moved with its group.
     fn is_ready(&self) -> Result<(), RuntimeError> {
-        if !self.snaps {
+        if self.snaps {
+            self.is_free()
+        } else {
             Err(RuntimeError::NoSnapping)
-        } else if self.held {
+        }
+    }
+
+    /// Whether the user has hold of no window, whose drag would undo what else changes them now.
+    fn is_free(&self) -> Result<(), RuntimeError> {
+        if self.held {
             Err(RuntimeError::CannotSnap)
         } else {
             Ok(())
@@ -55,6 +64,15 @@ impl Grouping {
 }
 
 impl Runtime {
+    /// Has windows belong together as the settings have it.
+    pub(super) fn together_as_set(&self) {
+        // The windows of a user who has signed out stay as they had them until they are saved.
+        if self.owner().is_some() {
+            self.snap_as_set();
+            self.share_as_set();
+        }
+    }
+
     /// The user took hold of a window, or of its edge.
     pub(super) fn drag_began(&self) {
         lock(&self.grouping).held = true;
@@ -98,24 +116,38 @@ impl Runtime {
         self.tell_groups(&mut lock(&self.grouping));
     }
 
-    /// The instances of the windows that are snapped together with that of `instance`.
-    pub(super) fn snapped_to(&self, instance: &InstanceId) -> Vec<String> {
+    /// The windows that are snapped together with that of `instance`, and those that share its frame, itself
+    /// among them, in the order of their tabs, or none if it has a frame of its own. And whether it is in
+    /// front there.
+    pub(super) fn belongs_with(&self, instance: &InstanceId) -> (Vec<String>, Vec<String>, bool) {
         let registry = self.registry();
-        let beside = registry.arrangement().beside(instance);
-        beside.map(ToString::to_string).collect()
+        let arrangement = registry.arrangement();
+        let beside = arrangement.beside(instance).map(ToString::to_string);
+        let tabs = arrangement.tabs(instance).into_iter();
+        let tabs = tabs.flat_map(Tabs::windows).map(ToString::to_string);
+        let is_in_front = arrangement.front(instance) == instance;
+        (beside.collect(), tabs.collect(), is_in_front)
     }
 
-    /// Tells the host which windows belong together, if that has changed, and of each that has others with
-    /// it now, those who may control it.
+    /// Tells the host which windows belong together, if that has changed, and those who may control one that
+    /// has others with it now, or that came to the front of its frame or went behind another.
     fn tell_groups(&self, grouping: &mut Grouping) {
+        self.tell_of_groups(grouping, None);
+    }
+
+    /// As [`Self::tell_groups`], when the window in `out` leaves its frame and goes to that spot.
+    fn tell_of_groups(&self, grouping: &mut Grouping, out: Option<(&InstanceId, Spot)>) {
         let now = self.registry().arrangement().clone();
         if now == grouping.told {
             return;
         }
-        self.ports.host.arrange(&now);
+        self.ports.host.arrange(&now, out);
         let before = mem::replace(&mut grouping.told, now);
         for instance in grouping.told.changed_from(&before) {
             self.tell_of(&instance, WindowEventType::WindowArranged);
+        }
+        for instance in grouping.told.turned_from(&before) {
+            self.tell_of(&instance, WindowEventType::WindowStateChanged);
         }
     }
 

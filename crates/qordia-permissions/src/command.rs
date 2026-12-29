@@ -84,6 +84,10 @@ pub enum Command {
     SnapWindow,
     /// Take a window out of the group it is snapped to.
     UnsnapWindow,
+    /// Make a window a tab of the frame of another.
+    TabWindow,
+    /// Take a window out of the frame it shares.
+    UntabWindow,
     /// Put an app's window on a user channel, or on none.
     JoinChannel,
     /// Show or hide the calling module's window.
@@ -281,7 +285,9 @@ impl Command {
                 | Self::ResizeWindow
                 | Self::RestoreWindow
                 | Self::SnapWindow
+                | Self::TabWindow
                 | Self::UnsnapWindow
+                | Self::UntabWindow
         )
     }
 }

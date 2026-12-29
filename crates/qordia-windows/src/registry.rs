@@ -257,27 +257,21 @@ impl WindowRegistry {
                 self.remove(instance);
                 return Ok(Change::Failed(instance.clone()));
             }
-            // Whoever owns a window decides what the user closing it means, and what to do about its
-            // page and its channel.
-            (
-                _,
-                HostEvent::CloseRequested(_)
-                | HostEvent::PageFailed { .. }
-                | HostEvent::Rebuilt(_)
-                | HostEvent::Answered { .. }
-                | HostEvent::Picked { .. }
-                | HostEvent::DragBegan(_)
-                | HostEvent::DragEnded { .. },
-            )
-            | (Lifecycle::Opening, _) => return Ok(Change::Ignored),
+            (Lifecycle::Opening, _) => return Ok(Change::Ignored),
+            (Lifecycle::Open(_), HostEvent::Opened { .. } | HostEvent::OpenFailed { .. }) => {
+                return Err(WindowError::IllegalTransition(instance.clone()));
+            }
             (Lifecycle::Open(state), HostEvent::Closed(_)) => {
                 let window = entry.window(instance, state);
                 self.remove(instance);
                 return Ok(Change::Closed(window));
             }
             (Lifecycle::Open(state), _) => {
-                let next = after(state, event);
-                let next = next.ok_or_else(|| WindowError::IllegalTransition(instance.clone()))?;
+                // Whoever owns a window decides what the user closing it means, and what to do about its
+                // page, its channel and its frame.
+                let Some(next) = after(state, event) else {
+                    return Ok(Change::Ignored);
+                };
                 (Some(state), next)
             }
         };
@@ -319,16 +313,6 @@ impl WindowRegistry {
 /// state.
 const fn after(state: WindowState, event: &HostEvent) -> Option<WindowState> {
     Some(match *event {
-        HostEvent::Opened { .. }
-        | HostEvent::OpenFailed { .. }
-        | HostEvent::Closed(_)
-        | HostEvent::CloseRequested(_)
-        | HostEvent::PageFailed { .. }
-        | HostEvent::Rebuilt(_)
-        | HostEvent::Answered { .. }
-        | HostEvent::Picked { .. }
-        | HostEvent::DragBegan(_)
-        | HostEvent::DragEnded { .. } => return None,
         HostEvent::Minimised(_) => WindowState {
             minimised: true,
             ..state
@@ -350,6 +334,18 @@ const fn after(state: WindowState, event: &HostEvent) -> Option<WindowState> {
             focused: state.focused,
         },
         HostEvent::Focused { focused, .. } => WindowState { focused, ..state },
+        HostEvent::Opened { .. }
+        | HostEvent::OpenFailed { .. }
+        | HostEvent::Closed(_)
+        | HostEvent::CloseRequested(_)
+        | HostEvent::PageFailed { .. }
+        | HostEvent::Rebuilt(_)
+        | HostEvent::Answered { .. }
+        | HostEvent::Picked { .. }
+        | HostEvent::DragBegan(_)
+        | HostEvent::DragEnded { .. }
+        | HostEvent::TabAsked { .. }
+        | HostEvent::NotTab(_) => return None,
     })
 }
 

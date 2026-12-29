@@ -4,12 +4,34 @@ use qordia_core::{AppId, InstanceId, lock};
 use qordia_manifest::App;
 use qordia_permissions::Principal;
 use qordia_types::windows_v1 as wire;
-use qordia_windows::{Position, Side, Size, Spot, WindowError, move_together};
+use qordia_windows::{Corner, Position, Side, Size, Spot, WindowError, move_together};
+use serde::Deserialize;
+use serde_json::Value;
 
 use super::Runtime;
 use super::asked::Beside;
 use crate::error::RuntimeError;
+use crate::runtime::calls::read;
 use crate::runtime::windows::Start;
+
+/// How a window belongs to another as soon as it is open.
+#[derive(Debug)]
+pub(in crate::runtime) enum Joins {
+    /// It is snapped to it, and opens there.
+    Side(Beside),
+    /// It opens hidden, as a tab: of the frame of this one, or of that which its layout has.
+    Frame(Option<InstanceId>),
+}
+
+/// Where a call opens a window.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Opens {
+    position: Option<wire::Position>,
+    size: Option<wire::Size>,
+    snap_to: Option<wire::SnapTo>,
+    tab_with: Option<String>,
+}
 
 impl Runtime {
     /// The app or module of the window `me` snaps that of `instance` to `side` of that of `to`.
@@ -30,39 +52,58 @@ impl Runtime {
         self.snap(instance, &beside).map(drop)
     }
 
-    /// How a window of `app` starts that `who`, from the window `me`, opens with content of `size`, at
-    /// `position` or beside another as `snap_to` says.
+    /// How a window of `app` starts that `who`, from the window `me`, opens where `args` says.
     pub(in crate::runtime) fn start_of(
         &self,
         me: &InstanceId,
         who: Principal<'_>,
         app: &AppId,
-        size: Option<wire::Size>,
-        position: Option<wire::Position>,
-        snap_to: Option<wire::SnapTo>,
+        args: &Value,
     ) -> Result<Start, RuntimeError> {
-        let position = position.map(Position::try_from).transpose()?;
+        let opens: Opens = read(args)?;
+        let position = opens.position.map(Position::try_from).transpose()?;
         let start = Start {
             spot: position.map(Spot::Position),
-            size: size.map(Size::try_from).transpose()?,
+            size: opens.size.map(Size::try_from).transpose()?,
             ..Start::default()
         };
-        let Some(wire::SnapTo { instance_id, side }) = snap_to else {
-            return Ok(start);
-        };
-        if start.spot.is_some() {
-            let why = "a window opens at a `position` or with `snapTo`, not both";
-            return Err(RuntimeError::BadCall(why.to_owned()));
+        let is_placed = start.spot.is_some();
+        match (opens.snap_to, opens.tab_with) {
+            (None, None) => Ok(start),
+            (Some(wire::SnapTo { instance_id, side }), None) if !is_placed => {
+                let app = self.app(app)?;
+                let to = self.still_there(who, &instance_id)?;
+                Ok(match to {
+                    Some(to) => self.start_beside(me, app, start, to, side.into()),
+                    None => start,
+                })
+            }
+            (None, Some(with)) if !is_placed && start.size.is_none() => Ok(Start {
+                joins: self
+                    .still_there(who, &with)?
+                    .map(|with| Joins::Frame(Some(with))),
+                ..start
+            }),
+            _ => {
+                let why = "a window opens at a `position`, with `snapTo` or with `tabWith`, which gives it its `size` too";
+                Err(RuntimeError::BadCall(why.to_owned()))
+            }
         }
-        let app = self.app(app)?;
-        let to = match self.app_window(who, &instance_id) {
+    }
+
+    /// The app instance `id` names, whose window `who` must be allowed to control, unless it has closed.
+    fn still_there(
+        &self,
+        who: Principal<'_>,
+        id: &str,
+    ) -> Result<Option<InstanceId>, RuntimeError> {
+        match self.app_window(who, id) {
             Err(error @ RuntimeError::Window(WindowError::UnknownInstance(_))) => {
                 tracing::info!(%error, "a window opens on its own");
-                return Ok(start);
+                Ok(None)
             }
-            to => to?,
-        };
-        Ok(self.start_beside(me, app, start, to, side.into()))
+            window => window.map(Some),
+        }
     }
 
     /// `start` of a window of `app` that `me` opens at `edge` of that of `to`. If it cannot be snapped there
@@ -88,7 +129,7 @@ impl Runtime {
             Ok((corner, size)) => Start {
                 spot: Some(Spot::Corner(corner)),
                 size: Some(size),
-                beside: Some(beside),
+                joins: Some(Joins::Side(beside)),
                 ..start
             },
             Err(error) => {
@@ -96,6 +137,23 @@ impl Runtime {
                 start
             }
         }
+    }
+
+    /// Has the window of `instance`, which has just opened, belong to the one that it was to open with.
+    /// Answers where that puts it.
+    pub(in crate::runtime) fn join_opened(&self, instance: &InstanceId) -> Option<(Corner, Size)> {
+        let mut owned = lock(&self.owned);
+        let joins = owned.get_mut(instance)?.joins.take()?;
+        drop(owned);
+        let onto = match joins {
+            Joins::Side(beside) => return self.snap_or_stay(instance, &beside),
+            Joins::Frame(onto) => onto,
+        };
+        if !self.tab_or_show(instance, onto.as_ref()) {
+            return None;
+        }
+        let frame = self.registry().window(&onto?).ok()?.state;
+        Some((frame.corner, frame.size))
     }
 
     /// `who` moves the window of `instance` to `position`, and those snapped to it along.
