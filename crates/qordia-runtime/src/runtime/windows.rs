@@ -236,6 +236,8 @@ impl Runtime {
             HostEvent::ChannelPicked { instance, channel } => {
                 self.channel_picked(instance, channel.as_deref());
             }
+            HostEvent::DragBegan(_) => self.drag_began(),
+            HostEvent::DragEnded { instance, end } => self.drag_ended(instance, end),
             _ => {}
         }
         self.on_page_event(event);
@@ -295,6 +297,7 @@ impl Runtime {
         self.check_splash();
         if opened_or_gone {
             self.check_empty();
+            self.groups_changed();
         }
         Ok(())
     }

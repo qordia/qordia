@@ -1,10 +1,12 @@
 //! The registry's lifecycle, caps and ids, with a property over any event sequence.
 
+mod groups;
 mod places;
 
 use super::*;
+use crate::event::PageFailure;
 use crate::geometry::{Corner, Size};
-use crate::host::{HostError, PageFailure};
+use crate::host::HostError;
 use crate::monitor::Area;
 use proptest::prelude::*;
 use qordia_core::CoreError;
@@ -27,6 +29,7 @@ const STATE: WindowState = WindowState {
         width: 1024,
         height: 798,
     },
+    minimised: false,
     maximised: false,
     focused: true,
 };
@@ -148,6 +151,7 @@ fn an_open_window_keeps_what_the_host_last_reported() {
         },
         size: Size::MIN,
         seen: STATE.seen,
+        minimised: false,
         maximised: true,
         focused: true,
     };

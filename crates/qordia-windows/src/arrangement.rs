@@ -14,7 +14,8 @@ const CONTACT: u32 = 24;
 /// The windows of a group.
 type Group = BTreeSet<InstanceId>;
 
-/// What the user sees of each window that shows at its own place, neither minimised nor maximised.
+/// What the user sees of each window that shows at its own place, neither minimised, maximised nor
+/// full screen.
 pub type Places = BTreeMap<InstanceId, Area>;
 
 /// The groups of windows that are snapped together: each of two or more, and of
@@ -22,6 +23,8 @@ pub type Places = BTreeMap<InstanceId, Area>;
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Arrangement {
     groups: Vec<Group>,
+    /// Of each group that the user has moved, the window that [`Self::scaled_by`] answers.
+    scaled: BTreeSet<InstanceId>,
 }
 
 impl Arrangement {
@@ -36,6 +39,22 @@ impl Arrangement {
         let group = self.groups.iter().find(|group| group.contains(instance));
         let all = group.into_iter().flatten();
         all.filter(move |other| *other != instance)
+    }
+
+    /// The window whose monitor's scale all of the group of `instance` has, as it may lie across two.
+    #[must_use]
+    pub fn scaled_by<'a>(&'a self, instance: &'a InstanceId) -> &'a InstanceId {
+        let mut others = self.others(instance);
+        let scaled = others.find(|other| self.scaled.contains(*other));
+        scaled.unwrap_or(instance)
+    }
+
+    /// Notes that [`Self::scaled_by`] is `instance` for its group, now that the user has moved it.
+    pub fn scale_by(&mut self, instance: &InstanceId) {
+        let group = self.take(instance);
+        self.scaled.retain(|scaled| !group.contains(scaled));
+        self.scaled.insert(instance.clone());
+        self.keep(group);
     }
 
     /// The windows that have other ones with them than in `before`.
@@ -100,6 +119,7 @@ impl Arrangement {
     pub fn leave(&mut self, instance: &InstanceId) {
         let mut group = self.take(instance);
         group.remove(instance);
+        self.scaled.remove(instance);
         self.keep(group);
     }
 
@@ -139,6 +159,8 @@ impl Arrangement {
         debug_assert!(group.len() <= Limit::WindowsPerGroup.max());
         if group.len() > 1 {
             self.groups.push(group);
+        } else {
+            self.scaled.retain(|scaled| !group.contains(scaled));
         }
     }
 }

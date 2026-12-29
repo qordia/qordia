@@ -62,14 +62,21 @@ impl Runtime {
             .collect()
     }
 
+    /// The monitors, unless they have changed and windows are yet to be brought back.
+    pub(super) fn settled_monitors(&self) -> Option<Vec<Monitor>> {
+        let monitors = lock(&self.monitors);
+        (monitors.settling == 0).then(|| monitors.seen.clone())
+    }
+
     /// Brings windows back from a monitor that is gone, has each module window that keeps a strip
     /// keep it again, and tells the modules the monitors changed. The window system may bring
-    /// windows back itself, so it has until the next tick. A host that cannot tell the monitors
-    /// changes nothing.
+    /// windows back itself, so it has until the next tick. While the user has hold of a window, that
+    /// waits. A host that cannot tell the monitors changes nothing.
     pub(super) fn check_monitors(&self) {
         let now = self.ports.host.monitors();
+        let is_held = self.is_window_held();
         let mut monitors = lock(&self.monitors);
-        if now.is_empty() || monitors.note(&now, SETTLING) {
+        if now.is_empty() || monitors.note(&now, SETTLING) || is_held {
             return;
         }
         let settling = monitors.settling;
@@ -80,7 +87,9 @@ impl Runtime {
         let tell = !monitors.settled.is_empty() && monitors.settled != now;
         monitors.settled.clone_from(&now);
         drop(monitors);
-        let open: Vec<Window> = self.registry().open_windows().collect();
+        let back = self.bring_back_groups(&now);
+        let mut open: Vec<Window> = self.registry().open_windows().collect();
+        open.retain(|window| !back.contains(&window.instance));
         for window in open {
             if let Some(corner) = bring_back(&window.state, &now) {
                 // It may have just closed.

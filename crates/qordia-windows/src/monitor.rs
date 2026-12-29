@@ -7,8 +7,8 @@ use qordia_types::monitor_v1 as wire;
 use qordia_types::workspace_v1::{Bounds, SavedMonitor};
 
 use crate::axis::Axis;
+use crate::event::WindowState;
 use crate::geometry::{Corner, DPI, Size, logical, physical, pixel};
-use crate::host::WindowState;
 use crate::registry::Window;
 use crate::spec::Kind;
 

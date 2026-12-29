@@ -120,7 +120,9 @@ fn stopped_page<R: Runtime>(
 #[cfg(windows)]
 mod minimised {
     use tauri::{Runtime, WebviewWindow};
-    use winsafe::{HWND, WINDOWPLACEMENT, co};
+    use winsafe::{WINDOWPLACEMENT, co};
+
+    use crate::showing::handle;
 
     /// How the system has `window`, if it is minimised.
     pub(super) fn of<R: Runtime>(
@@ -144,10 +146,6 @@ mod minimised {
         };
         placed.showCmd = co::SW::SHOWMINNOACTIVE;
         hwnd.SetWindowPlacement(&placed).map_err(other)
-    }
-
-    fn handle<R: Runtime>(window: &WebviewWindow<R>) -> tauri::Result<Option<HWND>> {
-        crate::showing::system_handle(window.hwnd()?.0)
     }
 
     fn other(error: co::ERROR) -> tauri::Error {

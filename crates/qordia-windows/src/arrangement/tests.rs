@@ -78,6 +78,23 @@ fn a_window_joins_what_it_touches_as_the_user_lets_go() {
 }
 
 #[test]
+fn a_group_has_the_scale_of_one_window_for_as_long_as_that_is_in_it() {
+    let mut arrangement = Arrangement::default();
+    arrangement.scale_by(&id(1));
+    arrangement.join([1, 2, 3].map(id));
+    assert_eq!(arrangement.scaled_by(&id(2)), &id(2), "it was alone then");
+    for scaled in [1, 3] {
+        arrangement.scale_by(&id(scaled));
+        for of in [1, 2, 3] {
+            assert_eq!(arrangement.scaled_by(&id(of)), &id(scaled));
+        }
+    }
+    arrangement.leave(&id(3));
+    assert_eq!(arrangement.scaled_by(&id(1)), &id(1));
+    assert_eq!(arrangement.scaled, BTreeSet::new());
+}
+
+#[test]
 fn a_group_the_user_moves_joins_the_groups_it_touches() {
     let mut arrangement = Arrangement::default();
     let apart = [(1, 0, 0), (2, 200, 0), (3, 0, 500), (4, 200, 500)];

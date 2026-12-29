@@ -194,10 +194,11 @@ impl Runtime {
                 state: owned.state.clone(),
             })
         });
+        let windows: Vec<SavedWindow> = windows.collect();
         Ok(WorkspaceSnapshot {
             schema_version: VERSION.into(),
-            windows: windows.collect(),
-            snapped: Vec::new(),
+            snapped: self.saved_groups(&windows),
+            windows,
             tabs: Vec::new(),
             channels: agent.saved_channels(),
         })

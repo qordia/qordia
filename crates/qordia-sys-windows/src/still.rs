@@ -1,8 +1,6 @@
 //! Which parts of a window show, and a still picture of one that stands in for the window while that
 //! draws itself again.
 
-use core::ptr;
-
 use windows_sys::Win32::Storage::Xps::PrintWindow;
 use windows_sys::Win32::UI::WindowsAndMessaging::PW_RENDERFULLCONTENT;
 use winsafe::prelude::Handle;
@@ -12,6 +10,7 @@ use winsafe::{
 
 use crate::app_bar::Rect;
 use crate::error::SysError;
+use crate::handle::handle;
 
 /// Has only `parts` of the window of this thread whose handle is `window` show, in pixels from its
 /// corner, or on `None` all of it. The rest takes no press either: that goes to what is behind it.
@@ -106,12 +105,6 @@ impl Drop for Still {
         // It fails only once the window is gone, which takes its picture with it.
         self.picture.DestroyWindow().ok();
     }
-}
-
-#[allow(unsafe_code)]
-fn handle(window: usize) -> HWND {
-    // SAFETY: every call here takes any handle, and fails for one that names no window.
-    unsafe { HWND::from_ptr(ptr::without_provenance_mut(window)) }
 }
 
 /// Has only `parts` of `window` show, as [`cut`] does.

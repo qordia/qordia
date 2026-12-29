@@ -4,16 +4,14 @@
 //! Clippy refuses `WebviewWindowBuilder::build` anywhere else.
 
 use std::path::PathBuf;
+use std::sync::mpsc::{SyncSender, sync_channel};
 
 use qordia_policy::{WEBVIEW2_MINIMUM, WebView2Refusal, check_webview2};
+#[cfg(windows)]
+use qordia_sys_windows::WebViewEnvironment;
 use qordia_windows::WindowSpec;
 use sha2::{Digest, Sha256};
 use tauri::{AppHandle, Manager, Runtime, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
-#[cfg(windows)]
-use {
-    qordia_sys_windows::WebViewEnvironment,
-    std::sync::mpsc::{SyncSender, sync_channel},
-};
 
 use crate::prefix;
 
@@ -98,7 +96,6 @@ pub(crate) fn raise_page<R: Runtime>(app: &AppHandle<R>, page: OwnPage) {
 }
 
 /// Waits for what the work that `ask` gives the main thread sends.
-#[cfg(windows)]
 pub(crate) fn answered<T>(
     ask: impl FnOnce(SyncSender<T>) -> tauri::Result<()>,
 ) -> Result<T, String> {

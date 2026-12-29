@@ -3,140 +3,23 @@
 //! Enable with `qordia-windows = { workspace = true, features = ["fakes"] }`.
 
 mod approver;
+mod request;
 
 use std::sync::Mutex;
 
 use qordia_core::{InstanceId, lock};
 
+use crate::arrangement::Arrangement;
 use crate::edge::Strip;
-use crate::geometry::{Corner, Position, Size};
-use crate::host::{HostError, HostEvent, Spot, WindowHost, WindowState};
+use crate::geometry::Size;
+use crate::host::{HostError, Spot, WindowHost};
 use crate::look::{Frame, WindowLook};
 use crate::monitor::{Area, Monitor};
-use crate::spec::{Keyboard, Kind, WindowSpec};
+use crate::spec::WindowSpec;
 use crate::text::{DeskText, Question, StoppedText};
 
 pub use approver::FakeApprover;
-
-/// A request the fake host received.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Request {
-    /// `WindowHost::open`.
-    Open(Box<WindowSpec>),
-    /// `WindowHost::close`.
-    Close(InstanceId),
-    /// `WindowHost::move_to`.
-    Move(InstanceId, Spot),
-    /// `WindowHost::resize`.
-    Resize(InstanceId, Size),
-    /// `WindowHost::focus`.
-    Focus(InstanceId),
-    /// `WindowHost::show`.
-    Show(InstanceId, bool),
-    /// `WindowHost::reload`.
-    Reload(InstanceId),
-    /// `WindowHost::rebuild`.
-    Rebuild(Box<WindowSpec>, Option<StoppedText>),
-    /// `WindowHost::ask`.
-    Ask(InstanceId, Question),
-    /// `WindowHost::retitle`.
-    Retitle(InstanceId, String),
-    /// `WindowHost::reserve`.
-    Reserve(InstanceId, Option<Strip>),
-    /// `WindowHost::show_apps`.
-    ShowApps(bool),
-    /// `WindowHost::show_sign_in`.
-    ShowSignIn(bool),
-    /// `WindowHost::raise_sign_in`.
-    RaiseSignIn,
-    /// `WindowHost::quit`.
-    Quit,
-}
-
-impl Request {
-    /// What a window system reports once it has done what this asks of a window. One that opens
-    /// without a spot goes to the top left, and one that opens maximised as [`maximised`] says.
-    #[must_use]
-    pub fn report(&self) -> Option<HostEvent> {
-        Some(match self.clone() {
-            Self::Open(spec) => {
-                let spot = spec.spot.unwrap_or(Spot::Position(Position { x: 0, y: 0 }));
-                let (corner, size) = if spec.maximised {
-                    maximised()
-                } else {
-                    (corner(spot), spec.size)
-                };
-                let state = WindowState {
-                    corner,
-                    size,
-                    seen: Area::of(corner, size),
-                    maximised: spec.maximised,
-                    focused: spec.keyboard == Keyboard::AtOnce,
-                };
-                let instance = spec.instance;
-                HostEvent::Opened { instance, state }
-            }
-            Self::Rebuild(spec, _) => HostEvent::Rebuilt(spec.instance),
-            Self::Close(instance) => HostEvent::Closed(instance),
-            Self::Move(instance, spot) => moved(&instance, corner(spot)),
-            Self::Resize(instance, size) => HostEvent::Resized {
-                instance,
-                size,
-                maximised: false,
-                seen: Area::of(
-                    Corner {
-                        x: 0,
-                        y: 0,
-                        dpi: 96,
-                    },
-                    size,
-                ),
-            },
-            Self::Focus(instance) => HostEvent::Focused {
-                instance,
-                focused: true,
-            },
-            Self::Show(..)
-            | Self::Reload(_)
-            | Self::Ask(..)
-            | Self::Retitle(..)
-            | Self::Reserve(..)
-            | Self::ShowApps(_)
-            | Self::ShowSignIn(_)
-            | Self::RaiseSignIn
-            | Self::Quit => return None,
-        })
-    }
-}
-
-/// Where a window is that is maximised on [`monitor`].
-#[must_use]
-pub fn maximised() -> (Corner, Size) {
-    let corner = Corner {
-        x: -8,
-        y: -8,
-        dpi: 96,
-    };
-    (corner, Size::nearest(Kind::App, 1920, 1050))
-}
-
-/// Where a window is that went to `spot` on a monitor without scaling.
-fn corner(spot: Spot) -> Corner {
-    match spot {
-        Spot::Position(Position { x, y }) => Corner { x, y, dpi: 96 },
-        Spot::Corner(corner) => corner,
-    }
-}
-
-/// The report that the window of `instance` went to `corner`, at the size windows have by default.
-#[must_use]
-pub fn moved(instance: &InstanceId, corner: Corner) -> HostEvent {
-    HostEvent::Moved {
-        instance: instance.clone(),
-        corner,
-        seen: Area::of(corner, Size::DEFAULT),
-    }
-}
+pub use request::{Request, maximised, moved};
 
 /// Records every request. Reports nothing by itself: tests feed `HostEvent`s to the code
 /// under test, the way the real host would later.
@@ -149,6 +32,8 @@ pub struct FakeWindowHost {
     tray_icons: Mutex<Vec<Option<Vec<u8>>>>,
     splashes: Mutex<Vec<bool>>,
     looks: Mutex<Vec<(InstanceId, WindowLook)>>,
+    snaps: Mutex<bool>,
+    arrangement: Mutex<Arrangement>,
     text: Mutex<Option<DeskText>>,
 }
 
@@ -187,6 +72,8 @@ impl FakeWindowHost {
             tray_icons: Mutex::default(),
             splashes: Mutex::default(),
             looks: Mutex::default(),
+            snaps: Mutex::new(true),
+            arrangement: Mutex::default(),
             text: Mutex::default(),
         }
     }
@@ -214,6 +101,16 @@ impl FakeWindowHost {
     /// How app windows were asked to look, in order, since the last look.
     pub fn looks(&self) -> Vec<(InstanceId, WindowLook)> {
         core::mem::take(&mut *lock(&self.looks))
+    }
+
+    /// The windows that belong together, as the desk said last.
+    pub fn arrangement(&self) -> Arrangement {
+        lock(&self.arrangement).clone()
+    }
+
+    /// Has no windows snap together from now on, as a host off Windows.
+    pub fn snap_none(&self) {
+        *lock(&self.snaps) = false;
     }
 
     /// Makes every later request fail with `error`.
@@ -302,6 +199,21 @@ impl WindowHost for FakeWindowHost {
         self.record(Request::Reserve(instance.clone(), strip))
     }
 
+    fn snaps(&self) -> bool {
+        *lock(&self.snaps)
+    }
+
+    fn arrange(&self, arrangement: &Arrangement) {
+        arrangement.clone_into(&mut lock(&self.arrangement));
+    }
+
+    fn lay_out(&self, windows: &[(InstanceId, Area)]) -> Result<(), HostError> {
+        if !self.snaps() {
+            return Err(HostError::Failed("no windows snap here".to_owned()));
+        }
+        self.record(Request::LayOut(windows.to_vec()))
+    }
+
     /// Not so, as of a host off Windows.
     fn blocks_capture(&self) -> bool {
         false
@@ -350,43 +262,4 @@ impl WindowHost for FakeWindowHost {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::Scheme;
-    use qordia_core::fakes::SequentialIdGen;
-
-    #[test]
-    fn records_requests_until_told_to_refuse() {
-        let host = FakeWindowHost::new();
-        let instance = InstanceId::generate(&SequentialIdGen::new());
-        host.focus(&instance).unwrap();
-        host.close(&instance).unwrap();
-        assert_eq!(
-            host.requests(),
-            [
-                Request::Focus(instance.clone()),
-                Request::Close(instance.clone())
-            ]
-        );
-        assert_eq!(host.frame(), Frame::default());
-        let dark = Frame {
-            scheme: Scheme::Dark,
-            ..Frame::default()
-        };
-        host.set_frame(dark);
-        assert_eq!(host.frame(), dark);
-        host.set_tray_icon(Some(b"png".to_vec()));
-        host.set_tray_icon(None);
-        assert_eq!(host.tray_icons(), [Some(b"png".to_vec()), None]);
-        assert_eq!(host.tray_icons(), Vec::<Option<Vec<u8>>>::new());
-        host.show_splash(true);
-        host.show_splash(false);
-        assert_eq!(host.splashes(), [true, false]);
-        assert_eq!(host.splashes(), Vec::<bool>::new());
-        let refusal = HostError::Failed("closing down".to_owned());
-        host.refuse_with(refusal.clone());
-        assert_eq!(host.close(&instance), Err(refusal));
-        assert_eq!(host.take().len(), 2);
-        assert_eq!(host.requests(), []);
-    }
-}
+mod tests;

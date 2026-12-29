@@ -27,6 +27,7 @@ mod gateway;
 mod gateway_ending;
 mod gauges;
 mod granting;
+mod groups;
 mod headless;
 mod hotkeys;
 mod icons;

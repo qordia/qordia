@@ -38,6 +38,8 @@ mod reports;
 mod showing;
 mod sign_in;
 #[cfg(windows)]
+mod snapping;
+#[cfg(windows)]
 mod steady;
 mod system;
 mod theme;

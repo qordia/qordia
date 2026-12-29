@@ -90,6 +90,7 @@ pub(crate) const STATE: WindowState = WindowState {
         width: 1024,
         height: 798,
     },
+    minimised: false,
     maximised: false,
     focused: true,
 };
@@ -262,7 +263,7 @@ pub(crate) fn desk() -> Desk {
 }
 
 /// The desk, with what `store` has.
-fn desk_on(store: Arc<MemoryStore>) -> Desk {
+pub(crate) fn desk_on(store: Arc<MemoryStore>) -> Desk {
     desk_for(fixture_manifest(), store)
 }
 

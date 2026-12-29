@@ -3,6 +3,7 @@
 use qordia_core::InstanceId;
 use qordia_types::placed_window_v1::PlacedWindow;
 
+use crate::arrangement::Arrangement;
 use crate::edge::Strip;
 use crate::geometry::{Corner, Position, Size};
 use crate::look::{Frame, WindowLook};
@@ -148,6 +149,25 @@ pub trait WindowHost: Send + Sync {
     /// As [`Self::close`].
     fn reserve(&self, instance: &InstanceId, strip: Option<Strip>) -> Result<(), HostError>;
 
+    /// Whether windows of apps snap together on this host at all. Only then does the runtime ask it to
+    /// [`Self::arrange`] and to [`Self::lay_out`] any.
+    fn snaps(&self) -> bool;
+
+    /// Notes which windows belong together from now on. They move as one as the user drags them, come to
+    /// the front together, and minimise and come back together. The host moves none for it.
+    fn arrange(&self, _arrangement: &Arrangement) {}
+
+    /// Requests that each of `windows` go where the user is then to see it, all in one step. One that is
+    /// minimised or maximised stays so, and where it is. The host reports [`HostEvent::Moved`] and
+    /// [`HostEvent::Resized`] once they have.
+    ///
+    /// # Errors
+    ///
+    /// [`HostError`] when the host cannot take the request.
+    fn lay_out(&self, _windows: &[(InstanceId, Area)]) -> Result<(), HostError> {
+        Ok(())
+    }
+
     /// Whether the system keeps the windows whose [`Protection`] blocks it out of captures. Where it
     /// cannot, they open all the same, and the desk records it.
     fn blocks_capture(&self) -> bool;
@@ -196,126 +216,6 @@ pub enum Spot {
     Position(Position),
     /// Where it was before, exactly.
     Corner(Corner),
-}
-
-/// What the host reports about a window it was asked for.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum HostEvent {
-    /// The window exists and its page is loading.
-    Opened {
-        /// Its instance.
-        instance: InstanceId,
-        /// Where it opened.
-        state: WindowState,
-    },
-    /// The window could not be created.
-    OpenFailed {
-        /// The instance that will not open.
-        instance: InstanceId,
-        /// Why.
-        reason: HostError,
-    },
-    /// The window moved.
-    Moved {
-        /// Its instance.
-        instance: InstanceId,
-        /// Where its top left corner is now.
-        corner: Corner,
-        /// What the user sees of it now.
-        seen: Area,
-    },
-    /// The window changed size, as when it was maximised or restored. The host reports it before
-    /// where the window went with it, so the registry knows a maximised window's own place.
-    Resized {
-        /// Its instance.
-        instance: InstanceId,
-        /// The size of its content now.
-        size: Size,
-        /// Whether it is maximised now.
-        maximised: bool,
-        /// What the user sees of it now.
-        seen: Area,
-    },
-    /// The window gained or lost the keyboard.
-    Focused {
-        /// Its instance.
-        instance: InstanceId,
-        /// Whether it has the keyboard now.
-        focused: bool,
-    },
-    /// The window is gone: closed by the user, by the app, or on request.
-    Closed(InstanceId),
-    /// The user closed a module's window, which the host kept open.
-    CloseRequested(InstanceId),
-    /// The window's page failed. The window is still there.
-    PageFailed {
-        /// Its instance.
-        instance: InstanceId,
-        /// How.
-        how: PageFailure,
-    },
-    /// The window was made again, as the runtime asked.
-    Rebuilt(InstanceId),
-    /// The user answered the question about the window.
-    Answered {
-        /// Its instance.
-        instance: InstanceId,
-        /// Whether they said yes.
-        yes: bool,
-    },
-    /// The user picked a channel in the window's [`crate::ChannelMenu`].
-    ChannelPicked {
-        /// Its instance.
-        instance: InstanceId,
-        /// The user channel, or `None` to be on none.
-        channel: Option<String>,
-    },
-}
-
-/// How a page failed.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PageFailure {
-    /// The process that ran it ended.
-    Ended,
-    /// It does not answer the user.
-    Hung,
-    /// The browser process ended, which every webview of the desk needs.
-    BrowserEnded,
-}
-
-impl HostEvent {
-    /// The instance the report is about.
-    #[must_use]
-    pub const fn instance(&self) -> &InstanceId {
-        match self {
-            Self::Opened { instance, .. }
-            | Self::OpenFailed { instance, .. }
-            | Self::Moved { instance, .. }
-            | Self::Resized { instance, .. }
-            | Self::Focused { instance, .. }
-            | Self::Closed(instance)
-            | Self::CloseRequested(instance)
-            | Self::PageFailed { instance, .. }
-            | Self::Rebuilt(instance)
-            | Self::Answered { instance, .. }
-            | Self::ChannelPicked { instance, .. } => instance,
-        }
-    }
-}
-
-/// Where an open window is, and whether it is maximised and has the keyboard.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct WindowState {
-    /// Its top left corner.
-    pub corner: Corner,
-    /// The size of its content.
-    pub size: Size,
-    /// What the user sees of it, without the invisible border that a system may put around it.
-    pub seen: Area,
-    /// Whether it is maximised.
-    pub maximised: bool,
-    /// Whether it has the keyboard.
-    pub focused: bool,
 }
 
 /// Why the host could not do what it was asked.

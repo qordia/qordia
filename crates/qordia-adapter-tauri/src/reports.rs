@@ -1,5 +1,6 @@
 //! What the host reports about app windows. The event loop and the workers that build windows
-//! only note which windows have news; one thread then looks at them and reports to the runtime.
+//! only note which windows have news; one thread then has the main one look at them, and reports to the
+//! runtime.
 //! So reports come in order, a window dragged across the screen reports at most once a frame,
 //! and the event loop never waits for the desktop agent.
 
@@ -9,15 +10,14 @@ use std::thread;
 use std::time::Duration;
 
 use qordia_core::{InstanceId, lock};
+#[cfg(windows)]
+use qordia_windows::DragEnd;
 use qordia_windows::{Area, Corner, HostError, HostEvent, Kind, PageFailure, Size, WindowState};
 use tauri::{AppHandle, Manager, PhysicalPosition, Runtime, WebviewWindow};
-#[cfg(windows)]
-use winsafe::{DwmAttr, co::DWMWA};
 
 use crate::brand::Brand;
+use crate::environment::answered;
 use crate::host::{area, dpi};
-#[cfg(windows)]
-use crate::showing::system_handle;
 use crate::{desk, page_of, pages, window_of};
 
 /// How long news gathers before it is reported: a frame at 60 Hz.
@@ -37,6 +37,15 @@ pub(crate) enum News {
     Rebuilt,
     /// The user said yes or no.
     Answered(bool),
+    /// The user took hold of it.
+    #[cfg(windows)]
+    DragBegan,
+    /// Their drag of it `with` the windows of its group, itself too, is over.
+    #[cfg(windows)]
+    DragEnded {
+        with: Vec<InstanceId>,
+        end: DragEnd,
+    },
     /// The user picked a user channel in the window's system menu, or none.
     #[cfg(windows)]
     ChannelPicked(Option<String>),
@@ -140,9 +149,8 @@ pub(crate) fn start<R: Runtime>(app: AppHandle<R>) -> std::io::Result<()> {
     let reporting = move || {
         loop {
             let (news, focused) = reports.take();
-            for (instance, news) in news {
-                let has_focus = focused.as_ref() == Some(&instance);
-                report(&app, &instance, news, has_focus);
+            for (instance, news, events) in looked_at(&app, news, focused) {
+                report(&app, &instance, &news, &events);
             }
             thread::sleep(FRAME);
         }
@@ -151,19 +159,48 @@ pub(crate) fn start<R: Runtime>(app: AppHandle<R>) -> std::io::Result<()> {
     thread.spawn(reporting).map(drop)
 }
 
-fn report<R: Runtime>(app: &AppHandle<R>, instance: &InstanceId, news: News, focused: bool) {
+/// News of a window, and what of it goes to the runtime.
+type Told = (InstanceId, News, Vec<HostEvent>);
+
+/// `news`, with what the runtime is told of each. The main thread works it all out at once, as each look
+/// at a window from another one waits for it. None once the desk is closing.
+fn looked_at<R: Runtime>(
+    app: &AppHandle<R>,
+    news: Vec<(InstanceId, News)>,
+    focused: Option<InstanceId>,
+) -> Vec<Told> {
+    let desk = app.clone();
+    let looked = answered(|answer| {
+        app.run_on_main_thread(move || {
+            let look = |(instance, news)| {
+                let has_focus = focused.as_ref() == Some(&instance);
+                let events = events(&desk, &instance, &news, has_focus);
+                (instance, news, events)
+            };
+            answer.send(news.into_iter().map(look).collect()).ok();
+        })
+    });
+    looked.unwrap_or_default()
+}
+
+fn report<R: Runtime>(
+    app: &AppHandle<R>,
+    instance: &InstanceId,
+    news: &News,
+    events: &[HostEvent],
+) {
     let Some(runtime) = desk(app) else {
         tracing::warn!(%instance, ?news, "no runtime to report a window to");
         return;
     };
-    let closed = news == News::Closed;
-    // Nothing more goes to a page that failed, though one that hangs may go on.
-    let lost = matches!(&news, News::PageFailed(how) if *how != PageFailure::Hung);
-    for event in events(app, instance, news, focused) {
-        if let Err(error) = runtime.on_host_event(&event) {
+    for event in events {
+        if let Err(error) = runtime.on_host_event(event) {
             tracing::warn!(%error, ?event, "window report rejected");
         }
     }
+    let closed = *news == News::Closed;
+    // Nothing more goes to a page that failed, though one that hangs may go on.
+    let lost = matches!(news, News::PageFailed(how) if *how != PageFailure::Hung);
     if closed || lost {
         pages::gone(app, instance);
     }
@@ -176,12 +213,12 @@ fn report<R: Runtime>(app: &AppHandle<R>, instance: &InstanceId, news: News, foc
 fn events<R: Runtime>(
     app: &AppHandle<R>,
     instance: &InstanceId,
-    news: News,
+    news: &News,
     focused: bool,
 ) -> Vec<HostEvent> {
+    let window = window_of(app, instance);
     let instance = instance.clone();
-    let window = window_of(app, &instance);
-    match (news, window) {
+    match (news.clone(), window) {
         (News::Closed, _) => vec![HostEvent::Closed(instance)],
         (News::CloseRequested, _) => vec![HostEvent::CloseRequested(instance)],
         (News::OpenFailed(reason), _) => vec![HostEvent::OpenFailed { instance, reason }],
@@ -190,40 +227,54 @@ fn events<R: Runtime>(
         (News::Answered(yes), _) => vec![HostEvent::Answered { instance, yes }],
         #[cfg(windows)]
         (News::ChannelPicked(channel), _) => vec![HostEvent::ChannelPicked { instance, channel }],
+        #[cfg(windows)]
+        (News::DragBegan, _) => vec![HostEvent::DragBegan(instance)],
+        #[cfg(windows)]
+        (News::DragEnded { with, end }, _) => {
+            // Where each is, as it may have more news to come.
+            let each = with.iter().filter_map(|id| Some((window_of(app, id)?, id)));
+            let mut events: Vec<HostEvent> = each.flat_map(|(w, id)| placed(&w, id)).collect();
+            events.push(HostEvent::DragEnded { instance, end });
+            events
+        }
         (_, None) => Vec::new(),
         (News::Opened, Some(window)) => {
             let opened = |state| HostEvent::Opened { instance, state };
             place(&window, focused).map(opened).into_iter().collect()
         }
         (News::Changed, Some(window)) => {
-            let focus = HostEvent::Focused {
-                instance: instance.clone(),
-                focused,
-            };
-            // A minimised window keeps the place it had, even if it is restored meanwhile.
-            let shown = || !window.is_minimized().unwrap_or(true);
-            let placed = shown().then(|| place(&window, focused)).flatten();
-            let Some(state) = placed.filter(|_| shown()) else {
-                return vec![focus];
-            };
-            let resized = HostEvent::Resized {
-                instance: instance.clone(),
-                size: state.size,
-                maximised: state.maximised,
-                seen: state.seen,
-            };
-            let moved = HostEvent::Moved {
-                instance,
-                corner: state.corner,
-                seen: state.seen,
-            };
-            vec![resized, moved, focus]
+            let mut events = placed(&window, &instance);
+            events.push(HostEvent::Focused { instance, focused });
+            events
         }
     }
 }
 
-/// Where `window` is and whether it is maximised, unless it has just gone.
-fn place<R: Runtime>(window: &WebviewWindow<R>, focused: bool) -> Option<WindowState> {
+/// Where `window`, of `instance`, is. If it is minimised, it keeps the place it had.
+fn placed<R: Runtime>(window: &WebviewWindow<R>, instance: &InstanceId) -> Vec<HostEvent> {
+    let instance = instance.clone();
+    if window.is_minimized().unwrap_or(true) {
+        return vec![HostEvent::Minimised(instance)];
+    }
+    let Some(state) = place(window, false) else {
+        return Vec::new();
+    };
+    let resized = HostEvent::Resized {
+        instance: instance.clone(),
+        size: state.size,
+        maximised: state.maximised,
+        seen: state.seen,
+    };
+    let moved = HostEvent::Moved {
+        instance,
+        corner: state.corner,
+        seen: state.seen,
+    };
+    vec![resized, moved]
+}
+
+/// Where `window` is and whether it is maximised or full screen, unless it has just gone.
+pub(crate) fn place<R: Runtime>(window: &WebviewWindow<R>, focused: bool) -> Option<WindowState> {
     let scale = window.scale_factor().ok()?;
     let position = window.outer_position().ok()?;
     let size = window.inner_size().ok()?.to_logical(scale);
@@ -237,7 +288,9 @@ fn place<R: Runtime>(window: &WebviewWindow<R>, focused: bool) -> Option<WindowS
         corner,
         size: Size::nearest(kind, size.width, size.height),
         seen: seen(window, position).ok()?,
-        maximised: window.is_maximized().unwrap_or(false),
+        minimised: false,
+        maximised: window.is_maximized().unwrap_or(false)
+            || window.is_fullscreen().unwrap_or(false),
         focused,
     })
 }
@@ -249,17 +302,10 @@ fn seen<R: Runtime>(
     position: PhysicalPosition<i32>,
 ) -> tauri::Result<Area> {
     #[cfg(windows)]
-    if let Some(hwnd) = system_handle(window.hwnd()?.0)?
-        && let Ok(DwmAttr::ExtendedFrameBounds(seen)) =
-            hwnd.DwmGetWindowAttribute(DWMWA::EXTENDED_FRAME_BOUNDS)
+    if let Some(hwnd) = crate::showing::handle(window)?
+        && let Some(seen) = crate::snapping::seen(&hwnd)
     {
-        let length = |from: i32, to: i32| to.abs_diff(from);
-        return Ok(Area {
-            x: seen.left,
-            y: seen.top,
-            width: length(seen.left, seen.right),
-            height: length(seen.top, seen.bottom),
-        });
+        return Ok(seen);
     }
     Ok(area(position, window.outer_size()?))
 }

@@ -76,10 +76,7 @@ pub(crate) fn finish<R: Runtime>(
     let blocked = |it| it == Allowance::Block;
     if blocked(protection.capture) {
         // tao asks Windows for it, but does not say if Windows refuses.
-        let hwnd = window
-            .hwnd()
-            .and_then(|ours| crate::showing::system_handle(ours.0));
-        let affinity = hwnd
+        let affinity = crate::showing::handle(window)
             .map_err(|e| e.to_string())?
             .map(|hwnd| hwnd.GetWindowDisplayAffinity());
         if !matches!(affinity, Some(Ok(winsafe::co::WDA::EXCLUDEFROMCAPTURE))) {

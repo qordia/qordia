@@ -116,7 +116,7 @@ fn data(window: usize, edge: Edge, rc: Rect) -> APPBARDATA {
     }
 }
 
-const fn rect(rc: RECT) -> Rect {
+pub(crate) const fn rect(rc: RECT) -> Rect {
     Rect {
         left: rc.left,
         top: rc.top,

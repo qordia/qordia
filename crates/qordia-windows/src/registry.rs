@@ -1,14 +1,17 @@
 //! The window registry: which app each instance belongs to, and where it is in its
 //! lifecycle and on the desktop. A pure state machine driven by [`HostEvent`]s.
 
+mod groups;
+
 use std::collections::BTreeMap;
 
 use qordia_core::{AppId, IdGen, InstanceId, Limit};
 use qordia_types::windows_v1::WindowEventType;
 
 use crate::WindowError;
+use crate::arrangement::Arrangement;
+use crate::event::{HostEvent, WindowState};
 use crate::geometry::{Corner, Size};
-use crate::host::{HostEvent, WindowState};
 
 /// Where an app window is in its life. A closed window leaves the registry.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -73,6 +76,8 @@ impl Entry {
 #[derive(Debug, Default)]
 pub struct WindowRegistry {
     windows: BTreeMap<InstanceId, Entry>,
+    /// Which of them are snapped together.
+    arrangement: Arrangement,
     /// The reservations made.
     reservations: u64,
 }
@@ -222,7 +227,7 @@ impl WindowRegistry {
         match self.window(instance) {
             Ok(_) => Err(WindowError::IllegalTransition(instance.clone())),
             Err(WindowError::StillOpening(_)) => {
-                self.windows.remove(instance);
+                self.remove(instance);
                 Ok(())
             }
             Err(unknown) => Err(unknown),
@@ -247,7 +252,7 @@ impl WindowRegistry {
                 (WindowEventType::AppLaunched, *state)
             }
             (Lifecycle::Opening, HostEvent::OpenFailed { .. } | HostEvent::Closed(_)) => {
-                self.windows.remove(instance);
+                self.remove(instance);
                 return Ok(Change::Failed(instance.clone()));
             }
             // Whoever owns a window decides what the user closing it means, and what to do about its
@@ -258,21 +263,27 @@ impl WindowRegistry {
                 | HostEvent::PageFailed { .. }
                 | HostEvent::Rebuilt(_)
                 | HostEvent::Answered { .. }
-                | HostEvent::ChannelPicked { .. },
+                | HostEvent::ChannelPicked { .. }
+                | HostEvent::DragBegan(_)
+                | HostEvent::DragEnded { .. },
             )
             | (Lifecycle::Opening, _) => return Ok(Change::Ignored),
+            // Apps do not hear of it.
+            (Lifecycle::Open(state), HostEvent::Minimised(_)) => {
+                let minimised = true;
+                entry.state = Lifecycle::Open(WindowState { minimised, ..state });
+                return Ok(Change::Ignored);
+            }
             (Lifecycle::Open(state), _) => {
                 let next = after(state, event);
                 next.ok_or_else(|| WindowError::IllegalTransition(instance.clone()))?
             }
         };
-        // Apps do not hear of what the user sees of a window.
-        let same = matches!(
-            entry.state,
-            Lifecycle::Open(was) if WindowState { seen: state.seen, ..was } == state
-        );
+        // Nor of what the user sees of a window, or that it is back.
+        let heard = |state: WindowState| (state.corner, state.size, state.maximised, state.focused);
+        let same = matches!(entry.state, Lifecycle::Open(was) if heard(was) == heard(state));
         entry.state = Lifecycle::Open(state);
-        if !state.maximised {
+        if !state.is_away() {
             entry.own = Some((state.corner, state.size));
         }
         if same && what != WindowEventType::AppClosed {
@@ -280,9 +291,15 @@ impl WindowRegistry {
         }
         let window = entry.window(instance, state);
         if what == WindowEventType::AppClosed {
-            self.windows.remove(instance);
+            self.remove(instance);
         }
         Ok(Change::Event(what, window))
+    }
+
+    /// The window of `instance` is gone, or never opened.
+    fn remove(&mut self, instance: &InstanceId) {
+        self.windows.remove(instance);
+        self.arrangement.leave(instance);
     }
 
     /// Number of windows, opening or open.
@@ -308,12 +325,16 @@ fn after(state: WindowState, event: &HostEvent) -> Option<(WindowEventType, Wind
         | HostEvent::PageFailed { .. }
         | HostEvent::Rebuilt(_)
         | HostEvent::Answered { .. }
-        | HostEvent::ChannelPicked { .. } => return None,
+        | HostEvent::ChannelPicked { .. }
+        | HostEvent::DragBegan(_)
+        | HostEvent::DragEnded { .. }
+        | HostEvent::Minimised(_) => return None,
         HostEvent::Closed(_) => (WindowEventType::AppClosed, state),
         HostEvent::Moved { corner, seen, .. } => {
             let next = WindowState {
                 corner,
                 seen,
+                minimised: false,
                 ..state
             };
             (WindowEventType::WindowMoved, next)
@@ -327,6 +348,7 @@ fn after(state: WindowState, event: &HostEvent) -> Option<(WindowEventType, Wind
             let next = WindowState {
                 size,
                 seen,
+                minimised: false,
                 maximised,
                 ..state
             };

@@ -249,7 +249,7 @@ fn paint<R: Runtime>(window: &Window<R>, colors: Option<FrameColors>, backdrop: 
     ];
     let painted = window
         .hwnd()
-        .and_then(|ours| crate::showing::system_handle(ours.0));
+        .map(|ours| crate::showing::system_handle(ours.0));
     let painted = painted.map_err(|error| error.to_string()).and_then(|hwnd| {
         let Some(hwnd) = hwnd else { return Ok(()) };
         let set = attributes

@@ -5,12 +5,12 @@ use std::sync::Arc;
 use qordia_core::{InstanceId, lock};
 #[cfg(windows)]
 use qordia_types::placed_window_v1::PlacedWindow;
-#[cfg(windows)]
-use qordia_windows::Placement;
 use qordia_windows::{
     Area, Corner, DeskText, Frame, HostError, Keyboard, Kind, Monitor, Position, Question, Size,
     Spot, StoppedText, Strip, WindowHost, WindowLook, WindowSpec,
 };
+#[cfg(windows)]
+use qordia_windows::{Arrangement, Placement};
 use tauri::{
     AppHandle, LogicalPosition, LogicalSize, Manager, PhysicalPosition, PhysicalSize, Runtime,
     WebviewWindow,
@@ -24,10 +24,10 @@ use crate::remaking::rebuild;
 use crate::reports::{News, Reports};
 use crate::showing::{Hidden, hide, show_quietly};
 use crate::sign_in::{SIGN_IN, raise};
-#[cfg(windows)]
-use crate::steady;
 use crate::webview::page_address;
 use crate::{page_of, window_label, window_of};
+#[cfg(windows)]
+use crate::{snapping, steady};
 
 /// Opens app windows as Tauri webview windows.
 #[derive(Debug)]
@@ -107,6 +107,21 @@ impl<R: Runtime> WindowHost for TauriWindowHost<R> {
             let apply = move || edges::apply(&window, &instance);
             self.app.run_on_main_thread(apply)
         })
+    }
+
+    fn snaps(&self) -> bool {
+        cfg!(windows)
+    }
+
+    #[cfg(windows)]
+    fn arrange(&self, arrangement: &Arrangement) {
+        snapping::arrange(&self.app, arrangement);
+    }
+
+    #[cfg(windows)]
+    fn lay_out(&self, windows: &[(InstanceId, Area)]) -> Result<(), HostError> {
+        let laid = snapping::lay_out(&self.app, windows);
+        laid.map_err(|error| HostError::Failed(error.to_string()))
     }
 
     fn blocks_capture(&self) -> bool {
@@ -285,7 +300,7 @@ fn position(spot: Spot) -> tauri::Position {
 }
 
 /// The monitors, with the primary one first.
-fn monitors<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Vec<Monitor>> {
+pub(crate) fn monitors<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Vec<Monitor>> {
     let mut monitors = app.available_monitors()?;
     // The primary one is at the origin.
     monitors.sort_by_key(|monitor| *monitor.position() != PhysicalPosition::new(0, 0));

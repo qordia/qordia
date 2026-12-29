@@ -68,7 +68,7 @@ fn system_show<R: Runtime>(
     window: &WebviewWindow<R>,
     command: winsafe::co::SW,
 ) -> tauri::Result<bool> {
-    let Some(hwnd) = system_handle(window.hwnd()?.0)? else {
+    let Some(hwnd) = handle(window)? else {
         return Ok(false);
     };
     // It answers whether the window was visible before.
@@ -76,24 +76,16 @@ fn system_show<R: Runtime>(
     Ok(true)
 }
 
-/// The system's handle of the window tao's handle `ours` names, or none when the system does not
-/// list it, as in tests. It looks for the window among the system's, since making a handle of its
-/// own from tao's takes `unsafe`.
+/// The system's window of `window`, as [`system_handle`] has it.
 #[cfg(windows)]
-pub(crate) fn system_handle(ours: *mut core::ffi::c_void) -> tauri::Result<Option<winsafe::HWND>> {
-    let mut found = None;
-    let listed = winsafe::EnumWindows(|hwnd| {
-        let ending = hwnd.ptr() == ours;
-        if ending {
-            found = Some(hwnd);
-        }
-        !ending
-    });
-    // Stopping at the window makes the listing fail, which then does not count.
-    if found.is_some() {
-        return Ok(found);
-    }
-    listed
-        .map(|()| None)
-        .map_err(|error| std::io::Error::other(error).into())
+pub(crate) fn handle<R: Runtime>(
+    window: &WebviewWindow<R>,
+) -> tauri::Result<Option<winsafe::HWND>> {
+    Ok(system_handle(window.hwnd()?.0))
+}
+
+/// The window that tao's handle `ours` names, or none when the system has no such window, as in tests.
+#[cfg(windows)]
+pub(crate) fn system_handle(ours: *mut core::ffi::c_void) -> Option<winsafe::HWND> {
+    qordia_sys_windows::window(ours.addr())
 }
