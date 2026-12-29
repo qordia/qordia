@@ -4,7 +4,7 @@ use qordia_types::workspace_v1::{Bounds, SavedMonitor};
 
 use crate::geometry::{Corner, Size, scaled};
 use crate::monitor::{Area, Monitor, holds_most, restore, saved_place, stand_in};
-use crate::snapping::{Piece, at_scale, fit};
+use crate::snapping::{Piece, Side, at_scale, beside, fit};
 use crate::spec::Kind;
 
 /// A window of a saved layout.
@@ -56,9 +56,40 @@ pub fn gather(windows: &[Piece], dpi: u32, first: Area, monitors: &[Monitor]) ->
     fit_on(monitor, windows, first.corner(monitor.dpi), dpi)
 }
 
+/// Where the windows go when the user sends `window`, from a monitor of `dpi`, to the edge `side` of the
+/// first of `group`, or past those of the group that are there already. Only `window` moves if the monitor
+/// of that one has room for it. Otherwise all move there, as one. The place of `window` is the last. `None`
+/// as for [`restore_together`].
+#[must_use]
+pub fn snap_to(
+    window: Piece,
+    dpi: u32,
+    group: &[Piece],
+    side: Side,
+    monitors: &[Monitor],
+) -> Option<Vec<Area>> {
+    let to = group.first()?.seen;
+    let monitor = holds_most(monitors, to)?;
+    let sized = moved_to(&[window], to.corner(monitor.dpi), dpi);
+    let window = sized.first()?;
+    let seen = beside(window.seen, to, side, group);
+    let window = Piece { seen, ..*window };
+    if fit(&[window], monitor.work) == Some(vec![seen]) {
+        return Some(group.iter().map(|piece| piece.seen).chain([seen]).collect());
+    }
+    let mut all = group.to_vec();
+    all.push(window);
+    fit(&all, monitor.work)
+}
+
 /// `windows`, from a monitor of `dpi`, as one in the work area of `monitor`, with the first at `to` or
 /// as near as they fit.
 fn fit_on(monitor: &Monitor, windows: &[Piece], to: Corner, dpi: u32) -> Option<Vec<Area>> {
+    fit(&moved_to(windows, to, dpi), monitor.work)
+}
+
+/// `windows`, from a monitor of `dpi`, as large as they are on the one of `to`, with the first there.
+fn moved_to(windows: &[Piece], to: Corner, dpi: u32) -> Vec<Piece> {
     let seen: Vec<Area> = windows.iter().map(|piece| piece.seen).collect();
     let least = |least: u32| u32::try_from(scaled(least.into(), to.dpi, dpi)).unwrap_or(u32::MAX);
     let scaled = at_scale(&seen, to, dpi).into_iter().zip(windows);
@@ -67,7 +98,7 @@ fn fit_on(monitor: &Monitor, windows: &[Piece], to: Corner, dpi: u32) -> Option<
         least: (least(piece.least.0), least(piece.least.1)),
         fixed: piece.fixed,
     });
-    fit(&pieces.collect::<Vec<_>>(), monitor.work)
+    pieces.collect()
 }
 
 #[cfg(test)]

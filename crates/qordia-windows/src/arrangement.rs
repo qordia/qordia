@@ -107,6 +107,16 @@ impl Arrangement {
         self.keep(own);
     }
 
+    /// Has `instance` leave its group for that of `to`, unless that has as many windows as it may.
+    pub fn move_to(&mut self, instance: &InstanceId, to: &InstanceId) {
+        self.leave(instance);
+        let mut group = self.take(to);
+        if Limit::WindowsPerGroup.check(group.len() + 1).is_ok() {
+            group.insert(instance.clone());
+        }
+        self.keep(group);
+    }
+
     /// Makes `windows` a group, less those in another and those over the limit, as a layout has them.
     pub fn join(&mut self, windows: impl IntoIterator<Item = InstanceId>) {
         let is_free = |instance: &InstanceId| self.others(instance).next().is_none();

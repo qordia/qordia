@@ -1,7 +1,6 @@
 //! What becomes of a group as the monitors change.
 
 use super::*;
-use crate::support::desk;
 
 /// Two monitors beside each other, each 2100 by 1080.
 fn monitors() -> [Monitor; 2] {
@@ -22,9 +21,9 @@ fn monitors() -> [Monitor; 2] {
 
 /// A desk with a group of two on the second of its [`monitors`].
 fn beside() -> (Desk, [InstanceId; 2]) {
-    let desk = desk();
+    let (desk, opened) = started(&[]);
     desk.host.plug(monitors().to_vec());
-    let windows = ["blotter", "chart"].map(|id| open(&desk, id));
+    let windows = two(&desk, &opened);
     move_to(&desk, &windows[0], 2120, 50);
     move_to(&desk, &windows[1], 2120 + WIDE, 50);
     let_go(&desk, &windows);

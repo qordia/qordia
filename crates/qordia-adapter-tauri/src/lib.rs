@@ -17,7 +17,6 @@ mod bundle;
 mod calls;
 mod capability;
 mod channel_icon;
-mod channel_menu;
 mod desk;
 mod dialogs;
 mod edges;
@@ -42,6 +41,8 @@ mod snapping;
 #[cfg(windows)]
 mod steady;
 mod system;
+#[cfg(windows)]
+mod system_menu;
 mod theme;
 mod tray;
 mod usage;

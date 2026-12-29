@@ -10,7 +10,7 @@ use qordia_windows::{
     Spot, StoppedText, Strip, WindowHost, WindowLook, WindowSpec,
 };
 #[cfg(windows)]
-use qordia_windows::{Arrangement, Placement};
+use qordia_windows::{Arrangement, Placement, Snapping};
 use tauri::{
     AppHandle, LogicalPosition, LogicalSize, Manager, PhysicalPosition, PhysicalSize, Runtime,
     WebviewWindow,
@@ -111,6 +111,11 @@ impl<R: Runtime> WindowHost for TauriWindowHost<R> {
 
     fn snaps(&self) -> bool {
         cfg!(windows)
+    }
+
+    #[cfg(windows)]
+    fn snap(&self, how: Option<Snapping>) {
+        snapping::snap(&self.app, how);
     }
 
     #[cfg(windows)]

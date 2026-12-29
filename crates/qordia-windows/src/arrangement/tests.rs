@@ -112,6 +112,27 @@ fn a_group_the_user_moves_joins_the_groups_it_touches() {
 }
 
 #[test]
+fn a_window_moves_to_the_group_of_another_unless_that_is_full() {
+    let mut arrangement = Arrangement::default();
+    arrangement.join([1, 2, 3].map(id));
+    arrangement.join([4, 5].map(id));
+    arrangement.move_to(&id(3), &id(5));
+    assert_eq!(groups(&arrangement), of(&[&[1, 2], &[3, 4, 5]]));
+    arrangement.move_to(&id(3), &id(4));
+    assert_eq!(groups(&arrangement), of(&[&[1, 2], &[3, 4, 5]]));
+    arrangement.move_to(&id(6), &id(7));
+    assert_eq!(groups(&arrangement), of(&[&[1, 2], &[3, 4, 5], &[6, 7]]));
+
+    let most = Limit::WindowsPerGroup.max();
+    let mut arrangement = Arrangement::default();
+    arrangement.join((1_u64..).take(most - 1).map(id));
+    arrangement.move_to(&id(100), &id(1));
+    arrangement.move_to(&id(101), &id(1));
+    assert_eq!(arrangement.others(&id(1)).count(), most - 1);
+    assert_eq!(arrangement.others(&id(101)).count(), 0);
+}
+
+#[test]
 fn windows_on_two_monitors_do_not_join_though_their_edges_meet() {
     let mut arrangement = Arrangement::default();
     let now = places(&[(1, 800, 0), (2, 1000, 0)]);

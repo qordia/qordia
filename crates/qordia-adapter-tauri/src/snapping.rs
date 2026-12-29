@@ -1,26 +1,31 @@
 //! Windows of apps that meet each other as the user drags them, and that stay together once they do, on
-//! Windows (ADR 0030). Which belong together, the runtime says. Everything here but [`arrange`] and
-//! [`lay_out`] is for the main thread, which owns the windows.
+//! Windows (ADR 0030). Which belong together, the runtime says. Everything here but [`snap`],
+//! [`arrange`] and [`lay_out`] is for the main thread, which owns the windows.
 
 mod dragging;
+mod naming;
 mod placing;
 
 use std::collections::BTreeSet;
 use std::sync::Mutex;
 
 use qordia_core::{InstanceId, lock};
-use qordia_windows::{Area, Arrangement};
+use qordia_sys_windows::is_arranged;
+use qordia_windows::{Area, Arrangement, Kind, SnapMenu, Snapping, WindowState};
 use tauri::{AppHandle, Manager, Runtime, WebviewWindow};
 use winsafe::{HWND, HwndPlace, POINT, SIZE, co};
 
-use crate::{showing, window_of};
+use crate::{page_of, showing, window_of};
 
 pub(crate) use dragging::window_ready;
+pub(crate) use naming::others_by_title;
 pub(crate) use placing::seen;
 
 /// What the adapter knows of windows that belong together.
 #[derive(Default)]
 pub(crate) struct Together {
+    /// How windows snap together, if they do.
+    how: Mutex<Option<Snapping>>,
     /// As the runtime said last. Held only to read or write it.
     arrangement: Mutex<Arrangement>,
     /// The windows that were minimised at their last change, or are to be with their group.
@@ -31,6 +36,23 @@ impl Together {
     fn others(&self, instance: &InstanceId) -> Vec<InstanceId> {
         lock(&self.arrangement).others(instance).cloned().collect()
     }
+}
+
+/// `WindowHost::snap`. A drag under way goes on as it began.
+pub(crate) fn snap<R: Runtime>(app: &AppHandle<R>, how: Option<Snapping>) {
+    *lock(&app.state::<Together>().how) = how;
+}
+
+/// What the system menu of an app's window has to snap it to others, if windows do.
+pub(crate) fn menu<R: Runtime>(app: &AppHandle<R>) -> Option<SnapMenu> {
+    let together = app.state::<Together>();
+    let how = lock(&together.how);
+    how.as_ref().map(|how| how.menu.clone())
+}
+
+/// Whether the window of `instance` is snapped to others.
+pub(crate) fn is_in_group<R: Runtime>(app: &AppHandle<R>, instance: &InstanceId) -> bool {
+    !app.state::<Together>().others(instance).is_empty()
 }
 
 /// `WindowHost::arrange`.
@@ -56,6 +78,37 @@ pub(crate) fn lay_out<R: Runtime>(
 
 fn handle<R: Runtime>(window: &WebviewWindow<R>) -> Option<HWND> {
     showing::handle(window).ok().flatten()
+}
+
+/// The window of an app that the user sees at its own place.
+struct Shown<R: Runtime> {
+    instance: InstanceId,
+    window: WebviewWindow<R>,
+    hwnd: HWND,
+    state: WindowState,
+}
+
+impl<R: Runtime> Shown<R> {
+    /// Whether it can be of a group. One that the system has snapped cannot: it gets its own size back as
+    /// the user drags it.
+    fn may_join(&self) -> bool {
+        !is_arranged(self.hwnd.ptr().addr())
+    }
+}
+
+/// The windows of apps that the user sees at their own places.
+fn all_shown<R: Runtime>(app: &AppHandle<R>) -> impl Iterator<Item = Shown<R>> {
+    let windows = app.webview_windows().into_iter();
+    windows.filter_map(|(label, window)| {
+        let (_, instance) = page_of(&label).filter(|(kind, _)| *kind == Kind::App)?;
+        let (hwnd, state) = dragging::shown(&window).filter(|(_, state)| !state.is_away())?;
+        Some(Shown {
+            instance,
+            window,
+            hwnd,
+            state,
+        })
+    })
 }
 
 /// `window`, unless it is minimised, maximised or full screen.

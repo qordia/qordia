@@ -263,7 +263,7 @@ impl WindowRegistry {
                 | HostEvent::PageFailed { .. }
                 | HostEvent::Rebuilt(_)
                 | HostEvent::Answered { .. }
-                | HostEvent::ChannelPicked { .. }
+                | HostEvent::Picked { .. }
                 | HostEvent::DragBegan(_)
                 | HostEvent::DragEnded { .. },
             )
@@ -325,7 +325,7 @@ fn after(state: WindowState, event: &HostEvent) -> Option<(WindowEventType, Wind
         | HostEvent::PageFailed { .. }
         | HostEvent::Rebuilt(_)
         | HostEvent::Answered { .. }
-        | HostEvent::ChannelPicked { .. }
+        | HostEvent::Picked { .. }
         | HostEvent::DragBegan(_)
         | HostEvent::DragEnded { .. }
         | HostEvent::Minimised(_) => return None,

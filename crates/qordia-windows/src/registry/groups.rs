@@ -28,6 +28,17 @@ impl WindowRegistry {
         }
     }
 
+    /// The user sent the window of `instance` to that of `to`. It leaves its own group and joins that one's,
+    /// however little of an edge they share.
+    pub fn snapped(&mut self, instance: &InstanceId, to: &InstanceId) {
+        self.arrangement.move_to(instance, to);
+    }
+
+    /// Has no window belong with another any more.
+    pub fn part(&mut self) {
+        self.arrangement = Arrangement::default();
+    }
+
     /// Looks at every group, with its windows still at `places`, as [`Arrangement::settle`] does.
     pub fn settle(&mut self, places: &Places) {
         self.arrangement.settle(places);

@@ -6,7 +6,9 @@ use core::time::Duration;
 use std::collections::{BTreeMap, BTreeSet};
 
 use qordia_core::{AppId, AppKey, Id, IdKind, Scope};
-use qordia_types::manifest_v1::{self, Icon, IntentHandler, LocalMode, Permission, Screenshot};
+use qordia_types::manifest_v1::{
+    self, DeskWindows, Icon, IntentHandler, LocalMode, Permission, Screenshot,
+};
 use qordia_windows::{Protection, Size};
 use qordia_workspace::{Key, PlatformId, SyncedKind};
 use url::Url;
@@ -43,6 +45,7 @@ pub struct Manifest {
     pub(crate) modules: Vec<ModuleEntry>,
     pub(crate) extensions: Vec<ModuleEntry>,
     pub(crate) theme: DeskTheme,
+    pub(crate) windows: DeskWindows,
     pub(crate) team: Option<DeskTeam>,
     pub(crate) strings: Vec<ModuleSource>,
     /// The most that users may take out of any window.
@@ -187,6 +190,12 @@ impl Manifest {
     #[must_use]
     pub const fn theme(&self) -> &DeskTheme {
         &self.theme
+    }
+
+    /// How windows behave, less what is left to the defaults.
+    #[must_use]
+    pub const fn windows(&self) -> &DeskWindows {
+        &self.windows
     }
 
     /// Where the team's defaults are, if the desk has any.

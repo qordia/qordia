@@ -59,7 +59,7 @@ impl Area {
     }
 
     /// The width and height of the part it shares with `other`.
-    fn shared(self, other: Self) -> (i64, i64) {
+    pub(crate) fn shared(self, other: Self) -> (i64, i64) {
         let along = |axis: Axis| axis.shared(self, other).max(0);
         (along(Axis::Across), along(Axis::Down))
     }

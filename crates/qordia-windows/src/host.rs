@@ -9,6 +9,7 @@ use crate::geometry::{Corner, Position, Size};
 use crate::look::{Frame, WindowLook};
 use crate::monitor::{Area, Monitor};
 use crate::placement::Placement;
+use crate::snapping::Snapping;
 use crate::spec::WindowSpec;
 use crate::text::{DeskText, Question, StoppedText};
 
@@ -152,6 +153,10 @@ pub trait WindowHost: Send + Sync {
     /// Whether windows of apps snap together on this host at all. Only then does the runtime ask it to
     /// [`Self::arrange`] and to [`Self::lay_out`] any.
     fn snaps(&self) -> bool;
+
+    /// Has the user snap windows of apps together as `how` says from now on, or with `None`, as before the
+    /// first call, not at all.
+    fn snap(&self, _how: Option<Snapping>) {}
 
     /// Notes which windows belong together from now on. They move as one as the user drags them, come to
     /// the front together, and minimise and come back together. The host moves none for it.

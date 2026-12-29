@@ -3,6 +3,7 @@
 use proptest::prelude::*;
 
 use super::*;
+use crate::geometry::{logical, physical};
 
 const SCREEN: Area = area(0, 0, 1920, 1040);
 
@@ -188,12 +189,12 @@ fn windows_that_cannot_change_size_close_up_in_any_order() {
 #[test]
 fn an_edge_goes_to_the_nearest_of_two_lines() {
     let mut windows = [
-        piece(area(0, 0, 500, 400)),
-        piece(area(0, 400, 504, 800)),
-        piece(area(503, 400, 900, 800)),
+        piece(area(500, 0, 900, 400)),
+        piece(area(504, 400, 900, 800)),
+        piece(area(0, 400, 503, 800)),
     ];
     close_up(&mut windows);
-    assert_eq!(windows[2].seen, area(504, 400, 900, 800));
+    assert_eq!(windows[2].seen, area(0, 400, 504, 800));
 }
 
 #[test]
@@ -225,7 +226,7 @@ fn a_group_fits_into_a_work_area_as_one() {
 #[test]
 fn a_window_goes_beside_another() {
     let (window, to) = (area(5, 5, 305, 205), area(1000, 400, 1500, 800));
-    let at = |side| beside(window, to, side);
+    let at = |side| beside(window, to, side, &[]);
     assert_eq!(at(Side::Left), area(700, 400, 1000, 600));
     assert_eq!(at(Side::Right), area(1500, 400, 1800, 600));
     assert_eq!(at(Side::Top), area(1000, 200, 1300, 400));
@@ -274,6 +275,32 @@ fn keeps_shape(before: &[Area], after: &[Area]) -> bool {
         });
         (!touches || touch(after[a], after[b], 1, 0)) && orders
     })
+}
+
+/// `windows` as they come back from a layout, which has where each starts and how large it is, in logical
+/// pixels. They come back in the order that `order` picks.
+fn restored(windows: &[Piece], dpi: u32, order: &[prop::sample::Index]) -> Vec<Piece> {
+    let near = |at: i32| physical(logical(at.into(), dpi), dpi);
+    let mut all = windows.to_vec();
+    for Piece { seen, .. } in &mut all {
+        let [width, height] = [seen.width, seen.height].map(|it| near(it.cast_signed()));
+        *seen = Area {
+            x: near(seen.x),
+            y: near(seen.y),
+            width: width.unsigned_abs(),
+            height: height.unsigned_abs(),
+        };
+    }
+    let mut places: Vec<usize> = (0..all.len()).collect();
+    for (at, with) in order.iter().enumerate().take(all.len()) {
+        let with = with.index(all.len());
+        all.swap(at, with);
+        places.swap(at, with);
+    }
+    close_up(&mut all);
+    let mut all: Vec<(usize, Piece)> = places.into_iter().zip(all).collect();
+    all.sort_by_key(|(place, _)| *place);
+    all.into_iter().map(|(_, piece)| piece).collect()
 }
 
 proptest! {
@@ -325,29 +352,37 @@ proptest! {
     }
 
     #[test]
-    fn a_group_whose_windows_are_a_pixel_off_closes_up(
-        group in any_group(), off in prop::collection::vec(-1_i32..=1, 36),
+    fn a_group_is_whole_and_stays_there_however_often_it_is_restored(
+        group in any_group(), dpi in 96_u32..=288, order in any::<[prop::sample::Index; 4]>(),
         fixed in any::<prop::sample::Index>(),
     ) {
-        let mut windows = group.clone();
-        let fixed = fixed.index(windows.len());
-        windows[fixed].fixed = true;
-        let mut off = off.into_iter();
-        for window in &mut windows {
-            let mut by = |at: i32| at + off.next().unwrap_or(0);
-            let Area { x, y, width, height } = window.seen;
-            let (right, bottom) = (x.saturating_add_unsigned(width), y.saturating_add_unsigned(height));
-            window.seen = area(by(x), by(y), by(right), by(bottom));
-        }
-        let before = windows.clone();
-        close_up(&mut windows);
-        prop_assert!(keeps_shape(&seen(&group), &seen(&windows)));
-        let size = |of: &[Piece]| (of[fixed].seen.width, of[fixed].seen.height);
-        prop_assert_eq!(size(&before), size(&windows));
-        for (was, now) in before.iter().zip(&windows) {
+        let mut group = group;
+        let fixed = fixed.index(group.len());
+        group[fixed].fixed = true;
+        let once = restored(&group, dpi, &[]);
+        prop_assert!(keeps_shape(&seen(&group), &seen(&once)));
+        for (was, now) in group.iter().zip(&once) {
             for side in SIDES {
-                prop_assert!((side.of(was.seen) - side.of(now.seen)).abs() <= 2);
+                prop_assert!((side.of(was.seen) - side.of(now.seen)).abs() <= 3);
             }
         }
+        prop_assert_eq!(seen(&restored(&once, dpi, &order)), seen(&once));
+    }
+
+    #[test]
+    fn a_window_sent_to_another_touches_the_group_and_covers_none_of_it(
+        group in any_group(), to in any::<prop::sample::Index>(),
+        side in prop::sample::select(SIDES.to_vec()),
+        (width, height) in (100_u32..1500, 100_u32..1500),
+    ) {
+        let window = Area { x: 0, y: 0, width, height };
+        let place = beside(window, group[to.index(group.len())].seen, side, &group);
+        let group = seen(&group);
+        prop_assert!(group.iter().any(|area| touch(place, *area, 1, 0)));
+        let covers = |area: &Area| {
+            let (width, height) = area.shared(place);
+            width > 0 && height > 0
+        };
+        prop_assert!(!group.iter().any(covers));
     }
 }

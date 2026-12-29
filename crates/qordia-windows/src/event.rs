@@ -5,7 +5,7 @@ use qordia_core::InstanceId;
 use crate::geometry::{Corner, Size};
 use crate::host::HostError;
 use crate::monitor::{Area, pixels};
-use crate::snapping::Piece;
+use crate::snapping::{Piece, Side};
 use crate::spec::Kind;
 
 /// What the host reports about a window it was asked for.
@@ -85,13 +85,29 @@ pub enum HostEvent {
         /// Whether they said yes.
         yes: bool,
     },
-    /// The user picked a channel in the window's [`crate::ChannelMenu`].
-    ChannelPicked {
+    /// The user picked something of the desk's in the window's system menu.
+    Picked {
         /// Its instance.
         instance: InstanceId,
-        /// The user channel, or `None` to be on none.
-        channel: Option<String>,
+        /// What.
+        what: MenuPick,
     },
+}
+
+/// What a user picks in the system menu of a window.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum MenuPick {
+    /// In its [`crate::ChannelMenu`], a user channel, or `None` to be on none.
+    Channel(Option<String>),
+    /// In its [`crate::SnapMenu`], that it goes to another window.
+    SnapTo {
+        /// The instance of that one.
+        to: InstanceId,
+        /// The side of it.
+        side: Side,
+    },
+    /// There, that it leaves its group.
+    LeaveGroup,
 }
 
 /// How the user ended a drag.
@@ -140,7 +156,7 @@ impl HostEvent {
             | Self::PageFailed { instance, .. }
             | Self::Rebuilt(instance)
             | Self::Answered { instance, .. }
-            | Self::ChannelPicked { instance, .. } => instance,
+            | Self::Picked { instance, .. } => instance,
         }
     }
 }

@@ -52,6 +52,7 @@ fn a_launch_answers_with_the_window_once_it_is_open() {
         "size": { "width": 1024, "height": 768 },
         "focused": true,
         "channel": null,
+        "snapped": [],
     });
     assert_eq!(answer.ok(), window);
 }

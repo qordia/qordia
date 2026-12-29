@@ -1,6 +1,8 @@
 //! Where windows meet as the user drags them, and how windows that belong together share their
 //! edges. Pure maths on what the user sees of each window, in physical pixels.
 
+use core::ops::RangeInclusive;
+
 use crate::axis::{AXES, Axis};
 use crate::geometry::{Corner, pixel, scaled};
 use crate::monitor::Area;
@@ -8,6 +10,34 @@ use crate::monitor::Area;
 /// How far apart two windows of a group may be and still touch, in physical pixels: as far as saving
 /// them in logical ones puts them on a screen at 300%.
 pub(crate) const SLACK: u32 = 3;
+
+/// How windows snap together.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Snapping {
+    /// How near an edge meets another as the user drags it, in logical pixels.
+    pub distance: u32,
+    /// What does it without dragging.
+    pub menu: SnapMenu,
+}
+
+impl Snapping {
+    /// The distances there are to choose from.
+    pub const DISTANCES: RangeInclusive<i64> = 4..=48;
+    /// The distance of a desk that names none.
+    pub const DISTANCE: i64 = 12;
+}
+
+/// What the system menu of an app's window has to snap the window to others. Which those are, the host
+/// knows as the menu opens. Each `&` comes before the letter that picks what it is in.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SnapMenu {
+    /// The title of the menu of the other windows.
+    pub title: String,
+    /// The sides of another window that this one goes to, and what each says in the menu of that window.
+    pub sides: [(Side, String); 4],
+    /// What the item says that takes the window out of its group.
+    pub leave: String,
+}
 
 /// An edge of a window.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -189,25 +219,41 @@ pub(crate) fn at_scale(windows: &[Area], corner: Corner, dpi: u32) -> Vec<Area> 
 
 /// Puts edges of `windows` that lie within [`SLACK`] of each other on one line, as those of windows
 /// restored from logical pixels. A window that cannot change size keeps it.
+///
+/// Rounding is the same for windows that start on one line, and not for where they end, as that depends on
+/// their sizes too. So ends go to starts. Otherwise a window keeps its size, so that a group which is
+/// saved and restored time and again stays where it is.
 pub fn close_up(windows: &mut [Piece]) {
     let mut windows: Vec<&mut Piece> = windows.iter_mut().collect();
-    // The others follow those that cannot.
-    windows.sort_by_key(|piece| !piece.fixed);
     for axis in AXES {
+        // The others follow those that cannot.
+        windows.sort_by_key(|piece| (!piece.fixed, axis.span(piece.seen).0));
         let mut lines: Vec<i64> = Vec::new();
+        let near =
+            |lines: &[i64], edge: i64| nearest(lines.iter().map(|line| line - edge), SLACK.into());
+        // Where each ended at first. Once its start has moved, its end may be too far from the line it was near.
+        let mut ends: Vec<i64> = Vec::new();
         for piece in &mut windows {
             let (start, end) = axis.span(piece.seen);
-            let [from, to] = [start, end]
-                .map(|edge| nearest(lines.iter().map(|line| line - edge), SLACK.into()));
-            let (from, to) = if piece.fixed {
-                let whole = from.or(to).unwrap_or(0);
-                (whole, whole)
-            } else {
-                (from.unwrap_or(0), to.unwrap_or(0))
-            };
-            let span = (start + from, end + to);
-            lines.extend([span.0, span.1]);
-            piece.seen = axis.with(piece.seen, span);
+            let by = near(&lines, start);
+            let by = by.or_else(|| near(&lines, end).filter(|_| piece.fixed));
+            let (start, moved) = (start + by.unwrap_or(0), end + by.unwrap_or(0));
+            lines.push(start);
+            if piece.fixed {
+                lines.push(moved);
+            }
+            ends.push(end);
+            piece.seen = axis.with(piece.seen, (start, moved));
+        }
+        for (piece, was) in windows
+            .iter_mut()
+            .zip(ends)
+            .filter(|(piece, _)| !piece.fixed)
+        {
+            let (start, moved) = axis.span(piece.seen);
+            let end = near(&lines, was).map_or(moved, |by| was + by);
+            lines.push(end);
+            piece.seen = axis.with(piece.seen, (start, end));
         }
     }
 }
@@ -241,9 +287,30 @@ pub(crate) fn fit(windows: &[Piece], work: Area) -> Option<Vec<Area>> {
     Some(fitted)
 }
 
+/// `window` against the edge `side` of `to`, or of the last of `group` that is in its way there, and in
+/// line with the top or the left edge of `to`.
+pub(crate) fn beside(window: Area, to: Area, side: Side, group: &[Piece]) -> Area {
+    let mut place = against(window, to, side);
+    // Each time it gets past one more of them.
+    for _ in group {
+        let is_in_way = |piece: &&Piece| {
+            let (width, height) = piece.seen.shared(place);
+            width > 0 && height > 0
+        };
+        let Some(Piece { seen, .. }) = group.iter().find(is_in_way) else {
+            break;
+        };
+        let to = match side {
+            Side::Left | Side::Right => Area { y: to.y, ..*seen },
+            Side::Top | Side::Bottom => Area { x: to.x, ..*seen },
+        };
+        place = against(window, to, side);
+    }
+    place
+}
+
 /// `window` against the edge `side` of `to`, in line with its top or its left edge.
-#[must_use]
-pub fn beside(window: Area, to: Area, side: Side) -> Area {
+fn against(window: Area, to: Area, side: Side) -> Area {
     let (x, y) = match side {
         Side::Left => (to.x.saturating_sub_unsigned(window.width), to.y),
         Side::Top => (to.x, to.y.saturating_sub_unsigned(window.height)),

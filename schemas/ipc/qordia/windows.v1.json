@@ -17,7 +17,7 @@
   "definitions": {
     "WindowEventType": {
       "title": "WindowEventType",
-      "description": "What happened: an app's window opened or closed, or an open window moved, changed size, gained or lost the keyboard, or went on another user channel or on none.",
+      "description": "What happened: an app's window opened or closed, or an open window moved, changed size, gained or lost the keyboard, went on another user channel or on none, or was snapped to other windows or parted from them.",
       "type": "string",
       "enum": [
         "app.launched",
@@ -26,7 +26,8 @@
         "window.resized",
         "window.focused",
         "window.blurred",
-        "window.channelChanged"
+        "window.channelChanged",
+        "window.arranged"
       ]
     },
     "WindowInfo": {
@@ -34,7 +35,16 @@
       "description": "An open app window: the app instance it shows, and where it is.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["instanceId", "appId", "title", "position", "size", "focused", "channel"],
+      "required": [
+        "instanceId",
+        "appId",
+        "title",
+        "position",
+        "size",
+        "focused",
+        "channel",
+        "snapped"
+      ],
       "properties": {
         "instanceId": {
           "description": "The app instance, as FDC3 names it.",
@@ -61,6 +71,13 @@
         "channel": {
           "description": "The user channel its app is on, or `null`.",
           "type": ["string", "null"]
+        },
+        "snapped": {
+          "description": "The app instances of the windows that are snapped together with it, whichever the app may control. Empty if none is.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       }
     },

@@ -15,6 +15,7 @@ use crate::geometry::Size;
 use crate::host::{HostError, Spot, WindowHost};
 use crate::look::{Frame, WindowLook};
 use crate::monitor::{Area, Monitor};
+use crate::snapping::Snapping;
 use crate::spec::WindowSpec;
 use crate::text::{DeskText, Question, StoppedText};
 
@@ -33,6 +34,7 @@ pub struct FakeWindowHost {
     splashes: Mutex<Vec<bool>>,
     looks: Mutex<Vec<(InstanceId, WindowLook)>>,
     snaps: Mutex<bool>,
+    snapping: Mutex<Option<Snapping>>,
     arrangement: Mutex<Arrangement>,
     text: Mutex<Option<DeskText>>,
 }
@@ -73,6 +75,7 @@ impl FakeWindowHost {
             splashes: Mutex::default(),
             looks: Mutex::default(),
             snaps: Mutex::new(true),
+            snapping: Mutex::default(),
             arrangement: Mutex::default(),
             text: Mutex::default(),
         }
@@ -101,6 +104,12 @@ impl FakeWindowHost {
     /// How app windows were asked to look, in order, since the last look.
     pub fn looks(&self) -> Vec<(InstanceId, WindowLook)> {
         core::mem::take(&mut *lock(&self.looks))
+    }
+
+    /// How windows meet each other now.
+    #[must_use]
+    pub fn snapping(&self) -> Option<Snapping> {
+        lock(&self.snapping).clone()
     }
 
     /// The windows that belong together, as the desk said last.
@@ -201,6 +210,10 @@ impl WindowHost for FakeWindowHost {
 
     fn snaps(&self) -> bool {
         *lock(&self.snaps)
+    }
+
+    fn snap(&self, how: Option<Snapping>) {
+        *lock(&self.snapping) = how;
     }
 
     fn arrange(&self, arrangement: &Arrangement) {

@@ -4,7 +4,7 @@
 use qordia_core::{AppId, AppKey, CoreError, lock};
 use qordia_modules::{
     CHANNEL_BORDER, CHANNEL_ICON, CHANNEL_NAME, DESK_ID, Declared, LOCALE, Loaded, Registry,
-    Source, THEME_MODE,
+    SNAP_DISTANCE, SNAP_WINDOWS, Source, THEME_MODE,
 };
 use qordia_permissions::{Command, check_command};
 use qordia_types::desk_setting_changed_v1::{DeskSettingChanged, DeskSettingChangedType};
@@ -213,12 +213,14 @@ impl Runtime {
 
     /// The desk's value of its own setting `name`, if its manifest gives one where it keeps it.
     fn own_desk(&self, name: &str) -> Option<Value> {
-        let theme = self.manifest.theme();
+        let (theme, windows) = (self.manifest.theme(), self.manifest.windows());
         match name {
             THEME_MODE => theme.mode.map(|mode| Value::from(mode.to_string())),
             CHANNEL_ICON => theme.channels.icon.map(Value::from),
             CHANNEL_NAME => theme.channels.name.map(Value::from),
             CHANNEL_BORDER => theme.channels.border.map(Value::from),
+            SNAP_WINDOWS => windows.snap.map(Value::from),
+            SNAP_DISTANCE => windows.snap_distance.map(Value::from),
             _ => None,
         }
     }

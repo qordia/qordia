@@ -82,6 +82,7 @@ impl Runtime {
     /// Dresses every app window again, if that is due.
     pub(super) fn dress_tick(&self) {
         if self.redress.swap(false, Ordering::Relaxed) {
+            self.snap_as_set();
             for instance in self.instances_of(|_| true) {
                 self.dress(&instance);
             }

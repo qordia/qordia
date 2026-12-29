@@ -154,7 +154,10 @@ public static class QordiaWindow {
     IntPtr window = Find(pid, title);
     var found = false;
     if (window == IntPtr.Zero) return found;
-    Walk(GetSystemMenu(window, false), "", (item, id) => {
+    IntPtr menu = GetSystemMenu(window, false);
+    // WM_INITMENUPOPUP, for which the desk fills the menu.
+    SendMessage(window, 0x0117, menu, IntPtr.Zero);
+    Walk(menu, "", (item, id) => {
       // WM_SYSCOMMAND.
       if (item == picked) found = PostMessage(window, 0x0112, new IntPtr(id), IntPtr.Zero);
     });

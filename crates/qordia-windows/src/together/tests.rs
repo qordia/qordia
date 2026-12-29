@@ -109,13 +109,16 @@ fn a_group_goes_to_another_screen_as_one() {
     assert_eq!(restore_together(&all(&was, false), &tiny), None);
 }
 
-#[test]
-fn a_group_from_a_screen_that_is_gone_comes_back_as_one() {
-    let piece = |seen| Piece {
+fn piece(seen: Area) -> Piece {
+    Piece {
         seen,
         least: (200, 150),
         fixed: false,
-    };
+    }
+}
+
+#[test]
+fn a_group_from_a_screen_that_is_gone_comes_back_as_one() {
     let were = [area(4000, 200, 900, 600), area(4900, 200, 900, 600)].map(piece);
     let left = [monitor("a", area(0, 0, 2560, 1440), 96)];
     // The system put the first one here, and the other over it.
@@ -129,4 +132,63 @@ fn a_group_from_a_screen_that_is_gone_comes_back_as_one() {
     let gathered = gather(&were, 144, first, &small).unwrap();
     assert_eq!(gathered, [area(0, 300, 500, 400), area(500, 300, 500, 400)]);
     assert_eq!(gather(&were, 144, first, &[]), None);
+}
+
+#[test]
+fn a_window_goes_beside_another_and_all_move_only_where_there_is_no_room() {
+    let monitors = [
+        monitor("a", area(0, 0, 1920, 1080), 96),
+        monitor("b", area(1920, 0, 3840, 2160), 192),
+    ];
+    let group = [
+        piece(area(900, 100, 500, 400)),
+        piece(area(900, 500, 500, 300)),
+    ];
+    let window = piece(area(10, 10, 600, 500));
+    let at = |side| snap_to(window, 96, &group, side, &monitors).unwrap();
+    let [first, second] = group.map(|piece| piece.seen);
+    let alone = area(300, 100, 600, 500);
+    assert_eq!(at(Side::Left), [first, second, alone]);
+    // Over the edge of the screen, so they all move left.
+    let moved = [
+        area(820, 100, 500, 400),
+        area(820, 500, 500, 300),
+        area(1320, 100, 600, 500),
+    ];
+    assert_eq!(at(Side::Right), moved);
+    // From a screen of another scale, it is as large as it looked there.
+    let far = piece(area(2000, 100, 1200, 1000));
+    let from = snap_to(far, 192, &group, Side::Left, &monitors).unwrap();
+    assert_eq!(from[2], alone);
+    // Too wide together, they are all made smaller.
+    let wide = piece(area(0, 0, 1920, 1040));
+    let half = [area(0, 0, 960, 1040), area(960, 0, 960, 1040)];
+    let both = snap_to(wide, 96, &[wide], Side::Right, &monitors);
+    assert_eq!(both, Some(half.to_vec()));
+    let fixed = Piece {
+        fixed: true,
+        ..wide
+    };
+    assert_eq!(snap_to(wide, 96, &[fixed], Side::Right, &monitors), None);
+    assert_eq!(snap_to(wide, 96, &[], Side::Right, &monitors), None);
+    assert_eq!(snap_to(wide, 96, &group, Side::Right, &[]), None);
+}
+
+#[test]
+fn a_window_goes_past_those_that_are_there_already() {
+    let monitors = [monitor("a", area(0, 0, 1920, 1080), 96)];
+    let group = [
+        piece(area(300, 100, 400, 300)),
+        piece(area(700, 100, 400, 300)),
+        piece(area(1100, 200, 300, 300)),
+        piece(area(300, 400, 400, 300)),
+    ];
+    let window = piece(area(0, 600, 250, 200));
+    let at = |side| {
+        let placed = snap_to(window, 96, &group, side, &monitors).unwrap();
+        *placed.last().unwrap()
+    };
+    assert_eq!(at(Side::Right), area(1400, 100, 250, 200));
+    assert_eq!(at(Side::Bottom), area(300, 700, 250, 200));
+    assert_eq!(at(Side::Left), area(50, 100, 250, 200), "nothing is there");
 }

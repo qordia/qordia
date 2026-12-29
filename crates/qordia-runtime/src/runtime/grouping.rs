@@ -1,10 +1,13 @@
 //! Windows that are snapped together: which are, as the user drags them and they come and go, and
 //! putting them back where they share their edges, as one.
 
+mod asked;
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::mem;
 
 use qordia_core::{InstanceId, lock};
+use qordia_types::windows_v1::WindowEventType;
 use qordia_types::workspace_v2::SavedWindow;
 use qordia_windows::{
     Area, Arrangement, Corner, DragEnd, Monitor, Piece, Saved, Size, WindowState, bring_back,
@@ -19,6 +22,8 @@ type Grouped = BTreeMap<InstanceId, WindowState>;
 /// What the runtime knows of the groups besides the arrangement, which the registry has.
 #[derive(Default)]
 pub(super) struct Grouping {
+    /// Whether windows snap together, as the host knows.
+    snaps: bool,
     /// The arrangement that the host has.
     told: Arrangement,
     /// Whether the user has hold of a window.
@@ -49,21 +54,29 @@ impl Runtime {
     pub(super) fn drag_ended(&self, instance: &InstanceId, end: &DragEnd) {
         let monitors = self.monitors_now();
         let mut grouping = lock(&self.grouping);
-        self.registry().dragged(instance, end, &monitors);
-        self.tell_groups(&mut grouping);
-        if *end != DragEnd::Nothing {
-            // The user has them where they want them.
-            let Grouping {
-                told, still, torn, ..
-            } = &mut *grouping;
-            let is_other = |other: &InstanceId| {
-                other != instance && told.others(instance).all(|one| one != other)
-            };
-            still.retain(|other, _| is_other(other));
-            torn.retain(|other, _| is_other(other));
-        }
         grouping.held = false;
-        grouping.last.clear();
+        // Unless snapping went off meanwhile.
+        if *end != DragEnd::Nothing && grouping.snaps {
+            self.registry().dragged(instance, end, &monitors);
+            self.rearranged(&mut grouping, instance);
+        }
+    }
+
+    /// The user has the window of `instance` and its group where they want them, as the registry knows.
+    fn rearranged(&self, grouping: &mut Grouping, instance: &InstanceId) {
+        self.tell_groups(grouping);
+        let Grouping {
+            told,
+            last,
+            still,
+            torn,
+            ..
+        } = grouping;
+        let is_other =
+            |other: &InstanceId| other != instance && told.others(instance).all(|one| one != other);
+        still.retain(|other, _| is_other(other));
+        torn.retain(|other, _| is_other(other));
+        last.clear();
     }
 
     /// Windows have opened or gone, which may have changed the groups.
@@ -71,12 +84,24 @@ impl Runtime {
         self.tell_groups(&mut lock(&self.grouping));
     }
 
-    /// Tells the host which windows belong together, if that has changed.
+    /// The instances of the windows that are snapped together with that of `instance`.
+    pub(super) fn snapped_to(&self, instance: &InstanceId) -> Vec<String> {
+        let registry = self.registry();
+        let others = registry.arrangement().others(instance);
+        others.map(ToString::to_string).collect()
+    }
+
+    /// Tells the host which windows belong together, if that has changed, and of each that has others with
+    /// it now, those who may control it.
     fn tell_groups(&self, grouping: &mut Grouping) {
         let now = self.registry().arrangement().clone();
-        if now != grouping.told {
-            self.ports.host.arrange(&now);
-            grouping.told = now;
+        if now == grouping.told {
+            return;
+        }
+        self.ports.host.arrange(&now);
+        let before = mem::replace(&mut grouping.told, now);
+        for instance in grouping.told.changed_from(&before) {
+            self.tell_of(&instance, WindowEventType::WindowArranged);
         }
     }
 
@@ -229,11 +254,13 @@ impl Runtime {
 
     /// The windows of `group` as `states` has them, if all show at their own places.
     fn pieces(&self, group: &BTreeSet<InstanceId>, states: &Grouped) -> Option<Vec<Piece>> {
-        let piece = |instance: &InstanceId| {
-            let state = states.get(instance).filter(|state| !state.is_away())?;
-            Some(state.piece(self.is_fixed(instance)))
-        };
+        let piece = |instance: &InstanceId| self.piece_of(instance, states.get(instance)?);
         group.iter().map(piece).collect()
+    }
+
+    /// The window of `instance`, which is as `state` has it, if it shows at its own place.
+    fn piece_of(&self, instance: &InstanceId, state: &WindowState) -> Option<Piece> {
+        (!state.is_away()).then(|| state.piece(self.is_fixed(instance)))
     }
 
     /// Whether the user cannot change the size of the window of `instance`.
@@ -242,7 +269,7 @@ impl Runtime {
     }
 
     /// Makes the groups `snapped` of a layout, whose `windows` are about to open, and answers where each
-    /// of those goes that comes back with its group. Where the host has none, each opens alone.
+    /// of those goes that comes back with its group. Where windows do not snap, each opens alone.
     pub(super) fn join_saved(
         &self,
         snapped: &[Vec<String>],
@@ -250,7 +277,7 @@ impl Runtime {
         monitors: &[Monitor],
     ) -> BTreeMap<InstanceId, (Corner, Size)> {
         let mut places = BTreeMap::new();
-        if !self.ports.host.snaps() {
+        if self.snap_distance().is_none() {
             return places;
         }
         for ids in snapped {

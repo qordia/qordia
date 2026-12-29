@@ -11,7 +11,7 @@ use crate::error::{Issue, Issues, ManifestError};
 use crate::location::Base;
 use crate::model::{Manifest, Platform, Source, Workspace, WorkspaceId};
 use crate::{agents, apps, auth, categories, endpoints, modules, state, strings, team, theme};
-use qordia_windows::Protection;
+use qordia_windows::{Protection, Snapping};
 
 pub(crate) const SPLIT: &str = "split the desk into several manifests";
 
@@ -50,6 +50,7 @@ pub(crate) fn check(
     let listed = &manifest.extensions;
     let extensions = modules::extensions(listed, &modules, granted, base, &mut issues);
     let theme = theme::theme(manifest.theme.as_ref(), base, &mut issues);
+    let windows = windows(manifest.windows.as_ref(), &mut issues);
     let team = team::team(manifest.team.as_ref(), granted, base, &mut issues);
     let strings = strings::strings(&manifest.strings, base, &mut issues);
     let desk_id = desk_id(base, &manifest.platform.id, &mut issues);
@@ -69,11 +70,25 @@ pub(crate) fn check(
         modules,
         extensions,
         theme,
+        windows,
         team,
         strings,
         protection: Protection::default(),
         runtime_version,
     }))
+}
+
+/// How windows behave, as `record` has it.
+fn windows(record: Option<&record::DeskWindows>, issues: &mut Issues) -> record::DeskWindows {
+    let windows = record.cloned().unwrap_or_default();
+    let distance = windows.snap_distance;
+    if let Some(distance) = distance.filter(|it| !Snapping::DISTANCES.contains(it)) {
+        let (least, most) = Snapping::DISTANCES.into_inner();
+        let problem = format!("{distance} pixels is out of range");
+        let fix = format!("use {least} to {most}");
+        issues.push(Issue::new("windows.snapDistance", problem, fix));
+    }
+    windows
 }
 
 /// The runtime's version the desk is made for, if it names one, exactly.

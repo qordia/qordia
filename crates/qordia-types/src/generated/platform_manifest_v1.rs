@@ -613,6 +613,20 @@ impl ::std::convert::TryFrom<::std::string::String> for DeskTool {
         value.parse()
     }
 }
+///How the windows of apps behave on Windows, unless the team or the user picks otherwise.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Default, Eq, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct DeskWindows {
+    ///Whether a window meets the edges of others as the user drags it, and then stays together with them as a group. Defaults to true.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub snap: ::std::option::Option<bool>,
+    ///How near an edge meets another, in logical pixels, from 4 to 48. Defaults to 12.
+    #[serde(
+        rename = "snapDistance",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub snap_distance: ::std::option::Option<i64>,
+}
 ///How the desk signs in to an endpoint.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]
 #[serde(deny_unknown_fields)]
@@ -1326,6 +1340,8 @@ pub struct PlatformManifest {
     pub team: ::std::option::Option<DeskTeam>,
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub theme: ::std::option::Option<DeskTheme>,
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub windows: ::std::option::Option<DeskWindows>,
     ///Named sets of apps to open together.
     #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
     pub workspaces: ::std::vec::Vec<Workspace>,

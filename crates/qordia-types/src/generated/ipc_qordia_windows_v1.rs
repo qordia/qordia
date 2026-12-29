@@ -26,7 +26,7 @@ pub struct WindowEvent {
     pub type_: WindowEventType,
     pub window: WindowInfo,
 }
-///What happened: an app's window opened or closed, or an open window moved, changed size, gained or lost the keyboard, or went on another user channel or on none.
+///What happened: an app's window opened or closed, or an open window moved, changed size, gained or lost the keyboard, went on another user channel or on none, or was snapped to other windows or parted from them.
 #[derive(
     ::serde::Deserialize,
     ::serde::Serialize,
@@ -54,6 +54,8 @@ pub enum WindowEventType {
     WindowBlurred,
     #[serde(rename = "window.channelChanged")]
     WindowChannelChanged,
+    #[serde(rename = "window.arranged")]
+    WindowArranged,
 }
 impl ::std::fmt::Display for WindowEventType {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -65,6 +67,7 @@ impl ::std::fmt::Display for WindowEventType {
             Self::WindowFocused => f.write_str("window.focused"),
             Self::WindowBlurred => f.write_str("window.blurred"),
             Self::WindowChannelChanged => f.write_str("window.channelChanged"),
+            Self::WindowArranged => f.write_str("window.arranged"),
         }
     }
 }
@@ -79,6 +82,7 @@ impl ::std::str::FromStr for WindowEventType {
             "window.focused" => Ok(Self::WindowFocused),
             "window.blurred" => Ok(Self::WindowBlurred),
             "window.channelChanged" => Ok(Self::WindowChannelChanged),
+            "window.arranged" => Ok(Self::WindowArranged),
             _ => Err("invalid value".into()),
         }
     }
@@ -114,6 +118,8 @@ pub struct WindowInfo {
     pub instance_id: ::std::string::String,
     pub position: Position,
     pub size: Size,
+    ///The app instances of the windows that are snapped together with it, whichever the app may control. Empty if none is.
+    pub snapped: ::std::vec::Vec<::std::string::String>,
     ///The app's title in the desk's manifest.
     pub title: ::std::string::String,
 }

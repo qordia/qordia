@@ -57,6 +57,9 @@
     "theme": {
       "$ref": "#/definitions/DeskTheme"
     },
+    "windows": {
+      "$ref": "#/definitions/DeskWindows"
+    },
     "team": {
       "$ref": "#/definitions/DeskTeam"
     },
@@ -1083,6 +1086,22 @@
         "border": {
           "description": "Whether a window has its channel's colour on its border, on Windows 11. Defaults to false.",
           "type": "boolean"
+        }
+      }
+    },
+    "DeskWindows": {
+      "title": "DeskWindows",
+      "description": "How the windows of apps behave on Windows, unless the team or the user picks otherwise.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "snap": {
+          "description": "Whether a window meets the edges of others as the user drags it, and then stays together with them as a group. Defaults to true.",
+          "type": "boolean"
+        },
+        "snapDistance": {
+          "description": "How near an edge meets another, in logical pixels, from 4 to 48. Defaults to 12.",
+          "type": "integer"
         }
       }
     },

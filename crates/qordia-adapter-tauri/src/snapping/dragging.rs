@@ -12,14 +12,11 @@ use tauri::{AppHandle, Manager, Runtime, WebviewWindow, Window};
 use winsafe::{DwmAttr, GetAsyncKeyState, HWND, co};
 
 use super::placing::{Border, put, seen};
-use super::{Together, handle};
+use super::{Shown, Together, all_shown, handle};
 use crate::host::monitors;
 use crate::reports::{News, Reports, place};
 use crate::showing::system_handle;
 use crate::{page_of, window_of};
-
-/// How near edges meet, in logical pixels.
-const DISTANCE: u32 = 12;
 
 /// The windows that the user has hold of. However that ends, the runtime hears of it as this drops.
 struct Dragged<R: Runtime> {
@@ -27,7 +24,7 @@ struct Dragged<R: Runtime> {
     held: Held,
     /// Those of `held`, in its order.
     windows: Vec<(InstanceId, HWND)>,
-    /// All windows of apps that the user sees.
+    /// The windows of apps that it may join, or is with, and itself.
     shown: Vec<InstanceId>,
     /// The one of `windows` that `held` has its scale from.
     scaled: InstanceId,
@@ -73,8 +70,9 @@ pub(crate) fn window_ready<R: Runtime>(window: &Window<R>) {
 }
 
 impl<R: Runtime> Dragged<R> {
-    /// The user took hold of the window of `instance`.
+    /// The user took hold of the window of `instance`. `None` if windows do not meet.
     fn begin(app: &AppHandle<R>, instance: &InstanceId) -> Option<Self> {
+        let distance = lock(&app.state::<Together>().how).as_ref()?.distance;
         let window = window_of(app, instance)?;
         let (hwnd, state) = shown(&window)?;
         let arrangement = lock(&app.state::<Together>().arrangement).clone();
@@ -91,15 +89,18 @@ impl<R: Runtime> Dragged<R> {
         let (mut others, mut seen) = (Vec::new(), vec![instance.clone()]);
         let scaled = arrangement.scaled_by(instance);
         let mut scaled_at = (instance.clone(), state.corner.dpi);
-        for (label, window) in app.webview_windows() {
-            let Some((Kind::App, id)) = page_of(&label).filter(|(_, id)| id != instance) else {
-                continue;
-            };
-            let Some((hwnd, state)) = shown(&window).filter(|(_, state)| !state.is_away()) else {
-                continue;
-            };
-            seen.push(id.clone());
-            if !group.contains(&&id) {
+        for other in all_shown(app).filter(|other| other.instance != *instance) {
+            let is_of_group = group.contains(&&other.instance);
+            if is_of_group || other.may_join() {
+                seen.push(other.instance.clone());
+            }
+            let Shown {
+                instance: id,
+                window,
+                hwnd,
+                state,
+            } = other;
+            if !is_of_group {
                 others.push(state.seen);
                 continue;
             }
@@ -117,7 +118,7 @@ impl<R: Runtime> Dragged<R> {
             scale,
             others,
             work: monitors.iter().map(|monitor| monitor.work).collect(),
-            distance: DISTANCE,
+            distance,
         };
         app.state::<Arc<Reports>>()
             .add(instance.clone(), News::DragBegan);
@@ -237,7 +238,7 @@ const fn side(edge: Edge) -> Side {
 
 /// `window` and where it is, if the user can see it: not one that is hidden, minimised, or on another
 /// virtual desktop.
-fn shown<R: Runtime>(window: &WebviewWindow<R>) -> Option<(HWND, WindowState)> {
+pub(super) fn shown<R: Runtime>(window: &WebviewWindow<R>) -> Option<(HWND, WindowState)> {
     let hwnd = handle(window)?;
     let cloaked = match hwnd.DwmGetWindowAttribute(co::DWMWA::CLOAKED) {
         Ok(DwmAttr::Cloaked(why)) => why.raw() != 0,

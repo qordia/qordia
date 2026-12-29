@@ -322,7 +322,6 @@ impl Runtime {
     /// Shows what the session lets the user see: the desk, or the sign-in page. A `new` session
     /// opens the modules and a layout of its own, and nothing of the one before stays.
     pub(super) fn arrange(&self, new: bool) {
-        let host = &self.ports.host;
         let Ok(user) = self.user() else {
             self.hide_desk();
             // Not on a desk that quits.
@@ -333,10 +332,11 @@ impl Runtime {
         };
         if new {
             self.forget_activity();
+            self.snap_as_set();
             self.open_modules();
             self.open_layout(user, None, None);
         }
-        host.show_apps(true);
+        self.ports.host.show_apps(true);
         self.show_modules(true);
         if !new {
             self.hide_screen(Slot::SignIn);

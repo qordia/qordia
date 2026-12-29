@@ -61,6 +61,6 @@ pub use proxy::{ProxySettings, pac_answer, proxy_settings};
 #[cfg(windows)]
 pub use still::{Still, cut};
 #[cfg(windows)]
-pub use system_menu::on_system_menu;
+pub use system_menu::{SystemMenu, on_system_menu};
 #[cfg(windows)]
 pub use webview::{WebViewEnvironment, follow_system_scheme, hide_browser_controls};

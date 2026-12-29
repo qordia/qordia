@@ -8,7 +8,8 @@ use qordia_manifest::{App, AppSource, LocalMode};
 use qordia_permissions::{Principal, check_window};
 use qordia_types::windows_v1::{WindowEvent, WindowEventType, WindowInfo};
 use qordia_windows::{
-    Change, Content, HostEvent, Keyboard, Kind, Size, Spot, Storage, Style, Window, WindowSpec,
+    Change, Content, HostEvent, Keyboard, Kind, MenuPick, Size, Spot, Storage, Style, Window,
+    WindowSpec,
 };
 use qordia_workspace::UserKey;
 use serde_json::Value;
@@ -195,6 +196,7 @@ impl Runtime {
             size: window.state.size.into(),
             focused: window.state.focused,
             channel,
+            snapped: self.snapped_to(&window.instance),
         })
     }
 
@@ -209,12 +211,18 @@ impl Runtime {
     pub(super) fn channels_changed(&self, instances: &[InstanceId]) {
         for instance in instances {
             self.dress(instance);
-            let window = self.registry().window(instance);
-            if let Ok(window) = window
-                && let Err(error) = self.publish(WindowEventType::WindowChannelChanged, &window)
-            {
-                tracing::warn!(%instance, %error, "cannot tell of a window's channel");
-            }
+            self.tell_of(instance, WindowEventType::WindowChannelChanged);
+        }
+    }
+
+    /// Tells those who may control the window of `instance` that `what` happened to it. If it is still
+    /// opening, they hear once it opens.
+    pub(super) fn tell_of(&self, instance: &InstanceId, what: WindowEventType) {
+        let window = self.registry().window(instance);
+        if let Ok(window) = window
+            && let Err(error) = self.publish(what, &window)
+        {
+            tracing::warn!(%instance, %what, %error, "cannot tell of a window");
         }
     }
 
@@ -233,9 +241,11 @@ impl Runtime {
                 self.keyboard_moved(instance, true);
             }
             HostEvent::Closed(instance) => self.keyboard_moved(instance, false),
-            HostEvent::ChannelPicked { instance, channel } => {
-                self.channel_picked(instance, channel.as_deref());
-            }
+            HostEvent::Picked { instance, what } => match what {
+                MenuPick::Channel(channel) => self.channel_picked(instance, channel.as_deref()),
+                MenuPick::SnapTo { to, side } => self.snap_asked(instance, to, *side),
+                MenuPick::LeaveGroup => self.leave_asked(instance),
+            },
             HostEvent::DragBegan(_) => self.drag_began(),
             HostEvent::DragEnded { instance, end } => self.drag_ended(instance, end),
             _ => {}

@@ -10,9 +10,9 @@ use std::thread;
 use std::time::Duration;
 
 use qordia_core::{InstanceId, lock};
-#[cfg(windows)]
-use qordia_windows::DragEnd;
 use qordia_windows::{Area, Corner, HostError, HostEvent, Kind, PageFailure, Size, WindowState};
+#[cfg(windows)]
+use qordia_windows::{DragEnd, MenuPick};
 use tauri::{AppHandle, Manager, PhysicalPosition, Runtime, WebviewWindow};
 
 use crate::brand::Brand;
@@ -46,9 +46,9 @@ pub(crate) enum News {
         with: Vec<InstanceId>,
         end: DragEnd,
     },
-    /// The user picked a user channel in the window's system menu, or none.
+    /// The user picked something of the desk's in its system menu.
     #[cfg(windows)]
-    ChannelPicked(Option<String>),
+    Picked(MenuPick),
 }
 
 #[derive(Debug, Default)]
@@ -226,7 +226,7 @@ fn events<R: Runtime>(
         (News::Rebuilt, _) => vec![HostEvent::Rebuilt(instance)],
         (News::Answered(yes), _) => vec![HostEvent::Answered { instance, yes }],
         #[cfg(windows)]
-        (News::ChannelPicked(channel), _) => vec![HostEvent::ChannelPicked { instance, channel }],
+        (News::Picked(what), _) => vec![HostEvent::Picked { instance, what }],
         #[cfg(windows)]
         (News::DragBegan, _) => vec![HostEvent::DragBegan(instance)],
         #[cfg(windows)]
@@ -337,7 +337,8 @@ mod tests {
     fn a_window_goes_to_the_last_channel_picked() {
         let (reports, ids) = (Reports::default(), SequentialIdGen::new());
         let a = InstanceId::generate(&ids);
-        let pick = |channel: Option<&str>| News::ChannelPicked(channel.map(str::to_owned));
+        let pick =
+            |channel: Option<&str>| News::Picked(MenuPick::Channel(channel.map(str::to_owned)));
         for channel in [Some("one"), None, Some("one")] {
             reports.add(a.clone(), pick(channel));
         }

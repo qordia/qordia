@@ -1,26 +1,54 @@
-//! What the user picks in a window's system menu, of the items a program added to it.
+//! A window's system menu: when it opens, and what the user picks of the items a program added to it.
 
 use windows_sys::Win32::Foundation::WPARAM;
-use windows_sys::Win32::UI::WindowsAndMessaging::{SC_SIZE, WM_SYSCOMMAND};
+use windows_sys::Win32::UI::WindowsAndMessaging::{SC_SIZE, WM_INITMENUPOPUP, WM_SYSCOMMAND};
 
 use crate::error::SysError;
+use crate::handle::handle;
 use crate::subclass::{Listener, listen};
 
 /// The bits of a system command that name it: the system keeps the others for itself.
 const NAME: usize = 0xFFF0;
 
-/// Tells `heard`, on this thread, each time the user picks an item that a program added to the system
-/// menu of the window whose handle is `window`: its id, which is a multiple of 16 below 0xF000. In
-/// place of whoever heard of them before, until the window is gone.
+/// What happens to the system menu of a window.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SystemMenu {
+    /// It is about to open, and may still change.
+    Opens,
+    /// The user picked the item of this id, which a program added: a multiple of 16 below 0xF000.
+    Picked(u16),
+}
+
+/// Tells `heard`, on this thread, what happens to the system menu of the window whose handle is `window`,
+/// in place of whoever heard of it before, until the window is gone.
 ///
 /// # Errors
 ///
 /// [`SysError`] when there is no such window, or this thread did not make it.
-pub fn on_system_menu(window: usize, heard: impl Fn(u16) + 'static) -> Result<(), SysError> {
-    listen(window, Listener::Menu, move |(message, wide, _)| {
-        let picked = (message == WM_SYSCOMMAND).then(|| added(wide)).flatten();
-        picked.map(&heard).is_some()
-    })
+pub fn on_system_menu(window: usize, heard: impl Fn(SystemMenu) + 'static) -> Result<(), SysError> {
+    // The window has a menu of its own from the first time that a program asks for it.
+    let menu = system_menu(window);
+    listen(
+        window,
+        Listener::Menu,
+        move |(message, wide, _)| match message {
+            WM_INITMENUPOPUP if menu == Some(wide) => {
+                heard(SystemMenu::Opens);
+                false
+            }
+            WM_SYSCOMMAND => {
+                let picked = added(wide).map(SystemMenu::Picked);
+                picked.map(&heard).is_some()
+            }
+            _ => false,
+        },
+    )
+}
+
+/// The handle of the system menu of `window`, if it has one.
+fn system_menu(window: usize) -> Option<usize> {
+    let menu = handle(window).GetSystemMenu(false)?;
+    Some(menu.ptr().addr())
 }
 
 /// The id of the item that the system command `command` is for, if a program added it: the system's
@@ -42,30 +70,36 @@ mod tests {
     use crate::unseen::window;
 
     #[allow(unsafe_code)]
-    fn pick(window: HWND, command: usize) {
-        // SAFETY: the window is ours, and the message carries no pointer.
-        unsafe { SendMessageW(window, WM_SYSCOMMAND, command, 0) };
+    fn send(window: HWND, message: u32, wide: usize) {
+        // SAFETY: the window is ours, and neither message carries a pointer.
+        unsafe { SendMessageW(window, message, wide, 0) };
     }
 
     #[test]
-    fn the_last_to_listen_hears_of_added_items_until_the_window_goes() {
+    fn the_last_to_listen_hears_of_the_menu_until_the_window_goes() {
         let window = window();
         let (first, second) = (Rc::new(RefCell::default()), Rc::new(RefCell::default()));
-        let into = |ids: &Rc<RefCell<Vec<u16>>>| {
-            let ids = Rc::clone(ids);
-            move |id| ids.borrow_mut().push(id)
+        let into = |heard: &Rc<RefCell<Vec<SystemMenu>>>| {
+            let heard = Rc::clone(heard);
+            move |what| heard.borrow_mut().push(what)
         };
         on_system_menu(window.addr(), into(&first)).unwrap();
         // The system may use the last four bits.
-        pick(window, 0x0113);
+        send(window, WM_SYSCOMMAND, 0x0113);
         on_system_menu(window.addr(), into(&second)).unwrap();
         assert_eq!(Rc::strong_count(&first), 1, "it is told no more");
-        for command in [0x0120, 0, SC_CLOSE as usize] {
-            pick(window, command);
+        let menu = system_menu(window.addr()).unwrap();
+        // Another menu, which is within this one.
+        for opened in [menu, menu + 1] {
+            send(window, WM_INITMENUPOPUP, opened);
         }
+        for command in [0x0120, 0, SC_CLOSE as usize] {
+            send(window, WM_SYSCOMMAND, command);
+        }
+        assert_eq!(*first.borrow(), [SystemMenu::Picked(0x0110)]);
         assert_eq!(
-            (&*first.borrow(), &*second.borrow()),
-            (&vec![0x0110], &vec![0x0120])
+            *second.borrow(),
+            [SystemMenu::Opens, SystemMenu::Picked(0x0120)]
         );
         assert_eq!(Rc::strong_count(&second), 1, "the system closed the window");
     }

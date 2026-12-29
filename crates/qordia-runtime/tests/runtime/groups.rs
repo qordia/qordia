@@ -1,5 +1,6 @@
 //! Windows that are snapped together: which are, and how they come back.
 
+mod asked;
 mod monitors;
 
 use qordia_core::InstanceId;
@@ -40,19 +41,31 @@ fn let_go(desk: &Desk, windows: &[InstanceId]) {
 /// A desk whose two windows the user has snapped together, one under the other.
 fn snapped() -> (Desk, [InstanceId; 2]) {
     let (desk, opened) = started(&[]);
-    let windows = ["blotter", "chart"].map(|id| window(&opened, id));
+    let windows = snap_two(&desk, &opened);
+    (desk, windows)
+}
+
+/// The two windows of `opened`, both as large as windows are by default.
+fn two(desk: &Desk, opened: &[(String, InstanceId)]) -> [InstanceId; 2] {
+    let windows = ["blotter", "chart"].map(|id| window(opened, id));
     let resized = HostEvent::Resized {
         instance: windows[0].clone(),
         size: Size::DEFAULT,
         maximised: false,
         seen: area(10, 0),
     };
-    report(&desk, &resized);
-    move_to(&desk, &windows[0], 10, 0);
-    move_to(&desk, &windows[1], 10, HIGH);
-    let_go(&desk, &windows);
-    assert!(is_together(&desk, &windows));
-    (desk, windows)
+    report(desk, &resized);
+    windows
+}
+
+/// The user snaps the two windows of `opened` together, one under the other.
+fn snap_two(desk: &Desk, opened: &[(String, InstanceId)]) -> [InstanceId; 2] {
+    let windows = two(desk, opened);
+    move_to(desk, &windows[0], 10, 0);
+    move_to(desk, &windows[1], 10, HIGH);
+    let_go(desk, &windows);
+    assert!(is_together(desk, &windows));
+    windows
 }
 
 /// Whether the host has `windows` as one group, and no other.
@@ -112,9 +125,9 @@ fn windows_a_pixel_apart_are_put_together_once() {
     move_to(&desk, &windows[1], 10, HIGH + 1);
     let closed = Area {
         height: HIGH.unsigned_abs() + 1,
-        ..area(10, HIGH)
+        ..area(10, 0)
     };
-    let put = [Request::LayOut(vec![(windows[1].clone(), closed)])];
+    let put = [Request::LayOut(vec![(windows[0].clone(), closed)])];
     assert_eq!(still(&desk), put, "the host leaves it there");
     assert_eq!(still(&desk), []);
     assert!(is_together(&desk, &windows));
