@@ -7,7 +7,7 @@
   own updater instead of the Tauri updater plugin, Linux only if it builds, Fixed Version WebView2
   through Microsoft's policy) and E7's updater tasks, which this decision replaces
 - Amended: 2026-12-20, E7 (update rings and a mirror, under Updates); 2026-12-21, E7 (attestations
-  and trusted publishing, under Releases)
+  and trusted publishing, under Releases); 2026-12-29 (the MCP Registry, under Releases)
 
 ## Context
 
@@ -60,8 +60,11 @@ can pin one, and update it. Three things shape the design:
   is there, has npm check each package and publishes nothing. npm publishes with the job's identity,
   which each package trusts (trusted publishing), adds provenance and takes no token; a pre-release
   goes to the `next` tag once npm has a stable version of the package, and to `latest`, which `npx`
-  takes, until then. After it, jobs push the service images and the Helm chart to GHCR, and
-  another runs the quick start from npm on runners with no Rust.
+  takes, until then. After it, jobs push the service images and the Helm chart to GHCR, another
+  runs the quick start from npm on runners with no Rust, and another lists `@qordia/mcp-server` in
+  the MCP Registry. It makes the listing from the package's `package.json`, so there is no
+  `server.json` to keep in step, and asks the registry's API itself, so no program it downloads runs
+  beside the job's identity.
 - **Every file is attested (E7).** Before publishing, jobs have GitHub attest, through Sigstore and
   with the run's identity, the provenance of every file and npm package and each SBOM of the files
   it describes, and check them all with `gh attestation verify`: a tag is published only if they

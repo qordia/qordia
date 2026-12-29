@@ -3,7 +3,8 @@
 Every computer that runs Qordia takes a runtime only if Qordia's release key signed it. This page
 says where that key is, who can use it, what a computer trusts, and how the key changes, as
 [ADR 0022](../adr/0022-release-key.md) decided; how each file of a release shows where it was
-built and from what; the licences it carries; and how what it is built from is chosen.
+built and from what; who can list our MCP server; the licences a release carries; and how what it is
+built from is chosen.
 
 ## What is signed
 
@@ -36,6 +37,14 @@ A tag's release is published only once `gh attestation verify` accepts every fil
 code is attested: a tag's, or the default branch's in a run started by hand. npm packages also carry
 npm's own provenance: npm publishes them with the workflow's identity, which each package trusts
 (trusted publishing), and no token.
+
+## The MCP Registry
+
+A tag's release also lists `@qordia/mcp-server` in the
+[MCP Registry](https://registry.modelcontextprotocol.io), as `io.github.qordia/mcp-server`. The registry
+takes the identity of the workflow, and no token. It lets any workflow of the `qordia` organization with
+`id-token: write` list servers under `io.github.qordia/`, and checks that the npm package names the same
+server in its `mcpName`. A version once listed can be hidden, but not removed.
 
 ## The licences it carries
 

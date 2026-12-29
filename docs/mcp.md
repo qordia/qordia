@@ -54,6 +54,17 @@ no other desk has the app. Elsewhere than on Windows the command is `npx` itself
 
 To undo both, run `npx qordia remove agent claude`.
 
+### From the MCP Registry
+
+Releases after 0.1.0-rc.3 are also in the [MCP Registry](https://registry.modelcontextprotocol.io), as
+`io.github.qordia/mcp-server`, for clients that install servers from there. The client then asks for
+`--app` and `--desk` itself. Choose the version of the desk's CLI, as the command above does. The desk
+still needs the agent in its manifest, which this adds without setting any client up:
+
+```sh
+npx qordia add agent claude --client other
+```
+
 ## The first use
 
 The client starts the server as it opens, and that asks nobody anything. The first time that the

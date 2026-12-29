@@ -409,6 +409,30 @@ jobs:
       - name: Publish (dry run)
         run: node tools/release/publish.mjs "$RUNNER_TEMP" --dry-run
 
+      - name: MCP Registry (dry run)
+        run: node tools/release/registry.mjs --dry-run
+
+  # @qordia/mcp-server in the MCP Registry, once npm serves it. The registry takes this job's
+  # identity, and no key. A job of its own, as what it runs into stops nothing else.
+  mcp-registry:
+    name: MCP Registry
+    if: github.ref_type == 'tag'
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - name: List it
+        run: node tools/release/registry.mjs
+
   # The services' images and the storage server's chart in GHCR, each with its provenance beside it.
   images:
     name: image (${{ matrix.image }})
