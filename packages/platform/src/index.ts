@@ -23,11 +23,14 @@ export {
   type ShortcutInfo,
   type StateScope,
   type Size,
+  type SnapTo,
   type ThemeMode,
   type ThemeState,
   type User,
   type WindowEvent,
   type WindowInfo,
+  type WindowSide,
+  type WindowState,
   type WorkspaceInfo,
 } from '@qordia/protocol';
 export type { CallOptions, ThisAgent } from './agent';
@@ -41,7 +44,7 @@ export { type Platform, createPlatform } from './platform';
 export type { DeskSettings, SettingValue } from './settings';
 export type { SetOptions, State, StateOptions } from './state';
 export type { Theme } from './theme';
-export type { DeskApp, Placement, Windows } from './windows';
+export type { DeskApp, OpenOptions, Placement, Windows } from './windows';
 export type { PublishOptions, Workspaces } from './workspaces';
 
 export const {

@@ -109,15 +109,24 @@ export function suspend(ids, ms) {
 }
 
 /**
+ * Starts the PowerShell `script` in Windows PowerShell, which reads what it is written and says what it
+ * prints.
+ * @param {string} script
+ */
+export function startPowershell(script) {
+  return spawn('powershell', ['-NoProfile', '-Command', script], {
+    stdio: ['pipe', 'pipe', 'inherit'],
+    env: powershellEnv(),
+  });
+}
+
+/**
  * Starts the PowerShell `script` in Windows PowerShell, and waits until it says something. It then has
  * to wait for a line. Returns what it said, and what gives it the line and waits until it ends.
  * @param {string} script
  */
 export async function heldPowershell(script) {
-  const child = spawn('powershell', ['-NoProfile', '-Command', script], {
-    stdio: ['pipe', 'pipe', 'inherit'],
-    env: powershellEnv(),
-  });
+  const child = startPowershell(script);
   let said = '';
   const says = async () => {
     const data = /** @type {unknown[]} */ (await once(child.stdout, 'data'));

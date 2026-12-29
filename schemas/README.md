@@ -30,7 +30,8 @@ manifest, storage, HTTP).
 | `ipc/qordia/state-event.v1.json` | `StateEvent`: the value of a state key changed | M5 |
 | `ipc/qordia/workspace-event.v1.json` | `WorkspaceEvent`: the desk is being saved | M5 |
 | `ipc/qordia/workspace-info.v1.json` | `WorkspaceInfo`: a saved workspace | M5 |
-| `workspace.v1.json` | `WorkspaceSnapshot`: a saved workspace | M5 |
+| `workspace.v1.json` | `WorkspaceSnapshotV1`: a saved workspace, as before W1, and the parts that version 2 has too | M5 |
+| `workspace.v2.json` | `WorkspaceSnapshot`: a saved workspace, with the groups its windows are in | W1 |
 | `state.v1.json` | `StateDocument`: a saved document, and what the state service answers | M5 |
 | `state-api.yaml` | Nothing: the OpenAPI description of the state service's protocol | M5 |
 | `policy.v1.json` | `Policy`: the machine policy IT sets. Codegen also writes every file in `policy/` from it: ADMX and ADML, a macOS configuration profile and a sample `policy.json`. Each setting has an `x-display-name`, what Group Policy shows, and a list is a `$ref` to `Strings`, so that its type tells not set from empty | E2 |

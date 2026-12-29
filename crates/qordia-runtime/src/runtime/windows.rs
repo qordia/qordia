@@ -8,13 +8,15 @@ use qordia_manifest::{App, AppSource, LocalMode};
 use qordia_permissions::{Principal, check_window};
 use qordia_types::windows_v1::{WindowEvent, WindowEventType, WindowInfo};
 use qordia_windows::{
-    Change, Content, HostEvent, Keyboard, Kind, Size, Spot, Storage, Style, Window, WindowSpec,
+    Change, Content, HostEvent, Keyboard, Kind, MenuPick, Size, Spot, Storage, Style, Window,
+    WindowSpec,
 };
 use qordia_workspace::UserKey;
 use serde_json::Value;
 
 use super::Runtime;
 use super::agents::approval_wait;
+use super::grouping::Beside;
 use crate::error::RuntimeError;
 use crate::events::Event;
 
@@ -23,10 +25,13 @@ use crate::events::Event;
 pub(super) struct Start {
     pub(super) spot: Option<Spot>,
     pub(super) size: Option<Size>,
+    pub(super) maximised: bool,
     /// What its app kept when it was saved.
     pub(super) state: Option<Value>,
     /// The agent that opens it, if one does.
     pub(super) by: Option<AppId>,
+    /// The window that it opens snapped to, at `spot`.
+    pub(super) beside: Option<Beside>,
 }
 
 /// What belongs to a window of an app, or of a module.
@@ -37,6 +42,8 @@ pub(super) struct Owned {
     pub(super) state: Option<Value>,
     /// When the desk asked for it, until its page first joins the agent.
     pub(super) asked: Option<Timestamp>,
+    /// The window to snap it to once it is open.
+    beside: Option<Beside>,
 }
 
 impl Owned {
@@ -46,6 +53,7 @@ impl Owned {
             user,
             state: None,
             asked: None,
+            beside: None,
         }
     }
 }
@@ -80,15 +88,18 @@ impl Runtime {
             if !self.admitted().has(app) {
                 return Err(RuntimeError::UnknownApp(app.id.clone()));
             }
-            let state = start.state;
             let owned = Owned {
                 user,
-                state,
+                state: start.state,
                 asked: Some(self.ports.clock.now()),
+                beside: start.beside,
             };
             lock(&self.owned).insert(instance.clone(), owned);
             if let Some(by) = &start.by {
                 self.mark_window(instance, by);
+            }
+            if let Some(Spot::Corner(corner)) = spec.spot {
+                self.registry().opens_at(instance, (corner, spec.size));
             }
             Ok(self.ports.host.open(spec)?)
         });
@@ -127,6 +138,7 @@ impl Runtime {
             copy_notice: self.copy_notice(app.into()),
             spot: start.spot,
             size: start.size.unwrap_or(app.size),
+            maximised: start.maximised,
             resizable: app.resizable,
             keyboard: if start.by.is_none() {
                 Keyboard::AtOnce
@@ -190,6 +202,8 @@ impl Runtime {
             size: window.state.size.into(),
             focused: window.state.focused,
             channel,
+            snapped: self.snapped_to(&window.instance),
+            state: window.state.for_apps(),
         })
     }
 
@@ -204,12 +218,18 @@ impl Runtime {
     pub(super) fn channels_changed(&self, instances: &[InstanceId]) {
         for instance in instances {
             self.dress(instance);
-            let window = self.registry().window(instance);
-            if let Ok(window) = window
-                && let Err(error) = self.publish(WindowEventType::WindowChannelChanged, &window)
-            {
-                tracing::warn!(%instance, %error, "cannot tell of a window's channel");
-            }
+            self.tell_of(instance, WindowEventType::WindowChannelChanged);
+        }
+    }
+
+    /// Tells those who may control the window of `instance` that `what` happened to it. If it is still
+    /// opening, they hear once it opens.
+    pub(super) fn tell_of(&self, instance: &InstanceId, what: WindowEventType) {
+        let window = self.registry().window(instance);
+        if let Ok(window) = window
+            && let Err(error) = self.publish(&[what], &window)
+        {
+            tracing::warn!(%instance, %what, %error, "cannot tell of a window");
         }
     }
 
@@ -228,9 +248,13 @@ impl Runtime {
                 self.keyboard_moved(instance, true);
             }
             HostEvent::Closed(instance) => self.keyboard_moved(instance, false),
-            HostEvent::ChannelPicked { instance, channel } => {
-                self.channel_picked(instance, channel.as_deref());
-            }
+            HostEvent::Picked { instance, what } => match what {
+                MenuPick::Channel(channel) => self.channel_picked(instance, channel.as_deref()),
+                MenuPick::SnapTo { to, side } => self.snap_asked(instance, to, *side),
+                MenuPick::LeaveGroup => self.leave_asked(instance),
+            },
+            HostEvent::DragBegan(_) => self.drag_began(),
+            HostEvent::DragEnded { instance, end } => self.drag_ended(instance, end),
             _ => {}
         }
         self.on_page_event(event);
@@ -248,32 +272,16 @@ impl Runtime {
         let change = self.registry().apply(event)?;
         let opened_or_gone = matches!(
             change,
-            Change::Event(WindowEventType::AppLaunched | WindowEventType::AppClosed, _)
-                | Change::Failed(_)
+            Change::Opened(_) | Change::Closed(_) | Change::Failed(_)
         );
         match change {
-            Change::Event(what, window) => {
+            Change::Opened(window) => self.app_opened(window)?,
+            Change::Changed(what, window) => self.publish(&what, &window)?,
+            Change::Closed(window) => {
                 let (app, instance) = (&window.app, &window.instance);
-                match what {
-                    WindowEventType::AppLaunched => {
-                        self.ports
-                            .audit
-                            .record(&Audited::AppLaunched(app, instance));
-                        self.check_capture(instance);
-                        self.dress_new(instance);
-                    }
-                    WindowEventType::AppClosed => {
-                        self.ports.audit.record(&Audited::AppClosed(app, instance));
-                        self.gone(instance);
-                    }
-                    _ => {}
-                }
-                self.publish(what, &window)?;
-                if what == WindowEventType::AppLaunched {
-                    let opened = window.instance.clone();
-                    self.close_if_over(&opened);
-                    self.resume(|call| call.instance == opened, &Ok(window));
-                }
+                self.ports.audit.record(&Audited::AppClosed(app, instance));
+                self.gone(instance);
+                self.publish(&[WindowEventType::AppClosed], &window)?;
             }
             Change::Failed(instance) => {
                 self.gone(&instance);
@@ -290,7 +298,28 @@ impl Runtime {
         self.check_splash();
         if opened_or_gone {
             self.check_empty();
+            self.groups_changed();
         }
+        Ok(())
+    }
+
+    /// The app of `window` has it open.
+    fn app_opened(&self, mut window: Window) -> Result<(), RuntimeError> {
+        let instance = window.instance.clone();
+        let opened = Audited::AppLaunched(&window.app, &instance);
+        self.ports.audit.record(&opened);
+        self.check_capture(&instance);
+        self.dress_new(&instance);
+        self.publish(&[WindowEventType::AppLaunched], &window)?;
+        self.close_if_over(&instance);
+        let beside = lock(&self.owned)
+            .get_mut(&instance)
+            .and_then(|own| own.beside.take());
+        if let Some(place) = beside.and_then(|beside| self.snap_or_stay(&instance, &beside)) {
+            // The host has yet to report it.
+            (window.state.corner, window.state.size) = place;
+        }
+        self.resume(|call| call.instance == instance, &Ok(window));
         Ok(())
     }
 
@@ -301,17 +330,19 @@ impl Runtime {
         self.fdc3_gone(instance);
     }
 
-    /// Tells every instance whose app or module may control `window` what happened to it.
-    fn publish(&self, what: WindowEventType, window: &Window) -> Result<(), RuntimeError> {
-        let channel = self.channel_of(&window.instance);
-        let event = Event::Window(WindowEvent {
-            type_: what,
-            window: self.info(window, channel)?,
-        });
+    /// Tells every instance whose app or module may control `window` each of `whats` that happened to it.
+    fn publish(&self, whats: &[WindowEventType], window: &Window) -> Result<(), RuntimeError> {
+        let info = self.info(window, self.channel_of(&window.instance))?;
         let audience = self.audience(|who| {
             check_window(who, &window.app).is_ok() && self.may_hear_of(who, &window.app)
         });
-        self.announce(&event, &audience);
+        for what in whats {
+            let event = WindowEvent {
+                type_: *what,
+                window: info.clone(),
+            };
+            self.announce(&Event::Window(event), &audience);
+        }
         Ok(())
     }
 

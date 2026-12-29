@@ -74,6 +74,16 @@ pub enum Command {
     SettleWindow,
     /// Bring a window to the front.
     FocusWindow,
+    /// Minimise a window.
+    MinimizeWindow,
+    /// Maximise a window.
+    MaximizeWindow,
+    /// Put a window back that is minimised or maximised.
+    RestoreWindow,
+    /// Snap a window to another.
+    SnapWindow,
+    /// Take a window out of the group it is snapped to.
+    UnsnapWindow,
     /// Put an app's window on a user channel, or on none.
     JoinChannel,
     /// Show or hide the calling module's window.
@@ -245,21 +255,34 @@ impl Command {
             | Self::Fdc3Connect
             | Self::Fdc3Post
             | Self::Fdc3ChooseIntent
-            | Self::CloseWindow
-            | Self::FocusWindow
-            | Self::ListWindows
-            | Self::MoveWindow
-            | Self::ResizeWindow
             | Self::WatchEvents
             | Self::GetState
             | Self::SetState
             | Self::DeleteState
             | Self::GetTheme
             | Self::SetThemeMode => Grant::Everyone,
+            _ if self.is_for_any_window() => Grant::Everyone,
             // The tools of agents and their gateway. A test has the list, so that no other command gets
             // here for want of an arm.
             _ => Grant::Agents,
         }
+    }
+
+    /// Whether it lists the windows of apps, or changes the one that it names.
+    const fn is_for_any_window(self) -> bool {
+        matches!(
+            self,
+            Self::ListWindows
+                | Self::CloseWindow
+                | Self::FocusWindow
+                | Self::MaximizeWindow
+                | Self::MinimizeWindow
+                | Self::MoveWindow
+                | Self::ResizeWindow
+                | Self::RestoreWindow
+                | Self::SnapWindow
+                | Self::UnsnapWindow
+        )
     }
 }
 

@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use proptest::prelude::*;
 use qordia_core::{Limit, Timestamp};
-use qordia_types::workspace_v1::WorkspaceSnapshot;
+use qordia_types::workspace_v2::WorkspaceSnapshot;
 use qordia_workspace::fakes::{MemoryStore, document, place};
 use qordia_workspace::{
     Etag, Expected, Key, Member, Owner, Place, PlatformId, StateStore, StoreError, SyncedKind,
@@ -138,9 +138,11 @@ fn a_teams_workspace_is_published_over_the_one_there_and_taken_back() {
     };
     let publish = |role| {
         let snapshot = WorkspaceSnapshot {
-            channels: Vec::new(),
-            schema_version: 1,
+            schema_version: 2,
             windows: Vec::new(),
+            snapped: Vec::new(),
+            tabs: Vec::new(),
+            channels: Vec::new(),
         };
         workspace(role).publish(&store, snapshot, "a", Timestamp::EPOCH)
     };

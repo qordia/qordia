@@ -19,7 +19,7 @@ These describe what Qordia writes:
 |---|---|
 | [An audit record](telemetry.md#audit-records) | [audit-event.v1.json](../schemas/audit-event.v1.json) |
 | An error, in every SDK and the storage service | [error.v1.json](../schemas/error.v1.json) |
-| A saved layout | [workspace.v1.json](../schemas/workspace.v1.json) |
+| A saved layout | [workspace.v2.json](../schemas/workspace.v2.json), and [workspace.v1.json](../schemas/workspace.v1.json) as older versions saved it |
 | A saved document, as [a storage service](storage-server.md) keeps it | [state.v1.json](../schemas/state.v1.json) |
 | What the [admin service](admin-service.md#the-fleet) says runs where | [fleet.v1.json](../schemas/fleet.v1.json) |
 | The theme's tokens, as pages get them | [theme-tokens.v1.json](../schemas/theme-tokens.v1.json) |

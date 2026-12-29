@@ -160,6 +160,7 @@ export interface PlatformManifest {
   auth?: Auth;
   state?: State;
   theme?: DeskTheme;
+  windows?: DeskWindows;
   team?: DeskTeam;
   runtime?: DeskRuntime;
   /**
@@ -899,6 +900,22 @@ export interface ThemeChannels {
    * Whether a window has its channel's colour on its border, on Windows 11. Defaults to false.
    */
   border?: boolean;
+}
+/**
+ * How the windows of apps behave on Windows, unless the team or the user picks otherwise.
+ *
+ * This interface was referenced by `PlatformManifest`'s JSON-Schema
+ * via the `definition` "DeskWindows".
+ */
+export interface DeskWindows {
+  /**
+   * Whether a window meets the edges of others as the user drags it, and then stays together with them as a group. Defaults to true.
+   */
+  snap?: boolean;
+  /**
+   * How near an edge meets another, in logical pixels, from 4 to 48. Defaults to 12.
+   */
+  snapDistance?: number;
 }
 /**
  * The team's defaults: a file (`team.v1.json`) of values for settings, keys for commands and tokens over the theme, each over the desk's own, and others over those for some of the desk's roles. Users may still give settings values of their own, unless machine policy locks them.

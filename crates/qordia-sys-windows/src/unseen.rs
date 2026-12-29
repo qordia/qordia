@@ -1,9 +1,9 @@
-//! A window that nobody sees, for tests.
+//! A window that nobody sees, with a system menu, for tests.
 
 use core::ptr;
 
 use windows_sys::Win32::Foundation::HWND;
-use windows_sys::Win32::UI::WindowsAndMessaging::{CreateWindowExW, HWND_MESSAGE};
+use windows_sys::Win32::UI::WindowsAndMessaging::{CreateWindowExW, HWND_MESSAGE, WS_SYSMENU};
 
 use crate::wide::wide;
 
@@ -17,7 +17,7 @@ pub(crate) fn window() -> HWND {
             0,
             class.as_ptr(),
             ptr::null(),
-            0,
+            WS_SYSMENU,
             0,
             0,
             0,

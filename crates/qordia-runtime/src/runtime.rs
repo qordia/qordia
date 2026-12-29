@@ -18,6 +18,7 @@ mod edges;
 mod extensions;
 mod fdc3;
 mod gauges;
+mod grouping;
 mod headless;
 mod hotkeys;
 mod inspecting;
@@ -116,6 +117,9 @@ pub struct Runtime {
     /// What the desk has for its user. Held only to read or write it.
     admitted: Mutex<Arc<Admitted>>,
     registry: Mutex<WindowRegistry>,
+    /// What the desk knows of the windows that are snapped together. Held across the calls to the host
+    /// about them, so it hears of each change in order, and taken before the registry, never after.
+    grouping: Mutex<grouping::Grouping>,
     module_windows: Mutex<ModuleWindows>,
     /// The strip each module window keeps while it shows. Held across the calls to the host that
     /// keep or give back a strip (see `runtime/edges.rs`), never across any other port call, and
@@ -224,7 +228,6 @@ impl Runtime {
         ports.audit.begin();
         let approving = Approving::by(ports.approver.is_some());
         let admitted = Admitted::new(&manifest, &modules, Has::default(), false, approving);
-        let admitted = Arc::new(admitted);
         let auth = manifest.auth();
         let broker = auth.map(|auth| Broker::new(manifest.desk_id(), auth));
         Self {
@@ -233,8 +236,9 @@ impl Runtime {
             team: RoleDefaults::new(),
             agent: Mutex::new(Agent::new(Arc::clone(&admitted.directory))),
             keys: Mutex::new(admitted.modules.commands().to_vec()),
-            admitted: Mutex::new(admitted),
+            admitted: Mutex::new(Arc::new(admitted)),
             registry: Mutex::new(WindowRegistry::new()),
+            grouping: Mutex::default(),
             module_windows: Mutex::default(),
             edges: Mutex::default(),
             agents: Mutex::default(),
@@ -323,6 +327,7 @@ impl Runtime {
         // Only windows hear of screens and the system's look.
         if !self.headless {
             self.check_monitors();
+            self.groups_tick();
             self.check_appearance();
         }
         self.session_tick();

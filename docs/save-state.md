@@ -6,9 +6,9 @@ to a user's other computers.
 
 ## What the desk saves by itself
 
-Every 30 seconds, and when the user quits, the desk saves which windows are open, where they are,
-their channels and what those held. It opens with them the next time. They stay on the computer, in
-a file that is [encrypted](data-protection.md#the-desks-file-is-encrypted).
+Every 30 seconds, and when the user quits, the desk saves which windows are open, where they are, which
+are maximised or [snapped together](windows.md), their channels and what those held. It opens with them
+the next time. They stay on the computer, in a file that is [encrypted](data-protection.md#the-desks-file-is-encrypted).
 [`state.local`](manifest.md#layouts-and-state) in the manifest says how often, or keeps them off the
 disk.
 
@@ -18,6 +18,11 @@ A desk opens with the first of these that has a window in it:
 2. the workspace the user chose as their default, with `workspaces.setDefault`;
 3. the team's workspace that `state.defaults.workspace` in the manifest names;
 4. the apps of `platform.startWorkspace` in the manifest.
+
+Layouts that a runtime of version 0.1.0-rc.3 or older saved still open. The other way round they do not,
+which matters where a user's computers get a newer runtime on different days. The older one passes over a
+newer layout in the list above, and neither restores nor changes a workspace that a newer one saved. It
+does save its own session in place of the last one, whose groups and maximised windows are then gone.
 
 ## Save what an app shows
 

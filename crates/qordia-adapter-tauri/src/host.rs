@@ -1,16 +1,16 @@
 //! `WindowHost` over Tauri: builds, places and closes app and module windows.
 
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use qordia_core::{InstanceId, lock};
 #[cfg(windows)]
 use qordia_types::placed_window_v1::PlacedWindow;
-#[cfg(windows)]
-use qordia_windows::Placement;
 use qordia_windows::{
     Area, Corner, DeskText, Frame, HostError, Keyboard, Kind, Monitor, Position, Question, Size,
-    Spot, StoppedText, Strip, WindowHost, WindowLook, WindowSpec,
+    Spot, StoppedText, Strip, TitleButton, WindowHost, WindowLook, WindowSpec,
 };
+#[cfg(windows)]
+use qordia_windows::{Arrangement, Placement, Snapping};
 use tauri::{
     AppHandle, LogicalPosition, LogicalSize, Manager, PhysicalPosition, PhysicalSize, Runtime,
     WebviewWindow,
@@ -22,26 +22,12 @@ use crate::frame;
 use crate::making::build;
 use crate::remaking::rebuild;
 use crate::reports::{News, Reports};
+use crate::showing::{Hidden, hide, show_quietly};
 use crate::sign_in::{SIGN_IN, raise};
-#[cfg(windows)]
-use crate::steady;
 use crate::webview::page_address;
 use crate::{page_of, window_label, window_of};
-
-/// Whether the windows of apps are hidden, held while they are shown or hidden.
-#[derive(Default)]
-pub(crate) struct Hidden(Mutex<bool>);
-
-/// Shows `window`, an app's, unless those are hidden.
-pub(crate) fn opened<R: Runtime>(window: &WebviewWindow<R>) -> tauri::Result<()> {
-    let hidden = window.state::<Hidden>();
-    let hidden = lock(&hidden.0);
-    if *hidden {
-        window.hide()
-    } else {
-        window.show()
-    }
-}
+#[cfg(windows)]
+use crate::{snapping, steady};
 
 /// Opens app windows as Tauri webview windows.
 #[derive(Debug)]
@@ -123,6 +109,30 @@ impl<R: Runtime> WindowHost for TauriWindowHost<R> {
         })
     }
 
+    fn snaps(&self) -> bool {
+        cfg!(windows)
+    }
+
+    #[cfg(windows)]
+    fn snap(&self, how: Option<Snapping>) {
+        snapping::snap(&self.app, how);
+    }
+
+    #[cfg(windows)]
+    fn arrange(&self, arrangement: &Arrangement) {
+        snapping::arrange(&self.app, arrangement);
+    }
+
+    #[cfg(windows)]
+    fn lay_out(&self, windows: &[(InstanceId, Area)]) -> Result<(), HostError> {
+        let laid = snapping::lay_out(&self.app, windows);
+        laid.map_err(|error| HostError::Failed(error.to_string()))
+    }
+
+    fn report_now(&self, windows: &[InstanceId]) {
+        self.app.state::<Arc<Reports>>().add_and_wait(windows);
+    }
+
     fn blocks_capture(&self) -> bool {
         cfg!(windows)
     }
@@ -173,6 +183,23 @@ impl<R: Runtime> WindowHost for TauriWindowHost<R> {
             window.unminimize()?;
             window.set_focus()
         })
+    }
+
+    fn press(&self, instance: &InstanceId, button: TitleButton) -> Result<(), HostError> {
+        self.tell(instance, |window| match button {
+            TitleButton::Minimise => window.minimize(),
+            TitleButton::Restore if window.is_minimized()? => window.unminimize(),
+            // Its page ends that itself.
+            _ if window.is_fullscreen()? => Ok(()),
+            TitleButton::Maximise => window.maximize(),
+            TitleButton::Restore => window.unmaximize(),
+        })?;
+        // On macOS nothing tells of a window that is minimised or comes back.
+        #[cfg(target_os = "macos")]
+        self.app
+            .state::<Arc<Reports>>()
+            .add(instance.clone(), News::Changed);
+        Ok(())
     }
 
     fn show(&self, instance: &InstanceId, shown: bool) -> Result<(), HostError> {
@@ -277,66 +304,6 @@ impl<R: Runtime> WindowHost for TauriWindowHost<R> {
     }
 }
 
-/// Shows `window` and leaves the keyboard where it is. tao gives the keyboard to each window it
-/// shows, so on Windows the system shows it, and tao counts it hidden until [`WindowHost::focus`].
-fn show_quietly<R: Runtime>(window: &WebviewWindow<R>) -> tauri::Result<()> {
-    if window.is_maximized()? {
-        edges::look_later(window.app_handle());
-    }
-    #[cfg(windows)]
-    if system_show(window, winsafe::co::SW::SHOWNOACTIVATE)? {
-        return Ok(());
-    }
-    window.show()
-}
-
-/// Hides `window`, whether tao or the system showed it.
-fn hide<R: Runtime>(window: &WebviewWindow<R>) -> tauri::Result<()> {
-    window.hide()?;
-    #[cfg(windows)]
-    system_show(window, winsafe::co::SW::HIDE)?;
-    Ok(())
-}
-
-/// Has Windows show or hide `window`, as `command` says, and waits until it has. Answers false
-/// when the system does not list it, as in tests. tao still counts a window shown this way hidden,
-/// and hides it when any of its flags changes: only `focus` and `hide` may change those of a
-/// module's window.
-#[cfg(windows)]
-fn system_show<R: Runtime>(
-    window: &WebviewWindow<R>,
-    command: winsafe::co::SW,
-) -> tauri::Result<bool> {
-    let Some(hwnd) = system_handle(window.hwnd()?.0)? else {
-        return Ok(false);
-    };
-    // It answers whether the window was visible before.
-    let _was = hwnd.ShowWindow(command);
-    Ok(true)
-}
-
-/// The system's handle of the window tao's handle `ours` names, or none when the system does not
-/// list it, as in tests. It looks for the window among the system's, since making a handle of its
-/// own from tao's takes `unsafe`.
-#[cfg(windows)]
-pub(crate) fn system_handle(ours: *mut core::ffi::c_void) -> tauri::Result<Option<winsafe::HWND>> {
-    let mut found = None;
-    let listed = winsafe::EnumWindows(|hwnd| {
-        let ending = hwnd.ptr() == ours;
-        if ending {
-            found = Some(hwnd);
-        }
-        !ending
-    });
-    // Stopping at the window makes the listing fail, which then does not count.
-    if found.is_some() {
-        return Ok(found);
-    }
-    listed
-        .map(|()| None)
-        .map_err(|error| std::io::Error::other(error).into())
-}
-
 /// Moves `window` to `spot` at the size it has. Windows scales a window that reaches a monitor of
 /// another scale, frame and all, which would take a pixel or two from its page each time.
 pub(crate) fn put<R: Runtime>(window: &WebviewWindow<R>, spot: Spot) -> tauri::Result<()> {
@@ -359,7 +326,7 @@ fn position(spot: Spot) -> tauri::Position {
 }
 
 /// The monitors, with the primary one first.
-fn monitors<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Vec<Monitor>> {
+pub(crate) fn monitors<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Vec<Monitor>> {
     let mut monitors = app.available_monitors()?;
     // The primary one is at the origin.
     monitors.sort_by_key(|monitor| *monitor.position() != PhysicalPosition::new(0, 0));

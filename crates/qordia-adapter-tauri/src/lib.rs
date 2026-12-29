@@ -17,7 +17,6 @@ mod bundle;
 mod calls;
 mod capability;
 mod channel_icon;
-mod channel_menu;
 mod desk;
 mod dialogs;
 mod edges;
@@ -35,10 +34,15 @@ mod plugin;
 mod protect;
 mod remaking;
 mod reports;
+mod showing;
 mod sign_in;
+#[cfg(windows)]
+mod snapping;
 #[cfg(windows)]
 mod steady;
 mod system;
+#[cfg(windows)]
+mod system_menu;
 mod theme;
 mod tray;
 mod usage;

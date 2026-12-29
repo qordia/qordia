@@ -17,7 +17,7 @@
   "definitions": {
     "WindowEventType": {
       "title": "WindowEventType",
-      "description": "What happened: an app's window opened or closed, or an open window moved, changed size, gained or lost the keyboard, or went on another user channel or on none.",
+      "description": "What happened: an app's window opened or closed, or an open window moved, changed size, gained or lost the keyboard, went on another user channel or on none, was snapped to other windows or parted from them, or was minimised, maximised or restored.",
       "type": "string",
       "enum": [
         "app.launched",
@@ -26,7 +26,9 @@
         "window.resized",
         "window.focused",
         "window.blurred",
-        "window.channelChanged"
+        "window.channelChanged",
+        "window.arranged",
+        "window.stateChanged"
       ]
     },
     "WindowInfo": {
@@ -34,7 +36,17 @@
       "description": "An open app window: the app instance it shows, and where it is.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["instanceId", "appId", "title", "position", "size", "focused", "channel"],
+      "required": [
+        "instanceId",
+        "appId",
+        "title",
+        "position",
+        "size",
+        "focused",
+        "channel",
+        "snapped",
+        "state"
+      ],
       "properties": {
         "instanceId": {
           "description": "The app instance, as FDC3 names it.",
@@ -61,8 +73,46 @@
         "channel": {
           "description": "The user channel its app is on, or `null`.",
           "type": ["string", "null"]
+        },
+        "snapped": {
+          "description": "The app instances of the windows that are snapped together with it, whichever the app may control. Empty if none is.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "state": {
+          "$ref": "#/definitions/WindowState"
         }
       }
+    },
+    "WindowState": {
+      "title": "WindowState",
+      "description": "Whether a window is at its own place, or minimised, or maximised, as is one that shows its page on the full screen. The position and size of one that is minimised are those it had before.",
+      "type": "string",
+      "enum": ["normal", "minimized", "maximized"]
+    },
+    "SnapTo": {
+      "title": "SnapTo",
+      "description": "Where a window opens that is snapped to another from the start.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["instanceId", "side"],
+      "properties": {
+        "instanceId": {
+          "description": "The app instance of the other window.",
+          "type": "string"
+        },
+        "side": {
+          "$ref": "#/definitions/WindowSide"
+        }
+      }
+    },
+    "WindowSide": {
+      "title": "WindowSide",
+      "description": "The side of another window that a window goes to.",
+      "type": "string",
+      "enum": ["left", "right", "top", "bottom"]
     },
     "Position": {
       "title": "Position",

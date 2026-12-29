@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 
 use qordia_manifest::ModeChoice;
 use qordia_types::module_manifest_v1::{Setting, SettingType};
+use qordia_windows::Snapping;
 use serde_json::Value;
 
 /// The name of the mode the desk shows unless the system asks for high contrast: `system`,
@@ -27,6 +28,12 @@ pub const CHANNEL_NAME: &str = "channelName";
 
 /// The name of whether an app window has the colour of its user channel on its border.
 pub const CHANNEL_BORDER: &str = "channelBorder";
+
+/// The name of whether windows of apps meet as the user drags them, and stay together.
+pub const SNAP_WINDOWS: &str = "snapWindows";
+
+/// The name of how near their edges meet, in logical pixels.
+pub const SNAP_DISTANCE: &str = "snapDistance";
 
 /// The locale every module has its strings in.
 const ENGLISH: &str = "en";
@@ -77,12 +84,30 @@ pub(crate) fn declare<'a>(locales: impl IntoIterator<Item = &'a str>) -> Own {
         "Channel colour around windows",
         "Whether a window has its channel's colour on its border, on Windows 11.",
     );
+    let snap = switch(
+        true,
+        "Snap windows together",
+        "Whether windows meet each other's edges as you drag them, and then stay together, on Windows.",
+    );
+    let (least, most) = Snapping::DISTANCES.into_inner();
+    let distance = Setting {
+        minimum: Some(least),
+        maximum: Some(most),
+        ..setting(
+            SettingType::Integer,
+            Snapping::DISTANCE.into(),
+            "Snapping distance",
+            "How near the edges of windows meet, in pixels.",
+        )
+    };
     Own(BTreeMap::from([
         (THEME_MODE, theme_mode),
         (LOCALE, locale),
         (CHANNEL_ICON, icon),
         (CHANNEL_NAME, name),
         (CHANNEL_BORDER, border),
+        (SNAP_WINDOWS, snap),
+        (SNAP_DISTANCE, distance),
     ]))
 }
 

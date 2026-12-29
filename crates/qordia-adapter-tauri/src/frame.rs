@@ -13,7 +13,7 @@ use qordia_windows::{Frame, FrameColors, Kind, Scheme, WindowLook};
 use tauri::window::Color;
 use tauri::{AppHandle, Manager, Runtime, Theme, Webview, WebviewWindow, Window};
 
-use crate::{channel_icon, channel_menu};
+use crate::channel_icon;
 
 /// The frame the desk's windows draw, and how each of them differs, by label.
 #[derive(Default)]
@@ -57,7 +57,7 @@ impl DeskFrame {
     }
 
     /// How the window labelled `label` was last asked to look, if it was.
-    fn look(&self, label: &str) -> Option<WindowLook> {
+    pub(crate) fn look(&self, label: &str) -> Option<WindowLook> {
         lock(&self.0).looks.get(label).cloned()
     }
 
@@ -123,8 +123,8 @@ pub(crate) fn window_ready<R: Runtime>(window: &Window<R>) {
     draw(window, frame);
 }
 
-/// Draws `window`, of the app window `instance`, as `look` says: its title, icon and frame, and its menu
-/// of channels in its system menu.
+/// Draws `window`, of the app window `instance`, as `look` says: its title, icon and frame. Its system
+/// menu has the rest of `look` each time it opens.
 pub(crate) fn dress<R: Runtime>(
     window: &WebviewWindow<R>,
     instance: &InstanceId,
@@ -148,9 +148,6 @@ pub(crate) fn dress<R: Runtime>(
         window_ready(&window);
         if had.is_some() || look.icon.is_some() {
             channel_icon::show(&window, look.icon);
-        }
-        if let Some(menu) = &look.menu {
-            channel_menu::show(&window, &instance, menu);
         }
     })
 }
@@ -249,7 +246,7 @@ fn paint<R: Runtime>(window: &Window<R>, colors: Option<FrameColors>, backdrop: 
     ];
     let painted = window
         .hwnd()
-        .and_then(|ours| crate::host::system_handle(ours.0));
+        .map(|ours| crate::showing::system_handle(ours.0));
     let painted = painted.map_err(|error| error.to_string()).and_then(|hwnd| {
         let Some(hwnd) = hwnd else { return Ok(()) };
         let set = attributes

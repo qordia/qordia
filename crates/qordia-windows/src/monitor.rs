@@ -1,12 +1,15 @@
 //! Monitors, which windows are on them, and where windows go once they have changed.
 
 use core::cmp::Reverse;
+use core::slice;
 
 use qordia_types::monitor_v1 as wire;
 use qordia_types::workspace_v1::{Bounds, SavedMonitor};
 
-use crate::geometry::{Corner, Size, logical, physical};
-use crate::host::WindowState;
+use crate::axis::Axis;
+use crate::event::WindowState;
+use crate::geometry::{Corner, DPI, Size, logical, physical, pixel};
+use crate::registry::Window;
 use crate::spec::Kind;
 
 /// The height of a title bar, in logical pixels.
@@ -29,7 +32,7 @@ pub struct Area {
 
 impl Area {
     /// Where a window is, from its `corner` and the `size` of its content.
-    fn of(corner: Corner, size: Size) -> Self {
+    pub(crate) fn of(corner: Corner, size: Size) -> Self {
         Self {
             x: corner.x,
             y: corner.y,
@@ -38,15 +41,26 @@ impl Area {
         }
     }
 
+    /// The window that is there on a monitor of `dpi`, as [`Self::of`] has it.
+    pub(crate) fn window(self, dpi: u32) -> (Corner, Size) {
+        let height = length(self.height, dpi).saturating_sub(TITLE);
+        let size = Size::nearest(Kind::App, length(self.width, dpi), height);
+        (self.corner(dpi), size)
+    }
+
+    /// Its top left corner, on a monitor of `dpi`.
+    pub(crate) const fn corner(self, dpi: u32) -> Corner {
+        Corner {
+            x: self.x,
+            y: self.y,
+            dpi,
+        }
+    }
+
     /// The width and height of the part it shares with `other`.
-    fn shared(self, other: Self) -> (i64, i64) {
-        let edges =
-            |start: i32, length: u32| (i64::from(start), i64::from(start) + i64::from(length));
-        let shared = |(a, b): (i64, i64), (c, d): (i64, i64)| (b.min(d) - a.max(c)).max(0);
-        (
-            shared(edges(self.x, self.width), edges(other.x, other.width)),
-            shared(edges(self.y, self.height), edges(other.y, other.height)),
-        )
+    pub(crate) fn shared(self, other: Self) -> (i64, i64) {
+        let along = |axis: Axis| axis.shared(self, other).max(0);
+        (along(Axis::Across), along(Axis::Down))
     }
 }
 
@@ -67,13 +81,13 @@ impl Monitor {
     /// The place in its work area nearest to `corner` where a window of `size` fits, made smaller if
     /// it does not.
     fn fit(&self, corner: Corner, size: Size) -> (Corner, Size) {
-        let room =
-            |pixels: u32| u32::try_from(logical(pixels.into(), self.dpi)).unwrap_or(u32::MAX);
-        let width = size.width().min(room(self.work.width));
-        let height = size
-            .height()
-            .min(room(self.work.height).saturating_sub(TITLE));
-        let size = Size::nearest(Kind::App, width, height);
+        let (_, room) = self.work.window(self.dpi);
+        let (width, height) = (size.width(), size.height());
+        let size = Size::nearest(
+            Kind::App,
+            width.min(room.width()),
+            height.min(room.height()),
+        );
         let window = Area::of(
             Corner {
                 dpi: self.dpi,
@@ -111,6 +125,28 @@ impl Monitor {
         }
     }
 
+    /// Where a window of `size` at `corner` is on it.
+    fn bounds(&self, corner: Corner, size: Size) -> Bounds {
+        let along = |at: i32, start: i32| logical(i64::from(at) - i64::from(start), self.dpi);
+        Bounds {
+            x: along(corner.x, self.area.x),
+            y: along(corner.y, self.area.y),
+            width: size.width().into(),
+            height: size.height().into(),
+        }
+    }
+
+    /// Where a window at `bounds` on it is.
+    pub(crate) fn place_of(&self, bounds: &Bounds) -> (Corner, Size) {
+        placed(self.area.corner(self.dpi), bounds)
+    }
+
+    /// Whether it is where the monitor `saved` was, and as large.
+    fn fills(&self, saved: &SavedMonitor) -> bool {
+        let now = self.saved();
+        (now.x, now.y, now.width, now.height) == (saved.x, saved.y, saved.width, saved.height)
+    }
+
     fn saved(&self) -> SavedMonitor {
         SavedMonitor {
             name: self.name.clone(),
@@ -123,18 +159,30 @@ impl Monitor {
     }
 }
 
-/// The monitor that has most of `window`, and where the window is on it. `None` without monitors.
+/// The monitor that has most of `window`, and where its own place is on it. `None` without monitors.
 #[must_use]
-pub fn locate(window: &WindowState, monitors: &[Monitor]) -> Option<(SavedMonitor, Bounds)> {
-    let monitor = nearest(window, monitors)?;
-    let along = |at: i32, start: i32| logical(i64::from(at) - i64::from(start), monitor.dpi);
-    let bounds = Bounds {
-        x: along(window.corner.x, monitor.area.x),
-        y: along(window.corner.y, monitor.area.y),
-        width: window.size.width().into(),
-        height: window.size.height().into(),
-    };
-    Some((monitor.saved(), bounds))
+pub fn locate(window: &Window, monitors: &[Monitor]) -> Option<(SavedMonitor, Bounds)> {
+    let (monitor, corner, size) = own_place(window, monitors)?;
+    Some((monitor.saved(), monitor.bounds(corner, size)))
+}
+
+/// The monitor that has most of `window`, and its own place there: where it is, or goes back to from
+/// being maximised. One maximised on another monitor than its own place is on has a place like it on
+/// that one. `None` without monitors.
+#[must_use]
+pub fn own_place<'a>(
+    window: &Window,
+    monitors: &'a [Monitor],
+) -> Option<(&'a Monitor, Corner, Size)> {
+    let monitor = nearest(window.state.corner, window.state.size, monitors)?;
+    let (corner, size) = window.own;
+    let from = nearest(corner, size, monitors)?;
+    if from == monitor {
+        return Some((monitor, corner, size));
+    }
+    let bounds = from.bounds(corner, size);
+    let (corner, size) = restore(&from.saved(), &bounds, slice::from_ref(monitor))?;
+    Some((monitor, corner, size))
 }
 
 /// Where a window goes that was at `bounds` on the monitor `saved`: there, or else within the work
@@ -145,33 +193,45 @@ pub fn restore(
     bounds: &Bounds,
     monitors: &[Monitor],
 ) -> Option<(Corner, Size)> {
-    let same = monitors.iter().find(|monitor| {
-        let now = monitor.saved();
-        (now.x, now.y, now.width, now.height) == (saved.x, saved.y, saved.width, saved.height)
-    });
-    let named = || {
-        monitors
-            .iter()
-            .find(|monitor| saved.name.is_some() && monitor.name == saved.name)
-    };
-    let monitor = same.or_else(named).or_else(|| monitors.first())?;
-    let along = |start: i32, offset: i64| start.saturating_add(physical(offset, monitor.dpi));
-    let corner = Corner {
-        x: along(monitor.area.x, bounds.x),
-        y: along(monitor.area.y, bounds.y),
-        dpi: monitor.dpi,
-    };
-    let axis = |length: i64| u32::try_from(length.max(0)).unwrap_or(u32::MAX);
-    let size = Size::nearest(Kind::App, axis(bounds.width), axis(bounds.height));
-    let unchanged = same.is_some_and(|monitor| i64::from(monitor.dpi) == saved.dpi);
-    if unchanged
-        && monitors
-            .iter()
-            .any(|monitor| in_reach(corner, size, monitor.work))
-    {
+    let monitor = stand_in(saved, monitors)?;
+    let (corner, size) = monitor.place_of(bounds);
+    let unchanged = monitor.fills(saved) && i64::from(monitor.dpi) == saved.dpi;
+    let reached = |monitor: &Monitor| in_reach(corner, size, monitor.work);
+    if unchanged && monitors.iter().any(reached) {
         return Some((corner, size));
     }
     Some(monitor.fit(corner, size))
+}
+
+/// The one of `monitors` that is where `saved` was, or else has its name, or else the first.
+pub(crate) fn stand_in<'a>(saved: &SavedMonitor, monitors: &'a [Monitor]) -> Option<&'a Monitor> {
+    let same = monitors.iter().find(|monitor| monitor.fills(saved));
+    let has_name = |monitor: &&Monitor| saved.name.is_some() && monitor.name == saved.name;
+    let named = || monitors.iter().find(has_name);
+    same.or_else(named).or_else(|| monitors.first())
+}
+
+/// Where a window was that was at `bounds` on the monitor `saved`.
+pub(crate) fn saved_place(saved: &SavedMonitor, bounds: &Bounds) -> (Corner, Size) {
+    let origin = Corner {
+        x: pixel(saved.x),
+        y: pixel(saved.y),
+        dpi: u32::try_from(saved.dpi).unwrap_or(DPI),
+    };
+    placed(origin, bounds)
+}
+
+/// Where a window is at `bounds` on the monitor whose top left corner is `origin`.
+fn placed(origin: Corner, bounds: &Bounds) -> (Corner, Size) {
+    let along = |start: i32, offset: i64| start.saturating_add(physical(offset, origin.dpi));
+    let corner = Corner {
+        x: along(origin.x, bounds.x),
+        y: along(origin.y, bounds.y),
+        ..origin
+    };
+    let axis = |length: i64| u32::try_from(length.max(0)).unwrap_or(u32::MAX);
+    let size = Size::nearest(Kind::App, axis(bounds.width), axis(bounds.height));
+    (corner, size)
 }
 
 /// Where `window` goes so the user can reach it, if they cannot. A maximised window is the
@@ -193,7 +253,7 @@ pub fn bring_back(window: &WindowState, monitors: &[Monitor]) -> Option<Corner> 
     {
         return None;
     }
-    let (corner, _) = nearest(window, monitors)?.fit(window.corner, window.size);
+    let (corner, _) = nearest(corner, size, monitors)?.fit(corner, size);
     Some(corner)
 }
 
@@ -231,9 +291,13 @@ pub fn stays(before: Area, after: Area) -> Option<Area> {
         .find_map(|(whole, part)| holds(whole, part).then_some(part))
 }
 
-/// The monitor that has most of `window`, or else the first.
-fn nearest<'a>(window: &WindowState, monitors: &'a [Monitor]) -> Option<&'a Monitor> {
-    let area = Area::of(window.corner, window.size);
+/// The monitor that has most of a window of `size` at `corner`, or else the first.
+fn nearest(corner: Corner, size: Size, monitors: &[Monitor]) -> Option<&Monitor> {
+    holds_most(monitors, Area::of(corner, size))
+}
+
+/// The one of `monitors` that has most of `area`, or else the first.
+pub(crate) fn holds_most(monitors: &[Monitor], area: Area) -> Option<&Monitor> {
     monitors.iter().min_by_key(|monitor| {
         let (width, height) = monitor.area.shared(area);
         Reverse(width.saturating_mul(height))
@@ -249,6 +313,11 @@ fn in_reach(corner: Corner, size: Size, bounds: Area) -> bool {
     };
     let (width, height) = bounds.shared(title);
     width >= i64::from(pixels(GRIP, corner.dpi)) && height * 2 >= i64::from(title.height)
+}
+
+/// A length of `pixels` physical ones in logical ones, at `dpi`.
+pub(crate) fn length(pixels: u32, dpi: u32) -> u32 {
+    u32::try_from(logical(pixels.into(), dpi)).unwrap_or(u32::MAX)
 }
 
 /// A length of logical pixels in physical ones, at `dpi`.

@@ -40,6 +40,17 @@ if (blotter) await channels.join(blotter.instanceId, 'fdc3.channel.2');
 
 The app hears of it as if it had joined the channel itself. A window still opening starts there.
 
+Each window also says which others it is [snapped to](windows.md), by their ids, as `snapped`, and its
+`window.arranged` event tells when that changes. `windows.snap` and `windows.unsnap` snap a window to
+another and take it out of its group, `windows.open` opens one snapped with `snapTo`, and `windows.move`
+moves the group with `{ group: true }`. [Snap windows together](windows.md#in-an-app) says how.
+
+`windows.minimize`, `windows.maximize` and `windows.restore` do what the buttons of a window's title bar
+do. `state` says whether a window is `normal`, `minimized` or `maximized`, as is one that shows its page
+on the full screen, and its `window.stateChanged` event tells when that changes, whoever does it. The
+windows that a window is snapped to are minimised and come back with it, also those that the app may not
+control.
+
 ## Who signed in
 
 On a desk where [users sign in](manifest.md#sign-in), an app gets access tokens for the scopes its
@@ -251,9 +262,9 @@ manifest does not grant the call, `unauthenticated` when the user must sign in (
 
 ## Where windows are
 
-Positions and sizes are in logical pixels. `close`, `move`, `resize` and `focus` resolve once the
-window system has been asked, and it may refuse. Events tell when something has happened:
-`app.launched`, `app.closed`, and `window.moved`, `.resized`, `.focused` and `.blurred`.
+Positions and sizes are in logical pixels. The calls that change a window resolve once the window system
+has been asked, and it may refuse. Events tell when something has happened: `app.launched`,
+`app.closed`, and `window.moved`, `.resized`, `.focused`, `.blurred`, `.stateChanged` and `.arranged`.
 
 ## Testing
 

@@ -1,13 +1,15 @@
 //! The `WindowHost` port and what flows across it.
 
-use qordia_core::{InstanceId, Srgb8};
+use qordia_core::InstanceId;
 use qordia_types::placed_window_v1::PlacedWindow;
-use qordia_types::theme_v1::Backdrop;
 
+use crate::arrangement::Arrangement;
 use crate::edge::Strip;
 use crate::geometry::{Corner, Position, Size};
-use crate::monitor::Monitor;
+use crate::look::{Frame, WindowLook};
+use crate::monitor::{Area, Monitor};
 use crate::placement::Placement;
+use crate::snapping::Snapping;
 use crate::spec::WindowSpec;
 use crate::text::{DeskText, Question, StoppedText};
 
@@ -36,7 +38,7 @@ pub trait WindowHost: Send + Sync {
     fn close(&self, instance: &InstanceId) -> Result<(), HostError>;
 
     /// Requests that the window of `instance` move its top left corner to `spot`. The host
-    /// reports [`HostEvent::Moved`] once it has.
+    /// reports [`HostEvent::Placed`] once it has.
     ///
     /// # Errors
     ///
@@ -44,7 +46,7 @@ pub trait WindowHost: Send + Sync {
     fn move_to(&self, instance: &InstanceId, spot: Spot) -> Result<(), HostError>;
 
     /// Requests that the content of the window of `instance` become `size`. The host reports
-    /// [`HostEvent::Resized`] once it has.
+    /// [`HostEvent::Placed`] once it has.
     ///
     /// # Errors
     ///
@@ -88,6 +90,15 @@ pub trait WindowHost: Send + Sync {
     ///
     /// As [`Self::close`].
     fn focus(&self, instance: &InstanceId) -> Result<(), HostError>;
+
+    /// Requests that the window of `instance`, an app's, do what `button` of its title bar does. One that
+    /// shows its page on the full screen can only be minimised, as its page has it so. The host reports
+    /// [`HostEvent::Minimised`] or [`HostEvent::Placed`] once it has.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::close`].
+    fn press(&self, instance: &InstanceId, button: TitleButton) -> Result<(), HostError>;
 
     /// Requests that the window of `instance` show, leaving the keyboard where it is where the
     /// system allows, or hide. Hiding does not close it.
@@ -148,6 +159,34 @@ pub trait WindowHost: Send + Sync {
     /// As [`Self::close`].
     fn reserve(&self, instance: &InstanceId, strip: Option<Strip>) -> Result<(), HostError>;
 
+    /// Whether windows of apps snap together on this host at all. Only then does the runtime ask it to
+    /// [`Self::arrange`] and to [`Self::lay_out`] any.
+    fn snaps(&self) -> bool;
+
+    /// Has the user snap windows of apps together as `how` says from now on, or with `None`, as before the
+    /// first call, not at all.
+    fn snap(&self, _how: Option<Snapping>) {}
+
+    /// Notes which windows belong together from now on. They move as one as the user drags them, come to
+    /// the front together, and minimise and come back together. The host moves none for it.
+    fn arrange(&self, _arrangement: &Arrangement) {}
+
+    /// Requests that each of `windows` go where the user is then to see it, all in one step. One that is
+    /// minimised or maximised stays so, and where it is. The host reports
+    /// [`HostEvent::Placed`] once they have.
+    ///
+    /// # Errors
+    ///
+    /// [`HostError`] when the host cannot take the request.
+    fn lay_out(&self, _windows: &[(InstanceId, Area)]) -> Result<(), HostError> {
+        Ok(())
+    }
+
+    /// Reports where each of `windows` is at this moment, after all that it has to report from before, and
+    /// returns once the runtime has taken that. It else comes a little later. The caller holds nothing that a
+    /// report needs, and is not taking one itself. A host whose reports are never late does nothing.
+    fn report_now(&self, _windows: &[InstanceId]) {}
+
     /// Whether the system keeps the windows whose [`Protection`] blocks it out of captures. Where it
     /// cannot, they open all the same, and the desk records it.
     fn blocks_capture(&self) -> bool;
@@ -198,190 +237,16 @@ pub enum Spot {
     Corner(Corner),
 }
 
-/// What the host reports about a window it was asked for.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum HostEvent {
-    /// The window exists and its page is loading.
-    Opened {
-        /// Its instance.
-        instance: InstanceId,
-        /// Where it opened.
-        state: WindowState,
-    },
-    /// The window could not be created.
-    OpenFailed {
-        /// The instance that will not open.
-        instance: InstanceId,
-        /// Why.
-        reason: HostError,
-    },
-    /// The window moved.
-    Moved {
-        /// Its instance.
-        instance: InstanceId,
-        /// Where its top left corner is now.
-        corner: Corner,
-    },
-    /// The window changed size, as when it was maximised or restored.
-    Resized {
-        /// Its instance.
-        instance: InstanceId,
-        /// The size of its content now.
-        size: Size,
-        /// Whether it is maximised now.
-        maximised: bool,
-    },
-    /// The window gained or lost the keyboard.
-    Focused {
-        /// Its instance.
-        instance: InstanceId,
-        /// Whether it has the keyboard now.
-        focused: bool,
-    },
-    /// The window is gone: closed by the user, by the app, or on request.
-    Closed(InstanceId),
-    /// The user closed a module's window, which the host kept open.
-    CloseRequested(InstanceId),
-    /// The window's page failed. The window is still there.
-    PageFailed {
-        /// Its instance.
-        instance: InstanceId,
-        /// How.
-        how: PageFailure,
-    },
-    /// The window was made again, as the runtime asked.
-    Rebuilt(InstanceId),
-    /// The user answered the question about the window.
-    Answered {
-        /// Its instance.
-        instance: InstanceId,
-        /// Whether they said yes.
-        yes: bool,
-    },
-    /// The user picked a channel in the window's [`ChannelMenu`].
-    ChannelPicked {
-        /// Its instance.
-        instance: InstanceId,
-        /// The user channel, or `None` to be on none.
-        channel: Option<String>,
-    },
-}
-
-/// What tells an app's window from the desk's others.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct WindowLook {
-    /// Its title.
-    pub title: String,
-    /// Whether an agent changed it, so its title bar has the frame's colours for agents.
-    pub by_agent: bool,
-    /// The icon before its title, in place of the desk's, where title bars have one.
-    pub icon: Option<ChannelIcon>,
-    /// The colour of its border, in place of the frame's, where the frame has colours at all.
-    pub border: Option<Srgb8>,
-    /// The menu its user changes its user channel in, where windows have a menu of the system's.
-    pub menu: Option<ChannelMenu>,
-}
-
-/// The icon of a user channel: its number on its colour.
+/// A button of a window's title bar.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct ChannelIcon {
-    /// The channel's colour.
-    pub color: Srgb8,
-    /// Its number, from `1` to `8`.
-    pub glyph: char,
-}
-
-/// The menu of user channels that a window's system menu has.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ChannelMenu {
-    /// What the system menu calls it, with `&` before the letter that picks it.
-    pub title: String,
-    /// Its items: the user channel each puts the window on, or `None` to take it off, and what it
-    /// says.
-    pub channels: Vec<(Option<String>, String)>,
-    /// The channel the window is on.
-    pub current: Option<String>,
-}
-
-/// How a page failed.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PageFailure {
-    /// The process that ran it ended.
-    Ended,
-    /// It does not answer the user.
-    Hung,
-    /// The browser process ended, which every webview of the desk needs.
-    BrowserEnded,
-}
-
-impl HostEvent {
-    /// The instance the report is about.
-    #[must_use]
-    pub const fn instance(&self) -> &InstanceId {
-        match self {
-            Self::Opened { instance, .. }
-            | Self::OpenFailed { instance, .. }
-            | Self::Moved { instance, .. }
-            | Self::Resized { instance, .. }
-            | Self::Focused { instance, .. }
-            | Self::Closed(instance)
-            | Self::CloseRequested(instance)
-            | Self::PageFailed { instance, .. }
-            | Self::Rebuilt(instance)
-            | Self::Answered { instance, .. }
-            | Self::ChannelPicked { instance, .. } => instance,
-        }
-    }
-}
-
-/// Where an open window is, and whether it is maximised and has the keyboard.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct WindowState {
-    /// Its top left corner.
-    pub corner: Corner,
-    /// The size of its content.
-    pub size: Size,
-    /// Whether it is maximised.
-    pub maximised: bool,
-    /// Whether it has the keyboard.
-    pub focused: bool,
-}
-
-/// How the title bars and borders of the desk's windows look, which follow the look it shows.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Frame {
-    /// The colour scheme they are drawn in.
-    pub scheme: Scheme,
-    /// Their colours, where the system lets the desk choose them; `None` leaves them to it, as
-    /// under high contrast. A module window's title bar shows its backdrop instead, if any.
-    pub colors: Option<FrameColors>,
-    /// Those of a window that an agent changed ([`WindowLook::by_agent`]), in the same way.
-    pub agent_colors: Option<FrameColors>,
-    /// What module windows show behind their pages and title bars.
-    pub backdrop: Backdrop,
-}
-
-/// The colour scheme of the desk's windows.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Scheme {
-    /// The system's, as under high contrast.
-    #[default]
-    System,
-    /// Light.
-    Light,
-    /// Dark.
-    Dark,
-}
-
-/// The colours of a title bar and the border around its window.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct FrameColors {
-    /// The title bar's background.
-    pub background: Srgb8,
-    /// Its text.
-    pub text: Srgb8,
-    /// The border.
-    pub border: Srgb8,
+pub enum TitleButton {
+    /// Minimises the window.
+    Minimise,
+    /// Has it fill its monitor.
+    Maximise,
+    /// Has a window that is minimised back as it was before, and one that is maximised back at its own
+    /// place.
+    Restore,
 }
 
 /// Why the host could not do what it was asked.

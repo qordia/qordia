@@ -5,11 +5,11 @@ use std::sync::Arc;
 use std::sync::mpsc::sync_channel;
 
 use qordia_core::Timestamp;
-use qordia_types::workspace_v1::WorkspaceSnapshot;
+use qordia_types::workspace_v2::WorkspaceSnapshot;
 use qordia_workspace::fakes::{MemoryStore, document};
 use qordia_workspace::{
     Documents, Expected, Key, Kind, Layouts, Owner, Place, PlatformId, StoreError, SyncedKind,
-    UserKey,
+    UserKey, open,
 };
 use serde_json::{Value, json};
 
@@ -58,6 +58,7 @@ fn key(name: &str) -> Key {
     Key::parse(name).unwrap()
 }
 
+/// As version 1 saved it.
 fn json_with(app: &str) -> Value {
     json!({ "schemaVersion": 1, "channels": [], "windows": [{
         "appId": app, "instanceId": "1",
@@ -68,7 +69,7 @@ fn json_with(app: &str) -> Value {
 
 /// A desk with one window, of `app`.
 fn with(app: &str) -> WorkspaceSnapshot {
-    serde_json::from_value(json_with(app)).unwrap()
+    open(json_with(app)).unwrap()
 }
 
 #[test]
@@ -133,7 +134,7 @@ fn a_layout_that_cannot_be_read_is_passed_over() {
     let desk = Desk::new();
     let alice = desk.layouts("alice");
     let mut newer = with("chart");
-    newer.schema_version = 2;
+    newer.schema_version = 3;
     alice.save_session(newer.clone(), NOW).unwrap();
     alice.save(&key("FX"), newer, NOW).unwrap();
     alice.set_default(Some(&key("FX")), NOW).unwrap();

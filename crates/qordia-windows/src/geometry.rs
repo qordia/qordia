@@ -59,7 +59,7 @@ impl Corner {
 }
 
 /// The pixels per inch where a logical pixel is a physical one.
-const DPI: u32 = 96;
+pub(crate) const DPI: u32 = 96;
 
 /// `pixels` physical ones as logical ones.
 pub(crate) fn logical(pixels: i64, dpi: u32) -> i64 {
@@ -68,8 +68,12 @@ pub(crate) fn logical(pixels: i64, dpi: u32) -> i64 {
 
 /// `pixels` logical ones as physical ones, or as many as there can be.
 pub(crate) fn physical(pixels: i64, dpi: u32) -> i32 {
-    let pixels = scaled(pixels, dpi, DPI);
-    i32::try_from(pixels).unwrap_or(if pixels < 0 { i32::MIN } else { i32::MAX })
+    pixel(scaled(pixels, dpi, DPI))
+}
+
+/// `at`, or the last pixel there can be.
+pub(crate) fn pixel(at: i64) -> i32 {
+    i32::try_from(at).unwrap_or(if at < 0 { i32::MIN } else { i32::MAX })
 }
 
 /// `length`, if it is from `min` to `max`.
@@ -80,7 +84,7 @@ pub(crate) fn axis(length: i64, min: u32, max: u32) -> Option<u32> {
 }
 
 /// `pixels * by / over`, rounded.
-fn scaled(pixels: i64, by: u32, over: u32) -> i64 {
+pub(crate) fn scaled(pixels: i64, by: u32, over: u32) -> i64 {
     let over = i64::from(over.max(1));
     pixels
         .saturating_mul(by.into())

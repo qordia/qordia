@@ -5,7 +5,7 @@ use std::iter;
 
 use qordia_core::{CoreError, Timestamp};
 use qordia_types::WorkspaceInfo;
-use qordia_types::workspace_v1::WorkspaceSnapshot;
+use qordia_types::workspace_v2::WorkspaceSnapshot;
 use serde_json::Value;
 
 use crate::key::Key;

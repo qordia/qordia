@@ -154,7 +154,10 @@ public static class QordiaWindow {
     IntPtr window = Find(pid, title);
     var found = false;
     if (window == IntPtr.Zero) return found;
-    Walk(GetSystemMenu(window, false), "", (item, id) => {
+    IntPtr menu = GetSystemMenu(window, false);
+    // WM_INITMENUPOPUP, for which the desk fills the menu.
+    SendMessage(window, 0x0117, menu, IntPtr.Zero);
+    Walk(menu, "", (item, id) => {
       // WM_SYSCOMMAND.
       if (item == picked) found = PostMessage(window, 0x0112, new IntPtr(id), IntPtr.Zero);
     });
@@ -270,13 +273,14 @@ export async function show(pid, title, state) {
 }
 
 /**
- * Waits until the window titled `title` of the process `pid` is `state`.
+ * Waits until the window titled `title` of the process `pid` is `state`, or neither if that is empty.
  * @param {number} pid
  * @param {string} title a fixed title, with no quote in it
- * @param {'maximised' | 'minimised'} state
+ * @param {'maximised' | 'minimised' | ''} state
  */
 export async function windowIs(pid, title, state) {
-  await until(() => ask('State', pid, title), state, 30_000, `\`${title}\` is not ${state}`);
+  const missing = `\`${title}\` is not ${state || 'at its own place'}`;
+  await until(() => ask('State', pid, title), state, 30_000, missing);
 }
 
 /**
@@ -349,8 +353,18 @@ export function pickInTray(pid, item) {
  * @param {string} channel
  */
 export async function pickChannel(pid, title, channel) {
-  const pick = () => ask('PickIn', pid, title, `'C&hannel > ${channel}'`);
-  await until(pick, 'True', 30_000, `no window \`${title}\` has ${channel} in its menu`);
+  await pickInMenu(pid, title, `C&hannel > ${channel}`);
+}
+
+/**
+ * Waits until the process `pid` has a window titled `title`, and picks `item` in the window's own menu.
+ * @param {number} pid
+ * @param {string} title a fixed title, with no quote in it
+ * @param {string} item such as `Sna&p to > chart > &Above it`, with no quote in it
+ */
+export async function pickInMenu(pid, title, item) {
+  const pick = () => ask('PickIn', pid, title, `'${item}'`);
+  await until(pick, 'True', 30_000, `no window \`${title}\` has ${item} in its menu`);
 }
 
 /**

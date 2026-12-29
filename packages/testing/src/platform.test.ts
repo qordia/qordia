@@ -39,6 +39,24 @@ describe('windows', () => {
     });
   });
 
+  it('minimises, maximises and restores a window, which says so', async () => {
+    const { chart } = await apps();
+    const size = { width: 300, height: 500 };
+    const { instanceId, state } = await chart.windows.open('blotter', { size });
+    expect(state).toBe('normal');
+    const heard: string[] = [];
+    await chart.events.on('window.stateChanged', ({ window }) => heard.push(window.state));
+
+    await chart.windows.maximize(instanceId);
+    await chart.windows.minimize(instanceId);
+    await chart.windows.restore(instanceId);
+    await chart.windows.restore(instanceId);
+
+    expect(heard).toEqual(['maximized', 'minimized', 'maximized', 'normal']);
+    const windows = await chart.windows.list();
+    expect(windows.find((window) => window.instanceId === instanceId)).toMatchObject({ size });
+  });
+
   it("lists and controls only the app's own windows without windows.manage", async () => {
     const { blotter, chart } = await apps();
     const other = await chart.windows.current();
@@ -50,6 +68,36 @@ describe('windows', () => {
     const denied = { name: 'QordiaError', code: 'permission_denied' };
     await expect(blotter.windows.close(other.instanceId)).rejects.toMatchObject(denied);
     await expect(blotter.windows.open('chart')).rejects.toMatchObject(denied);
+  });
+});
+
+describe('windows that are snapped together', () => {
+  it('snap, move as one and part, as an app has them', async () => {
+    const { blotter, chart } = await apps();
+    const me = await chart.windows.current();
+    const [a, b] = [me.instanceId, (await blotter.windows.current()).instanceId];
+    const size = { width: 400, height: 300 };
+    for (const id of [a, b]) await chart.windows.resize(id, size);
+    await chart.windows.move(a, { x: 100, y: 100 });
+    const at = async (id: string) =>
+      (await chart.windows.list()).find((window) => window.instanceId === id);
+
+    await chart.windows.snap(b, a, 'right');
+    expect(await at(b)).toMatchObject({ position: { x: 500, y: 100 }, snapped: [a] });
+    await chart.windows.move(b, { x: 700, y: 200 }, { group: true });
+    expect(await at(a)).toMatchObject({ position: { x: 300, y: 200 }, snapped: [b] });
+
+    const opened = await chart.windows.open('blotter', {
+      size,
+      snapTo: { instanceId: a, side: 'bottom' },
+    });
+    expect(opened.position.x).toBe(300);
+    expect(new Set(opened.snapped)).toEqual(new Set([a, b]));
+
+    await chart.windows.unsnap(b);
+    expect((await at(b))?.snapped).toEqual([]);
+    const denied = { name: 'QordiaError', code: 'permission_denied' };
+    await expect(blotter.windows.snap(b, a, 'left')).rejects.toMatchObject(denied);
   });
 });
 

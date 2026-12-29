@@ -1,91 +1,54 @@
-//! What the user picks in a window's system menu, of the items a program added to it.
+//! A window's system menu: when it opens, and what the user picks of the items a program added to it.
 
-use core::cell::RefCell;
-use core::ptr;
-use std::collections::BTreeMap;
-use std::rc::Rc;
-
-use windows_sys::Win32::Foundation::{ERROR_INVALID_THREAD_ID, HWND, LPARAM, LRESULT, WPARAM};
-use windows_sys::Win32::System::Threading::GetCurrentThreadId;
-use windows_sys::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
-use windows_sys::Win32::UI::WindowsAndMessaging::{
-    GetWindowThreadProcessId, SC_SIZE, WM_NCDESTROY, WM_SYSCOMMAND,
-};
+use windows_sys::Win32::Foundation::WPARAM;
+use windows_sys::Win32::UI::WindowsAndMessaging::{SC_SIZE, WM_INITMENUPOPUP, WM_SYSCOMMAND};
 
 use crate::error::SysError;
+use crate::handle::handle;
+use crate::subclass::{Listener, listen};
 
-/// Our subclass of a window, among those of the libraries that made it.
-const OURS: usize = 0x514F;
 /// The bits of a system command that name it: the system keeps the others for itself.
 const NAME: usize = 0xFFF0;
 
-/// Who hears of what is picked in each window, by the window's handle.
-type Hearing = BTreeMap<usize, Rc<dyn Fn(u16)>>;
-
-thread_local! {
-    /// Those of the windows of this thread. Held only to read or write it.
-    static HEARING: RefCell<Hearing> = const { RefCell::new(BTreeMap::new()) };
+/// What happens to the system menu of a window.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SystemMenu {
+    /// It is about to open, and may still change.
+    Opens,
+    /// The user picked the item of this id, which a program added: a multiple of 16 below 0xF000.
+    Picked(u16),
 }
 
-/// Tells `heard`, on this thread, each time the user picks an item that a program added to the system
-/// menu of the window whose handle is `window`: its id, which is a multiple of 16 below 0xF000. In
-/// place of whoever heard of them before, until the window is gone.
+/// Tells `heard`, on this thread, what happens to the system menu of the window whose handle is `window`,
+/// in place of whoever heard of it before, until the window is gone.
 ///
 /// # Errors
 ///
 /// [`SysError`] when there is no such window, or this thread did not make it.
-#[allow(unsafe_code)]
-pub fn on_system_menu(window: usize, heard: impl Fn(u16) + 'static) -> Result<(), SysError> {
-    let handle: HWND = ptr::without_provenance_mut(window);
-    // SAFETY: the call takes any handle and answers 0 for one that names no window. It takes null for
-    // the process id, which we do not want.
-    let made_by = unsafe { GetWindowThreadProcessId(handle, ptr::null_mut()) };
-    // SAFETY: the call takes nothing and cannot fail.
-    if made_by != unsafe { GetCurrentThreadId() } {
-        return Err(SysError {
-            call: "SetWindowSubclass",
-            code: ERROR_INVALID_THREAD_ID,
-        });
-    }
-    // SAFETY: the window is of this thread, and `hear` is a subclass procedure that lives as long as
-    // the program and takes no data. For a window that has it, nothing changes.
-    if unsafe { SetWindowSubclass(handle, Some(hear), OURS, 0) } == 0 {
-        return Err(SysError::last("SetWindowSubclass"));
-    }
-    HEARING.with_borrow_mut(|hearing| hearing.insert(window, Rc::new(heard)));
-    Ok(())
+pub fn on_system_menu(window: usize, heard: impl Fn(SystemMenu) + 'static) -> Result<(), SysError> {
+    // The window has a menu of its own from the first time that a program asks for it.
+    let menu = system_menu(window);
+    listen(
+        window,
+        Listener::Menu,
+        move |(message, wide, _)| match message {
+            WM_INITMENUPOPUP if menu == Some(wide) => {
+                heard(SystemMenu::Opens);
+                false
+            }
+            WM_SYSCOMMAND => {
+                let picked = added(wide).map(SystemMenu::Picked);
+                picked.map(&heard).is_some()
+            }
+            _ => false,
+        },
+    )
 }
 
-/// The subclass procedure, which the system calls on the window's thread.
-#[allow(unsafe_code)]
-unsafe extern "system" fn hear(
-    window: HWND,
-    message: u32,
-    wide: WPARAM,
-    long: LPARAM,
-    _: usize,
-    _: usize,
-) -> LRESULT {
-    let at = window.addr();
-    if message == WM_SYSCOMMAND
-        && let Some(id) = added(wide)
-    {
-        // Out of the map first, as it may end the window or have another take its place.
-        let heard = HEARING.with_borrow(|hearing| hearing.get(&at).map(Rc::clone));
-        if let Some(heard) = heard {
-            heard(id);
-            return 0;
-        }
-    }
-    if message == WM_NCDESTROY {
-        // Dropped once the map is free again, as what it holds may do anything as it goes.
-        drop(HEARING.with_borrow_mut(|hearing| hearing.remove(&at)));
-        // SAFETY: the window is of this thread and has the subclass, which nothing uses after this, its
-        // last message.
-        unsafe { RemoveWindowSubclass(window, Some(hear), OURS) };
-    }
-    // SAFETY: these are the arguments the system called with.
-    unsafe { DefSubclassProc(window, message, wide, long) }
+/// The handle of the system menu of `window`, if it has one.
+fn system_menu(window: usize) -> Option<usize> {
+    let menu = handle(window).GetSystemMenu(false)?;
+    Some(menu.ptr().addr())
 }
 
 /// The id of the item that the system command `command` is for, if a program added it: the system's
@@ -97,63 +60,47 @@ fn added(command: WPARAM) -> Option<u16> {
 
 #[cfg(test)]
 mod tests {
-    use windows_sys::Win32::UI::WindowsAndMessaging::{DestroyWindow, SC_CLOSE, SendMessageW};
+    use core::cell::RefCell;
+    use std::rc::Rc;
+
+    use windows_sys::Win32::Foundation::HWND;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{SC_CLOSE, SendMessageW};
 
     use super::*;
     use crate::unseen::window;
 
     #[allow(unsafe_code)]
-    fn pick(window: HWND, command: usize) {
-        // SAFETY: the window is ours, and the message carries no pointer.
-        unsafe { SendMessageW(window, WM_SYSCOMMAND, command, 0) };
+    fn send(window: HWND, message: u32, wide: usize) {
+        // SAFETY: the window is ours, and neither message carries a pointer.
+        unsafe { SendMessageW(window, message, wide, 0) };
     }
 
     #[test]
-    fn the_last_to_listen_hears_of_added_items_until_the_window_goes() {
+    fn the_last_to_listen_hears_of_the_menu_until_the_window_goes() {
         let window = window();
         let (first, second) = (Rc::new(RefCell::default()), Rc::new(RefCell::default()));
-        let into = |ids: &Rc<RefCell<Vec<u16>>>| {
-            let ids = Rc::clone(ids);
-            move |id| ids.borrow_mut().push(id)
+        let into = |heard: &Rc<RefCell<Vec<SystemMenu>>>| {
+            let heard = Rc::clone(heard);
+            move |what| heard.borrow_mut().push(what)
         };
         on_system_menu(window.addr(), into(&first)).unwrap();
         // The system may use the last four bits.
-        pick(window, 0x0113);
+        send(window, WM_SYSCOMMAND, 0x0113);
         on_system_menu(window.addr(), into(&second)).unwrap();
         assert_eq!(Rc::strong_count(&first), 1, "it is told no more");
-        for command in [0x0120, 0, SC_CLOSE as usize] {
-            pick(window, command);
+        let menu = system_menu(window.addr()).unwrap();
+        // Another menu, which is within this one.
+        for opened in [menu, menu + 1] {
+            send(window, WM_INITMENUPOPUP, opened);
         }
+        for command in [0x0120, 0, SC_CLOSE as usize] {
+            send(window, WM_SYSCOMMAND, command);
+        }
+        assert_eq!(*first.borrow(), [SystemMenu::Picked(0x0110)]);
         assert_eq!(
-            (&*first.borrow(), &*second.borrow()),
-            (&vec![0x0110], &vec![0x0120])
+            *second.borrow(),
+            [SystemMenu::Opens, SystemMenu::Picked(0x0120)]
         );
         assert_eq!(Rc::strong_count(&second), 1, "the system closed the window");
-    }
-
-    #[test]
-    #[allow(unsafe_code)]
-    fn whoever_listens_may_end_the_window() {
-        let window = window();
-        let at = window.addr();
-        let ends = move |_| {
-            // SAFETY: the window is ours, and of this thread.
-            let ended = unsafe { DestroyWindow(ptr::without_provenance_mut(at)) };
-            assert_ne!(ended, 0);
-        };
-        on_system_menu(at, ends).unwrap();
-        pick(window, 0x0100);
-        let gone = on_system_menu(at, drop).unwrap_err();
-        assert_eq!(gone.code, ERROR_INVALID_THREAD_ID);
-    }
-
-    #[test]
-    fn a_window_of_another_thread_is_refused() {
-        let at = window().addr();
-        let other = std::thread::spawn(move || on_system_menu(at, drop));
-        assert_eq!(
-            other.join().unwrap().unwrap_err().code,
-            ERROR_INVALID_THREAD_ID
-        );
     }
 }

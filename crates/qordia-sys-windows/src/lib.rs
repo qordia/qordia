@@ -7,7 +7,11 @@ mod connections;
 #[cfg(all(windows, debug_assertions))]
 mod crash;
 #[cfg(windows)]
+mod drag;
+#[cfg(windows)]
 mod error;
+#[cfg(windows)]
+mod handle;
 #[cfg(windows)]
 mod icon;
 #[cfg(windows)]
@@ -20,6 +24,8 @@ mod processes;
 mod proxy;
 #[cfg(windows)]
 mod still;
+#[cfg(windows)]
+mod subclass;
 #[cfg(windows)]
 mod system_menu;
 #[cfg(windows)]
@@ -37,7 +43,11 @@ pub use connections::process_of;
 #[cfg(all(windows, debug_assertions))]
 pub use crash::crash;
 #[cfg(windows)]
+pub use drag::{Drag, drags_outline, is_arranged, on_drag};
+#[cfg(windows)]
 pub use error::SysError;
+#[cfg(windows)]
+pub use handle::window;
 #[cfg(windows)]
 pub use icon::BigIcon;
 #[cfg(windows)]
@@ -51,6 +61,6 @@ pub use proxy::{ProxySettings, pac_answer, proxy_settings};
 #[cfg(windows)]
 pub use still::{Still, cut};
 #[cfg(windows)]
-pub use system_menu::on_system_menu;
+pub use system_menu::{SystemMenu, on_system_menu};
 #[cfg(windows)]
 pub use webview::{WebViewEnvironment, follow_system_scheme, hide_browser_controls};

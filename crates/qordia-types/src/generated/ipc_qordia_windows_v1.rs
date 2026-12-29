@@ -18,6 +18,15 @@ pub struct Size {
     ///From 200 to 16384, or from 32 for a module's window.
     pub width: i64,
 }
+///Where a window opens that is snapped to another from the start.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct SnapTo {
+    ///The app instance of the other window.
+    #[serde(rename = "instanceId")]
+    pub instance_id: ::std::string::String,
+    pub side: WindowSide,
+}
 ///Something that happened to an app window, with the window as it is now (or was, once closed).
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]
 #[serde(deny_unknown_fields)]
@@ -26,7 +35,7 @@ pub struct WindowEvent {
     pub type_: WindowEventType,
     pub window: WindowInfo,
 }
-///What happened: an app's window opened or closed, or an open window moved, changed size, gained or lost the keyboard, or went on another user channel or on none.
+///What happened: an app's window opened or closed, or an open window moved, changed size, gained or lost the keyboard, went on another user channel or on none, was snapped to other windows or parted from them, or was minimised, maximised or restored.
 #[derive(
     ::serde::Deserialize,
     ::serde::Serialize,
@@ -54,6 +63,10 @@ pub enum WindowEventType {
     WindowBlurred,
     #[serde(rename = "window.channelChanged")]
     WindowChannelChanged,
+    #[serde(rename = "window.arranged")]
+    WindowArranged,
+    #[serde(rename = "window.stateChanged")]
+    WindowStateChanged,
 }
 impl ::std::fmt::Display for WindowEventType {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -65,6 +78,8 @@ impl ::std::fmt::Display for WindowEventType {
             Self::WindowFocused => f.write_str("window.focused"),
             Self::WindowBlurred => f.write_str("window.blurred"),
             Self::WindowChannelChanged => f.write_str("window.channelChanged"),
+            Self::WindowArranged => f.write_str("window.arranged"),
+            Self::WindowStateChanged => f.write_str("window.stateChanged"),
         }
     }
 }
@@ -79,6 +94,8 @@ impl ::std::str::FromStr for WindowEventType {
             "window.focused" => Ok(Self::WindowFocused),
             "window.blurred" => Ok(Self::WindowBlurred),
             "window.channelChanged" => Ok(Self::WindowChannelChanged),
+            "window.arranged" => Ok(Self::WindowArranged),
+            "window.stateChanged" => Ok(Self::WindowStateChanged),
             _ => Err("invalid value".into()),
         }
     }
@@ -114,8 +131,125 @@ pub struct WindowInfo {
     pub instance_id: ::std::string::String,
     pub position: Position,
     pub size: Size,
+    ///The app instances of the windows that are snapped together with it, whichever the app may control. Empty if none is.
+    pub snapped: ::std::vec::Vec<::std::string::String>,
+    pub state: WindowState,
     ///The app's title in the desk's manifest.
     pub title: ::std::string::String,
+}
+///The side of another window that a window goes to.
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd,
+)]
+pub enum WindowSide {
+    #[serde(rename = "left")]
+    Left,
+    #[serde(rename = "right")]
+    Right,
+    #[serde(rename = "top")]
+    Top,
+    #[serde(rename = "bottom")]
+    Bottom,
+}
+impl ::std::fmt::Display for WindowSide {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Left => f.write_str("left"),
+            Self::Right => f.write_str("right"),
+            Self::Top => f.write_str("top"),
+            Self::Bottom => f.write_str("bottom"),
+        }
+    }
+}
+impl ::std::str::FromStr for WindowSide {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "left" => Ok(Self::Left),
+            "right" => Ok(Self::Right),
+            "top" => Ok(Self::Top),
+            "bottom" => Ok(Self::Bottom),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str> for WindowSide {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for WindowSide {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+///Whether a window is at its own place, or minimised, or maximised, as is one that shows its page on the full screen. The position and size of one that is minimised are those it had before.
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd,
+)]
+pub enum WindowState {
+    #[serde(rename = "normal")]
+    Normal,
+    #[serde(rename = "minimized")]
+    Minimized,
+    #[serde(rename = "maximized")]
+    Maximized,
+}
+impl ::std::fmt::Display for WindowState {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Normal => f.write_str("normal"),
+            Self::Minimized => f.write_str("minimized"),
+            Self::Maximized => f.write_str("maximized"),
+        }
+    }
+}
+impl ::std::str::FromStr for WindowState {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "normal" => Ok(Self::Normal),
+            "minimized" => Ok(Self::Minimized),
+            "maximized" => Ok(Self::Maximized),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str> for WindowState {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for WindowState {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
 }
 /// Error types.
 pub mod error {

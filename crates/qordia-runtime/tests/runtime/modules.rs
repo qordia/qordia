@@ -191,11 +191,8 @@ fn a_module_places_its_own_window_on_the_monitors_there_are() {
         y: 0,
         dpi: 144,
     };
-    let moved = HostEvent::Moved {
-        instance: audit.clone(),
-        corner,
-    };
-    desk.runtime.on_host_event(&moved).unwrap();
+    let there = Spot::Corner(corner);
+    desk.happens(&Request::Move(audit.clone(), there));
     let monitors = desk.call_as(&module, Command::ListMonitors, &json!({}));
     assert_eq!(monitors.ok()[0]["work"]["width"], 1280);
 

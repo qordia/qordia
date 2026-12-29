@@ -63,7 +63,9 @@ pub use package::package_file;
 pub use place::{
     has_user, hides_separator, inside, is_plain_name, is_plain_path, is_this_computer,
 };
-pub use qordia_types::manifest_v1::{EndpointKind, KeyHeader, LocalMode, ModeChoice, Permission};
+pub use qordia_types::manifest_v1::{
+    DeskWindows, EndpointKind, KeyHeader, LocalMode, ModeChoice, Permission,
+};
 pub use team::{DeskTeam, TeamDefaults, TeamFile, parse_team};
 pub use theme::DeskTheme;
 pub use window::window_size;

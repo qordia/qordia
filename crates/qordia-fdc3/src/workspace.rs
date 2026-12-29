@@ -4,7 +4,8 @@ use std::collections::BTreeMap;
 
 use qordia_core::{InstanceId, json_length};
 use qordia_types::fdc3::{Context, ContextMetadata};
-use qordia_types::workspace_v1::{SavedChannel, SavedContext, SavedWindow};
+use qordia_types::workspace_v1::{SavedChannel, SavedContext};
+use qordia_types::workspace_v2::SavedWindow;
 use serde_json::Value;
 
 use crate::agent::Agent;

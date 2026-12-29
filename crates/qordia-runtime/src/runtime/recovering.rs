@@ -11,7 +11,7 @@ use qordia_core::{InstanceId, Retries, Timestamp, lock};
 use qordia_manifest::App;
 use qordia_modules::Loaded;
 use qordia_permissions::Principal;
-use qordia_windows::{HostEvent, PageFailure, Question, Spot, StoppedText};
+use qordia_windows::{HostEvent, PageFailure, Question, Spot, StoppedText, own_place};
 
 use super::Runtime;
 use super::protecting::audited_as;
@@ -282,9 +282,13 @@ impl Runtime {
         again: Again,
     ) -> Result<(), RuntimeError> {
         let window = self.registry().window(instance)?;
+        let monitors = self.monitors_now();
+        let place = own_place(&window, &monitors);
+        let (corner, size) = place.map_or(window.own, |(_, corner, size)| (corner, size));
         let start = Start {
-            spot: Some(Spot::Corner(window.state.corner)),
-            size: Some(window.state.size),
+            spot: Some(Spot::Corner(corner)),
+            size: Some(size),
+            maximised: window.state.maximised,
             ..Start::default()
         };
         let spec = self.app_spec(app, instance, &start)?;

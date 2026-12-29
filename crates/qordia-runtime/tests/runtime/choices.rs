@@ -66,7 +66,7 @@ fn choices_name_only_apps_that_handle_the_intent_and_their_own_windows() {
     // A running blotter may have added a listener of its own.
     let in_blotter = json!({ "intent": "ViewChart", "displayName": "ViewChart",
         "app": { "appId": "blotter", "title": "Blotter" },
-        "window": open_window(&blotter, 1, None, true) });
+        "window": open_window(&blotter, 1, None, false) });
     let chart = open_window(&chart, 1, None, true);
     let expected = json!([in_chart(None), in_chart(Some(chart)), in_blotter]);
     assert_eq!(request["choices"], expected);

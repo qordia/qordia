@@ -40,6 +40,8 @@ pub struct WindowSpec {
     pub spot: Option<Spot>,
     /// Initial size.
     pub size: Size,
+    /// Whether it opens maximised, and goes back to its spot and size from there.
+    pub maximised: bool,
     /// Whether the user can resize the window.
     pub resizable: bool,
     /// When it takes the keyboard.

@@ -16,7 +16,7 @@ use tauri::{AppHandle, Manager, Runtime};
 #[cfg(windows)]
 use shell::Held;
 #[cfg(windows)]
-pub(crate) use shell::{apply, hold, let_go, look, look_later, rect, set_quietly};
+pub(crate) use shell::{apply, area, hold, let_go, look, look_later, rect, set_quietly};
 
 /// The strips the windows are to keep, and the app bars of those that keep one.
 #[derive(Default)]
@@ -315,7 +315,7 @@ mod shell {
         let at = winsafe::POINT::with(area.x, area.y);
         let size = winsafe::SIZE::with(length(area.width), length(area.height));
         let quietly = winsafe::co::SWP::NOZORDER | winsafe::co::SWP::NOACTIVATE;
-        let Some(hwnd) = crate::host::system_handle(window.hwnd()?.0)? else {
+        let Some(hwnd) = crate::showing::handle(window)? else {
             return Ok(());
         };
         let set = hwnd.SetWindowPos(winsafe::HwndPlace::None, at, size, quietly);
@@ -372,7 +372,7 @@ mod shell {
         }
     }
 
-    fn area(rect: Rect) -> Area {
+    pub(crate) fn area(rect: Rect) -> Area {
         let length = |start: i32, end: i32| end.saturating_sub(start).max(0).unsigned_abs();
         Area {
             x: rect.left,

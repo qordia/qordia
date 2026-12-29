@@ -16,6 +16,8 @@ pub enum Limit {
     ListenersPerChannel,
     /// Most windows open at once for one app.
     WindowsPerApp,
+    /// Most windows of one group that are snapped together.
+    WindowsPerGroup,
     /// Most parts of its window that a module has show.
     WindowParts,
     /// Most modules one desk loads.

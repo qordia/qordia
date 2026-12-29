@@ -226,6 +226,14 @@ jobs:
         if: runner.os == 'Windows'
         run: pnpm test:roles
 
+      # A team's workspace opens with its snapped windows for another user, and an app controls windows
+      # from its code. The rest of `pnpm test:windows` moves the pointer, so only developers run it.
+      # docs/windows.md
+      - name: Snapped windows
+        if: runner.os == 'Windows'
+        # `pnpm test:roles` built the storage server.
+        run: node tools/windows/team.mjs && node tools/windows/control.mjs
+
       # Two versions of the runtime released on a mirror on the runner: a desk pinned to each, side
       # by side, an update and a rollback; then their MSIs, installed silently for every user and
       # for the user alone, and removed. docs/adr/0021-releases-and-updates.md

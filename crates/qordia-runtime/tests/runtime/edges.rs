@@ -8,7 +8,7 @@ use qordia_permissions::Command;
 use qordia_types::ErrorCode;
 use qordia_types::reserved_edge_v1::{Edge, ReservedEdge};
 use qordia_windows::fakes::{Request, monitor};
-use qordia_windows::{Area, HostEvent, Kind, Monitor, Position, Size, Spot, Strip};
+use qordia_windows::{Area, Kind, Monitor, Position, Size, Spot, Strip, TitleButton};
 use serde_json::{Value, json};
 
 use crate::choosing::{signed_in_with, window};
@@ -217,12 +217,8 @@ fn a_window_under_a_new_strip_comes_back_a_whole_tick_later_unless_maximised() {
     move_to(&desk, &blotter, 100, 0);
     let chart = desk.open("chart");
     move_to(&desk, &chart, -8, -8);
-    let maximised = HostEvent::Resized {
-        instance: chart.clone(),
-        size: Size::DEFAULT,
-        maximised: true,
-    };
-    desk.runtime.on_host_event(&maximised).unwrap();
+    let press = Request::Press(chart.clone(), TitleButton::Maximise);
+    desk.happens(&press);
     desk.runtime.tick();
     desk.runtime.tick();
     desk.host.take();

@@ -117,5 +117,6 @@ the M4 broker, so the desk needs `auth`, and the scopes must be among `auth.scop
 - An older runtime cannot restore a workspace saved by a newer one, or save over it. In a conflict, the
   one with the later `schemaVersion` wins. It does replace the last session, or it would never have
   one of its own.
-- Maximised windows come back at their size, but not maximised.
+- Maximised windows come back at their size, but not maximised. Version 2 of the schema
+  ([ADR 0030](0030-tabs-and-snapped-windows.md)) keeps that they were.
 - `state.url` goes, as nothing reads it and nobody runs Qordia yet.

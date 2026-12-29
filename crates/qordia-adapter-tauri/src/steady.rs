@@ -19,7 +19,8 @@ use tauri::{AppHandle, LogicalSize, Manager, PhysicalSize, Runtime, WebviewWindo
 use crate::edges::{rect, set_quietly};
 use crate::environment::answered;
 use crate::frame::backdrop;
-use crate::host::{area, dpi, put, system_handle};
+use crate::host::{area, dpi, put};
+use crate::showing::handle;
 use crate::{instance_of, window_of};
 
 /// How long a window does not show whose page does not say that it has drawn.
@@ -279,7 +280,7 @@ fn picture<R: Runtime>(
     if gaps {
         return Ok(None);
     }
-    let Some(hwnd) = system_handle(window.hwnd()?.0)? else {
+    let Some(hwnd) = handle(window)? else {
         return Ok(None);
     };
     let free = hwnd.GetWindowDisplayAffinity() == Ok(winsafe::co::WDA::NONE);

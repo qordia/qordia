@@ -1,0 +1,104 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://qordia.app/schemas/workspace.v2.json",
+  "title": "WorkspaceSnapshot",
+  "description": "A saved desk: its app windows, which of them are snapped together or share a frame as tabs, what each kept, and the contexts on its channels.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "windows", "snapped", "tabs", "channels"],
+  "properties": {
+    "schemaVersion": {
+      "description": "The version of this schema, 2. The runtime reads it first, to migrate an older snapshot and refuse a newer one.",
+      "type": "integer"
+    },
+    "windows": {
+      "description": "The app windows, in the order they open.",
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/SavedWindow"
+      }
+    },
+    "snapped": {
+      "description": "The groups of windows that are snapped together, each of two or more, by the `instanceId` each has in `windows`. Of a frame with tabs, the one in front.",
+      "type": "array",
+      "items": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "tabs": {
+      "description": "The frames that several windows share as tabs. A runtime without tabs opens these as windows.",
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/SavedTabs"
+      }
+    },
+    "channels": {
+      "description": "The user and app channels that held a context. Private channels end with their apps.",
+      "type": "array",
+      "items": {
+        "$ref": "workspace.v1.json#/definitions/SavedChannel"
+      }
+    }
+  },
+  "definitions": {
+    "SavedWindow": {
+      "title": "SavedWindow",
+      "description": "An app window.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["appId", "instanceId", "monitor", "bounds"],
+      "properties": {
+        "appId": {
+          "description": "The app, as the desk's manifest names it.",
+          "type": "string"
+        },
+        "instanceId": {
+          "description": "The app instance when it was saved. The restored window is a new instance, which takes its place as the source of saved contexts.",
+          "type": "string"
+        },
+        "monitor": {
+          "$ref": "workspace.v1.json#/definitions/SavedMonitor"
+        },
+        "bounds": {
+          "$ref": "workspace.v1.json#/definitions/Bounds",
+          "description": "Where it is, or for a maximised window where it goes back to."
+        },
+        "maximised": {
+          "description": "Whether it was maximised, on its monitor.",
+          "type": "boolean"
+        },
+        "channel": {
+          "description": "The FDC3 user channel it had joined.",
+          "type": "string"
+        },
+        "state": {
+          "description": "What the app's `onSaveState` handler gave, as any JSON.",
+          "tsType": "unknown"
+        }
+      }
+    },
+    "SavedTabs": {
+      "title": "SavedTabs",
+      "description": "Windows that are tabs of one frame, by the `instanceId` each has in `windows`.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["windows", "shown"],
+      "properties": {
+        "windows": {
+          "description": "The windows, in the order of their tabs, two or more.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "shown": {
+          "description": "The one in front.",
+          "type": "string"
+        }
+      }
+    }
+  }
+}

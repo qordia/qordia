@@ -157,8 +157,10 @@ function onReach({ target }: Event): void {
           </p>
           <p>
             There is one Qordia program for everybody, so nothing has to be built or packaged in
-            between. Next morning, the windows are back where each person left them, and anyone can
-            save an arrangement they like under a name.
+            between. Drag one window up to another and
+            <a href="/docs/windows">they snap together</a>, and move as one from then on, once the
+            release after 0.1.0-rc.3 is out. Next morning, the windows are back where each person
+            left them, and anyone can save an arrangement they like under a name.
             <a href="/docs/save-state">What a desk keeps</a>
           </p>
           <p>

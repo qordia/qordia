@@ -5,8 +5,8 @@ use std::mem;
 
 use qordia_core::{AppId, InstanceId, Timestamp, lock};
 use qordia_permissions::Command;
-use qordia_types::workspace_v1::{SavedWindow, WorkspaceSnapshot};
-use qordia_windows::{Monitor, Spot, restore};
+use qordia_types::workspace_v2::{SavedWindow, WorkspaceSnapshot};
+use qordia_windows::{Corner, Size, Spot, restore};
 use qordia_workspace::{Key, Layouts, UserKey};
 
 use qordia_modules::Slot;
@@ -256,15 +256,20 @@ impl Runtime {
         let windows: Vec<(SavedWindow, InstanceId)> = reserved.collect();
         self.agent().restore(snapshot.channels, &windows);
         let monitors = self.monitors_now();
+        let together = self.join_saved(&snapshot.snapped, &windows, &monitors);
         let opened = windows.into_iter().filter(|(window, instance)| {
-            let opened = self.reopen(window, instance, &monitors, by);
+            let place = together.get(instance).copied();
+            let place = place.or_else(|| restore(&window.monitor, &window.bounds, &monitors));
+            let opened = self.reopen(window, instance, place, by);
             if let Err(error) = &opened {
                 tracing::warn!(%error, app = window.app_id, "cannot restore a window");
                 self.fdc3_gone(instance);
             }
             opened.is_ok()
         });
-        opened.count() > 0
+        let opens = opened.count() > 0;
+        self.groups_changed();
+        opens
     }
 
     fn reserve(&self, window: &SavedWindow) -> Result<InstanceId, RuntimeError> {
@@ -276,16 +281,17 @@ impl Runtime {
         &self,
         window: &SavedWindow,
         instance: &InstanceId,
-        monitors: &[Monitor],
+        place: Option<(Corner, Size)>,
         by: Option<&AppId>,
     ) -> Result<(), RuntimeError> {
         let app = self.app_of(instance)?;
-        let place = restore(&window.monitor, &window.bounds, monitors);
         let start = Start {
             spot: place.map(|(corner, _)| Spot::Corner(corner)),
             size: place.map(|(_, size)| size),
+            maximised: window.maximised.unwrap_or(false),
             state: window.state.clone(),
             by: by.cloned(),
+            ..Start::default()
         };
         self.open_window(app, instance, start)
     }

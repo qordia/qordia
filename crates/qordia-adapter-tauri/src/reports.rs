@@ -1,19 +1,24 @@
 //! What the host reports about app windows. The event loop and the workers that build windows
-//! only note which windows have news; one thread then looks at them and reports to the runtime.
+//! only note which windows have news; one thread then has the main one look at them, and reports to the
+//! runtime.
 //! So reports come in order, a window dragged across the screen reports at most once a frame,
 //! and the event loop never waits for the desktop agent.
 
 use std::collections::BTreeMap;
+use std::sync::mpsc::{SyncSender, sync_channel};
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::thread;
 use std::time::Duration;
 
 use qordia_core::{InstanceId, lock};
-use qordia_windows::{Corner, HostError, HostEvent, Kind, PageFailure, Size, WindowState};
-use tauri::{AppHandle, Manager, Runtime, WebviewWindow};
+use qordia_windows::{Area, Corner, HostError, HostEvent, Kind, PageFailure, Size, WindowState};
+#[cfg(windows)]
+use qordia_windows::{DragEnd, MenuPick};
+use tauri::{AppHandle, Manager, PhysicalPosition, Runtime, WebviewWindow};
 
 use crate::brand::Brand;
-use crate::host::dpi;
+use crate::environment::answered;
+use crate::host::{area, dpi};
 use crate::{desk, page_of, pages, window_of};
 
 /// How long news gathers before it is reported: a frame at 60 Hz.
@@ -33,9 +38,18 @@ pub(crate) enum News {
     Rebuilt,
     /// The user said yes or no.
     Answered(bool),
-    /// The user picked a user channel in the window's system menu, or none.
+    /// The user took hold of it.
     #[cfg(windows)]
-    ChannelPicked(Option<String>),
+    DragBegan,
+    /// Their drag of it `with` the windows of its group, itself too, is over.
+    #[cfg(windows)]
+    DragEnded {
+        with: Vec<InstanceId>,
+        end: DragEnd,
+    },
+    /// The user picked something of the desk's in its system menu.
+    #[cfg(windows)]
+    Picked(MenuPick),
 }
 
 #[derive(Debug, Default)]
@@ -46,6 +60,15 @@ struct Pending {
     focused: Option<InstanceId>,
     /// The windows being made again, and whether each is to close once it is.
     rebuilding: BTreeMap<InstanceId, bool>,
+    /// Those who wait until the runtime has the news there is.
+    waiting: Vec<SyncSender<()>>,
+}
+
+/// What there was to report as the thread took it, as [`Pending`] has it.
+struct Taken {
+    news: Vec<(InstanceId, News)>,
+    focused: Option<InstanceId>,
+    waiting: Vec<SyncSender<()>>,
 }
 
 #[derive(Debug, Default)]
@@ -57,6 +80,19 @@ pub(crate) struct Reports {
 impl Reports {
     pub(crate) fn add(&self, instance: InstanceId, news: News) {
         self.update(|pending| pending.add(instance, news));
+    }
+
+    /// Has the runtime hear where the windows of `instances` are at this moment, before it returns.
+    pub(crate) fn add_and_wait(&self, instances: &[InstanceId]) {
+        let (told, all_told) = sync_channel(1);
+        self.update(|pending| {
+            for instance in instances {
+                pending.add(instance.clone(), News::Changed);
+            }
+            pending.waiting.push(told);
+        });
+        // The thread that reports runs as long as the app, and answers each.
+        all_told.recv().ok();
     }
 
     /// The window of `instance` is made again from now on, and does not count as closed as it goes.
@@ -111,13 +147,17 @@ impl Reports {
         self.ready.notify_one();
     }
 
-    /// Waits for news, and takes it all, with which window has the keyboard.
-    fn take(&self) -> (Vec<(InstanceId, News)>, Option<InstanceId>) {
+    /// Waits for news, and takes it all.
+    fn take(&self) -> Taken {
         let wait = self
             .ready
             .wait_while(lock(&self.pending), |p| p.news.is_empty());
         let mut pending = wait.unwrap_or_else(PoisonError::into_inner);
-        (std::mem::take(&mut pending.news), pending.focused.clone())
+        Taken {
+            news: std::mem::take(&mut pending.news),
+            focused: pending.focused.clone(),
+            waiting: std::mem::take(&mut pending.waiting),
+        }
     }
 }
 
@@ -135,10 +175,12 @@ pub(crate) fn start<R: Runtime>(app: AppHandle<R>) -> std::io::Result<()> {
     app.manage(Arc::clone(&reports));
     let reporting = move || {
         loop {
-            let (news, focused) = reports.take();
-            for (instance, news) in news {
-                let has_focus = focused.as_ref() == Some(&instance);
-                report(&app, &instance, news, has_focus);
+            let taken = reports.take();
+            for (instance, news, events) in looked_at(&app, taken.news, taken.focused) {
+                report(&app, &instance, &news, &events);
+            }
+            for told in taken.waiting {
+                told.send(()).ok();
             }
             thread::sleep(FRAME);
         }
@@ -147,19 +189,48 @@ pub(crate) fn start<R: Runtime>(app: AppHandle<R>) -> std::io::Result<()> {
     thread.spawn(reporting).map(drop)
 }
 
-fn report<R: Runtime>(app: &AppHandle<R>, instance: &InstanceId, news: News, focused: bool) {
+/// News of a window, and what of it goes to the runtime.
+type Told = (InstanceId, News, Vec<HostEvent>);
+
+/// `news`, with what the runtime is told of each. The main thread works it all out at once, as each look
+/// at a window from another one waits for it. None once the desk is closing.
+fn looked_at<R: Runtime>(
+    app: &AppHandle<R>,
+    news: Vec<(InstanceId, News)>,
+    focused: Option<InstanceId>,
+) -> Vec<Told> {
+    let desk = app.clone();
+    let looked = answered(|answer| {
+        app.run_on_main_thread(move || {
+            let look = |(instance, news)| {
+                let has_focus = focused.as_ref() == Some(&instance);
+                let events = events(&desk, &instance, &news, has_focus);
+                (instance, news, events)
+            };
+            answer.send(news.into_iter().map(look).collect()).ok();
+        })
+    });
+    looked.unwrap_or_default()
+}
+
+fn report<R: Runtime>(
+    app: &AppHandle<R>,
+    instance: &InstanceId,
+    news: &News,
+    events: &[HostEvent],
+) {
     let Some(runtime) = desk(app) else {
         tracing::warn!(%instance, ?news, "no runtime to report a window to");
         return;
     };
-    let closed = news == News::Closed;
-    // Nothing more goes to a page that failed, though one that hangs may go on.
-    let lost = matches!(&news, News::PageFailed(how) if *how != PageFailure::Hung);
-    for event in events(app, instance, news, focused) {
-        if let Err(error) = runtime.on_host_event(&event) {
+    for event in events {
+        if let Err(error) = runtime.on_host_event(event) {
             tracing::warn!(%error, ?event, "window report rejected");
         }
     }
+    let closed = *news == News::Closed;
+    // Nothing more goes to a page that failed, though one that hangs may go on.
+    let lost = matches!(news, News::PageFailed(how) if *how != PageFailure::Hung);
     if closed || lost {
         pages::gone(app, instance);
     }
@@ -172,12 +243,12 @@ fn report<R: Runtime>(app: &AppHandle<R>, instance: &InstanceId, news: News, foc
 fn events<R: Runtime>(
     app: &AppHandle<R>,
     instance: &InstanceId,
-    news: News,
+    news: &News,
     focused: bool,
 ) -> Vec<HostEvent> {
+    let window = window_of(app, instance);
     let instance = instance.clone();
-    let window = window_of(app, &instance);
-    match (news, window) {
+    match (news.clone(), window) {
         (News::Closed, _) => vec![HostEvent::Closed(instance)],
         (News::CloseRequested, _) => vec![HostEvent::CloseRequested(instance)],
         (News::OpenFailed(reason), _) => vec![HostEvent::OpenFailed { instance, reason }],
@@ -185,117 +256,100 @@ fn events<R: Runtime>(
         (News::Rebuilt, _) => vec![HostEvent::Rebuilt(instance)],
         (News::Answered(yes), _) => vec![HostEvent::Answered { instance, yes }],
         #[cfg(windows)]
-        (News::ChannelPicked(channel), _) => vec![HostEvent::ChannelPicked { instance, channel }],
+        (News::Picked(what), _) => vec![HostEvent::Picked { instance, what }],
+        #[cfg(windows)]
+        (News::DragBegan, _) => vec![HostEvent::DragBegan(instance)],
+        #[cfg(windows)]
+        (News::DragEnded { with, end }, _) => {
+            // Where each is, as it may have more news to come.
+            let each = with.iter().filter_map(|id| Some((window_of(app, id)?, id)));
+            let mut events: Vec<HostEvent> = each.filter_map(|(w, id)| placed(&w, id)).collect();
+            events.push(HostEvent::DragEnded { instance, end });
+            events
+        }
         (_, None) => Vec::new(),
         (News::Opened, Some(window)) => {
             let opened = |state| HostEvent::Opened { instance, state };
             place(&window, focused).map(opened).into_iter().collect()
         }
         (News::Changed, Some(window)) => {
-            let focus = HostEvent::Focused {
-                instance: instance.clone(),
-                focused,
-            };
-            // A minimised window keeps the place it had, even if it is restored meanwhile.
-            let shown = || !window.is_minimized().unwrap_or(true);
-            let placed = shown().then(|| place(&window, focused)).flatten();
-            let Some(state) = placed.filter(|_| shown()) else {
-                return vec![focus];
-            };
-            let moved = HostEvent::Moved {
-                instance: instance.clone(),
-                corner: state.corner,
-            };
-            let resized = HostEvent::Resized {
-                instance,
-                size: state.size,
-                maximised: state.maximised,
-            };
-            vec![moved, resized, focus]
+            let placed = placed(&window, &instance);
+            let focused = HostEvent::Focused { instance, focused };
+            placed.into_iter().chain([focused]).collect()
         }
     }
 }
 
-/// Where `window` is and whether it is maximised, unless it has just gone.
-fn place<R: Runtime>(window: &WebviewWindow<R>, focused: bool) -> Option<WindowState> {
+/// Where `window`, of `instance`, is, unless it has just gone. If it is minimised, it keeps the place it
+/// had.
+fn placed<R: Runtime>(window: &WebviewWindow<R>, instance: &InstanceId) -> Option<HostEvent> {
+    let instance = instance.clone();
+    if window.is_minimized().unwrap_or(true) {
+        return Some(HostEvent::Minimised(instance));
+    }
+    let state = place(window, false)?;
+    Some(HostEvent::Placed {
+        instance,
+        corner: state.corner,
+        size: state.size,
+        maximised: state.maximised,
+        aside: state.aside,
+        seen: state.seen,
+    })
+}
+
+/// Where `window` is and whether it is maximised or full screen, unless it has just gone.
+pub(crate) fn place<R: Runtime>(window: &WebviewWindow<R>, focused: bool) -> Option<WindowState> {
     let scale = window.scale_factor().ok()?;
-    let corner = window.outer_position().ok()?;
+    let position = window.outer_position().ok()?;
     let size = window.inner_size().ok()?.to_logical(scale);
     let corner = Corner {
-        x: corner.x,
-        y: corner.y,
+        x: position.x,
+        y: position.y,
         dpi: dpi(scale),
     };
     let kind = page_of(window.label()).map_or(Kind::App, |(kind, _)| kind);
     Some(WindowState {
         corner,
         size: Size::nearest(kind, size.width, size.height),
-        maximised: window.is_maximized().unwrap_or(false),
+        seen: seen(window, position).ok()?,
+        minimised: false,
+        maximised: window.is_maximized().unwrap_or(false)
+            || window.is_fullscreen().unwrap_or(false),
+        aside: is_aside(window),
         focused,
     })
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use qordia_core::fakes::SequentialIdGen;
-
-    #[test]
-    fn a_window_that_keeps_changing_is_looked_at_once() {
-        let (reports, ids) = (Reports::default(), SequentialIdGen::new());
-        let (a, b) = (InstanceId::generate(&ids), InstanceId::generate(&ids));
-        for _ in 0..100 {
-            reports.add(a.clone(), News::Changed);
-        }
-        reports.add(b.clone(), News::Opened);
-        reports.add(a.clone(), News::Closed);
-        let news = [
-            (a.clone(), News::Changed),
-            (b, News::Opened),
-            (a, News::Closed),
-        ];
-        assert_eq!(reports.take().0, news);
-    }
-
-    #[cfg(windows)]
-    #[test]
-    fn a_window_goes_to_the_last_channel_picked() {
-        let (reports, ids) = (Reports::default(), SequentialIdGen::new());
-        let a = InstanceId::generate(&ids);
-        let pick = |channel: Option<&str>| News::ChannelPicked(channel.map(str::to_owned));
-        for channel in [Some("one"), None, Some("one")] {
-            reports.add(a.clone(), pick(channel));
-        }
-        let news = [(a.clone(), pick(None)), (a, pick(Some("one")))];
-        assert_eq!(reports.take().0, news);
-    }
-
-    #[test]
-    fn a_window_made_again_does_not_count_as_closed() {
-        let (reports, ids) = (Reports::default(), SequentialIdGen::new());
-        let a = InstanceId::generate(&ids);
-        assert!(!reports.close_rebuilt(&a), "it closes as any window does");
-        reports.rebuild(a.clone());
-        reports.gone(a.clone());
-        assert!(!reports.rebuilt(&a));
-        reports.add(a.clone(), News::Rebuilt);
-        assert_eq!(reports.take().0, [(a.clone(), News::Rebuilt)]);
-        reports.gone(a.clone());
-        assert_eq!(reports.take().0, [(a.clone(), News::Closed)]);
-        reports.rebuild(a.clone());
-        assert!(reports.close_rebuilt(&a));
-        assert!(reports.rebuilt(&a), "it was to close meanwhile");
-    }
-
-    #[test]
-    fn the_keyboard_is_with_the_window_that_gained_it_last() {
-        let (reports, ids) = (Reports::default(), SequentialIdGen::new());
-        let (a, b) = (InstanceId::generate(&ids), InstanceId::generate(&ids));
-        reports.focus(a.clone(), true);
-        reports.focus(b.clone(), true);
-        reports.focus(a, false);
-        assert_eq!(reports.take().1, Some(b.clone()));
-        reports.focus(b, false);
-        assert_eq!(reports.take().1, None);
-    }
+/// `WindowState::aside`.
+#[cfg(windows)]
+fn is_aside<R: Runtime>(window: &WebviewWindow<R>) -> bool {
+    let hwnd = crate::showing::handle(window).ok().flatten();
+    hwnd.is_some_and(|hwnd| {
+        qordia_sys_windows::is_arranged(hwnd.ptr().addr()) || crate::snapping::is_cloaked(&hwnd)
+    })
 }
+
+/// Only Windows tells.
+#[cfg(not(windows))]
+const fn is_aside<R: Runtime>(_: &WebviewWindow<R>) -> bool {
+    false
+}
+
+/// What the user sees of `window`, whose top left corner is at `position`: on Windows less than all
+/// of it, as an invisible border around it takes the pointer.
+fn seen<R: Runtime>(
+    window: &WebviewWindow<R>,
+    position: PhysicalPosition<i32>,
+) -> tauri::Result<Area> {
+    #[cfg(windows)]
+    if let Some(hwnd) = crate::showing::handle(window)?
+        && let Some(seen) = crate::snapping::seen(&hwnd)
+    {
+        return Ok(seen);
+    }
+    Ok(area(position, window.outer_size()?))
+}
+
+#[cfg(test)]
+mod tests;

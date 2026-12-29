@@ -9,7 +9,7 @@ use qordia_manifest::Manifest;
 use qordia_permissions::Command;
 use qordia_runtime::Caller;
 use qordia_types::audit_event_v1::ApprovalAnswer;
-use qordia_windows::{ChannelIcon, ChannelMenu, HostEvent, WindowLook};
+use qordia_windows::{ChannelIcon, ChannelMenu, HostEvent, MenuPick, WindowLook};
 use serde_json::{Value, json};
 
 use crate::agent_tools::call;
@@ -54,9 +54,9 @@ fn showing(channels: &Value) -> Manifest {
 
 /// The user picks `channel` in the system menu of the window of `instance`.
 fn pick(desk: &Desk, instance: &InstanceId, channel: Option<&str>) {
-    let picked = HostEvent::ChannelPicked {
+    let picked = HostEvent::Picked {
         instance: instance.clone(),
-        channel: channel.map(str::to_owned),
+        what: MenuPick::Channel(channel.map(str::to_owned)),
     };
     desk.runtime.on_host_event(&picked).unwrap();
 }

@@ -28,7 +28,7 @@ use qordia_runtime::{
 };
 use qordia_theme::fakes::SetLook;
 use qordia_windows::fakes::{FakeApprover, FakeWindowHost, Request};
-use qordia_windows::{Corner, HostEvent, Size, WindowState};
+use qordia_windows::{Area, Corner, HostEvent, Size, WindowState};
 use qordia_workspace::fakes::MemoryStore;
 use serde_json::{Value, json};
 use url::Url;
@@ -84,7 +84,15 @@ pub(crate) const STATE: WindowState = WindowState {
         dpi: 96,
     },
     size: Size::DEFAULT,
+    seen: Area {
+        x: 100,
+        y: 80,
+        width: 1024,
+        height: 798,
+    },
+    minimised: false,
     maximised: false,
+    aside: false,
     focused: true,
 };
 
@@ -142,12 +150,19 @@ impl Desk {
     pub(crate) fn serve(&self) -> Vec<Request> {
         let mut served = Vec::new();
         while let requests @ [_, ..] = &self.host.take()[..] {
-            for event in requests.iter().filter_map(Request::report) {
-                self.runtime.on_host_event(&event).unwrap();
+            for request in requests {
+                self.happens(request);
             }
             served.extend_from_slice(requests);
         }
         served
+    }
+
+    /// The window system does what `request` asks, whether the desk asked or not.
+    pub(crate) fn happens(&self, request: &Request) {
+        for event in self.host.reports(request) {
+            self.runtime.on_host_event(&event).unwrap();
+        }
     }
 
     /// Lets `time` pass.
@@ -256,7 +271,7 @@ pub(crate) fn desk() -> Desk {
 }
 
 /// The desk, with what `store` has.
-fn desk_on(store: Arc<MemoryStore>) -> Desk {
+pub(crate) fn desk_on(store: Arc<MemoryStore>) -> Desk {
     desk_for(fixture_manifest(), store)
 }
 

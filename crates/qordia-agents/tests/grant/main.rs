@@ -268,6 +268,11 @@ fn each_command_is_the_agents_own_business_or_a_tool_or_refused() {
     for command in [
         Command::KeptCopy,
         Command::SetThemeMode,
+        Command::MinimizeWindow,
+        Command::MaximizeWindow,
+        Command::RestoreWindow,
+        Command::SnapWindow,
+        Command::UnsnapWindow,
         Command::ListWorkspaces,
         Command::DeleteWorkspace,
         Command::PublishWorkspace,
@@ -301,6 +306,16 @@ fn a_tool_reads_only_the_channels_that_the_agent_declares() {
     }
     assert_eq!(reads(json!({})), "get_context", "the one it is on");
     assert_eq!(reads(json!({ "channelId": "acme.other" })), "never");
+}
+
+#[test]
+fn an_agent_opens_no_window_beside_another_and_moves_no_group() {
+    let grant = grant(&[]);
+    let beside = json!({ "snapTo": { "instanceId": "me", "side": "left" } });
+    assert_eq!(asks(&grant, Command::LaunchApp, &beside), "never");
+    let along = |group: bool| json!({ "instanceId": "me", "group": group });
+    assert_eq!(asks(&grant, Command::MoveWindow, &along(true)), "never");
+    assert_eq!(asks(&grant, Command::MoveWindow, &along(false)), "own");
 }
 
 #[test]

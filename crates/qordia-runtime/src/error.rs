@@ -156,6 +156,17 @@ pub enum RuntimeError {
     /// The user has no window open, and opening a workspace without one would close every window.
     #[error("no window is open, so there is nothing to save")]
     NothingToSave,
+    /// Windows do not snap together: they cannot on this system, or the settings have it so.
+    #[error("windows do not snap together on this desk now")]
+    NoSnapping,
+    /// A window is not where it could be snapped to another, or moved with its group.
+    #[error(
+        "the user is dragging a window, or one is minimised, maximised, snapped by the system or on another virtual desktop"
+    )]
+    CannotSnap,
+    /// The screen has no room for a window at that side of another.
+    #[error("there is no room for the window there")]
+    NoRoom,
     /// The window a call waited for has not opened in time.
     #[error("the window has not opened in time")]
     OpenTimeout,
@@ -191,13 +202,18 @@ impl Classify for RuntimeError {
             | Self::NoSetting { .. }
             | Self::UnknownSetting(_)
             | Self::NoInterceptor { .. } => ErrorCode::NotFound,
-            Self::Unsettled | Self::NothingToSave | Self::KeyTaken { .. } => ErrorCode::Conflict,
+            Self::Unsettled
+            | Self::NothingToSave
+            | Self::CannotSnap
+            | Self::NoRoom
+            | Self::KeyTaken { .. } => ErrorCode::Conflict,
             Self::Auth(error) => error.code(),
             Self::Core(error) => error.code(),
             Self::Store(error) => error.code(),
             Self::Window(error) => error.code(),
             Self::Host(_)
             | Self::Headless
+            | Self::NoSnapping
             | Self::Starting
             | Self::NeverOpened
             | Self::NotRunning(_)

@@ -1,11 +1,17 @@
 //! The registry's lifecycle, caps and ids, with a property over any event sequence.
 
+mod groups;
+mod places;
+
 use super::*;
+use crate::event::PageFailure;
 use crate::geometry::{Corner, Size};
-use crate::host::{HostError, PageFailure};
+use crate::host::HostError;
+use crate::monitor::Area;
 use proptest::prelude::*;
 use qordia_core::CoreError;
 use qordia_core::fakes::SequentialIdGen;
+use qordia_types::windows_v1 as wire;
 
 fn app(name: &str) -> AppId {
     AppId::parse(name).unwrap()
@@ -18,7 +24,15 @@ const STATE: WindowState = WindowState {
         dpi: 96,
     },
     size: Size::DEFAULT,
+    seen: Area {
+        x: 40,
+        y: 30,
+        width: 1024,
+        height: 798,
+    },
+    minimised: false,
     maximised: false,
+    aside: false,
     focused: true,
 };
 
@@ -37,9 +51,18 @@ fn failed(instance: &InstanceId) -> HostEvent {
 }
 
 fn moved(instance: &InstanceId, x: i32) -> HostEvent {
-    HostEvent::Moved {
+    placed(instance, x, STATE.size, false)
+}
+
+fn placed(instance: &InstanceId, x: i32, size: Size, maximised: bool) -> HostEvent {
+    let corner = Corner { x, ..STATE.corner };
+    HostEvent::Placed {
         instance: instance.clone(),
-        corner: Corner { x, y: 0, dpi: 96 },
+        corner,
+        size,
+        maximised,
+        aside: false,
+        seen: Area::of(corner, size),
     }
 }
 
@@ -48,6 +71,14 @@ fn focused(instance: &InstanceId, focused: bool) -> HostEvent {
         instance: instance.clone(),
         focused,
     }
+}
+
+/// A registry with one open window, the ids it takes, and the window's instance.
+fn with_chart() -> (WindowRegistry, SequentialIdGen, InstanceId) {
+    let (mut registry, ids) = (WindowRegistry::new(), SequentialIdGen::new());
+    let instance = registry.reserve(&app("chart"), &ids).unwrap();
+    registry.apply(&opened(&instance)).unwrap();
+    (registry, ids, instance)
 }
 
 #[test]
@@ -84,16 +115,16 @@ fn a_window_opens_then_closes() {
         instance: instance.clone(),
         app: blotter,
         state: STATE,
+        own: (STATE.corner, STATE.size),
     };
     let launched = registry.apply(&opened(&instance)).unwrap();
-    let event = Change::Event(WindowEventType::AppLaunched, window.clone());
-    assert_eq!(launched, event);
+    assert_eq!(launched, Change::Opened(window.clone()));
     assert_eq!(registry.window(&instance), Ok(window.clone()));
     assert!(registry.open_windows().eq([window.clone()]));
 
     let close = HostEvent::Closed(instance.clone());
     let closed = registry.apply(&close).unwrap();
-    assert_eq!(closed, Change::Event(WindowEventType::AppClosed, window));
+    assert_eq!(closed, Change::Closed(window));
     assert!(registry.is_empty());
     assert_eq!(registry.apply(&close), Ok(Change::Ignored));
     let unknown = WindowError::UnknownInstance(instance.clone());
@@ -101,38 +132,47 @@ fn a_window_opens_then_closes() {
 }
 
 #[test]
-fn an_open_window_keeps_what_the_host_last_reported() {
+fn an_open_window_is_as_the_host_last_reported_and_says_what_changed() {
+    use WindowEventType::{
+        WindowBlurred, WindowFocused, WindowMoved, WindowResized, WindowStateChanged,
+    };
+    use wire::WindowState::{Maximized, Minimized, Normal};
     let (mut registry, ids) = (WindowRegistry::new(), SequentialIdGen::new());
     let instance = registry.reserve(&app("chart"), &ids).unwrap();
     // The report that the window opened says where it is, so what comes before is dropped.
     assert_eq!(registry.apply(&moved(&instance, 9)), Ok(Change::Ignored));
     registry.apply(&opened(&instance)).unwrap();
-    let resized = HostEvent::Resized {
-        instance: instance.clone(),
-        size: Size::MIN,
-        maximised: true,
-    };
-    let reports = [
-        (moved(&instance, 5), WindowEventType::WindowMoved),
-        (resized, WindowEventType::WindowResized),
-        (focused(&instance, false), WindowEventType::WindowBlurred),
-        (focused(&instance, true), WindowEventType::WindowFocused),
-    ];
-    for (report, what) in reports {
+    let minimised = HostEvent::Minimised(instance.clone());
+    let own = placed(&instance, 5, Size::MIN, false);
+    let maximised = placed(&instance, -8, Size::MAX, true);
+    let all = [WindowResized, WindowMoved, WindowStateChanged];
+    for (report, expected, state) in [
+        (focused(&instance, false), &[WindowBlurred][..], Normal),
+        (focused(&instance, true), &[WindowFocused], Normal),
+        (moved(&instance, 5), &[WindowMoved], Normal),
+        (own.clone(), &[WindowResized], Normal),
+        (minimised.clone(), &[WindowStateChanged], Minimized),
+        (own.clone(), &[WindowStateChanged], Normal),
+        (maximised.clone(), &all, Maximized),
+        (minimised, &[WindowStateChanged], Minimized),
+        (maximised, &[WindowStateChanged], Maximized),
+        (own, &all, Normal),
+    ] {
         let change = registry.apply(&report).unwrap();
         let window = registry.window(&instance).unwrap();
-        assert_eq!(change, Change::Event(what, window));
+        assert_eq!(window.state.for_apps(), state);
+        assert_eq!(change, Change::Changed(expected.to_vec(), window));
         assert_eq!(registry.apply(&report), Ok(Change::Ignored), "no change");
     }
+    let corner = Corner {
+        x: 5,
+        ..STATE.corner
+    };
     let expected = WindowState {
-        corner: Corner {
-            x: 5,
-            y: 0,
-            dpi: 96,
-        },
+        corner,
         size: Size::MIN,
-        maximised: true,
-        focused: true,
+        seen: Area::of(corner, Size::MIN),
+        ..STATE
     };
     assert_eq!(registry.window(&instance).unwrap().state, expected);
 }
