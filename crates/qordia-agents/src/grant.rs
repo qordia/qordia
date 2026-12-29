@@ -186,6 +186,9 @@ impl Grant {
         match command {
             Command::ListApps => self.desk(DeskTool::FindApps),
             Command::ListWindows => self.desk(DeskTool::ListWindows),
+            // The desk's groups are its user's.
+            Command::LaunchApp if !args["snapTo"].is_null() => Asked::Never,
+            Command::MoveWindow if args["group"] == true => Asked::Never,
             Command::LaunchApp => self.desk(DeskTool::OpenApp),
             Command::Fdc3ChooseIntent => self.choosing(),
             Command::SaveWorkspace => self.desk(DeskTool::SaveWorkspace),

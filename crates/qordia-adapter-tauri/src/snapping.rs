@@ -10,14 +10,13 @@ use std::collections::BTreeSet;
 use std::sync::Mutex;
 
 use qordia_core::{InstanceId, lock};
-use qordia_sys_windows::is_arranged;
 use qordia_windows::{Area, Arrangement, Kind, SnapMenu, Snapping, WindowState};
 use tauri::{AppHandle, Manager, Runtime, WebviewWindow};
 use winsafe::{HWND, HwndPlace, POINT, SIZE, co};
 
 use crate::{page_of, showing, window_of};
 
-pub(crate) use dragging::window_ready;
+pub(crate) use dragging::{is_cloaked, window_ready};
 pub(crate) use naming::others_by_title;
 pub(crate) use placing::seen;
 
@@ -92,7 +91,7 @@ impl<R: Runtime> Shown<R> {
     /// Whether it can be of a group. One that the system has snapped cannot: it gets its own size back as
     /// the user drags it.
     fn may_join(&self) -> bool {
-        !is_arranged(self.hwnd.ptr().addr())
+        !self.state.aside
     }
 }
 

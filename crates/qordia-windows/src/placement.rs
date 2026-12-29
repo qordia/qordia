@@ -100,7 +100,7 @@ fn covered(at: Position, (width, height): (u32, u32), dpi: u32) -> Area {
 /// The physical pixel of a screen at `dpi` where the logical one at `at` is. Halves go away from zero, as
 /// the host's toolkit has them where it moves a window by itself, so the two agree left of the primary
 /// monitor and above it too.
-fn pixel(at: i32, dpi: u32) -> i32 {
+pub(crate) fn pixel(at: i32, dpi: u32) -> i32 {
     physical(i64::from(at).abs(), dpi).saturating_mul(at.signum())
 }
 

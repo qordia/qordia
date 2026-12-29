@@ -92,6 +92,7 @@ pub(crate) const STATE: WindowState = WindowState {
     },
     minimised: false,
     maximised: false,
+    aside: false,
     focused: true,
 };
 

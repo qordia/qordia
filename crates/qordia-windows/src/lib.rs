@@ -43,7 +43,7 @@ pub use registry::{Change, Window, WindowRegistry};
 pub use snapping::{Piece, Side, SnapMenu, Snapping, close_up};
 pub use spec::{Content, Keyboard, Kind, PageFont, PageTheme, Storage, Style, WindowSpec};
 pub use text::{AgentAction, AgentText, AgentsText, DeskText, Question, StoppedText};
-pub use together::{Saved, gather, restore_together, snap_to};
+pub use together::{Saved, gather, move_together, restore_together, snap_to};
 
 /// Errors from the window registry and window geometry.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]

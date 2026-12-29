@@ -71,6 +71,36 @@ describe('windows', () => {
   });
 });
 
+describe('windows that are snapped together', () => {
+  it('snap, move as one and part, as an app has them', async () => {
+    const { blotter, chart } = await apps();
+    const me = await chart.windows.current();
+    const [a, b] = [me.instanceId, (await blotter.windows.current()).instanceId];
+    const size = { width: 400, height: 300 };
+    for (const id of [a, b]) await chart.windows.resize(id, size);
+    await chart.windows.move(a, { x: 100, y: 100 });
+    const at = async (id: string) =>
+      (await chart.windows.list()).find((window) => window.instanceId === id);
+
+    await chart.windows.snap(b, a, 'right');
+    expect(await at(b)).toMatchObject({ position: { x: 500, y: 100 }, snapped: [a] });
+    await chart.windows.move(b, { x: 700, y: 200 }, { group: true });
+    expect(await at(a)).toMatchObject({ position: { x: 300, y: 200 }, snapped: [b] });
+
+    const opened = await chart.windows.open('blotter', {
+      size,
+      snapTo: { instanceId: a, side: 'bottom' },
+    });
+    expect(opened.position.x).toBe(300);
+    expect(new Set(opened.snapped)).toEqual(new Set([a, b]));
+
+    await chart.windows.unsnap(b);
+    expect((await at(b))?.snapped).toEqual([]);
+    const denied = { name: 'QordiaError', code: 'permission_denied' };
+    await expect(blotter.windows.snap(b, a, 'left')).rejects.toMatchObject(denied);
+  });
+});
+
 describe('events', () => {
   it('calls the handlers of one type until they unsubscribe, even after one fails', async () => {
     const report = vi.spyOn(console, 'error').mockImplementation(() => undefined);

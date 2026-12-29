@@ -34,6 +34,11 @@ impl WindowRegistry {
         self.arrangement.move_to(instance, to);
     }
 
+    /// The group of `instance` is as large as on the monitor of that one now, as an app moved it there.
+    pub fn scale_by(&mut self, instance: &InstanceId) {
+        self.arrangement.scale_by(instance);
+    }
+
     /// Has no window belong with another any more.
     pub fn part(&mut self) {
         self.arrangement = Arrangement::default();

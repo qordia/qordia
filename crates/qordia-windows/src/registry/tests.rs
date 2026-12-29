@@ -32,6 +32,7 @@ const STATE: WindowState = WindowState {
     },
     minimised: false,
     maximised: false,
+    aside: false,
     focused: true,
 };
 
@@ -60,6 +61,7 @@ fn placed(instance: &InstanceId, x: i32, size: Size, maximised: bool) -> HostEve
         corner,
         size,
         maximised,
+        aside: false,
         seen: Area::of(corner, size),
     }
 }

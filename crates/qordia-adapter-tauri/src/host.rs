@@ -129,6 +129,10 @@ impl<R: Runtime> WindowHost for TauriWindowHost<R> {
         laid.map_err(|error| HostError::Failed(error.to_string()))
     }
 
+    fn report_now(&self, windows: &[InstanceId]) {
+        self.app.state::<Arc<Reports>>().add_and_wait(windows);
+    }
+
     fn blocks_capture(&self) -> bool {
         cfg!(windows)
     }

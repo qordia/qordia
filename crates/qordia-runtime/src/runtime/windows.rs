@@ -16,6 +16,7 @@ use serde_json::Value;
 
 use super::Runtime;
 use super::agents::approval_wait;
+use super::grouping::Beside;
 use crate::error::RuntimeError;
 use crate::events::Event;
 
@@ -29,6 +30,8 @@ pub(super) struct Start {
     pub(super) state: Option<Value>,
     /// The agent that opens it, if one does.
     pub(super) by: Option<AppId>,
+    /// The window that it opens snapped to, at `spot`.
+    pub(super) beside: Option<Beside>,
 }
 
 /// What belongs to a window of an app, or of a module.
@@ -39,6 +42,8 @@ pub(super) struct Owned {
     pub(super) state: Option<Value>,
     /// When the desk asked for it, until its page first joins the agent.
     pub(super) asked: Option<Timestamp>,
+    /// The window to snap it to once it is open.
+    beside: Option<Beside>,
 }
 
 impl Owned {
@@ -48,6 +53,7 @@ impl Owned {
             user,
             state: None,
             asked: None,
+            beside: None,
         }
     }
 }
@@ -82,11 +88,11 @@ impl Runtime {
             if !self.admitted().has(app) {
                 return Err(RuntimeError::UnknownApp(app.id.clone()));
             }
-            let state = start.state;
             let owned = Owned {
                 user,
-                state,
+                state: start.state,
                 asked: Some(self.ports.clock.now()),
+                beside: start.beside,
             };
             lock(&self.owned).insert(instance.clone(), owned);
             if let Some(by) = &start.by {
@@ -298,7 +304,7 @@ impl Runtime {
     }
 
     /// The app of `window` has it open.
-    fn app_opened(&self, window: Window) -> Result<(), RuntimeError> {
+    fn app_opened(&self, mut window: Window) -> Result<(), RuntimeError> {
         let instance = window.instance.clone();
         let opened = Audited::AppLaunched(&window.app, &instance);
         self.ports.audit.record(&opened);
@@ -306,6 +312,13 @@ impl Runtime {
         self.dress_new(&instance);
         self.publish(&[WindowEventType::AppLaunched], &window)?;
         self.close_if_over(&instance);
+        let beside = lock(&self.owned)
+            .get_mut(&instance)
+            .and_then(|own| own.beside.take());
+        if let Some(place) = beside.and_then(|beside| self.snap_or_stay(&instance, &beside)) {
+            // The host has yet to report it.
+            (window.state.corner, window.state.size) = place;
+        }
         self.resume(|call| call.instance == instance, &Ok(window));
         Ok(())
     }

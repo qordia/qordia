@@ -23,6 +23,13 @@ export type WindowEventType =
  * via the `definition` "WindowState".
  */
 export type WindowState = 'normal' | 'minimized' | 'maximized';
+/**
+ * The side of another window that a window goes to.
+ *
+ * This interface was referenced by `WindowEvent`'s JSON-Schema
+ * via the `definition` "WindowSide".
+ */
+export type WindowSide = 'left' | 'right' | 'top' | 'bottom';
 
 /**
  * Something that happened to an app window, with the window as it is now (or was, once closed).
@@ -97,4 +104,17 @@ export interface Size {
    * From 150 to 16384, or from 32 for a module's window.
    */
   height: number;
+}
+/**
+ * Where a window opens that is snapped to another from the start.
+ *
+ * This interface was referenced by `WindowEvent`'s JSON-Schema
+ * via the `definition` "SnapTo".
+ */
+export interface SnapTo {
+  /**
+   * The app instance of the other window.
+   */
+  instanceId: string;
+  side: WindowSide;
 }

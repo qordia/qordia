@@ -45,6 +45,7 @@ fn what_the_user_sees_of_a_window_changes_without_news_for_apps() {
         corner: STATE.corner,
         size: STATE.size,
         maximised: false,
+        aside: false,
         seen,
     };
     assert_eq!(registry.apply(&same_place), Ok(Change::Ignored));

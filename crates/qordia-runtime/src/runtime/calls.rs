@@ -8,7 +8,7 @@ use qordia_permissions::{Command, Denied, Principal, check_command, check_sign_i
 use qordia_types::fdc3::AppIntent;
 use qordia_types::reserved_edge_v1::ReservedEdge;
 use qordia_types::windows_v1 as wire;
-use qordia_windows::{Position, Size, Spot, WindowError};
+use qordia_windows::WindowError;
 use qordia_workspace::Key;
 use serde::Deserialize;
 use serde_json::{Map, Value};
@@ -30,6 +30,7 @@ struct Args {
     channel_id: Option<String>,
     position: Option<wire::Position>,
     size: Option<wire::Size>,
+    snap_to: Option<wire::SnapTo>,
     message: Option<String>,
     scopes: Option<Vec<String>>,
     name: Option<Key>,
@@ -179,12 +180,9 @@ impl Runtime {
             Command::ListCategories => Ok(Next::Answer(Answer::Categories(self.categories()))),
             Command::LaunchApp => {
                 let app = AppId::parse(&need(args.app_id, "appId")?)?;
-                let position = args.position.map(Position::try_from).transpose()?;
                 let start = Start {
-                    spot: position.map(Spot::Position),
-                    size: args.size.map(Size::try_from).transpose()?,
                     by: self.agent_of(me),
-                    ..Start::default()
+                    ..self.start_of(me, who, &app, args.size, args.position, args.snap_to)?
                 };
                 Ok(Next::Describe(self.launch(&app, start)?))
             }
@@ -328,11 +326,13 @@ impl Runtime {
             Command::CloseWindow if args.instance_id.is_none() => self.ports.host.close(me)?,
             Command::CloseWindow
             | Command::FocusWindow
-            | Command::MaximizeWindow
-            | Command::MinimizeWindow
             | Command::MoveWindow
-            | Command::ResizeWindow
-            | Command::RestoreWindow => self.control(me, who, command, all)?,
+            | Command::ResizeWindow => self.control(me, who, command, all)?,
+            Command::MaximizeWindow
+            | Command::MinimizeWindow
+            | Command::RestoreWindow
+            | Command::SnapWindow
+            | Command::UnsnapWindow => self.control_app(me, who, command, all)?,
             Command::JoinChannel => {
                 let target = InstanceId::parse(&need(args.instance_id, "instanceId")?)?;
                 self.join_channel(&target, args.channel_id.as_deref())?;

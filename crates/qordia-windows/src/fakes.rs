@@ -38,6 +38,7 @@ pub struct FakeWindowHost {
     snaps: Mutex<bool>,
     snapping: Mutex<Option<Snapping>>,
     arrangement: Mutex<Arrangement>,
+    reported: Mutex<Vec<Vec<InstanceId>>>,
     text: Mutex<Option<DeskText>>,
     desktop: Mutex<Desktop>,
 }
@@ -80,6 +81,7 @@ impl FakeWindowHost {
             snaps: Mutex::new(true),
             snapping: Mutex::default(),
             arrangement: Mutex::default(),
+            reported: Mutex::default(),
             text: Mutex::default(),
             desktop: Mutex::default(),
         }
@@ -124,6 +126,11 @@ impl FakeWindowHost {
     /// Has no windows snap together from now on, as a host off Windows.
     pub fn snap_none(&self) {
         *lock(&self.snaps) = false;
+    }
+
+    /// The windows that it was to report at once, for each time since the last look.
+    pub fn reported(&self) -> Vec<Vec<InstanceId>> {
+        core::mem::take(&mut *lock(&self.reported))
     }
 
     /// Makes every later request fail with `error`.
@@ -238,6 +245,10 @@ impl WindowHost for FakeWindowHost {
             return Err(HostError::Failed("no windows snap here".to_owned()));
         }
         self.record(Request::LayOut(windows.to_vec()))
+    }
+
+    fn report_now(&self, windows: &[InstanceId]) {
+        lock(&self.reported).push(windows.to_vec());
     }
 
     /// Not so, as of a host off Windows.

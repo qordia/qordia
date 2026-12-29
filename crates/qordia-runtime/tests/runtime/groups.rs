@@ -1,7 +1,9 @@
 //! Windows that are snapped together: which are, and how they come back.
 
 mod asked;
+mod called;
 mod monitors;
+mod opened;
 
 use qordia_core::InstanceId;
 use qordia_permissions::Command;

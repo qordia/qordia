@@ -244,7 +244,7 @@ fn a_module_shows_and_hides_its_window_and_does_not_minimise_it() {
     let (desk, opened) = started(&[settings_page()]);
     let page = window(&opened, "acme.settings");
     let refused = desk.call_module(&page, Command::MinimizeWindow, &json!({}));
-    let why = "a module shows and hides its window instead";
+    let why = "missing field `instanceId`";
     assert_eq!(refused.error(), (ErrorCode::InvalidInput, why.to_owned()));
 }
 

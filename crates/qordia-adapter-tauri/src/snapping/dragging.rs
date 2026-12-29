@@ -78,7 +78,7 @@ impl<R: Runtime> Dragged<R> {
         let arrangement = lock(&app.state::<Together>().arrangement).clone();
         // One that is maximised, or that the system snapped, gets its own size back, and is not where
         // its group is.
-        let is_away = state.is_away() || is_arranged(hwnd.ptr().addr());
+        let is_away = state.is_away() || state.aside;
         let group: Vec<&InstanceId> = if is_away {
             Vec::new()
         } else {
@@ -240,12 +240,14 @@ const fn side(edge: Edge) -> Side {
 /// virtual desktop.
 pub(super) fn shown<R: Runtime>(window: &WebviewWindow<R>) -> Option<(HWND, WindowState)> {
     let hwnd = handle(window)?;
-    let cloaked = match hwnd.DwmGetWindowAttribute(co::DWMWA::CLOAKED) {
-        Ok(DwmAttr::Cloaked(why)) => why.raw() != 0,
-        _ => false,
-    };
-    if !hwnd.IsWindowVisible() || hwnd.IsIconic() || cloaked {
+    if !hwnd.IsWindowVisible() || hwnd.IsIconic() || is_cloaked(&hwnd) {
         return None;
     }
     Some((hwnd, place(window, false)?))
+}
+
+/// Whether the system shows the window of `hwnd` nowhere, though it is open, as on another virtual desktop.
+pub(crate) fn is_cloaked(hwnd: &HWND) -> bool {
+    let why = hwnd.DwmGetWindowAttribute(co::DWMWA::CLOAKED);
+    matches!(why, Ok(DwmAttr::Cloaked(why)) if why.raw() != 0)
 }

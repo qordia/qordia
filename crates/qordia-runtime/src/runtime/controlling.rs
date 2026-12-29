@@ -22,6 +22,9 @@ struct Asked {
     size: Option<wire::Size>,
     shown: Option<bool>,
     focus: Option<bool>,
+    group: Option<bool>,
+    to: Option<String>,
+    side: Option<wire::WindowSide>,
     parts: Option<Vec<Rect>>,
 }
 
@@ -37,23 +40,16 @@ impl Runtime {
         let host = &self.ports.host;
         let asked: Asked = read(args)?;
         let target = self.target(me, who, asked.instance_id)?;
-        let press = |button| {
-            // A module's window has no title bar, and nothing that would bring it back.
-            if self.module_of(&target).is_some() {
-                let why = "a module shows and hides its window instead";
-                return Err(RuntimeError::BadCall(why.to_owned()));
-            }
-            Ok(host.press(&target, button)?)
-        };
         match command {
             Command::CloseWindow => host.close(&target)?,
             Command::FocusWindow => host.focus(&target)?,
-            Command::MinimizeWindow => press(TitleButton::Minimise)?,
-            Command::MaximizeWindow => press(TitleButton::Maximise)?,
-            Command::RestoreWindow => press(TitleButton::Restore)?,
             Command::MoveWindow => {
                 let position = need(asked.position, "position")?.try_into()?;
-                host.move_to(&target, Spot::Position(position))?;
+                if asked.group == Some(true) && !self.snapped_to(&target).is_empty() {
+                    self.move_group(who, &target, position)?;
+                } else {
+                    host.move_to(&target, Spot::Position(position))?;
+                }
             }
             Command::ResizeWindow => {
                 let kind = match self.module_of(&target) {
@@ -67,6 +63,33 @@ impl Runtime {
                 let why = format!("`{}` does not control a window", other.name());
                 return Err(RuntimeError::BadCall(why));
             }
+        }
+        Ok(())
+    }
+
+    /// The calls of `me`, a window of `who`, that only a window of an app takes, the one `args` names: to
+    /// press a button in its title bar, to snap it to another, or to take it out of its group.
+    pub(super) fn control_app(
+        &self,
+        me: &InstanceId,
+        who: Principal<'_>,
+        command: Command,
+        args: &Value,
+    ) -> Result<(), RuntimeError> {
+        let asked: Asked = read(args)?;
+        let target = self.app_window(who, &need(asked.instance_id, "instanceId")?)?;
+        let press = |button| self.ports.host.press(&target, button);
+        match command {
+            Command::SnapWindow => {
+                let to = self.app_window(who, &need(asked.to, "to")?)?;
+                self.snap_called(me, &target, to, need(asked.side, "side")?.into())?;
+            }
+            // The drag would take it along, and join it again.
+            Command::UnsnapWindow if self.is_window_held() => return Err(RuntimeError::CannotSnap),
+            Command::UnsnapWindow => self.leave_asked(&target),
+            Command::MinimizeWindow => press(TitleButton::Minimise)?,
+            Command::MaximizeWindow => press(TitleButton::Maximise)?,
+            _ => press(TitleButton::Restore)?,
         }
         Ok(())
     }
@@ -106,23 +129,41 @@ impl Runtime {
         Ok(Answer::Passed)
     }
 
-    /// The app instance `id` names, whose window `who` must be allowed to control, or with no
-    /// `id` a module's own window, `me`. Nobody controls the windows of a locked desk, so no app
-    /// can bring one back. No page learns an id before the native window exists, so the host has
-    /// it even if it is yet to say so.
+    /// The app instance `id` names, as [`Self::app_window`] has it, or with no `id` a module's own
+    /// window, `me`.
     fn target(
         &self,
         me: &InstanceId,
         who: Principal<'_>,
         id: Option<String>,
     ) -> Result<InstanceId, RuntimeError> {
-        self.viewer()?;
         if let (Principal::Module(_), None) = (who, &id) {
+            self.viewer()?;
             return Ok(me.clone());
         }
-        let id = need(id, "instanceId")?;
-        let target = InstanceId::parse(&id)?;
-        check_window(who, &self.app_of(&target)?.id)?;
+        self.app_window(who, &need(id, "instanceId")?)
+    }
+
+    /// The app instance `id` names, whose window `who` must be allowed to control. Nobody controls the
+    /// windows of a locked desk, so no app can bring one back. No page learns an id before the native window
+    /// exists, so the host has it even if it is yet to say so.
+    pub(super) fn app_window(
+        &self,
+        who: Principal<'_>,
+        id: &str,
+    ) -> Result<InstanceId, RuntimeError> {
+        self.viewer()?;
+        let target = InstanceId::parse(id)?;
+        self.check_control(who, &target)?;
         Ok(target)
+    }
+
+    /// Whether `who` may control the window of `instance`, an app's.
+    pub(super) fn check_control(
+        &self,
+        who: Principal<'_>,
+        instance: &InstanceId,
+    ) -> Result<(), RuntimeError> {
+        Ok(check_window(who, &self.app_of(instance)?.id)?)
     }
 }

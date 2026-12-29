@@ -36,6 +36,7 @@ fn window(x: i32, y: i32, dpi: u32, width: u32, height: u32) -> WindowState {
         seen: Area::of(corner, size),
         minimised: false,
         maximised: false,
+        aside: false,
         focused: false,
     }
 }

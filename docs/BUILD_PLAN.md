@@ -1614,11 +1614,11 @@ Design (approved 28 Dec 2026, to check against the code in the design step):
 - **What a group does:**
   - Activating one brings the others up behind it. Minimising one minimises all, and restoring one restores all.
   - A window that is maximised leaves the others where they are, and is back among them once restored.
-  - A window that a program moves, by `windows.move`, moves alone. It leaves its group if it no longer touches the others, and so does one that a program resizes.
+  - A window that a program moves, by `windows.move`, moves alone, unless the call has `group`. It leaves its group if it no longer touches the others, and so does one that a program resizes.
   - After a monitor goes away, a group comes back to the screen as one.
 - **Settings:** `qordia.desk.snapWindows` (`true`) and `qordia.desk.snapDistance` (`12`, from 4 to 48 logical pixels).
 - **Without the pointer:** each app window's system menu gains **Snap to**, with the other windows by title and the side to go to, and **Leave the group**. The menu has only Channels today, and only where the app shows one: `WindowLook.menu` becomes a list of menus, `system_menu.rs` hears of more than one, and `HostEvent` gains what the user picked.
-- **`@qordia/platform`:** `WindowInfo` gains `snapped: string[]`, the other windows of its group, and `WindowEventType` gains `window.arranged`. No call to snap a window until somebody needs one.
+- **`@qordia/platform`:** `WindowInfo` gains `snapped: string[]`, the other windows of its group, and `WindowEventType` gains `window.arranged`. The calls that snap a window from code came once W1 was done: see "Changed from the design".
 - **Saved layouts, `WorkspaceSnapshot` version 2**, in a new file, `schemas/workspace.v2.json`, that has what both milestones need:
 
   ```jsonc
@@ -1660,6 +1660,7 @@ Acceptance (`pnpm test:windows` unless it says otherwise; those marked ² need t
 - [x] With `snapWindows` off, windows behave as they do now. Machine policy can lock it.
 - [x] By keyboard alone, through the system menu, a user snaps two windows and takes them apart.
 - [x] Added once W1 was done: an app minimises, maximises and restores windows from its code, and hears of it whoever does it.
+- [x] Added with it: an app snaps windows from its code, takes them apart, moves a group, and opens a window in place, snapped to another.
 - [x] Property tests: no two moving windows change place against each other; no window ends up in two groups; `snap` never moves a window further than `reach`.
 - [x] By hand, the maintainer: Windows' own snapping, snap layouts and Win+arrow keys still work, and snapping feels right.
 
@@ -1672,10 +1673,12 @@ Changed from the design:
 - An edge that the user drags to resize meets others' edges too, and those of the screen.
 - One rule says when a window leaves its group: it no longer touches it, once the user lets go or it has been still for half a second. So `windows.move` needs no rule of its own.
 - Windows join only if they are on the same monitor. One that Windows itself has snapped joins none, as it gets its old size back once the user drags it.
-- The host reports `DragBegan`, `DragEnded` with how it ended (`DragEnd`), `Minimised`, and `Picked` for the system menu. `WindowHost::snaps` says whether windows can snap on this system at all, which only Windows can.
+- The host reports `DragBegan`, `DragEnded` with how it ended (`DragEnd`), `Minimised`, and `Picked` for the system menu, and of each window whether the system has it aside (`aside`): snapped by the system itself, or on another virtual desktop. `WindowHost::snaps` says whether windows can snap on this system at all, which only Windows can.
 - The adapter fills the system menu as it opens, so the runtime does not follow every title. `WindowLook.menu` still has the channels alone.
 - A group is put back as one: when a layout opens, and after its monitor went. It gets smaller along its lines if it has to. If one of its windows would get too small, each comes back alone.
 - Its last odd pixel is taken out once all its windows are open, not before they show. They open one by one, and hiding the first until the last is there would show the desk later. The lines go where windows start, so a group does not creep from one restart to the next.
+- `@qordia/platform` does from code what a user does with a window: `snap`, `unsnap`, `minimize`, `maximize` and `restore`, `snapTo` in `open`, and `group` in `move`. An app has to control each window that it moves, so where only moving another one makes room, there is none. Minimising and restoring take the whole group along, as the title bar's buttons do. Agents get none of it.
+- Before a call snaps a window, the runtime has the host report where the windows are at that moment (`WindowHost::report_now`), as reports else come up to a frame later. They come in one order, from one thread. A window with `snapTo` opens where it is to be, by the frame of the window it goes to, and is snapped from there once it is open.
 
 Prompt:
 ```
@@ -1729,17 +1732,18 @@ Design (approved 28 Dec 2026, to check against the code in the design step):
   interface WindowInfo {
     /** The windows that share its frame, in the order of their tabs, itself among them. Empty if it has none. */
     tabs: string[];
-    /** Whether it is in front, and not behind another tab or minimised. */
+    /** Whether it is in front, and not behind another tab or minimised. `state`, which W1 has, says which. */
     shown: boolean;
   }
   /** Opens a window of `appId`, as a tab beside `tabWith` if that is given. */
-  open(appId: string, placement?: Placement & { tabWith?: string }): Promise<WindowInfo>;
+  open(appId: string, options?: OpenOptions & { tabWith?: string }): Promise<WindowInfo>;
   /** Makes a window a tab of the frame of another, last or at `index`. */
   tab(instanceId: string, onto: string, index?: number): Promise<void>;
   /** Takes a window out of its frame. */
   untab(instanceId: string, position?: Position): Promise<void>;
   ```
 
+  - `open` has `snapTo` since W1. It does not go together with `tabWith`. `snap`, `unsnap`, `minimize`, `maximize` and `restore` on a tab act on its frame.
   - An app does this with its own windows, and with others' if it has `windows.manage`. `focus` shows the tab too. `move` and `resize` on a tab move and resize its frame.
   - Agents get neither call, nor `tabWith`: `qordia-agents` refuses them until a milestone places them. `move_window`, which agents have, refuses a frame that holds a tab the agent may not move.
 - **The dock** keeps a button for each app, and its list of windows shows the tab that is picked.
@@ -1790,7 +1794,7 @@ Start with a list from the team: which calls its apps and its shell make, and wh
 | Pick who handles an intent | The intent resolver module, or one of your own | |
 | Open another app | `windows.open`, `fdc3.open` | |
 | Open an app at one of its routes | One manifest entry for each route, or a context that says what to show | `route` in `windows.open`, kept to the entry's own origin and saved with the layout |
-| Move, size, focus, minimise, maximise, restore and close windows | `windows` | |
+| Move, size, focus, minimise, maximise, restore and close windows, and snap them together | `windows` | |
 | Tabs, groups, layouts | W1, W2 and `workspaces` | |
 | Send messages that are not contexts | FDC3 app and private channels, `state.subscribe`, and intents that return a result | |
 | Keep an app's state in a layout | `app.onSaveState` | |

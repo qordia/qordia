@@ -41,8 +41,9 @@ if (blotter) await channels.join(blotter.instanceId, 'fdc3.channel.2');
 The app hears of it as if it had joined the channel itself. A window still opening starts there.
 
 Each window also says which others it is [snapped to](windows.md), by their ids, as `snapped`, and its
-`window.arranged` event tells when that changes. A window that
-`windows.move` moves goes alone, and leaves them if it no longer touches any.
+`window.arranged` event tells when that changes. `windows.snap` and `windows.unsnap` snap a window to
+another and take it out of its group, `windows.open` opens one snapped with `snapTo`, and `windows.move`
+moves the group with `{ group: true }`. [Snap windows together](windows.md#in-an-app) says how.
 
 `windows.minimize`, `windows.maximize` and `windows.restore` do what the buttons of a window's title bar
 do. `state` says whether a window is `normal`, `minimized` or `maximized`, as is one that shows its page

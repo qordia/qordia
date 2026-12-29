@@ -337,6 +337,7 @@ const fn after(state: WindowState, event: &HostEvent) -> Option<WindowState> {
             corner,
             size,
             maximised,
+            aside,
             seen,
             ..
         } => WindowState {
@@ -345,6 +346,7 @@ const fn after(state: WindowState, event: &HostEvent) -> Option<WindowState> {
             seen,
             minimised: false,
             maximised,
+            aside,
             focused: state.focused,
         },
         HostEvent::Focused { focused, .. } => WindowState { focused, ..state },

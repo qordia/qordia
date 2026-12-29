@@ -5,6 +5,7 @@
 //! and the event loop never waits for the desktop agent.
 
 use std::collections::BTreeMap;
+use std::sync::mpsc::{SyncSender, sync_channel};
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::thread;
 use std::time::Duration;
@@ -59,6 +60,15 @@ struct Pending {
     focused: Option<InstanceId>,
     /// The windows being made again, and whether each is to close once it is.
     rebuilding: BTreeMap<InstanceId, bool>,
+    /// Those who wait until the runtime has the news there is.
+    waiting: Vec<SyncSender<()>>,
+}
+
+/// What there was to report as the thread took it, as [`Pending`] has it.
+struct Taken {
+    news: Vec<(InstanceId, News)>,
+    focused: Option<InstanceId>,
+    waiting: Vec<SyncSender<()>>,
 }
 
 #[derive(Debug, Default)]
@@ -70,6 +80,19 @@ pub(crate) struct Reports {
 impl Reports {
     pub(crate) fn add(&self, instance: InstanceId, news: News) {
         self.update(|pending| pending.add(instance, news));
+    }
+
+    /// Has the runtime hear where the windows of `instances` are at this moment, before it returns.
+    pub(crate) fn add_and_wait(&self, instances: &[InstanceId]) {
+        let (told, all_told) = sync_channel(1);
+        self.update(|pending| {
+            for instance in instances {
+                pending.add(instance.clone(), News::Changed);
+            }
+            pending.waiting.push(told);
+        });
+        // The thread that reports runs as long as the app, and answers each.
+        all_told.recv().ok();
     }
 
     /// The window of `instance` is made again from now on, and does not count as closed as it goes.
@@ -124,13 +147,17 @@ impl Reports {
         self.ready.notify_one();
     }
 
-    /// Waits for news, and takes it all, with which window has the keyboard.
-    fn take(&self) -> (Vec<(InstanceId, News)>, Option<InstanceId>) {
+    /// Waits for news, and takes it all.
+    fn take(&self) -> Taken {
         let wait = self
             .ready
             .wait_while(lock(&self.pending), |p| p.news.is_empty());
         let mut pending = wait.unwrap_or_else(PoisonError::into_inner);
-        (std::mem::take(&mut pending.news), pending.focused.clone())
+        Taken {
+            news: std::mem::take(&mut pending.news),
+            focused: pending.focused.clone(),
+            waiting: std::mem::take(&mut pending.waiting),
+        }
     }
 }
 
@@ -148,9 +175,12 @@ pub(crate) fn start<R: Runtime>(app: AppHandle<R>) -> std::io::Result<()> {
     app.manage(Arc::clone(&reports));
     let reporting = move || {
         loop {
-            let (news, focused) = reports.take();
-            for (instance, news, events) in looked_at(&app, news, focused) {
+            let taken = reports.take();
+            for (instance, news, events) in looked_at(&app, taken.news, taken.focused) {
                 report(&app, &instance, &news, &events);
+            }
+            for told in taken.waiting {
+                told.send(()).ok();
             }
             thread::sleep(FRAME);
         }
@@ -263,6 +293,7 @@ fn placed<R: Runtime>(window: &WebviewWindow<R>, instance: &InstanceId) -> Optio
         corner: state.corner,
         size: state.size,
         maximised: state.maximised,
+        aside: state.aside,
         seen: state.seen,
     })
 }
@@ -285,8 +316,24 @@ pub(crate) fn place<R: Runtime>(window: &WebviewWindow<R>, focused: bool) -> Opt
         minimised: false,
         maximised: window.is_maximized().unwrap_or(false)
             || window.is_fullscreen().unwrap_or(false),
+        aside: is_aside(window),
         focused,
     })
+}
+
+/// `WindowState::aside`.
+#[cfg(windows)]
+fn is_aside<R: Runtime>(window: &WebviewWindow<R>) -> bool {
+    let hwnd = crate::showing::handle(window).ok().flatten();
+    hwnd.is_some_and(|hwnd| {
+        qordia_sys_windows::is_arranged(hwnd.ptr().addr()) || crate::snapping::is_cloaked(&hwnd)
+    })
+}
+
+/// Only Windows tells.
+#[cfg(not(windows))]
+const fn is_aside<R: Runtime>(_: &WebviewWindow<R>) -> bool {
+    false
 }
 
 /// What the user sees of `window`, whose top left corner is at `position`: on Windows less than all
@@ -305,67 +352,4 @@ fn seen<R: Runtime>(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use qordia_core::fakes::SequentialIdGen;
-
-    #[test]
-    fn a_window_that_keeps_changing_is_looked_at_once() {
-        let (reports, ids) = (Reports::default(), SequentialIdGen::new());
-        let (a, b) = (InstanceId::generate(&ids), InstanceId::generate(&ids));
-        for _ in 0..100 {
-            reports.add(a.clone(), News::Changed);
-        }
-        reports.add(b.clone(), News::Opened);
-        reports.add(a.clone(), News::Closed);
-        let news = [
-            (a.clone(), News::Changed),
-            (b, News::Opened),
-            (a, News::Closed),
-        ];
-        assert_eq!(reports.take().0, news);
-    }
-
-    #[cfg(windows)]
-    #[test]
-    fn a_window_goes_to_the_last_channel_picked() {
-        let (reports, ids) = (Reports::default(), SequentialIdGen::new());
-        let a = InstanceId::generate(&ids);
-        let pick =
-            |channel: Option<&str>| News::Picked(MenuPick::Channel(channel.map(str::to_owned)));
-        for channel in [Some("one"), None, Some("one")] {
-            reports.add(a.clone(), pick(channel));
-        }
-        let news = [(a.clone(), pick(None)), (a, pick(Some("one")))];
-        assert_eq!(reports.take().0, news);
-    }
-
-    #[test]
-    fn a_window_made_again_does_not_count_as_closed() {
-        let (reports, ids) = (Reports::default(), SequentialIdGen::new());
-        let a = InstanceId::generate(&ids);
-        assert!(!reports.close_rebuilt(&a), "it closes as any window does");
-        reports.rebuild(a.clone());
-        reports.gone(a.clone());
-        assert!(!reports.rebuilt(&a));
-        reports.add(a.clone(), News::Rebuilt);
-        assert_eq!(reports.take().0, [(a.clone(), News::Rebuilt)]);
-        reports.gone(a.clone());
-        assert_eq!(reports.take().0, [(a.clone(), News::Closed)]);
-        reports.rebuild(a.clone());
-        assert!(reports.close_rebuilt(&a));
-        assert!(reports.rebuilt(&a), "it was to close meanwhile");
-    }
-
-    #[test]
-    fn the_keyboard_is_with_the_window_that_gained_it_last() {
-        let (reports, ids) = (Reports::default(), SequentialIdGen::new());
-        let (a, b) = (InstanceId::generate(&ids), InstanceId::generate(&ids));
-        reports.focus(a.clone(), true);
-        reports.focus(b.clone(), true);
-        reports.focus(a, false);
-        assert_eq!(reports.take().1, Some(b.clone()));
-        reports.focus(b, false);
-        assert_eq!(reports.take().1, None);
-    }
-}
+mod tests;

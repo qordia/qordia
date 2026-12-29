@@ -2,6 +2,7 @@
 //! putting them back where they share their edges, as one.
 
 mod asked;
+mod called;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::mem;
@@ -15,6 +16,8 @@ use qordia_windows::{
 };
 
 use super::Runtime;
+use crate::error::RuntimeError;
+pub(super) use asked::Beside;
 
 /// The windows of groups, by instance.
 type Grouped = BTreeMap<InstanceId, WindowState>;
@@ -37,6 +40,19 @@ pub(super) struct Grouping {
     still: Grouped,
     /// The windows of groups that a change to the monitors tore apart, as they were in `still` before.
     torn: Grouped,
+}
+
+impl Grouping {
+    /// Whether a window can be snapped to another now, or moved with its group.
+    fn is_ready(&self) -> Result<(), RuntimeError> {
+        if !self.snaps {
+            Err(RuntimeError::NoSnapping)
+        } else if self.held {
+            Err(RuntimeError::CannotSnap)
+        } else {
+            Ok(())
+        }
+    }
 }
 
 impl Runtime {

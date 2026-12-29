@@ -1,7 +1,7 @@
 //! Where windows go as the user drags one of them.
 
 use crate::monitor::{Area, pixels};
-use crate::snapping::{Piece, Side, at_scale, move_line, snap, snap_edge};
+use crate::snapping::{Piece, Side, carried, move_line, snap, snap_edge};
 
 /// The windows as the user took hold of one. Where they go is worked out from this at each step, so a
 /// window lets go of an edge again as the pointer goes on.
@@ -27,8 +27,7 @@ impl Held {
     #[must_use]
     pub fn moved(&self, to: Area, dpi: u32) -> Vec<Area> {
         let mut windows = if self.windows.len() > 1 {
-            let scale = if dpi == self.dpi { self.scale } else { dpi };
-            at_scale(&self.areas(), to.corner(scale), self.scale)
+            carried(&self.areas(), self.scale, self.dpi, to, dpi)
         } else {
             // At the size it has now, as one that was maximised gets its own back.
             vec![to]

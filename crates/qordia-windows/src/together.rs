@@ -2,9 +2,11 @@
 
 use qordia_types::workspace_v1::{Bounds, SavedMonitor};
 
-use crate::geometry::{Corner, Size, scaled};
+use crate::event::WindowState;
+use crate::geometry::{Corner, Position, Size, scaled};
 use crate::monitor::{Area, Monitor, holds_most, restore, saved_place, stand_in};
-use crate::snapping::{Piece, Side, at_scale, beside, fit};
+use crate::placement::pixel;
+use crate::snapping::{Piece, Side, at_scale, beside, carried, fit};
 use crate::spec::Kind;
 
 /// A window of a saved layout.
@@ -80,6 +82,37 @@ pub fn snap_to(
     let mut all = group.to_vec();
     all.push(window);
     fit(&all, monitor.work)
+}
+
+/// Where the windows of a group go as an app puts the first of them, which is as `state` has it, at exactly
+/// `position`, in the work area or not, and the `others` along. They are as large as on a monitor of `scale`,
+/// and stay so unless the one there has another scale than the first window has. Whether it has comes with it.
+#[must_use]
+pub fn move_together(
+    state: &WindowState,
+    others: &[Area],
+    scale: u32,
+    position: Position,
+    monitors: &[Monitor],
+) -> (Vec<Area>, bool) {
+    let WindowState { corner, seen, .. } = *state;
+    let along = |to: i32, corner_at: i32, seen_at: i32| {
+        pixel(to, corner.dpi).saturating_add(seen_at.saturating_sub(corner_at))
+    };
+    let to = Area {
+        x: along(position.x, corner.x, seen.x),
+        y: along(position.y, corner.y, seen.y),
+        ..seen
+    };
+    // On none, it keeps its scale.
+    let there = holds_most(monitors, to).filter(|monitor| {
+        let (width, height) = monitor.area.shared(to);
+        width > 0 && height > 0
+    });
+    let dpi = there.map_or(corner.dpi, |monitor| monitor.dpi);
+    let windows: Vec<Area> = [seen].iter().chain(others).copied().collect();
+    let areas = carried(&windows, scale, corner.dpi, to, dpi);
+    (areas, dpi != corner.dpi)
 }
 
 /// `windows`, from a monitor of `dpi`, as one in the work area of `monitor`, with the first at `to` or

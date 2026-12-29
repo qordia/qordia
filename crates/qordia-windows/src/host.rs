@@ -182,6 +182,11 @@ pub trait WindowHost: Send + Sync {
         Ok(())
     }
 
+    /// Reports where each of `windows` is at this moment, after all that it has to report from before, and
+    /// returns once the runtime has taken that. It else comes a little later. The caller holds nothing that a
+    /// report needs, and is not taking one itself. A host whose reports are never late does nothing.
+    fn report_now(&self, _windows: &[InstanceId]) {}
+
     /// Whether the system keeps the windows whose [`Protection`] blocks it out of captures. Where it
     /// cannot, they open all the same, and the desk records it.
     fn blocks_capture(&self) -> bool;

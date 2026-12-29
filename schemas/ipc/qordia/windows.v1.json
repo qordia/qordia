@@ -92,6 +92,28 @@
       "type": "string",
       "enum": ["normal", "minimized", "maximized"]
     },
+    "SnapTo": {
+      "title": "SnapTo",
+      "description": "Where a window opens that is snapped to another from the start.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["instanceId", "side"],
+      "properties": {
+        "instanceId": {
+          "description": "The app instance of the other window.",
+          "type": "string"
+        },
+        "side": {
+          "$ref": "#/definitions/WindowSide"
+        }
+      }
+    },
+    "WindowSide": {
+      "title": "WindowSide",
+      "description": "The side of another window that a window goes to.",
+      "type": "string",
+      "enum": ["left", "right", "top", "bottom"]
+    },
     "Position": {
       "title": "Position",
       "description": "Where a window's top left corner is on the desktop, in logical pixels.",

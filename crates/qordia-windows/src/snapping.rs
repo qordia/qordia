@@ -3,6 +3,8 @@
 
 use core::ops::RangeInclusive;
 
+use qordia_types::windows_v1 as wire;
+
 use crate::axis::{AXES, Axis};
 use crate::geometry::{Corner, pixel, scaled};
 use crate::monitor::Area;
@@ -50,6 +52,17 @@ pub enum Side {
     Right,
     /// Its bottom edge.
     Bottom,
+}
+
+impl From<wire::WindowSide> for Side {
+    fn from(side: wire::WindowSide) -> Self {
+        match side {
+            wire::WindowSide::Left => Self::Left,
+            wire::WindowSide::Top => Self::Top,
+            wire::WindowSide::Right => Self::Right,
+            wire::WindowSide::Bottom => Self::Bottom,
+        }
+    }
 }
 
 impl Side {
@@ -215,6 +228,14 @@ pub(crate) fn at_scale(windows: &[Area], corner: Corner, dpi: u32) -> Vec<Area> 
     };
     let whole = |area: &Area| along(Axis::Down, along(Axis::Across, *area, corner.x), corner.y);
     windows.iter().map(whole).collect()
+}
+
+/// `windows` of a group, which are as large as on a monitor of `scale`, once the first of them, on one of
+/// `from`, is at `to` on one of `dpi`. They keep their size unless that one changes its scale, as the group
+/// may lie across two.
+pub(crate) fn carried(windows: &[Area], scale: u32, from: u32, to: Area, dpi: u32) -> Vec<Area> {
+    let now = if dpi == from { scale } else { dpi };
+    at_scale(windows, to.corner(now), scale)
 }
 
 /// Puts edges of `windows` that lie within [`SLACK`] of each other on one line, as those of windows

@@ -192,3 +192,51 @@ fn a_window_goes_past_those_that_are_there_already() {
     assert_eq!(at(Side::Bottom), area(300, 700, 250, 200));
     assert_eq!(at(Side::Left), area(50, 100, 250, 200), "nothing is there");
 }
+
+/// A window at 100% whose border, which the user does not see, is 7 pixels wide on each side.
+fn window_at(x: i32, y: i32) -> WindowState {
+    WindowState {
+        corner: Corner {
+            x: x - 7,
+            y,
+            dpi: 96,
+        },
+        size: Size::new(598, 370).unwrap(),
+        seen: area(x, y, 600, 400),
+        minimised: false,
+        maximised: false,
+        aside: false,
+        focused: false,
+    }
+}
+
+#[test]
+fn a_group_goes_where_an_app_puts_one_of_it() {
+    let monitors = [
+        monitor("a", area(0, 0, 1920, 1080), 96),
+        monitor("b", area(1920, 0, 3840, 2160), 192),
+    ];
+    let window = window_at(100, 100);
+    let others = [area(700, 100, 400, 400)];
+    let at = |x, y, scale| {
+        let position = Position { x, y };
+        move_together(&window, &others, scale, position, &monitors)
+    };
+    // Its corner is there, and so is the window that the user sees a border further in.
+    let there = vec![area(-93, -50, 600, 400), area(507, -50, 400, 400)];
+    assert_eq!(at(-100, -50, 96), (there, false));
+    // On the other monitor they are twice as large.
+    let there = vec![area(2007, 50, 1200, 800), area(3207, 50, 800, 800)];
+    assert_eq!(at(2000, 50, 96), (there, true));
+    // They have the scale of the other monitor already, where most of the group is.
+    let there = vec![area(7, 0, 600, 400), area(607, 0, 400, 400)];
+    assert_eq!(at(0, 0, 192), (there, false));
+    // On no monitor they stay as large as they are, and not as on the first one.
+    let far = Position { x: 9_000, y: 0 };
+    let [a, b] = monitors;
+    let parked = move_together(&window, &others, 96, far, &[b, a]);
+    let there = vec![area(9_007, 0, 600, 400), area(9_607, 0, 400, 400)];
+    assert_eq!(parked, (there, false));
+    let gone = move_together(&window, &[], 96, Position { x: 5, y: 6 }, &[]);
+    assert_eq!(gone, (vec![area(12, 6, 600, 400)], false));
+}

@@ -43,16 +43,41 @@ fn comes_back(desk: &Desk, windows: &[InstanceId; 2], asked: &[Request]) {
     assert!(is_together(desk, windows));
 }
 
-#[test]
-fn a_group_comes_back_as_one_from_a_monitor_that_is_gone() {
-    let (desk, windows) = beside();
+/// The monitor of the group goes, and the group comes back as one on the other.
+fn loses_monitor(desk: &Desk, windows: &[InstanceId; 2]) {
     desk.host.plug(monitors()[..1].to_vec());
     desk.runtime.tick();
     // The system moves one of them.
-    move_to(&desk, &windows[0], 100, 60);
+    move_to(desk, &windows[0], 100, 60);
     assert_eq!(desk.host.take(), []);
     desk.runtime.tick();
-    comes_back(&desk, &windows, &desk.host.take());
+    comes_back(desk, windows, &desk.host.take());
+}
+
+#[test]
+fn a_group_comes_back_as_one_from_a_monitor_that_is_gone() {
+    let (desk, windows) = beside();
+    loses_monitor(&desk, &windows);
+}
+
+#[test]
+fn a_group_with_a_window_that_the_system_has_aside_comes_back_as_one() {
+    let (desk, windows) = beside();
+    let aside = HostEvent::Placed {
+        instance: windows[1].clone(),
+        corner: Corner {
+            x: 2120 + WIDE,
+            y: 50,
+            dpi: 96,
+        },
+        size: Size::DEFAULT,
+        maximised: false,
+        aside: true,
+        seen: area(2120 + WIDE, 50),
+    };
+    report(&desk, &aside);
+    assert_eq!(still(&desk), []);
+    loses_monitor(&desk, &windows);
 }
 
 #[test]
@@ -118,6 +143,7 @@ fn a_group_the_user_has_just_resized_keeps_that_when_the_monitors_change() {
         },
         size: Size::DEFAULT,
         maximised: false,
+        aside: false,
         seen: wider,
     };
     report(&desk, &resized);
@@ -180,15 +206,12 @@ fn a_group_across_two_scales_comes_back_at_the_one_it_had() {
         corner,
         size: Size::DEFAULT,
         maximised: false,
+        aside: false,
         seen: area(2120, 50),
     };
     report(&desk, &moved);
     let (shown, scaled) = (windows.to_vec(), windows[1].clone());
     dragged(&desk, &windows[1], DragEnd::LetGo { shown, scaled });
     assert_eq!(still(&desk), []);
-    desk.host.plug(monitors()[..1].to_vec());
-    desk.runtime.tick();
-    move_to(&desk, &windows[0], 100, 60);
-    desk.runtime.tick();
-    comes_back(&desk, &windows, &desk.host.take());
+    loses_monitor(&desk, &windows);
 }

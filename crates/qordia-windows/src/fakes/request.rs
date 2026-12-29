@@ -96,6 +96,7 @@ impl Shown {
             corner,
             size,
             maximised: self.maximised,
+            aside: false,
             seen: Area::of(corner, size),
         }
     }
@@ -170,6 +171,7 @@ impl Desktop {
             seen: Area::of(corner, size),
             minimised: false,
             maximised: spec.maximised,
+            aside: false,
             focused,
         };
         let mut events = vec![HostEvent::Opened { instance, state }];

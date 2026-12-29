@@ -291,6 +291,7 @@ impl Runtime {
             maximised: window.maximised.unwrap_or(false),
             state: window.state.clone(),
             by: by.cloned(),
+            ..Start::default()
         };
         self.open_window(app, instance, start)
     }

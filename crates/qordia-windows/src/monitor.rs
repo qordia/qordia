@@ -43,9 +43,8 @@ impl Area {
 
     /// The window that is there on a monitor of `dpi`, as [`Self::of`] has it.
     pub(crate) fn window(self, dpi: u32) -> (Corner, Size) {
-        let length = |pixels: u32| u32::try_from(logical(pixels.into(), dpi)).unwrap_or(u32::MAX);
-        let height = length(self.height).saturating_sub(TITLE);
-        let size = Size::nearest(Kind::App, length(self.width), height);
+        let height = length(self.height, dpi).saturating_sub(TITLE);
+        let size = Size::nearest(Kind::App, length(self.width, dpi), height);
         (self.corner(dpi), size)
     }
 
@@ -314,6 +313,11 @@ fn in_reach(corner: Corner, size: Size, bounds: Area) -> bool {
     };
     let (width, height) = bounds.shared(title);
     width >= i64::from(pixels(GRIP, corner.dpi)) && height * 2 >= i64::from(title.height)
+}
+
+/// A length of `pixels` physical ones in logical ones, at `dpi`.
+pub(crate) fn length(pixels: u32, dpi: u32) -> u32 {
+    u32::try_from(logical(pixels.into(), dpi)).unwrap_or(u32::MAX)
 }
 
 /// A length of logical pixels in physical ones, at `dpi`.

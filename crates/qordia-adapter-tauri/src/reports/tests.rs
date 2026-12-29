@@ -1,0 +1,84 @@
+//! What is reported, and in which order.
+
+use super::*;
+use qordia_core::fakes::SequentialIdGen;
+
+#[test]
+fn a_window_that_keeps_changing_is_looked_at_once() {
+    let (reports, ids) = (Reports::default(), SequentialIdGen::new());
+    let (a, b) = (InstanceId::generate(&ids), InstanceId::generate(&ids));
+    for _ in 0..100 {
+        reports.add(a.clone(), News::Changed);
+    }
+    reports.add(b.clone(), News::Opened);
+    reports.add(a.clone(), News::Closed);
+    let news = [
+        (a.clone(), News::Changed),
+        (b, News::Opened),
+        (a, News::Closed),
+    ];
+    assert_eq!(reports.take().news, news);
+}
+
+#[cfg(windows)]
+#[test]
+fn a_window_goes_to_the_last_channel_picked() {
+    let (reports, ids) = (Reports::default(), SequentialIdGen::new());
+    let a = InstanceId::generate(&ids);
+    let pick = |channel: Option<&str>| News::Picked(MenuPick::Channel(channel.map(str::to_owned)));
+    for channel in [Some("one"), None, Some("one")] {
+        reports.add(a.clone(), pick(channel));
+    }
+    let news = [(a.clone(), pick(None)), (a, pick(Some("one")))];
+    assert_eq!(reports.take().news, news);
+}
+
+#[test]
+fn a_window_made_again_does_not_count_as_closed() {
+    let (reports, ids) = (Reports::default(), SequentialIdGen::new());
+    let a = InstanceId::generate(&ids);
+    assert!(!reports.close_rebuilt(&a), "it closes as any window does");
+    reports.rebuild(a.clone());
+    reports.gone(a.clone());
+    assert!(!reports.rebuilt(&a));
+    reports.add(a.clone(), News::Rebuilt);
+    assert_eq!(reports.take().news, [(a.clone(), News::Rebuilt)]);
+    reports.gone(a.clone());
+    assert_eq!(reports.take().news, [(a.clone(), News::Closed)]);
+    reports.rebuild(a.clone());
+    assert!(reports.close_rebuilt(&a));
+    assert!(reports.rebuilt(&a), "it was to close meanwhile");
+}
+
+#[test]
+fn the_keyboard_is_with_the_window_that_gained_it_last() {
+    let (reports, ids) = (Reports::default(), SequentialIdGen::new());
+    let (a, b) = (InstanceId::generate(&ids), InstanceId::generate(&ids));
+    reports.focus(a.clone(), true);
+    reports.focus(b.clone(), true);
+    reports.focus(a, false);
+    assert_eq!(reports.take().focused, Some(b.clone()));
+    reports.focus(b, false);
+    assert_eq!(reports.take().focused, None);
+}
+
+#[test]
+fn who_asks_for_reports_at_once_hears_once_all_there_is_was_told() {
+    let (reports, ids) = (Reports::default(), SequentialIdGen::new());
+    let (a, b) = (InstanceId::generate(&ids), InstanceId::generate(&ids));
+    reports.add(a.clone(), News::Opened);
+    thread::scope(|scope| {
+        let asking = scope.spawn(|| reports.add_and_wait(&[b.clone(), a.clone()]));
+        let mut taken = reports.take();
+        if taken.waiting.is_empty() {
+            assert_eq!(taken.news, [(a.clone(), News::Opened)]);
+            taken = reports.take();
+        }
+        let news = [(b.clone(), News::Changed), (a.clone(), News::Changed)];
+        assert!(taken.news.ends_with(&news));
+        assert!(!asking.is_finished());
+        for told in taken.waiting {
+            told.send(()).unwrap();
+        }
+    });
+}
