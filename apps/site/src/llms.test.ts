@@ -4,7 +4,16 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { HOST, address, route } from './links';
-import { copyOf, firstSentence, isPage, llmsFull, llmsTxt, markdownCopy, pagesOf } from './llms';
+import {
+  copyOf,
+  descriptionOf,
+  firstSentence,
+  isPage,
+  llmsFull,
+  llmsTxt,
+  markdownCopy,
+  pagesOf,
+} from './llms';
 import { SIDEBAR } from './nav';
 
 const DOCS = join(import.meta.dirname, '../../../docs');
@@ -76,6 +85,31 @@ describe("a page's first sentence", () => {
   it('is none when the title is followed by a list or by nothing', () => {
     expect(firstSentence('# 0001: A\n\n- Status: accepted\n')).toBeUndefined();
     expect(firstSentence('# A\n')).toBeUndefined();
+  });
+});
+
+describe("a page's description", () => {
+  it('is its first sentence, and those after it that fit', () => {
+    const long = `${'So '.repeat(50)}on.`;
+    expect(descriptionOf('# A\n\nIt runs `x` in [apps](x.md). Then more.')).toBe(
+      'It runs x in apps. Then more.',
+    );
+    expect(descriptionOf('# A\n\nIt is one file: its apps. It has two parts:\n\n- one')).toBe(
+      'It is one file: its apps. It has two parts.',
+    );
+    expect(descriptionOf(`# A\n\nIt runs. ${long} Then more.`)).toBe('It runs.');
+    expect(descriptionOf(`# A\n\n${long} Then more.`)).toBe(long);
+  });
+
+  it('is the title of a page that opens with a list, as decision records do', () => {
+    expect(descriptionOf('# 0001: A `b`\n\n- Status: accepted\n')).toBe(
+      'From the docs of Qordia: 0001: A b.',
+    );
+  });
+
+  it('is of that page alone', () => {
+    const pages = [...pagesOf(SOURCES).values()].map(({ copy }) => descriptionOf(copy));
+    expect(new Set(pages).size).toBe(pages.length);
   });
 });
 

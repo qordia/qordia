@@ -33,9 +33,9 @@ WebView2 that would break desks shows before your users have it.
 
 ## macOS
 
-macOS 14 Sonoma or later, on Apple silicon and Intel: the runtime is one universal program. Its
-windows use the system's own WebKit, which comes with macOS. It is built and its tests run on CI's
-macOS on each change; nobody has used a desk on a Mac yet.
+Qordia for macOS is a beta. It needs macOS 14 Sonoma or later, on Apple silicon or Intel: the
+runtime is one universal program. Its windows use the system's own WebKit, which comes with macOS.
+It is built and its tests run on CI's macOS on each change; nobody has used a desk on a Mac yet.
 
 ## Linux
 

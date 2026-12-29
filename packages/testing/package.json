@@ -2,6 +2,14 @@
   "name": "@qordia/testing",
   "version": "0.1.0-rc.2",
   "description": "Runs apps against the real Qordia runtime, compiled to WebAssembly, without the shell.",
+  "homepage": "https://qordia.app/docs/fdc3#testing-apps-without-the-runtime",
+  "keywords": [
+    "qordia",
+    "fdc3",
+    "testing",
+    "vitest",
+    "desktop-agent"
+  ],
   "license": "MIT OR Apache-2.0",
   "repository": {
     "type": "git",

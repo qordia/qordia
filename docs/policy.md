@@ -1,4 +1,4 @@
-# Machine policy
+# Machine policy: Group Policy, Intune and macOS profiles
 
 Machine policy lets IT decide which desks open on its computers, which modules they run, what
 they keep on disk, and which certificates they trust and present. Neither a desk's manifest nor a

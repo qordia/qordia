@@ -5,9 +5,31 @@
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/qordia/qordia/badge)](https://scorecard.dev/viewer/?uri=github.com/qordia/qordia)
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18924/badge)](https://www.bestpractices.dev/projects/18924)
 
-Qordia is a free, open-source program for Windows. It runs your company's web apps side by side, each
-in its own window, and links them through [FDC3 3.0](docs/fdc3.md), so that when you pick a customer
-in one, the others turn to it. It is built on Tauri 2.
+**[Qordia](https://qordia.app) turns web apps into one desktop.** It is free and open source, for one
+developer with a web app or two as much as for a company with hundreds. Each app runs in a native window
+of its own, whatever it is built with, and the apps work together: pick a customer in one, and the others
+turn to it. It runs on Windows, and [macOS is in beta](docs/platforms.md#macos).
+
+- **Web apps in native windows.** Give Qordia an app's address, and it opens as a window of the desktop.
+  The app needs no changes for that, and nobody compiles anything.
+- **A desktop app of your own.** One command writes [an installer](docs/cli.md#an-installer) with your
+  name and icon on it.
+- **Micro-frontends, one platform.** Each team builds, hosts and releases its own app, in any framework.
+  One file lists the apps that make up the desk. See
+  [micro-frontends on the desktop](docs/micro-frontends.md).
+- **Batteries included.** A dock, a launcher, notifications, settings and saved layouts are there from the
+  first run, and sign-in and themes when you want them. The desk's own parts are
+  [modules, which you can replace](docs/modules.md).
+- **An open standard between the apps.** They talk through [FDC3 3.0](docs/fdc3.md), and Qordia passes
+  [all 137 tests](docs/conformance.md) of its conformance suite.
+- **AI agents that ask first.** An [agent](docs/agents.md) is one more app on the desk. It sees only what
+  you allow, and a person approves what it changes. Claude Desktop, VS Code and Cursor can join
+  [over MCP](docs/mcp.md).
+- **Ready for IT.** [Group Policy and Intune](docs/policy.md) decide what runs, an
+  [audit file](docs/telemetry.md) records it, and the data stays on the computer or in
+  [your own database](docs/run-a-server.md).
+
+## Try it
 
 With [Node.js](https://nodejs.org) 22.21 or later, or 24.5 or later, and nothing to compile:
 
@@ -17,8 +39,8 @@ cd my-desk
 npm run dev
 ```
 
-[Build and run a desk](docs/start.md) goes on from there, and [the docs](docs/README.md) have the
-rest.
+Two linked apps open. [Build and run a desk](docs/start.md) goes on from there, and
+[the docs](https://qordia.app/docs/) have the rest.
 
 A desk remembers its windows, and keeps the state of its apps on the computer: [save layouts and
 state](docs/save-state.md). To have them follow each user to other computers, and to share layouts
@@ -27,10 +49,10 @@ server](docs/storage-server.md), with your Postgres, SQL Server, MongoDB or S3. 
 desks, and count what runs, with the [admin service](docs/admin-service.md).
 
 > Status: release candidates of 0.1.0 are out, on npm and as
-> [installers for Windows](docs/downloads.md). macOS builds and passes its tests, but nobody has used
-> a desk there yet. [docs/BUILD_PLAN.md](docs/BUILD_PLAN.md) says what is done and what is next.
+> [installers for Windows](docs/downloads.md). macOS is in beta: it builds and passes its tests, but
+> nobody has used a desk there yet. [docs/BUILD_PLAN.md](docs/BUILD_PLAN.md) says what is done and what is next.
 
-The rest of this page is for working on Qordia itself.
+The rest of this page is for working on Qordia itself, which is Rust, on Tauri 2, and TypeScript.
 
 ## Prerequisites
 

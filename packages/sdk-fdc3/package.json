@@ -2,6 +2,14 @@
   "name": "@qordia/sdk-fdc3",
   "version": "0.1.0-rc.2",
   "description": "A standard FDC3 3.0 window.fdc3: the FINOS reference proxy over a Qordia transport.",
+  "homepage": "https://qordia.app/docs/fdc3",
+  "keywords": [
+    "qordia",
+    "fdc3",
+    "finos",
+    "desktop-agent",
+    "interop"
+  ],
   "license": "MIT OR Apache-2.0",
   "repository": {
     "type": "git",

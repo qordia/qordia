@@ -1,4 +1,4 @@
-# Use the desk from Claude, VS Code or Cursor
+# Use the desk from Claude, VS Code or Cursor, over MCP
 
 An app that speaks the [Model Context Protocol](https://modelcontextprotocol.io) (MCP), such as Claude
 Desktop, can work on a desk: see what the user is looking at, open an app, or raise an intent. It does

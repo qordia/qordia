@@ -2,6 +2,14 @@
   "name": "@qordia/copilot",
   "version": "0.1.0-rc.3",
   "description": "The copilot of a Qordia desk: a chat that sees what the desk's apps share and works with them, on the model the desk names.",
+  "homepage": "https://qordia.app/docs/copilot",
+  "keywords": [
+    "qordia",
+    "copilot",
+    "ai-agents",
+    "llm",
+    "desktop"
+  ],
   "license": "MIT OR Apache-2.0",
   "repository": {
     "type": "git",
