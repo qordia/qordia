@@ -6,16 +6,21 @@
 #![forbid(unsafe_code)]
 
 mod approving;
+mod arrangement;
+mod axis;
 mod edge;
 mod geometry;
+mod held;
 mod host;
 mod look;
 mod monitor;
 mod placement;
 mod protection;
 mod registry;
+mod snapping;
 mod spec;
 mod text;
+mod together;
 
 #[cfg(any(test, feature = "fakes"))]
 pub mod fakes;
@@ -23,16 +28,20 @@ pub mod fakes;
 use qordia_core::{Classify, CoreError, ErrorCode, InstanceId};
 
 pub use approving::{ApprovalText, Approver, Clicks, Written};
+pub use arrangement::{Arrangement, Places};
 pub use edge::{Strip, along};
 pub use geometry::{Corner, Position, Size};
+pub use held::Held;
 pub use host::{HostError, HostEvent, PageFailure, Spot, WindowHost, WindowState};
 pub use look::{ChannelIcon, ChannelMenu, Frame, FrameColors, Scheme, WindowLook};
 pub use monitor::{Area, Monitor, bring_back, fitted, locate, own_place, restore, stays};
 pub use placement::{Part, Placement};
 pub use protection::Protection;
 pub use registry::{Change, Window, WindowRegistry};
+pub use snapping::{Piece, Side, beside, close_up};
 pub use spec::{Content, Keyboard, Kind, PageFont, PageTheme, Storage, Style, WindowSpec};
 pub use text::{AgentAction, AgentText, AgentsText, DeskText, Question, StoppedText};
+pub use together::{Saved, gather, restore_together};
 
 /// Errors from the window registry and window geometry.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]

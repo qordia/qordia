@@ -109,6 +109,7 @@ impl Limit {
     const fn small_count(self) -> usize {
         match self {
             Self::WindowsPerApp
+            | Self::WindowsPerGroup
             | Self::ContextTypesPerIntent
             | Self::ContextTypesPerListener
             | Self::ContributionsPerModule

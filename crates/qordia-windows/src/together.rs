@@ -1,0 +1,74 @@
+//! Where the windows of a group go as one, when the monitors are not as they were.
+
+use qordia_types::workspace_v1::{Bounds, SavedMonitor};
+
+use crate::geometry::{Corner, Size, scaled};
+use crate::monitor::{Area, Monitor, holds_most, restore, saved_place, stand_in};
+use crate::snapping::{Piece, at_scale, fit};
+use crate::spec::Kind;
+
+/// A window of a saved layout.
+#[derive(Clone, Copy, Debug)]
+pub struct Saved<'a> {
+    /// The monitor it was on.
+    pub monitor: &'a SavedMonitor,
+    /// Where it was there.
+    pub bounds: &'a Bounds,
+    /// Whether it cannot change size.
+    pub fixed: bool,
+}
+
+/// Where the windows of a group go that were at `saved`: each where it was, or all as one on the
+/// monitor that takes the place of the first one's, made smaller together if there is no room. `None`
+/// if one of them cannot be as small as that, or without monitors: then each goes where [`restore`]
+/// has it.
+#[must_use]
+pub fn restore_together(saved: &[Saved<'_>], monitors: &[Monitor]) -> Option<Vec<(Corner, Size)>> {
+    let were = saved.iter().map(|w| saved_place(w.monitor, w.bounds));
+    let were: Vec<(Corner, Size)> = were.collect();
+    let each = saved.iter().map(|w| restore(w.monitor, w.bounds, monitors));
+    if were.iter().copied().map(Some).eq(each) {
+        return Some(were);
+    }
+    let first = saved.first()?;
+    let (from, _) = were.first()?;
+    let monitor = stand_in(first.monitor, monitors)?;
+    let (to, _) = monitor.place_of(first.bounds);
+    let piece = |(window, (corner, size)): (&Saved<'_>, &(Corner, Size))| {
+        let least = Area::of(*corner, Size::min(Kind::App));
+        Piece {
+            seen: Area::of(*corner, *size),
+            least: (least.width, least.height),
+            fixed: window.fixed,
+        }
+    };
+    let pieces: Vec<Piece> = saved.iter().zip(&were).map(piece).collect();
+    let areas = fit_on(monitor, &pieces, to, from.dpi)?;
+    Some(areas.iter().map(|area| area.window(monitor.dpi)).collect())
+}
+
+/// Where the windows of a group go that were `windows`, on a monitor of `dpi`, now that the system has
+/// put the first of them at `first`: all as one, on the monitor that is there. `None` as for
+/// [`restore_together`].
+#[must_use]
+pub fn gather(windows: &[Piece], dpi: u32, first: Area, monitors: &[Monitor]) -> Option<Vec<Area>> {
+    let monitor = holds_most(monitors, first)?;
+    fit_on(monitor, windows, first.corner(monitor.dpi), dpi)
+}
+
+/// `windows`, from a monitor of `dpi`, as one in the work area of `monitor`, with the first at `to` or
+/// as near as they fit.
+fn fit_on(monitor: &Monitor, windows: &[Piece], to: Corner, dpi: u32) -> Option<Vec<Area>> {
+    let seen: Vec<Area> = windows.iter().map(|piece| piece.seen).collect();
+    let least = |least: u32| u32::try_from(scaled(least.into(), to.dpi, dpi)).unwrap_or(u32::MAX);
+    let scaled = at_scale(&seen, to, dpi).into_iter().zip(windows);
+    let pieces = scaled.map(|(seen, piece)| Piece {
+        seen,
+        least: (least(piece.least.0), least(piece.least.1)),
+        fixed: piece.fixed,
+    });
+    fit(&pieces.collect::<Vec<_>>(), monitor.work)
+}
+
+#[cfg(test)]
+mod tests;
