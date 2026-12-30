@@ -21,9 +21,6 @@ ignore = [
   { id = "RUSTSEC-2026-0370", reason = "zvariant, through zbus 5" },
   { id = "RUSTSEC-2026-0371", reason = "zbus_names, through zbus 5" },
   { id = "RUSTSEC-2026-0372", reason = "zvariant_derive, through zbus 5" },
-  # A message can cut a program off from D-Bus. zbus 6 is fixed; zbus 5 has no fix, and on Linux the
-  # desk could then miss that a second one was started. It goes with those above.
-  { id = "RUSTSEC-2026-0724", reason = "zbus 5, through tauri-plugin-single-instance on Linux" },
 ]
 
 [licenses]

@@ -14,10 +14,6 @@ id = "RUSTSEC-2026-0372"
 reason = "zvariant_derive is unmaintained: through zbus 5, on Linux"
 
 [[IgnoredVulns]]
-id = "RUSTSEC-2026-0724"
-reason = "zbus 5, through tauri-plugin-single-instance on Linux, where the desk could miss that a second one was started"
-
-[[IgnoredVulns]]
 id = "GHSA-c859-jr93-m5j4"
 reason = "minimatch 10, through TypeDoc 0.28, which does not call the function at fault"
 
