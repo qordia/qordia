@@ -25,6 +25,7 @@ mod failures;
 mod frame;
 mod host;
 mod hotkeys;
+mod loading;
 mod locale;
 mod making;
 #[cfg(windows)]

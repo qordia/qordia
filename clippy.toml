@@ -30,4 +30,6 @@ disallowed-methods = [
   { path = "reqwest::get", reason = "make HTTP clients with `Network`" },
   # Windows are built in a WebView2 environment the runtime makes (ADR 0013).
   { path = "tauri::webview::WebviewWindowBuilder::build", reason = "build windows with `build_window` in qordia-adapter-tauri" },
+  # Tauri runs it with its plugins locked, so a window that it moves waits for that lock for ever.
+  { path = "tauri::plugin::Builder::on_page_load", reason = "use `on_page_load` of the window's builder" },
 ]

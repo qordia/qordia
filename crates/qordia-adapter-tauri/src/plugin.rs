@@ -15,15 +15,12 @@ use qordia_types::strip_v1::TabSwitch;
 use qordia_windows::Kind;
 use tauri::ipc::{Channel, Invoke};
 use tauri::plugin::{Builder, TauriPlugin};
-use tauri::webview::PageLoadEvent;
 use tauri::{AppHandle, Manager, RunEvent, Runtime, State, Webview, WindowEvent};
-use url::Url;
 
 use crate::edges::{self, Edges};
 use crate::environment::SingleSignOn;
 use crate::frame::{self, DeskFrame};
-use crate::own_pages::says_stopped;
-use crate::pages::{self, Pages};
+use crate::pages::Pages;
 use crate::reports::{self, News, Reports};
 use crate::showing::Hidden;
 use crate::{calls, desk, instance_of, page_of};
@@ -66,21 +63,6 @@ pub fn plugin<R: Runtime>(single_sign_on: bool) -> TauriPlugin<R> {
                 tabs::window_ready(&window);
             }
         })
-        .on_page_load(|webview, page| {
-            let Some(instance) = instance_of(webview.label()) else {
-                return;
-            };
-            let app = webview.app_handle();
-            match page.event() {
-                PageLoadEvent::Started => page_starts(app, &instance, page.url()),
-                #[cfg(windows)]
-                // Not the blank page that some windows start on.
-                PageLoadEvent::Finished if page.url().scheme() != "about" => {
-                    tabs::loaded(app, &instance);
-                }
-                PageLoadEvent::Finished => {}
-            }
-        })
         .on_event(|app, event| match event {
             RunEvent::WindowEvent { label, event, .. } => window_event(app, label, event),
             RunEvent::Exit => {
@@ -92,22 +74,6 @@ pub fn plugin<R: Runtime>(single_sign_on: bool) -> TauriPlugin<R> {
             _ => {}
         })
         .build()
-}
-
-/// The page at `url` starts to load in the window of `instance`, in place of the one before, which
-/// is gone before this one can call. The runtime's own close path covers closes.
-fn page_starts<R: Runtime>(app: &AppHandle<R>, instance: &InstanceId, url: &Url) {
-    // The runtime first, so it sends nothing more to the page once it is gone.
-    if let Some(desk) = desk(app) {
-        desk.page_left(instance);
-        if !says_stopped(url) {
-            desk.page_starts(instance);
-        }
-    }
-    pages::gone(app, instance);
-    // The parts of the window that show are those the page before asked for.
-    #[cfg(windows)]
-    steady::uncut(app, instance);
 }
 
 fn window_event<R: Runtime>(app: &AppHandle<R>, label: &str, event: &WindowEvent) {
