@@ -1,11 +1,20 @@
-// The third part of `pnpm test:windows`: an app snaps, minimises, maximises and restores windows from its
-// code.
+// The third part of `pnpm test:windows`: an app snaps, minimises, maximises, restores, hides and shows
+// windows from its code.
 // It needs no pointer. Windows only.
-import { deepEqual, rejects } from 'node:assert/strict';
+import { deepEqual, equal, rejects } from 'node:assert/strict';
 
-import { call, evaluate, info, openApp, windows } from '../runtime/devtools.mjs';
-import { build, drive, forget, startingDesk, testApp, writeDesk } from '../runtime/launch.mjs';
-import { become, both, settled, together } from './desk.mjs';
+import { call, evaluate, info, openApp, until, windows } from '../runtime/devtools.mjs';
+import { back, kill, mark } from '../runtime/failing.mjs';
+import {
+  BROWSER,
+  build,
+  drive,
+  forget,
+  startingDesk,
+  testApp,
+  writeDesk,
+} from '../runtime/launch.mjs';
+import { become, both, observed, settled, together } from './desk.mjs';
 import { withPointer } from './pointer.mjs';
 
 /** @typedef {import('../runtime/devtools.mjs').Page} Page */
@@ -30,6 +39,9 @@ try {
       await groups(pointer, a, b);
       await beside(pointer, a);
       await states(pointer, a, b);
+      await hidden(pointer, a, b);
+      await hiddenTab(pointer, a, b);
+      await remade(pointer, port, a, b);
     });
   });
   console.log('windows: an app controls them from its code');
@@ -132,4 +144,120 @@ async function states(pointer, a, b) {
   await evaluate(b, 'document.exitFullscreen()');
   await become(a, 'state', { a: 'normal', b: 'normal' });
   deepEqual(await settled(pointer, ['a', 'b']), were, 'and are again');
+}
+
+/**
+ * Whether the user sees a window titled `title`, and whether that has the keyboard.
+ * @param {Pointer} pointer
+ * @param {string} title
+ */
+async function look(pointer, title) {
+  const shows = (await pointer.of('Shows', title)) === 'True';
+  return { shows, front: shows && (await pointer.of('IsInFront', title)) === 'True' };
+}
+
+/**
+ * The app of `page` shows the window of `instanceId`, or hides it.
+ * @param {Page} page
+ * @param {string} instanceId
+ * @param {boolean} shown
+ */
+function show(page, instanceId, shown) {
+  return call(page, 'show_window', { instanceId, shown });
+}
+
+/**
+ * The app of `a` hides the window of `b`, which is snapped to its own and still hears of what it shares.
+ * It shows again where it was, and has the keyboard only once it is to be in front.
+ * @param {Pointer} pointer
+ * @param {Page} a
+ * @param {Page} b
+ */
+async function hidden(pointer, a, b) {
+  const [{ instanceId: ours }, { instanceId }] = [await info(a), await info(b)];
+  const channel = "fdc3.joinUserChannel('fdc3.channel.1')";
+  await evaluate(
+    b,
+    `(async () => {
+      window.heard = [];
+      await fdc3.addContextListener('fdc3.instrument', ({ id }) => void heard.push(id.ticker));
+      await ${channel};
+    })()`,
+  );
+  await evaluate(a, channel);
+  const were = await both(pointer, 'a', 'b');
+  await call(a, 'focus_window', { instanceId: ours });
+
+  await show(a, instanceId, false);
+  await become(a, 'shown', { a: true, b: false });
+  await become(a, 'snapped', { a: 0, b: 0 });
+  deepEqual(await look(pointer, 'b'), { shows: false, front: false });
+  await evaluate(a, "fdc3.broadcast({ type: 'fdc3.instrument', id: { ticker: 'AAPL' } })");
+  await until(b, "heard.includes('AAPL')", 10_000);
+
+  await show(a, instanceId, true);
+  await pointer.becomes('b', '');
+  deepEqual(await settled(pointer, ['a', 'b']), were, 'both are where they were');
+  deepEqual(await look(pointer, 'b'), { shows: true, front: false });
+  equal((await look(pointer, 'a')).front, true, 'the keyboard stays where it is');
+
+  await show(a, instanceId, false);
+  await call(a, 'focus_window', { instanceId });
+  await pointer.becomes('b', '');
+  await become(a, 'focused', { a: false, b: true });
+  deepEqual(await look(pointer, 'b'), { shows: true, front: true });
+}
+
+/**
+ * The window of `b` is a tab in front of that of `a`, with the keyboard. It leaves both to `a` as it hides.
+ * @param {Pointer} pointer
+ * @param {Page} a
+ * @param {Page} b
+ */
+async function hiddenTab(pointer, a, b) {
+  const [{ instanceId: ours }, { instanceId }] = [await info(a), await info(b)];
+  await call(a, 'tab_window', { instanceId, onto: ours });
+  await become(a, 'shown', { a: false, b: true });
+  await call(a, 'focus_window', { instanceId });
+  await become(a, 'focused', { a: false, b: true });
+  const [frame] = await settled(pointer, ['b']);
+  await pointer.ask('Observe', pointer.pid);
+  await show(a, instanceId, false);
+  await become(a, 'shown', { a: true, b: false });
+  await become(a, 'tabs', { a: 0, b: 0 });
+  await become(a, 'focused', { a: true, b: false });
+  deepEqual(await look(pointer, 'a'), { shows: true, front: true });
+  deepEqual(await settled(pointer, ['a']), [frame], 'a is where their frame was');
+  const titles = await observed(pointer);
+  equal(titles.filter((title) => title === 'b').length, 1, 'only as the title of their frame');
+  await show(a, instanceId, true);
+  await pointer.becomes('b', '');
+  await become(a, 'shown', { a: true, b: true });
+}
+
+/**
+ * WebView2's browser process ends while the window of `b`, which is maximised, is hidden. The one that comes
+ * in its place stays so, and shows as that was.
+ * @param {Pointer} pointer
+ * @param {number} port
+ * @param {Page} a
+ * @param {Page} b
+ */
+async function remade(pointer, port, a, b) {
+  const { instanceId } = await info(b);
+  await call(a, 'maximize_window', { instanceId });
+  await pointer.becomes('b', 'maximised');
+  await show(a, instanceId, false);
+  await become(a, 'shown', { a: true, b: false });
+  const parts = ['app-a.', 'app-b.'];
+  await mark(port, parts);
+  await pointer.ask('Observe', pointer.pid);
+  kill(ID, BROWSER);
+  const [again] = await Promise.all([back(port, 'app-a.'), back(port, 'app-b.')]);
+  await pointer.becomes('a', '');
+  await become(again, 'shown', { a: true, b: false });
+  equal((await observed(pointer)).includes('b'), false, 'it shows at no moment');
+  await show(again, instanceId, true);
+  await pointer.becomes('b', 'maximised');
+  await become(again, 'shown', { a: true, b: true });
 }

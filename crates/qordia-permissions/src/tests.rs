@@ -32,7 +32,7 @@ fn an_app_without_permissions_gets_fdc3_and_its_own_windows() {
         (Command::LaunchApp, false),
         (Command::SignOut, false),
         (Command::SignIn, false),
-        (Command::ShowWindow, false),
+        (Command::ShowWindow, true),
         (Command::PlaceWindow, false),
         (Command::SettleWindow, false),
         (Command::ListMonitors, false),

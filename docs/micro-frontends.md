@@ -77,3 +77,5 @@ single-spa, and put the page they make on the desk.
 
 To see several apps at once, or one at a time in the same place, users [snap their windows together or
 make them tabs of one](windows.md), on Windows. Each stays an app of its own, on its own address.
+
+If your parts run in a desktop container already, [move them to Qordia](moving-to-qordia.md) says what changes.

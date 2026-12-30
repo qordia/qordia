@@ -38,6 +38,10 @@ export interface SavedWindow {
    */
   appId: string;
   /**
+   * Where in the app it opened, as `windows.open` had it. A window without one opened on the app's own page.
+   */
+  route?: string;
+  /**
    * The app instance when it was saved. The restored window is a new instance, which takes its place as the source of saved contexts.
    */
   instanceId: string;

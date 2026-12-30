@@ -11,6 +11,7 @@
   "scripts": {
     "build": "pnpm -r --if-present run build",
     "dev": "pnpm --filter @qordia/example-chart --filter @qordia/copilot run build && pnpm --filter @qordia/shell run dev",
+    "dev:orders": "pnpm --filter @qordia/example-orders run build && pnpm --filter @qordia/shell run dev:orders",
     "dev:audit": "pnpm --filter @qordia/example-chart --filter @qordia/example-audit-log run build && pnpm --filter @qordia/shell run dev:audit",
     "lint": "tsc -p tsconfig.json && pnpm -r --if-present run typecheck && node --max-old-space-size=6144 node_modules/eslint/bin/eslint.js . && prettier --check .",
     "format": "prettier --write .",
@@ -35,7 +36,7 @@
     "test:protection": "node tools/protection/run.mjs",
     "test:accessibility": "pnpm --filter @qordia/cli... build && node tools/accessibility/run.mjs && node tools/accessibility/strip.mjs",
     "test:theme": "node tools/theme/run.mjs",
-    "test:windows": "pnpm --filter @qordia/storage-server... build && node tools/windows/run.mjs && node tools/windows/team.mjs && node tools/windows/control.mjs && node tools/windows/tabs.mjs && node tools/windows/locking.mjs && node tools/windows/dragging.mjs && node tools/windows/pages.mjs && node tools/windows/layouts.mjs",
+    "test:windows": "pnpm --filter @qordia/storage-server... --filter @qordia/example-orders build && node tools/windows/run.mjs && node tools/windows/team.mjs && node tools/windows/control.mjs && node tools/windows/tabs.mjs && node tools/windows/locking.mjs && node tools/windows/dragging.mjs && node tools/windows/pages.mjs && node tools/windows/layouts.mjs && node tools/windows/routes.mjs",
     "test:diagnostics": "pnpm --filter @qordia/cli... build && node tools/diagnostics/run.mjs",
     "test:sign-in": "pnpm --filter @qordia/cli... build && node tools/sign-in/run.mjs && node tools/sign-in/link.mjs",
     "test:network": "pnpm --filter @qordia/storage-server... build && node tools/network/run.mjs",

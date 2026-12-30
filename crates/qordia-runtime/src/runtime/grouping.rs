@@ -3,6 +3,7 @@
 
 mod asked;
 mod called;
+mod hiding;
 mod saved;
 mod tabbed;
 
@@ -88,6 +89,9 @@ impl Runtime {
         let monitors = self.monitors_now();
         let mut grouping = lock(&self.grouping);
         grouping.held = false;
+        if self.registry().is_hidden(instance) {
+            return;
+        }
         let may = match end {
             DragEnd::Onto { window, .. } => self.check_sharing(instance, window),
             // Unless snapping went off meanwhile.
@@ -127,14 +131,14 @@ impl Runtime {
 
     /// The windows that are snapped together with that of `instance`, and those that share its frame, itself
     /// among them, in the order of their tabs, or none if it has a frame of its own. And whether it is in
-    /// front there.
+    /// front there, and not hidden.
     pub(super) fn belongs_with(&self, instance: &InstanceId) -> (Vec<String>, Vec<String>, bool) {
         let registry = self.registry();
         let arrangement = registry.arrangement();
         let beside = arrangement.beside(instance).map(ToString::to_string);
         let tabs = arrangement.tabs(instance).into_iter();
         let tabs = tabs.flat_map(Tabs::windows).map(ToString::to_string);
-        let is_in_front = arrangement.front(instance) == instance;
+        let is_in_front = arrangement.front(instance) == instance && !registry.is_hidden(instance);
         (beside.collect(), tabs.collect(), is_in_front)
     }
 

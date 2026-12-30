@@ -27,6 +27,39 @@ An app controls its own windows. It needs `apps.launch` in its
 `AppMetadata` with each app's `categories`) and open windows,
 and `windows.manage` to list, control and hear of other apps'.
 
+## Open an app at a route
+
+An app with several views, each at an address of its own, opens a window at one of them with `route`:
+
+```ts
+const { instanceId } = await windows.open('orders', { route: '/orders/today' });
+// Two more views of the same app, as tabs of that window.
+await windows.open('orders', { route: '/orders/history', tabWith: instanceId });
+await windows.open('orders', { route: '?view=limits', tabWith: instanceId });
+```
+
+A route is what a link on the app's first page would have: a path, a query or a fragment, of at most 2,048
+bytes. It stays on the scheme, host and port that the app loads from. An app from
+[the desk's own folder](manifest.md) has one page, so its routes begin with `?` or `#`. Any other route is
+refused with the code `invalid_input`. An app with `apps.launch` opens its own routes. For those of another
+app it needs `windows.manage` too, and [agents](agents.md) open none.
+
+The window comes back at its route when the desk opens again and in saved workspaces, wherever its user went
+in the app since: [keep that yourself](save-state.md#save-what-an-app-shows) if it matters. A route is part
+of the layout, which a storage service gets and a team may share, so put no token or other secret in it.
+
+Three windows of one app have one name, the app's. To tell them apart, have each take the title of its page,
+with `"window": { "title": "page" }` in the app's manifest entry:
+
+```ts
+document.title = 'Orders of today';
+```
+
+[The manifest](manifest.md) has the rules. The new title is for the user alone: `windows.list()`, the dock and
+other apps still have the app's.
+
+## What a window says
+
 Each window says which user channel its app is on, as `channel`, or `null`, and its
 `window.channelChanged` event tells when that changes. With `channels.manage`, an app or a module
 puts any app's window on a user channel, or with `null` on none, as a channel picker does:
@@ -51,7 +84,39 @@ its group, `windows.tab` and `windows.untab` make it a tab of another and take i
 do. `state` says whether a window is `normal`, `minimized` or `maximized`, as is one that shows its page
 on the full screen, and its `window.stateChanged` event tells when that changes, whoever does it. The
 windows that a window is snapped to are minimised and come back with it, also those that the app may not
-control. `shown` is `false` for a window that is minimised or behind another tab.
+control. `shown` is `false` for a window that is minimised, [hidden](#hide-a-window) or behind another tab.
+
+### Hide a window
+
+A hidden window is on neither the screen nor the taskbar, and its page runs on: it hears contexts and
+intents, and opens again at once.
+
+```ts
+import { windows } from '@qordia/platform';
+
+const { instanceId } = await windows.current();
+await windows.hide(instanceId);
+// Once there is something to see.
+await windows.show(instanceId);
+```
+
+`windows.show` brings the window back where it was, and leaves the keyboard where it is, but on macOS the
+window may take it. A window that was minimised comes back minimised. `windows.focus` shows a hidden window too,
+restores it and gives it the keyboard, as does picking the app in the dock. On a desk with no dock, only code
+brings a hidden window back, so an app that hides its last one needs a reason to show it again, such as an
+intent it listens for.
+
+An app may hide its own windows, and with `windows.manage` those of other apps. An [agent](agents.md) may
+neither hide a window nor show a hidden one.
+
+- A window that is snapped to others or is a tab leaves them as it hides, and comes back as a window of its
+  own. While the user is dragging a window, that fails with the code `conflict`.
+- So does snapping, minimising, maximising or restoring a hidden window, and making it a tab.
+- On Windows the page is not told that it is hidden: `document.visibilityState` stays `visible`, and its timers
+  and animations go on at full speed, so stop what only draws. `window.stateChanged` says when `shown` changes.
+  macOS may slow the page down, or pause it, as it does those of other windows out of sight.
+- A layout does not keep that a window is hidden: the next time the desk opens, the window shows. An app that
+  is to start out of sight hides its window as its page loads, and the user sees it for a moment.
 
 ## Who signed in
 

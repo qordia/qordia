@@ -6,7 +6,7 @@ use qordia_agents::Refusal;
 use qordia_auth::AuthError;
 use qordia_core::{AppId, Classify, CoreError, ErrorCode, Limit};
 use qordia_fdc3::Rejection;
-use qordia_manifest::Permission;
+use qordia_manifest::{Permission, RouteRefusal};
 use qordia_modules::ModuleId;
 use qordia_permissions::{Command, Denied};
 use qordia_types::PlatformError;
@@ -141,6 +141,9 @@ pub enum RuntimeError {
     /// The arguments of a call do not fit its command.
     #[error("{0}")]
     BadCall(String),
+    /// A window cannot open at the route a call gives.
+    #[error(transparent)]
+    Route(#[from] RouteRefusal),
     /// The runtime is still starting.
     #[error("the desk is still starting")]
     Starting,
@@ -241,9 +244,11 @@ impl Classify for RuntimeError {
             | Self::NotDev
             | Self::NotAnAgent(_)
             | Self::Locked(_) => ErrorCode::PermissionDenied,
-            Self::BadCall(_) | Self::NoWindows(_) | Self::InWindows(_) | Self::NothingToRead => {
-                ErrorCode::InvalidInput
-            }
+            Self::BadCall(_)
+            | Self::Route(_)
+            | Self::NoWindows(_)
+            | Self::InWindows(_)
+            | Self::NothingToRead => ErrorCode::InvalidInput,
             Self::OpenTimeout | Self::Unread => ErrorCode::Timeout,
             Self::Theme(_) => ErrorCode::Internal,
         }

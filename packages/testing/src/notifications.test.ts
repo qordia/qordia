@@ -28,15 +28,47 @@ afterEach(() => {
   Reflect.deleteProperty(globalThis, 'fdc3');
 });
 
+/** A desk with a notification center, and what that shows. */
+async function deskWithCenter() {
+  const shown: ShownNotification[] = [];
+  const definition = defineModule({
+    async activate(ctx) {
+      await ctx.notifications.onCreated((notification) => shown.push(notification));
+    },
+  });
+  const desk = await createDesk(manifest, { modules: [{ manifest: center, definition }] });
+  return { desk, shown };
+}
+
+it('a button of a notification comes back to the window that made it', async () => {
+  const { desk, shown } = await deskWithCenter();
+  const [blotter, other] = [await desk.connect('blotter'), await desk.connect('blotter')];
+  const [heard, heardToo] = [vi.fn(), vi.fn()];
+  // The manifest does not have to name an intent that only the app's own notifications raise.
+  await blotter.fdc3.addIntentListener('AcknowledgeOrder', heard);
+  await other.fdc3.addIntentListener('AcknowledgeOrder', heardToo);
+  const { appId, instanceId } = await blotter.windows.current();
+  const app = { appId, instanceId };
+  const context = { type: 'acme.order', id: { order: '5' } };
+  const actions = [{ title: 'Got it', intent: 'AcknowledgeOrder', app }];
+  await blotter.notifications.create({ title: 'Filled', context, actions });
+  const [button] = await vi.waitFor(() => {
+    expect(shown[0]?.actions).toEqual(actions);
+    return shown[0]?.actions ?? [];
+  });
+
+  // As the center does once the user presses the button.
+  const chart = await desk.connect('chart');
+  await chart.fdc3.raiseIntent(button?.intent ?? '', context, button?.app);
+  await vi.waitFor(() => {
+    expect(heard).toHaveBeenCalledWith(context, expect.anything());
+  });
+  expect(heardToo).not.toHaveBeenCalled();
+});
+
 describe('notifications', () => {
   it('go to the notification center with their buttons and metadata', async () => {
-    const shown: ShownNotification[] = [];
-    const definition = defineModule({
-      async activate(ctx) {
-        await ctx.notifications.onCreated((notification) => shown.push(notification));
-      },
-    });
-    const desk = await createDesk(manifest, { modules: [{ manifest: center, definition }] });
+    const { desk, shown } = await deskWithCenter();
     const blotter = await desk.connect('blotter');
     const metadata = { traceId: 't-1' };
     const ticket = { title: 'Ticket', intent: 'StartTrade' };

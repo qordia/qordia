@@ -143,10 +143,10 @@ pub(crate) fn dress<R: Runtime>(
     instance: &InstanceId,
     look: WindowLook,
 ) -> tauri::Result<()> {
-    let had = window
-        .state::<DeskFrame>()
-        .set_look(window.label(), look)
-        .and_then(|had| had.icon);
+    let drawn = |look: &WindowLook| (look.by_agent, look.border, look.icon);
+    let now = drawn(&look);
+    let had = window.state::<DeskFrame>().set_look(window.label(), look);
+    let had = had.as_ref().map(drawn);
     let webview: &Webview<R> = window.as_ref();
     let (window, instance) = (webview.window(), instance.clone());
     window.app_handle().clone().run_on_main_thread(move || {
@@ -158,8 +158,12 @@ pub(crate) fn dress<R: Runtime>(
         if let Err(error) = window.set_title(&look.title) {
             tracing::warn!(%instance, %error, "a window keeps its title");
         }
+        // A page may give its window another title each second, and nothing else.
+        if had == Some(now) {
+            return;
+        }
         window_ready(&window);
-        if had.is_some() || look.icon.is_some() {
+        if had.is_some_and(|(_, _, icon)| icon.is_some()) || look.icon.is_some() {
             channel_icon::show(&window, look.icon);
         }
     })

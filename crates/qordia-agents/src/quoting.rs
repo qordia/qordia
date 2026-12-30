@@ -33,7 +33,7 @@ pub fn quoted_end(path: &str) -> String {
 const fn seen(c: char) -> char {
     match c {
         '\n' | '\r' | '\t' => ' ',
-        c if c.is_control() || is_unseen(c) => char::REPLACEMENT_CHARACTER,
+        c if is_unseen(c) => char::REPLACEMENT_CHARACTER,
         c => c,
     }
 }

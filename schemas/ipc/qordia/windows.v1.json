@@ -91,7 +91,7 @@
           }
         },
         "shown": {
-          "description": "Whether it shows, neither behind another tab of its frame nor minimised.",
+          "description": "Whether it shows: not hidden, nor minimised, nor behind another tab of its frame.",
           "type": "boolean"
         },
         "state": {

@@ -110,8 +110,9 @@ pub trait WindowHost: Send + Sync {
     fn press(&self, instance: &InstanceId, button: TitleButton) -> Result<(), HostError>;
 
     /// Requests that the window of `instance` show, leaving the keyboard where it is where the
-    /// system allows, or hide. Hiding does not close it. An app's that was to open as a tab shows this way
-    /// too, if it is to have a frame of its own after all.
+    /// system allows, or hide. Hiding does not close it. An app's stays hidden until this shows it, also as
+    /// [`Self::show_apps`] shows the others, as its page leaves a frame and as it is made again. One that was
+    /// to open as a tab shows this way too, if it is to have a frame of its own after all.
     ///
     /// # Errors
     ///
@@ -216,7 +217,7 @@ pub trait WindowHost: Send + Sync {
     /// The monitors, with the primary one first. Empty when they are not known.
     fn monitors(&self) -> Vec<Monitor>;
 
-    /// Shows or hides every app window, those that open from now on too.
+    /// Shows or hides every app window, those that open from now on too, but for any that [`Self::show`] hid.
     fn show_apps(&self, shown: bool);
 
     /// Shows the sign-in page, with the session as it is now, or closes it.

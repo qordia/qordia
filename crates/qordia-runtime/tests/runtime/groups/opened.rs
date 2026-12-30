@@ -29,7 +29,7 @@ fn open_beside(
 }
 
 /// The window that the desk has just asked for.
-fn asked(desk: &Desk) -> (Request, WindowSpec) {
+pub(super) fn asked(desk: &Desk) -> (Request, WindowSpec) {
     let requests = desk.host.take();
     let [Request::Open(spec)] = &requests[..] else {
         panic!("{requests:?}");
@@ -161,7 +161,7 @@ fn windows_that_open_at_once_go_past_each_other() {
 }
 
 /// The chart opens a window of the ladder's app as `more` has it.
-fn open_with(desk: &Desk, chart: &InstanceId, more: Value) -> Answered {
+pub(super) fn open_with(desk: &Desk, chart: &InstanceId, more: Value) -> Answered {
     let mut args = more;
     args["appId"] = json!("ladder");
     desk.call(chart, Command::LaunchApp, &args)

@@ -14,7 +14,7 @@ use super::plan::Plan;
 use super::{is_foreground, known, shown_in, strip};
 use crate::reports::{News, Reports};
 use crate::screen::{physical, put};
-use crate::showing::{handle, hide, refused, show_unless_hidden};
+use crate::showing::{Hidden, handle, hide, refused, show_unless_hidden};
 use crate::strip_page::HEIGHT;
 use crate::{snapping, window_of};
 
@@ -31,7 +31,8 @@ impl Keyboard {
         let holder = holder(app);
         let has_it = |holder: &InstanceId| page(holder).is_none_or(|page| page.has_keyboard());
         let page = holder.clone().filter(has_it);
-        let heir = known(app).heir(holder, plan);
+        let hidden = app.state::<Hidden>();
+        let heir = known(app).heir(holder, |instance| hidden.is_by_app(instance), plan);
         Self { page, heir }
     }
 }

@@ -17,9 +17,9 @@ use qordia_windows::{
 };
 
 use super::Runtime;
+use super::opening::Owned;
 use super::slots::{SlotWindow, slot_of};
 use super::texts::Texts;
-use super::windows::Owned;
 use crate::error::RuntimeError;
 use crate::reloading::Changed;
 
@@ -91,6 +91,7 @@ impl Runtime {
             instance,
             key: module.id.key().clone(),
             title: self.texts().module_title(loaded),
+            page_title: false,
             content: Content::Bundle {
                 path: "/".to_owned(),
             },

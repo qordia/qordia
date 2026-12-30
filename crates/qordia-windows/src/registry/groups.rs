@@ -26,7 +26,7 @@ impl WindowRegistry {
     ///
     /// # Errors
     ///
-    /// [`WindowError`] unless it and that other are open, or if that has no room. Nothing changes then.
+    /// [`WindowError`] unless it and that other are open and show, or if that has no room. Nothing changes then.
     pub fn dragged(
         &mut self,
         instance: &InstanceId,
@@ -41,8 +41,7 @@ impl WindowRegistry {
             }
             DragEnd::Freed => self.arrangement.leave(instance),
             DragEnd::Onto { window, index } => {
-                self.window(instance)?;
-                self.window(window)?;
+                self.check_tabs(instance, window)?;
                 self.arrangement.merge(instance, window, *index)?;
             }
             DragEnd::Nothing => {}
@@ -70,16 +69,24 @@ impl WindowRegistry {
     ///
     /// # Errors
     ///
-    /// [`WindowError`] unless both are open, or if the frame has as many tabs as it may.
+    /// [`WindowError`] unless both are open and neither is hidden, or if the frame has as many tabs as it may.
     pub fn tab(
         &mut self,
         instance: &InstanceId,
         onto: &InstanceId,
         index: Option<usize>,
     ) -> Result<(), WindowError> {
-        self.window(instance)?;
-        self.window(onto)?;
+        self.check_tabs(instance, onto)?;
         Ok(self.arrangement.tab(instance, onto, index)?)
+    }
+
+    /// Checks that the windows of `instance` and `onto` are open, and neither is hidden.
+    fn check_tabs(&self, instance: &InstanceId, onto: &InstanceId) -> Result<(), WindowError> {
+        for one in [instance, onto] {
+            self.window(one)?;
+            self.check_shows(one)?;
+        }
+        Ok(())
     }
 
     /// Takes the window of `instance` out of the frame it shares, if it does.
@@ -117,12 +124,45 @@ impl WindowRegistry {
         self.arrangement.join(ours);
     }
 
-    /// Where those of `shown` are that are at their own places, each frame once.
+    /// Notes whether the window of `instance` is hidden, also while it is still opening. A hidden one belongs
+    /// with no other: it leaves the frame it shares, or its group.
+    pub fn hide(&mut self, instance: &InstanceId, hidden: bool) {
+        if let Some(entry) = self.windows.get_mut(instance) {
+            entry.hidden = hidden;
+            if hidden {
+                self.arrangement.remove(instance);
+            }
+        }
+    }
+
+    /// Whether the window of `instance` is hidden.
+    #[must_use]
+    pub fn is_hidden(&self, instance: &InstanceId) -> bool {
+        (self.windows.get(instance)).is_some_and(|entry| entry.hidden)
+    }
+
+    /// Checks that the window of `instance` is not hidden.
+    ///
+    /// # Errors
+    ///
+    /// [`WindowError::Hidden`] if it is.
+    pub fn check_shows(&self, instance: &InstanceId) -> Result<(), WindowError> {
+        if self.is_hidden(instance) {
+            Err(WindowError::Hidden(instance.clone()))
+        } else {
+            Ok(())
+        }
+    }
+
+    /// Where those of `shown` are that are at their own places, each frame once, less any that hid since.
     fn places(&self, shown: &[InstanceId]) -> Places {
         let shown = shown.iter().map(|one| self.arrangement.known_as(one));
-        let place = |instance: &InstanceId| match self.windows.get(instance)?.state {
-            Lifecycle::Open(state) if !state.is_away() => Some((instance.clone(), state.seen)),
-            _ => None,
+        let place = |instance: &InstanceId| {
+            let entry = self.windows.get(instance).filter(|entry| !entry.hidden)?;
+            match entry.state {
+                Lifecycle::Open(state) if !state.is_away() => Some((instance.clone(), state.seen)),
+                _ => None,
+            }
         };
         shown.filter_map(place).collect()
     }

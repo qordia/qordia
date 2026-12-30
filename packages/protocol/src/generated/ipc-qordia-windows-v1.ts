@@ -76,7 +76,7 @@ export interface WindowInfo {
    */
   tabs: string[];
   /**
-   * Whether it shows, neither behind another tab of its frame nor minimised.
+   * Whether it shows: not hidden, nor minimised, nor behind another tab of its frame.
    */
   shown: boolean;
   state: WindowState;

@@ -2,6 +2,7 @@
 
 mod asked;
 mod called;
+mod hiding;
 mod monitors;
 mod opened;
 mod tabbed;

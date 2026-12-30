@@ -79,7 +79,8 @@ A page that uses Ctrl+Tab, Ctrl with a digit or F6 itself keeps them, if it canc
 ### What tabs do
 
 - The title bar, the taskbar and Alt+Tab show the title and the icon of the tab in front, and the title bar
-  shows its [channel](fdc3.md#the-channel-of-a-window).
+  shows its [channel](fdc3.md#the-channel-of-a-window). An app's title is the same in each of its tabs, unless
+  the app has [each take the title of its page](platform.md#open-an-app-at-a-route).
 - A page goes on as it moves between windows: it is not loaded again, and keeps what it holds, its
   connections and its FDC3 listeners.
 - A page behind another tab is hidden, as in a browser: its timers run about once a second, and it draws
@@ -120,7 +121,7 @@ app its own window back. The [team file](manifest.md#team-defaults) can set all 
 ## In an app
 
 `windows.current()` and `windows.list()` say which windows each is snapped to, which are tabs of the same
-window, and whether it is `shown`: in front, and not minimised. `window.arranged` tells when the first two
+window, and whether it is `shown`: in front, and neither minimised nor hidden. `window.arranged` tells when the first two
 change, and `window.stateChanged` when the last does:
 
 ```js
@@ -169,7 +170,7 @@ These calls say why they cannot, by the `code` of their error:
 
 | `code` | Why |
 |---|---|
-| `conflict` | The user is dragging a window. To snap: there is no room, or a window is minimised, maximised, snapped by Windows itself or on another virtual desktop. For tabs: the user cannot change the size of one, or the app does not control every tab |
+| `conflict` | The user is dragging a window, or one is [hidden](platform.md#hide-a-window). To snap: there is no room, or a window is minimised, maximised, snapped by Windows itself or on another virtual desktop. For tabs: the user cannot change the size of one, or the app does not control every tab |
 | `unavailable` | Windows do not snap together, or have no tabs: on macOS and Linux, or as a [setting](#settings) or machine policy has it |
 | `limit_exceeded` | The group has 32 windows, or the window 32 tabs |
 | `permission_denied` | The app does not control both |
@@ -180,3 +181,5 @@ be snapped or be a tab, or the other window has closed, it opens where any other
 
 [Agents](agents.md) snap no windows, make no tabs and move no groups. A runtime from before these calls
 refuses them, and opens or moves a window as if `snapTo`, `tabWith` and `group` were not there.
+
+Several tabs may be of one app, each at [a route of its own](platform.md#open-an-app-at-a-route).

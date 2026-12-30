@@ -243,7 +243,6 @@ fn each_command_is_the_agents_own_business_or_a_tool_or_refused() {
     for (command, tool) in [
         (Command::ListApps, "find_apps"),
         (Command::ListWindows, "list_windows"),
-        (Command::LaunchApp, "open_app"),
         (Command::Fdc3ChooseIntent, "raise_intent"),
         (Command::SaveWorkspace, "save_workspace"),
         (Command::RestoreWorkspace, "restore_workspace"),
@@ -268,6 +267,7 @@ fn each_command_is_the_agents_own_business_or_a_tool_or_refused() {
     for command in [
         Command::KeptCopy,
         Command::SetThemeMode,
+        Command::ShowWindow,
         Command::MinimizeWindow,
         Command::MaximizeWindow,
         Command::RestoreWindow,
@@ -317,12 +317,16 @@ fn a_tool_reads_only_the_channels_that_the_agent_declares() {
 }
 
 #[test]
-fn an_agent_opens_no_window_beside_another_and_moves_no_group() {
+fn an_agent_opens_a_window_at_no_route_and_beside_no_other_and_moves_no_group() {
     let grant = grant(&[]);
     let beside = json!({ "snapTo": { "instanceId": "me", "side": "left" } });
     assert_eq!(asks(&grant, Command::LaunchApp, &beside), "never");
     let with = json!({ "tabWith": "me" });
     assert_eq!(asks(&grant, Command::LaunchApp, &with), "never");
+    let at = json!({ "route": "/orders" });
+    assert_eq!(asks(&grant, Command::LaunchApp, &at), "never");
+    let plain = json!({ "appId": "chart", "size": { "width": 300, "height": 200 }, "route": null });
+    assert_eq!(asks(&grant, Command::LaunchApp, &plain), "open_app");
     let along = |group: bool| json!({ "instanceId": "me", "group": group });
     assert_eq!(asks(&grant, Command::MoveWindow, &along(true)), "never");
     assert_eq!(asks(&grant, Command::MoveWindow, &along(false)), "own");

@@ -37,13 +37,13 @@ impl Limit {
             Self::ProviderBytes => 256 * 1024,
             Self::SignatureBytes | Self::ProxyHeadBytes => 16 * 1024,
             Self::PolicyEntryBytes | Self::RuntimeChannelBytes => 4096,
-            Self::EndpointKeyLength => 2048,
+            Self::EndpointKeyLength | Self::RouteBytes => 2048,
             Self::BundlePathBytes
             | Self::ErrorMessageChars
             | Self::IconSide
             | Self::ToolDescriptionChars => 1024,
             Self::IdLength | Self::DocumentKeyBytes => 256,
-            Self::EndpointToolNameLength | Self::ModelNameLength => 128,
+            Self::EndpointToolNameLength | Self::ModelNameLength | Self::PageTitleChars => 128,
             Self::ApprovalTextChars => 120,
             Self::DeskIdLength => 100,
             Self::SettingNameLength

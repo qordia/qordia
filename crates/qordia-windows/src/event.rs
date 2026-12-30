@@ -1,5 +1,7 @@
 //! What the host reports of windows.
 
+use core::fmt;
+
 use qordia_core::InstanceId;
 use qordia_types::windows_v1 as wire;
 
@@ -72,6 +74,13 @@ pub enum HostEvent {
         /// How.
         how: PageFailure,
     },
+    /// The page of a window whose spec has `page_title` has another title.
+    Titled {
+        /// Its instance.
+        instance: InstanceId,
+        /// As the page has it, or `None` if the page has none, or is not the app's own.
+        title: Option<PageTitle>,
+    },
     /// The window was made again, as the runtime asked.
     Rebuilt(InstanceId),
     /// The user answered the question about the window.
@@ -97,6 +106,17 @@ pub enum HostEvent {
     },
     /// The host cannot show the window as a tab of the frame it shares.
     NotTab(InstanceId),
+}
+
+/// What a page calls itself.
+#[derive(Clone, PartialEq, Eq)]
+pub struct PageTitle(pub String);
+
+/// Without the title, which may say who the user deals with, as logs show this.
+impl fmt::Debug for PageTitle {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("PageTitle(..)")
+    }
 }
 
 /// What a user picks in the system menu of a window.
@@ -166,6 +186,7 @@ impl HostEvent {
             | Self::Closed(instance)
             | Self::CloseRequested(instance)
             | Self::PageFailed { instance, .. }
+            | Self::Titled { instance, .. }
             | Self::Rebuilt(instance)
             | Self::NotTab(instance)
             | Self::TabAsked { instance, .. }

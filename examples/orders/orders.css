@@ -1,0 +1,16 @@
+body {
+  margin: 1.5rem;
+  background: var(--q-color-surface);
+  color: var(--q-color-text);
+  font-family: system-ui, sans-serif;
+}
+
+table {
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 0.4rem 1.2rem 0.4rem 0;
+  text-align: start;
+}

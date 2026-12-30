@@ -1591,9 +1591,62 @@ pub struct WindowOptions {
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub show_channel: ::std::option::Option<bool>,
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub title: ::std::option::Option<WindowTitle>,
     ///Initial width in logical pixels.
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub width: ::std::option::Option<i64>,
+}
+///What the title bar, the tab and the taskbar call a window of the app: `app`, the app's `title`, or `page`, the title of the page it shows, as `document.title` has it, which suits an app whose windows show different things. A page that has no title, or that is on another origin than the app's, as when it signs in, leaves the app's. Defaults to `app`.
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd,
+)]
+pub enum WindowTitle {
+    #[serde(rename = "app")]
+    App,
+    #[serde(rename = "page")]
+    Page,
+}
+impl ::std::fmt::Display for WindowTitle {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::App => f.write_str("app"),
+            Self::Page => f.write_str("page"),
+        }
+    }
+}
+impl ::std::str::FromStr for WindowTitle {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "app" => Ok(Self::App),
+            "page" => Ok(Self::Page),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str> for WindowTitle {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for WindowTitle {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
 }
 ///A named set of apps to open together.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]

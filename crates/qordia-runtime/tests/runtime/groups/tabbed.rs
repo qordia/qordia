@@ -18,7 +18,7 @@ use crate::layouts::CHANNEL;
 use crate::support::{Answered, desk_for, fixture_with};
 
 /// The app of `by` makes the window of `instance` a tab of the frame of `onto`.
-fn tab(
+pub(super) fn tab(
     desk: &Desk,
     by: &InstanceId,
     instance: &InstanceId,
@@ -36,7 +36,7 @@ fn untab(desk: &Desk, by: &InstanceId, instance: &InstanceId, position: &Value) 
 }
 
 /// The user asks `what` of the window of `instance`.
-fn ask(desk: &Desk, instance: &InstanceId, what: TabAsk) {
+pub(super) fn ask(desk: &Desk, instance: &InstanceId, what: TabAsk) {
     let instance = instance.clone();
     report(desk, &HostEvent::TabAsked { instance, what });
 }
@@ -48,7 +48,7 @@ fn drop_on(desk: &Desk, instance: &InstanceId, onto: &InstanceId, index: Option<
 }
 
 /// The window of `instance` as the dock `dock` has it.
-fn info(desk: &Desk, dock: &InstanceId, instance: &InstanceId) -> Value {
+pub(super) fn info(desk: &Desk, dock: &InstanceId, instance: &InstanceId) -> Value {
     let listed = desk.call(dock, Command::ListWindows, &json!({})).ok();
     let mut windows = listed.as_array().unwrap().iter();
     let found = windows.find(|window| window["instanceId"] == instance.as_str());
@@ -72,7 +72,7 @@ fn out(desk: &Desk) -> (InstanceId, Out) {
 }
 
 /// The desk of [`apart`], whose chart is a tab of the frame of the blotter, in front.
-fn shared() -> (Desk, InstanceId, [InstanceId; 2]) {
+pub(super) fn shared() -> (Desk, InstanceId, [InstanceId; 2]) {
     let (desk, dock, windows) = apart();
     let [blotter, chart] = &windows;
     assert_eq!(tab(&desk, &dock, chart, blotter, None).ok(), Value::Null);

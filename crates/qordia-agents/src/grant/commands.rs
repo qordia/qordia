@@ -25,10 +25,7 @@ impl Grant {
         match command {
             Command::ListApps => self.desk(DeskTool::FindApps),
             Command::ListWindows => self.desk(DeskTool::ListWindows),
-            // The desk's groups are its user's.
-            Command::LaunchApp if !args["snapTo"].is_null() || !args["tabWith"].is_null() => {
-                Asked::Never
-            }
+            Command::LaunchApp if !opens_plainly(args) => Asked::Never,
             Command::MoveWindow if args["group"] == true => Asked::Never,
             Command::LaunchApp => self.desk(DeskTool::OpenApp),
             Command::Fdc3ChooseIntent => self.choosing(),
@@ -86,6 +83,15 @@ impl Grant {
 fn is_about_others(args: &Value, me: &InstanceId) -> bool {
     let is_other = |field, own| args.get(field).is_some_and(|it| !it.is_null() && it != own);
     is_other("instanceId", me.as_str()) || is_other("scope", "app")
+}
+
+/// Whether `args` open a window with nothing but its place and size. Its user does not see the rest in an
+/// approval, such as a route, whose page may do something as it loads, and the desk's groups are theirs.
+fn opens_plainly(args: &Value) -> bool {
+    let mut args = args.as_object().into_iter().flatten();
+    args.all(|(key, value)| {
+        value.is_null() || matches!(key.as_str(), "appId" | "position" | "size")
+    })
 }
 
 /// Whether the notification in `args` has buttons, or a context that modules may give it some for.

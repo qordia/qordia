@@ -2,7 +2,7 @@
 
 use qordia_core::{AppId, InstanceId, lock};
 use qordia_manifest::App;
-use qordia_permissions::Principal;
+use qordia_permissions::{Principal, check_window};
 use qordia_types::windows_v1 as wire;
 use qordia_windows::{Corner, Position, Side, Size, Spot, WindowError, move_together};
 use serde::Deserialize;
@@ -12,7 +12,7 @@ use super::Runtime;
 use super::asked::Beside;
 use crate::error::RuntimeError;
 use crate::runtime::calls::read;
-use crate::runtime::windows::Start;
+use crate::runtime::opening::Start;
 
 /// How a window belongs to another as soon as it is open.
 #[derive(Debug)]
@@ -27,6 +27,7 @@ pub(in crate::runtime) enum Joins {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Opens {
+    route: Option<String>,
     position: Option<wire::Position>,
     size: Option<wire::Size>,
     snap_to: Option<wire::SnapTo>,
@@ -61,8 +62,13 @@ impl Runtime {
         args: &Value,
     ) -> Result<Start, RuntimeError> {
         let opens: Opens = read(args)?;
+        if opens.route.is_some() {
+            // A page of another app may do something as it loads, for the user signed in there.
+            check_window(who, app)?;
+        }
         let position = opens.position.map(Position::try_from).transpose()?;
         let start = Start {
+            route: opens.route,
             spot: position.map(Spot::Position),
             size: opens.size.map(Size::try_from).transpose()?,
             ..Start::default()

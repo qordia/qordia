@@ -43,6 +43,32 @@ describe('windows', () => {
     });
   });
 
+  it('opens a window at a route of its app, and at none that leaves it', async () => {
+    const { blotter, chart } = await apps();
+
+    const opened = await chart.windows.open('blotter', { route: '#/orders' });
+
+    expect(opened.appId).toBe('blotter');
+    const away = chart.windows.open('blotter', { route: 'https://evil.example/' });
+    await expect(away).rejects.toMatchObject({ name: 'QordiaError', code: 'invalid_input' });
+    expect(await blotter.windows.list()).toHaveLength(2);
+  });
+
+  it("lists and controls only the app's own windows without windows.manage", async () => {
+    const { blotter, chart } = await apps();
+    const other = await chart.windows.current();
+
+    const own = await blotter.windows.list();
+
+    expect(own.map((window) => window.appId)).toEqual(['blotter']);
+    expect(await chart.windows.list()).toHaveLength(2);
+    const denied = { name: 'QordiaError', code: 'permission_denied' };
+    await expect(blotter.windows.close(other.instanceId)).rejects.toMatchObject(denied);
+    await expect(blotter.windows.open('chart')).rejects.toMatchObject(denied);
+  });
+});
+
+describe('the state of a window', () => {
   it('minimises, maximises and restores a window, which says so', async () => {
     const { chart } = await apps();
     const size = { width: 300, height: 500 };
@@ -61,17 +87,18 @@ describe('windows', () => {
     expect(windows.find((window) => window.instanceId === instanceId)).toMatchObject({ size });
   });
 
-  it("lists and controls only the app's own windows without windows.manage", async () => {
-    const { blotter, chart } = await apps();
-    const other = await chart.windows.current();
+  it('hides a window and shows it again, which says so', async () => {
+    const { chart } = await apps();
+    const { instanceId } = await chart.windows.open('blotter');
+    const heard: boolean[] = [];
+    await chart.events.on('window.stateChanged', ({ window }) => heard.push(window.shown));
 
-    const own = await blotter.windows.list();
+    await chart.windows.hide(instanceId);
+    await chart.windows.show(instanceId);
+    await chart.windows.hide(instanceId);
+    await chart.windows.focus(instanceId);
 
-    expect(own.map((window) => window.appId)).toEqual(['blotter']);
-    expect(await chart.windows.list()).toHaveLength(2);
-    const denied = { name: 'QordiaError', code: 'permission_denied' };
-    await expect(blotter.windows.close(other.instanceId)).rejects.toMatchObject(denied);
-    await expect(blotter.windows.open('chart')).rejects.toMatchObject(denied);
+    expect(heard).toEqual([false, true, false, true]);
   });
 });
 

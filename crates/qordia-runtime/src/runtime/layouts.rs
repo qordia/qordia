@@ -14,8 +14,8 @@ use qordia_modules::Slot;
 use super::Runtime;
 use super::answers::Answer;
 use super::calls::need;
+use super::opening::Start;
 use super::saving::Save;
-use super::windows::Start;
 use crate::error::RuntimeError;
 
 /// How long windows have to finish opening or closing before the desk goes on without them.
@@ -286,7 +286,13 @@ impl Runtime {
         by: Option<&AppId>,
     ) -> Result<(), RuntimeError> {
         let app = self.app_of(instance)?;
+        let mut route = window.route.clone();
+        if let Some(Err(refusal)) = route.as_deref().map(|route| app.source.at(route)) {
+            tracing::info!(app = %app.id, %refusal, "a window opens on its app's first page");
+            route = None;
+        }
         let start = Start {
+            route,
             spot: place.map(|(corner, _)| Spot::Corner(corner)),
             size: place.map(|(_, size)| size),
             maximised: window.maximised.unwrap_or(false),

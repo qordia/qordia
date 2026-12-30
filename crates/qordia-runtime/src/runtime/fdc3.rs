@@ -8,7 +8,7 @@ use qordia_core::{AppId, InstanceId, lock};
 use qordia_fdc3::{Agent, Input, Launch, Outbox, Rejection, Ticket};
 
 use super::Runtime;
-use super::windows::Start;
+use super::opening::Start;
 use crate::error::RuntimeError;
 
 impl Runtime {

@@ -3,60 +3,18 @@
 use std::collections::BTreeSet;
 
 use qordia_audit::Event as Audited;
-use qordia_core::{AppId, InstanceId, Timestamp, lock};
-use qordia_manifest::{App, AppSource, LocalMode};
+use qordia_core::{AppId, InstanceId, lock};
+use qordia_manifest::App;
 use qordia_permissions::{Principal, check_window};
 use qordia_types::windows_v1::{WindowEvent, WindowEventType, WindowInfo};
-use qordia_windows::{
-    Change, Content, HostEvent, Keyboard, Kind, MenuPick, Size, Spot, Storage, Style, Window,
-    WindowSpec,
-};
+use qordia_windows::{Change, HostEvent, MenuPick, Spot, Window};
 use qordia_workspace::UserKey;
-use serde_json::Value;
 
 use super::Runtime;
-use super::agents::approval_wait;
 use super::grouping::Joins;
+use super::opening::{Owned, Start};
 use crate::error::RuntimeError;
 use crate::events::Event;
-
-/// What a new window starts with. What is missing comes from the window system and the manifest.
-#[derive(Debug, Default)]
-pub(super) struct Start {
-    pub(super) spot: Option<Spot>,
-    pub(super) size: Option<Size>,
-    pub(super) maximised: bool,
-    /// What its app kept when it was saved.
-    pub(super) state: Option<Value>,
-    /// The agent that opens it, if one does.
-    pub(super) by: Option<AppId>,
-    /// The window that it opens with.
-    pub(super) joins: Option<Joins>,
-}
-
-/// What belongs to a window of an app, or of a module.
-pub(super) struct Owned {
-    /// Whose session it opened in.
-    pub(super) user: UserKey,
-    /// What its app keeps for when it is restored.
-    pub(super) state: Option<Value>,
-    /// When the desk asked for it, until its page first joins the agent.
-    pub(super) asked: Option<Timestamp>,
-    /// The window that it opens with.
-    pub(super) joins: Option<Joins>,
-}
-
-impl Owned {
-    /// What belongs to a window of `user`'s that is not restored.
-    pub(super) const fn by(user: UserKey) -> Self {
-        Self {
-            user,
-            state: None,
-            asked: None,
-            joins: None,
-        }
-    }
-}
 
 impl Runtime {
     /// Reserves an instance of `app` and asks the host for its window.
@@ -89,10 +47,11 @@ impl Runtime {
                 return Err(RuntimeError::UnknownApp(app.id.clone()));
             }
             let owned = Owned {
-                user,
+                route: start.route,
                 state: start.state,
                 asked: Some(self.ports.clock.now()),
                 joins: start.joins.or(spec.tab.then_some(Joins::Frame(None))),
+                ..Owned::by(user)
             };
             lock(&self.owned).insert(instance.clone(), owned);
             if let Some(by) = &start.by {
@@ -110,58 +69,6 @@ impl Runtime {
             self.registry().release(instance)?;
         }
         asked
-    }
-
-    /// The window of `app`, as `instance`, where it is to `start`.
-    ///
-    /// # Errors
-    ///
-    /// [`RuntimeError::NoWindows`] for an app that runs outside the desk.
-    pub(super) fn app_spec(
-        &self,
-        app: &App,
-        instance: &InstanceId,
-        start: &Start,
-    ) -> Result<WindowSpec, RuntimeError> {
-        let content =
-            content(&app.source).ok_or_else(|| RuntimeError::NoWindows(app.id.clone()))?;
-        let is_tab = self.registry().arrangement().tabs(instance).is_some();
-        Ok(WindowSpec {
-            kind: Kind::App,
-            app: app.id.clone(),
-            approval_wait: approval_wait(app),
-            instance: instance.clone(),
-            key: app.key.clone(),
-            title: app.title.clone(),
-            content,
-            storage: self.storage(app.session.clone()),
-            protection: self.protection_of(app.into()),
-            copy_notice: self.copy_notice(app.into()),
-            spot: start.spot,
-            size: start.size.unwrap_or(app.size),
-            maximised: start.maximised,
-            tab: is_tab || matches!(start.joins, Some(Joins::Frame(_))),
-            resizable: app.resizable,
-            keyboard: if start.by.is_none() {
-                Keyboard::AtOnce
-            } else {
-                // The user is at work in another.
-                Keyboard::Later
-            },
-            style: Style::NORMAL,
-            theme: if app.themed { self.page_theme() } else { None },
-            // Apps paint their own pages, as they do anywhere else.
-            translucent: false,
-        })
-    }
-
-    /// Where the pages of an app or module of `session` keep what they store: off the disk when the
-    /// desk's layouts and state are.
-    pub(super) fn storage(&self, session: Option<String>) -> Storage {
-        Storage {
-            session,
-            private: self.manifest.state().local == LocalMode::Memory,
-        }
     }
 
     /// The open app windows `who` may control.
@@ -260,6 +167,7 @@ impl Runtime {
             },
             HostEvent::TabAsked { instance, what } => self.tab_asked(instance, what),
             HostEvent::NotTab(instance) => self.not_tab(instance),
+            HostEvent::Titled { instance, title } => self.page_titled(instance, title.as_ref()),
             HostEvent::DragBegan(_) => self.drag_began(),
             HostEvent::DragEnded { instance, end } => self.drag_ended(instance, end),
             _ => {}
@@ -376,15 +284,5 @@ impl Runtime {
         let owned = lock(&self.owned);
         instances.retain(|instance| owned.get(instance).is_some_and(|o| o.user == *user));
         instances
-    }
-}
-
-fn content(source: &AppSource) -> Option<Content> {
-    match source {
-        AppSource::Remote(url) => Some(Content::Remote(url.clone())),
-        AppSource::Bundle { entry, .. } => Some(Content::Bundle {
-            path: entry.clone(),
-        }),
-        AppSource::Bridge => None,
     }
 }

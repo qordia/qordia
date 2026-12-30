@@ -31,6 +31,8 @@ pub struct WindowSpec {
     pub key: AppKey,
     /// Window title.
     pub title: String,
+    /// Whether the host reports the titles of its pages, with [`crate::HostEvent::Titled`].
+    pub page_title: bool,
     /// What the window shows.
     pub content: Content,
     /// Where its pages keep their cookies and storage.

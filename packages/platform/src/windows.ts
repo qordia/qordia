@@ -20,6 +20,14 @@ export interface Placement {
 /** How a window opens. */
 export interface OpenOptions extends Placement {
   /**
+   * Where in the app it opens, as a link on the app's first page would have it: `/orders/5`, `?view=orders`
+   * or `#/orders`. It stays on the app's own scheme, host and port, and an app from the desk's folder has one
+   * page, so its routes begin with `?` or `#`. Another app's route needs `windows.manage` too.
+   *
+   * It is saved with workspaces, which a team may share, so put no secret in it.
+   */
+  route?: string;
+  /**
    * Opens it at a side of another window that this app controls, and snapped to it. Not together with
    * `position`. If it cannot be snapped there now, or the other window has closed, it opens on its own, and
    * its `snapped` is empty.
@@ -65,7 +73,7 @@ export interface Windows {
    */
   move(instanceId: string, position: Position, options?: { group?: boolean }): Promise<void>;
   resize(instanceId: string, size: Size): Promise<void>;
-  /** Brings a window to the front, also of the frame that it shares, with the keyboard. */
+  /** Brings a window to the front, also of the frame that it shares, with the keyboard. Shows a hidden one. */
   focus(instanceId: string): Promise<void>;
   /**
    * Snaps a window to `side` of the window `to`: it goes there, past any other of the group that is in the
@@ -97,6 +105,14 @@ export interface Windows {
    * shares none. Rejects with the code `conflict` while the user is dragging a window.
    */
   untab(instanceId: string, position?: Position): Promise<void>;
+  /**
+   * Hides a window from the screen and the taskbar, while its page runs on. It leaves the windows it is
+   * snapped to and the frame it shares, which rejects with the code `conflict` while the user is dragging a
+   * window. Until it shows, it cannot be snapped, made a tab, minimised, maximised or restored.
+   */
+  hide(instanceId: string): Promise<void>;
+  /** Shows a hidden window where it was, and leaves the keyboard where it is. `focus` shows one too. */
+  show(instanceId: string): Promise<void>;
   /** Minimises a window, with those it is snapped to, as its title bar's button does. */
   minimize(instanceId: string): Promise<void>;
   /** Has a window fill its monitor, with the keyboard, as its title bar's button does. */
@@ -117,9 +133,10 @@ export interface Windows {
 export function createWindows(connection: Connection): Windows {
   return {
     apps: () => connection.invoke('list_apps'),
-    open: (appId, { position, size, snapTo, tabWith } = {}) =>
+    open: (appId, { route, position, size, snapTo, tabWith } = {}) =>
       connection.invoke('launch_app', {
         appId,
+        route,
         position: position && wholePosition(position),
         size: size && wholeSize(size),
         snapTo,
@@ -139,6 +156,8 @@ export function createWindows(connection: Connection): Windows {
         instanceId,
         position: position && wholePosition(position),
       }),
+    hide: (instanceId) => connection.invoke('show_window', { instanceId, shown: false }),
+    show: (instanceId) => connection.invoke('show_window', { instanceId, shown: true }),
     minimize: (instanceId) => connection.invoke('minimize_window', { instanceId }),
     maximize: (instanceId) => connection.invoke('maximize_window', { instanceId }),
     restore: (instanceId) => connection.invoke('restore_window', { instanceId }),

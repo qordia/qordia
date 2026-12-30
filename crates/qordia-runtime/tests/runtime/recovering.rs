@@ -18,7 +18,7 @@ use crate::support::{Desk, desk, desk_with_sign_in, sign_in};
 /// Longer than the first wait, and than a tick.
 const SOON: Duration = Duration::from_millis(1500);
 
-fn fail(desk: &Desk, instance: &InstanceId, how: PageFailure) {
+pub(crate) fn fail(desk: &Desk, instance: &InstanceId, how: PageFailure) {
     let instance = instance.clone();
     let failed = HostEvent::PageFailed { instance, how };
     desk.runtime.on_host_event(&failed).unwrap();

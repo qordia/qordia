@@ -44,7 +44,9 @@ impl Runtime {
         let target = self.target(me, who, asked.instance_id)?;
         match command {
             Command::CloseWindow => host.close(&target)?,
+            Command::ShowWindow => self.show_app(&target, need(asked.shown, "shown")?)?,
             Command::FocusWindow => {
+                self.show_for(me, &target)?;
                 self.show_tab(&target);
                 host.focus(&target)?;
             }
@@ -85,6 +87,7 @@ impl Runtime {
     ) -> Result<(), RuntimeError> {
         let asked: Asked = read(args)?;
         let target = self.app_window(who, &need(asked.instance_id, "instanceId")?)?;
+        self.registry().check_shows(&target)?;
         if !matches!(command, Command::TabWindow | Command::UntabWindow) {
             self.check_frame(who, &target)?;
         }

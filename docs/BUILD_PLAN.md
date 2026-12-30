@@ -1839,9 +1839,20 @@ Tasks:
 - `docs/moving-to-qordia.md`: the table above, with an example for each row, how to turn a shell's configuration into `qordia.json`, and how to run both desks side by side while moving. It names no vendor and shows no code of one.
 - A desk of the examples that has one app on several routes, as tabs.
 
+Design, approved on 30 December 2026, before the team's list came:
+- **Routes.** `windows.open(appId, { route })` takes what a link on the app's first page would have, and stays on the scheme, user, host and port of the entry, or on a bundle's one page. The layout keeps it. A window whose app has moved since opens on the first page. Another app's route needs `windows.manage`, and agents open none. A route is not in `workspaces` of the manifest, nor in `WindowInfo`.
+- **Titles.** `"window": { "title": "page" }` in an app's entry gives its windows the titles of their pages, at most once a second, cut to 128 characters and without those that nobody sees. A page with no title, or on another origin, leaves the app's. Other apps, agents and approvals know a window by the app's title only.
+- **The guide** says "not yet" where there is no way. The list decides whether these are built: changing or removing a notification, `window.open` for the app's own pages and for the user's browser, and asking before a window with unsaved work closes.
+- A button of a notification comes back to the window that made it, with `app` and its `instanceId`, so hearing of a press needs nothing new. Keys of one app are its page's own.
+
+The team's list came on 30 December 2026. Of what it has, only hiding a window had no way:
+- **Hiding.** `windows.hide` and `windows.show`, over the `show_window` that modules had. A hidden window leaves its group or its frame, its page runs on, and layouts do not keep it. `windows.focus` shows it too. Agents may neither hide a window nor show a hidden one.
+- **Finding out which desk it is** is `fdc3.getInfo`, with no call of our own. The guide warns that a check for the old container says no here.
+- None of what the guide says "not yet" to is on the list, so none of it is built.
+
 Acceptance:
-- [ ] Each call on the team's list has a row in the guide, with a Qordia way or a plain "not yet".
-- [ ] An app with three routes opens as three tabs, and comes back so.
+- [x] Each call on the team's list has a row in the guide, with a Qordia way or a plain "not yet". (`docs/moving-to-qordia.md`.)
+- [x] An app with three routes opens as three tabs, and comes back so. (`tools/windows/routes.mjs`, part of `pnpm test:windows`.)
 
 Prompt:
 ```

@@ -32,6 +32,7 @@ mod menus;
 mod notifier;
 mod own_pages;
 mod pages;
+mod placing;
 mod plugin;
 mod protect;
 mod remaking;
@@ -51,6 +52,7 @@ mod system_menu;
 #[cfg(windows)]
 mod tabs;
 mod theme;
+mod titles;
 mod tray;
 mod usage;
 mod webview;

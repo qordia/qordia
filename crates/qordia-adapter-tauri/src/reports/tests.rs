@@ -20,6 +20,32 @@ fn a_window_that_keeps_changing_is_looked_at_once() {
     assert_eq!(reports.take().news, news);
 }
 
+#[test]
+fn only_the_last_title_of_a_page_is_news() {
+    let (reports, ids) = (Reports::default(), SequentialIdGen::new());
+    let (a, b) = (InstanceId::generate(&ids), InstanceId::generate(&ids));
+    let titled = |title: &str| News::Titled(Some(PageTitle(title.to_owned())));
+    for (instance, text) in [(&a, "1"), (&b, "1"), (&a, "2"), (&a, "3")] {
+        reports.add(instance.clone(), titled(text));
+    }
+    assert_eq!(reports.take().news, [(b, titled("1")), (a, titled("3"))]);
+}
+
+#[test]
+fn only_changes_wait_for_more() {
+    let (reports, ids) = (Reports::default(), SequentialIdGen::new());
+    let a = InstanceId::generate(&ids);
+    for (news, gathers) in [
+        (News::Changed, true),
+        (News::Titled(None), true),
+        (News::Opened, false),
+        (News::Changed, false),
+    ] {
+        reports.add(a.clone(), news);
+        assert_eq!(lock(&reports.pending).gathers(), gathers);
+    }
+}
+
 #[cfg(windows)]
 #[test]
 fn a_window_goes_to_the_last_channel_picked() {

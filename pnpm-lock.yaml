@@ -224,6 +224,16 @@ importers:
         specifier: 0.28.2
         version: 0.28.2
 
+  examples/orders:
+    dependencies:
+      '@qordia/platform':
+        specifier: workspace:*
+        version: link:../../packages/platform
+    devDependencies:
+      vite:
+        specifier: ^8.4.1
+        version: 8.4.1(@types/node@22.20.8)(esbuild@0.28.2)(yaml@2.9.1)
+
   modules/dock:
     devDependencies:
       '@finos/fdc3-standard':

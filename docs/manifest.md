@@ -115,9 +115,15 @@ or have spaces at either end.
 
 Qordia adds eight fields:
 - `window`: `width` and `height` in logical pixels (200 to 16384 wide, 150 to 16384 high;
-  1024 by 768 by default), `resizable` (default `true`), and `showChannel` (default `true`): whether
-  its windows [show their user channel](fdc3.md#the-channel-of-a-window). An app that uses no
-  channels sets it to `false`.
+  1024 by 768 by default), `resizable` (default `true`), `showChannel` and `title`.
+  - `showChannel` (default `true`): whether its windows
+    [show their user channel](fdc3.md#the-channel-of-a-window). An app that uses no channels sets it to
+    `false`.
+  - `title`: `app` (the default) for windows with the app's `title`, or `page` for windows that take the
+    title of the page they show, `document.title`, in the title bar, the tab and the taskbar. A window
+    follows its page at most once a second, shows at most 128 characters, and leaves out those that nobody
+    sees. While its page has no title, or is on another origin than the app, as when it signs in, it has the
+    app's title. So has a window that [an agent changed](agents.md), until its user goes to it.
 - `session`: shares cookies, storage and sign-ins with the other apps that name the same session.
   Without it, the app keeps its own, which no other app can read, even on the same address. See
   [apps are apart](data-protection.md#apps-are-apart).

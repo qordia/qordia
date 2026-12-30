@@ -118,7 +118,7 @@ fn described(text: &str, at: &str, issues: &mut Issues) {
     if !not_blank(text, at.to_owned(), DESCRIPTION_FIX, issues) {
         return;
     }
-    if let Some(odd) = text.chars().find(|&c| c.is_control() || is_unseen(c)) {
+    if let Some(odd) = text.chars().find(|&c| is_unseen(c)) {
         let problem = format!("it holds U+{:04X}, which people do not see", u32::from(odd));
         let fix = "remove it, and keep the description on one line";
         issues.push(Issue::new(at, problem, fix));
@@ -128,13 +128,15 @@ fn described(text: &str, at: &str, issues: &mut Issues) {
     within(at, text.chars().count(), limit, &fix, issues);
 }
 
-/// Whether `c` shows nothing, so text may hide in it: Unicode's `Default_Ignorable_Code_Point`,
-/// and its line and paragraph separators.
+/// Whether `c` shows nothing, so text may hide in it: a control character, one of Unicode's
+/// `Default_Ignorable_Code_Point`, or its line and paragraph separators.
 #[must_use]
 pub const fn is_unseen(c: char) -> bool {
     matches!(
         c,
-        '\u{ad}'
+        '\0'..='\u{1f}'
+            | '\u{7f}'..='\u{9f}'
+            | '\u{ad}'
             | '\u{34f}'
             | '\u{61c}'
             | '\u{115f}'..='\u{1160}'
