@@ -189,15 +189,20 @@ impl Known {
     }
 
     /// The window that has the keyboard after `holder`, once all is as in `plan`: one that the user drags out of
-    /// its frame, or else `holder` itself, unless it is closing. Then it is the one in front in its frame, or
-    /// the last one left of that.
-    pub(super) fn heir(&self, holder: Option<InstanceId>, plan: &Plan) -> Option<InstanceId> {
+    /// its frame, or else `holder` itself, unless it is closing or `is_hidden` says that an app hid it. Then it
+    /// is the one in front in its frame, or the last one left of that.
+    pub(super) fn heir(
+        &self,
+        holder: Option<InstanceId>,
+        is_hidden: impl Fn(&InstanceId) -> bool,
+        plan: &Plan,
+    ) -> Option<InstanceId> {
         let mut leaving = plan.leaving.iter();
         if let Some((held, _)) = leaving.find(|(_, out)| *out == Some(Out::Held)) {
             return Some(held.clone());
         }
         let holder = holder?;
-        if !self.closing.contains(&holder) {
+        if !self.closing.contains(&holder) && !is_hidden(&holder) {
             return Some(holder);
         }
         let label = self.lent.get(&holder)?;
@@ -205,7 +210,8 @@ impl Known {
         if let Some((_, tabs)) = frame {
             return Some(tabs.shown().clone());
         }
-        let mut leaving = plan.leaving.iter().map(|(left, _)| left);
+        let leaving = plan.leaving.iter().map(|(left, _)| left);
+        let mut leaving = leaving.filter(|left| !is_hidden(left));
         let left = leaving.find(|left| self.open.contains(*left) && self.has(label, left));
         left.cloned()
     }

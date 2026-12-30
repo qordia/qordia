@@ -20,6 +20,7 @@ use crate::brand::Brand;
 use crate::environment::answered;
 use crate::placing::{place, placed};
 use crate::seen::seen;
+use crate::showing::Hidden;
 use crate::{desk, pages};
 
 /// How long news gathers before it is reported: a frame at 60 Hz.
@@ -276,8 +277,11 @@ fn report<R: Runtime>(
     if closed || lost {
         pages::gone(app, instance);
     }
-    if closed && let Some(brand) = app.try_state::<Brand>() {
-        brand.pages.forget_stopped(instance);
+    if closed {
+        app.state::<Hidden>().note(instance, false);
+        if let Some(brand) = app.try_state::<Brand>() {
+            brand.pages.forget_stopped(instance);
+        }
     }
 }
 

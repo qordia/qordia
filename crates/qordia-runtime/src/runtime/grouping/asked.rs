@@ -188,11 +188,12 @@ impl Runtime {
         Ok((area, moved))
     }
 
-    /// The window of `instance`, which has to show at its own place, and not be aside.
+    /// The window of `instance`, which has to show at its own place, not hidden, and not be aside.
     pub(super) fn piece(
         &self,
         instance: &InstanceId,
     ) -> Result<(WindowState, Piece), RuntimeError> {
+        self.registry().check_shows(instance)?;
         let state = self.registry().window(instance)?.state;
         let piece = self.piece_of(instance, &state).filter(|_| !state.aside);
         Ok((state, piece.ok_or(RuntimeError::CannotSnap)?))

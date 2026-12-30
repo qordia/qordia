@@ -267,6 +267,7 @@ fn each_command_is_the_agents_own_business_or_a_tool_or_refused() {
     for command in [
         Command::KeptCopy,
         Command::SetThemeMode,
+        Command::ShowWindow,
         Command::MinimizeWindow,
         Command::MaximizeWindow,
         Command::RestoreWindow,

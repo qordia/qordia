@@ -105,7 +105,9 @@ impl Runtime {
         let was = holder.is_some();
         change(&mut holder);
         let shown = |instance: &InstanceId| {
-            self.module_shows(instance) || self.registry().app_of(instance).is_some()
+            let registry = self.registry();
+            let is_app = registry.app_of(instance).is_some();
+            (is_app && !registry.is_hidden(instance)) || self.module_shows(instance)
         };
         if self.viewer().is_err() || !holder.as_ref().is_some_and(shown) {
             *holder = None;

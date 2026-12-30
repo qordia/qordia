@@ -293,18 +293,39 @@ fn the_keyboard_stays_with_its_window_or_goes_to_what_shows_in_its_place() {
     let arrangement = sharing(&[&[&a, &b, &c]]);
     let plan = known.plan(&arrangement);
     lend(&mut known, &plan);
-    assert_eq!(known.heir(Some(b.clone()), &plan), Some(b.clone()));
+    assert_eq!(
+        known.heir(Some(b.clone()), |_| false, &plan),
+        Some(b.clone())
+    );
     let held = Plan {
         leaving: vec![(b.clone(), None), (c.clone(), Some(Out::Held))],
         ..Plan::default()
     };
-    assert_eq!(known.heir(Some(b.clone()), &held), Some(c.clone()));
+    assert_eq!(
+        known.heir(Some(b.clone()), |_| false, &held),
+        Some(c.clone())
+    );
+    // An app hides one, whose window is still open.
+    let hides_a = |instance: &InstanceId| *instance == a;
+    let without_a = known.plan(&sharing(&[&[&b, &c]]));
+    assert_eq!(
+        known.heir(Some(a.clone()), hides_a, &without_a),
+        Some(b.clone())
+    );
+    let apart = known.plan(&sharing(&[]));
+    assert_eq!(
+        known.heir(Some(a.clone()), hides_a, &apart),
+        Some(b.clone())
+    );
     known.closes(&a);
     let plan = known.plan(&arrangement);
-    assert_eq!(known.heir(Some(a.clone()), &plan), Some(b.clone()));
+    assert_eq!(
+        known.heir(Some(a.clone()), |_| false, &plan),
+        Some(b.clone())
+    );
     known.closes(&b);
     let plan = known.plan(&arrangement);
-    assert_eq!(known.heir(Some(b), &plan), Some(c));
+    assert_eq!(known.heir(Some(b), |_| false, &plan), Some(c));
 }
 
 #[test]

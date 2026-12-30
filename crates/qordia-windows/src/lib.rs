@@ -62,6 +62,9 @@ pub enum WindowError {
     /// The window is still opening.
     #[error("instance {0} is still opening")]
     StillOpening(InstanceId),
+    /// The window is hidden, and what was asked is only for one that shows.
+    #[error("the window of instance {0} is hidden, and has to show first")]
+    Hidden(InstanceId),
     /// The host reported that an open window opened again or failed to open.
     #[error("instance {0} is already open")]
     IllegalTransition(InstanceId),
@@ -108,7 +111,7 @@ impl Classify for WindowError {
             Self::Core(error) => error.code(),
             Self::DuplicateInstance(_) | Self::IllegalTransition(_) => ErrorCode::Internal,
             Self::UnknownInstance(_) => ErrorCode::NotFound,
-            Self::StillOpening(_) => ErrorCode::Conflict,
+            Self::StillOpening(_) | Self::Hidden(_) => ErrorCode::Conflict,
             Self::SizeOutOfRange { .. }
             | Self::PartOutOfRange { .. }
             | Self::PositionOutOfRange { .. }

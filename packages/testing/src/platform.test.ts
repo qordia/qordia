@@ -43,24 +43,6 @@ describe('windows', () => {
     });
   });
 
-  it('minimises, maximises and restores a window, which says so', async () => {
-    const { chart } = await apps();
-    const size = { width: 300, height: 500 };
-    const { instanceId, state } = await chart.windows.open('blotter', { size });
-    expect(state).toBe('normal');
-    const heard: string[] = [];
-    await chart.events.on('window.stateChanged', ({ window }) => heard.push(window.state));
-
-    await chart.windows.maximize(instanceId);
-    await chart.windows.minimize(instanceId);
-    await chart.windows.restore(instanceId);
-    await chart.windows.restore(instanceId);
-
-    expect(heard).toEqual(['maximized', 'minimized', 'maximized', 'normal']);
-    const windows = await chart.windows.list();
-    expect(windows.find((window) => window.instanceId === instanceId)).toMatchObject({ size });
-  });
-
   it('opens a window at a route of its app, and at none that leaves it', async () => {
     const { blotter, chart } = await apps();
 
@@ -83,6 +65,40 @@ describe('windows', () => {
     const denied = { name: 'QordiaError', code: 'permission_denied' };
     await expect(blotter.windows.close(other.instanceId)).rejects.toMatchObject(denied);
     await expect(blotter.windows.open('chart')).rejects.toMatchObject(denied);
+  });
+});
+
+describe('the state of a window', () => {
+  it('minimises, maximises and restores a window, which says so', async () => {
+    const { chart } = await apps();
+    const size = { width: 300, height: 500 };
+    const { instanceId, state } = await chart.windows.open('blotter', { size });
+    expect(state).toBe('normal');
+    const heard: string[] = [];
+    await chart.events.on('window.stateChanged', ({ window }) => heard.push(window.state));
+
+    await chart.windows.maximize(instanceId);
+    await chart.windows.minimize(instanceId);
+    await chart.windows.restore(instanceId);
+    await chart.windows.restore(instanceId);
+
+    expect(heard).toEqual(['maximized', 'minimized', 'maximized', 'normal']);
+    const windows = await chart.windows.list();
+    expect(windows.find((window) => window.instanceId === instanceId)).toMatchObject({ size });
+  });
+
+  it('hides a window and shows it again, which says so', async () => {
+    const { chart } = await apps();
+    const { instanceId } = await chart.windows.open('blotter');
+    const heard: boolean[] = [];
+    await chart.events.on('window.stateChanged', ({ window }) => heard.push(window.shown));
+
+    await chart.windows.hide(instanceId);
+    await chart.windows.show(instanceId);
+    await chart.windows.hide(instanceId);
+    await chart.windows.focus(instanceId);
+
+    expect(heard).toEqual([false, true, false, true]);
   });
 });
 

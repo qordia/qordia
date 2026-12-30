@@ -128,7 +128,7 @@ fn a_module_page_is_its_own() {
         ("an app's command", dock.as_str(), module_page(), TOKEN),
         ("the desk's hotkeys", &dock, module_page(), SHORTCUT),
         ("the module's label on a remote page", &dock, CHART, SHOW),
-        ("the app that shares the module's key", &app, DOCK, SHOW),
+        ("the app that shares the module's key", &app, DOCK, MONITORS),
         (
             "that app's window on the module's page",
             &app,
@@ -142,4 +142,7 @@ fn a_module_page_is_its_own() {
         invoke(&desk, &app, DOCK, MODULE, json!({})),
         Ok(Value::Null)
     );
+    // It shows and hides the windows it names, as it has none like a module's.
+    let unnamed = invoke(&desk, &app, DOCK, SHOW, json!({ "shown": true })).unwrap_err();
+    assert!(unnamed.contains("missing field `instanceId`"), "{unnamed}");
 }

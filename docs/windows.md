@@ -121,7 +121,7 @@ app its own window back. The [team file](manifest.md#team-defaults) can set all 
 ## In an app
 
 `windows.current()` and `windows.list()` say which windows each is snapped to, which are tabs of the same
-window, and whether it is `shown`: in front, and not minimised. `window.arranged` tells when the first two
+window, and whether it is `shown`: in front, and neither minimised nor hidden. `window.arranged` tells when the first two
 change, and `window.stateChanged` when the last does:
 
 ```js
@@ -170,7 +170,7 @@ These calls say why they cannot, by the `code` of their error:
 
 | `code` | Why |
 |---|---|
-| `conflict` | The user is dragging a window. To snap: there is no room, or a window is minimised, maximised, snapped by Windows itself or on another virtual desktop. For tabs: the user cannot change the size of one, or the app does not control every tab |
+| `conflict` | The user is dragging a window, or one is [hidden](platform.md#hide-a-window). To snap: there is no room, or a window is minimised, maximised, snapped by Windows itself or on another virtual desktop. For tabs: the user cannot change the size of one, or the app does not control every tab |
 | `unavailable` | Windows do not snap together, or have no tabs: on macOS and Linux, or as a [setting](#settings) or machine policy has it |
 | `limit_exceeded` | The group has 32 windows, or the window 32 tabs |
 | `permission_denied` | The app does not control both |

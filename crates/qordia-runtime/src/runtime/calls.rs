@@ -264,7 +264,9 @@ impl Runtime {
             (
                 Command::ShowWindow | Command::PlaceWindow | Command::SettleWindow,
                 Principal::Module(_),
-            ) => self.control_own(me, command, all).map(Next::Answer),
+            ) if command != Command::ShowWindow || args.instance_id.is_none() => {
+                self.control_own(me, command, all).map(Next::Answer)
+            }
             (Command::ListenChoices | Command::AnswerChoice, Principal::Module(_)) => {
                 self.run_choices(me, command, all)?;
                 Ok(Next::Answer(Answer::Passed))
@@ -323,7 +325,8 @@ impl Runtime {
             Command::CloseWindow
             | Command::FocusWindow
             | Command::MoveWindow
-            | Command::ResizeWindow => self.control(me, who, command, all)?,
+            | Command::ResizeWindow
+            | Command::ShowWindow => self.control(me, who, command, all)?,
             Command::MaximizeWindow
             | Command::MinimizeWindow
             | Command::RestoreWindow

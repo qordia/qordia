@@ -11,7 +11,7 @@ use crate::frame;
 use crate::protect;
 use crate::reports::{News, Reports};
 use crate::screen::put;
-use crate::showing::{maximise_quietly, opened};
+use crate::showing::{Hidden, maximise_quietly, opened};
 use crate::strip_page;
 #[cfg(windows)]
 use crate::tabs;
@@ -65,7 +65,8 @@ fn describe<'a, R: Runtime>(
         // content would not be where its module puts it.
         builder = builder.visible(false).shadow(false);
     }
-    if spec.tab {
+    // One that is made again stays hidden.
+    if spec.tab || app.state::<Hidden>().is_by_app(&spec.instance) {
         builder = builder.visible(false);
     }
     if spec.page_title {

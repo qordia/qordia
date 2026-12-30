@@ -92,7 +92,7 @@ pub enum Command {
     SwitchTab,
     /// Put an app's window on a user channel, or on none.
     JoinChannel,
-    /// Show or hide the calling module's window.
+    /// Show or hide a window: the calling module's, or the one of an app that it names.
     ShowWindow,
     /// List the monitors, for a module to place its window.
     ListMonitors,
@@ -243,8 +243,7 @@ impl Command {
             | Self::GetUser
             | Self::SaveAppState
             | Self::SwitchTab => Grant::Apps,
-            Self::ShowWindow
-            | Self::PlaceWindow
+            Self::PlaceWindow
             | Self::SettleWindow
             | Self::GetSession
             | Self::ListMonitors
@@ -287,6 +286,7 @@ impl Command {
                 | Self::MoveWindow
                 | Self::ResizeWindow
                 | Self::RestoreWindow
+                | Self::ShowWindow
                 | Self::SnapWindow
                 | Self::TabWindow
                 | Self::UnsnapWindow

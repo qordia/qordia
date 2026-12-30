@@ -133,7 +133,7 @@ export function settled(pointer, apps = APPS) {
  * Waits until the desk says that `key` of each app's window is as in `expected`, or for windows that are
  * together, that there are so many.
  * @param {Page} page
- * @param {'state' | 'snapped' | 'tabs' | 'shown'} key
+ * @param {'state' | 'snapped' | 'tabs' | 'shown' | 'focused'} key
  * @param {Record<string, string | number | boolean>} expected
  */
 export async function become(page, key, expected) {

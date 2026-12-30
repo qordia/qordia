@@ -21,14 +21,16 @@ use crate::making::make;
 use crate::remaking::rebuild;
 use crate::reports::{News, Reports};
 use crate::screen::{monitors, put};
-use crate::seen::seen;
+use crate::seen::{app_of, seen};
+#[cfg(not(windows))]
+use crate::showing::opened;
 use crate::showing::{Hidden, hide, show_all, show_quietly};
 use crate::sign_in::{SIGN_IN, raise};
 use crate::strip_page;
 use crate::webview::page_address;
 use crate::{page_of, window_of};
 #[cfg(windows)]
-use crate::{seen::app_of, snapping, steady, tabs};
+use crate::{snapping, steady, tabs};
 
 /// Opens app windows as Tauri webview windows.
 #[derive(Debug)]
@@ -89,6 +91,18 @@ impl<R: Runtime> TauriWindowHost<R> {
             _ => window.close(),
         })
     }
+}
+
+/// Shows `window`, that of the app instance `instance`, as [`WindowHost::show`] has it.
+fn show_app<R: Runtime>(window: &WebviewWindow<R>, instance: &InstanceId) -> tauri::Result<()> {
+    #[cfg(windows)]
+    tabs::no_tab(window, instance)?;
+    #[cfg(not(windows))]
+    opened(window)?;
+    // Where the user sees it was not known while it was hidden.
+    let reports = window.state::<Arc<Reports>>();
+    reports.add(instance.clone(), News::Changed);
+    Ok(())
 }
 
 /// Does `request` with `window`, that of `instance`.
@@ -249,18 +263,22 @@ impl<R: Runtime> WindowHost for TauriWindowHost<R> {
     }
 
     fn show(&self, instance: &InstanceId, shown: bool) -> Result<(), HostError> {
-        self.tell(instance, |window| {
-            #[cfg(windows)]
-            if shown && app_of(window.label()).is_some() {
-                return tabs::no_tab(window, instance);
+        // Its own window: a tab that hides leaves its frame to the others.
+        self.tell_own(instance, |window| {
+            let is_app = app_of(window.label()).is_some();
+            if is_app {
+                self.app.state::<Hidden>().note(instance, !shown);
             }
-            if shown {
-                return show_quietly(window);
+            match (shown, is_app) {
+                (true, true) => show_app(window, instance),
+                (true, false) => show_quietly(window),
+                (false, _) => {
+                    // The picture of a window does not hide with it.
+                    #[cfg(windows)]
+                    steady::give_up(&self.app, instance);
+                    hide(window)
+                }
             }
-            // The picture of a window does not hide with it.
-            #[cfg(windows)]
-            steady::give_up(&self.app, instance);
-            hide(window)
         })
     }
 
@@ -299,15 +317,13 @@ impl<R: Runtime> WindowHost for TauriWindowHost<R> {
     }
 
     fn show_apps(&self, shown: bool) {
-        let hidden = self.app.state::<Hidden>();
-        let mut hidden = lock(&hidden.0);
-        *hidden = !shown;
+        lock(&self.app.state::<Hidden>().0).all = !shown;
         if shown {
             edges::look_later(&self.app);
         }
         let app = self.app.clone();
         // There, no window begins or ends to show the pages of others in the meantime.
-        let done = self.app.run_on_main_thread(move || show_all(&app, shown));
+        let done = self.app.run_on_main_thread(move || show_all(&app));
         if let Err(error) = done {
             tracing::warn!(%error, "cannot show or hide the windows of apps");
         }

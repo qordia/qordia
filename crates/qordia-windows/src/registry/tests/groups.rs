@@ -101,6 +101,33 @@ fn a_layout_has_no_group_of_windows_that_never_open() {
 }
 
 #[test]
+fn a_hidden_window_belongs_with_no_other_until_it_shows() {
+    let (mut registry, windows) = row(3);
+    registry.join(windows.clone());
+    registry.hide(&windows[2], true);
+    assert_eq!(others(&registry, &windows[2]), 0);
+    assert_eq!(others(&registry, &windows[0]), 1);
+    let let_go = DragEnd::LetGo {
+        shown: windows.clone(),
+        scaled: windows[1].clone(),
+    };
+    registry.dragged(&windows[1], &let_go, &[]).unwrap();
+    assert_eq!(others(&registry, &windows[1]), 1, "it is not in sight");
+    registry.hide(&windows[2], false);
+    registry.dragged(&windows[1], &let_go, &[]).unwrap();
+    assert_eq!(others(&registry, &windows[1]), 2);
+
+    registry.share(&windows, Some(&windows[0]));
+    registry.hide(&windows[0], true);
+    let tabs = registry.arrangement().tabs(&windows[1]).unwrap();
+    assert_eq!((tabs.windows(), tabs.shown()), (&windows[1..], &windows[1]));
+    // One that is not here changes nothing.
+    let gone = InstanceId::generate(&SequentialIdGen::starting_at(50));
+    registry.hide(&gone, true);
+    assert!(!registry.is_hidden(&gone));
+}
+
+#[test]
 fn a_minimised_window_stays_in_its_group() {
     let (mut registry, windows) = row(2);
     registry.join(windows.clone());

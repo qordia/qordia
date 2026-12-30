@@ -59,6 +59,8 @@ struct Entry {
     own: Option<(Corner, Size)>,
     /// Whether it is to close, once it is open.
     closing: bool,
+    /// Whether its app, or another, hid it.
+    hidden: bool,
     /// When it was reserved, counted in reservations.
     reserved: u64,
 }
@@ -125,6 +127,7 @@ impl WindowRegistry {
             state: Lifecycle::Opening,
             own: None,
             closing: false,
+            hidden: false,
             reserved: self.reservations,
         };
         self.windows.insert(instance, entry);

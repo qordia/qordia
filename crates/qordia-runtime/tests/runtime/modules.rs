@@ -121,7 +121,7 @@ fn a_module_calls_with_its_own_permissions() {
     assert_eq!(user, "`get_user` is for apps, not modules");
     let dock = desk.open("dock");
     let app = desk.call(&dock, Command::ShowWindow, &json!({ "shown": true }));
-    assert_eq!(app.error().1, "`show_window` is for modules, not apps");
+    assert_eq!(app.error().1, "missing field `instanceId`");
     let app = desk.call(&dock, Command::CurrentModule, &json!({}));
     assert_eq!(app.ok(), Value::Null);
 }

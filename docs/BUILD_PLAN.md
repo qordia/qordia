@@ -1845,8 +1845,13 @@ Design, approved on 30 December 2026, before the team's list came:
 - **The guide** says "not yet" where there is no way. The list decides whether these are built: changing or removing a notification, `window.open` for the app's own pages and for the user's browser, and asking before a window with unsaved work closes.
 - A button of a notification comes back to the window that made it, with `app` and its `instanceId`, so hearing of a press needs nothing new. Keys of one app are its page's own.
 
+The team's list came on 30 December 2026. Of what it has, only hiding a window had no way:
+- **Hiding.** `windows.hide` and `windows.show`, over the `show_window` that modules had. A hidden window leaves its group or its frame, its page runs on, and layouts do not keep it. `windows.focus` shows it too. Agents may neither hide a window nor show a hidden one.
+- **Finding out which desk it is** is `fdc3.getInfo`, with no call of our own. The guide warns that a check for the old container says no here.
+- None of what the guide says "not yet" to is on the list, so none of it is built.
+
 Acceptance:
-- [ ] Each call on the team's list has a row in the guide, with a Qordia way or a plain "not yet".
+- [x] Each call on the team's list has a row in the guide, with a Qordia way or a plain "not yet". (`docs/moving-to-qordia.md`.)
 - [x] An app with three routes opens as three tabs, and comes back so. (`tools/windows/routes.mjs`, part of `pnpm test:windows`.)
 
 Prompt:

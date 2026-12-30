@@ -84,7 +84,39 @@ its group, `windows.tab` and `windows.untab` make it a tab of another and take i
 do. `state` says whether a window is `normal`, `minimized` or `maximized`, as is one that shows its page
 on the full screen, and its `window.stateChanged` event tells when that changes, whoever does it. The
 windows that a window is snapped to are minimised and come back with it, also those that the app may not
-control. `shown` is `false` for a window that is minimised or behind another tab.
+control. `shown` is `false` for a window that is minimised, [hidden](#hide-a-window) or behind another tab.
+
+### Hide a window
+
+A hidden window is on neither the screen nor the taskbar, and its page runs on: it hears contexts and
+intents, and opens again at once.
+
+```ts
+import { windows } from '@qordia/platform';
+
+const { instanceId } = await windows.current();
+await windows.hide(instanceId);
+// Once there is something to see.
+await windows.show(instanceId);
+```
+
+`windows.show` brings the window back where it was, and leaves the keyboard where it is, but on macOS the
+window may take it. A window that was minimised comes back minimised. `windows.focus` shows a hidden window too,
+restores it and gives it the keyboard, as does picking the app in the dock. On a desk with no dock, only code
+brings a hidden window back, so an app that hides its last one needs a reason to show it again, such as an
+intent it listens for.
+
+An app may hide its own windows, and with `windows.manage` those of other apps. An [agent](agents.md) may
+neither hide a window nor show a hidden one.
+
+- A window that is snapped to others or is a tab leaves them as it hides, and comes back as a window of its
+  own. While the user is dragging a window, that fails with the code `conflict`.
+- So does snapping, minimising, maximising or restoring a hidden window, and making it a tab.
+- On Windows the page is not told that it is hidden: `document.visibilityState` stays `visible`, and its timers
+  and animations go on at full speed, so stop what only draws. `window.stateChanged` says when `shown` changes.
+  macOS may slow the page down, or pause it, as it does those of other windows out of sight.
+- A layout does not keep that a window is hidden: the next time the desk opens, the window shows. An app that
+  is to start out of sight hides its window as its page loads, and the user sees it for a moment.
 
 ## Who signed in
 

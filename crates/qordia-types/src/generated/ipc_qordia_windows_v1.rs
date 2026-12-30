@@ -130,7 +130,7 @@ pub struct WindowInfo {
     #[serde(rename = "instanceId")]
     pub instance_id: ::std::string::String,
     pub position: Position,
-    ///Whether it shows, neither behind another tab of its frame nor minimised.
+    ///Whether it shows: not hidden, nor minimised, nor behind another tab of its frame.
     pub shown: bool,
     pub size: Size,
     ///The app instances of the windows that are snapped together with it, whichever the app may control. Empty if none is.

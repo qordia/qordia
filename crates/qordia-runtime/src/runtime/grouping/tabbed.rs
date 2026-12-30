@@ -150,12 +150,16 @@ impl Runtime {
     }
 
     /// The window of `instance` has opened, hidden, as it was to be a tab: of the frame of `onto`, or of one
-    /// that its layout has. If it cannot be one, it shows on its own. Answers whether it is one.
+    /// that its layout has. If it cannot be one, it shows on its own, unless its page has hidden it. Answers
+    /// whether it is one.
     pub(in crate::runtime) fn tab_or_show(
         &self,
         instance: &InstanceId,
         onto: Option<&InstanceId>,
     ) -> bool {
+        if self.registry().is_hidden(instance) {
+            return false;
+        }
         if let Some(onto) = onto
             && let Err(error) = self.tab(instance, onto, None)
         {

@@ -329,7 +329,6 @@ fn an_app_is_denied_the_module_commands() {
         LISTEN,
         ON_SYSTEM,
         COMMANDS,
-        SHOW,
         RUN,
         HANDLE,
         CHOICES,

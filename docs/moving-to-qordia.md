@@ -23,7 +23,9 @@ names Qordia's way for each job that such code does, and says **not yet** where 
 | Open another app | [`windows.open(appId)`](#windows-and-views), or `fdc3.open` with a context |
 | Open one view of an app | [`windows.open(appId, { route })`](#windows-and-views) |
 | Give a window the title of its page | [`"window": { "title": "page" }`](#windows-and-views) |
-| Move, size, focus, minimise, maximise, restore or close a window | [`windows.move`, `resize`, `focus`, `minimize`, `maximize`, `restore`, `close`](#windows-and-views) |
+| Move, size, minimise, maximise, restore or close a window | [`windows.move`, `resize`, `minimize`, `maximize`, `restore`, `close`](#windows-and-views) |
+| Hide a window and show it again, while its page runs on | [`windows.hide`, `windows.show`](platform.md#hide-a-window) |
+| Bring a window to the front | [`windows.focus`](#windows-and-views), which shows a hidden one too |
 | Snap windows together, and make tabs of them | On Windows, [`windows.snap`, `windows.tab`](windows.md#in-an-app), and the user with the mouse or the keyboard |
 | Hear what happens to a window | [`events.on`, `windows.onEvent`](#windows-and-views) |
 | Save and open layouts | [`workspaces`](#layouts-and-state), and the desk by itself |
@@ -36,6 +38,7 @@ names Qordia's way for each job that such code does, and says **not yet** where 
 | Keys that work in every window of the desk | [A module's command](#keys) |
 | Start a program on the computer | [An extension](#programs) |
 | Save a file | [The page's own download](#files), which the window shows in a list |
+| Find out whether the app runs in a container | [`fdc3.getInfo`](#which-desk-the-app-is-on) |
 | Open a window with `window.open`, or a link with `target="_blank"` | **Not yet**: nothing opens. For a view of the app, use `windows.open` with a `route` |
 | Open a web page in the user's browser | **Not yet** |
 | Ask the user before a window with unsaved work closes | **Not yet**. [Keep the draft](#layouts-and-state) instead |
@@ -262,22 +265,31 @@ the apps that talk to each other together.
 4. **Add Qordia to that file**, a job at a time, from the table above.
 5. **Move the users**, a team at a time. Then delete the old half of the file.
 
-The file asks the desktop agent which desk it is on:
+### Which desk the app is on
+
+An app that asks the old container's global object whether it runs there hears no on a Qordia desk. If it then
+does what it does in a plain browser, it calls `window.open`, which opens nothing here, or shows no
+notifications. So there are three answers, not two, and the file asks the desktop agent for the new one:
 
 ```js
 // desk.js: the only file that knows which desk the app is on.
 import { windows } from '@qordia/platform';
-import { openOrderThere } from './other-desk.js';
+import { isThere, openOrderThere } from './other-desk.js';
 
 const info = await window.fdc3?.getInfo();
 const isQordia = info?.provider === 'Qordia';
 
-export const openOrder = (id) =>
-  isQordia ? windows.open('orders', { route: `/orders/${id}` }) : openOrderThere(id);
+export function openOrder(id) {
+  if (isQordia) return windows.open('orders', { route: `/orders/${id}` });
+  if (isThere) return openOrderThere(id);
+  // A plain browser.
+  return window.open(`/orders/${id}`);
+}
 ```
 
-In a browser, with no desk, `window.fdc3` is not there, and calls of `@qordia/platform` reject with the code
-`unavailable`.
+Ask `isQordia` first, and ask for the old container's global object with `typeof` or as a property of `window`:
+its bare name is an error where it does not exist. In a browser, with no desk, `window.fdc3` is not there, and
+calls of `@qordia/platform` reject with the code `unavailable`.
 
 [Test the app](fdc3.md#testing-apps-without-the-runtime) on a desk in Vitest, with no desk installed, before
 anyone moves.
