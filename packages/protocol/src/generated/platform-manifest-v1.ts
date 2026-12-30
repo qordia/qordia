@@ -15,6 +15,13 @@ export type AppType = 'web' | 'other';
  */
 export type ToolRisk = 'read' | 'change' | 'irreversible';
 /**
+ * What the title bar, the tab and the taskbar call a window of the app: `app`, the app's `title`, or `page`, the title of the page it shows, as `document.title` has it, which suits an app whose windows show different things. A page that has no title, or that is on another origin than the app's, as when it signs in, leaves the app's. Defaults to `app`.
+ *
+ * This interface was referenced by `PlatformManifest`'s JSON-Schema
+ * via the `definition` "WindowTitle".
+ */
+export type WindowTitle = 'app' | 'page';
+/**
  * Where the user may paste what they copy in a window. `allow`: anywhere. `desk`: in the windows of the desk. `app`: in the app's own windows. `block`: nowhere, as they cannot copy.
  *
  * This interface was referenced by `PlatformManifest`'s JSON-Schema
@@ -488,6 +495,7 @@ export interface WindowOptions {
    * Whether the window shows the user channel it is on, as `theme.channels` and the user have it, and on Windows has a Channel menu in its system menu. Defaults to true. A dock may show the channel all the same.
    */
   showChannel?: boolean;
+  title?: WindowTitle;
 }
 /**
  * What its user may take out of the app's windows. Machine policy may allow less, never more. Apps that share a `session` need the same.

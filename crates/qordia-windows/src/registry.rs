@@ -339,6 +339,7 @@ const fn after(state: WindowState, event: &HostEvent) -> Option<WindowState> {
         | HostEvent::Closed(_)
         | HostEvent::CloseRequested(_)
         | HostEvent::PageFailed { .. }
+        | HostEvent::Titled { .. }
         | HostEvent::Rebuilt(_)
         | HostEvent::Answered { .. }
         | HostEvent::Picked { .. }

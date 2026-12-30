@@ -43,7 +43,7 @@ impl Limit {
             | Self::IconSide
             | Self::ToolDescriptionChars => 1024,
             Self::IdLength | Self::DocumentKeyBytes => 256,
-            Self::EndpointToolNameLength | Self::ModelNameLength => 128,
+            Self::EndpointToolNameLength | Self::ModelNameLength | Self::PageTitleChars => 128,
             Self::ApprovalTextChars => 120,
             Self::DeskIdLength => 100,
             Self::SettingNameLength

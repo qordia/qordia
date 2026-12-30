@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use qordia_core::{AppId, AppKey, Id, IdKind, Scope};
 use qordia_types::manifest_v1::{
-    self, DeskWindows, Icon, IntentHandler, LocalMode, Permission, Screenshot,
+    self, DeskWindows, Icon, IntentHandler, LocalMode, Permission, Screenshot, WindowTitle,
 };
 use qordia_windows::{Protection, Size};
 use qordia_workspace::{Key, PlatformId, SyncedKind};
@@ -314,6 +314,8 @@ pub struct App {
     pub resizable: bool,
     /// Whether its windows show the user channel they are on.
     pub shows_channel: bool,
+    /// Whose title its windows have.
+    pub window_title: WindowTitle,
     /// The session whose cookies and storage it shares with the other apps that name it, or
     /// `None` to keep its own.
     pub session: Option<String>,

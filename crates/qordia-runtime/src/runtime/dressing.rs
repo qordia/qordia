@@ -8,7 +8,7 @@ use qordia_core::{InstanceId, lock};
 use qordia_fdc3::{user_channel, user_channels};
 use qordia_manifest::App;
 use qordia_modules::{CHANNEL_BORDER, CHANNEL_ICON, CHANNEL_NAME, TAB_CHANNELS, TAB_ICONS};
-use qordia_windows::{ChannelIcon, ChannelMenu, TabLook, WindowLook};
+use qordia_windows::{ChannelIcon, ChannelMenu, PageTitle, TabLook, WindowLook};
 
 use super::Runtime;
 use super::agents::CHANGED;
@@ -26,7 +26,7 @@ const NO_CHANNEL: Phrase = ("noChannel", "No channel");
     clippy::struct_excessive_bools,
     reason = "each is a setting of its own"
 )]
-struct Signs {
+pub(super) struct Signs {
     icon: bool,
     name: bool,
     border: bool,
@@ -40,7 +40,7 @@ impl Runtime {
         self.dress_with(instance, &self.signs());
     }
 
-    fn dress_with(&self, instance: &InstanceId, signs: &Signs) {
+    pub(super) fn dress_with(&self, instance: &InstanceId, signs: &Signs) {
         // Held until the host has the look, so the last one asked for is the latest. Taken before the
         // agent, the registry and the session, and never while one is held.
         let _dressing = lock(&self.dressing);
@@ -54,14 +54,15 @@ impl Runtime {
         let agent = self.marked_by(instance);
         let agent = agent.and_then(|by| self.any_app(&by).ok());
         let channel = self.channel_of(instance).filter(|_| app.shows_channel);
-        let look = look(&texts, app, agent, channel, signs);
+        let page = self.page_title(instance);
+        let look = look(&texts, app, page.as_ref(), agent, channel, signs);
         if let Err(error) = self.ports.host.dress(instance, look) {
             tracing::warn!(%instance, %error, "cannot change how a window looks");
         }
     }
 
     /// The signs that the user has each window show.
-    fn signs(&self) -> Signs {
+    pub(super) fn signs(&self) -> Signs {
         Signs {
             icon: self.is_on(CHANNEL_ICON),
             name: self.is_on(CHANNEL_NAME),
@@ -103,16 +104,20 @@ impl Runtime {
     }
 }
 
-/// How a window of `app` looks on the user channel `channel`, if it is on one that it shows, with
-/// `signs` of it. If the agent `agent` changed it, its title and colours say that instead.
+/// How a window of `app` looks, whose page is called `page`, on the user channel `channel`, if it is on one
+/// that it shows, with `signs` of it. If the agent `agent` changed it, its title and colours say that
+/// instead.
 fn look(
     texts: &Texts<'_>,
     app: &App,
+    page: Option<&PageTitle>,
     agent: Option<&App>,
     channel: Option<String>,
     signs: &Signs,
 ) -> WindowLook {
-    let title = app.title.as_str();
+    // What says that an agent changed a window names the app, not what its page calls itself.
+    let page = page.filter(|_| agent.is_none());
+    let title = page.map_or(app.title.as_str(), |page| &page.0);
     let on = channel.as_deref().and_then(user_channel);
     let tab_title = agent.map_or_else(
         || title.to_owned(),

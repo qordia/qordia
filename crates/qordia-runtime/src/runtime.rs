@@ -46,6 +46,7 @@ mod state;
 mod sync;
 mod texts;
 mod theming;
+mod titling;
 mod traces;
 mod windows;
 
@@ -341,6 +342,7 @@ impl Runtime {
         self.extensions_tick();
         self.reload_modules();
         self.agents_tick();
+        self.titles_tick();
         self.dress_tick();
         self.ports.audit.tick();
     }

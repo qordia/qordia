@@ -48,6 +48,16 @@ The window comes back at its route when the desk opens again and in saved worksp
 in the app since: [keep that yourself](save-state.md#save-what-an-app-shows) if it matters. A route is part
 of the layout, which a storage service gets and a team may share, so put no token or other secret in it.
 
+Three windows of one app have one name, the app's. To tell them apart, have each take the title of its page,
+with `"window": { "title": "page" }` in the app's manifest entry:
+
+```ts
+document.title = 'Orders of today';
+```
+
+[The manifest](manifest.md) has the rules. The new title is for the user alone: `windows.list()`, the dock and
+other apps still have the app's.
+
 ## What a window says
 
 Each window says which user channel its app is on, as `channel`, or `null`, and its

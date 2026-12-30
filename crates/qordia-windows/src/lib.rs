@@ -32,7 +32,7 @@ use qordia_core::{Classify, CoreError, ErrorCode, InstanceId};
 pub use approving::{ApprovalText, Approver, Clicks, Written};
 pub use arrangement::{Arrangement, Places, Tabs};
 pub use edge::{Strip, along};
-pub use event::{DragEnd, HostEvent, MenuPick, PageFailure, WindowState};
+pub use event::{DragEnd, HostEvent, MenuPick, PageFailure, PageTitle, WindowState};
 pub use geometry::{Corner, Position, Size};
 pub use held::Held;
 pub use host::{HostError, Spot, TitleButton, WindowHost};

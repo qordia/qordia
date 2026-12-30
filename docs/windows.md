@@ -79,7 +79,8 @@ A page that uses Ctrl+Tab, Ctrl with a digit or F6 itself keeps them, if it canc
 ### What tabs do
 
 - The title bar, the taskbar and Alt+Tab show the title and the icon of the tab in front, and the title bar
-  shows its [channel](fdc3.md#the-channel-of-a-window).
+  shows its [channel](fdc3.md#the-channel-of-a-window). An app's title is the same in each of its tabs, unless
+  the app has [each take the title of its page](platform.md#open-an-app-at-a-route).
 - A page goes on as it moves between windows: it is not loaded again, and keeps what it holds, its
   connections and its FDC3 listeners.
 - A page behind another tab is hidden, as in a browser: its timers run about once a second, and it draws

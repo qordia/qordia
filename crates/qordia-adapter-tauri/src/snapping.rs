@@ -16,7 +16,7 @@ use qordia_windows::{Area, Arrangement, Piece, SnapMenu, Snapping, WindowState};
 use tauri::{AppHandle, Manager, Runtime, WebviewWindow};
 use winsafe::{HWND, HwndPlace, POINT, SIZE, co};
 
-use crate::reports::place;
+use crate::placing::place;
 use crate::seen::{all_seen, seen};
 use crate::showing::hwnd_of;
 

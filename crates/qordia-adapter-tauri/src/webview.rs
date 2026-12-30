@@ -27,8 +27,13 @@ pub(crate) fn address(url: &str) -> Result<Url, HostError> {
 /// any of the runtime's schemes the window's local capability, so no window goes to another app's
 /// or module's page, or the sign-in page. A module's window stays on its own page.
 pub(crate) fn may_visit(kind: Kind, home: &str, url: &Url) -> bool {
-    let at_home = url.as_str().strip_prefix(home);
-    at_home.is_some_and(|rest| rest.starts_with('/')) || (kind == Kind::App && !served_here(url))
+    is_at(home, url) || (kind == Kind::App && !served_here(url))
+}
+
+/// Whether `url` is a page at `home`, an app's or a module's [`origin`].
+pub(crate) fn is_at(home: &str, url: &Url) -> bool {
+    let rest = url.as_str().strip_prefix(home);
+    rest.is_some_and(|rest| rest.starts_with('/'))
 }
 
 /// Whether `url` is on one of the runtime's schemes: Tauri's own, the theme's, or an app's or a
@@ -119,6 +124,7 @@ mod tests {
             approval_wait: Duration::ZERO,
             instance: InstanceId::generate(&SequentialIdGen::new()),
             title: "Blotter".to_owned(),
+            page_title: false,
             content,
             storage: Storage::default(),
             protection: Protection::default(),

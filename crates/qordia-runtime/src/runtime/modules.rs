@@ -91,6 +91,7 @@ impl Runtime {
             instance,
             key: module.id.key().clone(),
             title: self.texts().module_title(loaded),
+            page_title: false,
             content: Content::Bundle {
                 path: "/".to_owned(),
             },

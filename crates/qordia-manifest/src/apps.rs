@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 
 use qordia_core::{AppId, AppKey, Limit, Scope};
-use qordia_types::manifest_v1::{self as record, AppThemeInject, Permission};
+use qordia_types::manifest_v1::{self as record, AppThemeInject, Permission, WindowTitle};
 
 use crate::check::{SPLIT, not_blank, within};
 use crate::error::{Issue, Issues};
@@ -100,6 +100,7 @@ fn app(
         size: size?,
         resizable: record.window.as_ref().and_then(|w| w.resizable) != Some(false),
         shows_channel: record.window.as_ref().and_then(|w| w.show_channel) != Some(false),
+        window_title: (record.window.as_ref().and_then(|w| w.title)).unwrap_or(WindowTitle::App),
         session: record.session.clone(),
         protection: protection(record.protection.as_ref()),
         roles,
@@ -255,6 +256,7 @@ mod tests {
             height: Some(i64::MAX),
             resizable: None,
             show_channel: None,
+            title: None,
         });
         let (apps, issues) = check(&[bad]);
         assert_eq!(apps, Vec::<App>::new());

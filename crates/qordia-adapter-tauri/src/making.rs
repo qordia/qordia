@@ -15,6 +15,7 @@ use crate::showing::{maximise_quietly, opened};
 use crate::strip_page;
 #[cfg(windows)]
 use crate::tabs;
+use crate::titles;
 use crate::webview::{address, may_visit, origin, preload};
 use crate::window_label;
 
@@ -66,6 +67,9 @@ fn describe<'a, R: Runtime>(
     }
     if spec.tab {
         builder = builder.visible(false);
+    }
+    if spec.page_title {
+        builder = titles::followed(builder, spec);
     }
     match spec.spot {
         Some(Spot::Position(Position { x, y })) => builder = builder.position(x.into(), y.into()),

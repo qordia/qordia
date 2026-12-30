@@ -47,11 +47,11 @@ impl Runtime {
                 return Err(RuntimeError::UnknownApp(app.id.clone()));
             }
             let owned = Owned {
-                user,
                 route: start.route,
                 state: start.state,
                 asked: Some(self.ports.clock.now()),
                 joins: start.joins.or(spec.tab.then_some(Joins::Frame(None))),
+                ..Owned::by(user)
             };
             lock(&self.owned).insert(instance.clone(), owned);
             if let Some(by) = &start.by {
@@ -167,6 +167,7 @@ impl Runtime {
             },
             HostEvent::TabAsked { instance, what } => self.tab_asked(instance, what),
             HostEvent::NotTab(instance) => self.not_tab(instance),
+            HostEvent::Titled { instance, title } => self.page_titled(instance, title.as_ref()),
             HostEvent::DragBegan(_) => self.drag_began(),
             HostEvent::DragEnded { instance, end } => self.drag_ended(instance, end),
             _ => {}

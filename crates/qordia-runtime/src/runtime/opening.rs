@@ -2,6 +2,7 @@
 
 use qordia_core::{AppId, InstanceId, Timestamp};
 use qordia_manifest::{App, AppSource, LocalMode};
+use qordia_types::manifest_v1::WindowTitle;
 use qordia_windows::{Content, Keyboard, Kind, Size, Spot, Storage, Style, WindowSpec};
 use qordia_workspace::UserKey;
 use serde_json::Value;
@@ -9,6 +10,7 @@ use serde_json::Value;
 use super::Runtime;
 use super::agents::approval_wait;
 use super::grouping::Joins;
+use super::titling::Title;
 use crate::error::RuntimeError;
 
 /// What a new window starts with. What is missing comes from the window system and the manifest.
@@ -39,17 +41,20 @@ pub(super) struct Owned {
     pub(super) asked: Option<Timestamp>,
     /// The window that it opens with.
     pub(super) joins: Option<Joins>,
+    /// The title of its page.
+    pub(super) title: Title,
 }
 
 impl Owned {
     /// What belongs to a window of `user`'s that is not restored.
-    pub(super) const fn by(user: UserKey) -> Self {
+    pub(super) fn by(user: UserKey) -> Self {
         Self {
             user,
             route: None,
             state: None,
             asked: None,
             joins: None,
+            title: Title::default(),
         }
     }
 }
@@ -75,6 +80,7 @@ impl Runtime {
             instance: instance.clone(),
             key: app.key.clone(),
             title: app.title.clone(),
+            page_title: app.window_title == WindowTitle::Page,
             content: content(app, start.route.as_deref())?,
             storage: self.storage(app.session.clone()),
             protection: self.protection_of(app.into()),

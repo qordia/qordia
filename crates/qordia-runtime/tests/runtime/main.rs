@@ -70,6 +70,7 @@ mod teams;
 mod texts;
 mod themes;
 mod theming;
+mod titles;
 mod traces;
 mod trusting;
 mod trusting_modules;
