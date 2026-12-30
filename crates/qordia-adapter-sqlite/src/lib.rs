@@ -91,12 +91,16 @@ fn etag(row: &Row<'_>) -> rusqlite::Result<Etag> {
 impl StateStore for SqliteStore {
     fn read(&self, place: &Place, key: &Key) -> Result<Option<Stored>, StoreError> {
         const SQL: &str = "SELECT etag, document FROM documents WHERE place = ?1 AND key = ?2";
-        let row = lock(&self.0)
-            .query_row(SQL, params![place.to_string(), key.as_str()], |row| {
-                Ok((etag(row)?, row.get::<_, String>(1)?))
+        let connection = lock(&self.0);
+        let row = connection
+            .prepare_cached(SQL)
+            .and_then(|mut select| {
+                let at = params![place.to_string(), key.as_str()];
+                select.query_row(at, |row| Ok((etag(row)?, row.get::<_, String>(1)?)))
             })
             .optional()
             .map_err(|error| StoreError::unavailable(&error))?;
+        drop(connection);
         let stored = row.map(|(etag, document)| Stored::read(etag, document.as_bytes()));
         stored.transpose()
     }
