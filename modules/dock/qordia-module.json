@@ -1,7 +1,7 @@
 {
   "$schema": "https://qordia.app/schemas/module-manifest.v1.json",
   "id": "qordia.dock",
-  "version": "0.1.0-rc.0",
+  "version": "0.1.0",
   "engine": "~0.1.0",
   "title": "Dock",
   "description": "Opens the desk's apps, which the user can pin, from a menu by category too, brings their windows to the front, can put those on user channels, runs the buttons the desk's modules contribute, signs the user out, and floats or lies along an edge of the screen, which it can keep.",
