@@ -119,7 +119,10 @@ pub(crate) fn loaded<R: Runtime>(app: &AppHandle<R>, instance: &InstanceId) {
         known.loading.remove(instance) && known.loading.is_empty()
     };
     if is_last {
-        settle_soon(app);
+        let desk = app.clone();
+        // From another thread, so that it waits for the event loop. On this one it is at once, and the
+        // windows that it moves tell of that before it is done.
+        tauri::async_runtime::spawn(async move { settle_soon(&desk) });
     }
 }
 

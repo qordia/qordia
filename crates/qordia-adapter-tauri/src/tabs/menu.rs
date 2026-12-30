@@ -38,7 +38,11 @@ pub(super) fn open<R: Runtime>(frame: &WebviewWindow<R>) {
     match pick(frame, &instance, &at, &tabs, &text) {
         Ok(None) => {}
         Ok(Some(Pick::Ask(ask))) => asks(app, instance, ask),
-        Ok(Some(Pick::Close)) => close(app, &[instance]),
+        Ok(Some(Pick::Close)) => {
+            let desk = app.clone();
+            // From another thread, as `loaded` settles the frames.
+            tauri::async_runtime::spawn(async move { close(&desk, &[instance]) });
+        }
         Err(error) => tracing::warn!(%instance, %error, "a tab has no menu"),
     }
 }

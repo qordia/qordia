@@ -8,6 +8,7 @@ use url::Url;
 
 use crate::environment::{Profile, build_window};
 use crate::frame;
+use crate::loading::loads;
 use crate::protect;
 use crate::reports::{News, Reports};
 use crate::screen::put;
@@ -38,6 +39,7 @@ fn describe<'a, R: Runtime>(
 ) -> WebviewWindowBuilder<'a, R, AppHandle<R>> {
     let label = window_label(spec.kind, &spec.key, &spec.instance);
     let (kind, home, first) = (spec.kind, origin(spec), [start.clone(), page]);
+    let instance = spec.instance.clone();
     let axes = |size: Size| (f64::from(size.width()), f64::from(size.height()));
     let ((width, height), (min_width, min_height)) = (axes(spec.size), axes(Size::min(spec.kind)));
     // A tab has its size below the strip of the frame, which takes the place of its window.
@@ -55,7 +57,8 @@ fn describe<'a, R: Runtime>(
         .focusable(spec.keyboard != Keyboard::Never)
         // Elsewhere Tauri zooms with a script, which a desk's pages may not run.
         .zoom_hotkeys_enabled(cfg!(windows) && spec.style.frame)
-        .on_navigation(move |url| first.contains(url) || may_visit(kind, &home, url));
+        .on_navigation(move |url| first.contains(url) || may_visit(kind, &home, url))
+        .on_page_load(move |window, page| loads(window.app_handle(), &instance, &page));
     builder = protect::protected(builder, spec);
     if cfg!(windows) && kind == Kind::App {
         builder = builder.initialization_script_for_all_frames(TAB_KEYS);

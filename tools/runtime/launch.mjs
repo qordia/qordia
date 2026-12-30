@@ -8,8 +8,9 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { join, resolve } from 'node:path';
 
 import { DEBUG, buildRuntime, runtimeProgram } from '../release/build.mjs';
-import { poll } from './devtools.mjs';
+import { Unanswered, poll } from './devtools.mjs';
 import { freePort, powershell, run } from './programs.mjs';
+import { printStacks } from './stacks.mjs';
 
 /** The Tauri identifier of the runtime, which each desk's own one starts with. */
 export const IDENTIFIER = 'app.qordia.desktop';
@@ -264,6 +265,7 @@ export async function drive(desk, log, test, env, flags) {
   } catch (error) {
     failed = true;
     printEnd(log);
+    if (error instanceof Unanswered) printStacks(runtime.pid);
     throw error;
   } finally {
     // Once the test has failed, why is what matters.

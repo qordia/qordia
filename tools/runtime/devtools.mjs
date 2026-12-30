@@ -18,6 +18,11 @@ import { setTimeout as sleep } from 'node:timers/promises';
  * @typedef {{ id?: number, method?: string, params?: Record<string, unknown>, error?: { message: string }, result?: Evaluated }} Reply
  */
 
+/** The page could not be reached, so nothing was sent to it. */
+class Unsent extends Error {}
+/** The page gave no answer in time. */
+export class Unanswered extends Error {}
+
 /**
  * Calls `check` every `every` ms, by default four times a second, until it returns something, for
  * up to `timeout` ms.
@@ -154,6 +159,7 @@ export async function evaluate(target, expression, timeout = 30_000, userGesture
 /**
  * Sends the page the command `method` with `params`, and returns the first message `answers`
  * takes for its answer: by default, the reply to it. Throws if none comes within `timeout` ms.
+ * Tries again once if it cannot reach the page: of thousands of connections, a browser refuses one.
  * @param {Page} target
  * @param {string} method
  * @param {Record<string, unknown>} params
@@ -161,11 +167,20 @@ export async function evaluate(target, expression, timeout = 30_000, userGesture
  * @param {(message: Reply) => boolean} [answers]
  */
 export async function command(target, method, params, timeout, answers) {
-  const socket = new WebSocket(target.webSocketDebuggerUrl);
+  const send = async () => {
+    const socket = new WebSocket(target.webSocketDebuggerUrl);
+    try {
+      return await ask(socket, method, params, timeout, answers);
+    } finally {
+      socket.close();
+    }
+  };
   try {
-    return await ask(socket, method, params, timeout, answers);
-  } finally {
-    socket.close();
+    return await send();
+  } catch (error) {
+    if (!(error instanceof Unsent)) throw error;
+    await sleep(250);
+    return await send();
   }
 }
 
@@ -184,16 +199,22 @@ export async function ask(socket, method, params, timeout, answers = (it) => it.
   let timer;
   try {
     return await new Promise((resolve, reject) => {
-      /** @param {string} why */
-      const fail = (why) => {
-        reject(new Error(`${why}, sending ${method} ${JSON.stringify(params).slice(0, 80)}`));
+      /**
+       * @param {string} why
+       * @param {new (message: string) => Error} [Kind]
+       */
+      const fail = (why, Kind = Error) => {
+        reject(new Kind(`${why}, sending ${method} ${JSON.stringify(params).slice(0, 80)}`));
       };
-      timer = setTimeout(fail, timeout, `no answer within ${String(timeout / 1000)} s`);
+      const late = `no answer within ${String(timeout / 1000)} s`;
+      timer = setTimeout(fail, timeout, late, Unanswered);
       socket.onopen = () => {
+        // From here on, its close tells.
+        socket.onerror = null;
         socket.send(JSON.stringify({ id: 1, method, params }));
       };
       socket.onerror = () => {
-        fail(`cannot reach the page at ${socket.url}`);
+        fail(`cannot reach the page at ${socket.url}`, Unsent);
       };
       socket.onclose = () => {
         fail('the page went away');
