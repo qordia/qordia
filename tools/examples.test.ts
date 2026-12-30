@@ -33,4 +33,5 @@ it('the chart builds, with no Tauri code in it', () => {
   } finally {
     rmSync(out, { recursive: true, force: true });
   }
-});
+  // A whole build, which took a slow runner more than the 5 s that a test has by default.
+}, 60_000);
