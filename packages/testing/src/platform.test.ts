@@ -61,6 +61,17 @@ describe('windows', () => {
     expect(windows.find((window) => window.instanceId === instanceId)).toMatchObject({ size });
   });
 
+  it('opens a window at a route of its app, and at none that leaves it', async () => {
+    const { blotter, chart } = await apps();
+
+    const opened = await chart.windows.open('blotter', { route: '#/orders' });
+
+    expect(opened.appId).toBe('blotter');
+    const away = chart.windows.open('blotter', { route: 'https://evil.example/' });
+    await expect(away).rejects.toMatchObject({ name: 'QordiaError', code: 'invalid_input' });
+    expect(await blotter.windows.list()).toHaveLength(2);
+  });
+
   it("lists and controls only the app's own windows without windows.manage", async () => {
     const { blotter, chart } = await apps();
     const other = await chart.windows.current();

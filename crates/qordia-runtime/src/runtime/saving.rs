@@ -186,6 +186,7 @@ impl Runtime {
             let (monitor, bounds) = locate(&window, &monitors)?;
             Some(SavedWindow {
                 app_id: window.app.to_string(),
+                route: owned.route.clone(),
                 instance_id: window.instance.to_string(),
                 monitor,
                 bounds,

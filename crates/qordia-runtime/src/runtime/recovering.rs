@@ -14,10 +14,10 @@ use qordia_permissions::Principal;
 use qordia_windows::{HostEvent, PageFailure, Question, Spot, StoppedText, own_place};
 
 use super::Runtime;
+use super::opening::Start;
 use super::protecting::audited_as;
 use super::slots::slot_of;
 use super::texts::OwnText;
-use super::windows::Start;
 use crate::error::RuntimeError;
 
 /// How long the user is not asked again about a page they chose to wait for.
@@ -285,7 +285,11 @@ impl Runtime {
         let monitors = self.monitors_now();
         let place = own_place(&window, &monitors);
         let (corner, size) = place.map_or(window.own, |(_, corner, size)| (corner, size));
+        let route = lock(&self.owned)
+            .get(instance)
+            .and_then(|owned| owned.route.clone());
         let start = Start {
+            route,
             spot: Some(Spot::Corner(corner)),
             size: Some(size),
             maximised: window.state.maximised,

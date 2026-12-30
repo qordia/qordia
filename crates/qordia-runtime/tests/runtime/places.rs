@@ -4,9 +4,10 @@ use core::time::Duration;
 
 use qordia_core::InstanceId;
 use qordia_windows::fakes::{Request, monitor};
-use qordia_windows::{Area, Corner, HostEvent, Monitor, PageFailure, Size, Spot, TitleButton};
+use qordia_windows::{Area, Corner, Monitor, PageFailure, Size, Spot, TitleButton};
 
 use crate::layouts::{SAVED, move_to, open, opened};
+use crate::recovering::fail;
 use crate::support::{Desk, desk};
 
 /// Where a window goes that a test moves to 300, 200.
@@ -56,11 +57,7 @@ fn a_maximised_window_is_made_again_maximised_from_its_own_place() {
     let chart = open(&desk, "chart");
     move_to(&desk, &chart, 300, 200);
     maximise(&desk, &chart);
-    let failed = HostEvent::PageFailed {
-        instance: chart.clone(),
-        how: PageFailure::BrowserEnded,
-    };
-    desk.runtime.on_host_event(&failed).unwrap();
+    fail(&desk, &chart, PageFailure::BrowserEnded);
     desk.wait(Duration::from_secs(1));
     let requests = desk.host.take();
     let [Request::Rebuild(spec, None)] = &requests[..] else {

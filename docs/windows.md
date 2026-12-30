@@ -180,3 +180,5 @@ be snapped or be a tab, or the other window has closed, it opens where any other
 
 [Agents](agents.md) snap no windows, make no tabs and move no groups. A runtime from before these calls
 refuses them, and opens or moves a window as if `snapTo`, `tabWith` and `group` were not there.
+
+Several tabs may be of one app, each at [a route of its own](platform.md#open-an-app-at-a-route).

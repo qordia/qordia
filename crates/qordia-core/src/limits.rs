@@ -51,6 +51,8 @@ pub enum Limit {
     Windows,
     /// Longest request path into a static app bundle, in bytes.
     BundlePathBytes,
+    /// Longest route that a window of an app opens at, in bytes.
+    RouteBytes,
     /// Most problems one report on a platform or module manifest lists.
     ManifestIssues,
     /// Most redirects one fetch follows.

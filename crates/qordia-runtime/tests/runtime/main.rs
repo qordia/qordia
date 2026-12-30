@@ -52,6 +52,7 @@ mod releases;
 mod reloading;
 mod roaming;
 mod roles;
+mod routes;
 mod service;
 mod session;
 mod settings;

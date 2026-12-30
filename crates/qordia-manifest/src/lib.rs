@@ -26,6 +26,7 @@ mod model;
 mod modules;
 mod package;
 mod place;
+mod route;
 mod state;
 mod strings;
 mod team;
@@ -66,6 +67,7 @@ pub use place::{
 pub use qordia_types::manifest_v1::{
     DeskWindows, EndpointKind, KeyHeader, LocalMode, ModeChoice, Permission,
 };
+pub use route::RouteRefusal;
 pub use team::{DeskTeam, TeamDefaults, TeamFile, parse_team};
 pub use theme::DeskTheme;
 pub use window::window_size;

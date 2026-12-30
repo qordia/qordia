@@ -30,6 +30,7 @@ mod marking;
 mod modules;
 mod monitors;
 mod notifying;
+mod opening;
 mod ports;
 mod protecting;
 mod publishing;
@@ -89,11 +90,11 @@ use leaving::Leaving;
 use modules::ModuleWindows;
 use monitors::Monitors;
 use notifying::Notifying;
+use opening::{Owned, Start};
 use publishing::TeamChange;
 use recovering::Recovering;
 use roles::{Admitted, Has};
 use session::Session;
-use windows::{Owned, Start};
 
 /// How often the host lets time pass, with [`Runtime::tick`]. A wait times out at most this
 /// long after its deadline.

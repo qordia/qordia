@@ -7,8 +7,9 @@ to a user's other computers.
 ## What the desk saves by itself
 
 Every 30 seconds, and when the user quits, the desk saves which windows are open, where they are, which
-are maximised, [snapped together or tabs](windows.md) of one another, their channels and what those held. It opens with them
-the next time. They stay on the computer, in a file that is [encrypted](data-protection.md#the-desks-file-is-encrypted).
+are maximised, [snapped together or tabs](windows.md) of one another, the
+[route](platform.md#open-an-app-at-a-route) each opened at, their channels and what those held. It opens with
+them the next time. They stay on the computer, in a file that is [encrypted](data-protection.md#the-desks-file-is-encrypted).
 [`state.local`](manifest.md#layouts-and-state) in the manifest says how often, or keeps them off the
 disk.
 

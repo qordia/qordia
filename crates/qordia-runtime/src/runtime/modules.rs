@@ -17,9 +17,9 @@ use qordia_windows::{
 };
 
 use super::Runtime;
+use super::opening::Owned;
 use super::slots::{SlotWindow, slot_of};
 use super::texts::Texts;
-use super::windows::Owned;
 use crate::error::RuntimeError;
 use crate::reloading::Changed;
 

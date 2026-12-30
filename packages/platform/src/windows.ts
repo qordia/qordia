@@ -20,6 +20,14 @@ export interface Placement {
 /** How a window opens. */
 export interface OpenOptions extends Placement {
   /**
+   * Where in the app it opens, as a link on the app's first page would have it: `/orders/5`, `?view=orders`
+   * or `#/orders`. It stays on the app's own scheme, host and port, and an app from the desk's folder has one
+   * page, so its routes begin with `?` or `#`. Another app's route needs `windows.manage` too.
+   *
+   * It is saved with workspaces, which a team may share, so put no secret in it.
+   */
+  route?: string;
+  /**
    * Opens it at a side of another window that this app controls, and snapped to it. Not together with
    * `position`. If it cannot be snapped there now, or the other window has closed, it opens on its own, and
    * its `snapped` is empty.
@@ -117,9 +125,10 @@ export interface Windows {
 export function createWindows(connection: Connection): Windows {
   return {
     apps: () => connection.invoke('list_apps'),
-    open: (appId, { position, size, snapTo, tabWith } = {}) =>
+    open: (appId, { route, position, size, snapTo, tabWith } = {}) =>
       connection.invoke('launch_app', {
         appId,
+        route,
         position: position && wholePosition(position),
         size: size && wholeSize(size),
         snapTo,

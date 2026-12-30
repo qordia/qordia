@@ -28,6 +28,9 @@ pub struct SavedWindow {
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub maximised: ::std::option::Option<bool>,
     pub monitor: super::workspace_v1::SavedMonitor,
+    ///Where in the app it opened, as `windows.open` had it. A window without one opened on the app's own page.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub route: ::std::option::Option<::std::string::String>,
     ///What the app's `onSaveState` handler gave, as any JSON.
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub state: ::std::option::Option<::serde_json::Value>,

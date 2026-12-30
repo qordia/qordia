@@ -27,6 +27,29 @@ An app controls its own windows. It needs `apps.launch` in its
 `AppMetadata` with each app's `categories`) and open windows,
 and `windows.manage` to list, control and hear of other apps'.
 
+## Open an app at a route
+
+An app with several views, each at an address of its own, opens a window at one of them with `route`:
+
+```ts
+const { instanceId } = await windows.open('orders', { route: '/orders/today' });
+// Two more views of the same app, as tabs of that window.
+await windows.open('orders', { route: '/orders/history', tabWith: instanceId });
+await windows.open('orders', { route: '?view=limits', tabWith: instanceId });
+```
+
+A route is what a link on the app's first page would have: a path, a query or a fragment, of at most 2,048
+bytes. It stays on the scheme, host and port that the app loads from. An app from
+[the desk's own folder](manifest.md) has one page, so its routes begin with `?` or `#`. Any other route is
+refused with the code `invalid_input`. An app with `apps.launch` opens its own routes. For those of another
+app it needs `windows.manage` too, and [agents](agents.md) open none.
+
+The window comes back at its route when the desk opens again and in saved workspaces, wherever its user went
+in the app since: [keep that yourself](save-state.md#save-what-an-app-shows) if it matters. A route is part
+of the layout, which a storage service gets and a team may share, so put no token or other secret in it.
+
+## What a window says
+
 Each window says which user channel its app is on, as `channel`, or `null`, and its
 `window.channelChanged` event tells when that changes. With `channels.manage`, an app or a module
 puts any app's window on a user channel, or with `null` on none, as a channel picker does:
