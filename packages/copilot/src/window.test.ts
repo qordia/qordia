@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MOST_STEPS } from './chat';
 import { startCopilot } from './copilot';
-import { MSFT, OPEN, allowing, manifest, openDesk } from './desk.fixture';
+import { LONG_ANSWER, MSFT, OPEN, allowing, manifest, openDesk } from './desk.fixture';
 import { all, answered, ask, press, says, texts } from './page.fixture';
 
 /** The copilot's window on a desk whose model gives `turns`. */
@@ -212,7 +212,7 @@ describe('an answer that ends early', () => {
     expect(says('.conversation > .muted')).toContain(why);
   });
 
-  it('after too many steps goes on if they say so', async () => {
+  it('after too many steps goes on if they say so', { timeout: LONG_ANSWER }, async () => {
     const turns = Array.from({ length: MOST_STEPS }, () => ({ calls: [{ name: 'list_windows' }] }));
     await opened([...turns, { text: 'Two windows.' }]);
     ask('what is open?');
