@@ -5,7 +5,7 @@
   "description": "What the strip of a window shows whose tabs are the pages of apps. The desk sends it to the strip's own page, which no app can be, at once and after each change.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["lang", "label", "tabs", "shown"],
+  "required": ["lang", "label", "tabs"],
   "properties": {
     "lang": {
       "description": "The locale of its words, such as `en`.",
@@ -20,12 +20,12 @@
       "type": "string"
     },
     "tabs": {
-      "description": "The tabs, in their order.",
+      "description": "The tabs, in their order. None while the window waits, hidden, for the next.",
       "type": "array",
       "items": { "$ref": "#/definitions/StripTab" }
     },
     "shown": {
-      "description": "The instance id of the tab in front.",
+      "description": "The instance id of the tab in front, if there is one.",
       "type": "string"
     },
     "dropAt": {

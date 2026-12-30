@@ -2,6 +2,7 @@
 //! A frame is a window of the desk's own that borrows the pages of theirs, and shows the one in front
 //! under a strip with their tabs. Their own windows are hidden meanwhile.
 
+mod frames;
 mod keys;
 mod lending;
 mod menu;
@@ -79,6 +80,7 @@ pub(crate) fn arrange<R: Runtime>(
 /// The window of `spec`, an app's, is about to be made.
 pub(crate) fn opens<R: Runtime>(app: &AppHandle<R>, spec: &WindowSpec) {
     let mut known = known(app);
+    known.loading.insert(spec.instance.clone());
     if spec.tab {
         known.waiting.insert(spec.instance.clone());
     }
@@ -110,6 +112,17 @@ pub(crate) fn opened<R: Runtime>(window: &WebviewWindow<R>, instance: &InstanceI
     settle_soon(window.app_handle());
 }
 
+/// The page of `instance` has loaded. Once all have, the desk has the time to make the frame that waits.
+pub(crate) fn loaded<R: Runtime>(app: &AppHandle<R>, instance: &InstanceId) {
+    let is_last = {
+        let mut known = known(app);
+        known.loading.remove(instance) && known.loading.is_empty()
+    };
+    if is_last {
+        settle_soon(app);
+    }
+}
+
 /// The page of `instance` has something on the full screen from now on, if it `is_full`: so has its frame
 /// while it is in front. Its own window, which Tauri tells, is hidden then.
 fn full_screen<R: Runtime>(app: &AppHandle<R>, instance: &InstanceId, is_full: bool) {
@@ -124,7 +137,7 @@ fn full_screen<R: Runtime>(app: &AppHandle<R>, instance: &InstanceId, is_full: b
     };
     let frame = label.and_then(|label| app.get_webview_window(&label));
     if let Some(frame) = frame
-        && let Err(error) = settling::match_full_screen(app, &frame, instance)
+        && let Err(error) = frames::match_full_screen(app, &frame, instance)
     {
         tracing::warn!(%instance, %error, "a page is not full screen");
     }
@@ -180,7 +193,7 @@ pub(crate) fn ended<R: Runtime>(app: &AppHandle<R>, instance: &InstanceId) {
 /// The window of `instance` is gone, and its page with it. If it `is_remade`, its tab waits for it.
 pub(crate) fn gone<R: Runtime>(app: &AppHandle<R>, instance: &InstanceId, is_remade: bool) {
     if is_remade {
-        settling::retire_ended(app);
+        frames::retire_ended(app);
     }
     {
         let mut known = known(app);
@@ -211,7 +224,7 @@ pub(crate) fn dressed<R: Runtime>(app: &AppHandle<R>, instance: &InstanceId) -> 
         };
         if is_front
             && let Some(frame) = app.get_webview_window(&label)
-            && let Err(error) = settling::redress(&app, &frame, &instance)
+            && let Err(error) = frames::redress(&app, &frame, &instance)
         {
             tracing::warn!(label, %error, "a window looks as before");
         }

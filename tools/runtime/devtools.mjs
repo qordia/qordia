@@ -96,6 +96,36 @@ export async function pages(port) {
 }
 
 /**
+ * The pages of the strips above the tabs of frames, that of the frame that waits for some among them.
+ * @param {number} port
+ */
+export async function strips(port) {
+  return (await pages(port)).filter(({ url }) => url.endsWith('/strip'));
+}
+
+/**
+ * The page of the strip that has a tab titled `title`, once there is one.
+ * @param {number} port
+ * @param {string} title
+ */
+export function stripOf(port, title) {
+  const has = `[...document.querySelectorAll('.title')].some((it) => it.textContent === '${title}')`;
+  return poll(() => firstWith(strips(port), has), 30_000, `no strip has a tab for ${title}`);
+}
+
+/**
+ * The first of `there` in which `expression` is true. A page that has crashed does not answer, or goes away.
+ * @param {Promise<Page[]>} there
+ * @param {string} expression
+ */
+export async function firstWith(there, expression) {
+  for (const target of await there) {
+    if (await evaluate(target, expression, 2_000).catch(() => false)) return target;
+  }
+  return undefined;
+}
+
+/**
  * Waits until `expression` is true in the page, not in the empty one a window opens with.
  * @param {Page} target
  * @param {string} expression

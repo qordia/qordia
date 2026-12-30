@@ -67,10 +67,18 @@ pub fn plugin<R: Runtime>(single_sign_on: bool) -> TauriPlugin<R> {
             }
         })
         .on_page_load(|webview, page| {
-            if let Some(instance) = instance_of(webview.label())
-                && page.event() == PageLoadEvent::Started
-            {
-                page_starts(webview.app_handle(), &instance, page.url());
+            let Some(instance) = instance_of(webview.label()) else {
+                return;
+            };
+            let app = webview.app_handle();
+            match page.event() {
+                PageLoadEvent::Started => page_starts(app, &instance, page.url()),
+                #[cfg(windows)]
+                // Not the blank page that some windows start on.
+                PageLoadEvent::Finished if page.url().scheme() != "about" => {
+                    tabs::loaded(app, &instance);
+                }
+                PageLoadEvent::Finished => {}
             }
         })
         .on_event(|app, event| match event {

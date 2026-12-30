@@ -1,4 +1,4 @@
-// `pnpm test:accessibility`: checks every page of Qordia's own modules that `qordia theme preview`
+// The first part of `pnpm test:accessibility`: checks every page of Qordia's own modules that `qordia theme preview`
 // shows, and the copilot in the states it has, in light, dark and a contrast theme, in Microsoft Edge,
 // whose engine WebView2 is. axe finds no problem in them, nor after each button that expands something
 // is pressed; Tab reaches every control, and each shows that it has the keyboard. Windows only. See
@@ -8,10 +8,11 @@ import { once } from 'node:events';
 import { mkdirSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
-import { ask, evaluate, sendKey, until } from '../runtime/devtools.mjs';
+import { evaluate, until } from '../runtime/devtools.mjs';
 import { CLI, freePort, serveFolder, serves } from '../runtime/programs.mjs';
 import { problems } from './axe.mjs';
 import { copilotPages } from './copilot.mjs';
+import { NAME, emulate, walk } from './page.mjs';
 
 /** @typedef {import('../runtime/devtools.mjs').Page} Page */
 
@@ -38,23 +39,10 @@ const DRAWN = `new Promise((done) => {
   new MutationObserver(wait).observe(document, { subtree: true, childList: true, attributes: true });
   wait();
 })`;
-/** What a control is called. */
-const NAME = '(control) => control.ariaLabel ?? control.textContent';
 /** The controls that hide something now. */
 const HIDING = `[...document.querySelectorAll(
   '[aria-expanded="false"], [role="tab"][aria-selected="false"], details:not([open]) > summary',
 )]`;
-/** The names of the controls that Tab should reach. */
-const CONTROLS = `[...document.querySelectorAll('button, input, select, summary, [tabindex="0"]')]
-  .filter((control) => control.checkVisibility() && !control.disabled && control.tabIndex === 0)
-  .map(${NAME})`;
-/** The name of the control that has the keyboard, and whether it shows that. */
-const FOCUSED = `(({ activeElement: at }) => ({
-  name: (${NAME})(at),
-  inside: at !== document.body,
-  shows: getComputedStyle(at).outlineStyle !== 'none',
-}))(document)`;
-
 for (const folder of [PROFILE, COPILOT]) {
   rmSync(folder, { recursive: true, force: true });
   mkdirSync(folder, { recursive: true });
@@ -122,34 +110,6 @@ async function check(url, title) {
 }
 
 /**
- * Presses Tab until every control had the keyboard, and prints those that did not or that do not show
- * it. Answers how many those are.
- * @param {Page} target
- * @param {string} title
- */
-async function walk(target, title) {
-  const missing = new Set(/** @type {string[]} */ (await evaluate(target, CONTROLS)));
-  /** @type {Set<string>} */
-  const blank = new Set();
-  // Twice round at most, as the page may open with the keyboard on any of them.
-  for (let left = 2 * missing.size + 2; left > 0 && missing.size > 0; left -= 1) {
-    for (const type of ['keyDown', 'keyUp']) {
-      await sendKey(target, { type, key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
-    }
-    const { name, inside, shows } =
-      /** @type {{ name: string, inside: boolean, shows: boolean }} */ (
-        await evaluate(target, FOCUSED)
-      );
-    missing.delete(name);
-    if (inside && !shows) blank.add(name);
-  }
-  for (const name of missing) console.error(`${title}: Tab does not reach "${name}"`);
-  for (const name of blank)
-    console.error(`${title}: "${name}" does not show that it has the keyboard`);
-  return missing.size + blank.size;
-}
-
-/**
  * Opens `url` in a tab of its own.
  * @param {string} url
  */
@@ -158,17 +118,4 @@ async function open(url) {
   const made = /** @type {Page} */ (await (await fetch(tab, { method: 'PUT' })).json());
   await until(made, "document.readyState === 'complete'", 30_000);
   return made;
-}
-
-/**
- * Has the page show as in a Windows contrast theme, if `contrast`, until the socket this answers closes.
- * @param {Page} target
- * @param {boolean} contrast
- */
-async function emulate(target, contrast) {
-  const socket = new WebSocket(target.webSocketDebuggerUrl);
-  const features = [{ name: 'forced-colors', value: contrast ? 'active' : 'none' }];
-  const { error } = await ask(socket, 'Emulation.setEmulatedMedia', { features }, 10_000);
-  if (error) throw new Error(error.message);
-  return socket;
 }

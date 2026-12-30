@@ -16,7 +16,7 @@ import {
 import { build, drive, forget, startingDesk, writeDesk } from '../runtime/launch.mjs';
 import { SIGN_IN_PAGE, clickSignIn, serveSignIn } from '../sign-in/serve.mjs';
 import { signIn } from '../sign-in/user.mjs';
-import { become } from './desk.mjs';
+import { become, observed } from './desk.mjs';
 import { withPointer } from './pointer.mjs';
 
 /** @typedef {import('../runtime/devtools.mjs').Page} Page */
@@ -98,13 +98,4 @@ async function test(pointer, port) {
   await closed(port, '//app-', 10_000);
   await pageAt(port, SIGN_IN_PAGE, 10_000);
   deepEqual(await observed(pointer), ['b'], 'as the user signed out');
-}
-
-/**
- * The titles of the apps' windows that showed at any moment since `Observe`, one for each window.
- * @param {Pointer} pointer
- */
-async function observed(pointer) {
-  const titles = (await pointer.ask('Observed')).split('\t');
-  return titles.filter((title) => ['a', 'b'].includes(title));
 }

@@ -2,7 +2,7 @@
 // When the page of one ends or hangs, it comes back as the tab it was, and the other goes on. So do both
 // when the strip above them fails, and once WebView2's browser process ends they share a frame as before.
 // Windows only. See docs/resilience.md.
-import { deepEqual } from 'node:assert/strict';
+import { deepEqual, equal } from 'node:assert/strict';
 import { isDeepStrictEqual } from 'node:util';
 
 import {
@@ -13,6 +13,7 @@ import {
   openApp,
   page as pageAt,
   poll,
+  stripOf,
 } from '../runtime/devtools.mjs';
 import { back, goesOn, hang, kill, mark } from '../runtime/failing.mjs';
 import { BROWSER, build, drive, forget, startingDesk, writeDesk } from '../runtime/launch.mjs';
@@ -22,7 +23,7 @@ import { click, windowIs } from '../runtime/window.mjs';
 
 const DIR = 'target/crashes-tabs';
 const ID = 'crashes-tabs-test';
-const [A, B, STRIP] = ['app-a.localhost', 'app-b.localhost', '/strip'];
+const [A, B] = ['app-a.localhost', 'app-b.localhost'];
 
 build();
 forget(ID);
@@ -95,7 +96,7 @@ async function hangs(port, pid) {
 async function loses(port) {
   const before = await said(port);
   await mark(port, [A, B]);
-  await crash(await pageAt(port, STRIP, 10_000));
+  await crash(await stripOf(port, 'a'));
   await hasTabs(port);
   deepEqual(await said(port), before);
   for (const part of [A, B]) await goesOn(port, part);
@@ -129,12 +130,11 @@ async function restarts(port, pid) {
  */
 async function givesUp(port) {
   await mark(port, [A, B]);
-  // It has crashed once before.
-  for (let more = 0; more < 2; more += 1) {
-    await crash(await pageAt(port, STRIP, 10_000));
+  for (let time = 0; time < 3; time += 1) {
+    await crash(await stripOf(port, 'a'));
     await hasTabs(port);
   }
-  await crash(await pageAt(port, STRIP, 10_000));
+  await crash(await stripOf(port, 'a'));
   const apart = async () => {
     const windows = await said(port);
     return windows.every(({ tabs, shown }) => shown && tabs.length === 0) || undefined;
@@ -153,16 +153,12 @@ async function hasKeyboard(port) {
 }
 
 /**
- * The strip shows both tabs. One that has crashed does not answer.
+ * The strip shows both tabs.
  * @param {number} port
  */
 async function hasTabs(port) {
-  const both = async () => {
-    const strip = await pageAt(port, STRIP, 30_000);
-    const count = "document.querySelectorAll('[role=tab]').length === 2 || undefined";
-    return evaluate(strip, count, 2_000).catch(() => undefined);
-  };
-  await poll(both, 30_000, 'the strip did not come back');
+  const strip = await stripOf(port, 'a');
+  equal(await evaluate(strip, "document.querySelectorAll('[role=tab]').length"), 2);
 }
 
 /**

@@ -28,7 +28,8 @@ export function createStrip(
   lay: (layout: StripLayout) => void,
 ): (state: StripState) => void {
   let tabs: Tabs = new Map();
-  let shown = '';
+  let shown: string | undefined;
+  const front = () => (shown === undefined ? undefined : tabs.get(shown));
   let clicked = false;
   /** The pointer closes the tab of `instanceId`, and leaves the keyboard to the page that then shows. */
   const close = (instanceId: string) => {
@@ -45,7 +46,7 @@ export function createStrip(
   };
   // The keyboard comes to the page. It may be another tab that had it last.
   window.addEventListener('focus', () => {
-    tabs.get(shown)?.tab.focus();
+    front()?.tab.focus();
   });
   window.addEventListener('resize', layOut);
   list.addEventListener('scroll', layOut);
@@ -53,9 +54,7 @@ export function createStrip(
     event.preventDefault();
   });
   list.addEventListener('keydown', (event) => {
-    if (pressed(event, tabs, ask)) {
-      event.preventDefault();
-    }
+    press(event, tabs, ask);
   });
   dragTabs(list, () => tabs, ask);
   return (state) => {
@@ -70,18 +69,18 @@ export function createStrip(
       }),
     );
     ({ shown } = state);
-    if (clicked) {
-      clicked = false;
+    if (clicked && shown !== undefined) {
       ask({ instanceId: shown, what: 'page' });
     }
+    clicked = false;
     // Else the strip stays where the user has scrolled it.
     if (String([shown, ...tabs.keys()]) !== before) {
       // The keyboard leaves a tab as it goes to another place, or goes.
       list.replaceChildren(...[...tabs.values()].map(({ tab }) => tab));
       if (focused !== undefined) {
-        (tabs.get(focused) ?? tabs.get(shown))?.tab.focus();
+        (tabs.get(focused) ?? front())?.tab.focus();
       }
-      tabs.get(shown)?.tab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      front()?.tab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
     layOut();
   };
@@ -98,12 +97,12 @@ function middleOf(tab: HTMLElement): number {
 }
 
 /** Does what the key of `event` does with the one of `tabs` that has the keyboard, if anything. */
-function pressed(event: KeyboardEvent, tabs: Tabs, ask: Ask): boolean {
+function press(event: KeyboardEvent, tabs: Tabs, ask: Ask): void {
   const ids = [...tabs.keys()];
   const at = ids.findIndex((id) => hasKeyboard(tabs, id));
   const id = ids[at];
   if (id === undefined) {
-    return false;
+    return;
   }
   const what = isHeld(event) ? undefined : KEYS[event.key];
   const to = goesTo(event, at, ids.length);
@@ -114,9 +113,9 @@ function pressed(event: KeyboardEvent, tabs: Tabs, ask: Ask): boolean {
     tabs.get(next)?.tab.focus();
     ask({ instanceId: next, what: 'show' });
   } else {
-    return false;
+    return;
   }
-  return true;
+  event.preventDefault();
 }
 
 /** Has the page say what it does in the language of the desk. */

@@ -10,11 +10,21 @@ import {
   openApp,
   page as pageAt,
   poll,
+  stripOf,
+  strips,
   until,
   windows,
 } from '../runtime/devtools.mjs';
-import { build, drive, forget, startingDesk, testApp, writeDesk } from '../runtime/launch.mjs';
-import { become, settled, together } from './desk.mjs';
+import {
+  build,
+  drive,
+  forget,
+  notRun,
+  startingDesk,
+  testApp,
+  writeDesk,
+} from '../runtime/launch.mjs';
+import { STRIP, become, observed, opened, settled, together } from './desk.mjs';
 import { withPointer } from './pointer.mjs';
 
 /** @typedef {import('../runtime/devtools.mjs').Page} Page */
@@ -23,8 +33,6 @@ import { withPointer } from './pointer.mjs';
 
 const ID = 'windows-tabs-test';
 const DIR = `target/${ID}`;
-/** How high the strip is, in logical pixels. */
-const STRIP = 36;
 const SIZE = { width: 500, height: 300 };
 
 /** The desk, as its test sees it. */
@@ -42,8 +50,7 @@ const desk = writeDesk(
 );
 try {
   await drive(desk, `${DIR}/runtime.log`, async (port, pid) => {
-    const open = (/** @type {string} */ app) => openApp(port, `app-${app}.`);
-    const [a, b, c] = [await open('a'), await open('b'), await open('c')];
+    const [a, b, c] = /** @type {[Page, Page, Page]} */ (await opened(port, ['a', 'b', 'c']));
     /** @type {string[]} */
     const ids = [];
     for (const page of [a, b, c]) {
@@ -53,10 +60,12 @@ try {
     }
     await withPointer(pid, async (pointer) => {
       const test = { pointer, port, a, b, c, ids };
+      await waits(test);
       await joins(test);
       await switches(test);
       await keys(test);
       await states(test);
+      await scales(test);
       await groups(test);
       await parts(test);
       await closes(test);
@@ -65,6 +74,24 @@ try {
   console.log('windows: tabs do as an app and the keyboard say');
 } finally {
   forget(ID);
+}
+
+/**
+ * The desk keeps one window more than its apps have, which nobody sees, and it made that only once the pages
+ * of the apps had loaded.
+ * @param {Test} test
+ */
+async function waits({ pointer, port, a, b, c }) {
+  const strip = await pageAt(port, '/strip', 10_000);
+  const start = 'performance.timeOrigin';
+  const made = Number(await evaluate(strip, start));
+  for (const page of [a, b, c]) {
+    const loaded = `${start} + performance.getEntriesByType('navigation')[0].loadEventEnd`;
+    ok(Number(await evaluate(page, loaded)) < made, 'it waited until the apps had loaded');
+  }
+  equal((await strips(port)).length, 1, 'there is one');
+  await pointer.ask('Observe', pointer.pid);
+  deepEqual(await observed(pointer), ['a', 'b', 'c'], 'it does not show');
 }
 
 /**
@@ -87,7 +114,7 @@ async function joins({ pointer, port, a, b, c, ids: [ours = '', second = '', thi
     deepEqual(window.tabs, order, `the tabs of ${window.appId}`);
     deepEqual(window.size, { ...SIZE, height: SIZE.height - STRIP }, 'each has the room below');
   }
-  const strip = await pageAt(port, '/strip', 10_000);
+  const strip = await stripOf(port, 'a');
   await until(strip, "document.querySelectorAll('[role=tab]').length === 3", 10_000);
   const titles = "[...document.querySelectorAll('.title')].map((title) => title.textContent)";
   deepEqual(await evaluate(strip, titles), ['a', 'c', 'b']);
@@ -97,16 +124,25 @@ async function joins({ pointer, port, a, b, c, ids: [ours = '', second = '', thi
 }
 
 /**
+ * The page, the app and the window of each tab.
+ * @param {Test} test
+ * @returns {[Page, string, string][]}
+ */
+function tabsOf({ a, b, c, ids: [ours = '', second = '', third = ''] }) {
+  return [
+    [a, 'a', ours],
+    [b, 'b', second],
+    [c, 'c', third],
+  ];
+}
+
+/**
  * Each page shows once its tab is in front, and only then.
  * @param {Test} test
  */
-async function switches({ pointer, a, b, c, ids }) {
-  /** @type {[Page, string, string][]} */
-  const pages = [
-    [a, 'a', ids[0] ?? ''],
-    [b, 'b', ids[1] ?? ''],
-    [c, 'c', ids[2] ?? ''],
-  ];
+async function switches(test) {
+  const { pointer, a } = test;
+  const pages = tabsOf(test);
   for (const [page, app, instanceId] of pages) {
     await call(a, 'focus_window', { instanceId });
     await inFront(pointer, page, app);
@@ -138,7 +174,7 @@ async function keys({ pointer, port, a, b, c, ids: [ours, second, third] }) {
   await pointer.type('b', 'ctrl 2');
   await inFront(pointer, c, 'c');
 
-  const strip = await pageAt(port, '/strip', 10_000);
+  const strip = await stripOf(port, 'a');
   await pointer.type('c', 'f6');
   await until(strip, "document.hasFocus() && document.activeElement?.role === 'tab'", 10_000);
   await pointer.type('c', 'right');
@@ -205,6 +241,32 @@ async function states({ pointer, a, b, c, ids: [instanceId, second, third] }) {
   await evaluate(c, 'document.exitFullscreen()');
   await every('normal');
   deepEqual(await settled(pointer, ['c']), [was], 'and is again');
+}
+
+/**
+ * On a screen of another scale, each page has that scale, and all of the frame below the strip.
+ * @param {Test} test
+ */
+async function scales(test) {
+  const { pointer, a } = test;
+  const [was, unit] = [await pointer.seen('c'), await pointer.scale('c')];
+  const second = await pointer.second();
+  if (second === undefined) return;
+  // Neither is a whole number of logical pixels.
+  await pointer.put('c', second.left + 100, second.top + 100, 901, 607);
+  const there = await pointer.scale('c');
+  if (there === unit) notRun('windows', 'Both screens have the same scale.');
+  for (const [page, app, instanceId] of tabsOf(test)) {
+    await call(a, 'focus_window', { instanceId });
+    await inFront(pointer, page, app);
+    const [width = 0, height = 0] = (await pointer.of('Inside', app)).split(' ').map(Number);
+    const fits = `devicePixelRatio === ${String(there)} &&
+      Math.round(visualViewport.width * devicePixelRatio) === ${String(width)} &&
+      Math.round(visualViewport.height * devicePixelRatio) === ${String(height - STRIP * there)}`;
+    await until(page, fits, 10_000);
+  }
+  await pointer.put('c', was.left, was.top, was.right - was.left, was.bottom - was.top);
+  console.log(`a frame went from ${String(unit * 100)}% to ${String(there * 100)}% and back`);
 }
 
 /**
@@ -287,7 +349,7 @@ async function closes({ pointer, port, a, b, c, ids: [ours] }) {
   await become(a, 'tabs', { a: 3, b: 3, c: 3 });
   await inFront(pointer, b, 'b');
   await pointer.type('b', 'f6');
-  const strip = await pageAt(port, '/strip', 10_000);
+  const strip = await stripOf(port, 'a');
   await until(strip, 'document.hasFocus()', 10_000);
   await pointer.type('b', 'delete');
   await become(a, 'tabs', { a: 2, c: 2 });

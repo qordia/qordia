@@ -72,10 +72,7 @@ try {
  * @param {number} port
  */
 async function first(pointer, port) {
-  if ((await pointer.ask('Works')) !== 'True') {
-    notRun('windows', 'Nothing can move the pointer here: unlock the session, or connect to it.');
-    return false;
-  }
+  if (!(await pointer.works())) return false;
   await paint(port);
   const unit = await pointer.scale('a');
   await meet(pointer, unit);
@@ -253,13 +250,9 @@ function drags() {
  * @param {number} unit
  */
 async function across(pointer, unit) {
-  const [left = Number.NaN, top = Number.NaN] = (await pointer.ask('Second'))
-    .split(' ')
-    .map(Number);
-  if (Number.isNaN(top)) {
-    notRun('windows', 'There is one screen, so no group went to another.');
-    return;
-  }
+  const second = await pointer.second();
+  if (second === undefined) return;
+  const { left, top } = second;
   const from = await pointer.seen('a');
   const [by, down] = [left + 100 - from.left, top + 100 - from.top];
   await pointer.drag('a', 'title', by, down);

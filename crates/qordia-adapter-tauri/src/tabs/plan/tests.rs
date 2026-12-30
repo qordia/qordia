@@ -1,5 +1,6 @@
 use super::*;
 use qordia_core::fakes::SequentialIdGen;
+use qordia_windows::TabText;
 
 pub(in crate::tabs) fn ids<const N: usize>() -> [InstanceId; N] {
     let ids = SequentialIdGen::new();
@@ -153,6 +154,87 @@ fn windows_leave_when_their_frame_is_over_and_others_may_have_it() {
     let plan = known.plan(&sharing(&[]));
     assert_eq!(plan.leaving, [(b, None), (c, None)]);
     assert_eq!(plan.idle, ["strip:1"]);
+}
+
+/// How tabs behave, with no words.
+fn tabbing() -> Tabbing {
+    Tabbing {
+        close_buttons: true,
+        text: TabText::default(),
+    }
+}
+
+#[test]
+fn a_frame_waits_for_the_next_tabs_once_the_pages_of_apps_have_loaded() {
+    let [a, b, c, d] = ids();
+    let none = sharing(&[]);
+    let mut known = Known {
+        how: Some(tabbing()),
+        ..Known::default()
+    };
+    known.open.insert(a.clone());
+    assert!(!known.plan(&none).is_short, "one window has no other");
+    known.open.insert(b.clone());
+    known.loading.insert(b.clone());
+    assert!(!known.plan(&none).is_short, "one still loads");
+    known.loading.clear();
+    assert!(known.plan(&none).is_short);
+    let label = known.add_frame();
+    assert_eq!(known.plan(&none), Plan::default(), "it is on its way");
+    load(&mut known, &label);
+    assert_eq!(known.plan(&none).spare, Some(label.clone()));
+
+    // Two windows get it, and another is to wait. The one that is done with waits in its place.
+    let two = sharing(&[&[&a, &b]]);
+    let plan = known.plan(&two);
+    assert_eq!((plan.frames.len(), plan.is_short), (1, true));
+    lend(&mut known, &plan);
+    let next = known.add_frame();
+    let four = known.plan(&sharing(&[&[&a, &b], &[&c, &d]]));
+    assert_eq!(
+        (four.missing.len(), four.is_short),
+        (0, false),
+        "they take that one"
+    );
+    load(&mut known, &next);
+    assert_eq!(known.plan(&two).spare, Some(next.clone()));
+    let plan = known.plan(&none);
+    assert_eq!(
+        (plan.idle, plan.spare),
+        (vec![label.clone()], Some(next.clone()))
+    );
+
+    known.frames.get_mut(&next).unwrap().lost = Some(Lost::Failing);
+    let plan = known.plan(&none);
+    assert_eq!(
+        (plan.idle, plan.spare),
+        (vec![next.clone()], Some(label.clone()))
+    );
+    known.frames.remove(&next);
+    known.frames.get_mut(&label).unwrap().lost = Some(Lost::Failing);
+    let plan = known.plan(&none);
+    assert_eq!((plan.idle, plan.is_short), (vec![label.clone()], true));
+    known.how = None;
+    assert!(!known.plan(&none).is_short, "there are no tabs");
+}
+
+#[test]
+fn no_frame_is_made_to_wait_while_the_pages_that_ended_with_the_browser_are_not_back() {
+    let [a, b] = ids();
+    let mut known = with_frames(1);
+    known.how = Some(tabbing());
+    known.open.extend([a, b]);
+    // One whose strip had not loaded yet never will.
+    let label = known.add_frame();
+    for frame in known.frames.values_mut() {
+        frame.lost = Some(Lost::Ended);
+    }
+    let plan = known.plan(&sharing(&[]));
+    assert_eq!((plan.idle.len(), plan.is_short), (2, false));
+    known.frames.retain(|other, _| *other == label);
+    assert_eq!(known.plan(&sharing(&[])).idle, [label]);
+    known.frames.clear();
+    assert!(known.plan(&sharing(&[])).is_short);
 }
 
 #[test]

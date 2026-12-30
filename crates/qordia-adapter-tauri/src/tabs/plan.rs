@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use qordia_core::InstanceId;
+use qordia_core::{InstanceId, Retries};
 use qordia_types::strip_v1::{StripMenu, StripState};
 use qordia_windows::{Arrangement, Out, Tabbing, Tabs};
 use tauri::ipc::Channel;
@@ -16,6 +16,8 @@ pub(super) struct Known {
     pub(super) how: Option<Tabbing>,
     /// The windows of apps that are there to have their pages lent.
     pub(super) open: BTreeSet<InstanceId>,
+    /// Those whose first page still loads.
+    pub(super) loading: BTreeSet<InstanceId>,
     /// Those that stay hidden until they are tabs.
     pub(super) waiting: BTreeSet<InstanceId>,
     /// Those that are closing or gone, though the runtime may not have heard of it yet.
@@ -61,8 +63,19 @@ pub(super) struct Frame {
     pub(super) drop_at: Option<u32>,
     /// What its strip shows.
     pub(super) told: Option<StripState>,
-    /// Whether its page and those in it ended with the browser process, so that another is to take its place.
-    pub(super) has_ended: bool,
+    /// How often its strip has loaded again after it failed.
+    pub(super) retries: Retries,
+    /// Why it is of no use to other tabs, if it is not.
+    pub(super) lost: Option<Lost>,
+}
+
+/// Why a frame is of no use any more.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Lost {
+    /// Its page and those in it ended with the browser process. Another is to take its place.
+    Ended,
+    /// Its strip goes on failing. Its tabs leave it.
+    Failing,
 }
 
 /// What is to be done.
@@ -72,8 +85,14 @@ pub(super) struct Plan {
     pub(super) frames: Vec<(String, Tabs)>,
     /// The windows that no longer share one, and where each goes, if not where its frame is.
     pub(super) leaving: Vec<(InstanceId, Option<Out>)>,
-    /// The frames that show none.
+    /// The frames that show none, and are done with.
     pub(super) idle: Vec<String>,
+    /// The one that waits for the next tabs while windows can share frames, as making one takes too long under
+    /// a pointer.
+    pub(super) spare: Option<String>,
+    /// Whether that one is still to be made. It is not while the pages of apps load or are to be made again, or
+    /// tabs still wait for a frame of their own.
+    pub(super) is_short: bool,
     /// The tabs that are to have a frame that is still to be made.
     pub(super) missing: Vec<Tabs>,
 }
@@ -130,7 +149,10 @@ impl Known {
 
     /// The frames that ended with the browser process, and the window whose page was in front in each.
     pub(super) fn ended(&self) -> Vec<(String, Option<InstanceId>)> {
-        let ended = self.frames.iter().filter(|(_, frame)| frame.has_ended);
+        let ended = self
+            .frames
+            .iter()
+            .filter(|(_, frame)| frame.lost == Some(Lost::Ended));
         ended
             .map(|(label, frame)| (label.clone(), frame.front.clone()))
             .collect()
@@ -191,6 +213,7 @@ impl Known {
     /// The window of `instance` is closing or gone.
     pub(super) fn closes(&mut self, instance: &InstanceId) {
         self.open.remove(instance);
+        self.loading.remove(instance);
         self.waiting.remove(instance);
         self.protected.remove(instance);
         self.closing.insert(instance.clone());
@@ -227,8 +250,13 @@ impl Known {
                 None => without.push(tabs.clone()),
             }
         }
+        let is_lost = |label: &String| {
+            self.frames
+                .get(label)
+                .is_some_and(|frame| frame.lost.is_some())
+        };
+        let (lost, mut idle): (Vec<String>, Vec<String>) = free.into_iter().partition(is_lost);
         // Those with nothing to show first, as the pages in the others leave them.
-        let mut idle: Vec<String> = free.into_iter().collect();
         idle.sort_by_key(|label| !self.lent.values().any(|lent| lent == label));
         let (mut without, others) = (without.into_iter(), idle.len());
         for tabs in without.by_ref().take(others) {
@@ -239,32 +267,47 @@ impl Known {
             frames.push((label, tabs));
         }
         let building = self.frames.len() - self.ready().count();
+        let is_calm = building == 0
+            && without.len() == 0
+            && self.loading.is_empty()
+            && self.ended().is_empty();
         let missing = without.skip(building).collect();
+        // The one that no page is still to leave, if there is one.
+        let spare = if self.how.is_some() { idle.pop() } else { None };
+        idle.extend(lost);
+        let has_use = self.how.is_some() && self.open.len() > 1;
+        let is_short = spare.is_none() && is_calm && has_use;
         for (label, frame) in &mut self.frames {
             let tabs = frames.iter().find(|(shows, _)| shows == label);
             frame.tabs = tabs.map(|(_, tabs)| tabs.clone());
         }
-        let all = arrangement.frames().iter().flat_map(Tabs::windows);
-        let tabbed: BTreeSet<InstanceId> = all.cloned().collect();
-        let left = self.tabbed.difference(&tabbed);
-        let leaving = left.map(|left| {
-            let out = self.out.take_if(|(out, _)| out == left);
-            (left.clone(), out.map(|(_, out)| out))
-        });
-        let leaving = leaving.collect();
-        self.tabbed = tabbed;
         Plan {
             frames,
-            leaving,
+            leaving: self.leaving(&arrangement),
             idle,
+            spare,
+            is_short,
             missing,
         }
     }
 
-    /// The frames whose strips have loaded.
+    /// The windows that shared a frame until now and do in `arrangement` no more, with where each goes if the
+    /// user or an app said.
+    fn leaving(&mut self, arrangement: &Arrangement) -> Vec<(InstanceId, Option<Out>)> {
+        let all = arrangement.frames().iter().flat_map(Tabs::windows);
+        let before = core::mem::replace(&mut self.tabbed, all.cloned().collect());
+        let left = before.difference(&self.tabbed).cloned();
+        let with_place = left.map(|left| {
+            let out = self.out.take_if(|(out, _)| *out == left);
+            (left, out.map(|(_, out)| out))
+        });
+        with_place.collect()
+    }
+
+    /// The frames whose strips have loaded, or never will.
     fn ready(&self) -> impl Iterator<Item = &String> {
         let frames = self.frames.iter();
-        let ready = frames.filter(|(_, frame)| frame.strip.is_some());
+        let ready = frames.filter(|(_, frame)| frame.strip.is_some() || frame.lost.is_some());
         ready.map(|(label, _)| label)
     }
 

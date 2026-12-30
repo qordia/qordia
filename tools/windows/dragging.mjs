@@ -3,18 +3,10 @@
 // it runs only where the desktop shows. Windows only.
 import { deepEqual, equal, ok } from 'node:assert/strict';
 
-import { call, evaluate, info, openApp, pages, poll } from '../runtime/devtools.mjs';
-import {
-  build,
-  drive,
-  forget,
-  notRun,
-  startingDesk,
-  testApp,
-  writeDesk,
-} from '../runtime/launch.mjs';
+import { call, evaluate, info, openApp, poll, stripOf } from '../runtime/devtools.mjs';
+import { build, drive, forget, startingDesk, testApp, writeDesk } from '../runtime/launch.mjs';
 import { goesOn, mark } from '../runtime/failing.mjs';
-import { become, settled } from './desk.mjs';
+import { become, settled, tabAt } from './desk.mjs';
 import { withPointer } from './pointer.mjs';
 
 /** @typedef {import('../runtime/devtools.mjs').Page} Page */
@@ -55,14 +47,8 @@ try {
     }
     await mark(port, APPS.map(partOf));
     await withPointer(pid, async (pointer) => {
-      if ((await pointer.ask('Works')) === 'True') {
-        await drags({ pointer, port, a, ids, unit: await pointer.scale('a') });
-      } else {
-        notRun(
-          'windows',
-          'Nothing can move the pointer here: unlock the session, or connect to it.',
-        );
-      }
+      if (!(await pointer.works())) return;
+      await drags({ pointer, port, a, ids, unit: await pointer.scale('a') });
     });
   });
 } finally {
@@ -135,7 +121,7 @@ async function outAndIn(test) {
     await pointer.go(await titleOf(test, 'c'), await tabAt(test, 'b', 0.3));
     await order(test, ['a', 'c', 'b']);
   }
-  const strip = await stripOf(test);
+  const strip = await stripOf(test.port, 'a');
   deepEqual(await evaluate(strip, 'globalThis.marked'), ['b'], 'the strip shows the place');
   equal(await evaluate(strip, "document.querySelectorAll('.before,.after').length"), 0);
 }
@@ -270,48 +256,12 @@ async function titleOf({ pointer, unit }, app) {
 }
 
 /**
- * The page of the strip that has the tab of `a`.
- * @param {Test} test
- */
-function stripOf({ port }) {
-  const find = async () => {
-    for (const page of (await pages(port)).filter(({ url }) => url.endsWith('/strip'))) {
-      const titles = /** @type {string} */ (await evaluate(page, TITLES));
-      if (titles.split(',').includes('a')) return page;
-    }
-    return undefined;
-  };
-  return poll(find, 10_000, 'no strip has a tab for a');
-}
-
-/**
- * Where the tab of `app` is on the screen, at `part` of its width.
- * @param {Test} test
- * @param {string} app
- * @param {number} part
- */
-async function tabAt(test, app, part) {
-  const { pointer, unit } = test;
-  const strip = await stripOf(test);
-  const shown = "document.querySelector('[aria-selected=true] .title').textContent";
-  const { left, bottom } = await pointer.seen(/** @type {string} */ (await evaluate(strip, shown)));
-  const find = `(() => {
-    const tabs = [...document.querySelectorAll('[role=tab]')];
-    const tab = tabs.find((tab) => tab.querySelector('.title').textContent === '${app}');
-    const { left, top, width, height } = tab.getBoundingClientRect();
-    return { x: left + width * ${String(part)}, y: top + height / 2 - innerHeight };
-  })()`;
-  const at = /** @type {Dot} */ (await evaluate(strip, find));
-  return { x: left + at.x * unit, y: bottom + at.y * unit };
-}
-
-/**
  * The tabs of the frame of `a` are those of `apps`, in that order, in the desk and in the strip.
  * @param {Test} test
  * @param {string[]} apps
  */
 async function order(test, apps) {
-  const strip = await stripOf(test);
+  const strip = await stripOf(test.port, 'a');
   const wanted = apps.map((app) => test.ids[app]).join();
   const said = async () => {
     const [desk, page] = [(await info(test.a)).tabs.join(), await evaluate(strip, TITLES)];
@@ -326,7 +276,7 @@ async function order(test, apps) {
  */
 async function marks(test) {
   await evaluate(
-    await stripOf(test),
+    await stripOf(test.port, 'a'),
     `globalThis.marked = [];
     void new MutationObserver(() => {
       const title = document.querySelector('.before .title, .after .title')?.textContent;

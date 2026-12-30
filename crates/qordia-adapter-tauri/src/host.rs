@@ -21,8 +21,8 @@ use crate::making::make;
 use crate::remaking::rebuild;
 use crate::reports::{News, Reports};
 use crate::screen::{monitors, put};
-use crate::seen::{all_seen, seen};
-use crate::showing::{Hidden, hide, show_quietly};
+use crate::seen::seen;
+use crate::showing::{Hidden, hide, show_all, show_quietly};
 use crate::sign_in::{SIGN_IN, raise};
 use crate::strip_page;
 use crate::webview::page_address;
@@ -305,13 +305,11 @@ impl<R: Runtime> WindowHost for TauriWindowHost<R> {
         if shown {
             edges::look_later(&self.app);
         }
-        // Modules' windows show only when their modules want them shown, and the desk's own pages
-        // when it shows them.
-        for (instance, window) in all_seen(&self.app) {
-            let done = if shown { window.show() } else { window.hide() };
-            if let Err(error) = done {
-                tracing::warn!(%instance, %error, "cannot show or hide a window");
-            }
+        let app = self.app.clone();
+        // There, no window begins or ends to show the pages of others in the meantime.
+        let done = self.app.run_on_main_thread(move || show_all(&app, shown));
+        if let Err(error) = done {
+            tracing::warn!(%error, "cannot show or hide the windows of apps");
         }
     }
 

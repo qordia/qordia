@@ -13,16 +13,17 @@ use tauri::ipc::{Channel, Invoke};
 use tauri::webview::NewWindowResponse;
 use tauri::{AppHandle, Manager, Runtime, Webview, WebviewUrl, WebviewWindowBuilder};
 
+use super::frames::look_of;
+use super::plan::Lost;
 use super::settling::no_frame;
 use super::{close, known, settle_soon};
 use crate::environment::{Profile, build_window};
-use crate::frame::DeskFrame;
 use crate::reports::{News, Reports};
 use crate::showing::hwnd_of;
 use crate::strip_page::{HEIGHT, PATH};
 use crate::theme::THEME_SCHEME;
 use crate::webview::address;
-use crate::{desk, scheme_origin, window_of};
+use crate::{desk, scheme_origin};
 
 /// Makes a frame more on a worker, hidden. It is of use once its strip has loaded.
 pub(super) fn build<R: Runtime>(app: &AppHandle<R>) {
@@ -60,14 +61,28 @@ pub(crate) fn failed<R: Runtime>(app: &AppHandle<R>, label: &str, how: PageFailu
     }
     let (app, label) = (app.clone(), label.to_owned());
     tauri::async_runtime::spawn_blocking(move || {
-        if let Some(wait) = desk(&app).and_then(|desk| desk.strip_failed()) {
+        let wait = {
+            let mut known = known(&app);
+            // One that has just gone fails nobody.
+            let Some(frame) = known.frames.get_mut(&label) else {
+                return;
+            };
+            desk(&app).and_then(|desk| desk.strip_failed(&mut frame.retries))
+        };
+        if let Some(wait) = wait {
             thread::sleep(wait);
             if let Some(window) = app.get_webview_window(&label) {
                 window.reload().ok();
             }
             return;
         }
-        let tabs = known(&app).tabs_in(&label).cloned();
+        let tabs = {
+            let mut known = known(&app);
+            if let Some(frame) = known.frames.get_mut(&label) {
+                frame.lost = Some(Lost::Failing);
+            }
+            known.tabs_in(&label).cloned()
+        };
         if let Some(tabs) = tabs {
             // Their pages leave it before it goes.
             no_frame(&app, &tabs);
@@ -79,17 +94,11 @@ pub(crate) fn failed<R: Runtime>(app: &AppHandle<R>, label: &str, how: PageFailu
 }
 
 /// The page of the strip labelled `label` ended with the browser process. So did those below it, and it stays
-/// in sight until the first of them is made again. One without any goes.
+/// in sight until the first of any app is made again.
 fn ended<R: Runtime>(app: &AppHandle<R>, label: &str) {
-    {
-        let mut known = known(app);
-        let frame = known.frames.get_mut(label);
-        if let Some(frame) = frame.filter(|frame| frame.tabs.is_some()) {
-            frame.has_ended = true;
-            return;
-        }
+    if let Some(frame) = known(app).frames.get_mut(label) {
+        frame.lost = Some(Lost::Ended);
     }
-    drop_frame(app, label);
 }
 
 /// Has the frame labelled `label` go, which has no page of an app.
@@ -101,17 +110,11 @@ fn drop_frame<R: Runtime>(app: &AppHandle<R>, label: &str) {
     settle_soon(app);
 }
 
-/// Has the strip of the frame labelled `label` show its tabs as they are now.
+/// Has the strip of the frame labelled `label` show its tabs as they are now, or none while it waits for some.
 pub(super) fn tell<R: Runtime>(app: &AppHandle<R>, label: &str) {
-    let Some(tabs) = known(app).tabs_in(label).cloned() else {
-        return;
-    };
-    let looks = app.state::<DeskFrame>();
-    let windows = tabs.windows().iter();
-    let shown = windows.map(|instance| {
-        let look = window_of(app, instance).and_then(|own| looks.look(own.label()));
-        tab(instance, look)
-    });
+    let tabs = known(app).tabs_in(label).cloned();
+    let windows = tabs.iter().flat_map(Tabs::windows);
+    let shown = windows.map(|instance| tab(instance, look_of(app, instance)));
     let shown = shown.collect();
     let told = {
         let mut known = known(app);
@@ -124,7 +127,7 @@ pub(super) fn tell<R: Runtime>(app: &AppHandle<R>, label: &str) {
             label: how.text.tabs,
             close: how.close_buttons.then_some(how.text.close),
             tabs: shown,
-            shown: tabs.shown().to_string(),
+            shown: tabs.map(|tabs| tabs.shown().to_string()),
             drop_at: frame.drop_at,
         };
         if frame.told.as_ref() == Some(&state) {

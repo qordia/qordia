@@ -124,9 +124,10 @@ pub struct StripState {
     pub label: ::std::string::String,
     ///The locale of its words, such as `en`.
     pub lang: ::std::string::String,
-    ///The instance id of the tab in front.
-    pub shown: ::std::string::String,
-    ///The tabs, in their order.
+    ///The instance id of the tab in front, if there is one.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub shown: ::std::option::Option<::std::string::String>,
+    ///The tabs, in their order. None while the window waits, hidden, for the next.
     pub tabs: ::std::vec::Vec<StripTab>,
 }
 ///The tab of an app's window.

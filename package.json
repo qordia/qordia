@@ -33,9 +33,9 @@
     "test:launcher": "pnpm --filter @qordia/cli... build && node tools/launcher/run.mjs",
     "test:extensions": "pnpm --filter @qordia/cli... build && node tools/extensions/run.mjs",
     "test:protection": "node tools/protection/run.mjs",
-    "test:accessibility": "pnpm --filter @qordia/cli... build && node tools/accessibility/run.mjs",
+    "test:accessibility": "pnpm --filter @qordia/cli... build && node tools/accessibility/run.mjs && node tools/accessibility/strip.mjs",
     "test:theme": "node tools/theme/run.mjs",
-    "test:windows": "pnpm --filter @qordia/storage-server... build && node tools/windows/run.mjs && node tools/windows/team.mjs && node tools/windows/control.mjs && node tools/windows/tabs.mjs && node tools/windows/locking.mjs && node tools/windows/dragging.mjs",
+    "test:windows": "pnpm --filter @qordia/storage-server... build && node tools/windows/run.mjs && node tools/windows/team.mjs && node tools/windows/control.mjs && node tools/windows/tabs.mjs && node tools/windows/locking.mjs && node tools/windows/dragging.mjs && node tools/windows/pages.mjs && node tools/windows/layouts.mjs",
     "test:diagnostics": "pnpm --filter @qordia/cli... build && node tools/diagnostics/run.mjs",
     "test:sign-in": "pnpm --filter @qordia/cli... build && node tools/sign-in/run.mjs && node tools/sign-in/link.mjs",
     "test:network": "pnpm --filter @qordia/storage-server... build && node tools/network/run.mjs",
@@ -66,6 +66,7 @@
     "@types/estree": "^1.0.11",
     "@types/node": "^22.20.8",
     "@types/oidc-provider": "^9.16.1",
+    "@types/ws": "8.18.2",
     "@vitest/coverage-v8": "^5.1.2",
     "ajv": "^8.20.0",
     "axe-core": "^4.14.1",
@@ -82,6 +83,7 @@
     "typedoc": "^0.28.20",
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.76.0",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "ws": "8.23.4"
   }
 }

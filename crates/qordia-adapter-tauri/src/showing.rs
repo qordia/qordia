@@ -3,11 +3,12 @@
 use std::sync::Mutex;
 
 use qordia_core::lock;
-use tauri::{Manager, Runtime, WebviewWindow};
+use tauri::{AppHandle, Manager, Runtime, WebviewWindow};
 #[cfg(windows)]
 use winsafe::HWND;
 
 use crate::edges;
+use crate::seen::all_seen;
 
 /// Whether the windows of apps are hidden, held while they are shown or hidden.
 #[derive(Default)]
@@ -21,6 +22,17 @@ pub(crate) fn opened<R: Runtime>(window: &WebviewWindow<R>) -> tauri::Result<()>
         window.hide()
     } else {
         window.show()
+    }
+}
+
+/// Shows the windows that the user sees the pages of apps in, or hides them. Modules' windows show only when
+/// their modules want them shown, and the desk's own pages when it shows them.
+pub(crate) fn show_all<R: Runtime>(app: &AppHandle<R>, shown: bool) {
+    for (instance, window) in all_seen(app) {
+        let done = if shown { window.show() } else { window.hide() };
+        if let Err(error) = done {
+            tracing::warn!(%instance, %error, "cannot show or hide a window");
+        }
     }
 }
 

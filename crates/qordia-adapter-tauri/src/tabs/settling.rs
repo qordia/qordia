@@ -8,14 +8,12 @@ use qordia_core::InstanceId;
 use qordia_windows::{Out, Tabs};
 use tauri::{AppHandle, Manager, Runtime, WebviewWindow};
 
+use super::frames::{match_full_screen, place, protect, redress, rest, retire, unprotect};
 use super::lending::{at_own_size, borrow, fit, give_back, page, stand_in};
 use super::plan::Plan;
 use super::{is_foreground, known, shown_in, strip};
-use crate::frame::{DeskFrame, dress};
-use crate::protect::is_out_of_captures;
 use crate::reports::{News, Reports};
 use crate::screen::{physical, put};
-use crate::seen::seen;
 use crate::showing::{handle, hide, refused, show_unless_hidden};
 use crate::strip_page::HEIGHT;
 use crate::{snapping, window_of};
@@ -60,6 +58,10 @@ pub(super) fn settle<R: Runtime>(app: &AppHandle<R>) {
             strip::build(app);
         }
     }
+    // After one that could not be made, only once something else changes.
+    if plan.is_short && !has_failed {
+        strip::build(app);
+    }
     let keyboard = Keyboard::now(app, &plan);
     for (label, tabs) in &plan.frames {
         report(label, turn(app, label, tabs.shown()));
@@ -79,6 +81,9 @@ pub(super) fn settle<R: Runtime>(app: &AppHandle<R>) {
     for label in &plan.idle {
         report(label, retire(app, label));
     }
+    if let Some(label) = &plan.spare {
+        report(label, rest(app, label));
+    }
 }
 
 /// There is no frame for `tabs` to share, so the runtime hears that they are none.
@@ -89,7 +94,7 @@ pub(super) fn no_frame<R: Runtime>(app: &AppHandle<R>, tabs: &Tabs) {
     }
 }
 
-fn report(what: &str, done: tauri::Result<()>) {
+pub(super) fn report(what: &str, done: tauri::Result<()>) {
     if let Err(error) = done {
         tracing::warn!(what, %error, "windows do not share a frame as the desk has it");
     }
@@ -125,30 +130,6 @@ fn turn<R: Runtime>(app: &AppHandle<R>, label: &str, to: &InstanceId) -> tauri::
         app.state::<Arc<Reports>>().focus(to.clone(), true);
     }
     Ok(())
-}
-
-/// Has `frame` look as the window of `front` was last asked to.
-pub(super) fn redress<R: Runtime>(
-    app: &AppHandle<R>,
-    frame: &WebviewWindow<R>,
-    front: &InstanceId,
-) -> tauri::Result<()> {
-    let own = window_of(app, front);
-    let look = own.and_then(|own| app.state::<DeskFrame>().look(own.label()));
-    look.map_or(Ok(()), |look| dress(frame, front, look))
-}
-
-/// Has `frame` be full screen while the page of `front` has something there.
-pub(super) fn match_full_screen<R: Runtime>(
-    app: &AppHandle<R>,
-    frame: &WebviewWindow<R>,
-    front: &InstanceId,
-) -> tauri::Result<()> {
-    let is_full = known(app).full.contains(front);
-    if frame.is_fullscreen()? == is_full {
-        return Ok(());
-    }
-    frame.set_fullscreen(is_full)
 }
 
 /// Has the window of `instance` show its page itself again, where `out` says or where its frame is. One that
@@ -265,68 +246,6 @@ fn gather<R: Runtime>(
     Ok(())
 }
 
-/// Keeps `frame` out of screenshots if the page of `instance` is to stay out of them. Answers whether it may
-/// have that page.
-fn protect<R: Runtime>(
-    app: &AppHandle<R>,
-    frame: &WebviewWindow<R>,
-    instance: &InstanceId,
-) -> tauri::Result<bool> {
-    {
-        let known = known(app);
-        let its = known.frames.get(frame.label());
-        if !known.protected.contains(instance) || its.is_some_and(|its| its.is_protected) {
-            return Ok(true);
-        }
-    }
-    frame.set_content_protected(true)?;
-    if !is_out_of_captures(frame) {
-        return Ok(false);
-    }
-    if let Some(its) = known(app).frames.get_mut(frame.label()) {
-        its.is_protected = true;
-    }
-    Ok(true)
-}
-
-/// Lets screenshots show the frame labelled `label` again, if they do not and it has no page left that is to
-/// stay out of them.
-fn unprotect<R: Runtime>(app: &AppHandle<R>, label: &str) -> tauri::Result<()> {
-    let is_free = known(app).unprotects(label);
-    let frame = app.get_webview_window(label).filter(|_| is_free);
-    frame.map_or(Ok(()), |frame| frame.set_content_protected(false))
-}
-
-/// Puts `frame`, if it is a new one, where the window is that the groups know `tabs` by. Answers whether it
-/// is in its place, as that window may still be opening.
-fn place<R: Runtime>(
-    app: &AppHandle<R>,
-    frame: &WebviewWindow<R>,
-    tabs: &Tabs,
-) -> tauri::Result<bool> {
-    let (is_placed, is_open) = {
-        let known = known(app);
-        let frame = known.frames.get(frame.label());
-        let is_placed = frame.is_some_and(|frame| frame.is_placed);
-        (is_placed, known.open.contains(tabs.known_as()))
-    };
-    if is_placed {
-        return Ok(true);
-    }
-    let Some(from) = seen(app, tabs.known_as()).filter(|_| is_open) else {
-        return Ok(false);
-    };
-    stand_in(&from, frame)?;
-    // One that is made again after WebView2 ended has no window left to tell.
-    if snapping::is_minimised(app, tabs.known_as()) {
-        frame.minimize()?;
-    }
-    if let Some(frame) = known(app).frames.get_mut(frame.label()) {
-        frame.is_placed = true;
-    }
-    Ok(true)
-}
-
 /// Has `frame` borrow the page of the window of `instance`, from another frame if that has it. Answers the
 /// window, which is empty then. If it keeps its page, the runtime hears that it is no tab.
 fn take_in<R: Runtime>(
@@ -361,26 +280,4 @@ fn activate<R: Runtime>(window: &WebviewWindow<R>) -> tauri::Result<()> {
         hwnd.SetForegroundWindow();
     }
     Ok(())
-}
-
-/// Has the frames go that ended with the browser process, as the first page of any is made again. The one that
-/// the user was in gets the keyboard back in the frame that takes its place.
-pub(super) fn retire_ended<R: Runtime>(app: &AppHandle<R>) {
-    let ended = known(app).ended();
-    for (label, front) in ended {
-        if is_foreground(app, &label) {
-            known(app).wanted = front;
-        }
-        report(&label, retire(app, &label));
-    }
-}
-
-/// The frame labelled `label` has no page any more.
-fn retire<R: Runtime>(app: &AppHandle<R>, label: &str) -> tauri::Result<()> {
-    known(app).frames.remove(label);
-    let Some(frame) = app.get_webview_window(label) else {
-        return Ok(());
-    };
-    hide(&frame)?;
-    frame.destroy()
 }

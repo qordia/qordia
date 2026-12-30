@@ -133,7 +133,7 @@ fn all_visible<R: Runtime>(app: &AppHandle<R>) -> impl Iterator<Item = Shown<R>>
 }
 
 /// `window`, unless it is minimised, maximised or full screen.
-fn at_own_place<R: Runtime>(window: &WebviewWindow<R>) -> Option<HWND> {
+pub(crate) fn at_own_place<R: Runtime>(window: &WebviewWindow<R>) -> Option<HWND> {
     let hwnd = hwnd_of(window)?;
     let is_away = hwnd.IsIconic() || hwnd.IsZoomed() || window.is_fullscreen().unwrap_or(false);
     (!is_away).then_some(hwnd)

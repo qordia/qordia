@@ -32,13 +32,13 @@ export interface StripState {
    */
   close?: string;
   /**
-   * The tabs, in their order.
+   * The tabs, in their order. None while the window waits, hidden, for the next.
    */
   tabs: StripTab[];
   /**
-   * The instance id of the tab in front.
+   * The instance id of the tab in front, if there is one.
    */
-  shown: string;
+  shown?: string;
   /**
    * The place among the tabs, from 0, that the window would get which the user holds over them.
    */

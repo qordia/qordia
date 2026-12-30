@@ -1,7 +1,7 @@
 // Pages of the real runtime that a test has fail: which of them loaded again, and having them fail.
 import { equal, notEqual } from 'node:assert/strict';
 
-import { evaluate, page, pages, poll } from './devtools.mjs';
+import { evaluate, firstWith, page, pages, poll } from './devtools.mjs';
 import { webViewProcesses } from './launch.mjs';
 import { powershell } from './programs.mjs';
 import { answer, click } from './window.mjs';
@@ -66,13 +66,6 @@ export function kill(id, which) {
  */
 export function back(port, part) {
   const fresh = "window.__old === undefined && typeof __QORDIA__ === 'object'";
-  const find = async () => {
-    const there = (await pages(port)).filter(({ url }) => url.includes(part));
-    for (const target of there) {
-      // One that has crashed does not answer, or goes away.
-      if (await evaluate(target, fresh, 2_000).catch(() => false)) return target;
-    }
-    return undefined;
-  };
-  return poll(find, 60_000, `the page at ${part} did not come back`);
+  const there = async () => (await pages(port)).filter(({ url }) => url.includes(part));
+  return poll(() => firstWith(there(), fresh), 60_000, `the page at ${part} did not come back`);
 }

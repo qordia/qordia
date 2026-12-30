@@ -149,6 +149,16 @@ test('once the pointer has closed a tab, the page in front gets the keyboard, an
   expect(ask.mock.calls).toEqual([[{ instanceId: 'b', what: 'page' }]]);
 });
 
+test('a strip that waits for tabs shows none, and asks nothing', () => {
+  show(state(['a', 'b'], 'a'));
+  tabs()[0]?.querySelector<HTMLElement>('.close')?.click();
+  ask.mockClear();
+  show({ lang: 'en', label: 'Tabs', tabs: [] });
+  expect(tabs()).toEqual([]);
+  show(state(['c', 'd'], 'd'));
+  expect(ask).not.toHaveBeenCalled();
+});
+
 test.each([
   ['ArrowRight', {}, 'en', 'c'],
   ['ArrowLeft', {}, 'en', 'a'],

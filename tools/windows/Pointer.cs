@@ -1,8 +1,7 @@
-// Moves the pointer as a user does, says where the user sees windows, and takes pictures of the screen
-// meanwhile. `pointer.mjs` runs it. Each public method is one question, whose answer is a line.
+// Moves the pointer as a user does, and says where the user sees windows. `Pictures.cs` has the rest of it.
+// `pointer.mjs` runs it. Each public method is one question, whose answer is a line.
 using System;
 using System.Collections.Generic;
-using System.Drawing;
 using System.Globalization;
 using System.Linq;
 using System.Reflection;
@@ -11,7 +10,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
-public static class Pointer {
+public static partial class Pointer {
   delegate bool Each(IntPtr window, IntPtr data);
   struct Rect { public int Left, Top, Right, Bottom; }
   struct Dot { public int X, Y; }
@@ -32,6 +31,7 @@ public static class Pointer {
   static extern IntPtr FindWindow(string kind, string title);
   [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
   [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr window, out Rect rect);
+  [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr window, out Rect rect);
   [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
   [DllImport("user32.dll")] static extern bool ShowWindowAsync(IntPtr window, int command);
   [DllImport("user32.dll")] static extern bool IsIconic(IntPtr window);
@@ -42,6 +42,7 @@ public static class Pointer {
   [DllImport("user32.dll")] static extern bool GetCursorPos(out Dot at);
   [DllImport("user32.dll")] static extern uint SendInput(uint count, Input[] inputs, int size);
   [DllImport("user32.dll")] static extern int GetSystemMetrics(int which);
+  [DllImport("kernel32.dll")] static extern uint SetThreadExecutionState(uint state);
   [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
   [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr window);
   [DllImport("dwmapi.dll")]
@@ -54,6 +55,8 @@ public static class Pointer {
   // Answers each line of the input: the name of a method and what it takes, with tabs between them.
   public static void Serve() {
     Aware();
+    // The screen stays on until this ends: ES_CONTINUOUS, ES_DISPLAY_REQUIRED and ES_SYSTEM_REQUIRED.
+    SetThreadExecutionState(0x80000003);
     string line;
     while ((line = Console.In.ReadLine()) != null) {
       string[] said = line.Split('\t');
@@ -74,10 +77,14 @@ public static class Pointer {
     SetThreadDpiAwarenessContext(new IntPtr(-4));
   }
 
+  // The window, or the one that the desk is about to show, as it answers an app before it does so.
   static IntPtr Find(uint pid, string title) {
-    IntPtr found = Look(pid, title);
-    if (found == IntPtr.Zero) throw new Exception("no window " + title);
-    return found;
+    for (int time = 0; time < 40; time++) {
+      IntPtr found = Look(pid, title);
+      if (found != IntPtr.Zero) return found;
+      Thread.Sleep(50);
+    }
+    throw new Exception("no window " + title);
   }
 
   // The window, or zero while there is none.
@@ -134,6 +141,13 @@ public static class Pointer {
   public static string Seen(uint pid, string title) {
     Rect seen = See(Find(pid, title));
     return Say(seen.Left, seen.Top, seen.Right, seen.Bottom);
+  }
+
+  // How wide and high the inside of the window is, without its title bar.
+  public static string Inside(uint pid, string title) {
+    Rect inside;
+    GetClientRect(Find(pid, title), out inside);
+    return Say(inside.Right, inside.Bottom);
   }
 
   // Whether the user sees a window of that title at all.
@@ -336,50 +350,5 @@ public static class Pointer {
   public static string Go(int left, int top, int toLeft, int toTop, string with, int ms) {
     Pull(new Dot { X = left, Y = top }, toLeft - left, toTop - top, 12, ms, with);
     return with;
-  }
-
-  // Drags the window there and back by its title over `ms`, and takes a picture meanwhile, again and
-  // again, of one row of the screen, where windows of the colours `first` and `second` take turns.
-  // Answers how many pictures it took, and the most pixels between two windows and the fewest windows
-  // in any.
-  public static string Watch(uint pid, string title, int across, int row, int ms, string first, string second) {
-    Dot from = Grip(Find(pid, title), "title");
-    var pull = Task.Factory.StartNew(() => {
-      Aware();
-      Pull(from, across, 0, ms / 32, ms / 2, "");
-      from.X += across;
-      Pull(from, -across, 0, ms / 32, ms / 2, "");
-    }, TaskCreationOptions.LongRunning);
-    int pictures = 0, apart = 0, fewest = int.MaxValue;
-    Color[] windows = { ColorTranslator.FromHtml(first), ColorTranslator.FromHtml(second) };
-    int left = GetSystemMetrics(76), width = GetSystemMetrics(78);
-    using (var picture = new Bitmap(width, 1))
-    using (var graphics = Graphics.FromImage(picture)) {
-      while (!pull.IsCompleted) {
-        graphics.CopyFromScreen(left, row, 0, 0, picture.Size);
-        int count, gap = Gap(picture, windows, out count);
-        apart = Math.Max(apart, gap);
-        fewest = Math.Min(fewest, count);
-        pictures++;
-      }
-    }
-    pull.Wait();
-    return Say(pictures, apart, fewest);
-  }
-
-  // The longest run of pixels between two of the windows of these colours, which take turns, and how
-  // many there are.
-  static int Gap(Bitmap picture, Color[] windows, out int count) {
-    int last = -1, end = 0, longest = 0;
-    count = 0;
-    for (int x = 0; x < picture.Width; x++) {
-      int at = Array.IndexOf(windows, picture.GetPixel(x, 0));
-      if (at < 0) continue;
-      if (last >= 0) longest = Math.Max(longest, x - end - 1);
-      if (at != last) count++;
-      last = at;
-      end = x;
-    }
-    return longest;
   }
 }

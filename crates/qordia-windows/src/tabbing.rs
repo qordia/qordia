@@ -15,7 +15,7 @@ pub struct Tabbing {
 
 /// What the desk says of tabs, in the user's locale. In the menus, each `&` comes before the letter that
 /// picks the item.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct TabText {
     /// The locale that they are in.
     pub lang: String,
