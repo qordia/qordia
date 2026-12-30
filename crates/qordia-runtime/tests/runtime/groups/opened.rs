@@ -2,8 +2,10 @@
 
 use qordia_core::ErrorCode;
 use qordia_windows::WindowSpec;
+use serde_json::Value;
 
 use super::called::{WIDTH, apart, put};
+use super::tabs::frames;
 use super::*;
 use crate::support::Answered;
 
@@ -156,4 +158,68 @@ fn windows_that_open_at_once_go_past_each_other() {
     assert_eq!(window["snapped"].as_array().unwrap().len(), 2);
     // It answers with where it went, and not with where it opened.
     assert_eq!(window["position"]["x"], json!(first + WIDTH + 300));
+}
+
+/// The chart opens a window of the ladder's app as `more` has it.
+fn open_with(desk: &Desk, chart: &InstanceId, more: Value) -> Answered {
+    let mut args = more;
+    args["appId"] = json!("ladder");
+    desk.call(chart, Command::LaunchApp, &args)
+}
+
+#[test]
+fn a_window_opens_as_a_tab() {
+    let (desk, _, [blotter, chart]) = apart();
+    let with = json!({ "tabWith": chart.as_str() });
+    let answer = open_with(&desk, &chart, with.clone());
+    let (request, spec) = asked(&desk);
+    assert!(spec.tab, "it opens hidden");
+    assert_eq!(frames(&desk), [], "the chart shows until it is open");
+    desk.happens(&request);
+    let window = answer.ok();
+    let ladder = spec.instance.as_str();
+    assert_eq!(window["tabs"], json!([chart.as_str(), ladder]));
+    assert_eq!(window["position"], json!({ "x": 700, "y": 150 }));
+    let all = desk.serve();
+    assert!(matches!(&all[..], [Request::Share(..)]), "{all:?}");
+
+    let beside = json!({ "instanceId": chart.as_str(), "side": "left" });
+    for (option, value) in [
+        ("position", json!({ "x": 1, "y": 2 })),
+        ("size", json!({ "width": 300, "height": 200 })),
+        ("snapTo", beside),
+    ] {
+        let mut both = with.clone();
+        both[option] = value;
+        let refused = open_with(&desk, &chart, both).error();
+        assert_eq!(refused.0, ErrorCode::InvalidInput);
+    }
+    let denied = open_with(&desk, &chart, json!({ "tabWith": blotter.as_str() }));
+    assert_eq!(denied.error().0, ErrorCode::PermissionDenied);
+    assert_eq!(desk.host.take(), []);
+}
+
+#[test]
+fn a_window_that_cannot_be_a_tab_shows_on_its_own() {
+    let (desk, _, [_, chart]) = apart();
+    let gone = "00000000-0000-0000-0000-00000000ffff";
+    let answer = open_with(&desk, &chart, json!({ "tabWith": gone }));
+    let (request, spec) = asked(&desk);
+    assert!(!spec.tab);
+    desk.happens(&request);
+    assert_eq!(answer.ok()["tabs"], json!([]));
+
+    // The chart is gone by the time the ladder is open.
+    let other = open(&desk, "chart");
+    desk.host.take();
+    let answer = open_with(&desk, &chart, json!({ "tabWith": other.as_str() }));
+    let (request, spec) = asked(&desk);
+    desk.happens(&Request::Close(other));
+    desk.happens(&request);
+    let window = answer.ok();
+    assert_eq!(
+        (&window["tabs"], &window["shown"]),
+        (&json!([]), &json!(true))
+    );
+    assert_eq!(desk.host.take(), [Request::Show(spec.instance, true)]);
 }

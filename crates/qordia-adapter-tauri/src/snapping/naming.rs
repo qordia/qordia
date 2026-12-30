@@ -1,19 +1,38 @@
-//! What the windows are called that the user may snap one to.
+//! What the windows are called that the user may snap one to, or have share a frame.
 
 use qordia_core::InstanceId;
 use tauri::{AppHandle, Runtime};
 
-use super::{Shown, all_shown};
+use super::{Shown, all_shown, all_visible, arrangement};
 
-/// The windows that the one of `instance` can go to, from left to right, each with a title of its own.
-/// None unless it can be of a group itself.
+/// The windows that the one of `instance` can be snapped to, from left to right, each with a title of its
+/// own. None unless it can be of a group itself.
 pub(crate) fn others_by_title<R: Runtime>(
     app: &AppHandle<R>,
     instance: &InstanceId,
 ) -> Vec<(InstanceId, String)> {
-    let (own, mut others): (Vec<_>, Vec<_>) = all_shown(app)
-        .filter(Shown::may_join)
-        .partition(|shown| shown.instance == *instance);
+    titled(app, instance, all_shown(app).filter(Shown::may_join))
+}
+
+/// The windows whose frame the one of `instance` can share, as [`others_by_title`] has them. None unless it
+/// can share one itself.
+pub(crate) fn others_to_share<R: Runtime>(
+    app: &AppHandle<R>,
+    instance: &InstanceId,
+) -> Vec<(InstanceId, String)> {
+    titled(app, instance, all_visible(app).filter(Shown::may_share))
+}
+
+/// `windows` but that of `instance`, from left to right, each with a title of its own. None unless that is
+/// one of them.
+fn titled<R: Runtime>(
+    app: &AppHandle<R>,
+    instance: &InstanceId,
+    windows: impl Iterator<Item = Shown<R>>,
+) -> Vec<(InstanceId, String)> {
+    let arrangement = arrangement(app);
+    let own = arrangement.known_as(instance);
+    let (own, mut others): (Vec<_>, Vec<_>) = windows.partition(|shown| shown.instance == *own);
     if own.is_empty() {
         return Vec::new();
     }

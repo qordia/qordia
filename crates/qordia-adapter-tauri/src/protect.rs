@@ -74,14 +74,9 @@ pub(crate) fn finish<R: Runtime>(
     protection: Protection,
 ) -> Result<(), String> {
     let blocked = |it| it == Allowance::Block;
-    if blocked(protection.capture) {
-        // tao asks Windows for it, but does not say if Windows refuses.
-        let affinity = crate::showing::handle(window)
-            .map_err(|e| e.to_string())?
-            .map(|hwnd| hwnd.GetWindowDisplayAffinity());
-        if !matches!(affinity, Some(Ok(winsafe::co::WDA::EXCLUDEFROMCAPTURE))) {
-            return Err("Windows does not keep the window out of screenshots".to_owned());
-        }
+    // tao asks Windows for it, but does not say if Windows refuses.
+    if blocked(protection.capture) && !is_out_of_captures(window) {
+        return Err("Windows does not keep the window out of screenshots".to_owned());
     }
     if !limits_browser(protection) {
         return Ok(());
@@ -97,6 +92,14 @@ pub(crate) fn finish<R: Runtime>(
     hidden.map_err(|error| {
         format!("WebView2 keeps its menu and PDF buttons ({error}). Is it up to date?")
     })
+}
+
+/// Whether Windows keeps `window` out of screenshots, right after it was asked to. It says no of one that
+/// was hidden since, though that is out of them again once it shows.
+#[cfg(windows)]
+pub(crate) fn is_out_of_captures<R: Runtime>(window: &WebviewWindow<R>) -> bool {
+    let affinity = crate::showing::hwnd_of(window).map(|hwnd| hwnd.GetWindowDisplayAffinity());
+    matches!(affinity, Some(Ok(winsafe::co::WDA::EXCLUDEFROMCAPTURE)))
 }
 
 #[cfg(test)]

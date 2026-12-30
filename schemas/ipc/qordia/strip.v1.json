@@ -1,0 +1,161 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://qordia.app/schemas/ipc/qordia/strip.v1.json",
+  "title": "StripState",
+  "description": "What the strip of a window shows whose tabs are the pages of apps. The desk sends it to the strip's own page, which no app can be, at once and after each change.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["lang", "label", "tabs"],
+  "properties": {
+    "lang": {
+      "description": "The locale of its words, such as `en`.",
+      "type": "string"
+    },
+    "label": {
+      "description": "What the tabs are together, for a screen reader.",
+      "type": "string"
+    },
+    "close": {
+      "description": "What the button on each tab says that closes it. Left out where tabs have no such button.",
+      "type": "string"
+    },
+    "tabs": {
+      "description": "The tabs, in their order. None while the window waits, hidden, for the next.",
+      "type": "array",
+      "items": { "$ref": "#/definitions/StripTab" }
+    },
+    "shown": {
+      "description": "The instance id of the tab in front, if there is one.",
+      "type": "string"
+    },
+    "dropAt": {
+      "description": "The place among the tabs, from 0, that the window would get which the user holds over them.",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    }
+  },
+  "definitions": {
+    "StripTab": {
+      "title": "StripTab",
+      "description": "The tab of an app's window.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["instanceId", "title", "byAgent"],
+      "properties": {
+        "instanceId": {
+          "description": "The window's app instance.",
+          "type": "string"
+        },
+        "title": {
+          "description": "What the tab says.",
+          "type": "string"
+        },
+        "icon": {
+          "description": "The address of the app's icon, if the tab shows one.",
+          "type": "string"
+        },
+        "channel": { "$ref": "#/definitions/StripChannel" },
+        "byAgent": {
+          "description": "Whether an agent changed the window last.",
+          "type": "boolean"
+        }
+      }
+    },
+    "StripChannel": {
+      "title": "StripChannel",
+      "description": "The user channel of a tab's app, if the tab shows it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "color"],
+      "properties": {
+        "name": {
+          "description": "Its name for people.",
+          "type": "string"
+        },
+        "color": {
+          "description": "Its colour, as `#rrggbb`.",
+          "type": "string"
+        }
+      }
+    },
+    "StripAsk": {
+      "title": "StripAsk",
+      "description": "What the user asks of a tab in the strip.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["instanceId", "what"],
+      "properties": {
+        "instanceId": {
+          "description": "The tab's app instance.",
+          "type": "string"
+        },
+        "what": { "$ref": "#/definitions/StripAction" },
+        "menu": { "$ref": "#/definitions/StripMenu" },
+        "index": {
+          "description": "For `place`, which place among the tabs, from 0.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      }
+    },
+    "StripLayout": {
+      "title": "StripLayout",
+      "description": "Where the strip shows its tabs.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["middles"],
+      "properties": {
+        "middles": {
+          "description": "The middle of each, in their order, in physical pixels from the left edge of the page.",
+          "type": "array",
+          "items": { "type": "integer", "format": "int32" }
+        }
+      }
+    },
+    "StripMenu": {
+      "title": "StripMenu",
+      "description": "For `menu`, where it opens in the strip's page, in CSS pixels.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y", "rightToLeft"],
+      "properties": {
+        "x": { "type": "integer", "format": "int32" },
+        "y": { "type": "integer", "format": "int32" },
+        "rightToLeft": {
+          "description": "Whether the tabs go from right to left.",
+          "type": "boolean"
+        }
+      }
+    },
+    "TabSwitch": {
+      "title": "TabSwitch",
+      "description": "Where a key goes that the page of a tab had no use for.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["to"],
+      "properties": {
+        "to": { "$ref": "#/definitions/TabGoal" },
+        "index": {
+          "description": "For `place`, which one, from 0.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      }
+    },
+    "TabGoal": {
+      "title": "TabGoal",
+      "description": "`next` and `previous` go to the tabs beside it, and round, `place` to the one in a place, and `strip` to the tabs themselves.",
+      "type": "string",
+      "enum": ["next", "previous", "place", "strip"]
+    },
+    "StripAction": {
+      "title": "StripAction",
+      "description": "`show` brings the tab to the front, `page` gives its page the keyboard too, `menu` opens its menu, `place` has it go to another place among the tabs, `drag` has it go on with the pointer as a window of its own, and `close` closes the window.",
+      "type": "string",
+      "enum": ["show", "page", "menu", "place", "drag", "close"]
+    }
+  }
+}

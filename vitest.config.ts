@@ -17,7 +17,7 @@ export default defineConfig({
       // Every file of the SDK counts, tested or not. Providers need their databases, so
       // `pnpm test:storage` tests them.
       include: [
-        'packages/{protocol,sdk-fdc3,platform,module,i18n,ui-kit,theme,react,testing,cli,node,agent,copilot,mcp-server,storage-provider-kit,storage-server,storage-conformance}/src/**/*.{ts,tsx}',
+        'packages/{protocol,sdk-fdc3,strip,platform,module,i18n,ui-kit,theme,react,testing,cli,node,agent,copilot,mcp-server,storage-provider-kit,storage-server,storage-conformance}/src/**/*.{ts,tsx}',
       ],
       // A package's command only reads its arguments and calls what the tests cover. The storage
       // commands are run by `pnpm test:storage`, and most of the CLI's by `pnpm test:create`.
@@ -25,6 +25,7 @@ export default defineConfig({
         '**/generated/**',
         '**/*.{test,fixture}.*',
         'packages/*/src/{main,cli}.ts',
+        'packages/strip/src/page.ts',
         'packages/cli/src/commands/**',
       ],
       // The second is for Codecov (.github/workflows/ci.yml).

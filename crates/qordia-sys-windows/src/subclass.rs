@@ -8,7 +8,9 @@ use std::rc::Rc;
 use windows_sys::Win32::Foundation::{ERROR_INVALID_THREAD_ID, HWND, LPARAM, LRESULT, WPARAM};
 use windows_sys::Win32::System::Threading::GetCurrentThreadId;
 use windows_sys::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
-use windows_sys::Win32::UI::WindowsAndMessaging::{GetWindowThreadProcessId, WM_NCDESTROY};
+use windows_sys::Win32::UI::WindowsAndMessaging::{
+    GetWindowThreadProcessId, ISMEX_NOSEND, InSendMessageEx, WM_NCDESTROY,
+};
 
 use crate::error::SysError;
 
@@ -20,6 +22,10 @@ pub(crate) enum Listener {
     Menu = 0x514F,
     /// Of what the user drags.
     Drag = 0x5150,
+    /// Of a window whose page another shows.
+    Owner = 0x5151,
+    /// Of a window that shows the pages of others.
+    Frame = 0x5152,
 }
 
 /// A message that a window gets: what it is, and its two parameters.
@@ -67,6 +73,24 @@ pub(crate) fn listen(
     // Dropped once the map is free again, as what it holds may do anything as it goes.
     drop(HEARING.with_borrow_mut(|hearing| hearing.insert((window, id), Rc::new(heard))));
     Ok(())
+}
+
+/// What `long`, the parameter of the message that this thread is at, points to, unless another thread
+/// sent it.
+///
+/// # Safety
+///
+/// The message is one that only the system sends from this thread, with a `T` of its own that nothing
+/// else uses until the window has had the message. The caller keeps the answer no longer.
+#[allow(unsafe_code)]
+pub(crate) unsafe fn given<'a, T>(long: LPARAM) -> Option<&'a mut T> {
+    let at: *mut T = ptr::with_exposed_provenance_mut(long.cast_unsigned());
+    // SAFETY: the call takes null, and says who sent the message that this thread is at.
+    if unsafe { InSendMessageEx(ptr::null()) } != ISMEX_NOSEND {
+        return None;
+    }
+    // SAFETY: the caller vouches for what is there, unless it is null.
+    unsafe { at.as_mut() }
 }
 
 /// The subclass procedure, which the system calls on the window's thread.

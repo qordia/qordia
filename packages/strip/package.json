@@ -1,0 +1,15 @@
+{
+  "name": "@qordia/strip",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The page with the tabs of a window that apps share, which the runtime has built in.",
+  "license": "MIT OR Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@qordia/i18n": "workspace:*",
+    "@qordia/protocol": "workspace:*"
+  }
+}

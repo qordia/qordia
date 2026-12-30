@@ -1,5 +1,6 @@
 // Bundles one of the runtime's own scripts, on stdout: `preload.js` or `guard.js`, the `window.fdc3`
-// preload and the guard of protected windows from `@qordia/sdk-fdc3`'s src, or `module <name>`, the
+// preload and the guard of protected windows from `@qordia/sdk-fdc3`'s src, `strip.js` and `keys.js`, the
+// tabs of a window that apps share and their keys, from `@qordia/strip`'s, or `module <name>`, the
 // first-party module in modules/<name>. `preload.notices.json` is the notices of the npm packages of
 // others in the preload. Called by `cargo xtask codegen`; run that instead of this script.
 import { build } from 'esbuild';
@@ -20,6 +21,12 @@ const BUNDLES = {
     format: 'iife',
     notice: 'Qordia code only.',
   },
+  'strip.js': {
+    entry: 'packages/strip/src/page.ts',
+    format: 'iife',
+    notice: 'Bundles @tauri-apps/api (Apache-2.0 OR MIT): see NOTICE.',
+  },
+  'keys.js': { entry: 'packages/strip/src/keys.ts', format: 'iife', notice: 'Qordia code only.' },
   module: { entry: `modules/${name}/src/index.ts`, format: 'esm', notice: 'Qordia code only.' },
 };
 const NOTICES = 'preload.notices.json';
@@ -27,7 +34,7 @@ const script = what === NOTICES ? 'preload.js' : what;
 const bundle = Object.hasOwn(BUNDLES, script) ? BUNDLES[script] : undefined;
 if (bundle === undefined || (what === 'module' && !/^[a-z][a-z-]*$/.test(name))) {
   throw new Error(
-    'usage: node tools/bundle.mjs preload.js | guard.js | module <name> | preload.notices.json',
+    `usage: node tools/bundle.mjs ${Object.keys(BUNDLES).join(' | ')} <name> | ${NOTICES}`,
   );
 }
 const banner = [

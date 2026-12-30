@@ -31,7 +31,7 @@ pub use chain::{
 pub use contributions::{Command, Contributions, DockItem};
 pub use desk::{
     CHANNEL_BORDER, CHANNEL_ICON, CHANNEL_NAME, LOCALE, SNAP_DISTANCE, SNAP_WINDOWS, SYSTEM_LOCALE,
-    THEME_MODE,
+    TAB_CHANNELS, TAB_CLOSE_BUTTONS, TAB_ICONS, TABS, THEME_MODE,
 };
 pub use id::{DESK_ID, ModuleId};
 pub use interception::{Interception, Question, TimedOut};

@@ -57,6 +57,13 @@ impl Area {
         }
     }
 
+    /// Whether the point at `x` and `y` is in it.
+    #[must_use]
+    pub fn holds(self, x: i32, y: i32) -> bool {
+        let is_along = |from: i32, length: u32, at: i32| at >= from && at.abs_diff(from) < length;
+        is_along(self.x, self.width, x) && is_along(self.y, self.height, y)
+    }
+
     /// The width and height of the part it shares with `other`.
     pub(crate) fn shared(self, other: Self) -> (i64, i64) {
         let along = |axis: Axis| axis.shared(self, other).max(0);

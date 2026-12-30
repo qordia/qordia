@@ -7,7 +7,6 @@ use qordia_manifest::App;
 use qordia_permissions::{Command, Denied, Principal, check_command, check_sign_in};
 use qordia_types::fdc3::AppIntent;
 use qordia_types::reserved_edge_v1::ReservedEdge;
-use qordia_types::windows_v1 as wire;
 use qordia_windows::WindowError;
 use qordia_workspace::Key;
 use serde::Deserialize;
@@ -28,9 +27,6 @@ struct Args {
     app_id: Option<String>,
     instance_id: Option<String>,
     channel_id: Option<String>,
-    position: Option<wire::Position>,
-    size: Option<wire::Size>,
-    snap_to: Option<wire::SnapTo>,
     message: Option<String>,
     scopes: Option<Vec<String>>,
     name: Option<Key>,
@@ -182,7 +178,7 @@ impl Runtime {
                 let app = AppId::parse(&need(args.app_id, "appId")?)?;
                 let start = Start {
                     by: self.agent_of(me),
-                    ..self.start_of(me, who, &app, args.size, args.position, args.snap_to)?
+                    ..self.start_of(me, who, &app, all)?
                 };
                 Ok(Next::Describe(self.launch(&app, start)?))
             }
@@ -332,7 +328,9 @@ impl Runtime {
             | Command::MinimizeWindow
             | Command::RestoreWindow
             | Command::SnapWindow
-            | Command::UnsnapWindow => self.control_app(me, who, command, all)?,
+            | Command::TabWindow
+            | Command::UnsnapWindow
+            | Command::UntabWindow => self.control_app(me, who, command, all)?,
             Command::JoinChannel => {
                 let target = InstanceId::parse(&need(args.instance_id, "instanceId")?)?;
                 self.join_channel(&target, args.channel_id.as_deref())?;

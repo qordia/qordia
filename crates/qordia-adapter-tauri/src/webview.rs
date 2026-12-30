@@ -126,6 +126,7 @@ mod tests {
             spot: None,
             size: Size::DEFAULT,
             maximised: false,
+            tab: false,
             resizable: true,
             keyboard: Keyboard::AtOnce,
             style: Style::NORMAL,

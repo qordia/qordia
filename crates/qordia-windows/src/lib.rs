@@ -20,6 +20,7 @@ mod protection;
 mod registry;
 mod snapping;
 mod spec;
+mod tabbing;
 mod text;
 mod together;
 
@@ -29,7 +30,7 @@ pub mod fakes;
 use qordia_core::{Classify, CoreError, ErrorCode, InstanceId};
 
 pub use approving::{ApprovalText, Approver, Clicks, Written};
-pub use arrangement::{Arrangement, Places};
+pub use arrangement::{Arrangement, Places, Tabs};
 pub use edge::{Strip, along};
 pub use event::{DragEnd, HostEvent, MenuPick, PageFailure, WindowState};
 pub use geometry::{Corner, Position, Size};
@@ -42,6 +43,7 @@ pub use protection::Protection;
 pub use registry::{Change, Window, WindowRegistry};
 pub use snapping::{Piece, Side, SnapMenu, Snapping, close_up};
 pub use spec::{Content, Keyboard, Kind, PageFont, PageTheme, Storage, Style, WindowSpec};
+pub use tabbing::{Out, TabAsk, TabLook, TabText, Tabbing};
 pub use text::{AgentAction, AgentText, AgentsText, DeskText, Question, StoppedText};
 pub use together::{Saved, gather, move_together, restore_together, snap_to};
 

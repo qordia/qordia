@@ -36,5 +36,5 @@ export async function byKeyboard(pointer) {
 async function pick(pointer, title, letters) {
   // A click on its title bar gives it the keyboard, as Alt+Tab does.
   await pointer.drag(title, 'title', 0, 0);
-  await pointer.of('Menu', title, letters);
+  await pointer.type(title, 'alt space', letters);
 }

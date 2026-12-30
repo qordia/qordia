@@ -10,7 +10,7 @@ fn two() -> (FakeWindowHost, [InstanceId; 2]) {
     let windows = [(); 2].map(|()| InstanceId::generate(&ids));
     let mut arrangement = Arrangement::default();
     arrangement.join(windows.clone());
-    host.arrange(&arrangement);
+    host.arrange(&arrangement, None);
     host.reports(&Request::Focus(windows[0].clone()));
     (host, windows)
 }

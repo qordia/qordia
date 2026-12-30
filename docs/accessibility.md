@@ -2,7 +2,7 @@
 
 Qordia's own windows are made to meet [WCAG 2.2](https://www.w3.org/TR/WCAG22/) A and AA: the dock,
 launcher, notifications, intent resolver, settings and inspector, the sign-in, splash and About pages,
-and the [copilot](copilot.md). What was checked, and what was not yet, is in the [conformance report](accessibility-conformance.md),
+the tabs of a window that apps share, and the [copilot](copilot.md). What was checked, and what was not yet, is in the [conformance report](accessibility-conformance.md),
 which is a draft. The apps on a desk are their developers' to check.
 
 ## For people who use a desk
@@ -17,6 +17,8 @@ which is a draft. The apps on a desk are their developers' to check.
 | Open an app from the dock | Press Enter on **All apps**, on a desk that has it, or the key the desk gives `qordia.dock.open-menu`, then the arrow keys. Tab goes to the pin beside each app |
 | Put a window on another channel | On Windows, press Alt+Space in the window, then H, then pick the channel. Where the dock's `showChannels` is on, also press the round button after the window there, then the channel's number |
 | Snap a window to another | On Windows, press Alt+Space in the window, then P, and pick the other window and the side of it. G in place of P takes it out of its [group](windows.md) |
+| Have windows share one as tabs | On Windows, press Alt+Space in the window, then T, and pick the other one |
+| Go between tabs, move one or take one out | Ctrl+Tab goes to the next, and F6 to the tabs, where Shift+F10 opens the menu of one. [All keys](windows.md#from-the-keyboard) |
 | Read notifications, and press their buttons | Run "Show notifications" from the launcher or the tray menu |
 | Pin an app to the dock, or unpin it | On its button in the dock, press Shift+F10 or the menu key, then Tab to the pin |
 | Move the dock | Press the arrow keys on its grip, which take it off an edge too. Its setting `position` puts it on an edge |

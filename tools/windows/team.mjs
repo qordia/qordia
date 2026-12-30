@@ -1,24 +1,17 @@
 // The second part of `pnpm test:windows`: a workspace that one user publishes opens for another with its
-// group and its maximised window. So do one that an older runtime saved, and one with an app that the
+// tabs, its group and its maximised window. So do one that an older runtime saved, and one with an app that the
 // desk no longer has. It needs no pointer. Windows only.
 import { deepEqual } from 'node:assert/strict';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 import { namespace } from '@qordia/storage-provider-kit';
 
-import {
-  call,
-  info,
-  openApp,
-  poll,
-  restoreWorkspace,
-  windows as opened,
-} from '../runtime/devtools.mjs';
+import { call, info, openApp, poll, restoreWorkspace } from '../runtime/devtools.mjs';
 import { build, forget, testApp } from '../runtime/launch.mjs';
 import { stopAll } from '../runtime/programs.mjs';
 import { pickInMenu, show } from '../runtime/window.mjs';
 import { serveUsers } from '../state/users.mjs';
-import { areBack, settled } from './desk.mjs';
+import { areBack, listed, settled } from './desk.mjs';
 import { withPointer } from './pointer.mjs';
 
 /** @typedef {import('@qordia/storage-provider-kit').StorageProvider} StorageProvider */
@@ -27,7 +20,7 @@ import { withPointer } from './pointer.mjs';
 /** @typedef {{ schemaVersion: number, windows: SavedWindow[], snapped?: string[][], tabs?: unknown[] }} Layout */
 
 const ID = 'windows-team-test';
-const APPS = ['a', 'b', 'c'];
+const APPS = ['a', 'b', 'c', 'd'];
 /** The names of the workspaces: as it was saved, as version 1 has it, and with an app that is gone. */
 const [TEAM, OLD, GONE] = ['Team', 'Old', 'Gone'];
 
@@ -60,7 +53,7 @@ try {
 }
 
 /**
- * Snaps `b` to `a`, maximises `c`, and publishes that under each name.
+ * Snaps `b` to `a`, has `d` be a tab of `a`, maximises `c`, and publishes that under each name.
  * @param {number} port
  * @param {number} pid
  */
@@ -68,12 +61,15 @@ async function publish(port, pid) {
   const a = await openApp(port, 'app-a.');
   await openApp(port, 'app-b.');
   await openApp(port, 'app-c.');
+  const d = await openApp(port, 'app-d.');
   await pickInMenu(pid, 'b', 'Sna&p to > a > To its &right');
   await poll(
     async () => (await info(a)).snapped.length === 1 || undefined,
     10_000,
     'b did not snap',
   );
+  const [{ instanceId: onto }, { instanceId }] = [await info(a), await info(d)];
+  await call(a, 'tab_window', { instanceId, onto });
   await show(pid, 'c', 'maximised');
   // The desk hears of a window's place within a moment.
   await sleep(500);
@@ -105,19 +101,20 @@ async function change(provider, name, edit) {
  * @param {number} port
  */
 async function open(pointer, port) {
-  await opens(port, TEAM, ['a with b', 'b with a', 'c']);
+  await opens(port, TEAM, ['a with b, behind in a|d', 'b with a with d', 'c', 'd with b, in a|d']);
   await pointer.becomes('c', 'maximised');
-  const were = await settled(pointer, ['a', 'b']);
-  const [a, b] = were;
-  deepEqual([b?.left, b?.top], [a?.right, a?.top], 'the two touch');
-  await opens(port, OLD, ['a', 'b', 'c']);
+  const were = await settled(pointer, ['d', 'b']);
+  const [d, b] = were;
+  deepEqual([b?.left, b?.top], [d?.right, d?.top], 'the two touch');
+  await opens(port, OLD, ['a', 'b', 'c', 'd']);
   areBack(await settled(pointer, ['a', 'b']), were);
-  await opens(port, GONE, ['a', 'c']);
+  areBack(await settled(pointer, ['d', 'b']), were);
+  await opens(port, GONE, ['a, behind in a|d', 'c', 'd, in a|d']);
 }
 
 /**
  * Restores the workspace `name`, which then has `windows`: each by its title, with those that it is
- * snapped to.
+ * snapped to, and among which tabs it is.
  * @param {number} port
  * @param {string} name
  * @param {string[]} windows
@@ -125,28 +122,24 @@ async function open(pointer, port) {
 async function opens(port, name, windows) {
   const before = await openApp(port, 'app-a.');
   // The team's workspaces come with the first sync.
-  const listed = async () => {
+  const came = async () => {
     const all = /** @type {{ name: string }[]} */ (await call(before, 'list_workspaces'));
     return all.some((one) => one.name === name) || undefined;
   };
-  await poll(listed, 30_000, `${name} did not come`);
+  await poll(came, 30_000, `${name} did not come`);
   await restoreWorkspace(before, name);
-  const a = await openApp(port, 'app-a.', new Set([before.id]));
-  // The desk lists a window once the host has reported it, a moment after its page can ask.
-  const every = async () => {
-    const all = await opened(a);
-    return all.length === windows.length ? all : undefined;
-  };
-  const all = await poll(every, 10_000, `${name} did not open ${String(windows.length)} windows`);
+  const { all } = await listed(port, windows.length, before);
   const titled = new Map(all.map(({ instanceId, title }) => [instanceId, title]));
-  const said = all.map(({ title, snapped }) =>
-    [title, ...snapped.map((id) => titled.get(id) ?? id)].join(' with '),
-  );
+  const said = all.map(({ title, snapped, tabs, shown }) => {
+    const among = tabs.map((id) => titled.get(id)).join('|');
+    const place = among && `, ${shown ? 'in' : 'behind in'} ${among}`;
+    return [title, ...snapped.map((id) => titled.get(id) ?? id)].join(' with ') + place;
+  });
   deepEqual(said.sort(), windows, name);
 }
 
 /**
- * A desk of three apps, whose users sign in at `issuer`.
+ * A desk of four apps, whose users sign in at `issuer`.
  * @param {string} issuer
  */
 function manifest(issuer) {

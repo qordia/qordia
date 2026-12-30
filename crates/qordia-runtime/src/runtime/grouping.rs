@@ -3,21 +3,22 @@
 
 mod asked;
 mod called;
+mod saved;
+mod tabbed;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::mem;
 
 use qordia_core::{InstanceId, lock};
 use qordia_types::windows_v1::WindowEventType;
-use qordia_types::workspace_v2::SavedWindow;
 use qordia_windows::{
-    Area, Arrangement, Corner, DragEnd, Monitor, Piece, Saved, Size, WindowState, bring_back,
-    close_up, gather, restore_together,
+    Area, Arrangement, DragEnd, Monitor, Out, Piece, Tabs, WindowState, bring_back, close_up,
+    gather,
 };
 
 use super::Runtime;
 use crate::error::RuntimeError;
-pub(super) use asked::Beside;
+pub(super) use called::Joins;
 
 /// The windows of groups, by instance.
 type Grouped = BTreeMap<InstanceId, WindowState>;
@@ -45,9 +46,16 @@ pub(super) struct Grouping {
 impl Grouping {
     /// Whether a window can be snapped to another now, or moved with its group.
     fn is_ready(&self) -> Result<(), RuntimeError> {
-        if !self.snaps {
+        if self.snaps {
+            self.is_free()
+        } else {
             Err(RuntimeError::NoSnapping)
-        } else if self.held {
+        }
+    }
+
+    /// Whether the user has hold of no window, whose drag would undo what else changes them now.
+    fn is_free(&self) -> Result<(), RuntimeError> {
+        if self.held {
             Err(RuntimeError::CannotSnap)
         } else {
             Ok(())
@@ -56,6 +64,15 @@ impl Grouping {
 }
 
 impl Runtime {
+    /// Has windows belong together as the settings have it.
+    pub(super) fn together_as_set(&self) {
+        // The windows of a user who has signed out stay as they had them until they are saved.
+        if self.owner().is_some() {
+            self.snap_as_set();
+            self.share_as_set();
+        }
+    }
+
     /// The user took hold of a window, or of its edge.
     pub(super) fn drag_began(&self) {
         lock(&self.grouping).held = true;
@@ -71,10 +88,19 @@ impl Runtime {
         let monitors = self.monitors_now();
         let mut grouping = lock(&self.grouping);
         grouping.held = false;
-        // Unless snapping went off meanwhile.
-        if *end != DragEnd::Nothing && grouping.snaps {
-            self.registry().dragged(instance, end, &monitors);
-            self.rearranged(&mut grouping, instance);
+        let may = match end {
+            DragEnd::Onto { window, .. } => self.check_sharing(instance, window),
+            // Unless snapping went off meanwhile.
+            DragEnd::LetGo { .. } | DragEnd::Freed if grouping.snaps => Ok(()),
+            _ => return,
+        };
+        let done = may.and_then(|()| Ok(self.registry().dragged(instance, end, &monitors)?));
+        match done {
+            Ok(()) => self.rearranged(&mut grouping, instance),
+            Err(error) => {
+                tracing::info!(%instance, %error, "a window dropped on another is no tab");
+                self.to_front(instance);
+            }
         }
     }
 
@@ -88,8 +114,7 @@ impl Runtime {
             torn,
             ..
         } = grouping;
-        let is_other =
-            |other: &InstanceId| other != instance && told.others(instance).all(|one| one != other);
+        let is_other = |other: &InstanceId| told.group_of(instance).all(|one| one != other);
         still.retain(|other, _| is_other(other));
         torn.retain(|other, _| is_other(other));
         last.clear();
@@ -100,24 +125,38 @@ impl Runtime {
         self.tell_groups(&mut lock(&self.grouping));
     }
 
-    /// The instances of the windows that are snapped together with that of `instance`.
-    pub(super) fn snapped_to(&self, instance: &InstanceId) -> Vec<String> {
+    /// The windows that are snapped together with that of `instance`, and those that share its frame, itself
+    /// among them, in the order of their tabs, or none if it has a frame of its own. And whether it is in
+    /// front there.
+    pub(super) fn belongs_with(&self, instance: &InstanceId) -> (Vec<String>, Vec<String>, bool) {
         let registry = self.registry();
-        let others = registry.arrangement().others(instance);
-        others.map(ToString::to_string).collect()
+        let arrangement = registry.arrangement();
+        let beside = arrangement.beside(instance).map(ToString::to_string);
+        let tabs = arrangement.tabs(instance).into_iter();
+        let tabs = tabs.flat_map(Tabs::windows).map(ToString::to_string);
+        let is_in_front = arrangement.front(instance) == instance;
+        (beside.collect(), tabs.collect(), is_in_front)
     }
 
-    /// Tells the host which windows belong together, if that has changed, and of each that has others with
-    /// it now, those who may control it.
+    /// Tells the host which windows belong together, if that has changed, and those who may control one that
+    /// has others with it now, or that came to the front of its frame or went behind another.
     fn tell_groups(&self, grouping: &mut Grouping) {
+        self.tell_of_groups(grouping, None);
+    }
+
+    /// As [`Self::tell_groups`], when the window in `out` leaves its frame and goes there.
+    fn tell_of_groups(&self, grouping: &mut Grouping, out: Option<(&InstanceId, Out)>) {
         let now = self.registry().arrangement().clone();
         if now == grouping.told {
             return;
         }
-        self.ports.host.arrange(&now);
+        self.ports.host.arrange(&now, out);
         let before = mem::replace(&mut grouping.told, now);
         for instance in grouping.told.changed_from(&before) {
             self.tell_of(&instance, WindowEventType::WindowArranged);
+        }
+        for instance in grouping.told.turned_from(&before) {
+            self.tell_of(&instance, WindowEventType::WindowStateChanged);
         }
     }
 
@@ -282,46 +321,6 @@ impl Runtime {
     /// Whether the user cannot change the size of the window of `instance`.
     fn is_fixed(&self, instance: &InstanceId) -> bool {
         self.app_of(instance).is_ok_and(|app| !app.resizable)
-    }
-
-    /// Makes the groups `snapped` of a layout, whose `windows` are about to open, and answers where each
-    /// of those goes that comes back with its group. Where windows do not snap, each opens alone.
-    pub(super) fn join_saved(
-        &self,
-        snapped: &[Vec<String>],
-        windows: &[(SavedWindow, InstanceId)],
-        monitors: &[Monitor],
-    ) -> BTreeMap<InstanceId, (Corner, Size)> {
-        let mut places = BTreeMap::new();
-        if self.snap_distance().is_none() {
-            return places;
-        }
-        for ids in snapped {
-            let group = windows
-                .iter()
-                .filter(|(window, _)| ids.contains(&window.instance_id));
-            let saved = group.clone().map(|(window, instance)| Saved {
-                monitor: &window.monitor,
-                bounds: &window.bounds,
-                fixed: self.is_fixed(instance),
-            });
-            let together = restore_together(&saved.collect::<Vec<_>>(), monitors);
-            let instances = group.map(|(_, instance)| instance.clone());
-            places.extend(instances.clone().zip(together.into_iter().flatten()));
-            self.registry().join(instances);
-        }
-        places
-    }
-
-    /// The groups to save with `windows`, by their ids there.
-    pub(super) fn saved_groups(&self, windows: &[SavedWindow]) -> Vec<Vec<String>> {
-        let is_saved = |id: &String| windows.iter().any(|window| window.instance_id == *id);
-        let registry = self.registry();
-        let groups = registry.arrangement().groups().iter().map(|group| {
-            let ids = group.iter().map(ToString::to_string);
-            ids.filter(is_saved).collect::<Vec<String>>()
-        });
-        groups.filter(|group| group.len() > 1).collect()
     }
 }
 

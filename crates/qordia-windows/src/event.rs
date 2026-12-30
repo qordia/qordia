@@ -8,6 +8,7 @@ use crate::host::HostError;
 use crate::monitor::{Area, length, pixels};
 use crate::snapping::{Piece, Side};
 use crate::spec::Kind;
+use crate::tabbing::TabAsk;
 
 /// What the host reports about a window it was asked for.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -87,6 +88,15 @@ pub enum HostEvent {
         /// What.
         what: MenuPick,
     },
+    /// The user asked something of the window, as a tab.
+    TabAsked {
+        /// Its instance.
+        instance: InstanceId,
+        /// What.
+        what: TabAsk,
+    },
+    /// The host cannot show the window as a tab of the frame it shares.
+    NotTab(InstanceId),
 }
 
 /// What a user picks in the system menu of a window.
@@ -114,6 +124,14 @@ pub enum DragEnd {
         shown: Vec<InstanceId>,
         /// The window of its group, or it, whose monitor's scale they all have.
         scaled: InstanceId,
+    },
+    /// They let go of it over the title bar of another window, or over the strip of tabs there: it and those
+    /// that share its frame are to be tabs of that one.
+    Onto {
+        /// The other window.
+        window: InstanceId,
+        /// The place among its tabs, counted from zero. None if it has none yet.
+        index: Option<usize>,
     },
     /// They let go of it while they held the key that takes a window out of its group.
     Freed,
@@ -149,6 +167,8 @@ impl HostEvent {
             | Self::CloseRequested(instance)
             | Self::PageFailed { instance, .. }
             | Self::Rebuilt(instance)
+            | Self::NotTab(instance)
+            | Self::TabAsked { instance, .. }
             | Self::Answered { instance, .. }
             | Self::Picked { instance, .. } => instance,
         }

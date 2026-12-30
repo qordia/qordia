@@ -1,6 +1,7 @@
 //! Serves the desk's theme under the scheme `qordia-theme`: the desk's own pages in it, and only
 //! the files its package names as assets, each with a content type fixed by its extension and a
-//! policy under which nothing runs, so that an SVG runs no script even when a window opens it.
+//! policy under which nothing runs, so that an SVG runs no script even when a window opens it. The strip
+//! of tabs alone has a script, and only its own windows get it.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -15,6 +16,7 @@ use crate::brand::Brand;
 use crate::bundle::{HTML, Served, content_type, found, register, status};
 use crate::own_pages::{OwnPages, own_pages};
 use crate::scheme_origin;
+use crate::strip_page::{SCRIPT, SCRIPT_PATH, is_strip};
 
 /// The scheme of the theme's assets and the desk's own pages.
 pub(crate) const THEME_SCHEME: &str = "qordia-theme";
@@ -24,6 +26,11 @@ const POLICY: &str = "default-src 'none'; style-src 'unsafe-inline'";
 /// What the desk's pages are served under: no script, and only the theme's images and fonts.
 const PAGE_POLICY: &str = "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; \
                            font-src 'self'; frame-ancestors 'none'";
+/// What a strip's page is served under: its own script, which calls the runtime, and the icons of apps,
+/// from wherever those have them.
+const STRIP_POLICY: &str = "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; \
+                            connect-src ipc: http://ipc.localhost; img-src 'self' http: https: data:; \
+                            font-src 'self'; frame-ancestors 'none'";
 
 /// What the scheme serves.
 struct Shown {
@@ -86,8 +93,14 @@ fn serve(shown: &Shown, label: &str, method: &Method, path: &str) -> Served {
     if method != Method::GET {
         return status(StatusCode::METHOD_NOT_ALLOWED);
     }
+    let is_strip = is_strip(label);
     if let Some(page) = shown.pages.at(label, path) {
-        return found_under(page.into_bytes(), HTML, PAGE_POLICY);
+        let policy = if is_strip { STRIP_POLICY } else { PAGE_POLICY };
+        return found_under(page.into_bytes(), HTML, policy);
+    }
+    if is_strip && path == SCRIPT_PATH {
+        let script = SCRIPT.as_bytes().to_vec();
+        return found_under(script, content_type(Path::new(path)), POLICY);
     }
     // Only a path the theme's assets name matches, so none leaves its folder, however long.
     let asked = shown.assets.as_ref().and_then(|(assets, files)| {
@@ -256,6 +269,32 @@ mod tests {
         }
         shown.pages.forget_approval(&id);
         assert_eq!(get(&its, &page), StatusCode::NOT_FOUND, "it was answered");
+    }
+
+    #[test]
+    fn a_strips_page_and_its_script_are_for_the_windows_of_strips() {
+        let shown = with_assets(None);
+        let get = |label: &str, path: &str| serve(&shown, label, &Method::GET, path);
+        let (page, script) = (get("strip:1", "/strip"), get("strip:1", "/strip.js"));
+        let policy = header(&page, header::CONTENT_SECURITY_POLICY).unwrap();
+        assert!(
+            policy.starts_with("default-src 'none'; script-src 'self';"),
+            "{policy}"
+        );
+        assert_eq!(
+            header(&script, header::CONTENT_TYPE),
+            Some("text/javascript; charset=utf-8")
+        );
+        for label in ["about", "app:chart:1", "module:dock:1"] {
+            for path in ["/strip", "/strip.js"] {
+                assert_eq!(
+                    get(label, path).status(),
+                    StatusCode::NOT_FOUND,
+                    "{label}{path}"
+                );
+            }
+        }
+        assert_eq!(get("strip:1", "/about").status(), StatusCode::NOT_FOUND);
     }
 
     #[test]

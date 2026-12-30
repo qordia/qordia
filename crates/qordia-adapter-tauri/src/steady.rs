@@ -19,7 +19,7 @@ use tauri::{AppHandle, LogicalSize, Manager, PhysicalSize, Runtime, WebviewWindo
 use crate::edges::{rect, set_quietly};
 use crate::environment::answered;
 use crate::frame::backdrop;
-use crate::host::{area, dpi, put};
+use crate::screen::{area, dpi, put};
 use crate::showing::handle;
 use crate::{instance_of, window_of};
 
@@ -292,9 +292,7 @@ fn picture<R: Runtime>(
         rect(kept),
         shown(placed, dpi(window.scale_factor()?)),
     );
-    still
-        .map(Some)
-        .map_err(|error| std::io::Error::other(error).into())
+    still.map(Some).map_err(crate::showing::refused)
 }
 
 /// Ends the picture `number` of `instance` `after` a while, unless it has ended.

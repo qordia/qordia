@@ -71,9 +71,9 @@ without a change to these two.
 
 ## When a shell page fits better
 
-A window of the desk holds one app. Parts that have to sit in one page, such as a form and the summary
+Each app of the desk has a page of its own. Parts that have to sit in one page, such as a form and the summary
 beside it, belong to one app. Join them in the browser as you do today, with module federation or
 single-spa, and put the page they make on the desk.
 
-Apps cannot be tabs of one window yet, nor snap to each other. Both are
-[designed](adr/0030-tabs-and-snapped-windows.md) and not built.
+To see several apps at once, or one at a time in the same place, users [snap their windows together or
+make them tabs of one](windows.md), on Windows. Each stays an app of its own, on its own address.

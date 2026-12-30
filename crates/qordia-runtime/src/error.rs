@@ -159,6 +159,15 @@ pub enum RuntimeError {
     /// Windows do not snap together: they cannot on this system, or the settings have it so.
     #[error("windows do not snap together on this desk now")]
     NoSnapping,
+    /// Windows do not share frames: they cannot on this system, or the settings have it so.
+    #[error("windows do not share a frame on this desk now")]
+    NoTabs,
+    /// A window of a fixed size cannot share a frame, which has any.
+    #[error("a window whose size its user cannot change cannot be a tab")]
+    FixedSize,
+    /// The window shares its frame with one that the app or module may not control.
+    #[error("the window shares its frame with one that this app may not control")]
+    SharedFrame,
     /// A window is not where it could be snapped to another, or moved with its group.
     #[error(
         "the user is dragging a window, or one is minimised, maximised, snapped by the system or on another virtual desktop"
@@ -206,6 +215,8 @@ impl Classify for RuntimeError {
             | Self::NothingToSave
             | Self::CannotSnap
             | Self::NoRoom
+            | Self::FixedSize
+            | Self::SharedFrame
             | Self::KeyTaken { .. } => ErrorCode::Conflict,
             Self::Auth(error) => error.code(),
             Self::Core(error) => error.code(),
@@ -214,6 +225,7 @@ impl Classify for RuntimeError {
             Self::Host(_)
             | Self::Headless
             | Self::NoSnapping
+            | Self::NoTabs
             | Self::Starting
             | Self::NeverOpened
             | Self::NotRunning(_)

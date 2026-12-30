@@ -84,6 +84,12 @@ pub enum Command {
     SnapWindow,
     /// Take a window out of the group it is snapped to.
     UnsnapWindow,
+    /// Make a window a tab of the frame of another.
+    TabWindow,
+    /// Take a window out of the frame it shares.
+    UntabWindow,
+    /// Go from the calling window, a tab in front, to another tab of its frame, or to the tabs themselves.
+    SwitchTab,
     /// Put an app's window on a user channel, or on none.
     JoinChannel,
     /// Show or hide the calling module's window.
@@ -235,7 +241,8 @@ impl Command {
             | Self::GetSavedState
             | Self::GetToken
             | Self::GetUser
-            | Self::SaveAppState => Grant::Apps,
+            | Self::SaveAppState
+            | Self::SwitchTab => Grant::Apps,
             Self::ShowWindow
             | Self::PlaceWindow
             | Self::SettleWindow
@@ -281,7 +288,9 @@ impl Command {
                 | Self::ResizeWindow
                 | Self::RestoreWindow
                 | Self::SnapWindow
+                | Self::TabWindow
                 | Self::UnsnapWindow
+                | Self::UntabWindow
         )
     }
 }

@@ -1560,7 +1560,7 @@ It is a Tauri program of its own, in `prototypes/window-groups` on the maintaine
 
 **So W2 uses the lent page.** Both ways also passed these: a group of two moves in 3 ms a step and never looks more than 2 px apart; pages have the scale and size of their frame on a screen of another scale and back; maximising and restoring; a layout saved and opened with its tabs, order, front tab and groups. The lent page alone was tried with these: a group keeps its shape, with no gap, on a screen of another scale and back; and UI Automation sees one window with the tabs, their names and the page in front.
 
-With the real pointer, a tab dragged out became a window that went on with the pointer in the 6 drags that were measured, about 70 ms after the press, and was a tab again in all 11 drops on the strip. A press in a lent page gave it the keyboard in the one run that measured it right. In the first run of all, the press did not reach the frame, and we do not know why. The session was then disconnected, so a run of 20 is still to do: `cargo run -- --hands out\hands.json` in the prototype.
+With the real pointer, in a run of 20 on 29 Dec 2026, a tab dragged out became a window that went on with the pointer 20 of 20 times, about 65 ms after the press (62 to 74), and was a tab again in all 20 drops on the strip. A press in a lent page gave it the keyboard. In the first run of all, the press did not reach the frame, and we do not know why; it did not happen in the run of 20.
 
 What it did not show, so the milestones must:
 - a page with a browser profile of its own, or whose browser process ends or hangs, in a frame;
@@ -1762,18 +1762,47 @@ Tasks, in the order of their commits:
 9. Docs: `docs/windows.md`, `platform.md`, `save-state.md`, `manifest.md`, `accessibility.md`, `data-protection.md` and the site.
 
 Acceptance (`pnpm test:windows` unless it says otherwise; those marked ² need two screens of different scale):
-- [ ] With the pointer, a window dropped on a title bar makes tabs, a tab changes place, is dragged out in one gesture, and dropped on another window's strip lands under the pointer, 20 of 20 times.
-- [ ] Through 100 moves in and out, a page keeps its text, its scroll, an open WebSocket and its FDC3 listeners, and is never loaded again.
-- [ ] A tab switch shows the page within 50 ms and nothing blank. The same for a tab that was behind for 10 minutes, in a run of its own.
-- [ ] A broadcast reaches a tab behind another within 20 ms of one in front.
-- [ ] Two apps with browser profiles of their own share a frame. When the page of one ends or hangs, it comes back as the tab it was, and the other goes on (`pnpm test:crashes`).
-- [ ] A frame with a protected tab is out of a screenshot whichever tab is in front, and shows again once that tab has left (`pnpm test:protection`).
-- [ ] A locked desk shows no frame and no tab's empty window, nor does unlocking or signing out.
-- [ ] Tabs, their order, the one in front and a frame in a group come back after a quit, from a user's workspace and from a team's workspace. With `tabs` off, the same layout opens as windows.
-- [ ] By keyboard alone, a user makes tabs of two windows, goes between them, changes their order and takes one out. The strip passes the checks of `pnpm test:accessibility`, which has to learn to open one of the runtime's own pages.
-- [ ] ² On a screen of another scale, a frame's page has the scale and the size of its area, to the pixel.
-- [ ] A desk that makes no tabs has one more window than before, hidden, and it is made only once the desk's apps have loaded.
-- [ ] By hand, the maintainer: a screen reader, a Remote Desktop session, and Windows' own snapping of a frame.
+- [x] With the pointer, a window dropped on a title bar makes tabs, a tab changes place, is dragged out in one gesture, and dropped on another window's strip lands under the pointer, 20 of 20 times.
+- [x] Through 100 moves in and out, a page keeps its text, its scroll, an open WebSocket and its FDC3 listeners, and is never loaded again.
+- [x] A tab switch shows the page within 50 ms and nothing blank. The same for a tab that was behind for 10 minutes, in a run of its own.
+- [x] A broadcast reaches a tab behind another within 20 ms of one in front.
+- [x] Two apps with browser profiles of their own share a frame. When the page of one ends or hangs, it comes back as the tab it was, and the other goes on (`pnpm test:crashes`).
+- [x] A frame with a protected tab is out of a screenshot whichever tab is in front, and shows again once that tab has left (`pnpm test:protection`).
+- [x] A locked desk shows no frame and no tab's empty window, nor does unlocking or signing out.
+- [x] Tabs, their order, the one in front and a frame in a group come back after a quit, from a user's workspace and from a team's workspace. With `tabs` off, the same layout opens as windows.
+- [x] By keyboard alone, a user makes tabs of two windows, goes between them, changes their order and takes one out. The strip passes the checks of `pnpm test:accessibility`, which has to learn to open one of the runtime's own pages.
+- [x] ² On a screen of another scale, a frame's page has the scale and the size of its area, to the pixel.
+- [x] A desk that makes no tabs has one more window than before, hidden, and it is made only once the desk's apps have loaded.
+- [x] By hand, the maintainer: a screen reader, a Remote Desktop session, and Windows' own snapping of a frame.
+
+Run on 30 Dec 2026 on Windows 11, with screens at 150% and 100%. The maintainer did the last check by hand the same day. Each of the others has a script:
+
+| Script | What it checks |
+|---|---|
+| `tools/windows/dragging.mjs` | Tabs with the pointer, 20 of 20 times |
+| `tools/windows/tabs.mjs` | Tabs from code, by the keyboard alone, on a screen of another scale, and the frame that waits |
+| `tools/windows/pages.mjs` | 100 moves, broadcasts and tab switches. `node tools/windows/pages.mjs 10` first leaves a tab behind for 10 minutes |
+| `tools/windows/locking.mjs` | Locking, unlocking, signing out and opening a workspace |
+| `tools/windows/layouts.mjs`, `team.mjs` | Quits, workspaces, the team's, and `tabs` off |
+| `tools/crashes/tabs.mjs` | A page, a strip and the browser process that end or hang |
+| `tools/protection/run.mjs`, `tools/accessibility/strip.mjs` | Screenshots, and the strip by axe and the keyboard |
+
+CI runs those that neither move the pointer nor need the keyboard: `team.mjs`, `control.mjs`, `locking.mjs`, `layouts.mjs`, and the protection and accessibility checks. A developer runs the others, `tools/crashes/tabs.mjs` among them. In a debug build, 20 tab switches took 23 to 41 ms at most by the run, from the click to the picture, and those of a tab that was behind for 10 minutes 22 ms. A broadcast reached a tab behind another within 0.5 ms of the one in front.
+
+Changed from the design:
+
+- The desk's keys come from a script of their own, which the runtime puts in every frame of a page of the app's site, not from the SDK's preload script. So Ctrl+Tab also works while the keyboard is in a frame inside the page, of the same site.
+- `Lent` gives a page back as it drops. While a page is lent, its own window hears of no new size and nothing shows it, so wry has no occasion to lay the page out again.
+- A group knows a frame by one of its windows, `Tabs::known_as`, which stays the same as the user goes between tabs.
+- `HostEvent` also has `NotTab`, for a page that cannot be lent, or a frame that cannot stay out of screenshots. Its window stays by itself.
+- A drop on a title bar is a way for a drag to end, `DragEnd::Onto { window, index }`, not a part of `LetGo`. The strip says where its tabs are after each change (`lay_strip`), so the desk knows the place under the pointer at once.
+- The title bar that a held window would be dropped on has the system's highlight colours, and comes before the held window. One that the held window covered as the drag began is no target until the pointer has left it.
+- A page that takes the full screen takes its frame there, and covers the strip.
+- The system menu of a window by itself has "Tab with" beside "Snap to", so the keyboard makes tabs.
+- `tab` and `untab` are refused while the user has hold of a window, as `unsnap` is. A tab's `size` is that of its page: the strip counts as the frame's.
+- The frame that waits is made once two windows of apps are open and their pages have loaded. One that was maximised, minimised or full screen when its tabs went is not kept: another takes its place.
+- A new frame shows only once the window of its front tab is open, so no layout opens on an empty one.
+- Each strip has tries of its own to load again after it crashes.
 
 Prompt:
 ```

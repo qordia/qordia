@@ -2,7 +2,7 @@
 
 use core::time::Duration;
 
-use qordia_core::InstanceId;
+use qordia_core::{InstanceId, Retries};
 use qordia_permissions::Command;
 use qordia_types::audit_event_v1::AuditType;
 use qordia_windows::fakes::Request;
@@ -288,6 +288,20 @@ fn the_empty_workspaces_window_shows_again() {
     let requests = desk.serve();
     assert_eq!(rebuilt(&requests[1..2]).0, home);
     assert_eq!(requests[2..], [show(true)]);
+}
+
+#[test]
+fn a_strip_of_tabs_loads_again_as_often_as_a_page_may() {
+    let desk = desk_with_sign_in();
+    let mut retries = Retries::default();
+    let mut failed = || {
+        let wait = desk.runtime.strip_failed(&mut retries);
+        wait.map(|wait| wait.as_secs())
+    };
+    assert_eq!([failed(), failed(), failed()], [Some(1), Some(2), Some(4)]);
+    assert_eq!(failed(), None);
+    desk.wait(Duration::from_mins(10));
+    assert_eq!(failed(), Some(1));
 }
 
 #[test]

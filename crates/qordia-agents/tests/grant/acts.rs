@@ -87,7 +87,7 @@ fn every_command_and_request_that_is_a_tools_has_an_act() {
     let me = InstanceId::parse("me").unwrap();
     let other = json!({ "instanceId": "w1" });
     for &command in Command::ALL {
-        if let Asked::Tool(tool) = grant.command(command, &other, &me) {
+        if let Asked::Tool(tool) = grant.command(command, &other, &me, false) {
             let act = Act::of_command(command, &other);
             assert!(act.is_some() || tool.name == "raise_intent", "{command:?}");
         }

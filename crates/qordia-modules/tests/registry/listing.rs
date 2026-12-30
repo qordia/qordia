@@ -4,13 +4,14 @@
 use std::collections::BTreeMap;
 
 use qordia_manifest::TeamDefaults;
-use qordia_modules::{Declared, Lock, Locks, Source};
+use qordia_modules::{Declared, Lock, Locks, Registry, Source};
 use serde_json::{Value, json};
 
 use super::{build, commands, desk_keys, listed, toasts};
 
-#[test]
-fn every_setting_is_listed_with_its_value_and_where_it_comes_from() {
+/// The registry of `acme.toasts`, whose `seconds` the desk sets and policy locks, and whose `position` the
+/// team sets, and of `acme.audit`.
+fn with_settings() -> Registry {
     let mut toasts = toasts();
     toasts.entry.settings = serde_json::Map::from_iter([("seconds".to_owned(), json!(8))]);
     let view = json!({"contributes": {"settings": {
@@ -25,7 +26,12 @@ fn every_setting_is_listed_with_its_value_and_where_it_comes_from() {
     registry.set_locks(Locks::new(vec![
         Lock::parse("acme.toasts.seconds").unwrap(),
     ]));
+    registry
+}
 
+#[test]
+fn every_setting_is_listed() {
+    let registry = with_settings();
     let declared = registry.declarations();
     let ids: Vec<String> = declared.iter().map(Declared::id).collect();
     let order = [
@@ -35,6 +41,10 @@ fn every_setting_is_listed_with_its_value_and_where_it_comes_from() {
         "qordia.desk.locale",
         "qordia.desk.snapDistance",
         "qordia.desk.snapWindows",
+        "qordia.desk.tabChannels",
+        "qordia.desk.tabCloseButtons",
+        "qordia.desk.tabIcons",
+        "qordia.desk.tabs",
         "qordia.desk.themeMode",
         "acme.toasts.position",
         "acme.toasts.seconds",
@@ -46,19 +56,43 @@ fn every_setting_is_listed_with_its_value_and_where_it_comes_from() {
     }
     assert_eq!(registry.declaration("qordia.desk.nothing"), None);
     assert_eq!(registry.declaration("acme.toasts"), None);
+}
 
-    let value = |at: usize, user: Option<Value>| {
+#[test]
+fn a_setting_has_a_value_that_comes_from_the_first_who_gives_one() {
+    let registry = with_settings();
+    let position = "acme.toasts.position";
+    let value = |id: &str, user: Option<Value>| {
         let light = json!("light");
-        registry.valued(&declared[at], user.as_ref(), Some(&light))
+        registry.valued(
+            &registry.declaration(id).unwrap(),
+            user.as_ref(),
+            Some(&light),
+        )
     };
-    assert_eq!(value(6, None), (json!("light"), Source::Desk));
-    assert_eq!(value(6, Some(json!("dark"))), (json!("dark"), Source::User));
-    assert_eq!(value(7, None), (json!("left"), Source::Team));
-    assert_eq!(value(7, Some(json!("top"))), (json!("top"), Source::User));
-    assert_eq!(value(7, Some(json!("up"))), (json!("left"), Source::Team));
-    let locked = value(8, Some(json!(3)));
+    assert_eq!(
+        value("qordia.desk.themeMode", None),
+        (json!("light"), Source::Desk)
+    );
+    assert_eq!(
+        value("qordia.desk.themeMode", Some(json!("dark"))),
+        (json!("dark"), Source::User)
+    );
+    assert_eq!(value(position, None), (json!("left"), Source::Team));
+    assert_eq!(
+        value(position, Some(json!("top"))),
+        (json!("top"), Source::User)
+    );
+    assert_eq!(
+        value(position, Some(json!("up"))),
+        (json!("left"), Source::Team)
+    );
+    let locked = value("acme.toasts.seconds", Some(json!(3)));
     assert_eq!(locked, (json!(8), Source::Desk), "as policy locks it");
-    assert_eq!(value(9, None), (json!("list"), Source::Declared));
+    assert_eq!(
+        value("acme.audit.view.mode", None),
+        (json!("list"), Source::Declared)
+    );
 }
 
 #[test]

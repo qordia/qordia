@@ -14,6 +14,8 @@ use crate::approving::give;
 use crate::reports::{News, Reports};
 use crate::sign_in::SIGN_IN;
 use crate::{desk, instance_of};
+#[cfg(windows)]
+use crate::{strip_page::is_strip, tabs};
 
 /// Hears of each failure of the page of `window`, which was just built.
 #[cfg(windows)]
@@ -59,11 +61,20 @@ pub fn watch_pages<R: Runtime>(builder: Builder<R>) -> Builder<R> {
 )]
 fn failed<R: Runtime>(app: &AppHandle<R>, label: &str, how: PageFailure) {
     if let Some(instance) = instance_of(label) {
+        #[cfg(windows)]
+        if how == PageFailure::BrowserEnded {
+            tabs::ended(app, &instance);
+        }
         let reports = app.state::<Arc<Reports>>();
         reports.add(instance, News::PageFailed(how));
         return;
     }
     tracing::warn!(label, ?how, "a page of the desk's own failed");
+    #[cfg(windows)]
+    if is_strip(label) {
+        tabs::failed(app, label, how);
+        return;
+    }
     let (app, label) = (app.clone(), label.to_owned());
     tauri::async_runtime::spawn_blocking(move || {
         // Before its window closes, which would say that the user closed it.

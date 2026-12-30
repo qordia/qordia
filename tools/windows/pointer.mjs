@@ -3,14 +3,20 @@ import { once } from 'node:events';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 
+import { notRun } from '../runtime/launch.mjs';
 import { startPowershell } from '../runtime/programs.mjs';
 
 /** What a drag takes: the title bar, or an edge. */
 /** @typedef {'title' | 'left' | 'right'} Part */
 /** @typedef {'maximised' | 'minimised' | ''} State */
 /** @typedef {{ left: number, top: number, right: number, bottom: number }} Area */
+/** @typedef {{ x: number, y: number }} Dot */
+/** The keys that the user holds or presses meanwhile. */
+/** @typedef {'' | 'ctrl' | 'escape' | 'ctrl escape'} Held */
 
-const PROGRAM = fileURLToPath(new URL('Pointer.cs', import.meta.url));
+const PROGRAM = ['Pointer.cs', 'Pictures.cs']
+  .map((name) => `'${fileURLToPath(new URL(name, import.meta.url))}'`)
+  .join(', ');
 
 export class Pointer {
   #child;
@@ -20,7 +26,7 @@ export class Pointer {
   /** @param {number} pid the process whose windows it drags */
   constructor(pid) {
     this.pid = pid;
-    const script = `Add-Type -Path '${PROGRAM}' -ReferencedAssemblies System.Drawing, System.Windows.Forms; [Pointer]::Serve()`;
+    const script = `Add-Type -Path ${PROGRAM} -ReferencedAssemblies System.Drawing, System.Windows.Forms; [Pointer]::Serve()`;
     const child = startPowershell(script);
     this.#child = child;
     // From now on, as it ends by itself once it cannot do something.
@@ -50,6 +56,17 @@ export class Pointer {
   }
 
   /**
+   * Types `keys` in the window titled `title`, which has the keyboard, and picks an item with each of
+   * `letters` in the menus that opens.
+   * @param {string} title
+   * @param {string} keys
+   * @param {string} [letters]
+   */
+  async type(title, keys, letters = '') {
+    await this.of('Type', title, keys, letters);
+  }
+
+  /**
    * What the user sees of the window titled `title`.
    * @param {string} title
    */
@@ -63,6 +80,24 @@ export class Pointer {
    */
   async scale(title) {
     return Number(await this.of('Dpi', title)) / 96;
+  }
+
+  /** Whether input reaches the desktop. If it does not, it says that nothing ran. */
+  async works() {
+    const works = (await this.ask('Works')) === 'True';
+    if (!works) {
+      const why = 'Nothing can move the pointer here: unlock the session, or connect to it.';
+      notRun('windows', why);
+    }
+    return works;
+  }
+
+  /** The left and top of a screen besides the primary one. If there is none, it says what did not run. */
+  async second() {
+    const [left, top] = (await this.ask('Second')).split(' ').map(Number);
+    if (left !== undefined && top !== undefined) return { left, top };
+    notRun('windows', 'There is one screen, so nothing went to another.');
+    return undefined;
   }
 
   /**
@@ -89,10 +124,22 @@ export class Pointer {
    * @param {Part} part
    * @param {number} across
    * @param {number} down
-   * @param {'' | 'ctrl' | 'escape' | 'ctrl escape'} [held]
+   * @param {Held} [held]
    */
   async drag(title, part, across, down, held = '') {
     return area(await this.of('Drag', title, part, across, down, held));
+  }
+
+  /**
+   * Drags whatever is at `from` to `to` over `ms`.
+   * @param {Dot} from
+   * @param {Dot} to
+   * @param {Held} [held]
+   * @param {number} [ms]
+   */
+  async go(from, to, held = '', ms = 250) {
+    const places = [from.x, from.y, to.x, to.y].map(Math.round);
+    await this.ask('Go', ...places, held, ms);
   }
 
   /**

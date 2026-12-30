@@ -10,9 +10,13 @@ publish.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 webview2-com = { workspace = true }
+windows = { workspace = true, features = ["Win32_Foundation"] }
 windows-core = { workspace = true }
 windows-sys = { workspace = true }
 winsafe = { workspace = true }
+
+[target.'cfg(windows)'.dev-dependencies]
+wry = { workspace = true }
 
 # The workspace lints, with `unsafe_code` denied rather than forbidden (ADR 0010). Cargo cannot
 # inherit them with one changed, so `cargo xtask check hygiene` keeps this copy in step.

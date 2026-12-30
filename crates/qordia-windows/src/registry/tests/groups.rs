@@ -44,17 +44,19 @@ fn a_window_the_user_drags_joins_what_it_touches_or_leaves() {
     let shown = windows[..3].to_vec();
     let scaled = windows[2].clone();
     let let_go = DragEnd::LetGo { shown, scaled };
-    registry.dragged(&windows[2], &let_go, &[]);
-    registry.dragged(&windows[1], &let_go, &[]);
+    registry.dragged(&windows[2], &let_go, &[]).unwrap();
+    registry.dragged(&windows[1], &let_go, &[]).unwrap();
     assert_eq!(others(&registry, &windows[1]), 2);
     let scaled_by = |registry: &WindowRegistry| {
         let arrangement = registry.arrangement();
         arrangement.scaled_by(&windows[0]).clone()
     };
     assert_eq!(scaled_by(&registry), windows[2]);
-    registry.dragged(&windows[1], &DragEnd::Nothing, &[]);
+    registry
+        .dragged(&windows[1], &DragEnd::Nothing, &[])
+        .unwrap();
     assert_eq!(others(&registry, &windows[1]), 2);
-    registry.dragged(&windows[0], &DragEnd::Freed, &[]);
+    registry.dragged(&windows[0], &DragEnd::Freed, &[]).unwrap();
     assert_eq!(scaled_by(&registry), windows[0], "its own");
     assert_eq!(others(&registry, &windows[0]), 0);
     assert_eq!(others(&registry, &windows[1]), 1);

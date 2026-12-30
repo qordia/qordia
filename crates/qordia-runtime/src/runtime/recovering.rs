@@ -316,6 +316,12 @@ impl Runtime {
         self.ports.notifier.notify(&title, &body);
     }
 
+    /// The page of a strip of tabs failed, whose `retries` the host keeps. Answers how long until the host loads
+    /// it again, unless it failed as often as any page may.
+    pub fn strip_failed(&self, retries: &mut Retries) -> Option<Duration> {
+        retries.after_failure(self.ports.clock.now())
+    }
+
     /// The runtime's sign-in page failed, so the host closed it. It opens again, as often as any
     /// page may, while nobody is signed in.
     pub fn sign_in_page_failed(&self) {

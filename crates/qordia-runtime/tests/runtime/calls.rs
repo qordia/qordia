@@ -55,6 +55,8 @@ fn a_launch_answers_with_the_window_once_it_is_open() {
         "focused": true,
         "channel": null,
         "snapped": [],
+        "tabs": [],
+        "shown": true,
         "state": "normal",
     });
     assert_eq!(answer.ok(), window);

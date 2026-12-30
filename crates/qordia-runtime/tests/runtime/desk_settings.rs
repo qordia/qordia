@@ -86,27 +86,29 @@ fn settings_heard(
 }
 
 #[test]
-fn a_settings_page_lists_every_setting_and_gives_the_users_values() {
+fn a_settings_page_lists_every_setting() {
     let (desk, opened) = desk(&[]);
     let page = window(&opened, "acme.settings");
-    let toasts = window(&opened, "acme.toasts");
-    let blotter = window(&opened, "blotter");
     let listed = desk
         .call_module(&page, Command::ListSettings, &json!({}))
         .ok();
+    let listed = |id: &str| {
+        let mut rows = listed.as_array().unwrap().iter();
+        rows.find(|row| row["id"] == id).unwrap()
+    };
     assert_eq!(
-        listed[0]["module"],
+        listed("qordia.desk.locale")["module"],
         json!({ "id": "qordia.desk", "title": "Desk" })
     );
     assert_eq!(
-        listed[6]["declaration"]["enum"],
+        listed("qordia.desk.themeMode")["declaration"]["enum"],
         json!(["system", "light", "dark"])
     );
     assert_eq!(
-        listed[8]["module"],
+        listed("acme.toasts.seconds")["module"],
         json!({ "id": "acme.toasts", "title": "Toasts" })
     );
-    assert_eq!(listed[8]["declaration"]["minimum"], 1);
+    assert_eq!(listed("acme.toasts.seconds")["declaration"]["minimum"], 1);
     let before = [
         row("qordia.desk.channelBorder", json!(false), "default", false),
         row("qordia.desk.channelIcon", json!(true), "default", false),
@@ -114,12 +116,23 @@ fn a_settings_page_lists_every_setting_and_gives_the_users_values() {
         row("qordia.desk.locale", json!("system"), "default", false),
         row("qordia.desk.snapDistance", json!(12), "default", false),
         row("qordia.desk.snapWindows", json!(true), "default", false),
+        row("qordia.desk.tabChannels", json!(true), "default", false),
+        row("qordia.desk.tabCloseButtons", json!(true), "default", false),
+        row("qordia.desk.tabIcons", json!(true), "default", false),
+        row("qordia.desk.tabs", json!(true), "default", false),
         row("qordia.desk.themeMode", json!("dark"), "desk", false),
         row("acme.toasts.place", json!("corner"), "default", false),
         row("acme.toasts.seconds", json!(9), "desk", false),
     ];
     assert_eq!(settings(&desk, &page), before);
+}
 
+#[test]
+fn a_settings_page_gives_the_users_values_and_takes_them_back() {
+    let (desk, opened) = desk(&[]);
+    let page = window(&opened, "acme.settings");
+    let toasts = window(&opened, "acme.toasts");
+    let blotter = window(&opened, "blotter");
     assert!(
         set_any(&desk, &page, "acme.toasts.seconds", &json!(4))
             .ok()
@@ -197,18 +210,19 @@ fn a_user_gives_a_command_a_key_another_command_does_not_have() {
 fn what_policy_locks_shows_as_locked_and_the_user_cannot_change_it() {
     let locked = [
         "qordia.desk.snapWindows",
+        "qordia.desk.tabs",
         "qordia.desk.themeMode",
         "acme.toasts.seconds",
         "acme.launcher.show",
     ];
     let (desk, opened) = desk(&locked);
     let page = window(&opened, "acme.settings");
-    let listed = settings(&desk, &page);
-    let locks: Vec<bool> = listed.iter().map(|setting| setting.3).collect();
-    let desks_own = [false, false, false, false, false, true, true];
-    assert_eq!(locks, [&desks_own[..], &[false, true]].concat());
+    let listed = settings(&desk, &page).into_iter();
+    let shown: Vec<String> = listed.filter(|row| row.3).map(|row| row.0).collect();
+    assert_eq!(shown, locked[..4]);
     for (id, value) in [
         ("qordia.desk.snapWindows", json!(false)),
+        ("qordia.desk.tabs", json!(false)),
         ("qordia.desk.themeMode", json!("light")),
         ("acme.toasts.seconds", Value::Null),
     ] {

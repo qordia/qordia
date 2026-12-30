@@ -15,8 +15,11 @@ use webview2_com::Microsoft::Web::WebView2::Win32::{
     ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler, ICoreWebView2Environment,
     ICoreWebView2Environment10, ICoreWebView2EnvironmentOptions, ICoreWebView2Settings7,
 };
-use webview2_com::{CoreWebView2EnvironmentOptions, CreateCoreWebView2EnvironmentCompletedHandler};
-use windows_core::{HRESULT, HSTRING, Interface, PCWSTR};
+use webview2_com::{
+    ContainsFullScreenElementChangedEventHandler, CoreWebView2EnvironmentOptions,
+    CreateCoreWebView2EnvironmentCompletedHandler,
+};
+use windows_core::{BOOL, HRESULT, HSTRING, Interface, PCWSTR};
 use windows_sys::Win32::Foundation::E_POINTER;
 use windows_sys::Win32::Globalization::{
     GetUserDefaultUILanguage, LCIDToLocaleName, LOCALE_ALLOW_NEUTRAL_NAMES,
@@ -161,6 +164,40 @@ pub fn hide_browser_controls(
             })
     };
     set.map_err(failed("ICoreWebView2Settings7::SetHiddenPdfToolbarItems"))
+}
+
+/// Tells `heard`, on the thread that made `webview`, each time its page puts something on the full screen,
+/// or no longer has anything there, and which of the two.
+///
+/// # Errors
+///
+/// [`SysError`] when WebView2 refuses, as while the webview closes.
+#[allow(unsafe_code)]
+pub fn on_full_screen(
+    webview: &ICoreWebView2Controller,
+    heard: impl Fn(bool) + 'static,
+) -> Result<(), SysError> {
+    let handler =
+        ContainsFullScreenElementChangedEventHandler::create(Box::new(move |webview, _| {
+            let mut is_full = BOOL::default();
+            if let Some(webview) = webview {
+                // SAFETY: `webview` lives until the handler returns, and `is_full` is ours.
+                unsafe { webview.ContainsFullScreenElement(&raw mut is_full)? };
+                heard(is_full.as_bool());
+            }
+            Ok(())
+        }));
+    let mut token = 0;
+    // SAFETY: each call is on a reference that lives until it returns, and `token` is ours. WebView2
+    // holds its own reference to the handler until the webview goes, and calls it on this thread.
+    let added = unsafe {
+        webview.CoreWebView2().and_then(|webview| {
+            webview.add_ContainsFullScreenElementChanged(&handler, &raw mut token)
+        })
+    };
+    added.map_err(failed(
+        "ICoreWebView2::add_ContainsFullScreenElementChanged",
+    ))
 }
 
 /// Makes this thread a single-threaded COM apartment, as WebView2 needs, unless it is one already;

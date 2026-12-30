@@ -16,7 +16,7 @@ use tauri::{Manager, Runtime};
 
 use crate::plugin::PLUGIN;
 use crate::sign_in::SIGN_IN;
-use crate::{AdapterError, bundle_scheme, window_pattern};
+use crate::{AdapterError, bundle_scheme, strip_page, window_pattern};
 
 struct Granted(Capability);
 
@@ -26,8 +26,8 @@ impl RuntimeCapability for Granted {
     }
 }
 
-/// Puts every app's and module's access in force, plus that of the sign-in page, each from its
-/// own pages.
+/// Puts every app's and module's access in force, plus that of the sign-in page and of the strips of tabs,
+/// each from its own pages.
 ///
 /// # Errors
 ///
@@ -38,7 +38,14 @@ pub fn grant<R: Runtime, M: Manager<R>>(
     modules: &[Access],
 ) -> Result<(), AdapterError> {
     let commands = qordia_permissions::sign_in_commands();
-    let sign_in = capability(SIGN_IN, SIGN_IN.to_owned(), &Origin::Local, &commands);
+    let sign_in = capability(
+        SIGN_IN,
+        SIGN_IN.to_owned(),
+        &Origin::Local,
+        names(&commands),
+    );
+    let strips = format!("{}*", strip_page::LABEL);
+    let strips = capability("strip", strips, &Origin::Local, strip_page::COMMANDS);
     let apps = apps.iter().map(|access| (Kind::App, access));
     let modules = modules.iter().map(|access| (Kind::Module, access));
     let pages = apps.chain(modules).map(|(kind, a)| {
@@ -47,10 +54,10 @@ pub fn grant<R: Runtime, M: Manager<R>>(
             &identifier,
             window_pattern(kind, &a.key),
             &a.origin,
-            &a.commands,
+            names(&a.commands),
         )
     });
-    for granted in core::iter::once(sign_in).chain(pages) {
+    for granted in [sign_in, strips].into_iter().chain(pages) {
         let granted = granted?;
         let key = granted.0.identifier.clone();
         manager
@@ -63,11 +70,15 @@ pub fn grant<R: Runtime, M: Manager<R>>(
     Ok(())
 }
 
+fn names(commands: &BTreeSet<Command>) -> impl Iterator<Item = &'static str> {
+    commands.iter().map(|command| command.name())
+}
+
 fn capability(
     identifier: &str,
     windows: String,
     origin: &Origin,
-    commands: &BTreeSet<Command>,
+    commands: impl IntoIterator<Item = &'static str>,
 ) -> Result<Granted, AdapterError> {
     let (local, remote) = match origin {
         Origin::Local => (true, None),
@@ -77,8 +88,8 @@ fn capability(
         }
     };
     let permissions = commands
-        .iter()
-        .map(|command| permission(identifier, *command))
+        .into_iter()
+        .map(|command| permission(identifier, command))
         .collect::<Result<Vec<_>, _>>()?;
     Ok(Granted(Capability {
         identifier: identifier.to_owned(),
@@ -125,8 +136,8 @@ fn origin_pattern(identifier: &str, origin: &url::Origin) -> Result<String, Adap
 }
 
 /// `qordia:allow-<command>`, as the plugin's build script generates it.
-fn permission(identifier: &str, command: Command) -> Result<PermissionEntry, AdapterError> {
-    let name = format!("{PLUGIN}:allow-{}", command.name().replace('_', "-"));
+fn permission(identifier: &str, command: &str) -> Result<PermissionEntry, AdapterError> {
+    let name = format!("{PLUGIN}:allow-{}", command.replace('_', "-"));
     Identifier::try_from(name)
         .map(PermissionEntry::PermissionRef)
         .map_err(|error| AdapterError::Grant {
@@ -153,7 +164,7 @@ mod tests {
             "app-chart",
             window_pattern(Kind::App, &key),
             &origin,
-            &commands,
+            names(&commands),
         )
         .unwrap();
         assert!(!granted.local);
@@ -211,8 +222,13 @@ mod tests {
     #[test]
     fn bundle_apps_get_local_access_only() {
         let commands = BTreeSet::from([Command::ListApps]);
-        let Granted(granted) =
-            capability("app-x", "app:x:*".to_owned(), &Origin::Local, &commands).unwrap();
+        let Granted(granted) = capability(
+            "app-x",
+            "app:x:*".to_owned(),
+            &Origin::Local,
+            names(&commands),
+        )
+        .unwrap();
         assert!(granted.local && granted.remote.is_none());
         assert_eq!(granted.permissions.len(), 1);
     }

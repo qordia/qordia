@@ -10,6 +10,10 @@ async function apps(): Promise<{ blotter: TestApp; chart: TestApp }> {
   return { blotter: await desk.connect('blotter'), chart: await desk.connect('chart') };
 }
 
+/** Finds a window by its id, as `app` sees it. */
+const finder = (app: TestApp) => async (id: string) =>
+  (await app.windows.list()).find((window) => window.instanceId === id);
+
 describe('windows', () => {
   it('opens, places, focuses and closes a window, and tells each event', async () => {
     const { chart } = await apps();
@@ -71,7 +75,7 @@ describe('windows', () => {
   });
 });
 
-describe('windows that are snapped together', () => {
+describe('windows that belong together', () => {
   it('snap, move as one and part, as an app has them', async () => {
     const { blotter, chart } = await apps();
     const me = await chart.windows.current();
@@ -79,8 +83,7 @@ describe('windows that are snapped together', () => {
     const size = { width: 400, height: 300 };
     for (const id of [a, b]) await chart.windows.resize(id, size);
     await chart.windows.move(a, { x: 100, y: 100 });
-    const at = async (id: string) =>
-      (await chart.windows.list()).find((window) => window.instanceId === id);
+    const at = finder(chart);
 
     await chart.windows.snap(b, a, 'right');
     expect(await at(b)).toMatchObject({ position: { x: 500, y: 100 }, snapped: [a] });
@@ -98,6 +101,25 @@ describe('windows that are snapped together', () => {
     expect((await at(b))?.snapped).toEqual([]);
     const denied = { name: 'QordiaError', code: 'permission_denied' };
     await expect(blotter.windows.snap(b, a, 'left')).rejects.toMatchObject(denied);
+  });
+
+  it('makes windows share a frame, and takes them out again', async () => {
+    const { chart, blotter } = await apps();
+    const a = (await chart.windows.current()).instanceId;
+    const b = (await blotter.windows.current()).instanceId;
+    const at = finder(chart);
+    await chart.windows.move(a, { x: 100, y: 100 });
+
+    await chart.windows.tab(b, a, 0);
+    expect(await at(b)).toMatchObject({ position: { x: 100, y: 100 }, tabs: [b, a], shown: true });
+    expect(await at(a)).toMatchObject({ tabs: [b, a], shown: false });
+    await chart.windows.focus(a);
+    expect(await at(b)).toMatchObject({ shown: false });
+
+    const opened = await chart.windows.open('blotter', { tabWith: a });
+    expect(opened.tabs).toEqual([b, a, opened.instanceId]);
+    await chart.windows.untab(a, { x: 7, y: 8 });
+    expect(await at(a)).toMatchObject({ position: { x: 7, y: 8 }, tabs: [], shown: true });
   });
 });
 

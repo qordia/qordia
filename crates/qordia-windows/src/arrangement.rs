@@ -1,4 +1,6 @@
-//! Which app windows belong together, as the user snapped them.
+//! Which app windows belong together, as the user snapped them or made them tabs.
+
+mod tabs;
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -6,6 +8,7 @@ use qordia_core::{InstanceId, Limit};
 
 use crate::monitor::{Area, Monitor, holds_most};
 use crate::snapping::{SLACK, touch};
+pub use tabs::Tabs;
 
 /// How much of an edge two windows share for one to join the other, in physical pixels. A group
 /// holds for as long as they share any.
@@ -15,16 +18,19 @@ const CONTACT: u32 = 24;
 type Group = BTreeSet<InstanceId>;
 
 /// What the user sees of each window that shows at its own place, neither minimised, maximised nor
-/// full screen.
+/// full screen. Of a frame, only the window that groups know it by.
 pub type Places = BTreeMap<InstanceId, Area>;
 
 /// The groups of windows that are snapped together: each of two or more, and of
-/// [`Limit::WindowsPerGroup`] at most, with no window in two of them.
+/// [`Limit::WindowsPerGroup`] at most, with no window in two of them. Windows that are tabs of one frame
+/// count as one, and the groups know it by one of them ([`Self::known_as`]). So what is said here of a
+/// window that shares a frame is said of that frame.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Arrangement {
     groups: Vec<Group>,
     /// Of each group that the user has moved, the window that [`Self::scaled_by`] answers.
     scaled: BTreeSet<InstanceId>,
+    frames: Vec<Tabs>,
 }
 
 impl Arrangement {
@@ -34,8 +40,18 @@ impl Arrangement {
         &self.groups
     }
 
+    /// The windows of the group that `instance` is in, first the one that it knows the frame of `instance`
+    /// by.
+    pub fn group_of<'a>(
+        &'a self,
+        instance: &'a InstanceId,
+    ) -> impl Iterator<Item = &'a InstanceId> {
+        core::iter::once(self.known_as(instance)).chain(self.others(instance))
+    }
+
     /// The other windows of the group that `instance` is in.
     pub fn others<'a>(&'a self, instance: &'a InstanceId) -> impl Iterator<Item = &'a InstanceId> {
+        let instance = self.known_as(instance);
         let group = self.groups.iter().find(|group| group.contains(instance));
         let all = group.into_iter().flatten();
         all.filter(move |other| *other != instance)
@@ -46,24 +62,16 @@ impl Arrangement {
     pub fn scaled_by<'a>(&'a self, instance: &'a InstanceId) -> &'a InstanceId {
         let mut others = self.others(instance);
         let scaled = others.find(|other| self.scaled.contains(*other));
-        scaled.unwrap_or(instance)
+        scaled.unwrap_or_else(|| self.known_as(instance))
     }
 
     /// Notes that [`Self::scaled_by`] is `instance` for its group, now that the user has moved it.
     pub fn scale_by(&mut self, instance: &InstanceId) {
-        let group = self.take(instance);
+        let instance = self.known_as(instance).clone();
+        let group = self.take(&instance);
         self.scaled.retain(|scaled| !group.contains(scaled));
-        self.scaled.insert(instance.clone());
+        self.scaled.insert(instance);
         self.keep(group);
-    }
-
-    /// The windows that have other ones with them than in `before`.
-    #[must_use]
-    pub fn changed_from(&self, before: &Self) -> BTreeSet<InstanceId> {
-        let all = before.groups.iter().chain(&self.groups).flatten();
-        all.filter(|instance| !before.others(instance).eq(self.others(instance)))
-            .cloned()
-            .collect()
     }
 
     /// Looks at every group, with its windows at `places`: one that touches no other of its group
@@ -79,9 +87,10 @@ impl Arrangement {
     /// `monitors`, as the user let go of it there. It looks at that group first, as [`Self::settle`]
     /// does. A group that would be too large stays apart.
     pub fn join_touched(&mut self, instance: &InstanceId, places: &Places, monitors: &[Monitor]) {
-        let group = self.take(instance);
+        let instance = self.known_as(instance).clone();
+        let group = self.take(&instance);
         self.keep_parts(&group, places);
-        let mut own = self.take(instance);
+        let mut own = self.take(&instance);
         let joins = |a: Area, b: Area| {
             touch(a, b, CONTACT, 0) && holds_most(monitors, a) == holds_most(monitors, b)
         };
@@ -110,9 +119,9 @@ impl Arrangement {
     /// Has `instance` leave its group for that of `to`, unless that has as many windows as it may.
     pub fn move_to(&mut self, instance: &InstanceId, to: &InstanceId) {
         self.leave(instance);
-        let mut group = self.take(to);
+        let mut group = self.take(&self.known_as(to).clone());
         if Limit::WindowsPerGroup.check(group.len() + 1).is_ok() {
-            group.insert(instance.clone());
+            group.insert(self.known_as(instance).clone());
         }
         self.keep(group);
     }
@@ -120,16 +129,25 @@ impl Arrangement {
     /// Makes `windows` a group, less those in another and those over the limit, as a layout has them.
     pub fn join(&mut self, windows: impl IntoIterator<Item = InstanceId>) {
         let is_free = |instance: &InstanceId| self.others(instance).next().is_none();
-        let group = windows.into_iter().filter(is_free);
+        let known = windows.into_iter();
+        let known = known.map(|instance| self.known_as(&instance).clone());
+        let group = known.filter(is_free);
         let group = group.take(Limit::WindowsPerGroup.max()).collect();
         self.keep(group);
     }
 
+    /// Ends every group.
+    pub fn part(&mut self) {
+        self.groups.clear();
+        self.scaled.clear();
+    }
+
     /// Takes `instance` out of its group. The others stay together until [`Self::settle`] parts them.
     pub fn leave(&mut self, instance: &InstanceId) {
-        let mut group = self.take(instance);
-        group.remove(instance);
-        self.scaled.remove(instance);
+        let instance = self.known_as(instance).clone();
+        let mut group = self.take(&instance);
+        group.remove(&instance);
+        self.scaled.remove(&instance);
         self.keep(group);
     }
 

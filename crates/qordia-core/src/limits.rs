@@ -18,6 +18,8 @@ pub enum Limit {
     WindowsPerApp,
     /// Most windows of one group that are snapped together.
     WindowsPerGroup,
+    /// Most windows that share a frame as its tabs.
+    TabsPerFrame,
     /// Most parts of its window that a module has show.
     WindowParts,
     /// Most modules one desk loads.

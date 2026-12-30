@@ -2,11 +2,10 @@
 // code.
 // It needs no pointer. Windows only.
 import { deepEqual, rejects } from 'node:assert/strict';
-import { isDeepStrictEqual } from 'node:util';
 
-import { call, evaluate, info, openApp, poll, windows } from '../runtime/devtools.mjs';
+import { call, evaluate, info, openApp, windows } from '../runtime/devtools.mjs';
 import { build, drive, forget, startingDesk, testApp, writeDesk } from '../runtime/launch.mjs';
-import { both, settled, together } from './desk.mjs';
+import { become, both, settled, together } from './desk.mjs';
 import { withPointer } from './pointer.mjs';
 
 /** @typedef {import('../runtime/devtools.mjs').Page} Page */
@@ -133,22 +132,4 @@ async function states(pointer, a, b) {
   await evaluate(b, 'document.exitFullscreen()');
   await become(a, 'state', { a: 'normal', b: 'normal' });
   deepEqual(await settled(pointer, ['a', 'b']), were, 'and are again');
-}
-
-/**
- * Waits until the desk says that `key` of each app's window is as in `expected`, or for windows that are
- * snapped together, that there are so many.
- * @param {Page} page
- * @param {'state' | 'snapped'} key
- * @param {Record<string, string | number>} expected
- */
-async function become(page, key, expected) {
-  const said = async () => {
-    const all = (await windows(page)).map((window) => {
-      const value = window[key];
-      return [window.appId, typeof value === 'string' ? value : value.length];
-    });
-    return isDeepStrictEqual(Object.fromEntries(all), expected) || undefined;
-  };
-  await poll(said, 10_000, `${key} was not ${JSON.stringify(expected)}`);
 }

@@ -88,8 +88,12 @@ impl Runtime {
         monitors.settled.clone_from(&now);
         drop(monitors);
         let back = self.bring_back_groups(&now);
-        let mut open: Vec<Window> = self.registry().open_windows().collect();
-        open.retain(|window| !back.contains(&window.instance));
+        let registry = self.registry();
+        let mut open: Vec<Window> = registry.open_windows().collect();
+        // Of a frame, one window.
+        let is_known = |one: &InstanceId| registry.arrangement().known_as(one) == one;
+        open.retain(|window| !back.contains(&window.instance) && is_known(&window.instance));
+        drop(registry);
         for window in open {
             if let Some(corner) = bring_back(&window.state, &now) {
                 // It may have just closed.

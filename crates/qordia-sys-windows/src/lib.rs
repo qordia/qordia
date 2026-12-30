@@ -15,6 +15,8 @@ mod handle;
 #[cfg(windows)]
 mod icon;
 #[cfg(windows)]
+mod lend;
+#[cfg(windows)]
 mod negotiate;
 #[cfg(windows)]
 mod pages;
@@ -22,6 +24,8 @@ mod pages;
 mod processes;
 #[cfg(windows)]
 mod proxy;
+#[cfg(windows)]
+mod quiet;
 #[cfg(windows)]
 mod still;
 #[cfg(windows)]
@@ -51,6 +55,8 @@ pub use handle::window;
 #[cfg(windows)]
 pub use icon::BigIcon;
 #[cfg(windows)]
+pub use lend::{FrameNews, Lent, ask_for_menu, lend, on_frame};
+#[cfg(windows)]
 pub use negotiate::{Negotiate, Package};
 #[cfg(windows)]
 pub use pages::{PageProcess, main_frame, page_processes};
@@ -59,8 +65,12 @@ pub use processes::{ProcessFailure, on_process_failed};
 #[cfg(windows)]
 pub use proxy::{ProxySettings, pac_answer, proxy_settings};
 #[cfg(windows)]
+pub use quiet::quietly;
+#[cfg(windows)]
 pub use still::{Still, cut};
 #[cfg(windows)]
 pub use system_menu::{SystemMenu, on_system_menu};
 #[cfg(windows)]
-pub use webview::{WebViewEnvironment, follow_system_scheme, hide_browser_controls};
+pub use webview::{
+    WebViewEnvironment, follow_system_scheme, hide_browser_controls, on_full_screen,
+};

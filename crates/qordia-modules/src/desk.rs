@@ -35,6 +35,18 @@ pub const SNAP_WINDOWS: &str = "snapWindows";
 /// The name of how near their edges meet, in logical pixels.
 pub const SNAP_DISTANCE: &str = "snapDistance";
 
+/// The name of whether windows of apps can share a frame as its tabs.
+pub const TABS: &str = "tabs";
+
+/// The name of whether a tab has its app's icon.
+pub const TAB_ICONS: &str = "tabIcons";
+
+/// The name of whether a tab has a button that closes it.
+pub const TAB_CLOSE_BUTTONS: &str = "tabCloseButtons";
+
+/// The name of whether a tab has a dot in the colour of its user channel.
+pub const TAB_CHANNELS: &str = "tabChannels";
+
 /// The locale every module has its strings in.
 const ENGLISH: &str = "en";
 
@@ -84,6 +96,19 @@ pub(crate) fn declare<'a>(locales: impl IntoIterator<Item = &'a str>) -> Own {
         "Channel colour around windows",
         "Whether a window has its channel's colour on its border, on Windows 11.",
     );
+    let mut own = BTreeMap::from([
+        (THEME_MODE, theme_mode),
+        (LOCALE, locale),
+        (CHANNEL_ICON, icon),
+        (CHANNEL_NAME, name),
+        (CHANNEL_BORDER, border),
+    ]);
+    own.extend(together());
+    Own(own)
+}
+
+/// Those of how windows belong together.
+fn together() -> [(&'static str, Setting); 6] {
     let snap = switch(
         true,
         "Snap windows together",
@@ -100,15 +125,30 @@ pub(crate) fn declare<'a>(locales: impl IntoIterator<Item = &'a str>) -> Own {
             "How near the edges of windows meet, in pixels.",
         )
     };
-    Own(BTreeMap::from([
-        (THEME_MODE, theme_mode),
-        (LOCALE, locale),
-        (CHANNEL_ICON, icon),
-        (CHANNEL_NAME, name),
-        (CHANNEL_BORDER, border),
+    let tabs = switch(
+        true,
+        "Tabs",
+        "Whether windows can share one frame, each a tab of it, on Windows.",
+    );
+    let icons = switch(true, "Icons on tabs", "Whether a tab has its app's icon.");
+    let close = switch(
+        true,
+        "Close buttons on tabs",
+        "Whether a tab has a button that closes it.",
+    );
+    let channels = switch(
+        true,
+        "Channels on tabs",
+        "Whether a tab has a dot in its channel's colour.",
+    );
+    [
         (SNAP_WINDOWS, snap),
         (SNAP_DISTANCE, distance),
-    ]))
+        (TABS, tabs),
+        (TAB_ICONS, icons),
+        (TAB_CLOSE_BUTTONS, close),
+        (TAB_CHANNELS, channels),
+    ]
 }
 
 /// A setting that is on or off, `default` unless set.

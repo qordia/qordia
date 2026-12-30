@@ -3,7 +3,7 @@
 use super::*;
 
 /// Two monitors beside each other, each 2100 by 1080.
-fn monitors() -> [Monitor; 2] {
+pub(super) fn monitors() -> [Monitor; 2] {
     [0, 2100].map(|x| {
         let area = Area {
             x,

@@ -1,7 +1,7 @@
-//! The desk's own pages, in its theme: the splash, the About page, and those in place of apps that
-//! failed too often. None has a script, so none can call the desk. Each takes the theme as a
-//! stylesheet, which follows the mode the desk's windows are in, and the theme's fonts and images
-//! from the theme's scheme, where they are served.
+//! The desk's own pages, in its theme: the splash, the About page, those in place of apps that failed
+//! too often, and the strips of tabs. None has a script but a strip's (`strip_page`), so no other can
+//! call the desk. Each takes the theme as a stylesheet, which follows the mode the desk's windows are
+//! in, and the theme's fonts and images from the theme's scheme, where they are served.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -17,6 +17,7 @@ use crate::approval_page;
 use crate::brand::{ABOUT, SPLASH};
 use crate::bundle::html_escaped;
 use crate::scheme_origin;
+use crate::strip_page;
 use crate::theme::{THEME_SCHEME, theme_file_path};
 
 /// Where the pages in place of apps are on the theme's scheme, each under its window's instance.
@@ -28,6 +29,8 @@ const STOPPED: &str = "stopped/";
 #[derive(Debug)]
 pub(crate) struct OwnPages {
     splash: String,
+    /// That of every strip.
+    strip: String,
     /// The style of the others.
     style: String,
     /// The About page's heading, and the values of its rows, in any locale.
@@ -51,11 +54,14 @@ impl OwnPages {
     }
 
     /// The page at `path` on the theme's scheme, if one is there for the webview labelled `label`:
-    /// that of an approval is for its own window alone.
+    /// that of an approval is for its own window alone, and a strip's for those of strips.
     pub(crate) fn at(&self, label: &str, path: &str) -> Option<String> {
         if let Some(id) = approval_page::approval_of(label) {
             let its = path == approval_page::path(&id);
             return lock(&self.approvals).get(&id).filter(|_| its).cloned();
+        }
+        if strip_page::is_strip(label) {
+            return (path == strip_page::PATH).then(|| self.strip.clone());
         }
         match path.strip_prefix('/') {
             Some(SPLASH) => Some(self.splash.clone()),
@@ -177,6 +183,7 @@ pub(crate) fn own_pages(theme: &ThemeStack, desk: &str, version: &str) -> OwnPag
     let about = package.about();
     OwnPages {
         splash: document("en", &product, &style, &splash),
+        strip: document("en", &product, &style, &strip_page::body()),
         values: [
             desk.to_owned(),
             format!("Qordia {version}"),
@@ -217,8 +224,8 @@ fn style(theme: &ThemeStack) -> String {
     });
     let faces: String = faces.collect();
     let (approvals, about) = (approval_page::LAYOUT, about_page::LAYOUT);
-    let tokens = tokens.unwrap_or_default();
-    format!("{tokens}{faces}{LAYOUT}{approvals}{about}")
+    let (tokens, strip) = (tokens.unwrap_or_default(), strip_page::LAYOUT);
+    format!("{tokens}{faces}{LAYOUT}{approvals}{about}{strip}")
 }
 
 /// The theme's logo, its dark one on dark and high-contrast pages, or nothing.
@@ -251,147 +258,4 @@ pub(crate) fn about_text(lang: &str, about: &str, labels: [&str; 3]) -> DeskText
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use qordia_core::fakes::SequentialIdGen;
-    use qordia_theme::default_theme;
-    use qordia_theme::fakes::{default_with, stacked};
-    use serde_json::json;
-
-    /// A theme of Acme's, with a product name that tries to end the page's style and title.
-    fn acme() -> ThemeStack {
-        let mut files = default_with(|manifest| {
-            manifest["id"] = json!("acme.brand");
-            manifest["productName"] = json!("Acme </style></title><script>x()</script>");
-            manifest["assets"] = json!({
-                "logo": "assets/logo.svg",
-                "logoDark": "assets/logo dark.svg",
-                "splash": "assets/splash.png",
-                "fonts": [{ "family": "Acme Sans", "src": "assets/acme sans.woff2" }]
-            });
-        });
-        for asset in ["logo.svg", "logo dark.svg", "splash.png", "acme sans.woff2"] {
-            files.insert(format!("assets/{asset}"), b"x".to_vec());
-        }
-        stacked(files).unwrap()
-    }
-
-    #[test]
-    fn a_themes_pages_show_its_brand_and_nothing_in_them_can_end_where_it_is() {
-        let pages = own_pages(&acme(), "Desk \"<b>\"", "1.2.3");
-        assert_eq!(
-            pages.at("", "/about"),
-            None,
-            "none before the runtime gives its text"
-        );
-        pages.set_text(&about_text(
-            "en",
-            "About </title><b>",
-            ["Desk", "Runtime", "<b>"],
-        ));
-        let about = pages.at("", "/about").unwrap();
-        for page in [&pages.splash, &about] {
-            assert!(!page.contains("<script") && !page.contains("<b>"), "{page}");
-            assert_eq!(page.matches("</style>").count(), 1, "{page}");
-            assert_eq!(page.matches("</title>").count(), 1, "{page}");
-            let face = "@font-face{font-family:\"Acme Sans\";src:url(\"/assets/acme%20sans.woff2\");\
-                        font-weight:400;font-style:normal}";
-            assert!(page.contains(face), "{page}");
-        }
-        let art = "<img class=\"art\" src=\"/assets/splash.png\"";
-        assert!(pages.splash.contains(art), "{}", pages.splash);
-        let logo = "<picture><source srcset=\"/assets/logo%20dark.svg\" media=\"(prefers-color-scheme: \
-                    dark), (forced-colors: active)\"><img class=\"logo\" src=\"/assets/logo.svg\"";
-        assert!(about.contains(logo), "{about}");
-        for row in ["<dd>Desk &quot;&lt;b>&quot;</dd>", "<dd>Qordia 1.2.3</dd>"] {
-            assert!(about.contains(row), "{row} in {about}");
-        }
-        assert_eq!(pages.at("", "/splash"), Some(pages.splash.clone()));
-        assert_eq!(pages.at("", "/assets/logo.svg"), None);
-    }
-
-    #[test]
-    fn the_about_page_is_made_again_in_each_locale_the_runtime_gives() {
-        let theme = ThemeStack::plain(default_theme().unwrap());
-        let pages = own_pages(&theme, "Test Desk", "1.2.3");
-        assert_eq!(pages.about(), None);
-        pages.set_text(&about_text(
-            "ar",
-            "حول Qordia",
-            ["سطح المكتب", "وقت التشغيل", "السمة"],
-        ));
-        assert_eq!(pages.about().as_deref(), Some("حول Qordia"));
-        let about = pages.at("", "/about").unwrap();
-        for part in [
-            "<html lang=\"ar\">",
-            "<title>حول Qordia</title>",
-            "<dl dir=\"auto\"><dt>سطح المكتب</dt><dd>Test Desk</dd>",
-            "<dt>السمة</dt><dd>Qordia ",
-        ] {
-            assert!(about.contains(part), "{part} in {about}");
-        }
-        pages.set_text(&DeskText {
-            about: None,
-            ..about_text("en", "About Qordia", ["Desk", "Runtime", "Theme"])
-        });
-        assert_eq!((pages.about(), pages.at("", "/about")), (None, None));
-    }
-
-    #[test]
-    fn the_page_of_an_app_that_stopped_links_to_the_app_until_its_window_goes() {
-        let theme = ThemeStack::plain(default_theme().unwrap());
-        let pages = own_pages(&theme, "Test Desk", "1.2.3");
-        let ids = SequentialIdGen::new();
-        let [blotter, chart] = [InstanceId::generate(&ids), InstanceId::generate(&ids)];
-        let text = StoppedText {
-            lang: "fr".to_owned(),
-            title: "<b> s'est arrêtée".to_owned(),
-            why: "Elle a échoué.".to_owned(),
-            again: "Recharger".to_owned(),
-        };
-        let app = Url::parse("https://apps.acme.example/blotter?a=1&b=\"2").unwrap();
-        let at = Url::parse(&pages.stopped(&blotter, &text, &app)).unwrap();
-        assert!(says_stopped(&at) && !says_stopped(&app));
-        let page = pages.at("", at.path()).unwrap();
-        for part in [
-            "<html lang=\"fr\">",
-            "<title>&lt;b> s'est arrêtée</title>",
-            "<p>Elle a échoué.</p>",
-            "href=\"https://apps.acme.example/blotter?a=1&amp;b=%222\">Recharger</a>",
-        ] {
-            assert!(page.contains(part), "{part} in {page}");
-        }
-        assert_eq!(pages.at("", &format!("/stopped/{chart}")), None);
-        assert_eq!(pages.at("", "/stopped/"), None);
-        pages.forget_stopped(&blotter);
-        assert_eq!(pages.at("", at.path()), None);
-    }
-
-    #[test]
-    fn the_default_themes_pages_show_the_runtimes_name_in_its_tokens() {
-        let theme = ThemeStack::plain(default_theme().unwrap());
-        let pages = own_pages(&theme, "Test Desk", "1.2.3");
-        pages.set_text(&about_text(
-            "en",
-            "About Qordia",
-            ["Desk", "Runtime", "Theme"],
-        ));
-        let about = pages.at("", "/about").unwrap();
-        assert!(
-            pages.splash.contains("<main><h1>Qordia</h1></main>"),
-            "{}",
-            pages.splash
-        );
-        assert!(about.contains("<title>About Qordia</title>"), "{about}");
-        for page in [&pages.splash, &about] {
-            assert!(
-                page.contains("@layer qordia.defaults"),
-                "the theme's tokens"
-            );
-            assert!(
-                !page.contains("@font-face") && !page.contains("<img"),
-                "{page}"
-            );
-        }
-    }
-}
+mod tests;

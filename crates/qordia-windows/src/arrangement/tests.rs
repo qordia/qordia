@@ -8,7 +8,7 @@ use super::*;
 const SIZE: u32 = 200;
 
 /// The id of window `n`.
-fn id(n: u64) -> InstanceId {
+pub(super) fn id(n: u64) -> InstanceId {
     InstanceId::generate(&SequentialIdGen::starting_at(n))
 }
 
@@ -22,12 +22,12 @@ fn at(x: i32, y: i32) -> Area {
     }
 }
 
-fn places(windows: &[(u64, i32, i32)]) -> Places {
+pub(super) fn places(windows: &[(u64, i32, i32)]) -> Places {
     let places = windows.iter().map(|(n, x, y)| (id(*n), at(*x, *y)));
     places.collect()
 }
 
-fn groups(arrangement: &Arrangement) -> Vec<Vec<InstanceId>> {
+pub(super) fn groups(arrangement: &Arrangement) -> Vec<Vec<InstanceId>> {
     let groups = arrangement.groups().iter();
     let mut groups: Vec<Vec<InstanceId>> = groups.map(|g| g.iter().cloned().collect()).collect();
     groups.sort();
@@ -35,7 +35,7 @@ fn groups(arrangement: &Arrangement) -> Vec<Vec<InstanceId>> {
 }
 
 /// The groups that `ids` name.
-fn of(ids: &[&[u64]]) -> Vec<Vec<InstanceId>> {
+pub(super) fn of(ids: &[&[u64]]) -> Vec<Vec<InstanceId>> {
     ids.iter()
         .map(|group| group.iter().map(|n| id(*n)).collect())
         .collect()
@@ -243,7 +243,7 @@ fn op() -> impl Strategy<Value = Op> {
 }
 
 /// Miri interprets every step, so it gets shorter sequences.
-const MAX_OPS: usize = if cfg!(miri) { 20 } else { 120 };
+pub(super) const MAX_OPS: usize = if cfg!(miri) { 20 } else { 120 };
 
 proptest! {
     #[test]

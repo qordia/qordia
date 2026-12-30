@@ -273,6 +273,8 @@ fn each_command_is_the_agents_own_business_or_a_tool_or_refused() {
         Command::RestoreWindow,
         Command::SnapWindow,
         Command::UnsnapWindow,
+        Command::TabWindow,
+        Command::UntabWindow,
         Command::ListWorkspaces,
         Command::DeleteWorkspace,
         Command::PublishWorkspace,
@@ -283,14 +285,20 @@ fn each_command_is_the_agents_own_business_or_a_tool_or_refused() {
     ] {
         assert_eq!(asks(command, false), "never");
     }
+}
+
+#[test]
+fn what_has_rules_of_its_own_is_the_agents_own_business() {
+    let grant = grant(&[]);
     for command in [
         Command::GetToken,
         Command::ListTools,
         Command::CallTool,
         Command::ListEndpoints,
         Command::GatewaySend,
+        Command::SwitchTab,
     ] {
-        assert_eq!(asks(command, false), "own");
+        assert_eq!(asks(&grant, command, &json!({})), "own");
     }
 }
 
@@ -313,9 +321,16 @@ fn an_agent_opens_no_window_beside_another_and_moves_no_group() {
     let grant = grant(&[]);
     let beside = json!({ "snapTo": { "instanceId": "me", "side": "left" } });
     assert_eq!(asks(&grant, Command::LaunchApp, &beside), "never");
+    let with = json!({ "tabWith": "me" });
+    assert_eq!(asks(&grant, Command::LaunchApp, &with), "never");
     let along = |group: bool| json!({ "instanceId": "me", "group": group });
     assert_eq!(asks(&grant, Command::MoveWindow, &along(true)), "never");
     assert_eq!(asks(&grant, Command::MoveWindow, &along(false)), "own");
+    let me = InstanceId::parse("me").unwrap();
+    let as_tab = |command| named(grant.command(command, &json!({ "instanceId": "me" }), &me, true));
+    assert_eq!(as_tab(Command::MoveWindow), "arrange_windows");
+    assert_eq!(as_tab(Command::ResizeWindow), "arrange_windows");
+    assert_eq!(as_tab(Command::CloseWindow), "own");
 }
 
 #[test]
@@ -346,6 +361,7 @@ proptest! {
         trader: bool,
         command in prop::sample::select(Command::ALL),
         others: bool,
+        is_tab: bool,
     ) {
         let listed = [reads.clone(), changes].concat();
         let roles = trader.then(|| "trader".to_owned()).into_iter().collect();
@@ -356,7 +372,7 @@ proptest! {
         prop_assert!(usable.iter().all(|name| listed.contains(&name.as_str()) && theirs(name)));
         let me = InstanceId::parse("me").unwrap();
         let args = json!({ "instanceId": if others { "other" } else { "me" } });
-        if let Asked::Tool(tool) = grant.command(command, &args, &me) {
+        if let Asked::Tool(tool) = grant.command(command, &args, &me, is_tab) {
             let goes = permit(&grant, tool, 0) == Ok(Permit::Go);
             prop_assert_eq!(goes, reads.contains(&tool.name.as_str()));
         }

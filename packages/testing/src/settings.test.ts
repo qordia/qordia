@@ -77,23 +77,30 @@ describe('settings', () => {
   });
 });
 
+/** Every setting of the desk of `toasts`, as nobody has changed it. */
+const AS_DECLARED = [
+  ['qordia.desk.channelBorder', false, 'default'],
+  ['qordia.desk.channelIcon', true, 'default'],
+  ['qordia.desk.channelName', false, 'default'],
+  ['qordia.desk.locale', 'system', 'default'],
+  ['qordia.desk.snapDistance', 12, 'default'],
+  ['qordia.desk.snapWindows', true, 'default'],
+  ['qordia.desk.tabChannels', true, 'default'],
+  ['qordia.desk.tabCloseButtons', true, 'default'],
+  ['qordia.desk.tabIcons', true, 'default'],
+  ['qordia.desk.tabs', true, 'default'],
+  ['qordia.desk.themeMode', 'system', 'default'],
+  ['acme.toasts.seconds', 5, 'default'],
+];
+
 describe('desk settings', () => {
   it("list every module's settings, and give the user's own or take it back", async () => {
     const { deskSettings } = await contextOf(page, [toasts]);
     const heard: unknown[] = [];
     await deskSettings.onChange(({ id, value, from }) => heard.push([id, value, from]));
     const listed = await deskSettings.list();
-    expect(listed.map(({ id, value, from }) => [id, value, from])).toEqual([
-      ['qordia.desk.channelBorder', false, 'default'],
-      ['qordia.desk.channelIcon', true, 'default'],
-      ['qordia.desk.channelName', false, 'default'],
-      ['qordia.desk.locale', 'system', 'default'],
-      ['qordia.desk.snapDistance', 12, 'default'],
-      ['qordia.desk.snapWindows', true, 'default'],
-      ['qordia.desk.themeMode', 'system', 'default'],
-      ['acme.toasts.seconds', 5, 'default'],
-    ]);
-    expect(listed[7]?.module).toEqual({ id: 'acme.toasts', title: 'Toasts' });
+    expect(listed.map(({ id, value, from }) => [id, value, from])).toEqual(AS_DECLARED);
+    expect(listed.at(-1)?.module).toEqual({ id: 'acme.toasts', title: 'Toasts' });
 
     await deskSettings.set('acme.toasts.seconds', 8);
     await deskSettings.set('acme.toasts.seconds', null);
@@ -114,15 +121,7 @@ describe('desk settings', () => {
     const policy = ['acme.toasts.seconds', 'acme.settings.*'];
     const { deskSettings } = await contextOf(page, [toasts], { locked: policy });
     const locks = async () => (await deskSettings.list()).map(({ id, locked }) => [id, locked]);
-    const unlocked = [
-      ['qordia.desk.channelBorder', false],
-      ['qordia.desk.channelIcon', false],
-      ['qordia.desk.channelName', false],
-      ['qordia.desk.locale', false],
-      ['qordia.desk.snapDistance', false],
-      ['qordia.desk.snapWindows', false],
-      ['qordia.desk.themeMode', false],
-    ];
+    const unlocked = AS_DECLARED.slice(0, -1).map(([id]) => [id, false]);
     await expect(locks()).resolves.toEqual([...unlocked, ['acme.toasts.seconds', true]]);
     const refused = { code: 'permission_denied', details: { lockedBy: 'policy' } };
     await expect(deskSettings.set('acme.toasts.seconds', 8)).rejects.toMatchObject(refused);

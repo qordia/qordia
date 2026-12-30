@@ -9,7 +9,7 @@ use winsafe::{
 };
 
 use crate::app_bar::Rect;
-use crate::error::SysError;
+use crate::error::{SysError, refused};
 use crate::handle::handle;
 
 /// Has only `parts` of the window of this thread whose handle is `window` show, in pixels from its
@@ -43,17 +43,17 @@ impl Still {
     /// [`SysError`] when the system refuses any of that. The window is then as the system left it.
     pub fn over(window: usize, part: Rect, parts: Vec<Rect>) -> Result<Self, SysError> {
         let window = handle(window);
-        let whole = window.GetWindowRect().map_err(failed("GetWindowRect"))?;
-        let screen = HWND::NULL.GetDC().map_err(failed("GetDC"))?;
+        let whole = window.GetWindowRect().map_err(refused("GetWindowRect"))?;
+        let screen = HWND::NULL.GetDC().map_err(refused("GetDC"))?;
         let memory = screen
             .CreateCompatibleDC()
-            .map_err(failed("CreateCompatibleDC"))?;
+            .map_err(refused("CreateCompatibleDC"))?;
         let bitmap = screen
             .CreateCompatibleBitmap(whole.right - whole.left, whole.bottom - whole.top)
-            .map_err(failed("CreateCompatibleBitmap"))?;
+            .map_err(refused("CreateCompatibleBitmap"))?;
         let _drawn = memory
             .SelectObject(&*bitmap)
-            .map_err(failed("SelectObject"))?;
+            .map_err(refused("SelectObject"))?;
         print(&window, &memory)?;
         let picture = popup(&window)?;
         // From here on it ends as it drops, whatever fails.
@@ -81,7 +81,7 @@ impl Still {
                 &BLENDFUNCTION::default(),
                 co::ULW::OPAQUE,
             )
-            .map_err(failed("UpdateLayeredWindow"))?;
+            .map_err(refused("UpdateLayeredWindow"))?;
         // It answers whether the picture showed before.
         self.picture.ShowWindow(co::SW::SHOWNOACTIVATE);
         Ok(())
@@ -112,9 +112,9 @@ fn set_region(window: &HWND, parts: Option<&[Rect]>) -> Result<(), SysError> {
     let Some(parts) = parts else {
         return window
             .SetWindowRgn(&HRGN::NULL, true)
-            .map_err(failed("SetWindowRgn"));
+            .map_err(refused("SetWindowRgn"));
     };
-    let mut region = HRGN::CreateRectRgn(RECT::default()).map_err(failed("CreateRectRgn"))?;
+    let mut region = HRGN::CreateRectRgn(RECT::default()).map_err(refused("CreateRectRgn"))?;
     for &Rect {
         left,
         top,
@@ -128,14 +128,14 @@ fn set_region(window: &HWND, parts: Option<&[Rect]>) -> Result<(), SysError> {
             right,
             bottom,
         };
-        let part = HRGN::CreateRectRgn(bounds).map_err(failed("CreateRectRgn"))?;
+        let part = HRGN::CreateRectRgn(bounds).map_err(refused("CreateRectRgn"))?;
         region
             .CombineRgn(&region, &part, co::RGN::OR)
-            .map_err(failed("CombineRgn"))?;
+            .map_err(refused("CombineRgn"))?;
     }
     window
         .SetWindowRgn(&region, true)
-        .map_err(failed("SetWindowRgn"))?;
+        .map_err(refused("SetWindowRgn"))?;
     // It is the system's now.
     let _given = region.leak();
     Ok(())
@@ -172,15 +172,7 @@ fn popup(owner: &HWND) -> Result<HWND, SysError> {
             None,
         )
     };
-    made.map_err(failed("CreateWindowExW"))
-}
-
-/// What to report when `call` fails.
-fn failed(call: &'static str) -> impl FnOnce(co::ERROR) -> SysError {
-    move |error| SysError {
-        call,
-        code: error.raw(),
-    }
+    made.map_err(refused("CreateWindowExW"))
 }
 
 #[cfg(test)]

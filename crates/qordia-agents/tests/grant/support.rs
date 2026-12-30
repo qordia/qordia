@@ -134,10 +134,10 @@ pub(crate) fn permit_of(grant: &Grant, name: &str) -> Result<Permit, Refusal> {
     }
 }
 
-/// What the agent's instance `me` asks for with `command` and `args`.
+/// What the agent's instance `me`, in a frame of its own, asks for with `command` and `args`.
 pub(crate) fn asks(grant: &Grant, command: Command, args: &Value) -> String {
     let me = InstanceId::parse("me").unwrap();
-    named(grant.command(command, args, &me)).to_owned()
+    named(grant.command(command, args, &me, false)).to_owned()
 }
 
 /// Where a raise of `intent` goes, if `app` takes it, which `runs`.
