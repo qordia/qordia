@@ -2,8 +2,8 @@
 
 On Windows, the windows of a desk's apps meet each other as the user drags them, and share one window as its
 tabs. No app has to do anything for either, and a desk changes both with
-[a few lines of its manifest](#settings). On macOS and Linux windows stay apart. Snapping and tabs come with
-the release after 0.1.0-rc.3.
+[a few lines of its manifest](#settings). On macOS and Linux windows stay apart. Snapping and tabs need
+Qordia 0.1.0 or later.
 
 ## Snap windows together
 

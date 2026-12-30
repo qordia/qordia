@@ -27,7 +27,7 @@ Then run it beside the folder of the desks and the file of the keys. It listens 
 give it another port of the computer than a storage service has, here 8788:
 
 ```sh
-docker run --init -p 127.0.0.1:8788:8787 -v ./desks:/desks:ro -v ./signing-keys:/signing-keys:ro --env-file admin.env ghcr.io/qordia/admin-server:0.1.0-rc.2
+docker run --init -p 127.0.0.1:8788:8787 -v ./desks:/desks:ro -v ./signing-keys:/signing-keys:ro --env-file admin.env ghcr.io/qordia/admin-server:0.1.0
 ```
 
 Desks on other computers need HTTPS, so put a reverse proxy in front of it. From a clone of the
