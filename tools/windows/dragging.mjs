@@ -6,7 +6,7 @@ import { deepEqual, equal, ok } from 'node:assert/strict';
 import { call, evaluate, info, openApp, poll, stripOf } from '../runtime/devtools.mjs';
 import { build, drive, forget, startingDesk, testApp, writeDesk } from '../runtime/launch.mjs';
 import { goesOn, mark } from '../runtime/failing.mjs';
-import { become, settled, tabAt } from './desk.mjs';
+import { TAB_TITLES, become, settled, tabAt } from './desk.mjs';
 import { withPointer } from './pointer.mjs';
 
 /** @typedef {import('../runtime/devtools.mjs').Page} Page */
@@ -20,7 +20,7 @@ const APPS = ['a', 'b', 'c', 'd'];
 /** How often the pointer takes a tab out, and drops it on the strip again. */
 const TIMES = 20;
 /** What the tabs of a strip say. */
-const TITLES = "[...document.querySelectorAll('.title')].map((title) => title.textContent).join()";
+const TITLES = `${TAB_TITLES}.join()`;
 
 /**
  * The desk, as its test sees it: the app `a` asks for things, `ids` has each app's window, and `unit` is how

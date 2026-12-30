@@ -227,14 +227,16 @@ jobs:
         run: pnpm test:roles
 
       # A team's workspace opens with its snapped windows and tabs for another user, an app controls
-      # windows from its code, and a desk with tabs locks, signs out and starts again. The rest of
-      # `pnpm test:windows` moves the pointer or types, so only developers run it. docs/windows.md
+      # windows from its code, one opens at three routes, and a desk with tabs locks, signs out and
+      # starts again. The rest of `pnpm test:windows` moves the pointer or types, so only developers
+      # run it. docs/windows.md
       - name: Snapped windows and tabs
         if: runner.os == 'Windows'
         # `pnpm test:roles` built the storage server.
         run: >-
           node tools/windows/team.mjs && node tools/windows/control.mjs &&
-          node tools/windows/locking.mjs && node tools/windows/layouts.mjs
+          node tools/windows/locking.mjs && node tools/windows/layouts.mjs &&
+          pnpm --filter @qordia/example-orders build && node tools/windows/routes.mjs
 
       # Two versions of the runtime released on a mirror on the runner: a desk pinned to each, side
       # by side, an update and a rollback; then their MSIs, installed silently for every user and

@@ -1,0 +1,21 @@
+{
+  "$schema": "https://qordia.app/schemas/platform-manifest.v1.json",
+  "platform": {
+    "id": "orders-desk",
+    "name": "Orders Desk",
+    "icon": "branding/acme.png",
+    "startWorkspace": "orders"
+  },
+  "apps": [
+    {
+      "appId": "orders",
+      "title": "Orders",
+      "type": "web",
+      "description": "Three views of one app, each a tab at a route of its own.",
+      "details": { "url": "orders/dist/index.html" },
+      "permissions": ["apps.launch"],
+      "window": { "width": 640, "height": 420, "title": "page" }
+    }
+  ],
+  "workspaces": [{ "id": "orders", "title": "Orders", "apps": [{ "appId": "orders" }] }]
+}

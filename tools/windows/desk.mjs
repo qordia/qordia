@@ -16,6 +16,10 @@ export const COLOURS = /** @type {const} */ (['#1f6f54', '#c2571a']);
 /** How long windows are still before the desk moves them no more, in ms. */
 const STILL = 1_100;
 
+/** The script that lists what the tabs of a strip say. */
+export const TAB_TITLES =
+  "[...document.querySelectorAll('.title')].map((title) => title.textContent)";
+
 /** How high the strip of a frame is, in logical pixels. */
 export const STRIP = 36;
 

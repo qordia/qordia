@@ -24,7 +24,7 @@ import {
   testApp,
   writeDesk,
 } from '../runtime/launch.mjs';
-import { STRIP, become, observed, opened, settled, together } from './desk.mjs';
+import { STRIP, TAB_TITLES, become, observed, opened, settled, together } from './desk.mjs';
 import { withPointer } from './pointer.mjs';
 
 /** @typedef {import('../runtime/devtools.mjs').Page} Page */
@@ -116,8 +116,7 @@ async function joins({ pointer, port, a, b, c, ids: [ours = '', second = '', thi
   }
   const strip = await stripOf(port, 'a');
   await until(strip, "document.querySelectorAll('[role=tab]').length === 3", 10_000);
-  const titles = "[...document.querySelectorAll('.title')].map((title) => title.textContent)";
-  deepEqual(await evaluate(strip, titles), ['a', 'c', 'b']);
+  deepEqual(await evaluate(strip, TAB_TITLES), ['a', 'c', 'b']);
   const size = await evaluate(c, '[innerWidth, innerHeight]');
   deepEqual(size, [SIZE.width, SIZE.height - STRIP]);
   await stay({ a, b, c });
