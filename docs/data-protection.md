@@ -79,7 +79,11 @@ text.
 - An app where `clipboard` is `allow` can copy on what its user pasted into it from a `desk` app.
 - Ctrl+C in the browser's PDF viewer is not stopped, so show no PDF in an app that must not leak text.
 
-If Windows does not protect a window, it does not open, and the log says why. It needs version 2004 of
+A window whose [tabs](windows.md#tabs) are several apps is black in screenshots while any of them has
+`capture` `block`, also behind another tab. Each app keeps its own `print`, `download` and `clipboard`.
+
+If Windows does not protect a window, it does not open, and the log says why. If it does not protect one
+with tabs, the app stays in a window of its own. It needs version 2004 of
 Windows 10 or later, and version 102 of WebView2.
 
 On macOS and Linux, a window with `capture` `block` opens unprotected. The log says so, and the

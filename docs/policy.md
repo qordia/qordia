@@ -204,8 +204,8 @@ command's id, such as `qordia.launcher.show`, locks its key; a setting and a com
 id are locked together. A prefix such as `qordia.dock.*` locks every setting and command whose id
 starts with `qordia.dock.`. The desk's own settings are under `qordia.desk`:
 `qordia.desk.themeMode` is the user's light or dark mode, `qordia.desk.channelIcon` and its like are how
-windows [show their channel](fdc3.md#the-channel-of-a-window), `qordia.desk.snapWindows` is whether windows
-[snap together](windows.md#settings), and `qordia.desk.locale` is the language of the desk's modules.
+windows [show their channel](fdc3.md#the-channel-of-a-window), `qordia.desk.snapWindows` and `qordia.desk.tabs` are whether windows
+[snap together and have tabs](windows.md#settings), and `qordia.desk.locale` is the language of the desk's modules.
 
 A locked setting has the value its [team's defaults](manifest.md#team-defaults) give, else the
 desk's, from its manifest, else its default; a locked command has the key the team, the desk or

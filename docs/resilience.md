@@ -7,7 +7,9 @@ recorded. The reasons are in [ADR 0017](adr/0017-recovery-and-offline-start.md).
 
 A page whose process ends loads again by itself, in the window it was in: after 1 second the first
 time, then 2, then 4. If WebView2's browser process ends, which takes every page of the desk with
-it, each window is made again where it was.
+it, each window is made again where it was. An app that was a [tab](windows.md#tabs) comes back as that
+tab, and the others in its window go on. If the strip that shows the tabs goes on crashing, each app gets a
+window of its own.
 
 The app keeps its window, its user channel and the state it last
 [saved](platform.md#workspaces). What its page only held in memory is gone, so save what users would
