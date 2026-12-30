@@ -1773,9 +1773,9 @@ Acceptance (`pnpm test:windows` unless it says otherwise; those marked ² need t
 - [x] By keyboard alone, a user makes tabs of two windows, goes between them, changes their order and takes one out. The strip passes the checks of `pnpm test:accessibility`, which has to learn to open one of the runtime's own pages.
 - [x] ² On a screen of another scale, a frame's page has the scale and the size of its area, to the pixel.
 - [x] A desk that makes no tabs has one more window than before, hidden, and it is made only once the desk's apps have loaded.
-- [ ] By hand, the maintainer: a screen reader, a Remote Desktop session, and Windows' own snapping of a frame.
+- [x] By hand, the maintainer: a screen reader, a Remote Desktop session, and Windows' own snapping of a frame.
 
-Run on 30 Dec 2026 on Windows 11, with screens at 150% and 100%. The last check is still to be done. Each of the others has a script:
+Run on 30 Dec 2026 on Windows 11, with screens at 150% and 100%. The maintainer did the last check by hand the same day. Each of the others has a script:
 
 | Script | What it checks |
 |---|---|
