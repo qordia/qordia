@@ -131,13 +131,14 @@ export async function firstWith(there, expression) {
 }
 
 /**
- * Waits until `expression` is true in the page, not in the empty one a window opens with.
+ * Waits until `expression` is true in the page, not in the empty one a window opens with, nor before the
+ * page has a body: it has its address first.
  * @param {Page} target
  * @param {string} expression
  * @param {number} timeout
  */
 export async function until(target, expression, timeout) {
-  const loaded = `location.href !== 'about:blank' && (${expression})`;
+  const loaded = `location.href !== 'about:blank' && document.body !== null && (${expression})`;
   const check = async () => ((await evaluate(target, loaded)) === true ? true : undefined);
   await poll(check, timeout, `${expression} was not true`);
 }
