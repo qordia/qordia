@@ -41,8 +41,8 @@ impl Directory {
             id: app.id.clone(),
             metadata: app_metadata(app),
             intents: app.intents.clone(),
-            // An app of `type` `other` runs outside the desk, which never starts it.
-            launchable: app.source.has_windows(),
+            // The agent has no way to a program that the desk starts, and starts none itself.
+            launchable: app.source.is_web(),
         });
         let modules = modules.into_iter().map(|module| Listing {
             id: module.id.app_id().clone(),

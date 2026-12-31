@@ -16,6 +16,13 @@ qordia-manifest = { path = ".." }
 url = "2.5"
 
 [[bin]]
+name = "arguments"
+path = "fuzz_targets/arguments.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "manifest"
 path = "fuzz_targets/manifest.rs"
 test = false

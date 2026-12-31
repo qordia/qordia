@@ -171,7 +171,7 @@ impl Runtime {
 
     /// The apps that a call can launch for the user: none that runs outside the desk.
     pub(super) fn launchable(&self) -> impl Iterator<Item = &App> {
-        self.apps().filter(|app| app.source.has_windows())
+        self.apps().filter(|app| app.source.is_web())
     }
 
     /// Has the desk be as a user with `roles` has it. Whether they are other roles than before.

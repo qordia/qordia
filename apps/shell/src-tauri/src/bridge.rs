@@ -39,10 +39,7 @@ impl Bridge {
         if !policies.bridge() || !manifest.has_programs() {
             return None;
         }
-        let apps = manifest
-            .apps()
-            .iter()
-            .filter(|app| !app.source.has_windows());
+        let apps = manifest.apps().iter().filter(|app| app.source.joins());
         let apps: Vec<AppId> = apps.map(|app| app.id.clone()).collect();
         let desk = BridgeDesk {
             id: manifest.desk_id().to_owned(),

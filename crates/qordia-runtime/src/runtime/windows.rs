@@ -20,7 +20,7 @@ impl Runtime {
     /// Reserves an instance of `app` and asks the host for its window.
     pub(super) fn launch(&self, app: &AppId, start: Start) -> Result<InstanceId, RuntimeError> {
         let app = self.app(app)?;
-        if !app.source.has_windows() {
+        if !app.source.is_web() {
             return Err(RuntimeError::NoWindows(app.id.clone()));
         }
         let instance = self.registry().reserve(&app.id, &*self.ports.ids)?;

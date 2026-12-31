@@ -13,8 +13,8 @@ fn an_app_of_type_other_has_no_window_but_an_identity_and_intents() {
     let parsed = parse(text.as_bytes(), &local()).unwrap();
     let prices = &parsed.apps()[1];
     assert_eq!(prices.source, AppSource::Bridge);
-    assert!(!prices.source.has_windows());
-    assert!(parsed.apps()[0].source.has_windows());
+    assert!(prices.source.joins() && !prices.source.is_web());
+    assert!(parsed.apps()[0].source.is_web());
     assert!(prices.intents.contains_key("GetPrice"));
     assert_eq!(prices.permissions.len(), 1);
 }
@@ -62,7 +62,9 @@ fn a_workspace_opens_only_web_apps() {
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].path, "workspaces[0].apps[0].appId");
     assert!(
-        found[0].fix.contains("`other` has no window"),
+        found[0]
+            .fix
+            .contains("the desk opens no window of any other"),
         "{}",
         found[0].fix
     );

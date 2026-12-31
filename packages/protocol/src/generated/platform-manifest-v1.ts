@@ -6,7 +6,7 @@
  * This interface was referenced by `PlatformManifest`'s JSON-Schema
  * via the `definition` "AppType".
  */
-export type AppType = 'web' | 'other';
+export type AppType = 'web' | 'other' | 'native';
 /**
  * What a use of a tool may do. The desk asks its user to approve each use of a tool that changes something, and refuses it where it cannot ask, as when it runs headless.
  *
@@ -56,6 +56,13 @@ export type Permission =
   | 'desk.inspect'
   | 'screen.reserve'
   | 'settings.manage';
+/**
+ * How often the program runs at once. `many`, the default: each time the user opens it, it starts again. `one`: the one that this desk started comes to the front.
+ *
+ * This interface was referenced by `PlatformManifest`'s JSON-Schema
+ * via the `definition` "NativeInstances".
+ */
+export type NativeInstances = 'many' | 'one';
 /**
  * The most a module may have: it gets the permissions its own `qordia-module.json` asks for that are also listed here, so `[]` gives it none. Required for a module from a URL other than localhost, whose manifest could change after it was listed.
  *
@@ -301,9 +308,10 @@ export interface App {
   auth?: AppAuth;
   theme?: AppTheme;
   agent?: AppAgent;
+  native?: AppNative;
 }
 /**
- * Where the app comes from: a web app gives the `url` it loads from, and an app of `type` `other` gives nothing, as `{}`.
+ * Where the app comes from: a web app gives the `url` it loads from, an app of `type` `native` the `path` of its program, and an app of `type` `other` nothing, as `{}`.
  *
  * This interface was referenced by `PlatformManifest`'s JSON-Schema
  * via the `definition` "AppDetails".
@@ -313,6 +321,14 @@ export interface AppDetails {
    * For a web app, and only for one: an absolute https URL (or http on localhost), or a path relative to this manifest. When the manifest is a local file, a relative path names the entry page of a static bundle folder, which the runtime serves itself with no web server.
    */
   url?: string;
+  /**
+   * For a native app, and only for one: its program, an `.exe`, in one of three ways. An absolute path on a drive, which may start with `%ProgramFiles%`, `%ProgramFiles(x86)%` or `%LocalAppData%`. A path relative to this manifest, such as `./tools/risk.exe`, when the manifest is a local file: the program stays in its folder. Or a name alone, such as `excel.exe`, that its installer registered for every user of the computer. No script, shortcut or shell starts, nor anything on a network path.
+   */
+  path?: string;
+  /**
+   * For a native app: what its program starts with, as one line that is split where Windows' programs split theirs. `/desk "New York"` is two arguments. At most 4096 bytes and 64 arguments. Nothing in it is replaced, and no page can change it.
+   */
+  arguments?: string;
 }
 /**
  * An image for the app.
@@ -557,6 +573,19 @@ export interface AppAgent {
    * The ids of the desk's `agents.endpoints` it may call, with `gateway.fetch`.
    */
   endpoints?: string[];
+}
+/**
+ * How the desk runs an app of `type` `native`, and only one.
+ *
+ * This interface was referenced by `PlatformManifest`'s JSON-Schema
+ * via the `definition` "AppNative".
+ */
+export interface AppNative {
+  instances?: NativeInstances;
+  /**
+   * Whether it ends with the desk. Defaults to false: it runs on when the user quits the desk or signs out. If true, the desk then asks its windows to close, as their close buttons do, and ends it if it still runs after 10 seconds.
+   */
+  closeWithDesk?: boolean;
 }
 /**
  * A category of apps, as the desk shows it.

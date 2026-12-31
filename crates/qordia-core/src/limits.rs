@@ -325,6 +325,12 @@ pub enum Limit {
     ApprovalTextChars,
     /// Most of an agent's latest actions that the tray shows.
     AgentActionsShown,
+    /// Most arguments that a native app starts with.
+    NativeArguments,
+    /// Longest line of a native app's arguments, in bytes.
+    NativeArgumentsBytes,
+    /// Longest path of a native app's program, in bytes.
+    NativePathBytes,
 }
 
 impl Limit {

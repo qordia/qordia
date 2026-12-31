@@ -16,6 +16,7 @@ use url::Url;
 use crate::categories::Category;
 use crate::endpoints::Endpoint;
 use crate::entry::{ModuleEntry, ModuleSource};
+use crate::source::AppSource;
 use crate::team::DeskTeam;
 use crate::theme::DeskTheme;
 
@@ -183,7 +184,7 @@ impl Manifest {
     #[must_use]
     pub fn has_programs(&self) -> bool {
         let apps = self.apps.iter();
-        !self.extensions.is_empty() || apps.into_iter().any(|app| !app.source.has_windows())
+        !self.extensions.is_empty() || apps.into_iter().any(|app| app.source.joins())
     }
 
     /// The desk's theme.
@@ -355,31 +356,6 @@ pub struct Listing {
     pub icons: Vec<Icon>,
     /// `screenshots`.
     pub screenshots: Vec<Screenshot>,
-}
-
-/// Where an app loads from.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum AppSource {
-    /// A network URL: https, or http on a loopback host.
-    Remote(Url),
-    /// A static bundle folder inside the manifest's folder, served by the runtime.
-    Bundle {
-        /// The folder, as a `file:` URL ending in `/`.
-        root: Url,
-        /// The entry page's path in the folder, with any query and fragment.
-        entry: String,
-    },
-    /// Nowhere the desk knows of: an app of `type` `other`, which runs outside the desk and joins
-    /// it over the local bridge. It has no window.
-    Bridge,
-}
-
-impl AppSource {
-    /// Whether the desk opens the app in windows of its own.
-    #[must_use]
-    pub const fn has_windows(&self) -> bool {
-        !matches!(self, Self::Bridge)
-    }
 }
 
 /// A named set of apps to open together.

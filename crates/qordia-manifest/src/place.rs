@@ -1,7 +1,7 @@
 //! The one rule for whether a URL is inside a place: a folder, or one URL. The manifest keeps its
 //! files inside its own folder by it, and policy allows desks, modules and state services by it.
-//! And the one rule each for a URL that has a user, for one on this computer, and for a part of a path
-//! inside a package or a bundle.
+//! And the one rule each for a URL that has a user, for one on this computer, for one of a file on it,
+//! and for a part of a path inside a package or a bundle.
 
 use core::net::IpAddr;
 
@@ -47,6 +47,12 @@ pub fn is_this_computer(url: &Url) -> bool {
         None => return false,
     };
     address.is_loopback() || address.is_unspecified()
+}
+
+/// Whether `url` is of a file on this computer: a share's names its server, and is on the network.
+#[must_use]
+pub fn is_file_here(url: &Url) -> bool {
+    url.scheme() == "file" && url.host().is_none()
 }
 
 /// Whether `url` has a user or a password, which belong in the computer's credential store.

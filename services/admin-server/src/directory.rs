@@ -83,6 +83,7 @@ mod tests {
             "auth",
             "theme",
             "agent",
+            "native",
         ];
         let schema = include_str!("../../../schemas/platform-manifest.v1.json");
         let schema: Value = serde_json::from_str(schema).unwrap();

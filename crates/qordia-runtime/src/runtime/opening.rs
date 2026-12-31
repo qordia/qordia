@@ -122,6 +122,6 @@ fn content(app: &App, route: Option<&str>) -> Result<Content, RuntimeError> {
     match source {
         AppSource::Remote(url) => Ok(Content::Remote(url)),
         AppSource::Bundle { entry, .. } => Ok(Content::Bundle { path: entry }),
-        AppSource::Bridge => Err(RuntimeError::NoWindows(app.id.clone())),
+        AppSource::Bridge | AppSource::Native(_) => Err(RuntimeError::NoWindows(app.id.clone())),
     }
 }

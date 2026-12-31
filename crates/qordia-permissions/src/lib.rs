@@ -285,7 +285,7 @@ pub fn decide(who: Principal<'_>) -> Option<Access> {
         Principal::App(app) => match &app.source {
             AppSource::Bundle { .. } => (&app.key, Origin::Local),
             AppSource::Remote(url) => (&app.key, Origin::Remote(url.origin())),
-            AppSource::Bridge => return None,
+            AppSource::Bridge | AppSource::Native(_) => return None,
         },
         Principal::Module(loaded) if loaded.module.script().is_some() => {
             (loaded.module.id.key(), Origin::Local)

@@ -3,8 +3,7 @@
 use qordia_core::Limit;
 use url::Position;
 
-use crate::location::app_source;
-use crate::model::AppSource;
+use crate::source::{AppSource, app_source};
 
 /// Why no window of an app opens at a route.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
@@ -40,7 +39,7 @@ impl AppSource {
                 let page = root.join(&format!(".{entry}"));
                 (page, Position::AfterPath, RouteRefusal::OtherPage)
             }
-            Self::Bridge => return Ok(Self::Bridge),
+            Self::Bridge | Self::Native(_) => return Ok(self.clone()),
         };
         let page = page.map_err(|_| refusal)?;
         let url = page.join(route).map_err(|_| refusal)?;
@@ -73,7 +72,7 @@ mod tests {
         Ok(match app.at(route)? {
             AppSource::Remote(url) => url.into(),
             AppSource::Bundle { entry, .. } => entry,
-            AppSource::Bridge => String::new(),
+            AppSource::Bridge | AppSource::Native(_) => String::new(),
         })
     }
 

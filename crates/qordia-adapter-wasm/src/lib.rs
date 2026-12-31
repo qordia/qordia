@@ -23,7 +23,7 @@ use qordia_fdc3::fakes::RecordingTransport;
 use qordia_manifest::Hotkey;
 use qordia_permissions::Command;
 use qordia_runtime::fakes::{RecordingEvents, RecordingNotifier, RecordingOutbound};
-use qordia_runtime::{Caller, Hotkeys, Ports, Runtime, RuntimeError};
+use qordia_runtime::{Caller, Hotkeys, Ports, Runtime};
 use qordia_theme::SystemLook;
 use qordia_theme::fakes::SetLook;
 use qordia_windows::fakes::{FakeApprover, FakeWindowHost, Request};
@@ -198,16 +198,18 @@ impl Desk {
     }
 
     /// Opens a window of the app `app_id`, as the desk's user would, or has a program join as it if
-    /// it has none, and returns its instance id. The next input reports what else that did.
+    /// it is of `type` `other`, and returns its instance id. The next input reports what else that did.
     ///
     /// # Errors
     ///
     /// When the manifest has no such app, or the desk has as many windows or programs as it can hold.
     pub fn open(&self, app_id: &str) -> Result<String, String> {
         let app = AppId::parse(app_id).map_err(|e| e.to_string())?;
-        let instance = match self.runtime.launch_app(&app) {
-            Err(RuntimeError::NoWindows(_)) => self.programs.join(&self.runtime, &app),
-            opened => opened,
+        let mut apps = self.runtime.manifest().apps().iter();
+        let instance = if apps.any(|listed| listed.id == app && listed.source.joins()) {
+            self.programs.join(&self.runtime, &app)
+        } else {
+            self.runtime.launch_app(&app)
         };
         let instance = instance.map_err(|e| e.to_string())?;
         self.settle()?;

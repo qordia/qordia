@@ -145,6 +145,8 @@ pub struct App {
     ///Removed in FDC3 3.0 in favour of `appId` and `title`. Accepted and ignored.
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub name: ::std::option::Option<::std::string::String>,
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub native: ::std::option::Option<AppNative>,
     ///Platform features the app may use. It gets nothing that is not listed here.
     #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
     pub permissions: ::std::vec::Vec<Permission>,
@@ -220,13 +222,32 @@ pub struct AppChannelUse {
     )]
     pub listens_for: ::std::vec::Vec<::std::string::String>,
 }
-///Where the app comes from: a web app gives the `url` it loads from, and an app of `type` `other` gives nothing, as `{}`.
+///Where the app comes from: a web app gives the `url` it loads from, an app of `type` `native` the `path` of its program, and an app of `type` `other` nothing, as `{}`.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Default, Eq, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct AppDetails {
+    ///For a native app: what its program starts with, as one line that is split where Windows' programs split theirs. `/desk "New York"` is two arguments. At most 4096 bytes and 64 arguments. Nothing in it is replaced, and no page can change it.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub arguments: ::std::option::Option<::std::string::String>,
+    ///For a native app, and only for one: its program, an `.exe`, in one of three ways. An absolute path on a drive, which may start with `%ProgramFiles%`, `%ProgramFiles(x86)%` or `%LocalAppData%`. A path relative to this manifest, such as `./tools/risk.exe`, when the manifest is a local file: the program stays in its folder. Or a name alone, such as `excel.exe`, that its installer registered for every user of the computer. No script, shortcut or shell starts, nor anything on a network path.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub path: ::std::option::Option<::std::string::String>,
     ///For a web app, and only for one: an absolute https URL (or http on localhost), or a path relative to this manifest. When the manifest is a local file, a relative path names the entry page of a static bundle folder, which the runtime serves itself with no web server.
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub url: ::std::option::Option<::std::string::String>,
+}
+///How the desk runs an app of `type` `native`, and only one.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Default, Eq, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct AppNative {
+    ///Whether it ends with the desk. Defaults to false: it runs on when the user quits the desk or signs out. If true, the desk then asks its windows to close, as their close buttons do, and ends it if it still runs after 10 seconds.
+    #[serde(
+        rename = "closeWithDesk",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub close_with_desk: ::std::option::Option<bool>,
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub instances: ::std::option::Option<NativeInstances>,
 }
 ///What its user may take out of the app's windows. Machine policy may allow less, never more. Apps that share a `session` need the same.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Default, Eq, PartialEq)]
@@ -323,12 +344,16 @@ pub enum AppType {
     ///A program that runs outside the desk, such as a Node.js service, and joins it over the local bridge with `@qordia/node`. The desk never starts it, so its `details` is `{}`, and it has no `window`, `session`, `protection` or `theme`.
     #[serde(rename = "other")]
     Other,
+    ///A program installed on this computer, or in the desk's folder, that the desk starts, on Windows. It opens its own windows, which the desk does not draw, so it has no `window`, `session`, `protection`, `theme` or `agent`, and no workspace opens it. Machine policy may say which start.
+    #[serde(rename = "native")]
+    Native,
 }
 impl ::std::fmt::Display for AppType {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
         match *self {
             Self::Web => f.write_str("web"),
             Self::Other => f.write_str("other"),
+            Self::Native => f.write_str("native"),
         }
     }
 }
@@ -338,6 +363,7 @@ impl ::std::str::FromStr for AppType {
         match value {
             "web" => Ok(Self::Web),
             "other" => Ok(Self::Other),
+            "native" => Ok(Self::Native),
             _ => Err("invalid value".into()),
         }
     }
@@ -1172,6 +1198,57 @@ impl ::std::convert::From<Modules> for ::std::vec::Vec<Module> {
 impl ::std::convert::From<::std::vec::Vec<Module>> for Modules {
     fn from(value: ::std::vec::Vec<Module>) -> Self {
         Self(value)
+    }
+}
+///How often the program runs at once. `many`, the default: each time the user opens it, it starts again. `one`: the one that this desk started comes to the front.
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd,
+)]
+pub enum NativeInstances {
+    #[serde(rename = "many")]
+    Many,
+    #[serde(rename = "one")]
+    One,
+}
+impl ::std::fmt::Display for NativeInstances {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Many => f.write_str("many"),
+            Self::One => f.write_str("one"),
+        }
+    }
+}
+impl ::std::str::FromStr for NativeInstances {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "many" => Ok(Self::Many),
+            "one" => Ok(Self::One),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str> for NativeInstances {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for NativeInstances {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
     }
 }
 ///A platform feature an app or module may use.

@@ -57,8 +57,8 @@ impl Runtime {
         let declared = app.intents.get(intent);
         let instance = match offered.instance_id.as_deref() {
             // A new instance listens only for the intents its manifest entry declares, and the
-            // desk starts none of an app that runs outside it.
-            None if declared.is_none() || !app.source.has_windows() => return None,
+            // agent has no way to one of an app that runs outside the desk.
+            None if declared.is_none() || !app.source.is_web() => return None,
             None => None,
             Some(id) => {
                 let id = InstanceId::parse(id).ok()?;

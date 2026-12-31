@@ -6,6 +6,7 @@ mod categories;
 mod endpoints;
 mod extensions;
 mod modules;
+mod native;
 mod other;
 mod roles;
 mod runtime;

@@ -429,6 +429,7 @@ jobs:
     strategy:
       matrix:
         include:
+          - { crate: qordia-manifest, target: arguments }
           - { crate: qordia-manifest, target: manifest }
           - { crate: qordia-manifest, target: team }
           - { crate: qordia-modules, target: module }

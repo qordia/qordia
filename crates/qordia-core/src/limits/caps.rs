@@ -36,11 +36,12 @@ impl Limit {
             Self::GatewayPartBytes => 512 * 1024,
             Self::ProviderBytes => 256 * 1024,
             Self::SignatureBytes | Self::ProxyHeadBytes => 16 * 1024,
-            Self::PolicyEntryBytes | Self::RuntimeChannelBytes => 4096,
+            Self::PolicyEntryBytes | Self::RuntimeChannelBytes | Self::NativeArgumentsBytes => 4096,
             Self::EndpointKeyLength | Self::RouteBytes => 2048,
             Self::BundlePathBytes
             | Self::ErrorMessageChars
             | Self::IconSide
+            | Self::NativePathBytes
             | Self::ToolDescriptionChars => 1024,
             Self::IdLength | Self::DocumentKeyBytes => 256,
             Self::EndpointToolNameLength | Self::ModelNameLength | Self::PageTitleChars => 128,
@@ -99,7 +100,8 @@ impl Limit {
             | Self::PendingTokens
             | Self::ResolverEntries
             | Self::SentAtDoor
-            | Self::BridgeClients => 64,
+            | Self::BridgeClients
+            | Self::NativeArguments => 64,
             Self::AgentCallsPerMinute => 60,
             _ => self.small_count(),
         }

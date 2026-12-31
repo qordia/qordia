@@ -127,15 +127,15 @@ mod tests {
         );
         assert!(found.fix.starts_with("remove the field"));
 
-        let native = typo
-            .replace(r#""web""#, r#""native""#)
+        let desktop = typo
+            .replace(r#""web""#, r#""desktop""#)
             .replace(r#", "widow": {}"#, "");
-        let found = issue(&native);
+        let found = issue(&desktop);
         assert_eq!(found.path, "apps[0].type");
         assert!(
             found
                 .problem
-                .starts_with("unknown variant `native`, expected `web`")
+                .starts_with("unknown variant `desktop`, expected one of `web`")
         );
 
         let found = issue(r#"{"platform": {"id": "d"}, "apps": []}"#);
