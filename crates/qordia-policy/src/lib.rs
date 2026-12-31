@@ -4,7 +4,8 @@
 //!
 //! Each decision asks every level, and allows only what all of them allow, so a lower level can
 //! only narrow a higher one, and the desk's manifest and the user's choices only narrow policy. A
-//! setting a level leaves out allows everything it covers. A value that cannot be read counts as
+//! setting a level leaves out allows everything it covers, except the programs that a desk from the
+//! network starts, which only the computer's policy can allow. A value that cannot be read counts as
 //! the strictest the setting can be, and is reported.
 //!
 //! Domain crate: pure Rust with no I/O. A [`PolicySource`] adapter reads the policy.
@@ -18,6 +19,7 @@ pub mod fakes;
 mod file;
 mod jws;
 mod locks;
+mod native;
 mod offline;
 mod prefix;
 mod reader;
@@ -36,6 +38,7 @@ pub use agents::AgentApprovals;
 pub use decide::{ModuleOrigin, Policies};
 pub use error::{Level, PolicyError, Refusal};
 pub use file::machine_file;
+pub use native::NativeRules;
 pub use release::{RUNTIME_PLATFORM, ReleaseRefusal, VerifiedRelease, verify_release};
 pub use runtime_files::{
     Check, FoundFile, RUNTIME_FOLDER, SIGNATURE_FILE, STATEMENT_FILE, check_runtime_files,

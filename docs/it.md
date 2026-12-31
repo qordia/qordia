@@ -55,6 +55,7 @@ what the one above it allows. None can loosen it.
 | `AgentsEnabled`, `AllowedAgents` | Whether desks may have [agents](agents.md), and which apps may be one. An agent you do not allow is left out of its desk. [Qordia's copilot](copilot.md) is the app `copilot`. This holds for [Claude Desktop and other MCP clients](mcp.md) as well, which are agents of a desk |
 | `AllowedAgentEndpoints` | Which [models and MCP servers](gateway.md#for-it) agents may reach through the desk, which signs in there with keys that no app gets. Any other is left out of its desk |
 | `AgentApprovals`, `AgentStandingGrants` | Agents [ask the person at the desk](agents.md#approvals) before they change something. With `read`, they ask before they read too. When the second is 0, nobody can allow the same thing for the rest of their session |
+| `NativeAppsEnabled`, `AllowedNativeApps` | Whether desks may start programs on the computer as native apps, and [which](policy.md#programs-in-allowednativeapps), by path or by publisher. A desk from the network starts none that you do not list |
 | `StateLocalMode` | With `memory`, a desk keeps its layouts, its state and what web pages store off the disk. What is there already stays |
 | `DataProtectionCapture` | With `block`, screenshots, recordings and shared screens show the apps' windows black |
 | `DataProtectionClipboard` | Where people may paste what they copy in an app: anywhere, in the same desk, in that app, or nowhere |

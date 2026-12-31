@@ -45,7 +45,7 @@ export type UpdateRing = 'broad' | 'pilot';
 export type Strings = string[];
 
 /**
- * What IT allows Qordia to do on this computer, set by Group Policy, an MDM profile or /etc/qordia/policy.json. A setting narrows what Qordia may do: one that is not set allows everything it covers, and a user's policy can only narrow the computer's. The settings marked x-machine-only grant trust instead: they are read from the computer's policy only, and grant nothing when not set.
+ * What IT allows Qordia to do on this computer, set by Group Policy, an MDM profile or /etc/qordia/policy.json. A setting narrows what Qordia may do: one that is not set allows everything it covers, and a user's policy can only narrow the computer's. AllowedNativeApps differs for a desk from the network, which starts no program unless the computer's policy lists it. The settings marked x-machine-only grant trust instead: they are read from the computer's policy only, and grant nothing when not set.
  */
 export interface Policy {
   /**
@@ -120,6 +120,14 @@ export interface Policy {
    * The URLs of the models and MCP servers that desks' agents may call through the desk. One ending in / allows its whole folder. Any other endpoint is left out of its desk. It does not limit what a page calls by itself, with a key of its own.
    */
   AllowedAgentEndpoints?: Strings;
+  /**
+   * When disabled, desks start no native apps: programs on this computer that a desk's manifest lists beside its web apps. They stay in the dock and the launcher, marked as unavailable.
+   */
+  NativeAppsEnabled?: boolean;
+  /**
+   * The programs that desks may start as native apps: the full path of an .exe, a folder ending in \, for every program in it and below it, or publisher: and the name that a valid signature's certificate is issued to, as the Digital Signatures tab of the file's properties shows it. Prefer a publisher for a folder that users can write to. When not set, a desk from a file on this computer starts what its manifest lists. A desk from a URL or a share starts a program only when the computer's policy lists it here and also sets AllowedManifestUrls or RequireSignedManifest. A user's list only narrows the computer's.
+   */
+  AllowedNativeApps?: Strings;
   /**
    * When enabled, pages in desks sign in to Microsoft Entra ID and Microsoft accounts with the account the user is logged on to Windows with, as in Edge. Each app keeps its own cookies, so without it a user may have to sign in to each app. Any page a desk shows can use it. Windows only. Computer policy only: a user's value is ignored.
    */

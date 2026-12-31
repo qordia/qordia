@@ -16,7 +16,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 use winsafe::{HWND, HwndPlace, POINT, SIZE, co};
 
 use crate::app_bar::Rect;
-use crate::error::{SysError, failed, refused};
+use crate::error::{SysError, done, failed, refused};
 use crate::handle::handle;
 use crate::subclass::{Listener, Message, given, listen};
 
@@ -239,10 +239,7 @@ pub enum FrameNews {
 pub fn ask_for_menu(frame: usize) -> Result<(), SysError> {
     // SAFETY: the message carries no pointer, and the call answers 0 for a handle that names no window.
     let posted = unsafe { PostMessageW(ptr::without_provenance_mut(frame), WM_CONTEXTMENU, 0, 0) };
-    if posted == 0 {
-        return Err(SysError::last("PostMessage"));
-    }
-    Ok(())
+    done(posted, "PostMessage")
 }
 
 /// Tells `heard`, on this thread, what happens to the window whose handle is `frame`, in place of whoever

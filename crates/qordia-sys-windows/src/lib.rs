@@ -13,7 +13,11 @@ mod error;
 #[cfg(windows)]
 mod handle;
 #[cfg(windows)]
+mod held;
+#[cfg(windows)]
 mod icon;
+#[cfg(windows)]
+mod job;
 #[cfg(windows)]
 mod lend;
 #[cfg(windows)]
@@ -27,14 +31,21 @@ mod proxy;
 #[cfg(windows)]
 mod quiet;
 #[cfg(windows)]
+mod signer;
+#[cfg(windows)]
 mod still;
 #[cfg(windows)]
 mod subclass;
 #[cfg(windows)]
 mod system_menu;
 #[cfg(windows)]
+mod tops;
+#[cfg(windows)]
 #[cfg(test)]
 mod unseen;
+#[cfg(windows)]
+#[cfg(test)]
+mod waiting;
 #[cfg(windows)]
 mod webview;
 #[cfg(windows)]
@@ -53,7 +64,11 @@ pub use error::SysError;
 #[cfg(windows)]
 pub use handle::window;
 #[cfg(windows)]
+pub use held::HeldFile;
+#[cfg(windows)]
 pub use icon::BigIcon;
+#[cfg(windows)]
+pub use job::Job;
 #[cfg(windows)]
 pub use lend::{FrameNews, Lent, ask_for_menu, lend, on_frame};
 #[cfg(windows)]
@@ -70,6 +85,8 @@ pub use quiet::quietly;
 pub use still::{Still, cut};
 #[cfg(windows)]
 pub use system_menu::{SystemMenu, on_system_menu};
+#[cfg(windows)]
+pub use tops::{ask_to_close, bring_to_front, windows_of};
 #[cfg(windows)]
 pub use webview::{
     WebViewEnvironment, follow_system_scheme, hide_browser_controls, on_full_screen,

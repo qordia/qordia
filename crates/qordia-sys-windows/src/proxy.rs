@@ -13,7 +13,7 @@ use windows_sys::Win32::Networking::WinHttp::{
     WinHttpSetTimeouts,
 };
 
-use crate::error::SysError;
+use crate::error::{SysError, done};
 use crate::wide::{take_global, wide};
 
 /// The current user's proxy settings.
@@ -130,9 +130,7 @@ impl Session {
         let millis = i32::try_from(timeout.as_millis()).unwrap_or(i32::MAX);
         // SAFETY: the session is open, and the call only sets numbers on it.
         let set = unsafe { WinHttpSetTimeouts(session.0, millis, millis, millis, millis) };
-        if set == 0 {
-            return Err(SysError::last("WinHttpSetTimeouts"));
-        }
+        done(set, "WinHttpSetTimeouts")?;
         Ok(session)
     }
 

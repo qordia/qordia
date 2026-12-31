@@ -105,6 +105,8 @@ machine policy, AllowedManifestUrls: it does not allow the desk at https://desks
 | `AllowedAgentEndpoints` | list of URLs | The [models and MCP servers](gateway.md) that agents may reach through the desk. One ending in `/` allows its whole folder. Any other endpoint is left out of its desk. It does not limit what a page calls by itself, with a key of its own. |
 | `AgentApprovals` | `change` or `read` | What agents ask the person at the desk about before the desk does it. `change`: whatever changes something, such as opening an app. `read`: that, and each read too. Left out, or Disabled in the Group Policy editor: `change`. See [approvals](agents.md#approvals). |
 | `AgentStandingGrants` | boolean | When 0, a person approves what an agent asks for one time only: the approval window does not offer to allow the same until they sign out. |
+| `NativeAppsEnabled` | boolean | When 0, desks start no native apps: programs on this computer that a desk's manifest lists beside its web apps. They stay in the dock and the launcher, marked as unavailable. |
+| `AllowedNativeApps` | list of programs | The programs that desks may start as native apps. Left out, a desk from a file on this computer starts what its manifest lists, and a desk from the network starts none. See [programs in `AllowedNativeApps`](#programs-in-allowednativeapps). |
 | `WebViewSingleSignOn` | boolean | Machine only. Pages sign in to Microsoft Entra ID and Microsoft accounts with the account the user is logged on to Windows with, as in Edge. Each app [keeps its own cookies](data-protection.md#apps-are-apart), so without it a user may have to sign in to each. Any page a desk shows can use it. Windows only. |
 | `StateLocalMode` | `cache` or `memory` | With `memory`, a desk keeps its layouts and state and what its pages store off the disk, whatever its manifest says. Its layouts and state come back only from the state service. What a desk kept on disk before is not removed. |
 | `DataProtectionCapture` | `allow` or `block` | With `block`, screenshots, recordings and shared screens show the windows of apps and modules black. Windows only. See [what leaves a window](data-protection.md#what-leaves-a-window). |
@@ -125,6 +127,30 @@ A certificate's base64 is usually 1,000 to 2,000 characters. The Group Policy ed
 not take an entry that long. If it does not, set `CustomCAs` with a Group Policy Preferences
 registry item, with Intune, or with a script, as `HKLM\Software\Policies\Qordia\CustomCAs\1` and
 so on, beside the DWORD `CustomCAs` set to 1.
+
+### Programs in `AllowedNativeApps`
+
+An entry is one of these:
+
+| Entry | Allows |
+|---|---|
+| `C:\Program Files\Acme\risk.exe` | This program |
+| `C:\Program Files\Acme\` | Every program in this folder and below it |
+| `publisher:Acme Ltd` | Every program with a valid signature by Acme Ltd, wherever it is |
+
+- A path is on a drive and has no variable, such as `%ProgramFiles%`. It is compared with where the program
+  really is, once links are followed, and capitals do not matter.
+- A publisher is the whole name that the certificate is issued to, as the Digital Signatures tab of the
+  file's properties shows it, with the same capitals. A program that Windows signs in a catalog, such as
+  Notepad, has no such tab, and only its path can allow it.
+- Prefer a publisher for a folder that users can write to, such as one in their profile. A path there allows
+  whatever a user, or another program of theirs, puts at it.
+- A program starts only if the list of each level that has one allows it.
+
+A desk from a URL, a `qordia://` link or a share starts a program only when the computer's policy lists the
+program and also says which desks open, with `AllowedManifestUrls` or `RequireSignedManifest`. A desk gives a
+program its arguments too, so without that any page on the web could offer a desk that starts a program you
+allow with arguments of its own. A user's policy cannot allow this.
 
 ### URLs in lists
 

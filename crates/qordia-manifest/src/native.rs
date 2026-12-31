@@ -103,6 +103,9 @@ impl fmt::Display for NativePath {
 /// Why the desk starts no program of a name.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum ProgramRefusal {
+    /// It is on another computer, or its path is not a full one.
+    #[error("it has no full path on a drive of this computer")]
+    NoDrive,
     /// It is not an `.exe`.
     #[error("the desk starts an `.exe` only, and no script or shortcut")]
     NotExe,
@@ -111,13 +114,22 @@ pub enum ProgramRefusal {
     Shell,
 }
 
-/// Checks that the desk may start a program whose file has `name`: an `.exe`, and none of Windows'
-/// shells and hosts of scripts.
+/// Checks that the desk may start the program at `path`: a full path on a drive of this computer, of an
+/// `.exe` that is none of Windows' shells and hosts of scripts.
 ///
 /// # Errors
 ///
 /// [`ProgramRefusal`] for any other.
-pub fn check_program(name: &str) -> Result<(), ProgramRefusal> {
+pub fn check_program(path: &str) -> Result<(), ProgramRefusal> {
+    if !is_drive_path(path) {
+        return Err(ProgramRefusal::NoDrive);
+    }
+    check_name(path)
+}
+
+/// Checks that the desk may start a program whose `path`, or name alone, ends as `path` does.
+fn check_name(path: &str) -> Result<(), ProgramRefusal> {
+    let name = path.rsplit('\\').next().unwrap_or(path);
     let name = name.to_ascii_lowercase();
     let stem = name.strip_suffix(EXE).ok_or(ProgramRefusal::NotExe)?;
     if SHELLS.contains(&stem) {
@@ -166,8 +178,7 @@ pub(crate) fn native(
 fn path_of(raw: &str, base: &Base, path: &str) -> Result<NativePath, Issue> {
     let refused = |problem: String| Issue::new(path, problem, PATH_FIX);
     let slashed = raw.replace('/', "\\");
-    let name = slashed.rsplit('\\').next().unwrap_or(&slashed);
-    check_program(name).map_err(|error| refused(format!("`{raw}` cannot start: {error}")))?;
+    check_name(&slashed).map_err(|error| refused(format!("`{raw}` cannot start: {error}")))?;
     if slashed.starts_with('\\') {
         let problem = format!("`{raw}` is a network path, or is on no drive");
         return Err(refused(problem));
@@ -187,9 +198,8 @@ fn path_of(raw: &str, base: &Base, path: &str) -> Result<NativePath, Issue> {
             below.ok_or_else(not_plain)?.to_owned(),
         ));
     }
-    if let Some((drive, below)) = slashed.split_once(':') {
-        let is_drive = drive.len() == 1 && drive.starts_with(|c: char| c.is_ascii_alphabetic());
-        if !(is_drive && below.strip_prefix('\\').is_some_and(is_plain)) {
+    if slashed.contains(':') {
+        if !is_drive_path(&slashed) {
             return Err(not_plain());
         }
         return Ok(NativePath::Absolute(slashed));
@@ -222,6 +232,15 @@ fn in_desk(slashed: &str, base: &Base, path: &str) -> Result<NativePath, Issue> 
         parts.pop_if_empty().extend(below.split('\\'));
     }
     Ok(NativePath::InDesk(url))
+}
+
+/// Whether `path` is of a file on a drive, such as `C:\Tools\risk.exe`, and each part below that is a
+/// plain name.
+fn is_drive_path(path: &str) -> bool {
+    path.split_once(":\\").is_some_and(|(drive, below)| {
+        let letter = drive.len() == 1 && drive.starts_with(|c: char| c.is_ascii_alphabetic());
+        letter && is_plain(below)
+    })
 }
 
 /// Whether each part of `path`, below a drive or a folder, is a plain name.

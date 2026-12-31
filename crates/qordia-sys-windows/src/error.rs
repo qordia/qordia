@@ -43,6 +43,14 @@ impl fmt::Display for SysError {
 
 impl std::error::Error for SysError {}
 
+/// What `call` left, if it gave no truth.
+pub(crate) fn done(gave: i32, call: &'static str) -> Result<(), SysError> {
+    if gave == 0 {
+        return Err(SysError::last(call));
+    }
+    Ok(())
+}
+
 /// What to report when winsafe's `call` fails.
 pub(crate) fn refused(call: &'static str) -> impl FnOnce(co::ERROR) -> SysError {
     move |error| SysError {

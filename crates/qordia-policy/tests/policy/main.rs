@@ -3,6 +3,7 @@
 
 mod decisions;
 mod locks;
+mod native;
 mod node_signed;
 mod properties;
 mod settings;
