@@ -56,7 +56,7 @@ To undo both, run `npx qordia remove agent claude`.
 
 ### From the MCP Registry
 
-Releases after 0.1.0-rc.3 are also in the [MCP Registry](https://registry.modelcontextprotocol.io), as
+From 0.1.0, releases are also in the [MCP Registry](https://registry.modelcontextprotocol.io), as
 `io.github.qordia/mcp-server`, for clients that install servers from there. The client then asks for
 `--app` and `--desk` itself. Choose the version of the desk's CLI, as the command above does. The desk
 still needs the agent in its manifest, which this adds without setting any client up:

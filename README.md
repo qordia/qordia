@@ -49,9 +49,10 @@ with a team, [run your own server](docs/run-a-server.md): the [storage
 server](docs/storage-server.md), with your Postgres, SQL Server, MongoDB or S3. IT can serve signed
 desks, and count what runs, with the [admin service](docs/admin-service.md).
 
-> Status: release candidates of 0.1.0 are out, on npm and as
-> [installers for Windows](docs/downloads.md). macOS is in beta: it builds and passes its tests, but
-> nobody has used a desk there yet. [docs/BUILD_PLAN.md](docs/BUILD_PLAN.md) says what is done and what is next.
+> Status: 0.1.0 is the first release, on npm and as [installers for Windows](docs/downloads.md). The
+> installers are not signed with Authenticode yet, so Windows warns whoever downloads one. macOS is in
+> beta: it builds and passes its tests, but nobody has used a desk there yet.
+> [docs/BUILD_PLAN.md](docs/BUILD_PLAN.md) says what is done and what is next.
 
 The rest of this page is for working on Qordia itself, which is Rust, on Tauri 2, and TypeScript.
 

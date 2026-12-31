@@ -18,7 +18,7 @@ Each release publishes an image, `ghcr.io/qordia/state-server:<version>`. With [
 below](#settings) in a file, `state.env`, and a Postgres of your own:
 
 ```sh
-docker run --init -p 127.0.0.1:8787:8787 --env-file state.env ghcr.io/qordia/state-server:0.1.0-rc.2
+docker run --init -p 127.0.0.1:8787:8787 --env-file state.env ghcr.io/qordia/state-server:0.1.0
 ```
 
 From a clone of the repository, this builds the service and starts it with a Postgres. Copy

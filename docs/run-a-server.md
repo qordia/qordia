@@ -115,7 +115,7 @@ With Docker, save this as `compose.yaml`:
 ```yaml
 services:
   storage:
-    image: ghcr.io/qordia/storage-server:0.1.0-rc.2
+    image: ghcr.io/qordia/storage-server:0.1.0
     init: true
     restart: unless-stopped
     ports: ['127.0.0.1:8787:8787']

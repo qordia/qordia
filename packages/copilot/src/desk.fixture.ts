@@ -19,6 +19,12 @@ type Model = NonNullable<GatewayEndpoint['model']>;
 /** Opens the chart with what the blotter shares, as a scripted model asks for it. */
 export const OPEN = { name: 'open_app', input: { appId: 'chart', context: AAPL } };
 
+/**
+ * How long a test has whose answer takes the most steps, in ms. The test desk answers on its tick, so
+ * that takes over 4 s on a fast computer, of the 5 s that a test has by default.
+ */
+export const LONG_ANSWER = 20_000;
+
 const CLAUDE: Model = { name: 'claude-opus-5-6', api: 'anthropic-messages' };
 
 /** A desk whose copilot asks `model`. */

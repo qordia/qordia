@@ -3,7 +3,17 @@ import { type Approval, type ModelTurn, scriptedModel } from '@qordia/testing';
 import { describe, expect, it } from 'vitest';
 
 import { Chat, MOST_STEPS, happenings } from './chat';
-import { AAPL, MSFT, OPEN, all, allowing, chatOf, manifest, openDesk } from './desk.fixture';
+import {
+  AAPL,
+  LONG_ANSWER,
+  MSFT,
+  OPEN,
+  all,
+  allowing,
+  chatOf,
+  manifest,
+  openDesk,
+} from './desk.fixture';
 
 const never = new AbortController().signal;
 
@@ -102,7 +112,7 @@ describe('what the apps share', () => {
 });
 
 describe('an answer cut short', () => {
-  it('ends after the most steps, and says so', async () => {
+  it('ends after the most steps, and says so', { timeout: LONG_ANSWER }, async () => {
     const turns = Array.from({ length: MOST_STEPS }, () => ({ calls: [{ name: 'list_windows' }] }));
     const { copilot, model } = await copilotWith([...turns, { text: 'done' }]);
     const chat = await chatOf(copilot);
@@ -152,21 +162,28 @@ describe('an answer cut short', () => {
   });
 });
 
-it('says that it ends after the most steps, whatever reason the server gives', async () => {
-  const calls = Array.from({ length: MOST_STEPS }, () => ({ calls: [{ name: 'list_windows' }] }));
-  const model = scriptedModel(calls);
-  const endpoints = async (request: Request) => {
-    const answer = await (await model(request)).text();
-    expect(answer).toContain('"finish_reason":"tool_calls"');
-    return new Response(answer.replace('"finish_reason":"tool_calls"', '"finish_reason":"stop"'), {
-      headers: { 'content-type': 'text/event-stream' },
-    });
-  };
-  const local = { name: 'local', api: 'openai-chat-completions' as const };
-  const { copilot } = await openDesk(manifest(local), { endpoints });
-  const happened = await all((await chatOf(copilot)).ask('go', never));
-  expect(happened.at(-1)).toEqual({ type: 'end', why: 'limit' });
-});
+it(
+  'says that it ends after the most steps, whatever reason the server gives',
+  { timeout: LONG_ANSWER },
+  async () => {
+    const calls = Array.from({ length: MOST_STEPS }, () => ({ calls: [{ name: 'list_windows' }] }));
+    const model = scriptedModel(calls);
+    const endpoints = async (request: Request) => {
+      const answer = await (await model(request)).text();
+      expect(answer).toContain('"finish_reason":"tool_calls"');
+      return new Response(
+        answer.replace('"finish_reason":"tool_calls"', '"finish_reason":"stop"'),
+        {
+          headers: { 'content-type': 'text/event-stream' },
+        },
+      );
+    };
+    const local = { name: 'local', api: 'openai-chat-completions' as const };
+    const { copilot } = await openDesk(manifest(local), { endpoints });
+    const happened = await all((await chatOf(copilot)).ask('go', never));
+    expect(happened.at(-1)).toEqual({ type: 'end', why: 'limit' });
+  },
+);
 
 it('tells what a chat from before holds as it told it then', async () => {
   const { copilot } = await copilotWith([{ calls: [OPEN] }, { text: 'Done.' }]);

@@ -122,7 +122,7 @@ Each release publishes an image, `ghcr.io/qordia/storage-server:<version>`, with
 four providers above. Give it the same settings. It listens on port 8787:
 
 ```sh
-docker run -p 127.0.0.1:8787:8787 --env-file storage.env ghcr.io/qordia/storage-server:0.1.0-rc.2
+docker run -p 127.0.0.1:8787:8787 --env-file storage.env ghcr.io/qordia/storage-server:0.1.0
 ```
 
 [Run your own server](run-a-server.md#2-start-it-with-a-database) has a `compose.yaml` for it with
@@ -136,7 +136,7 @@ docker build -f packages/storage-server/Dockerfile -t qordia-storage-server .
 For a provider of your own, install it in an image made from this one:
 
 ```dockerfile
-FROM ghcr.io/qordia/storage-server:0.1.0-rc.2
+FROM ghcr.io/qordia/storage-server:0.1.0
 USER root
 RUN npm install my-provider
 USER node
@@ -149,7 +149,7 @@ make, and its [`values.yaml`](../packages/storage-server/chart/values.yaml) says
 
 ```sh
 kubectl create secret generic qordia-storage --from-literal=QORDIA_POSTGRES_URL=postgres://...
-helm install storage oci://ghcr.io/qordia/charts/qordia-storage-server --version 0.1.0-rc.2 \
+helm install storage oci://ghcr.io/qordia/charts/qordia-storage-server --version 0.1.0 \
   --set provider=@qordia/storage-postgres --set secret=qordia-storage \
   --set issuer=https://login.example.com --set audience=qordia.state
 ```
@@ -159,7 +159,7 @@ in the chart's `desks`:
 
 ```sh
 kubectl create configmap qordia-desks --from-file=trading=desks/trading/qordia.json
-helm upgrade storage oci://ghcr.io/qordia/charts/qordia-storage-server --version 0.1.0-rc.2 --reuse-values \
+helm upgrade storage oci://ghcr.io/qordia/charts/qordia-storage-server --version 0.1.0 --reuse-values \
   --set desks.configMap=qordia-desks --set 'desks.names={trading}'
 ```
 

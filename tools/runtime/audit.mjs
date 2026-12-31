@@ -8,11 +8,12 @@ import { qordia } from './programs.mjs';
 
 /** The runtime's audit folder. */
 const AUDIT = join(KEPT, 'audit');
-/** When this test began, as audit files name the start of their run. Process ids are reused. */
+/** When this test began, as audit files name the start of their run. */
 const SINCE = new Date().toISOString().replace(/[-:.]/g, '');
 
 /**
- * The audit files of the run of the runtime, since this test began, that was process `pid`.
+ * The audit files of the last run of the runtime, since this test began, that was process `pid`: Windows
+ * may give two desks of one test the same id.
  * @param {number} pid
  */
 export function auditFiles(pid) {
@@ -20,9 +21,14 @@ export function auditFiles(pid) {
   const name = new RegExp(`^(\\d{8}T\\d{9}Z)-${String(pid)}-(\\d+)\\.ndjson$`);
   const runs = readdirSync(AUDIT).flatMap((file) => {
     const [, start = '', seq = ''] = name.exec(file) ?? [];
-    return start >= SINCE ? [{ file: join(AUDIT, file), seq: Number(seq) }] : [];
+    return start >= SINCE ? [{ file: join(AUDIT, file), start, seq: Number(seq) }] : [];
   });
-  return runs.sort((a, b) => a.seq - b.seq).map(({ file }) => file);
+  const last = runs
+    .map(({ start }) => start)
+    .sort()
+    .at(-1);
+  const files = runs.filter(({ start }) => start === last);
+  return files.sort((a, b) => a.seq - b.seq).map(({ file }) => file);
 }
 
 /**

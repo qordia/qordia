@@ -1,6 +1,6 @@
 {
   "name": "@qordia/platform",
-  "version": "0.1.0-rc.2",
+  "version": "0.1.0",
   "description": "What Qordia adds to FDC3: the desk's windows, user, state, workspaces, notifications and look.",
   "homepage": "https://qordia.app/docs/platform",
   "keywords": [
