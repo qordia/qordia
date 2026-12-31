@@ -14,6 +14,8 @@ export const english = {
   searchWorkspacesAndCommands: 'Search workspaces and commands',
   searchEverything: 'Search apps, workspaces and commands',
   app: 'App',
+  /** A native app whose program cannot start on this computer. */
+  unavailableApp: 'App, unavailable: {reason}',
   workspace: 'Workspace',
   teamWorkspace: 'Team workspace',
   command: 'Command',

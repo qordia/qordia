@@ -31,6 +31,7 @@ own.
 | Move apps from another desktop container | [Move your apps to Qordia](moving-to-qordia.md) |
 | Have an app tell the others what is picked | [FDC3 3.0 in Qordia](fdc3.md) |
 | Have windows snap to each other, or share one as tabs | [Snapped windows and tabs](windows.md) |
+| Start Excel or another program from the desk | [Native apps](native-apps.md) |
 | Keep what users arrange and pick | [Save layouts and state](save-state.md) |
 | Have it follow them to other computers | [Run your own server](run-a-server.md) |
 | Put an AI agent on a desk | [The copilot](copilot.md), and what [agents](agents.md) may do |

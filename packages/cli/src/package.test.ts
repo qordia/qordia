@@ -1,11 +1,13 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
 import { newFolders, withModels, writeFiles } from './desk.fixture';
+import { checkDesk } from './engine';
 import { describeIssues } from './issues';
-import { packageShared } from './package';
+import { filesOf, packageShared } from './package';
 import { signatureOf, writeKey } from './sign';
 
 const newFolder = newFolders('package');
@@ -55,6 +57,35 @@ it('qordia package writes an app that is an npm package, which nothing installs 
   await packageShared(manifest, {});
   const page = 'dist/web/node_modules/@acme/a/dist/index.html';
   expect(existsSync(join(dirname(manifest), page))).toBe(true);
+});
+
+describe('qordia package of a desk with native apps', () => {
+  /** The desk, whose one app is the program at `path`. */
+  function native(path: string): string {
+    const manifest = desk();
+    const app = { appId: 'risk', title: 'Risk', type: 'native', details: { path } };
+    const platform = { id: 'my-desk', name: 'My Desk' };
+    writeFiles(dirname(manifest), {
+      'qordia.json': JSON.stringify({ platform, apps: [app] }),
+      'tools/risk/risk.exe': 'MZ',
+      'tools/risk/app/node_modules/dep/index.js': '',
+      'tools/risk/.env': 'SECRET=1',
+    });
+    return manifest;
+  }
+
+  it("takes the folder of the desk's own program along in an installer, and to no web server", async () => {
+    const manifest = native('./tools/risk/risk.exe');
+    const checked = await checkDesk(readFileSync(manifest), pathToFileURL(manifest).href);
+    const files = filesOf(manifest, checked, join(newFolder(), 'out'));
+    expect(files.map(([from]) => basename(from)).sort()).toEqual(['index.js', 'risk.exe']);
+    await expect(packageShared(manifest, {})).rejects.toThrow(/From a web server, [^]*no programs/);
+  });
+
+  it('says what a desk on a web server needs for them to start', async () => {
+    const notes = await packageShared(native('excel.exe'), {});
+    expect(notes.some((note) => note.includes('AllowedNativeApps'))).toBe(true);
+  });
 });
 
 describe('qordia package', () => {
@@ -145,7 +176,7 @@ describe('qordia package refuses', () => {
       'qordia.json': `{ "platform": { "id": "my-desk", "name": "My Desk" }, "apps": [${app}] }`,
     });
     await expect(packageShared(join(folder, 'qordia.json'), {})).rejects.toThrow(
-      /opens a page in the desk's own folder/,
+      /names a file in the desk's own folder/,
     );
   });
 

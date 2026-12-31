@@ -21,6 +21,8 @@ export interface Desk {
 /** What the dock shows of the apps now. */
 export interface State extends Shows {
   open: readonly WindowInfo[];
+  /** The desk's apps as last looked at: which can start on this computer changes. */
+  apps: readonly DeskApp[];
   /** The apps the user pinned, also those the desk does not have now, once the dock has read them. */
   pins: readonly string[] | undefined;
   /** The app whose windows, and the button that pins it, show beside its button. */
@@ -37,10 +39,12 @@ export const CLOSED = { expanded: undefined, picking: undefined, menu: false };
 /** A dock that shows nothing yet, as it has not read its settings. */
 export const NOTHING: State = {
   open: [],
+  apps: [],
   pins: undefined,
   showMenu: false,
   showApps: false,
   pinning: false,
+  markUnavailable: false,
   showWindows: false,
   showChannels: false,
   ...CLOSED,
@@ -93,13 +97,15 @@ function pinsOf({ pinning, pins }: State): State['pins'] {
 }
 
 /** The app `appId` as the dock shows it now. */
-export function shownApp({ apps }: Desk, state: State, appId: string): ShownApp {
+export function shownApp(state: State, appId: string): ShownApp {
   const pins = pinsOf(state);
   const windows = windowsOf(state, appId);
-  const title = apps.find((app) => app.appId === appId)?.title ?? windows[0]?.title ?? appId;
+  const app = state.apps.find((it) => it.appId === appId);
+  const title = app?.title ?? windows[0]?.title ?? appId;
   const more = windows.length > 0 || pins !== undefined;
   const expanded = more && state.expanded === appId;
-  return { appId, title, windows, pinned: pins?.includes(appId), expanded };
+  const unavailable = state.markUnavailable ? app?.unavailable : undefined;
+  return { appId, title, windows, pinned: pins?.includes(appId), expanded, unavailable };
 }
 
 /** The apps the dock's bar shows, the pinned ones first, without those that only its menu has. */
@@ -109,5 +115,5 @@ export function shownApps(desk: Desk, state: State): ShownApp[] {
   const listed = state.showMenu ? unsorted(desk) : apps;
   const others = [...(state.showApps ? listed : []), ...(state.showWindows ? state.open : [])];
   const ids = new Set([...pinned, ...others.map(({ appId }) => appId)]);
-  return [...ids].map((appId) => shownApp(desk, state, appId));
+  return [...ids].map((appId) => shownApp(state, appId));
 }

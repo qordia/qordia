@@ -216,6 +216,12 @@ jobs:
         if: runner.os == 'Windows'
         run: pnpm test:extensions
 
+      # Programs on the computer that a desk starts, and the policy that says which.
+      # docs/native-apps.md
+      - name: Native apps
+        if: runner.os == 'Windows'
+        run: pnpm test:native
+
       # Pages that crash, hang or lose their processes come back. docs/resilience.md
       - name: Resilience
         if: runner.os == 'Windows'

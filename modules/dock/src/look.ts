@@ -8,7 +8,14 @@ import { STEP } from './unfold';
 /** The settings that place the dock. */
 export const PLACING = ['position', 'size', 'reserve', 'autoHide'] as const;
 /** The settings of what the dock shows of the apps. */
-export const APPS = ['showMenu', 'showApps', 'pinning', 'showWindows', 'showChannels'] as const;
+export const APPS = [
+  'showMenu',
+  'showApps',
+  'pinning',
+  'markUnavailable',
+  'showWindows',
+  'showChannels',
+] as const;
 /** Every setting the dock reads. */
 export const SETTINGS = [...PLACING, ...APPS, 'showTools'] as const;
 

@@ -41,12 +41,17 @@ export interface CheckedDesk {
   readonly id: string;
   /** Its `platform.name`. */
   readonly name: string;
-  /** The files, and folders ending in `/`, of this computer that it names, as `file:` URLs. */
-  readonly local: readonly { path: string; url: string; page?: string }[];
+  /**
+   * The files, and folders ending in `/`, of this computer that it names, as `file:` URLs: of an app's
+   * folder, also the `entry` that opens from it, a page or, where it is a `program`'s, that.
+   */
+  readonly local: readonly { path: string; url: string; entry?: string; program: boolean }[];
   /** The npm packages it names that the runtime does not hold. */
   readonly packages: readonly { path: string; name: string }[];
   /** The ids of the endpoints that its agents may not reach, as it is loaded from the network. */
   readonly unreachable: readonly string[];
+  /** Whether it has native apps, whose programs only the runtime can look for. */
+  readonly natives: boolean;
 }
 
 /** The desk's manifest `bytes`, read as the runtime reads it from `location`, a URL. */

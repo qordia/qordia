@@ -4,6 +4,7 @@ import {
   type Position,
   type Size,
   type SnapTo,
+  type StartedApp,
   type WindowEvent,
   type WindowInfo,
   type WindowSide,
@@ -41,10 +42,17 @@ export interface OpenOptions extends Placement {
   tabWith?: string;
 }
 
-/** An app of the desk, as FDC3 describes it, and the categories its manifest entry gives. */
+/** An app of the desk, as FDC3 describes it, and what FDC3 has no field for. */
 export interface DeskApp extends AppMetadata {
   /** Such as `market data` or `charts`, as the desk writes them; none if it gives none. */
   categories?: string[];
+  /** Whether it is a native app: a program on this computer, which has its own windows. */
+  native?: true;
+  /**
+   * Why a native app cannot start on this computer, for people, if the desk knows: its program is not
+   * there, or policy does not allow it. The desk looks as it starts, and each time the app is opened.
+   */
+  unavailable?: string;
 }
 
 /**
@@ -58,12 +66,20 @@ export interface DeskApp extends AppMetadata {
  */
 export interface Windows {
   /**
-   * The desk's apps that open in windows, in its manifest's order, as FDC3 describes them: id,
-   * title, icons and the rest, with their categories. Needs the `apps.launch` permission.
+   * The desk's apps that `open` takes, in its manifest's order, as FDC3 describes them: id, title,
+   * icons and the rest, with their categories. Needs the `apps.launch` permission.
    */
   apps(): Promise<DeskApp[]>;
-  /** Opens a window of `appId`. Needs the `apps.launch` permission. */
-  open(appId: string, options?: OpenOptions): Promise<WindowInfo>;
+  /**
+   * Opens a window of `appId`, or starts it if it is a native app, which `native` in the answer tells.
+   * Needs the `apps.launch` permission.
+   *
+   * A native app has windows of its own, so it takes no options, is not in `list`, and no other call here
+   * takes its instance. It rejects with the code `permission_denied` if policy does not allow its program,
+   * `not_found` if that is not there, `unavailable` if Windows does not start it, and `limit_exceeded` if
+   * the desk runs 32.
+   */
+  open(appId: string, options?: OpenOptions): Promise<WindowInfo | StartedApp>;
   close(instanceId: string): Promise<void>;
   /**
    * Moves a window. With `group`, the windows snapped to it move along, and this app has to control them

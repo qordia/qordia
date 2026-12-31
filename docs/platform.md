@@ -27,6 +27,9 @@ An app controls its own windows. It needs `apps.launch` in its
 `AppMetadata` with each app's `categories`) and open windows,
 and `windows.manage` to list, control and hear of other apps'.
 
+`windows.open()` also starts [native apps](native-apps.md#open-one-from-an-app), programs on the computer with
+windows of their own. It then resolves with a `StartedApp`, which has `native: true`, in place of a window.
+
 ## Open an app at a route
 
 An app with several views, each at an address of its own, opens a window at one of them with `route`:

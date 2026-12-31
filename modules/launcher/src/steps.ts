@@ -106,13 +106,9 @@ export async function everything(ctx: Context): Promise<Step> {
     searches.workspaces ? workspaces.list().catch(none('list the workspaces')) : undefined,
     searches.commands ? commands.list().catch(none('list the commands')) : undefined,
   ]);
-  const opens = (
-    title: string,
-    kind: keyof typeof english,
-    open: () => Promise<unknown>,
-  ): Found => ({
+  const opens = (title: string, detail: string, open: () => Promise<unknown>): Found => ({
     title,
-    detail: strings.text(kind),
+    detail,
     doing: strings.text('opening', { title }),
     run: async () => {
       await open();
@@ -124,15 +120,21 @@ export async function everything(ctx: Context): Promise<Step> {
     list: (typed) => holding(found, typed),
   };
   const found = [
-    ...apps.map(({ appId, title }) => opens(title ?? appId, 'app', () => windows.open(appId))),
+    ...apps.map(({ appId, title, unavailable: reason }) => {
+      const detail =
+        reason === undefined ? strings.text('app') : strings.text('unavailableApp', { reason });
+      return opens(title ?? appId, detail, () => windows.open(appId));
+    }),
     ...(saved ?? []).map(({ name, team }) =>
-      opens(name, team ? 'teamWorkspace' : 'workspace', () => workspaces.restore(name)),
+      opens(name, strings.text(team ? 'teamWorkspace' : 'workspace'), () =>
+        workspaces.restore(name),
+      ),
     ),
     // Without the list, saving could replace a workspace and not say so.
     ...(saved === undefined ? [] : managing(ctx, saved, step)),
     ...runnable
       .filter((command) => command.module !== module.id)
-      .map(({ id, title }) => opens(title, 'command', () => commands.execute(id))),
+      .map(({ id, title }) => opens(title, strings.text('command'), () => commands.execute(id))),
   ];
   return step;
 }

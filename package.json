@@ -31,6 +31,7 @@
     "test:bridge": "node tools/bridge/run.mjs",
     "test:create": "node tools/release/pack.mjs target/release-test --build && node tools/create/run.mjs target/release-test",
     "test:mcp": "pnpm --filter @qordia/cli... build && node tools/mcp/run.mjs",
+    "test:native": "pnpm --filter @qordia/cli... build && node tools/native/run.mjs",
     "test:launcher": "pnpm --filter @qordia/cli... build && node tools/launcher/run.mjs",
     "test:extensions": "pnpm --filter @qordia/cli... build && node tools/extensions/run.mjs",
     "test:protection": "node tools/protection/run.mjs",

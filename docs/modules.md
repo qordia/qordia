@@ -599,6 +599,7 @@ Its settings, each of which applies as it changes:
 | `showMenu` | `false` leaves out the menu, so that each app has a button whatever its categories | `true` |
 | `showApps` | `false` leaves out the apps that are neither pinned nor open. The menu still has them | `true` |
 | `pinning` | `false` leaves out the pin buttons, and the pinned apps are no longer first | `true` |
+| `markUnavailable` | `false` shows the [native apps](native-apps.md) that cannot start on this computer like the others, not dimmed and with no reason in their names. The user is still told as they open one | `true` |
 | `showWindows` | `false` makes the dock a launcher only: it does not say which apps are open, and a button always opens another window | `true` |
 | `showChannels` | `true` puts a ring after each window's button, in its channel's colour with its number in it, or after the app's button if that has one window. Pressing the ring shows the channels to put the window on. A desk that runs on macOS turns it on, as windows have no channel menu there | `false` |
 | `showTools` | `false` leaves out the modules' dock items | `true` |

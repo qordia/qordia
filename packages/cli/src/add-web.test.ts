@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { addApp, addModule } from './add-web';
+import { addApp, addModule, addNative } from './add-web';
 import { moduleId } from './adding';
 import { newFolders, plainDesk, readJson as read, withModels } from './desk.fixture';
 import { validateDesk } from './validate';
@@ -51,6 +51,27 @@ describe('qordia add app', () => {
     );
     expect(readFileSync(listed, 'utf8')).toBe(before);
     expect(existsSync(join(dirname(listed), 'apps'))).toBe(false);
+  });
+});
+
+describe('qordia add app --native', () => {
+  it('lists the program, and writes nothing else', async () => {
+    const manifest = desk();
+    const path = String.raw`%ProgramFiles%\Acme\risk.exe`;
+    expect(await addNative('risk-monitor', path, manifest)).toHaveLength(1);
+    const entry = { appId: 'risk-monitor', title: 'Risk Monitor', type: 'native' };
+    expect(read(manifest)).toMatchObject({ apps: [{ ...entry, details: { path } }] });
+    expect(existsSync(join(dirname(manifest), 'apps'))).toBe(false);
+    expect(await validateDesk(manifest)).toEqual([]);
+  });
+
+  it('refuses a program that no desk starts', async () => {
+    const manifest = desk();
+    const before = readFileSync(manifest, 'utf8');
+    await expect(addNative('shell', 'cmd.exe', manifest)).rejects.toThrow(
+      /would not open with the app shell[^]*shell/,
+    );
+    expect(readFileSync(manifest, 'utf8')).toBe(before);
   });
 });
 

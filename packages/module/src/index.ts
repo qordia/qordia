@@ -32,6 +32,7 @@ export {
   type SettingInfo,
   type ShortcutInfo,
   type Size,
+  type StartedApp,
   type ThemeMode,
   type ThemeState,
   type WindowInfo,

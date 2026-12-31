@@ -61,9 +61,9 @@ function keepingKeyboard(element: HTMLElement, draw: () => void): void {
  * one that pins the app.
  */
 export function appButtons(ctx: Context, desk: Desk): Apps {
-  const { strings, windows } = ctx;
+  const { strings } = ctx;
   const element = group(strings.text('apps'));
-  const state: State = { ...NOTHING };
+  const state: State = { ...NOTHING, apps: desk.apps };
   const change = (to: Partial<State>): void => {
     Object.assign(state, to);
     const shown = shownApps(desk, state);
@@ -73,9 +73,10 @@ export function appButtons(ctx: Context, desk: Desk): Apps {
     });
     const offered = hasMenu(desk, state);
     state.menu &&= offered;
-    menu.show(offered, state.menu, ({ appId }) => shownApp(desk, state, appId));
+    menu.show(offered, state.menu, ({ appId }) => shownApp(state, appId));
   };
-  const acts = actsOn(ctx, state, change);
+  const { refresh, listAgain } = looking(ctx, desk, state, change);
+  const acts = actsOn(ctx, state, change, opening(ctx, desk, change, listAgain));
   const menu = appsMenu(strings, desk, {
     turn(open) {
       change({ ...CLOSED, menu: open });
@@ -104,15 +105,12 @@ export function appButtons(ctx: Context, desk: Desk): Apps {
   return {
     element,
     menu,
-    show({ showMenu, showApps, pinning, showWindows, showChannels }) {
-      const shows: Shows = { showMenu, showApps, pinning, showWindows, showChannels };
-      if (APPS.some((name) => shows[name] !== state[name])) {
-        change(shows);
+    show(look) {
+      if (APPS.some((name) => look[name] !== state[name])) {
+        change(Object.fromEntries(APPS.map((name) => [name, look[name]])));
       }
     },
-    refresh: serially(async () => {
-      change(opened(state, await windows.list()));
-    }, failed('list the open windows')),
+    refresh,
     pins(kept) {
       change({ pins: idsIn(kept) });
     },
@@ -154,16 +152,60 @@ interface Acts {
   pin: (appId: string, pinned: boolean) => void;
 }
 
+/**
+ * What looks again at the open windows and at the native apps, and what looks only at those, as the desk
+ * finds out later which of them can start here.
+ */
+function looking(
+  { windows }: Context,
+  { apps }: Desk,
+  state: State,
+  change: (to: Partial<State>) => void,
+): { refresh: () => void; listAgain: () => void } {
+  const look = serially(async () => {
+    change(opened(state, await windows.list()));
+  }, failed('list the open windows'));
+  const natives = apps.some(({ native }) => native);
+  const list = serially(async () => {
+    change({ apps: await windows.apps() });
+  }, failed('list the apps'));
+  const listAgain = natives ? list : () => undefined;
+  const refresh = (): void => {
+    look();
+    listAgain();
+  };
+  return { refresh, listAgain };
+}
+
+/** What opens an app, tells the user why if it does not open, and then looks at the apps with `listAgain`. */
+function opening(
+  { notifications, strings, windows }: Context,
+  { apps }: Desk,
+  change: (to: Partial<State>) => void,
+  listAgain: () => void,
+): Acts['launch'] {
+  return (appId) => {
+    change(CLOSED);
+    const { title = appId } = apps.find((app) => app.appId === appId) ?? {};
+    windows
+      .open(appId)
+      .catch(async (error: unknown) => {
+        failed(`open ${appId}`)(error);
+        const why = error instanceof Error ? { body: error.message } : {};
+        await notifications.create({ title: strings.text('notOpened', { app: title }), ...why });
+      })
+      .catch(failed('say why an app did not open'))
+      .finally(listAgain);
+  };
+}
+
 function actsOn(
   { windows, state: kept }: Context,
   state: State,
   change: (to: Partial<State>) => void,
+  launch: Acts['launch'],
 ): Acts {
   let pinning = Promise.resolve();
-  const launch = (appId: string): void => {
-    change(CLOSED);
-    windows.open(appId).catch(failed(`open ${appId}`));
-  };
   const focus = ({ instanceId }: WindowInfo): void => {
     change(CLOSED);
     windows.focus(instanceId).catch(failed('bring a window to the front'));

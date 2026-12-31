@@ -131,26 +131,26 @@ Approved 31 Dec 2026. ADR 0031 has the reasons. Where this differs from "Design"
 
 ### Tasks
 
-- [ ] Schema, codegen, manifest checks with a path and a fix for each problem, and a fuzz target for the argument parser.
-- [ ] `AppSource::Native`. `AppSource::has_windows()` answers several questions at once today (is it launchable, does it need the bridge, does the page get an origin). Split it by what each caller asks, so none treats a native app as a web app.
-- [ ] `qordia-policy` decisions, the ADMX, macOS profile and sample from codegen.
-- [ ] Authenticode check in `qordia-sys-windows`. Hold the file open against writes from the check until it has started, so it cannot be swapped in between.
-- [ ] The changes to `Processes` and `Launcher` above, and their fakes.
-- [ ] `windows.apps()`, the dock and the launcher list native apps, each with whether it can start here and why not.
-- [ ] CLI: `qordia add app <name> --native <path>`. `qordia validate` checks the entry, and `qordia doctor` says if the program is missing or policy refuses it.
-- [ ] `tools/native`: a small test program built from the repo, and `pnpm test:native`, which starts it on the real runtime.
-- [ ] An ADR, docs (`manifest.md`, `policy.md`, `it.md`, a new `native-apps.md`) and the site.
+- [x] Schema, codegen, manifest checks with a path and a fix for each problem, and a fuzz target for the argument parser.
+- [x] `AppSource::Native`. `AppSource::has_windows()` answers several questions at once today (is it launchable, does it need the bridge, does the page get an origin). Split it by what each caller asks, so none treats a native app as a web app.
+- [x] `qordia-policy` decisions, the ADMX, macOS profile and sample from codegen.
+- [x] Authenticode check in `qordia-sys-windows`. Hold the file open against writes from the check until it has started, so it cannot be swapped in between.
+- [x] The changes to `Processes` and `Launcher` above, and their fakes.
+- [x] `windows.apps()`, the dock and the launcher list native apps, each with whether it can start here and why not.
+- [x] CLI: `qordia add app <name> --native <path>`. `qordia validate` checks the entry, and `qordia doctor` says if the program is missing or policy refuses it.
+- [x] `tools/native`: a small test program built from the repo, and `pnpm test:native`, which starts it on the real runtime.
+- [x] An ADR, docs (`manifest.md`, `policy.md`, `it.md`, a new `native-apps.md`) and the site.
 
 ### Acceptance
 
-- [ ] A desk from a file starts the test program from the dock with its arguments, exactly as listed, including spaces, quotes and non-ASCII.
-- [ ] A desk from a URL starts nothing without `AllowedNativeApps`, and starts a listed program with it once policy trusts the desk.
-- [ ] A program with a changed byte fails a `publisher:` rule.
-- [ ] A `.cmd`, a path that leaves the desk's folder through a link, and a bare name found only in `HKCU` or on the PATH are each refused.
-- [ ] Quitting the desk leaves the program running with unsaved work intact, unless `closeWithDesk`.
-- [ ] A program whose launcher exits still counts as running until its real process ends.
-- [ ] With `BridgeEnabled` off, native apps still start and extensions still do not.
-- [ ] A page cannot pass a path or an argument by any call (test the platform API and FDC3).
+- [x] A desk from a file starts the test program from the dock with its arguments, exactly as listed, including spaces, quotes and non-ASCII.
+- [x] A desk from a URL starts nothing without `AllowedNativeApps`, and starts a listed program with it once policy trusts the desk.
+- [x] A program with a changed byte fails a `publisher:` rule.
+- [x] A `.cmd`, a path that leaves the desk's folder through a link, and a bare name found only in `HKCU` or on the PATH are each refused.
+- [x] Quitting the desk leaves the program running with unsaved work intact, unless `closeWithDesk`.
+- [x] A program whose launcher exits still counts as running until its real process ends.
+- [x] With `BridgeEnabled` off, native apps still start and extensions still do not.
+- [x] A page cannot pass a path or an argument by any call (test the platform API and FDC3).
 
 ### Prompt
 

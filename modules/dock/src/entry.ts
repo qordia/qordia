@@ -19,6 +19,8 @@ export interface ShownApp {
   pinned: boolean | undefined;
   /** Whether its windows, and the button that pins it, show beside its button. */
   expanded: boolean;
+  /** Why it cannot start on this computer, if the desk knows. */
+  unavailable: string | undefined;
 }
 
 /** What goes beside an app's button, by window, and what its buttons do. */
@@ -35,16 +37,22 @@ export interface RowParts {
   badge: (window: WindowInfo) => Channel | undefined;
 }
 
-/** Has `button`, of the app `app`, say whether that is open, by name and by the line under it. */
+/**
+ * Has `button`, of the app `app`, say whether that is open, by name and by the line under it, or why it
+ * cannot start here.
+ */
 export function mark(strings: OwnStrings, button: HTMLElement, app: ShownApp): void {
-  const { title, windows } = app;
+  const { title, windows, unavailable } = app;
   const count = windows.length;
+  button.toggleAttribute('data-unavailable', unavailable !== undefined);
   const [open, name] =
     count > 1
       ? ['several', strings.text('appWindows', { app: title, count })]
       : count === 1
         ? ['one', strings.text('appOpen', { app: title })]
-        : ['none', title];
+        : unavailable === undefined
+          ? ['none', title]
+          : ['none', strings.text('appUnavailable', { app: title, reason: unavailable })];
   button.dataset['open'] = open;
   relabel(button, name);
 }
