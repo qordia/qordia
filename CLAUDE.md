@@ -158,6 +158,17 @@ The AI milestones (AI0 to AI9 in docs/BUILD_PLAN.md) put agents on the desk. Eac
 - **Bounded.** Each limit is in `qordia-core`'s `limits.rs`, with a boundary test.
 - **Zero compile.** Agents run in pages or on Node.js.
 
+## Native app milestones
+NA1 to NA7 in docs/NATIVE_APPS_PLAN.md let desks start native programs, and apps call each other directly. Each follows these rules; that file has them in full.
+- A native app is an app entry of `type` `native`. It uses the same `Processes` port, bridge, FDC3 agent, permissions and audit as everything else. Never add a second launcher or, unless NA6 is approved, a second transport. The bridge carries FDC3's messages and Qordia's platform calls and events (`qordiaCallRequest`, `qordiaCallResponse`, `qordiaEvent`), and no third kind.
+- Pages ask for an app id. Only the manifest names a program, and only machine policy lets a desk from the network start one.
+- Start programs directly with a list of arguments, never through a shell, a script or a shortcut, and never elevated.
+- A context put into arguments is untrusted input: one placeholder never makes more than one argument or an option.
+- Ask windows to close; never end a native app's process unless its entry says `closeWithDesk`.
+- Audit records name the program, never its arguments.
+- FDC3 is the default between apps. Services (NA7) are for direct calls between apps written to work together. They are platform commands and events, never part of `window.fdc3`, and an app provides or uses only those its entry lists.
+- Windows first. Desk authors never compile anything.
+
 ## FDC3 3.0 in later milestones
 - All FDC3 wire mapping goes through the one shared codec, for every transport.
 - M5: workspace snapshots store channel contexts with their FDC3 `ContextMetadata`, and restore respects cleared contexts.
