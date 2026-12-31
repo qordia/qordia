@@ -287,7 +287,7 @@ pub struct AuditPolicy {
     ///The names of the settings set, never their values.
     pub settings: ::std::vec::Vec<::std::string::String>,
 }
-///The program behind an agent's connection, as far as the desk can tell.
+///A program on the computer, as far as the desk can tell.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Default, Eq, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct AuditProgram {
@@ -348,7 +348,7 @@ pub struct AuditRecord {
     ///Desks only: the hash of the record before it in the run, or 64 zeros for the run's first.
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub prev: ::std::option::Option<::std::string::String>,
-    ///The program that an agent runs in, outside the desk: `approval.asked` and `approval.answered` about letting it in, and `agent.connected`.
+    ///The program that it is about. Of an agent, the one that it runs in, outside the desk: `approval.asked` and `approval.answered` about letting it in, and `agent.connected`. Of a native app, its own: `app.launched`, `app.closed` and `app.rejected`, never with its arguments.
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub program: ::std::option::Option<AuditProgram>,
     ///Why, as Qordia explains it, with anything that looks like a secret replaced by [redacted]. At most 1024 characters. A storage service gives only the code.
@@ -579,6 +579,8 @@ pub enum AuditType {
     AppLaunched,
     #[serde(rename = "app.closed")]
     AppClosed,
+    #[serde(rename = "app.rejected")]
+    AppRejected,
     #[serde(rename = "window.unprotected")]
     WindowUnprotected,
     #[serde(rename = "page.failed")]
@@ -637,6 +639,7 @@ impl ::std::fmt::Display for AuditType {
             Self::ApprovalAnswered => f.write_str("approval.answered"),
             Self::AppLaunched => f.write_str("app.launched"),
             Self::AppClosed => f.write_str("app.closed"),
+            Self::AppRejected => f.write_str("app.rejected"),
             Self::WindowUnprotected => f.write_str("window.unprotected"),
             Self::PageFailed => f.write_str("page.failed"),
             Self::RuntimeRestarted => f.write_str("runtime.restarted"),
@@ -685,6 +688,7 @@ impl ::std::str::FromStr for AuditType {
             "approval.answered" => Ok(Self::ApprovalAnswered),
             "app.launched" => Ok(Self::AppLaunched),
             "app.closed" => Ok(Self::AppClosed),
+            "app.rejected" => Ok(Self::AppRejected),
             "window.unprotected" => Ok(Self::WindowUnprotected),
             "page.failed" => Ok(Self::PageFailed),
             "runtime.restarted" => Ok(Self::RuntimeRestarted),

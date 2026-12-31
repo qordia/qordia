@@ -36,3 +36,4 @@ to the crates, to which may depend on which, or to the engineering standards nee
 | [0028](0028-dock-menus-and-channels-on-windows.md) | Menus in the dock, and the channel on each window |
 | [0029](0029-the-reference-copilot.md) | The reference copilot, and endpoints that name their model |
 | [0030](0030-tabs-and-snapped-windows.md) | Tabs and snapped windows |
+| [0031](0031-native-apps.md) | Native apps: which programs a desk starts, and how |

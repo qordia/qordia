@@ -134,7 +134,7 @@ impl Runtime {
             return;
         }
         // If the user signed out and quit, a later tick quits, so that the provider hears of the one.
-        if self.end_session() {
+        if self.end_session() || self.waits_for_natives() {
             return;
         }
         let mut leaving = lock(&self.leaving);

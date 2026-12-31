@@ -8,11 +8,10 @@ use qordia_adapter_audit::LocalFolder;
 use qordia_adapter_bridge::{Clients, Launcher, Programs, Server, forget_bridge_file, open};
 use qordia_adapter_http::SystemClock;
 use qordia_adapter_tauri::desk_ends;
-use qordia_auth::Entropy;
 use qordia_core::{AppId, lock};
 use qordia_manifest::Manifest;
 use qordia_policy::Policies;
-use qordia_runtime::{Bridge as BridgePort, Processes, Runtime};
+use qordia_runtime::{Bridge as BridgePort, Runtime};
 use qordia_types::BridgeDesk;
 use tauri::{App, AppHandle, Manager, RunEvent};
 
@@ -23,14 +22,14 @@ pub(crate) struct Bridge {
 }
 
 impl Bridge {
-    /// The bridge of `manifest`'s desk, whose programs get secrets from `entropy`, unless it has
-    /// no app of `type` `other` and no extension, `policies` close the bridge, or the runtime has
-    /// no folder for its file among what it `kept`.
+    /// The bridge of `manifest`'s desk, whose extensions `launcher` starts, unless it has no app of
+    /// `type` `other` and no extension, `policies` close the bridge, or the runtime has no folder for
+    /// its file among what it `kept`.
     pub(crate) fn of(
         manifest: &Manifest,
         policies: &Policies,
         kept: &LocalFolder,
-        entropy: Arc<dyn Entropy>,
+        launcher: Arc<Launcher>,
     ) -> Option<Self> {
         let folder = kept.bridge()?;
         // A desk that crashed with its bridge open left its file behind, naming a port that may
@@ -45,7 +44,6 @@ impl Bridge {
             id: manifest.desk_id().to_owned(),
             name: manifest.platform().name.clone(),
         };
-        let launcher = Arc::new(Launcher::new(entropy));
         let programs = Programs {
             desk,
             apps,
@@ -59,11 +57,6 @@ impl Bridge {
     /// The runtime's `Bridge` port.
     pub(crate) fn port(&self) -> Arc<dyn BridgePort> {
         self.clients.clone()
-    }
-
-    /// The runtime's `Processes` port, which starts the programs of extensions.
-    pub(crate) fn processes(&self) -> Arc<dyn Processes> {
-        self.programs.launcher.clone()
     }
 }
 

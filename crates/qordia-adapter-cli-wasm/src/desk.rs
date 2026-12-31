@@ -2,7 +2,8 @@
 //! copies, and what `qordia validate` reports.
 
 use qordia_manifest::{
-    AppSource, Issue, Manifest, ModuleEntry, ModuleSource, key_path, ships_with_runtime,
+    AppSource, Issue, Manifest, ModuleEntry, ModuleSource, Native, NativePath, key_path,
+    ships_with_runtime,
 };
 use serde::Serialize;
 use url::Url;
@@ -22,6 +23,8 @@ pub(crate) struct Desk {
     packages: Vec<Package>,
     /// The ids of the endpoints that its agents may not reach, as it is loaded from the network.
     unreachable: Vec<String>,
+    /// Whether it has native apps, whose programs only the runtime can look for.
+    natives: bool,
 }
 
 /// A problem, at the JSON path `path`.
@@ -50,9 +53,11 @@ impl From<&Issue> for Found {
 struct Local {
     path: String,
     url: String,
-    /// The page an app's folder opens at, as a `file:` URL.
+    /// The page that an app's folder opens at, or the program that starts from it, as a `file:` URL.
     #[serde(skip_serializing_if = "Option::is_none")]
-    page: Option<String>,
+    entry: Option<String>,
+    /// Whether the folder is a program's, which may need the npm packages in it.
+    program: bool,
 }
 
 /// An npm package, at the JSON path `path`.
@@ -93,8 +98,15 @@ fn named(manifest: &Manifest) -> Desk {
         desk.file("platform.icon".to_owned(), icon);
     }
     for (i, app) in manifest.apps().iter().enumerate() {
-        if let AppSource::Bundle { root, entry } = &app.source {
-            desk.bundle(format!("apps[{i}].details.url"), root, entry);
+        match &app.source {
+            AppSource::Bundle { root, entry } => {
+                desk.bundle(format!("apps[{i}].details.url"), root, entry);
+            }
+            AppSource::Native(native) => {
+                desk.natives = true;
+                desk.program(format!("apps[{i}].details.path"), native);
+            }
+            AppSource::Remote(_) | AppSource::Bridge => {}
         }
     }
     for (i, category) in manifest.categories().iter().enumerate() {
@@ -140,14 +152,15 @@ impl Desk {
             self.local.push(Local {
                 path,
                 url,
-                page: None,
+                entry: None,
+                program: false,
             });
         }
     }
 
     /// An app's folder, `root`, which opens at `entry`.
     fn bundle(&mut self, path: String, root: &Url, entry: &str) {
-        let page = root
+        let entry = root
             .join(entry.trim_start_matches('/'))
             .ok()
             .map(|mut page| {
@@ -156,7 +169,27 @@ impl Desk {
                 page.into()
             });
         let url = root.to_string();
-        self.local.push(Local { path, url, page });
+        self.local.push(Local {
+            path,
+            url,
+            entry,
+            program: false,
+        });
+    }
+
+    /// The folder of the program of `native`, if that is in the desk's: it may need the files beside it.
+    fn program(&mut self, path: String, native: &Native) {
+        if let NativePath::InDesk(program) = &native.path
+            && let Ok(folder) = program.join("./")
+        {
+            let (url, entry) = (folder.into(), Some(program.to_string()));
+            self.local.push(Local {
+                path,
+                url,
+                entry,
+                program: true,
+            });
+        }
     }
 
     /// The module or extension that `entry`, at `path`, lists, and the icons it gives its dock items.
@@ -240,13 +273,34 @@ mod tests {
             .map(|l| (l["path"].as_str().unwrap(), l["url"].as_str().unwrap()))
             .collect();
         assert_eq!(paths, local);
-        let page = &desk["local"][1]["page"];
-        assert_eq!(page, "file:///C:/desk/apps/a/dist/index.html");
+        let entry = &desk["local"][1]["entry"];
+        assert_eq!(entry, "file:///C:/desk/apps/a/dist/index.html");
         let packages = json!([
             { "path": "modules[2].source", "name": "@acme/audit" },
             { "path": "theme.source", "name": "@acme/theme" }
         ]);
         assert_eq!(desk["packages"], packages);
+    }
+
+    #[test]
+    fn a_native_app_of_the_desks_own_names_the_folder_of_its_program() {
+        let native = |id: &str, path: &str| {
+            let details = json!({ "path": path });
+            json!({ "appId": id, "title": id, "type": "native", "details": details })
+        };
+        let manifest = json!({
+            "platform": { "id": "d", "name": "D" },
+            "apps": [native("risk", "./tools/risk/risk.exe"), native("excel", "excel.exe")],
+        });
+        let desk = read(&manifest, "file:///C:/desk/qordia.json");
+        let local = json!([{
+            "path": "apps[0].details.path",
+            "url": "file:///C:/desk/tools/risk/",
+            "entry": "file:///C:/desk/tools/risk/risk.exe",
+            "program": true,
+        }]);
+        assert_eq!(desk["local"], local);
+        assert_eq!(desk["natives"], true);
     }
 
     #[test]

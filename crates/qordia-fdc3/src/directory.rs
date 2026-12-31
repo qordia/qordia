@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use qordia_core::{AppId, InstanceId, without_directory};
+use qordia_core::{AppId, InstanceId, find_app};
 use qordia_manifest::App;
 use qordia_modules::Module;
 use qordia_types::fdc3::{AppIdentifier, AppMetadata, Icon, Image};
@@ -77,17 +77,10 @@ impl Directory {
         &self.apps
     }
 
-    /// The app or module `app_id`, or `None` when the desk has none. An id with its directory,
-    /// as in `chart@apps.acme.example`, and one without name the same app, unless another app has
-    /// exactly the id asked for. No module has an app's id with or without its directory.
+    /// The app or module `app_id`, with its directory or without, or `None` when the desk has none. No
+    /// module has an app's id with or without its directory.
     pub(crate) fn find(&self, app_id: &str) -> Option<&Listing> {
-        let find = |same: fn(&str, &str) -> bool| {
-            let mut apps = self.apps.iter();
-            apps.find(|app| same(app.id.as_str(), app_id))
-        };
-        find(|id, wanted| id == wanted).or_else(|| {
-            find(|id, wanted| without_directory(id) == wanted || id == without_directory(wanted))
-        })
+        find_app(&self.apps, |app| &app.id, app_id)
     }
 
     /// The metadata of one instance of `app`, or `None` when the desk has no such app or

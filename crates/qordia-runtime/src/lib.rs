@@ -68,8 +68,8 @@ pub use outbound::{Credential, Outbound, OutboundError, OutboundId, OutboundRepo
 #[cfg(not(target_arch = "wasm32"))]
 pub use pinned::forget_unpinned;
 #[cfg(not(target_arch = "wasm32"))]
-pub use policy::{admit_runtime, read_policy};
-pub use processes::{Ended, Processes, Program};
+pub use policy::{admit_runtime, native_rules, read_policy};
+pub use processes::{Became, Ended, News, NotStarted, Processes, Program};
 #[cfg(not(target_arch = "wasm32"))]
 pub use releases::{
     Launched, Opened, Outcome, ReleaseError, Releases, Removal, Runs, Runtimes, Start, Update,
@@ -81,9 +81,10 @@ pub use runtime::{
 };
 #[cfg(not(target_arch = "wasm32"))]
 pub use startup::{
-    Installed, KeyChange, LINK_SCHEME, ManifestSource, StartupError, check_headless,
-    check_headless_modules, dev_flag, diagnostics_file, from_launcher, headless_flag, key_change,
-    manifest_source, other_runtime, policy_file, rollback_flag, sign_in_link,
+    Installed, KeyChange, LINK_SCHEME, ManifestSource, StartupError, check_apps_flag,
+    check_headless, check_headless_modules, dev_flag, diagnostics_file, from_launcher,
+    headless_flag, key_change, manifest_source, other_runtime, policy_file, rollback_flag,
+    sign_in_link,
 };
 pub use state::{StateService, StateSync, store_key};
 #[cfg(not(target_arch = "wasm32"))]

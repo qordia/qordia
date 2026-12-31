@@ -34,6 +34,14 @@ struct Opens {
     tab_with: Option<String>,
 }
 
+/// Whether `args` say where in its app or on the screen a window opens.
+pub(in crate::runtime) fn places_window(args: &Value) -> Result<bool, RuntimeError> {
+    let opens: Opens = read(args)?;
+    let is_placed = opens.position.is_some() || opens.size.is_some();
+    let joins = opens.snap_to.is_some() || opens.tab_with.is_some();
+    Ok(opens.route.is_some() || is_placed || joins)
+}
+
 impl Runtime {
     /// The app or module of the window `me` snaps that of `instance` to `side` of that of `to`.
     pub(in crate::runtime) fn snap_called(

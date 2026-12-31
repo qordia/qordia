@@ -31,6 +31,31 @@
         "window.stateChanged"
       ]
     },
+    "StartedApp": {
+      "title": "StartedApp",
+      "description": "A native app that the desk started. The desk does not have its windows.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["instanceId", "appId", "title", "native"],
+      "properties": {
+        "instanceId": {
+          "description": "The app instance, which is this until the program has ended.",
+          "type": "string"
+        },
+        "appId": {
+          "description": "The app, as the desk's manifest names it.",
+          "type": "string"
+        },
+        "title": {
+          "description": "The app's title in the desk's manifest.",
+          "type": "string"
+        },
+        "native": {
+          "description": "True, which tells it from a window.",
+          "type": "boolean"
+        }
+      }
+    },
     "WindowInfo": {
       "title": "WindowInfo",
       "description": "An open app window: the app instance it shows, and where it is.",

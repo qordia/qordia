@@ -1,8 +1,9 @@
-//! The `Processes` port: the programs of the desk's extensions.
+//! The `Processes` port: the programs of the desk's extensions, and those of its native apps.
 
 use std::path::{Path, PathBuf};
 
-use qordia_core::AppId;
+use qordia_core::{AppId, ErrorCode, InstanceId};
+use qordia_manifest::Native;
 
 /// What runs an extension.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -32,24 +33,76 @@ pub struct Ended {
     pub code: Option<i32>,
 }
 
-/// The `Processes` port: starts the programs of extensions, and ends them.
+/// Why the program of a native app does not start.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NotStarted {
+    /// What kind of reason.
+    pub code: ErrorCode,
+    /// Why, for people.
+    pub reason: String,
+    /// Where the program is, as far as it was found.
+    pub path: String,
+}
+
+/// What became of a program since the runtime last asked.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum News {
+    /// The program of an extension ended.
+    Extension(Ended),
+    /// Why the program of the native app cannot start on this computer, if so.
+    Checked(AppId, Option<String>),
+    /// What became of this instance of a native app.
+    Native(InstanceId, Became),
+}
+
+/// What became of a native app that the runtime had start.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Became {
+    /// It runs, from the program at this path.
+    Started(String),
+    /// It did not start.
+    Refused(NotStarted),
+    /// Its program ended, with every one that it started.
+    Ended,
+}
+
+/// The `Processes` port: starts the programs of extensions and of native apps, and ends them. No call
+/// may block or call back into the runtime.
 pub trait Processes: Send + Sync {
     /// Starts `program`, of the extension `extension`, in its folder, telling it where the desk's
     /// bridge is and a secret to join it as `extension` with, once, that no other program has.
-    /// Returns the id of its process. It must not block or call back into the runtime.
+    /// Returns the id of its process.
     ///
     /// # Errors
     ///
     /// Why it could not start, for people.
     fn start(&self, extension: &AppId, program: &Program) -> Result<u32, String>;
 
-    /// Whether it may start programs: once the desk's bridge is open, until it closes.
+    /// Whether it may start the programs of extensions: once the desk's bridge is open, until it
+    /// closes. Native apps need no bridge.
     fn ready(&self) -> bool;
 
-    /// Ends the process `pid` if it runs still, without waiting for it. Its end is reported as
-    /// any other.
+    /// Ends the process `pid` of an extension if it runs still, without waiting for it. Its end is
+    /// reported as any other.
     fn stop(&self, pid: u32);
 
-    /// The processes it started that ended since it was last asked, each reported once.
-    fn ended(&self) -> Vec<Ended>;
+    /// Finds out whether the program of the native app `app` can start.
+    fn check(&self, app: &AppId, native: &Native);
+
+    /// Starts the program of a native app, which runs as `instance`.
+    fn begin(&self, instance: &InstanceId, native: &Native);
+
+    /// Brings the windows of `instance` to the front.
+    fn front(&self, instance: &InstanceId);
+
+    /// Asks the windows of `instance` to close, as Task Manager does. Called until it ends, as it may have
+    /// none yet, or one that waits for the answer to a dialog. Each is asked once, unless `anew` starts over.
+    fn ask_to_close(&self, instance: &InstanceId, anew: bool);
+
+    /// Ends every process of `instance`, with what it has not saved.
+    fn end(&self, instance: &InstanceId);
+
+    /// What became of the programs since it was last asked, in the order it happened, each reported
+    /// once.
+    fn news(&self) -> Vec<News>;
 }

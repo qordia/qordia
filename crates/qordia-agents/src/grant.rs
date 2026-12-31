@@ -163,8 +163,12 @@ impl Grant {
     /// What `call_tool` asks for with the tool `name` and `input`.
     #[must_use]
     pub fn call(&self, name: &str, input: &Map<String, Value>) -> Asked<'_> {
+        let given = |field| input.get(field).and_then(Value::as_str);
         if name == DeskTool::GetContext.to_string() {
-            return self.reading(input.get("channelId").and_then(Value::as_str));
+            return self.reading(given("channelId"));
+        }
+        if name == DeskTool::OpenApp.to_string() {
+            return self.opening_app(given("appId"));
         }
         match self.named(name) {
             // Only the gateway calls it: see `outside`.
@@ -206,7 +210,7 @@ impl Grant {
             AppRequest::BroadcastRequest { .. } | AppRequest::ClearContextRequest { .. } => {
                 self.desk(DeskTool::ShareContext)
             }
-            AppRequest::OpenRequest { .. } => self.desk(DeskTool::OpenApp),
+            AppRequest::OpenRequest { payload, .. } => self.opening_app(Some(&payload.app.app_id)),
             AppRequest::CloseRequest { .. }
             | AppRequest::ContextListenerUnsubscribeRequest { .. }
             | AppRequest::EventListenerUnsubscribeRequest { .. }
@@ -283,6 +287,15 @@ impl Grant {
                 Asked::Own
             }
             asked => asked,
+        }
+    }
+
+    /// Opening `app`, as a request names it, if agents may open that.
+    fn opening_app(&self, app: Option<&str>) -> Asked<'_> {
+        if app.is_none_or(|app| self.catalogue.may_open(app)) {
+            self.desk(DeskTool::OpenApp)
+        } else {
+            Asked::Never
         }
     }
 

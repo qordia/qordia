@@ -9,6 +9,7 @@ use std::sync::mpsc::{Receiver, sync_channel};
 use std::thread;
 
 use qordia_adapter_audit::LocalFolder;
+use qordia_adapter_bridge::Launcher;
 use qordia_adapter_http::{
     HttpIdp, HttpOutbound, HttpStateService, Network, SystemBrowser, SystemClock,
 };
@@ -26,7 +27,7 @@ use qordia_modules::Registry;
 use qordia_policy::Policies;
 use qordia_runtime::{
     Installed, OutboundReport, Ports, RoleDefaults, Runtime, StateService, StateSync,
-    SystemNotifier, store_key,
+    SystemNotifier, native_rules, store_key,
 };
 use qordia_strings::Strings;
 use qordia_theme::ThemeStack;
@@ -239,7 +240,10 @@ fn ports(app: &mut App, desk: &Desk) -> Result<Wired, Box<dyn Error>> {
     let (due, dues) = sync_channel(1);
     let telemetry = desk.policies.telemetry();
     let spans = telemetry.and_then(|it| audit::spans(&it, &desk.network, &desk.secrets));
-    let bridge = Bridge::of(&desk.manifest, &desk.policies, &desk.kept, random.clone());
+    let rules = native_rules(&desk.manifest, &desk.policies);
+    let launcher = Launcher::new(random.clone(), rules, desk.manifest.location());
+    let launcher = Arc::new(launcher);
+    let bridge = Bridge::of(&desk.manifest, &desk.policies, &desk.kept, launcher.clone());
     // A headless desk was checked to have programs and policy that opens its bridge.
     if bridge.is_none() && desk.headless {
         return Err(
@@ -255,7 +259,7 @@ fn ports(app: &mut App, desk: &Desk) -> Result<Wired, Box<dyn Error>> {
         hotkeys: hotkeys(app.handle()),
         transport: pages,
         bridge: bridge.as_ref().map(Bridge::port),
-        processes: bridge.as_ref().map(Bridge::processes),
+        processes: Some(launcher),
         outbound: Arc::new(HttpOutbound::new(&desk.network, tasks.clone(), replies)?),
         clock: Arc::new(SystemClock),
         idp: Arc::new(HttpIdp::new(&desk.network, tasks.clone(), reports.clone())?),

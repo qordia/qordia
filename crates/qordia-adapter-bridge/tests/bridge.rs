@@ -10,6 +10,7 @@ use qordia_auth::fakes::FakeEntropy;
 use qordia_core::fakes::FakeClock;
 use qordia_core::{AppId, ErrorCode, InstanceId, Limit, Timestamp};
 use qordia_permissions::Command;
+use qordia_policy::{Policies, Read};
 use qordia_runtime::{Answer, Bridge as _, Event, EventSink as _, Joining, Reply};
 use qordia_types::fdc3::AppMetadata;
 use qordia_types::{BridgeDesk, BridgeFile, PlatformError};
@@ -21,6 +22,7 @@ use tokio_tungstenite::tungstenite::http::HeaderValue;
 use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
 use tokio_tungstenite::tungstenite::{Error, Message};
 use tokio_tungstenite::{MaybeTlsStream, WebSocketStream};
+use url::Url;
 
 type Client = WebSocketStream<MaybeTlsStream<TcpStream>>;
 
@@ -108,6 +110,9 @@ fn bridge() -> Bridge {
     let clock = Arc::new(FakeClock::new(Timestamp::from_millis(1_796_211_045_123)));
     let clients = Arc::new(Clients::new(clock));
     let folder = tempfile::tempdir().unwrap();
+    let rules = Policies::parse(&Read::default()).unwrap().native_apps(true);
+    let at = Url::from_file_path(folder.path().join("qordia.json")).unwrap();
+    let launcher = Launcher::new(Arc::new(FakeEntropy::default()), rules, &at);
     let programs = Programs {
         desk: BridgeDesk {
             id: "acme".to_owned(),
@@ -117,7 +122,7 @@ fn bridge() -> Bridge {
             .map(|app| AppId::parse(app).unwrap())
             .to_vec(),
         folder: folder.path().to_path_buf(),
-        launcher: Arc::new(Launcher::new(Arc::new(FakeEntropy::default()))),
+        launcher: Arc::new(launcher),
     };
     let server = open(desk.clone(), clients.clone(), programs).unwrap();
     let text = std::fs::read(folder.path().join("acme.json")).unwrap();

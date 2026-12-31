@@ -114,6 +114,30 @@ export interface Size {
   height: number;
 }
 /**
+ * A native app that the desk started. The desk does not have its windows.
+ *
+ * This interface was referenced by `WindowEvent`'s JSON-Schema
+ * via the `definition` "StartedApp".
+ */
+export interface StartedApp {
+  /**
+   * The app instance, which is this until the program has ended.
+   */
+  instanceId: string;
+  /**
+   * The app, as the desk's manifest names it.
+   */
+  appId: string;
+  /**
+   * The app's title in the desk's manifest.
+   */
+  title: string;
+  /**
+   * True, which tells it from a window.
+   */
+  native: boolean;
+}
+/**
  * Where a window opens that is snapped to another from the start.
  *
  * This interface was referenced by `WindowEvent`'s JSON-Schema

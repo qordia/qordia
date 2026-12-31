@@ -240,7 +240,7 @@ pub struct AppDetails {
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Default, Eq, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct AppNative {
-    ///Whether it ends with the desk. Defaults to false: it runs on when the user quits the desk or signs out. If true, the desk then asks its windows to close, as their close buttons do, and ends it if it still runs after 10 seconds.
+    ///Whether it ends with the desk. Defaults to false: it runs on when the user quits the desk or signs out. If true, the desk then asks its windows to close, as Task Manager does, and ends it if it still runs after 10 seconds.
     #[serde(
         rename = "closeWithDesk",
         skip_serializing_if = "::std::option::Option::is_none"

@@ -33,6 +33,12 @@ impl AppSource {
         matches!(self, Self::Remote(_) | Self::Bundle { .. })
     }
 
+    /// Whether it is a program that the desk starts.
+    #[must_use]
+    pub const fn is_native(&self) -> bool {
+        matches!(self, Self::Native(_))
+    }
+
     /// Whether a program joins the desk as the app, over its local bridge.
     #[must_use]
     pub const fn joins(&self) -> bool {

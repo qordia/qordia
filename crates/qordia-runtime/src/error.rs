@@ -13,6 +13,8 @@ use qordia_types::PlatformError;
 use qordia_windows::{HostError, WindowError};
 use qordia_workspace::{Key, StoreError};
 
+use crate::processes::NotStarted;
+
 /// Why a runtime command failed.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum RuntimeError {
@@ -22,6 +24,15 @@ pub enum RuntimeError {
     /// The app is not a web app, so the desk has no window of it to open.
     #[error("the desk opens no window of app `{0}`: it is not a web app")]
     NoWindows(AppId),
+    /// The program of a native app did not start.
+    #[error("app `{0}` did not start: {reason}", reason = .1.reason)]
+    NotStarted(AppId, NotStarted),
+    /// Nothing starts programs here.
+    #[error("native apps start only in the Qordia runtime")]
+    NoNatives,
+    /// The desk does not have the windows of native apps.
+    #[error("a native app has its own windows, which the desk cannot control")]
+    NativeWindow,
     /// The desk runs headless, so it opens no window.
     #[error("the desk runs headless, so it opens no window")]
     Headless,
@@ -225,8 +236,11 @@ impl Classify for RuntimeError {
             Self::Core(error) => error.code(),
             Self::Store(error) => error.code(),
             Self::Window(error) => error.code(),
+            Self::NotStarted(_, why) => why.code,
             Self::Host(_)
             | Self::Headless
+            | Self::NoNatives
+            | Self::NativeWindow
             | Self::NoSnapping
             | Self::NoTabs
             | Self::Starting

@@ -175,6 +175,9 @@ impl Runtime {
     ) -> Result<InstanceId, RuntimeError> {
         self.viewer()?;
         let target = InstanceId::parse(id)?;
+        if self.is_native(&target) {
+            return Err(RuntimeError::NativeWindow);
+        }
         self.check_control(who, &target)?;
         Ok(target)
     }

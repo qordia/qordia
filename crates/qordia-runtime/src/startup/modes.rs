@@ -1,7 +1,8 @@
 //! How the runtime starts, whichever desk it opens: for a developer, with `--dev`, only to write
 //! its diagnostics, with `--diagnostics <file>`, only to change the key of an endpoint, with
-//! `--set-key <endpoint>` or `--remove-key <endpoint>`, or from the launcher, with `--from-launcher`. And
-//! the launcher's own `--rollback`.
+//! `--set-key <endpoint>` or `--remove-key <endpoint>`, only to say which of the desk's native apps can
+//! start, with `--check-apps`, or from the launcher, with `--from-launcher`. And the launcher's own
+//! `--rollback`.
 
 use std::path::PathBuf;
 
@@ -13,6 +14,8 @@ use super::{StartupError, flag_value, has_flag};
 const DEV_FLAG: &str = "--dev";
 
 const DIAGNOSTICS_FLAG: &str = "--diagnostics";
+
+const CHECK_APPS_FLAG: &str = "--check-apps";
 
 const LAUNCHER_FLAG: &str = "--from-launcher";
 
@@ -90,6 +93,13 @@ pub fn rollback_flag(args: &[String]) -> bool {
 #[must_use]
 pub fn dev_flag(args: &[String], policies: &Policies) -> bool {
     policies.dev(has_flag(args, DEV_FLAG))
+}
+
+/// Whether `args` ask only which of the desk's native apps can start on this computer, as `qordia
+/// doctor` does.
+#[must_use]
+pub fn check_apps_flag(args: &[String]) -> bool {
+    has_flag(args, CHECK_APPS_FLAG)
 }
 
 /// The file that `--diagnostics <file>` in `args` names: the zip of the runtime's diagnostics to

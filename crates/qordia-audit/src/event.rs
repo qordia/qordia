@@ -171,10 +171,12 @@ pub enum Event<'a> {
     },
     /// An agent did something, or policy left it out.
     Agent(AgentEvent<'a>),
-    /// An app's instance started.
-    AppLaunched(&'a AppId, &'a InstanceId),
-    /// An app's instance closed.
-    AppClosed(&'a AppId, &'a InstanceId),
+    /// An app's instance started, from the program at this path if it is a native app.
+    AppLaunched(&'a AppId, &'a InstanceId, Option<&'a str>),
+    /// An app's instance closed, with its program likewise.
+    AppClosed(&'a AppId, &'a InstanceId, Option<&'a str>),
+    /// The program of a native app, at this path as far as it was found, did not start.
+    AppRejected(&'a AppId, &'a str, Failure<'a>),
     /// A window opened that should stay out of captures, on a system that cannot keep it out.
     WindowUnprotected(Caller<'a>),
     /// The page in a window failed.
@@ -265,6 +267,7 @@ impl Event<'_> {
             Self::Agent(event) => event.kind(),
             Self::AppLaunched(..) => AuditType::AppLaunched,
             Self::AppClosed(..) => AuditType::AppClosed,
+            Self::AppRejected(..) => AuditType::AppRejected,
             Self::WindowUnprotected(_) => AuditType::WindowUnprotected,
             Self::PageFailed { .. } => AuditType::PageFailed,
             Self::RuntimeRestarted(_) => AuditType::RuntimeRestarted,
@@ -293,6 +296,7 @@ impl Event<'_> {
             | Self::ThemeRejected { why, .. }
             | Self::StringsRejected { why, .. }
             | Self::TeamRejected { why, .. }
+            | Self::AppRejected(_, _, why)
             | Self::BridgeRejected { why, .. }
             | Self::UpdateRejected { why, .. } => Some((why.code, Some(why.reason))),
             Self::PermissionDenied { reason, .. } => {
@@ -336,7 +340,9 @@ impl Event<'_> {
             Self::WindowUnprotected(whose)
             | Self::PageFailed { whose, .. }
             | Self::BridgeConnected(whose) => (whose.id(), ""),
-            Self::AppLaunched(app, _) | Self::AppClosed(app, _) => (app.as_str(), ""),
+            Self::AppLaunched(app, ..) | Self::AppClosed(app, ..) | Self::AppRejected(app, ..) => {
+                (app.as_str(), "")
+            }
             Self::Agent(event) => event.sameness(),
             Self::ModuleLoaded { id, .. }
             | Self::ExtensionFailed { id, .. }

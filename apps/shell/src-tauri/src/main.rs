@@ -18,7 +18,7 @@ mod launcher;
 #[cfg(windows)]
 mod watchdog;
 
-use std::io::Read as _;
+use std::io::{Read as _, Write as _};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Arc;
@@ -27,6 +27,7 @@ use futures_util::future::join5;
 #[cfg(windows)]
 use qordia_adapter_audit::run_watcher;
 use qordia_adapter_audit::{LocalFolder, run_crash_watcher, start_logging, watch_for_crashes};
+use qordia_adapter_bridge::check_natives;
 use qordia_adapter_http::{FETCH_TIMEOUT, HttpFetch, Network, OFFLINE_TIMEOUT, SystemClock};
 use qordia_adapter_keyring::OsKeyring;
 use qordia_adapter_policy::StoredPolicy;
@@ -41,10 +42,12 @@ use qordia_manifest::Manifest;
 use qordia_policy::{Policies, PolicyError};
 use qordia_runtime::{
     AUDIT_WAIT, KeptManifests, KeyChange, ManifestSource, ModuleFolders, Oversight, admit_runtime,
-    check_headless, check_headless_modules, dev_flag, forget_key, forget_unpinned, from_launcher,
-    headless_flag, keep_key, key_change, load_manifest, load_modules, load_strings, load_team,
-    load_theme, manifest_source, other_runtime, read_policy, settle, sign_in_link,
+    check_apps_flag, check_headless, check_headless_modules, dev_flag, forget_key, forget_unpinned,
+    from_launcher, headless_flag, keep_key, key_change, load_manifest, load_modules, load_strings,
+    load_team, load_theme, manifest_source, native_rules, other_runtime, read_policy, settle,
+    sign_in_link,
 };
+use tauri::async_runtime::block_on;
 use tauri::plugin::TauriPlugin;
 use url::Url;
 
@@ -74,9 +77,10 @@ fn main() -> ExitCode {
     exit(done, shows_nothing(&args))
 }
 
-/// Whether `args` ask for no window: for a headless desk, or only for a change to a key.
+/// Whether `args` ask for no window: for a headless desk, or only to check its native apps or change a
+/// key.
 fn shows_nothing(args: &[String]) -> bool {
-    headless_flag(args) || !matches!(key_change(args), Ok(None))
+    headless_flag(args) || check_apps_flag(args) || !matches!(key_change(args), Ok(None))
 }
 
 /// The exit code for `done`. A failure is told first: to the user, or only on stderr by a run that
@@ -142,11 +146,11 @@ fn open(
     let network = network?;
     let mut fetch = HttpFetch::new(&network, FETCH_TIMEOUT).map_err(|e| e.to_string())?;
     let (manifest, offline) = manifest_of(&source, oversight, &fetch, &kept, &version)?;
-    let secrets = secrets?;
-    if keeps_key(args, &manifest, &secrets)? || !may_start(&source, &manifest, &policies, headless)?
-    {
+    let answered = only_asks(args, &manifest, &policies, &secrets)?;
+    if answered || !may_start(&source, &manifest, &policies, headless)? {
         return Ok(());
     }
+    let secrets = secrets?;
 
     if offline {
         fetch = HttpFetch::new(&network, OFFLINE_TIMEOUT).map_err(|e| e.to_string())?;
@@ -163,14 +167,13 @@ fn open(
     // manifests, then their icons. Only a large pinned module, loaded for the first time, takes
     // longer.
     let keyring = secrets.as_ref();
-    let (icons, (mut modules, mut left_out), theme, strings, team) =
-        tauri::async_runtime::block_on(join5(
-            Icons::load(&manifest, &fetch),
-            load_modules(&manifest, &version, &fetch, folders, oversight, keyring),
-            load_theme(&manifest, &version, &fetch, folders, oversight, keyring),
-            load_strings(&manifest, &version, &fetch, folders, oversight, keyring),
-            load_team(&manifest, &fetch, oversight, pinned.as_deref()),
-        ));
+    let (icons, (mut modules, mut left_out), theme, strings, team) = block_on(join5(
+        Icons::load(&manifest, &fetch),
+        load_modules(&manifest, &version, &fetch, folders, oversight, keyring),
+        load_theme(&manifest, &version, &fetch, folders, oversight, keyring),
+        load_strings(&manifest, &version, &fetch, folders, oversight, keyring),
+        load_team(&manifest, &fetch, oversight, pinned.as_deref()),
+    ));
     let (theme, strings, team) = settle(&mut modules, theme, strings, team, &mut left_out);
     if let Some(icon) = icons.of_windows(theme.as_ref()) {
         context.set_default_window_icon(Some(icon));
@@ -210,12 +213,29 @@ fn manifest_of(
         folder: folder.as_deref(),
         now: SystemClock.now(),
     };
-    let loaded = tauri::async_runtime::block_on(load_manifest(source, oversight, fetch, copies));
+    let loaded = block_on(load_manifest(source, oversight, fetch, copies));
     let (manifest, kept_at) = loaded.map_err(|e| e.to_string())?;
     if let Some(warning) = other_runtime(&manifest, running) {
         tracing::warn!("{warning}");
     }
     Ok((manifest, kept_at.is_some()))
+}
+
+/// Whether `args` ask for no desk, only which native apps of `manifest`'s can start, which it then says
+/// on stdout as JSON, or for a change to a key.
+fn only_asks(
+    args: &[String],
+    manifest: &Manifest,
+    policies: &Policies,
+    secrets: &Result<Arc<OsKeyring>, String>,
+) -> Result<bool, String> {
+    if !check_apps_flag(args) {
+        return keeps_key(args, manifest, secrets.as_ref()?);
+    }
+    let checked = check_natives(manifest, native_rules(manifest, policies));
+    let told = writeln!(std::io::stdout(), "{}", serde_json::json!(checked));
+    told.map_err(|error| format!("cannot say which apps can start: {error}"))?;
+    Ok(true)
 }
 
 /// Whether `args` ask only for a change to a key of the desk of `manifest`, which it then makes in

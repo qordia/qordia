@@ -194,7 +194,9 @@ impl Runtime {
             Change::Changed(what, window) => self.publish(&what, &window)?,
             Change::Closed(window) => {
                 let (app, instance) = (&window.app, &window.instance);
-                self.ports.audit.record(&Audited::AppClosed(app, instance));
+                self.ports
+                    .audit
+                    .record(&Audited::AppClosed(app, instance, None));
                 self.gone(instance);
                 self.publish(&[WindowEventType::AppClosed], &window)?;
             }
@@ -221,7 +223,7 @@ impl Runtime {
     /// The app of `window` has it open.
     fn app_opened(&self, mut window: Window) -> Result<(), RuntimeError> {
         let instance = window.instance.clone();
-        let opened = Audited::AppLaunched(&window.app, &instance);
+        let opened = Audited::AppLaunched(&window.app, &instance, None);
         self.ports.audit.record(&opened);
         self.check_capture(&instance);
         self.dress_new(&instance);
@@ -231,7 +233,8 @@ impl Runtime {
             // The host has yet to report it.
             (window.state.corner, window.state.size) = place;
         }
-        self.resume(|call| call.instance == instance, &Ok(window));
+        let answer = self.described(&window);
+        self.resume(|call| call.instance == instance, &answer);
         Ok(())
     }
 

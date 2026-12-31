@@ -121,6 +121,7 @@ impl Limit {
             | Self::ThemeFiles
             | Self::AgentEndpoints
             | Self::GatewayStreams
+            | Self::NativeApps
             | Self::AliasChain => 32,
             Self::ManifestIssues | Self::StringPackages => 20,
             Self::ImagesPerApp

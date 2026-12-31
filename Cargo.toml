@@ -178,7 +178,7 @@ minidumper-child = "0.7"
 # Names the computer and its system in audit records; on Windows the account comes from the token.
 sysinfo = { version = "0.40", default-features = false, features = ["system"] }
 whoami = "2"
-winsafe = { version = "0.0.29", features = ["advapi", "dwm", "user"] }
+winsafe = { version = "0.0.29", features = ["advapi", "dwm", "shell", "user"] }
 # Makes a webview as Tauri does, at the version it uses, for the test of lending one's page (ADR 0030).
 wry = { version = "0.58", default-features = false }
 # Reads certificates: that a CA in policy is one, and a client certificate's validity and usage.

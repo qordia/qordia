@@ -246,8 +246,9 @@ fn the_rest<'a>(about: &'a About, refused: Failure<'a>) -> Vec<Event<'a>> {
             needs: Some("apps.launch"),
             reason: "not granted",
         },
-        Event::AppLaunched(app, instance),
-        Event::AppClosed(app, instance),
+        Event::AppLaunched(app, instance, None),
+        Event::AppClosed(app, instance, about.program.path.as_deref()),
+        Event::AppRejected(app, "%ProgramFiles%/Acme/Risk/Risk.exe", refused),
         Event::WindowUnprotected(Caller::App(app, instance)),
         Event::PageFailed {
             whose: Caller::App(app, instance),

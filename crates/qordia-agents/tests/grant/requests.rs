@@ -3,7 +3,7 @@
 use qordia_agents::Approving;
 use qordia_core::AppId;
 use qordia_permissions::Command;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 use crate::support::{ASKS, asks, grant, grant_when, named, request, to};
 
@@ -178,4 +178,23 @@ fn an_agent_that_shares_may_get_the_channel_it_declares() {
     };
     assert_eq!(gets("acme.alerts"), "own");
     assert_eq!(gets("acme.other"), "never");
+}
+
+#[test]
+fn no_agent_opens_a_native_app_whichever_way_it_asks() {
+    let grant = grant(&["open_app"]);
+    let ways = |id: &str| {
+        let open = request("open", &json!({ "app": { "appId": id } }));
+        let input = Map::from_iter([("appId".to_owned(), id.into())]);
+        [
+            asks(&grant, Command::LaunchApp, &json!({ "appId": id })),
+            named(grant.request(&open, None)).to_owned(),
+            named(grant.call("open_app", &input)).to_owned(),
+        ]
+    };
+    for id in ["excel", "excel@acme.example"] {
+        assert_eq!(ways(id), ["never"; 3], "{id}");
+    }
+    assert_eq!(ways("prices"), ["open_app"; 3]);
+    assert_eq!(ways("sheet"), ["open_app"; 3], "it is not the native one");
 }

@@ -4238,7 +4238,9 @@ dependencies = [
  "qordia-auth",
  "qordia-core",
  "qordia-fdc3",
+ "qordia-manifest",
  "qordia-permissions",
+ "qordia-policy",
  "qordia-runtime",
  "qordia-sys-windows",
  "qordia-types",
@@ -4250,6 +4252,9 @@ dependencies = [
  "tokio",
  "tokio-tungstenite",
  "tracing",
+ "url",
+ "windows-registry",
+ "winsafe",
 ]
 
 [[package]]

@@ -2,7 +2,7 @@
 
 use std::ops::ControlFlow::{Break, Continue};
 
-use qordia_agents::{Asked, Permit, Tool};
+use qordia_agents::{Asked, Permit, Tool, may_open};
 use qordia_audit::TraceId;
 use qordia_core::{json_length, lock};
 use qordia_manifest::App;
@@ -123,10 +123,12 @@ impl Runtime {
         }
     }
 
-    /// `find_apps`: the apps the desk has for its user that take what is `wanted`.
+    /// `find_apps`: the apps the desk has for its user that take what is `wanted`, less those that no
+    /// agent can open.
     pub(super) fn found(&self, wanted: &FindApps) -> Answer {
         let running = self.agent().running_apps();
-        let found = self.apps().filter(|app| handles(app, wanted));
+        let found = self.apps().filter(|app| may_open(app));
+        let found = found.filter(|app| handles(app, wanted));
         let apps = found
             .map(|app| FoundApp {
                 app_id: app.id.to_string(),

@@ -1,6 +1,6 @@
-//! The programs of the desk's extensions (the runtime's `Processes` port): each started in its
-//! folder with the bridge's URL and a secret that joins it to the desk once, and ended as the
-//! runtime asks or the bridge closes.
+//! The runtime's `Processes` port. The program of each of the desk's extensions starts in its folder
+//! with the bridge's URL and a secret that joins it to the desk once, and ends as the runtime asks or
+//! the bridge closes. Those of native apps are `native.rs`'s.
 
 use std::collections::BTreeMap;
 use std::io;
@@ -8,9 +8,13 @@ use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
 
 use qordia_auth::{Entropy, random_secret};
-use qordia_core::{AppId, Limit, lock};
-use qordia_runtime::{Ended, Processes, Program};
+use qordia_core::{AppId, InstanceId, Limit, lock};
+use qordia_manifest::Native;
+use qordia_policy::NativeRules;
+use qordia_runtime::{Ended, News, Processes, Program};
+use url::Url;
 
+use crate::native::Natives;
 use crate::secrets::{Hash, hash};
 
 /// The variable that tells a program where the bridge is.
@@ -18,13 +22,16 @@ const URL: &str = "QORDIA_BRIDGE_URL";
 /// The variable that gives a program its secret.
 const SECRET: &str = "QORDIA_BRIDGE_SECRET";
 
-/// Starts and ends the programs of the desk's extensions, once its bridge is open.
+/// Starts and ends the programs of the desk's extensions, once its bridge is open, and those of its
+/// native apps.
 pub struct Launcher {
     /// Where the bridge's secrets come from.
     pub(crate) entropy: Arc<dyn Entropy>,
     running: Mutex<Running>,
+    natives: Natives,
 }
 
+/// The programs of extensions.
 #[derive(Default)]
 struct Running {
     /// Where the bridge is, while it is open.
@@ -36,12 +43,14 @@ struct Running {
 }
 
 impl Launcher {
-    /// A launcher whose secrets, and those of the bridge, come from `entropy`.
+    /// The launcher of the desk whose manifest is at `desk`, whose native apps start as `rules` let them.
+    /// Its secrets, and those of the bridge, come from `entropy`.
     #[must_use]
-    pub fn new(entropy: Arc<dyn Entropy>) -> Self {
+    pub fn new(entropy: Arc<dyn Entropy>, rules: NativeRules, desk: &Url) -> Self {
         Self {
             entropy,
             running: Mutex::default(),
+            natives: Natives::new(rules, desk),
         }
     }
 
@@ -60,7 +69,7 @@ impl Launcher {
         lock(&self.running).secrets.remove(&hash(secret));
     }
 
-    /// Ends every program it started, without waiting for them, and starts no more.
+    /// Ends every program of an extension, without waiting for them, and starts no more.
     pub(crate) fn closed(&self) {
         let mut running = lock(&self.running);
         running.url = None;
@@ -68,6 +77,29 @@ impl Launcher {
         for (pid, (mut child, _)) in std::mem::take(&mut running.children) {
             kill(pid, &mut child);
         }
+    }
+
+    /// The programs of extensions that ended since the last call.
+    fn ended(&self) -> Vec<Ended> {
+        let mut running = lock(&self.running);
+        let Running {
+            children, secrets, ..
+        } = &mut *running;
+        let mut ended = Vec::new();
+        children.retain(|&pid, (child, hash)| match child.try_wait() {
+            Ok(None) => true,
+            Ok(Some(status)) => {
+                secrets.remove(hash);
+                let code = status.code();
+                ended.push(Ended { pid, code });
+                false
+            }
+            Err(error) => {
+                tracing::warn!(%error, pid, "the desk cannot tell if a program runs");
+                true
+            }
+        });
+        ended
     }
 }
 
@@ -98,26 +130,29 @@ impl Processes for Launcher {
         }
     }
 
-    fn ended(&self) -> Vec<Ended> {
-        let mut running = lock(&self.running);
-        let Running {
-            children, secrets, ..
-        } = &mut *running;
-        let mut ended = Vec::new();
-        children.retain(|&pid, (child, hash)| match child.try_wait() {
-            Ok(None) => true,
-            Ok(Some(status)) => {
-                secrets.remove(hash);
-                let code = status.code();
-                ended.push(Ended { pid, code });
-                false
-            }
-            Err(error) => {
-                tracing::warn!(%error, pid, "the desk cannot tell if a program runs");
-                true
-            }
-        });
-        ended
+    fn check(&self, app: &AppId, native: &Native) {
+        self.natives.check(app, native);
+    }
+
+    fn begin(&self, instance: &InstanceId, native: &Native) {
+        self.natives.begin(instance, native);
+    }
+
+    fn front(&self, instance: &InstanceId) {
+        self.natives.front(instance);
+    }
+
+    fn ask_to_close(&self, instance: &InstanceId, anew: bool) {
+        self.natives.ask_to_close(instance, anew);
+    }
+
+    fn end(&self, instance: &InstanceId) {
+        self.natives.end(instance);
+    }
+
+    fn news(&self) -> Vec<News> {
+        let ended = self.ended().into_iter().map(News::Extension);
+        ended.chain(self.natives.news()).collect()
     }
 }
 
@@ -174,6 +209,7 @@ mod tests {
     use std::path::{Path, PathBuf};
 
     use qordia_auth::fakes::FakeEntropy;
+    use qordia_policy::{Policies, Read};
     use serde_json::Value;
 
     use super::*;
@@ -217,7 +253,9 @@ mod tests {
 
     #[test]
     fn a_program_joins_with_its_secret_once_and_not_once_it_ended() {
-        let launcher = Launcher::new(Arc::new(FakeEntropy::default()));
+        let rules = Policies::parse(&Read::default()).unwrap().native_apps(true);
+        let desk = Url::parse("file:///C:/desk/qordia.json").unwrap();
+        let launcher = Launcher::new(Arc::new(FakeEntropy::default()), rules, &desk);
         let pricer = AppId::parse("acme.pricer").unwrap();
         let script = Program::Node(PathBuf::from("main.cjs"));
         let closed = launcher.start(&pricer, &script).unwrap_err();

@@ -27,6 +27,21 @@ pub struct SnapTo {
     pub instance_id: ::std::string::String,
     pub side: WindowSide,
 }
+///A native app that the desk started. The desk does not have its windows.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct StartedApp {
+    ///The app, as the desk's manifest names it.
+    #[serde(rename = "appId")]
+    pub app_id: ::std::string::String,
+    ///The app instance, which is this until the program has ended.
+    #[serde(rename = "instanceId")]
+    pub instance_id: ::std::string::String,
+    ///True, which tells it from a window.
+    pub native: bool,
+    ///The app's title in the desk's manifest.
+    pub title: ::std::string::String,
+}
 ///Something that happened to an app window, with the window as it is now (or was, once closed).
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]
 #[serde(deny_unknown_fields)]
