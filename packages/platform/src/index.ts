@@ -17,6 +17,7 @@ export {
   type ModeChoice,
   type PlatformError,
   type Position,
+  type ProgramInfo,
   QordiaError,
   type SessionState,
   type SettingInfo,

@@ -28,8 +28,7 @@ pub(crate) fn pick(desk: &Desk, from: &InstanceId, mode: &str) -> Answered {
 
 /// The modes every page was told of since the last look, with how many pages heard each.
 fn told(desk: &Desk) -> Vec<(Value, usize)> {
-    let events = desk.events.take().into_iter();
-    let told = events.filter(|(event, _)| event["type"] == "theme.changed");
+    let told = desk.events_of("theme.changed").into_iter();
     told.map(|(event, to)| (event["theme"]["mode"].clone(), to.len()))
         .collect()
 }

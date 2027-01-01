@@ -77,7 +77,7 @@ main.q-dock-side > .q-dock-grip { width: auto; height: 20px; }
 }
 .q-dock-tile img { width: var(--dock-icon); height: var(--dock-icon); }
 .q-dock-tile svg { width: calc(var(--dock-icon) - 4px); height: calc(var(--dock-icon) - 4px); }
-/* The line under an app that is open, longer if it has several windows. */
+/* The line under an app that is open, longer if it has several windows or programs. */
 .q-dock-tile[data-open='one']::after, .q-dock-tile[data-open='several']::after,
 [data-open='one'] > .q-dock-face::after, [data-open='several'] > .q-dock-face::after {
   content: '';
@@ -124,7 +124,7 @@ main.q-dock-side .q-dock-confirm { inset-block-end: calc(100% + 4px); inset-inli
   text-align: center;
   forced-color-adjust: preserve-parent-color;
 }
-/* The channel of a window, on the corner of its button. */
+/* The channel of a window or program, on the corner of its button or number. */
 .q-dock-badge { position: absolute; inset-block-start: -2px; inset-inline-end: -2px; }
 .q-dock-badge::before {
   display: block;
@@ -143,6 +143,15 @@ main.q-dock-side .q-dock-confirm { inset-block-end: calc(100% + 4px); inset-inli
 /** A button of class `className`, named `label` for people and screen readers. */
 export function labelled(className: string, label: string, onClick: () => void): HTMLButtonElement {
   const made = button('', className, onClick);
+  relabel(made, label);
+  return made;
+}
+
+/** What only shows something, of class `className`, named `label` for people and screen readers. */
+export function sign(className: string, label: string): HTMLElement {
+  const made = document.createElement('span');
+  made.className = className;
+  made.setAttribute('role', 'img');
   relabel(made, label);
   return made;
 }

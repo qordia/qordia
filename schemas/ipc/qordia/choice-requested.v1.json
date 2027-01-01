@@ -93,7 +93,7 @@
     },
     "ChoiceWindow": {
       "title": "ChoiceWindow",
-      "description": "The open window to handle the intent, told apart from its app's others. A choice with neither a window nor a program is for a new window of the app.",
+      "description": "The open window to handle the intent, told apart from its app's others. A choice with neither a window nor a program is for a new window of the app, or for a native app, which then starts.",
       "type": "object",
       "additionalProperties": false,
       "required": ["instanceId", "ordinal", "channel", "focused"],

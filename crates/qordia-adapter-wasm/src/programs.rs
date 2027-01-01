@@ -1,4 +1,5 @@
-//! The programs of a test desk: apps of `type` `other`, which join it over a bridge in memory.
+//! The programs of a test desk: apps of `type` `other` and native ones that speak FDC3, which join it over
+//! a bridge in memory.
 
 use std::cell::RefCell;
 use std::collections::BTreeSet;

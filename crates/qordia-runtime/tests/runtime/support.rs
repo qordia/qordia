@@ -200,6 +200,12 @@ impl Desk {
         events.map(|(mut event, _)| event["type"].take()).collect()
     }
 
+    /// The events of the type `kind` since the last look, each with who heard it.
+    pub(crate) fn events_of(&self, kind: &str) -> Vec<(Value, Vec<InstanceId>)> {
+        let events = self.events.take().into_iter();
+        events.filter(|(event, _)| event["type"] == kind).collect()
+    }
+
     /// An instance of `app` whose window is open.
     pub(crate) fn open(&self, app_id: &str) -> InstanceId {
         let instance = self.runtime.launch_app(&app(app_id)).unwrap();

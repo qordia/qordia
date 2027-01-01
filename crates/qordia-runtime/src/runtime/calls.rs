@@ -174,6 +174,7 @@ impl Runtime {
         match command {
             Command::ListApps => Ok(Next::Answer(Answer::Apps(self.desk_apps()))),
             Command::ListCategories => Ok(Next::Answer(Answer::Categories(self.categories()))),
+            Command::ListPrograms => Ok(Next::Answer(Answer::Programs(self.programs()))),
             Command::LaunchApp => {
                 let app = AppId::parse(&need(args.app_id, "appId")?)?;
                 let listed = self.app(&app)?;

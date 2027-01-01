@@ -125,9 +125,11 @@ impl Runtime {
         if member == Member::Extension && !self.extension_joins(app, instance, &user) {
             return Err(RuntimeError::UnknownApp(app.clone()));
         }
+        let last = clients.values().map(|client| client.joined).max();
         let client = Client {
             app: app.clone(),
             member,
+            joined: last.map_or(0, |last| last.saturating_add(1)),
             user,
             gone: false,
             watching: false,
@@ -192,7 +194,11 @@ impl Runtime {
             app: app.clone(),
         };
         self.give_agent(self.agent(), connected, attach)?;
-        self.still_here(instance, app, member)
+        self.still_here(instance, app, member)?;
+        if member == Member::App {
+            self.programs_changed();
+        }
+        Ok(())
     }
 
     /// Whether the program `instance` of `app`, the `member` it is, is on the desk still, for a user

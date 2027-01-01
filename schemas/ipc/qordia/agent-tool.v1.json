@@ -211,7 +211,7 @@
       "required": ["appIdentifier"],
       "properties": {
         "appIdentifier": {
-          "description": "The app that opened, as FDC3 names it, with the `instanceId` of its new window.",
+          "description": "The app that opened, as FDC3 names it, with the `instanceId` of its new window or, for a native app, of its program.",
           "type": "object",
           "required": ["appId"],
           "properties": {

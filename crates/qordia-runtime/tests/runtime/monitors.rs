@@ -22,8 +22,7 @@ fn with_module() -> (Desk, InstanceId) {
 /// each time they were.
 fn ticks(desk: &Desk, times: usize) -> Vec<Vec<InstanceId>> {
     (0..times).for_each(|_| desk.runtime.tick());
-    let events = desk.events.take().into_iter();
-    let told = events.filter(|(event, _)| event["type"] == "monitors.changed");
+    let told = desk.events_of("monitors.changed").into_iter();
     told.map(|(_, audience)| audience).collect()
 }
 

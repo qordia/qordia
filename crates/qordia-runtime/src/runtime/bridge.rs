@@ -9,23 +9,21 @@
 use std::collections::BTreeMap;
 use std::sync::MutexGuard;
 
-use core::num::NonZeroU64;
 use qordia_audit::{Event as Audited, Failure};
 use qordia_auth::AuthError;
 use qordia_core::{AppId, ErrorCode, InstanceId, lock};
 use qordia_fdc3::{AgentMessage, Input, Outbox, Transport};
 use qordia_permissions::{Command, Principal, check_bridge};
-use qordia_types::choice_requested_v1::ChoiceProgram;
 use qordia_windows::WindowError;
 use qordia_workspace::UserKey;
 
 use super::agents::Sent;
-use super::choices::IntentChoice;
 use super::{Answer, Runtime};
 use crate::error::{RuntimeError, to_platform_error};
 use crate::events::{Bridge, Event};
 
 mod joining;
+mod listing;
 
 pub use self::joining::Joining;
 
@@ -44,6 +42,8 @@ pub(super) struct Client {
     /// Its app's id, or its extension's.
     app: AppId,
     member: Member,
+    /// The place in the order that the programs on the bridge joined in.
+    joined: u64,
     user: UserKey,
     /// Whether that user has signed out or lost the app, so the program is gone from the desk
     /// while its connection ends.
@@ -117,8 +117,9 @@ impl Runtime {
         } else {
             self.fdc3_gone(instance);
         }
-        if client.member == Member::Extension {
-            self.extension_left(&client.app, instance);
+        match client.member {
+            Member::App => self.programs_changed(),
+            Member::Extension => self.extension_left(&client.app, instance),
         }
     }
 
@@ -248,22 +249,6 @@ impl Runtime {
         theirs.map(|(instance, _)| instance.clone()).collect()
     }
 
-    /// The running program of each of `choices`, told apart from its app's others.
-    pub(super) fn choice_programs(&self, choices: &[IntentChoice]) -> Vec<Option<ChoiceProgram>> {
-        let clients = self.clients();
-        let program = |choice: &IntentChoice| {
-            let instance = choice.instance.as_ref()?;
-            let app = &clients.get(instance).filter(|client| !client.gone)?.app;
-            let mut its_apps = clients.iter().filter(|(_, c)| !c.gone && c.app == *app);
-            let place = its_apps.position(|(other, _)| other == instance)?;
-            Some(ChoiceProgram {
-                instance_id: instance.to_string(),
-                ordinal: NonZeroU64::new(u64::try_from(place).ok()?.saturating_add(1))?,
-            })
-        };
-        choices.iter().map(program).collect()
-    }
-
     /// Whose `instance` is: the module or app whose window it is, or the app or extension of the
     /// program on the bridge it is.
     pub(super) fn whose(&self, instance: &InstanceId) -> Result<Principal<'_>, RuntimeError> {
@@ -306,7 +291,7 @@ impl Runtime {
     }
 
     /// Whether the program on the bridge as `instance` is on the desk.
-    fn here(&self, instance: &InstanceId) -> bool {
+    pub(super) fn here(&self, instance: &InstanceId) -> bool {
         self.clients()
             .get(instance)
             .is_some_and(|client| !client.gone)

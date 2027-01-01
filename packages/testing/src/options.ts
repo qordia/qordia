@@ -10,8 +10,8 @@ import type { Approval, ApprovalAnswer } from './approval';
 /** A desk with the apps of one manifest. */
 export interface TestDesk {
   /**
-   * Opens a window of `appId`, as the desk's user would. An app of `type` `other` joins as its program
-   * would with `@qordia/node`: if it is an agent, the desk asks its user to let it in.
+   * Opens a window of `appId`, as the desk's user would. An app of `type` `other`, or a native one that
+   * speaks FDC3, joins as its program would with `@qordia/node`: if it is an agent, the desk asks its user to let it in.
    */
   connect(appId: string): Promise<TestApp>;
   /**

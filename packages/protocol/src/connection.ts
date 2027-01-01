@@ -6,6 +6,7 @@ import type {
   DeskSettingChanged,
   InterceptionRequested,
   MonitorsChanged,
+  ProgramsChanged,
   SettingChanged,
   NotificationCreated,
   SessionEvent,
@@ -28,6 +29,7 @@ export type DeskEvent =
   | SettingChanged
   | InterceptionRequested
   | MonitorsChanged
+  | ProgramsChanged
   | ThemeChanged
   | DeskSettingChanged;
 

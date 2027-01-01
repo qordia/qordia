@@ -127,6 +127,7 @@ impl EventSink for Pages {
             | Event::ChoiceCancelled(_)
             | Event::SettingChanged(_)
             | Event::DeskSettingChanged(_)
+            | Event::ProgramsChanged(_)
             | Event::InterceptionRequested(_) => {}
         }
         let Some(json) = json(event) else { return };

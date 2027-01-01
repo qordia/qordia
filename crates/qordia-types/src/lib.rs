@@ -32,6 +32,7 @@ pub use generated::ipc_qordia_monitors_changed_v1 as monitors_changed_v1;
 pub use generated::ipc_qordia_notification_created_v1 as notification_created_v1;
 pub use generated::ipc_qordia_notification_request_v1::NotificationRequest;
 pub use generated::ipc_qordia_placed_window_v1 as placed_window_v1;
+pub use generated::ipc_qordia_programs_changed_v1 as programs_changed_v1;
 pub use generated::ipc_qordia_qordia_call_v1 as qordia_call_v1;
 pub use generated::ipc_qordia_reserved_edge_v1 as reserved_edge_v1;
 pub use generated::ipc_qordia_session_v1 as session_v1;

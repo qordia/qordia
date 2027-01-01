@@ -2,19 +2,38 @@ import type { Channel } from '@finos/fdc3-standard';
 import type { WindowInfo } from '@qordia/module';
 
 import { onChannel, paint } from './channels';
-import { group, labelled, relabel, strokes } from './parts';
+import { group, labelled, relabel, sign, strokes } from './parts';
+import { type Running, isWindow } from './shown';
 import type { OwnStrings } from './strings';
 
 /** A pin, and one struck out. */
 export const PIN = 'M8 3h8M10 3v6l-4 5h12l-4-5V3M12 14v7';
 const UNPIN = `${PIN}M4 4l16 16`;
 
+/** The strings that say what an app has open. */
+const WINDOWS = {
+  several: 'appWindows',
+  all: 'windowsOf',
+  each: 'windowOfApp',
+  another: 'newWindow',
+} as const;
+const PROGRAMS = {
+  several: 'appPrograms',
+  all: 'programsOf',
+  each: 'programOfApp',
+  another: 'openApp',
+} as const;
+const wordsFor = ([first]: readonly Running[]) =>
+  first === undefined || isWindow(first) ? WINDOWS : PROGRAMS;
+
 /** An app as the dock shows it. */
 export interface ShownApp {
   appId: string;
   title: string;
-  /** Its windows, or none if the dock shows none. */
-  windows: readonly WindowInfo[];
+  /** Whether the dock may open it. */
+  opens: boolean;
+  /** Its windows or programs, or none if the dock shows none. */
+  windows: readonly Running[];
   /** Whether the user pinned it; `undefined` when they cannot. */
   pinned: boolean | undefined;
   /** Whether its windows, and the button that pins it, show beside its button. */
@@ -23,18 +42,18 @@ export interface ShownApp {
   unavailable: string | undefined;
 }
 
-/** What goes beside an app's button, by window, and what its buttons do. */
+/** What goes beside an app's button, by window or program, and what its buttons do. */
 export interface RowParts {
   /** Brings the window to the front. */
   focus: (window: WindowInfo) => void;
-  /** Opens another window of the app; `undefined` when the dock may not. */
-  another: ((appId: string) => void) | undefined;
+  /** Opens the app once more. */
+  another: (appId: string) => void;
   /** Pins the app, or takes its pin out. */
   pin: (appId: string, pinned: boolean) => void;
-  /** The channel picker of the window, called `name`, if the dock shows those. */
-  picker: (window: WindowInfo, name: string) => HTMLElement[];
-  /** The channel to show on the window's own button, if it is on one and has no picker. */
-  badge: (window: WindowInfo) => Channel | undefined;
+  /** The channel picker of the window or program called `name`, if the dock shows those. */
+  picker: (running: Running, name: string) => HTMLElement[];
+  /** The channel to show where it has no picker, if it is on one. */
+  badge: (running: Running) => Channel | undefined;
 }
 
 /**
@@ -47,7 +66,7 @@ export function mark(strings: OwnStrings, button: HTMLElement, app: ShownApp): v
   button.toggleAttribute('data-unavailable', unavailable !== undefined);
   const [open, name] =
     count > 1
-      ? ['several', strings.text('appWindows', { app: title, count })]
+      ? ['several', strings.text(wordsFor(windows).several, { app: title, count })]
       : count === 1
         ? ['one', strings.text('appOpen', { app: title })]
         : unavailable === undefined
@@ -67,45 +86,63 @@ export function markExpanded(button: HTMLElement, { windows, expanded }: ShownAp
 }
 
 /**
- * The windows of an app, each a button with its number, one that opens another if it has any, and one
- * that pins the app. Each button's `data-key` finds it again after the dock redraws.
+ * The windows of an app, each a button with its number, or its programs, which the dock cannot bring to
+ * the front, one that opens another if it has any, and one that pins the app. Each button's `data-key`
+ * finds it again after the dock redraws.
  */
 export function windowRow(
   strings: OwnStrings,
-  { appId, title: app, windows, pinned }: ShownApp,
-  { focus, another, pin, picker, badge }: RowParts,
+  { appId, title: app, opens, windows, pinned }: ShownApp,
+  parts: RowParts,
 ): HTMLElement {
-  const label = windows.length > 0 ? strings.text('windowsOf', { app }) : app;
+  const words = wordsFor(windows);
+  const label = windows.length > 0 ? strings.text(words.all, { app }) : app;
   const row = group(label, 'q-dock-windows');
-  for (const [at, window] of windows.entries()) {
-    const name = strings.text('windowOfApp', { app, number: at + 1 });
-    const channel = badge(window);
-    const named = channel === undefined ? name : onChannel(strings, name, channel);
-    const made = inRow(String(at + 1), named, `${window.instanceId} window`, () => {
-      focus(window);
-    });
-    if (channel !== undefined) {
-      const shown = document.createElement('span');
-      shown.className = 'q-dock-badge';
-      paint(shown, channel);
-      made.append(shown);
-    }
-    row.append(made, ...picker(window, name));
+  for (const [at, running] of windows.entries()) {
+    const name = strings.text(words.each, { app, number: at + 1 });
+    row.append(numbered(strings, running, at + 1, name, parts), ...parts.picker(running, name));
   }
-  if (another !== undefined && windows.length > 0) {
+  if (opens && windows.length > 0) {
     const open = (): void => {
-      another(appId);
+      parts.another(appId);
     };
-    row.append(inRow('+', strings.text('newWindow', { app }), `${appId} new`, open));
+    row.append(inRow('+', strings.text(words.another, { app }), `${appId} new`, open));
   }
   if (pinned !== undefined) {
     const turn = (): void => {
-      pin(appId, !pinned);
+      parts.pin(appId, !pinned);
     };
     const does = strings.text(pinned ? 'unpin' : 'pin', { app });
     row.append(inRow(strokes(pinned ? UNPIN : PIN), does, `${appId} pin`, turn));
   }
   return row;
+}
+
+/** What shows the `number` of a window or program called `name`, and the channel that it is on. */
+function numbered(
+  strings: OwnStrings,
+  running: Running,
+  number: number,
+  name: string,
+  { focus, badge }: RowParts,
+): HTMLElement {
+  const channel = badge(running);
+  const named = channel === undefined ? name : onChannel(strings, name, channel);
+  const made = isWindow(running)
+    ? inRow(String(number), named, `${running.instanceId} window`, () => {
+        focus(running);
+      })
+    : sign('q-dock-tile', named);
+  if (!isWindow(running)) {
+    made.append(String(number));
+  }
+  if (channel !== undefined) {
+    const shown = document.createElement('span');
+    shown.className = 'q-dock-badge';
+    paint(shown, channel);
+    made.append(shown);
+  }
+  return made;
 }
 
 /** A square button that shows `face`, named `label`, with the `data-key` `key`. */

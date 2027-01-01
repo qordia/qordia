@@ -7,13 +7,14 @@ use qordia_core::{Classify, InstanceId, Limit};
 use qordia_manifest::Manifest;
 use qordia_permissions::Command;
 use qordia_runtime::fakes::AskedNative;
-use qordia_runtime::{Became, Joining, NotStarted, RuntimeError, TICK};
+use qordia_runtime::{Became, Caller, Joining, NotStarted, RuntimeError, TICK};
 use qordia_types::ErrorCode;
 use qordia_types::audit_event_v1::AuditType;
 use serde_json::{Value, json};
 
 use crate::agents::{instrument, join_red, sent_to};
 use crate::bridge::AS_APP;
+use crate::channels::{picker, programs};
 use crate::choices::choose;
 use crate::choosing::{
     answer, asked, desk_with_modules, listen as listen_choices, resolver, start, window,
@@ -240,6 +241,31 @@ fn a_program_joins_again_as_the_same_instance_on_the_channel_that_it_was_on() {
         assert_eq!(replaced, expected);
         assert_eq!(channel(&desk), CHANNEL);
     }
+}
+
+#[test]
+fn programs_are_listed_in_the_order_that_they_joined() {
+    let manifest = fixture_with(|manifest| {
+        push_natives(manifest);
+        let apps = manifest["apps"].as_array_mut().unwrap();
+        let risk = apps.iter_mut().find(|app| app["appId"] == "risk").unwrap();
+        risk["native"]["instances"] = json!("many");
+    });
+    let desk = desk_with_modules(manifest, &[picker("acme.picker", &["channels.manage"])]);
+    desk.processes.open();
+    let (desk, opened) = start(desk);
+    let chart = desk.open("chart");
+    desk.processes.asked();
+    let [first, second] = [(); 2].map(|()| started(&desk, &chart, "risk"));
+    join(&desk, "risk", &second);
+    join(&desk, "risk", &first);
+    let by_picker = Caller::Module(window(&opened, "acme.picker"));
+    let listed = programs(&desk, &by_picker).ok();
+    let listed = listed.as_array().unwrap().iter();
+    let listed: Vec<_> = listed
+        .map(|it| it["instanceId"].as_str().unwrap())
+        .collect();
+    assert_eq!(listed, [second.as_str(), first.as_str()]);
 }
 
 #[test]

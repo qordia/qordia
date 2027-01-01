@@ -1,0 +1,42 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://qordia.app/schemas/ipc/qordia/programs-changed.v1.json",
+  "title": "ProgramsChanged",
+  "description": "A program joined the desk as an app, left it, or is on another user channel. Those who may put apps on channels hear of it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["type"],
+  "properties": {
+    "type": {
+      "type": "string",
+      "enum": ["programs.changed"]
+    }
+  },
+  "definitions": {
+    "ProgramInfo": {
+      "title": "ProgramInfo",
+      "description": "A program that is on the desk as an instance of an app: of a native app that speaks FDC3, or of one of `type` `other`.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["instanceId", "appId", "title", "channel"],
+      "properties": {
+        "instanceId": {
+          "description": "The app instance, as FDC3 names it.",
+          "type": "string"
+        },
+        "appId": {
+          "description": "The app, as the desk's manifest names it.",
+          "type": "string"
+        },
+        "title": {
+          "description": "The app's title in the desk's manifest.",
+          "type": "string"
+        },
+        "channel": {
+          "description": "The user channel it is on, or `null`.",
+          "type": ["string", "null"]
+        }
+      }
+    }
+  }
+}

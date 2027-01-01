@@ -8,6 +8,7 @@ use qordia_types::desk_snapshot_v1::DeskSnapshot;
 use qordia_types::fdc3::AppMetadata;
 use qordia_types::monitor_v1::Monitor;
 use qordia_types::placed_window_v1::PlacedWindow;
+use qordia_types::programs_changed_v1::ProgramInfo;
 use qordia_types::session_v1::SessionState;
 use qordia_types::shortcut_info_v1::ShortcutInfo;
 use qordia_types::theme_changed_v1::ThemeState;
@@ -58,6 +59,8 @@ pub enum Answer {
     Apps(Vec<DeskApp>),
     /// `list_categories`.
     Categories(Vec<CategoryInfo>),
+    /// `list_programs`.
+    Programs(Vec<ProgramInfo>),
     /// `get_manifest`.
     Manifest(Box<manifest_v1::App>),
     /// `launch_app` and `current_window`.
