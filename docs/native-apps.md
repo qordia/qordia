@@ -61,8 +61,9 @@ Pages cannot change them. An app opens another by its `appId`, and no call takes
   signs out. If `true`, the desk then asks its windows to close, as Task Manager does, so it can offer
   to save. What still runs after 10 seconds is ended.
 
-Its folder is the program's current folder. A program that needs an administrator does not start. The desk
-does not start a program again when it ends, and runs at most 32 at a time.
+Its folder is the program's current folder. A program that needs an administrator does not start,
+unless the desk itself runs as one. The desk does not start a program again when it ends, and runs at
+most 32 at a time.
 
 Many programs start through a small one that ends at once. The app counts as running until every program
 that it started has ended.

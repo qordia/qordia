@@ -54,6 +54,14 @@ export function registerForUser(name, program) {
   execFileSync('reg', [...args, '/f']);
 }
 
+/** Whether the programs that this one starts run as an administrator. */
+export function isAdministrator() {
+  const told = powershell(`$who = [Security.Principal.WindowsIdentity]::GetCurrent()
+    $administrator = [Security.Principal.WindowsBuiltInRole]::Administrator
+    ([Security.Principal.WindowsPrincipal]$who).IsInRole($administrator)`);
+  return told.trim() === 'True';
+}
+
 /** What the program in one folder said, while the desk ran and after. */
 export class Told {
   /** @param {string} folder */

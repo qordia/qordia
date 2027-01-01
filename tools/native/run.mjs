@@ -33,7 +33,15 @@ import {
 } from '../runtime/launch.mjs';
 import { serveFolder } from '../runtime/programs.mjs';
 import { openTray, pickInTray } from '../runtime/window.mjs';
-import { Told, changedNode, compile, endAll, registerForUser, runs } from './programs.mjs';
+import {
+  Told,
+  changedNode,
+  compile,
+  endAll,
+  isAdministrator,
+  registerForUser,
+  runs,
+} from './programs.mjs';
 
 /** @typedef {import('../runtime/devtools.mjs').Page} Page */
 
@@ -57,12 +65,16 @@ const USERS = 'qordia-native-test.exe';
 const PUBLISHER = 'publisher:OpenJS Foundation';
 /** Has Node.js run for a minute, for a program that policy knows the publisher of. */
 const WAITS = '-e "setTimeout(() => {}, 60000)"';
-/** The codes that the apps no desk starts are refused with, and what the reason says. */
-const REFUSED = /** @type {const} */ ({
-  admin: ['unavailable', /administrator/],
+/**
+ * The codes that the apps no desk starts are refused with, and what the reason says. What an
+ * administrator's desk starts runs as one too, as on GitHub's runners.
+ * @type {Record<string, [string, RegExp]>}
+ */
+const REFUSED = {
+  ...(isAdministrator() ? {} : { admin: ['unavailable', /administrator/] }),
   linked: ['permission_denied', /out of the desk's folder/],
   users: ['not_found', /for all users/],
-});
+};
 
 build();
 rmSync(DIR, { recursive: true, force: true });
@@ -185,7 +197,10 @@ async function starts(port) {
   );
 
   await lasts(chart);
-  for (const app of ['admin', 'linked', 'users']) await stopped(chart, app);
+  for (const [app, [code, reason]] of Object.entries(REFUSED)) {
+    equal(await refusal(chart, app), code, app);
+    match(await unavailable(chart, app), reason);
+  }
   /** @type {Record<string, number>} */
   const pids = {};
   for (const app of ['work', 'closes', 'stays']) {
@@ -219,17 +234,6 @@ async function lasts(chart) {
   };
   await poll(again, 30_000, 'the app never ended');
   await told.starts('/started-by-stub', 2);
-}
-
-/**
- * The page cannot open `app`, and the desk lists it as unavailable.
- * @param {Page} chart
- * @param {string} app
- */
-async function stopped(chart, app) {
-  const [code, reason] = REFUSED[/** @type {keyof typeof REFUSED} */ (app)];
-  equal(await refusal(chart, app), code);
-  match(await unavailable(chart, app), reason);
 }
 
 /**
@@ -324,6 +328,15 @@ function checkedBy(env) {
   equal(apps.length, manifest.apps.length - 1, 'each native app');
 }
 
+/**
+ * The id that the runtime `pid` has for its desk, which for one from a URL names its origin too.
+ * @param {number} pid
+ */
+function deskOf(pid) {
+  const loaded = auditRecords(pid).find(({ type }) => type === 'manifest.loaded');
+  return /** @type {{ desk: { id: string } }} */ (/** @type {unknown} */ (loaded)).desk.id;
+}
+
 /** A desk from a URL starts what policy lists, once policy also says which desks open. */
 async function fromTheNetwork() {
   const web = join(DIR, 'web');
@@ -333,6 +346,8 @@ async function fromTheNetwork() {
   const file = writeDesk(web, shared);
   const { url, stop } = await serveFolder(web);
   const from = { url: `${url}qordia.json`, file };
+  /** What the runtime named its files for the desk, once it has run. */
+  let named = '';
   /**
    * @param {string} name
    * @param {object} policy
@@ -342,8 +357,9 @@ async function fromTheNetwork() {
     await drive(
       from,
       LOG,
-      async (port) => {
+      async (port, pid) => {
         const chart = await openApp(port, `${url}chart/`);
+        named = deskOf(pid);
         equal(await refusal(chart, 'work'), code, name);
       },
       testPolicy(DIR, name, policy),
@@ -356,6 +372,7 @@ async function fromTheNetwork() {
     await opens('trusted', { ...listed, AllowedManifestUrls: [url] }, 'opened');
   } finally {
     await stop();
+    if (named !== '') forget(named);
   }
   await told.starts('/network');
   console.log('A desk from a URL starts only what policy lists, where policy trusts the desk.');
