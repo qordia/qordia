@@ -82,7 +82,8 @@ impl Runtime {
     }
 
     /// What the activity is to tell of `input`, which `agent` is about to take: a connection, a
-    /// message, the end of a connection, or a user channel set for an instance.
+    /// message, the end of a connection, a context that a program started with, or a user channel set
+    /// for an instance.
     pub(super) fn noted_input(&self, agent: &Agent, input: &Input<'_>) -> Option<Noted> {
         self.activity.as_ref()?;
         let (instance, what, detail) = match input {
@@ -98,6 +99,7 @@ impl Runtime {
             {
                 (*instance, "disconnected".to_owned(), String::new())
             }
+            Input::Handed { instance } => (*instance, "handed".to_owned(), String::new()),
             Input::SetUserChannel { instance, channel } => {
                 let channel = channel.unwrap_or("none").to_owned();
                 (*instance, "userChannelSet".to_owned(), channel)

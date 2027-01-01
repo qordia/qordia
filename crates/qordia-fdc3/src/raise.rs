@@ -6,8 +6,8 @@ use std::sync::Arc;
 
 use qordia_core::InstanceId;
 use qordia_types::fdc3::{
-    AgentEvent, AgentResponse, AppIdentifier, AppIntent, AppRequest, Context, IntentEventPayload,
-    IntentResolution, RaiseIntentErrorResponsePayload,
+    AgentEvent, AgentEventMeta, AgentResponse, AppIdentifier, AppIntent, AppRequest, Context,
+    IntentEventPayload, IntentResolution, RaiseIntentErrorResponsePayload,
     RaiseIntentForContextNeedsResolutionResponsePayload, RaiseIntentForContextResponsePayload,
     RaiseIntentNeedsResolutionResponsePayload, RaiseIntentResponsePayload,
     RaiseIntentSuccessResponsePayload, ResolveError,
@@ -39,6 +39,17 @@ impl Raised {
     /// Whether `connection` listens for it.
     pub(crate) fn heard_by(&self, connection: &Connection) -> bool {
         connection.listens_for_intent(&self.intent, Some(&self.delivery.context_type))
+    }
+
+    /// The event that gives it to its handler, as `asker` raised it.
+    pub(crate) fn event(self, meta: AgentEventMeta, asker: &Asker) -> AgentEvent {
+        let payload = IntentEventPayload {
+            context: self.delivery.context,
+            intent: self.intent,
+            metadata: self.delivery.metadata,
+            raise_intent_request_uuid: asker.request.request_uuid.0.clone(),
+        };
+        AgentEvent::IntentEvent { meta, payload }
     }
 }
 
@@ -192,25 +203,12 @@ impl Agent {
             let failed = Err(ResolveError::IntentDeliveryFailed);
             return self.answer_raise(turn, asker, raised.kind, failed);
         };
+        let (kind, intent) = (raised.kind, raised.intent.clone());
         let meta = turn.event_meta();
-        let event_uuid = meta.event_uuid.0.clone();
-        let payload = IntentEventPayload {
-            context: raised.delivery.context,
-            intent: raised.intent.clone(),
-            metadata: raised.delivery.metadata,
-            raise_intent_request_uuid: asker.request.request_uuid.0.clone(),
-        };
-        turn.send_event(
-            handler,
-            &Arc::new(AgentEvent::IntentEvent { meta, payload }),
-        );
-        self.owe(turn, event_uuid, asker, handler);
-        let intent_resolution = IntentResolution {
-            intent: raised.intent,
-            source,
-        };
-        let answer = Ok(Answer::Resolved(intent_resolution));
-        self.answer_raise(turn, asker, raised.kind, answer);
+        self.owe(turn, meta.event_uuid.0.clone(), asker, handler);
+        turn.send_event(handler, &Arc::new(raised.event(meta, asker)));
+        let answer = Ok(Answer::Resolved(IntentResolution { intent, source }));
+        self.answer_raise(turn, asker, kind, answer);
     }
 
     /// Answers a raise, unless the page that raised it has gone.

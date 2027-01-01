@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 
 use qordia_core::{AppId, InstanceId, find_app};
-use qordia_manifest::App;
+use qordia_manifest::{App, AppSource};
 use qordia_modules::Module;
 use qordia_types::fdc3::{AppIdentifier, AppMetadata, Icon, Image};
 use qordia_types::manifest_v1::IntentHandler;
@@ -28,6 +28,9 @@ pub(crate) struct Listing {
     /// runtime starts a module, and nothing in the desk starts an app of `type` `other`, so only a
     /// running one handles intents.
     pub(crate) launchable: bool,
+    /// Whether one instance at most joins the agent at a time, so that what opens the app goes to that
+    /// one if it runs.
+    pub(crate) single: bool,
 }
 
 impl Directory {
@@ -41,14 +44,15 @@ impl Directory {
             id: app.id.clone(),
             metadata: app_metadata(app),
             intents: app.intents.clone(),
-            // The agent has no way to a program that the desk starts, and starts none itself.
-            launchable: app.source.is_web(),
+            launchable: !app.source.joins(),
+            single: matches!(&app.source, AppSource::Native(it) if it.one && it.speaks_fdc3()),
         });
         let modules = modules.into_iter().map(|module| Listing {
             id: module.id.app_id().clone(),
             metadata: module_metadata(module),
             intents: module.contributes.intents.clone(),
             launchable: false,
+            single: false,
         });
         Self {
             apps: apps.chain(modules).collect(),

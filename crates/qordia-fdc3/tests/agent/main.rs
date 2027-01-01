@@ -13,6 +13,7 @@ mod listeners;
 mod members;
 mod metadata;
 mod modules;
+mod native;
 mod new_instance;
 mod other;
 mod picking;

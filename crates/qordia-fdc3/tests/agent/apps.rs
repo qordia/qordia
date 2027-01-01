@@ -18,7 +18,7 @@ fn chart(context: Option<Value>) -> Value {
 
 /// Adds a context listener. On no particular channel (`null`), it is the kind
 /// `fdc3.addContextListener` adds.
-fn listen(
+pub(crate) fn listen(
     desk: &mut Desk,
     instance: &InstanceId,
     channel: &Value,

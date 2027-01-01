@@ -129,6 +129,11 @@ impl<'a> Turn<'a> {
             .push(to.clone(), AgentMessage::Event(Arc::clone(event)));
     }
 
+    /// Notes that the runtime gave `instance` what `event` holds, so nothing is sent.
+    pub(crate) fn handed(&mut self, instance: &InstanceId, event: AgentEvent) {
+        self.outbox.handed(instance.clone(), event);
+    }
+
     /// Notes that a context was stamped with the FDC3 `trace_id`. The first is the trace of
     /// what the input sent.
     pub(crate) fn stamped(&self, trace_id: &str) {

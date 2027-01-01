@@ -53,6 +53,8 @@ pub struct Delivered<'a> {
 #[derive(Debug, Default)]
 pub struct Outbox {
     messages: Vec<(InstanceId, AgentMessage)>,
+    /// What the runtime gave instances itself, as the events that would have.
+    handed: Vec<(InstanceId, AgentEvent)>,
     launches: Vec<Launch>,
     closes: Vec<Close>,
     holds: Vec<Held>,
@@ -94,32 +96,16 @@ impl Outbox {
         self.trace.as_deref()
     }
 
-    /// The contexts it sends on to app instances, in order.
+    /// The contexts that app instances get, in order: those it sends, then those the runtime gave.
     pub fn delivered(&self) -> impl Iterator<Item = Delivered<'_>> {
-        self.messages.iter().filter_map(|(to, message)| {
+        let sent = self.messages.iter().filter_map(|(to, message)| {
             let AgentMessage::Event(event) = message else {
                 return None;
             };
-            match &**event {
-                AgentEvent::BroadcastEvent { payload, .. } => Some(Delivered {
-                    to,
-                    event: "broadcastEvent",
-                    context_type: context_type(&payload.context).ok()?,
-                    channel: payload.channel_id.as_deref(),
-                    intent: None,
-                    metadata: &payload.metadata,
-                }),
-                AgentEvent::IntentEvent { payload, .. } => Some(Delivered {
-                    to,
-                    event: "intentEvent",
-                    context_type: context_type(&payload.context).ok()?,
-                    channel: None,
-                    intent: Some(&payload.intent),
-                    metadata: &payload.metadata,
-                }),
-                _ => None,
-            }
-        })
+            delivered(to, event)
+        });
+        let handed = self.handed.iter();
+        sent.chain(handed.filter_map(|(to, event)| delivered(to, event)))
     }
 
     /// Leaves out each response that `keep` says no to, as one to a request the runtime made for an
@@ -142,6 +128,10 @@ impl Outbox {
         self.messages.push((instance, message));
     }
 
+    pub(crate) fn handed(&mut self, instance: InstanceId, event: AgentEvent) {
+        self.handed.push((instance, event));
+    }
+
     pub(crate) fn launch(&mut self, launch: Launch) {
         self.launches.push(launch);
     }
@@ -158,6 +148,29 @@ impl Outbox {
         if !self.channels_changed.contains(instance) {
             self.channels_changed.push(instance.clone());
         }
+    }
+}
+
+/// The context that `event` gives `to`, if it holds one.
+fn delivered<'a>(to: &'a InstanceId, event: &'a AgentEvent) -> Option<Delivered<'a>> {
+    match event {
+        AgentEvent::BroadcastEvent { payload, .. } => Some(Delivered {
+            to,
+            event: "broadcastEvent",
+            context_type: context_type(&payload.context).ok()?,
+            channel: payload.channel_id.as_deref(),
+            intent: None,
+            metadata: &payload.metadata,
+        }),
+        AgentEvent::IntentEvent { payload, .. } => Some(Delivered {
+            to,
+            event: "intentEvent",
+            context_type: context_type(&payload.context).ok()?,
+            channel: None,
+            intent: Some(&payload.intent),
+            metadata: &payload.metadata,
+        }),
+        _ => None,
     }
 }
 

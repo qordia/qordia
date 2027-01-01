@@ -19,7 +19,7 @@ use crate::codec::empty;
 use crate::connection::{Connection, Listener};
 use crate::context_types::ContextTypes;
 use crate::delivery;
-use crate::directory::Wanted;
+use crate::directory::{Listing, Wanted};
 use crate::turn::Turn;
 
 impl Agent {
@@ -171,15 +171,19 @@ impl Agent {
     }
 
     /// The apps that handle `wanted`: those of the manifest that declare it, in its order,
-    /// then the connected instances that take it now, modules among them. The intent is named
-    /// by the first of them that names it. `None` when there are none.
+    /// then the connected instances that take it now, modules among them. An app that runs once at a
+    /// time is there as its instance, if that takes it. The intent is named by the first of them that
+    /// names it. `None` when there are none.
     pub(crate) fn app_intent(&self, wanted: Wanted<'_>) -> Option<AppIntent> {
+        let running = self.connections.values().filter(|c| self.takes(c, wanted));
+        let running: Vec<_> = running.map(|c| &c.metadata).collect();
+        let runs = |app: &Listing| running.iter().any(|it| it.app_id == app.id.as_str());
         let listings = self.directory.apps().iter();
         let declared =
             listings.filter(|listing| listing.launchable && listing.handler(wanted).is_some());
-        let mut apps: Vec<AppMetadata> = declared.map(|listing| listing.metadata.clone()).collect();
-        let running = self.connections.values().filter(|c| self.takes(c, wanted));
-        apps.extend(running.map(|c| c.metadata.clone()));
+        let new = declared.filter(|listing| !(listing.single && runs(listing)));
+        let apps = new.map(|listing| &listing.metadata);
+        let apps: Vec<AppMetadata> = apps.chain(running.iter().copied()).cloned().collect();
         let display_name = self.directory.apps().iter().find_map(|listing| {
             let name = listing.handler(wanted)?.display_name.as_ref()?;
             let offered = apps.iter().any(|app| app.app_id == listing.id.as_str());
