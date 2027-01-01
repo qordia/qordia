@@ -88,7 +88,7 @@ export function writeDesk(origin, overBridge) {
     { source: '@qordia/intent-resolver' },
   ];
   const desk = overBridge
-    ? { platform, apps }
+    ? { platform, apps, modules }
     : { platform: { ...platform, startWorkspace: start.id }, apps, workspaces: [start], modules };
   const path = `${DIR}/qordia.json`;
   writeFileSync(path, JSON.stringify(desk, null, 2));

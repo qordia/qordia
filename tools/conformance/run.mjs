@@ -22,7 +22,7 @@ const DOCK = 'module-qordia-dock';
 const CHANNEL_TEST = 'fdc3.ChannelChangedEvent';
 /**
  * Puts the conformance app on a user channel it is not on, in the dock, as a user would: opens
- * the channels of its window and presses the first that is not pressed.
+ * the channels of its window or program and presses the first that is not pressed.
  */
 const PICK_CHANNEL = `(() => {
   document.querySelector('[data-app="Conformance1"] [aria-expanded="false"]')?.click();
@@ -36,19 +36,13 @@ const RESOLVER_TESTS = [
   'fdc3.ResolveAmbiguousIntentTargetMultiInstance',
   'fdc3.ResolveAmbiguousContextTargetMultiInstance',
 ];
-/** The suite's "All" pack has 132 tests at the pinned commit; then come the resolver tests and,
- * where a user can change the app's channel, the channel test. */
-const EXPECTED = 132 + RESOLVER_TESTS.length;
+/** The suite's "All" pack has 132 tests at the pinned commit; then come the resolver tests and the
+ * channel test. */
+const EXPECTED = 132 + RESOLVER_TESTS.length + 1;
 /** How the suite reaches the desk: its app's page, or a program on the bridge. */
 const TRANSPORTS = {
-  ipc: { name: 'Tauri IPC', run: runAll, expected: EXPECTED + 1, files: '', note: '' },
-  bridge: {
-    name: 'the local bridge',
-    run: runOverBridge,
-    expected: EXPECTED,
-    files: '-bridge',
-    note: `${CHANNEL_TEST} does not run over the bridge: a user changes an app's user channel in the dock, which shows windows, and a program has none.`,
-  },
+  ipc: { name: 'Tauri IPC', run: runAll, files: '' },
+  bridge: { name: 'the local bridge', run: runOverBridge, files: '-bridge' },
 };
 /** The "All" pack takes about five minutes; some tests wait two on purpose. */
 const PACK_TIMEOUT = 20 * 60_000;
@@ -117,21 +111,18 @@ async function runAll(port) {
     await ready(app);
     return runPack(app, '#manualTests', '#manualTestsRunButton', test, TEST_TIMEOUT);
   };
-  await runResolverTests(port, results, manual);
-  results.push(...(await pickChannels(port, manual(CHANNEL_TEST))));
-  return results;
+  return [...results, ...(await runManual(port, manual))];
 }
 
 /**
- * Runs the "All" pack, then each resolver test, in Node.js over the bridge.
+ * Runs the same tests in Node.js over the bridge.
  * @param {number} port
  * @returns {Promise<Result[]>}
  */
 async function runOverBridge(port) {
   await openOnce(port);
   const results = await runInNode('All', PACK_TIMEOUT);
-  await runResolverTests(port, results, (test) => runInNode(test, TEST_TIMEOUT));
-  return results;
+  return [...results, ...(await runManual(port, (test) => runInNode(test, TEST_TIMEOUT)))];
 }
 
 /**
@@ -155,17 +146,20 @@ async function openOnce(port) {
 }
 
 /**
- * Runs each resolver test with `manual`, picking the first choice the resolver offers, and adds
- * their results to `results`.
+ * Runs each manual test with `manual`: the resolver tests, picking the first choice the resolver
+ * offers, then the channel test.
  * @param {number} port
- * @param {Result[]} results
  * @param {(test: string) => Promise<Result[]>} manual
  */
-async function runResolverTests(port, results, manual) {
+async function runManual(port, manual) {
+  /** @type {Result[]} */
+  const results = [];
   for (const test of RESOLVER_TESTS) {
     const [ran] = await Promise.all([manual(test), pickFirst(port)]);
     results.push(...ran);
   }
+  results.push(...(await pickChannels(port, manual(CHANNEL_TEST))));
+  return results;
 }
 
 /**
@@ -237,7 +231,7 @@ async function pickChannels(port, running) {
     await evaluate(dock, PICK_CHANNEL);
     return undefined;
   };
-  // The app reloads before the test starts.
+  // The app reloads, or its program starts, before the test does.
   await poll(picked, 30_000 + TEST_TIMEOUT, 'the channel test did not end');
   return running;
 }
@@ -248,7 +242,7 @@ async function pickChannels(port, running) {
  * @param {(typeof TRANSPORTS)[keyof typeof TRANSPORTS]} transport
  * @param {Result[]} results
  */
-function report({ name, expected, files, note }, results) {
+function report({ name, files }, results) {
   writeFileSync(`${DIR}/report${files}.json`, JSON.stringify(results, null, 2));
   const failed = results.filter((result) => !result.ok);
   for (const { test, error } of failed) {
@@ -257,11 +251,8 @@ function report({ name, expected, files, note }, results) {
   const passed = results.length - failed.length;
   const counts = `${String(passed)} passed, ${String(failed.length)} failed`;
   console.log(`FDC3 3.0 conformance over ${name}: ${counts}.`);
-  if (note !== '') {
-    console.log(note);
+  if (results.length !== EXPECTED) {
+    console.error(`Expected ${String(EXPECTED)} tests to run, not ${String(results.length)}.`);
   }
-  if (results.length !== expected) {
-    console.error(`Expected ${String(expected)} tests to run, not ${String(results.length)}.`);
-  }
-  return failed.length === 0 && results.length === expected;
+  return failed.length === 0 && results.length === EXPECTED;
 }

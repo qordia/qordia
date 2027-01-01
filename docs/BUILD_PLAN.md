@@ -902,7 +902,7 @@ Left open when M7 was done (17 Dec 2026):
 - The release workflows of the Rust and .NET templates have not run, as they publish to npm with an `NPM_TOKEN` secret. `pnpm test:extensions` packs their binaries with `qordia extension pack`, as those workflows do, installs them with plain npm and runs them on the desk.
 - This computer has the .NET 9 SDK, not 10, so the .NET template ran here built for .NET 9, and the test says so.
 - Nothing of M7 has run on macOS (M9).
-- The suite's `ChannelChangedEvent` test does not run over the bridge: a user changes an app's channel in the dock, which lists only windows.
+- The suite's `ChannelChangedEvent` test does not run over the bridge: a user changes an app's channel in the dock, which lists only windows. Since NA2 the dock lists programs too, and the test runs.
 
 How the checks run, all on the real runtime. CI is set to run each of them on its Windows runner, but has not yet run this branch:
 - The first two run as `pnpm test:bridge`, with `@qordia/node` installed by plain npm from packed tarballs, and as the Rust tests of `qordia-adapter-bridge` and `qordia-runtime`.
