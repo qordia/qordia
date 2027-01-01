@@ -12,7 +12,8 @@ use crate::judge::Handler;
 /// Where a raised intent goes, and as which intent.
 #[derive(Debug)]
 pub(crate) enum Resolution {
-    /// To this connected instance, of this app, once it listens for the intent.
+    /// To this instance, of this app, once it listens for the intent. It is connected, or is being
+    /// launched already.
     Use {
         instance: InstanceId,
         app: AppId,
@@ -41,14 +42,74 @@ impl Agent {
     /// may be, in order: one for `raiseIntent`; for `raiseIntentForContext`, those the desk's
     /// apps and modules declare for the context type. `new_instance` is what the app said about
     /// launching one; a target app without an instance gets a new one unless it said otherwise.
-    /// A target module gets its running instance, since only the runtime starts one.
+    /// A target module gets its running instance, since only the runtime starts one, and so does an
+    /// app that runs once at a time.
     ///
     /// # Errors
     ///
     /// `TargetAppUnavailable` for a target app the desk does not have, or a target module that
-    /// does not run or must be new, `TargetInstanceUnavailable` when the instance it must go to
-    /// does not run, and `NoAppsFound` when nothing handles the intent.
+    /// does not run or must be new, or an app that runs, must be new and runs once at a time.
+    /// `TargetInstanceUnavailable` when the instance it must go to does not run, and `NoAppsFound`
+    /// when nothing handles the intent.
     pub(crate) fn resolve(
+        &self,
+        intents: &[&str],
+        context_type: &str,
+        target: Option<&AppIdentifier>,
+        new_instance: Option<bool>,
+    ) -> Result<Resolution, ResolveError> {
+        let resolution = self.pick(intents, context_type, target, new_instance)?;
+        let Resolution::Launch { app, intent } = resolution else {
+            return Ok(resolution);
+        };
+        let listing = self.directory.find(app.as_str()).filter(|it| it.single);
+        let Some(listing) = listing else {
+            return Ok(Resolution::Launch { app, intent });
+        };
+        let connected = self.first_running(intents, context_type, listing).ok();
+        let instance = match (connected, self.launching(&app)) {
+            (None, None) => return Ok(Resolution::Launch { app, intent }),
+            _ if new_instance == Some(true) => return Err(ResolveError::TargetAppUnavailable),
+            (Some((instance, connection)), _) => {
+                let instance = instance.clone();
+                return self.resolve_instance(intents, context_type, listing, instance, connection);
+            }
+            (None, Some(starting)) => starting.clone(),
+        };
+        Ok(Resolution::Use {
+            instance,
+            app,
+            intent,
+        })
+    }
+
+    /// The instance of `app` that is connected or being launched, if the app runs once at a time. The
+    /// user may have started more outside the desk, so the first that `listens`, or else the first.
+    pub(crate) fn only_instance(
+        &self,
+        app: &str,
+        listens: impl Fn(&Connection) -> bool,
+    ) -> Option<InstanceId> {
+        let listing = self.directory.find(app).filter(|it| it.single)?;
+        let connected = self.first_connected(listing, listens);
+        let connected = connected.map(|(instance, _)| instance);
+        connected.or_else(|| self.launching(&listing.id)).cloned()
+    }
+
+    /// The first connected instance of `listing`'s app that `listens`, or else its first.
+    fn first_connected(
+        &self,
+        listing: &Listing,
+        listens: impl Fn(&Connection) -> bool,
+    ) -> Option<(&InstanceId, &Connection)> {
+        let connected = self.connections.iter();
+        let mut connected = connected.filter(|(_, c)| c.metadata.app_id == listing.id.as_str());
+        let listening = connected.clone().find(|(_, c)| listens(c));
+        listening.or_else(|| connected.next())
+    }
+
+    /// As [`Self::resolve`], as if every app could run more than once.
+    fn pick(
         &self,
         intents: &[&str],
         context_type: &str,
@@ -111,10 +172,7 @@ impl Agent {
     ) -> Result<(&InstanceId, &Connection), ResolveError> {
         let wanted = |intent| Wanted::for_context(intent, context_type, None);
         let listens = |c: &Connection| intents.iter().any(|i| self.takes(c, wanted(i)));
-        let running = self.connections.iter();
-        let mut running = running.filter(|(_, c)| c.metadata.app_id == listing.id.as_str());
-        let listening = running.clone().find(|(_, c)| listens(c));
-        let first = listening.or_else(|| running.next());
+        let first = self.first_connected(listing, listens);
         first.ok_or(ResolveError::TargetAppUnavailable)
     }
 
@@ -167,7 +225,7 @@ impl Agent {
         };
         let is_running = |app: &AppMetadata| app.instance_id.is_some();
         let (allowed, otherwise) = if new_instance {
-            let new = only(options, |app| !is_running(app));
+            let new = only(options, |app| !is_running(app) && self.may_add(app));
             (new, ResolveError::NoAppsFound)
         } else {
             let listens = options.iter().flat_map(|o| &o.apps).any(is_running);
@@ -182,6 +240,11 @@ impl Agent {
             return Err(otherwise);
         }
         Ok(allowed)
+    }
+
+    /// Whether another instance of `app` may start: not of one that runs once at a time and does.
+    fn may_add(&self, app: &AppMetadata) -> bool {
+        self.only_instance(&app.app_id, |_| true).is_none()
     }
 
     /// `options` with every connected instance of their apps in place of the apps.

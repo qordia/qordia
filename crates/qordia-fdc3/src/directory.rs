@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 
 use qordia_core::{AppId, InstanceId, find_app};
-use qordia_manifest::App;
+use qordia_manifest::{App, AppSource};
 use qordia_modules::Module;
 use qordia_types::fdc3::{AppIdentifier, AppMetadata, Icon, Image};
 use qordia_types::manifest_v1::IntentHandler;
@@ -28,41 +28,38 @@ pub(crate) struct Listing {
     /// runtime starts a module, and nothing in the desk starts an app of `type` `other`, so only a
     /// running one handles intents.
     pub(crate) launchable: bool,
+    /// Whether one instance at most joins the agent at a time, so that what opens the app goes to that
+    /// one if it runs.
+    pub(crate) single: bool,
 }
 
 impl Directory {
-    /// The directory of the manifest's `apps` and the desk's `modules`.
+    /// The directory of the manifest's `apps` and the desk's `modules`. The agent starts only the apps
+    /// that `starts` accepts: the intents of another go to it only while it runs, and `open` does not
+    /// find it.
     #[must_use]
     pub fn new<'a>(
         apps: impl IntoIterator<Item = &'a App>,
         modules: impl IntoIterator<Item = &'a Module>,
+        starts: impl Fn(&App) -> bool,
     ) -> Self {
         let apps = apps.into_iter().map(|app| Listing {
             id: app.id.clone(),
             metadata: app_metadata(app),
             intents: app.intents.clone(),
-            // The agent has no way to a program that the desk starts, and starts none itself.
-            launchable: app.source.is_web(),
+            launchable: !app.source.joins() && starts(app),
+            single: matches!(&app.source, AppSource::Native(it) if it.one && it.speaks_fdc3()),
         });
         let modules = modules.into_iter().map(|module| Listing {
             id: module.id.app_id().clone(),
             metadata: module_metadata(module),
             intents: module.contributes.intents.clone(),
             launchable: false,
+            single: false,
         });
         Self {
             apps: apps.chain(modules).collect(),
         }
-    }
-
-    /// The same, where the agent starts no app, as on a desk without windows: an app's intents go
-    /// to it only while it runs, and `open` finds none.
-    #[must_use]
-    pub fn launching_none(mut self) -> Self {
-        for app in &mut self.apps {
-            app.launchable = false;
-        }
-        self
     }
 
     /// The id of the app or module that FDC3 requests name `app_id`, which may have its directory or
@@ -70,6 +67,12 @@ impl Directory {
     #[must_use]
     pub fn named(&self, app_id: &str) -> Option<&AppId> {
         Some(&self.find(app_id)?.id)
+    }
+
+    /// Whether the agent may start an instance of the app `app_id`.
+    #[must_use]
+    pub fn starts(&self, app_id: &str) -> bool {
+        self.find(app_id).is_some_and(|listing| listing.launchable)
     }
 
     /// Every app and module, in the manifest's order.
@@ -242,7 +245,7 @@ mod tests {
         let location = Url::parse("file:///desk/qordia.json").unwrap();
         let text = manifest.to_string();
         let manifest = qordia_manifest::parse(text.as_bytes(), &location).unwrap();
-        let directory = Directory::new(manifest.apps(), []);
+        let directory = Directory::new(manifest.apps(), [], |app| app.id.as_str() != "blotter");
         for (wanted, found) in [
             ("chart", Some("chart")),
             ("chart@acme.example", Some("chart@acme.example")),
@@ -255,8 +258,8 @@ mod tests {
             let app = directory.find(wanted).map(|app| app.id.as_str());
             assert_eq!(app, found, "{wanted}");
         }
-        assert!(directory.apps().iter().all(|app| app.launchable));
-        let directory = directory.launching_none();
-        assert!(directory.apps().iter().all(|app| !app.launchable));
+        let mut launchable = directory.apps().iter().map(|app| app.launchable);
+        assert!(launchable.by_ref().take(3).all(|it| it));
+        assert_eq!(launchable.next(), Some(false), "the desk does not start it");
     }
 }

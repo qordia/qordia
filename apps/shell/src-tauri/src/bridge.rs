@@ -1,5 +1,5 @@
 //! The desk's local bridge, where programs outside it, such as Node.js services, join it as its
-//! apps of `type` `other`, and the programs of its extensions, which it starts, join it as those
+//! apps of `type` `other`, and the programs that it starts join it as its extensions and native apps
 //! (docs/bridge.md). Policy may close it (`BridgeEnabled`), and so start no extension.
 
 use std::sync::{Arc, Mutex};
@@ -22,9 +22,8 @@ pub(crate) struct Bridge {
 }
 
 impl Bridge {
-    /// The bridge of `manifest`'s desk, whose extensions `launcher` starts, unless it has no app of
-    /// `type` `other` and no extension, `policies` close the bridge, or the runtime has no folder for
-    /// its file among what it `kept`.
+    /// The bridge of `manifest`'s desk, whose programs `launcher` starts, unless none joins the desk,
+    /// `policies` close the bridge, or the runtime has no folder for its file among what it `kept`.
     pub(crate) fn of(
         manifest: &Manifest,
         policies: &Policies,
@@ -38,7 +37,7 @@ impl Bridge {
         if !policies.bridge() || !manifest.has_programs() {
             return None;
         }
-        let apps = manifest.apps().iter().filter(|app| app.source.joins());
+        let apps = manifest.apps().iter().filter(|app| app.source.may_join());
         let apps: Vec<AppId> = apps.map(|app| app.id.clone()).collect();
         let desk = BridgeDesk {
             id: manifest.desk_id().to_owned(),

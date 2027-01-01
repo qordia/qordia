@@ -14,7 +14,7 @@ import { ERAS, inspect } from '../mcp/inspector.mjs';
 import { auditRecords } from '../runtime/audit.mjs';
 import { bridgeOf } from '../runtime/bridge.mjs';
 import { closed, evaluate, openApp } from '../runtime/devtools.mjs';
-import { npmInstall, packNode } from '../runtime/node.mjs';
+import { installNode } from '../runtime/node.mjs';
 import { powershell, qordia } from '../runtime/programs.mjs';
 import { allow } from './approvals.mjs';
 
@@ -151,11 +151,7 @@ export async function headless(manifest, desk, pid) {
 /** Installs the server with npm in the client's folder, from what this repository would publish. */
 export function installServer() {
   rmSync(CLIENT, { recursive: true, force: true });
-  const { '@qordia/mcp-server': server = '', ...ours } = packNode(
-    join(CLIENT, 'packs'),
-    '@qordia/mcp-server',
-  );
-  npmInstall(CLIENT, [server], ours);
+  installNode(CLIENT, [], '@qordia/mcp-server');
 }
 
 /**

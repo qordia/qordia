@@ -1,5 +1,5 @@
-// A program in `pnpm test:bridge` that gives the desk a secret the desk never made, in the
-// environment where the runtime puts the secret of a program it starts.
+// A program in `pnpm test:bridge` and `pnpm test:native` that gives the desk a secret that is no good, in
+// the environment where the runtime puts the secret of a program it starts.
 import { connect } from '@qordia/node';
 
 try {

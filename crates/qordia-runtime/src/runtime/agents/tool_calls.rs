@@ -2,12 +2,14 @@
 
 use std::ops::ControlFlow::{Break, Continue};
 
-use qordia_agents::{Asked, Permit, Tool, may_open};
+use qordia_agents::{Asked, Permit, Tool};
 use qordia_audit::TraceId;
 use qordia_core::{json_length, lock};
 use qordia_manifest::App;
 use qordia_permissions::Command;
-use qordia_types::agent_tool_v1::{FindApps, FoundApp, FoundApps, OpenWindows, ToolContext};
+use qordia_types::agent_tool_v1::{
+    FindApps, FoundApp, FoundApps, OpenWindows, OpenedApp, OpenedAppAppIdentifier, ToolContext,
+};
 use qordia_types::fdc3::AppRequest;
 use qordia_types::manifest_v1::IntentHandler;
 use serde::Deserialize;
@@ -80,7 +82,7 @@ impl Runtime {
                 let reply = used.recorded(&self.ports, reply);
                 self.carry_out(asker, tool, plan, reply);
             }
-            Permit::Ask { lasting } => self.ask_for(used, plan, lasting, reply),
+            Permit::Ask { lasting } => self.ask_for(asker.grant, used, plan, lasting, reply),
         }
     }
 
@@ -92,7 +94,7 @@ impl Runtime {
         };
         match plan {
             Plan::Run(command, args) | Plan::Own(command, args) => {
-                self.run_for_agent(asker.me, asker.app, command, &args, reply);
+                self.run_for_agent(asker, command, &args, reply);
             }
             Plan::Find(wanted) => reply(Ok(self.found(&wanted))),
             Plan::Read(payload) => {
@@ -123,12 +125,10 @@ impl Runtime {
         }
     }
 
-    /// `find_apps`: the apps the desk has for its user that take what is `wanted`, less those that no
-    /// agent can open.
+    /// `find_apps`: the apps the desk has for its user that take what is `wanted`.
     pub(super) fn found(&self, wanted: &FindApps) -> Answer {
         let running = self.agent().running_apps();
-        let found = self.apps().filter(|app| may_open(app));
-        let found = found.filter(|app| handles(app, wanted));
+        let found = self.apps().filter(|app| handles(app, wanted));
         let apps = found
             .map(|app| FoundApp {
                 app_id: app.id.to_string(),
@@ -149,6 +149,12 @@ fn in_shape(tool: &Tool, reply: Reply) -> Reply {
         reply(answer.map(|answer| match answer {
             _ if !answers => Answer::Passed,
             Answer::Windows(windows) => Answer::OpenWindows(OpenWindows { windows }),
+            Answer::Started(started) => Answer::Opened(OpenedApp {
+                app_identifier: OpenedAppAppIdentifier {
+                    app_id: started.app_id,
+                    instance_id: Some(started.instance_id),
+                },
+            }),
             answer => answer,
         }));
     })

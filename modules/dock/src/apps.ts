@@ -14,11 +14,11 @@ import {
   type State,
   hasMenu,
   idsIn,
+  isWindow,
   opened,
   settle,
   shownApp,
   shownApps,
-  windowsOf,
 } from './shown';
 import type { Context, OwnStrings } from './strings';
 
@@ -57,7 +57,7 @@ function keepingKeyboard(element: HTMLElement, draw: () => void): void {
 
 /**
  * A button for each app, open or not. It opens the app, or brings its window to the front. If the app
- * has several windows they show beside it, as they do at a right click, with a button for another, and
+ * has several windows or programs they show beside it, as they do at a right click, with a button for another, and
  * one that pins the app.
  */
 export function appButtons(ctx: Context, desk: Desk): Apps {
@@ -91,7 +91,7 @@ export function appButtons(ctx: Context, desk: Desk): Apps {
   });
   const entry = entries(strings, desk, acts, {
     focus: acts.focus,
-    another: desk.launches ? acts.launch : undefined,
+    another: acts.launch,
     pin(appId, pinned) {
       change(CLOSED);
       focusKey(element, appId);
@@ -144,27 +144,28 @@ function entries(strings: OwnStrings, desk: Desk, acts: Acts, parts: RowParts) {
 interface Acts {
   launch: (appId: string) => void;
   focus: (window: WindowInfo) => void;
-  /** Opens the app, brings its only window to the front, or shows its windows. */
+  /** Opens the app, brings its only window to the front, or shows its windows or programs. */
   press: (appId: string) => void;
-  /** Shows the app's windows and what pins it, if it has either, or hides them. */
+  /** Shows the app's windows or programs and what pins it, if it has any, or hides them. */
   toggle: (appId: string) => void;
   /** Pins the app after the others, or takes its pin out. */
   pin: (appId: string, pinned: boolean) => void;
 }
 
 /**
- * What looks again at the open windows and at the native apps, and what looks only at those, as the desk
+ * What looks again at the open windows, the programs and the native apps, and what looks only at those, as the desk
  * finds out later which of them can start here.
  */
 function looking(
-  { windows }: Context,
-  { apps }: Desk,
+  { windows, channels }: Context,
+  { apps, picks }: Desk,
   state: State,
   change: (to: Partial<State>) => void,
 ): { refresh: () => void; listAgain: () => void } {
   const look = serially(async () => {
-    change(opened(state, await windows.list()));
-  }, failed('list the open windows'));
+    const listed = await Promise.all([windows.list(), picks ? channels.programs() : []]);
+    change(opened(state, listed.flat()));
+  }, failed('list the open windows and programs'));
   const natives = apps.some(({ native }) => native);
   const list = serially(async () => {
     change({ apps: await windows.apps() });
@@ -214,13 +215,16 @@ function actsOn(
     change({ ...CLOSED, expanded: state.expanded === appId ? undefined : appId });
   };
   const press = (appId: string): void => {
-    const [first, ...more] = windowsOf(state, appId);
-    if (first === undefined) {
-      launch(appId);
-    } else if (more.length > 0 || state.expanded === appId) {
-      toggle(appId);
-    } else {
+    const { opens, windows: running } = shownApp(state, appId);
+    const [first] = running;
+    const beside = running.length > 1 || state.expanded === appId;
+    if (first && !beside && isWindow(first)) {
       focus(first);
+    } else if (!first || (opens && !beside)) {
+      // The app knows its own windows: one that runs once at a time comes to the front.
+      launch(appId);
+    } else {
+      toggle(appId);
     }
   };
   const pin = (appId: string, pinned: boolean): void => {
@@ -249,7 +253,7 @@ function buttonOf({ appId, title }: ShownApp, { apps }: Desk, { press, toggle }:
   return made;
 }
 
-/** What makes the channel picker of a window, while the dock shows those. */
+/** What makes the channel picker of a window or program, while the dock shows those. */
 function pickers(
   { strings, channels }: Context,
   desk: Desk,
@@ -266,13 +270,13 @@ function pickers(
     join: (instanceId, channelId) => {
       change({ picking: undefined });
       focusKey(element, `${instanceId} channel`);
-      channels.join(instanceId, channelId).catch(failed('put a window on a channel'));
+      channels.join(instanceId, channelId).catch(failed('put an app on a channel'));
     },
   };
-  return (window, name) => {
-    const picking = state.picking === window.instanceId;
+  return (running, name) => {
+    const picking = state.picking === running.instanceId;
     return state.showChannels
-      ? channelPicker(strings, window, name, desk.channels, picking, actions)
+      ? channelPicker(strings, running, name, desk.channels, picking, actions)
       : [];
   };
 }

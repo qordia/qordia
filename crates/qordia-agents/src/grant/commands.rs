@@ -27,7 +27,7 @@ impl Grant {
             Command::ListWindows => self.desk(DeskTool::ListWindows),
             Command::LaunchApp if !opens_plainly(args) => Asked::Never,
             Command::MoveWindow if args["group"] == true => Asked::Never,
-            Command::LaunchApp => self.opening_app(args["appId"].as_str()),
+            Command::LaunchApp => self.desk(DeskTool::OpenApp),
             Command::Fdc3ChooseIntent => self.choosing(),
             Command::SaveWorkspace => self.desk(DeskTool::SaveWorkspace),
             Command::RestoreWorkspace => self.desk(DeskTool::RestoreWorkspace),

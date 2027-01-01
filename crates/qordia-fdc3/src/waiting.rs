@@ -3,19 +3,19 @@
 //! handler to listen for it.
 
 use core::time::Duration;
+use std::collections::BTreeSet;
 use std::mem;
 use std::sync::Arc;
 
 use qordia_core::{AppId, InstanceId, Limit, Timestamp};
 use qordia_types::fdc3::{
-    AgentEvent, AgentResponse, AppIdentifier, AppRequestMeta, BroadcastEventPayload, OpenError,
+    AgentResponse, AppIdentifier, AppRequestMeta, IntentResolution, OpenError,
     OpenErrorResponsePayload, OpenSuccessResponsePayload, ResolveError,
 };
 
 use crate::agent::Agent;
 use crate::delivery::Delivery;
-use crate::directory;
-use crate::raise::Raised;
+use crate::raise::{Answer, Raised};
 use crate::turn::Turn;
 
 /// How long an instance has to connect, and to listen for what it was opened or raised with.
@@ -49,6 +49,17 @@ pub(crate) struct Waiting {
     instance: InstanceId,
     app: AppId,
     awaits: Awaits,
+}
+
+impl Waiting {
+    /// How FDC3 addresses its instance.
+    fn identifier(&self) -> AppIdentifier {
+        AppIdentifier {
+            app_id: self.app.to_string(),
+            instance_id: Some(self.instance.to_string()),
+            desktop_agent: None,
+        }
+    }
 }
 
 impl Agent {
@@ -90,8 +101,8 @@ impl Agent {
     /// input's own response has gone.
     pub(crate) fn settle(&mut self, turn: &mut Turn<'_>) {
         for waiting in mem::take(&mut self.waiting) {
-            if let Some(ready) = self.ready(&waiting) {
-                self.deliver(turn, waiting, ready);
+            if self.is_ready(&waiting) {
+                self.deliver(turn, waiting);
             } else if turn.now().saturating_since(waiting.started) >= DELIVERY_TIMEOUT {
                 self.fail(turn, waiting, true);
             } else {
@@ -103,11 +114,53 @@ impl Agent {
     /// Fails what waits on `instance`, which closed or could not be launched. A reload is not
     /// a close, so what waits on a reloading instance keeps waiting.
     pub(crate) fn abandon(&mut self, turn: &mut Turn<'_>, instance: &InstanceId) {
-        let lost = self
-            .waiting
-            .extract_if(.., |waiting| waiting.instance == *instance);
-        for waiting in lost.collect::<Vec<_>>() {
+        for waiting in self.take_waiting(instance) {
             self.fail(turn, waiting, false);
+        }
+    }
+
+    /// Takes out what waits on `instance`.
+    fn take_waiting(&mut self, instance: &InstanceId) -> Vec<Waiting> {
+        let on_it = |waiting: &mut Waiting| waiting.instance == *instance;
+        self.waiting.extract_if(.., on_it).collect()
+    }
+
+    /// The instance of `app` that is being launched, if one is.
+    pub(crate) fn launching(&self, app: &AppId) -> Option<&InstanceId> {
+        let mut waiting = self.waiting.iter();
+        let found = waiting.find(|waiting| waiting.app == *app);
+        found.map(|waiting| &waiting.instance)
+    }
+
+    /// Settles what waits on `instance`, which has what it was launched with and never connects.
+    pub(crate) fn handed(&mut self, turn: &mut Turn<'_>, instance: &InstanceId) {
+        for waiting in self.take_waiting(instance) {
+            self.settle_handed(turn, waiting);
+        }
+    }
+
+    /// Answers `waiting`, whose instance has what it was launched with. The result of an intent is
+    /// empty, as nothing can come back.
+    fn settle_handed(&mut self, turn: &mut Turn<'_>, waiting: Waiting) {
+        let source = waiting.identifier();
+        let asker = waiting.asker;
+        match waiting.awaits {
+            Awaits::Open(delivery) => {
+                if let Some(delivery) = delivery {
+                    turn.handed(&waiting.instance, delivery.opened(turn));
+                }
+                if !asker.gone {
+                    self.answer_open(turn, &asker.from, &asker.request, Ok(source));
+                }
+            }
+            Awaits::Intent(raised) => {
+                let (kind, intent) = (raised.kind, raised.intent.clone());
+                turn.handed(&waiting.instance, raised.event(turn.event_meta(), &asker));
+                let handler = source.clone();
+                let went = Answer::Resolved(IntentResolution { intent, source });
+                self.answer_raise(turn, &asker, kind, Ok(went));
+                self.pay_nothing(turn, &asker, handler);
+            }
         }
     }
 
@@ -136,25 +189,28 @@ impl Agent {
     /// The instances [`Limit::Instances`] counts: those connected, and those launched that have
     /// not connected yet.
     pub(crate) fn instances_held(&self) -> usize {
-        let waiting = self.waiting.iter();
-        let starting = waiting.filter(|waiting| !self.connections.contains_key(&waiting.instance));
-        self.connections.len() + starting.count()
+        let waiting = self.waiting.iter().map(|waiting| &waiting.instance);
+        let starting = waiting.filter(|instance| !self.connections.contains_key(*instance));
+        // Several may wait on one.
+        self.connections.len() + starting.collect::<BTreeSet<_>>().len()
     }
 
-    /// The instance waited on, once it is ready.
-    fn ready(&self, waiting: &Waiting) -> Option<AppIdentifier> {
-        let connection = self.connections.get(&waiting.instance)?;
-        let ready = match &waiting.awaits {
+    /// Whether the instance that `waiting` is for is ready.
+    fn is_ready(&self, waiting: &Waiting) -> bool {
+        let Some(connection) = self.connections.get(&waiting.instance) else {
+            return false;
+        };
+        match &waiting.awaits {
             Awaits::Open(delivery) => {
                 let delivery = delivery.as_ref();
                 delivery.is_none_or(|d| connection.listens_anywhere(&d.context_type))
             }
             Awaits::Intent(raised) => raised.heard_by(connection),
-        };
-        ready.then(|| directory::identifier(&connection.metadata))
+        }
     }
 
-    fn deliver(&mut self, turn: &mut Turn<'_>, waiting: Waiting, ready: AppIdentifier) {
+    fn deliver(&mut self, turn: &mut Turn<'_>, waiting: Waiting) {
+        let opened = waiting.identifier();
         let asker = waiting.asker;
         let delivery = match waiting.awaits {
             Awaits::Intent(raised) => {
@@ -163,20 +219,12 @@ impl Agent {
             Awaits::Open(delivery) => delivery,
         };
         if !asker.gone {
-            self.answer_open(turn, &asker.from, &asker.request, Ok(ready));
+            self.answer_open(turn, &asker.from, &asker.request, Ok(opened));
         }
         let Some(delivery) = delivery else {
             return;
         };
-        let payload = BroadcastEventPayload {
-            channel_id: None,
-            context: delivery.context,
-            metadata: delivery.metadata,
-        };
-        let event = AgentEvent::BroadcastEvent {
-            meta: turn.event_meta(),
-            payload,
-        };
+        let event = delivery.opened(turn);
         turn.send_event(&waiting.instance, &Arc::new(event));
     }
 

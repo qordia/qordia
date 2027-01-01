@@ -1,11 +1,15 @@
 //! The desktop agent's use cases: the page in an app window joins the agent and posts it FDC3
 //! messages, and time passes for its timeouts. An instance the agent launches opens like any
-//! app's window, under the id the agent chose, and one it closes closes like any other.
+//! app's window, or starts like any native app, under the id the agent chose. One whose page asks to
+//! close closes like any other, and a program closes itself.
 
 use std::sync::{Arc, MutexGuard};
 
 use qordia_core::{AppId, InstanceId, lock};
 use qordia_fdc3::{Agent, Input, Launch, Outbox, Rejection, Ticket};
+use qordia_manifest::AppSource;
+use qordia_permissions::Principal;
+use qordia_windows::WindowError;
 
 use super::Runtime;
 use super::opening::Start;
@@ -64,9 +68,9 @@ impl Runtime {
         })
     }
 
-    /// `join_channel`: puts the app in the window of `target`, open or opening, on the user
-    /// channel `channel`, or on none, as a channel picker does for the user. The window is
-    /// checked with the agent held, so one that closes meanwhile has gone already or leaves
+    /// `join_channel`: puts the app in the window of `target`, open or opening, or the program that
+    /// `target` is, on the user channel `channel`, or on none, as a channel picker does for the user.
+    /// It is checked with the agent held, so one that closes meanwhile has gone already or leaves
     /// after, and no pick outlives it.
     pub(super) fn join_channel(
         &self,
@@ -75,7 +79,9 @@ impl Runtime {
     ) -> Result<(), RuntimeError> {
         self.user()?;
         let agent = self.agent();
-        self.app_of(target)?;
+        if !matches!(self.whose(target)?, Principal::App(_)) {
+            return Err(WindowError::UnknownInstance(target.clone()).into());
+        }
         let instance = target;
         let picked = Input::SetUserChannel { instance, channel };
         let outbox = self.feed(agent, picked, || {})?;
@@ -89,15 +95,15 @@ impl Runtime {
         debug_assert!(ticked.is_ok(), "the agent takes every tick");
     }
 
-    /// Tells the desktop agent that the window of `instance` has gone, or never opened, and
+    /// Tells the desktop agent that the window or program of `instance` has gone, or never opened, and
     /// ends the intent choices it had a part in.
     pub(super) fn fdc3_gone(&self, instance: &InstanceId) {
         self.report(Input::Disconnected { instance });
         self.page_left(instance);
     }
 
-    /// As [`Self::fdc3_gone`], for a page that failed in a window that stays: the page that takes
-    /// its place starts on the user channel it was on.
+    /// As [`Self::fdc3_gone`], for a page that failed in a window that stays, or the connection of a
+    /// program that runs on: what takes its place starts on the user channel it was on.
     pub(super) fn fdc3_lost(&self, instance: &InstanceId) {
         self.report(Input::PageLost { instance });
         self.page_left(instance);
@@ -122,7 +128,7 @@ impl Runtime {
 
     /// Tells the agent what came of something it asked for, or that a window went. It asks for
     /// nothing in return.
-    fn report(&self, input: Input<'_>) {
+    pub(super) fn report(&self, input: Input<'_>) {
         let outbox = self.feed(self.agent(), input, || {});
         debug_assert!(
             outbox.is_ok_and(|o| {
@@ -151,12 +157,13 @@ impl Runtime {
         self.release_due();
     }
 
-    /// Opens the windows of the instances the agent launched, and closes those it wants closed.
-    /// One that cannot open leaves the agent, which fails what waited on it.
+    /// Starts the instances the agent launched, and closes the windows it wants closed. One that
+    /// cannot start leaves the agent, which fails what waited on it.
     fn launch_and_close(&self, outbox: &Outbox) {
         for launch in outbox.launches() {
-            if self.start_instance(launch).is_err() {
-                // Its window never opened, so it had no page to leave.
+            if let Err(error) = self.start_instance(launch) {
+                tracing::warn!(app = %launch.app, by = %launch.by, %error, "an app did not open");
+                // It never opened, so it had no page to leave.
                 let instance = &launch.instance;
                 self.report(Input::Disconnected { instance });
             }
@@ -168,9 +175,13 @@ impl Runtime {
         }
     }
 
-    /// Opens the window of an instance the agent launched, under the id the agent chose.
+    /// Opens the window of an instance the agent launched, or starts its program, under the id the
+    /// agent chose.
     fn start_instance(&self, launch: &Launch) -> Result<(), RuntimeError> {
         let app = self.app(&launch.app)?;
+        if let AppSource::Native(native) = &app.source {
+            return self.launch_native(launch, native);
+        }
         let instance = launch.instance.clone();
         self.registry().reserve_as(&app.id, instance)?;
         let by = self.agent_of(&launch.by);
@@ -184,7 +195,7 @@ impl Runtime {
     /// Gives the held agent one input, runs `attach`, then delivers what the agent sends. The agent
     /// holds broadcasts while an interceptor listens, and asks the rules of the desk's agents. Once
     /// it lets the agent go, it keeps the spans of what the agent took and sent, and tells of what
-    /// the desk's agents did and of the windows now on another user channel.
+    /// the desk's agents did and of the windows and programs now on another user channel.
     /// Returns what the agent asks for.
     fn feed(
         &self,

@@ -16,14 +16,42 @@ use qordia_policy::{AgentApprovals, Policies};
 use qordia_theme::{ThemeError, ThemeStack, TokenTree, default_theme};
 use serde_json::{Map, Value};
 
-use super::Runtime;
 use super::answers::Reply;
+use super::{Ports, Runtime};
 
 /// The team's defaults for users with a role, by its name.
 pub type RoleDefaults = BTreeMap<String, TeamDefaults>;
 
 /// The roles of a user, and the agents that they stopped.
 pub(super) type Has = (BTreeSet<String>, BTreeSet<AppId>);
+
+/// What the desk can do, whoever its user is.
+#[derive(Clone, Copy)]
+pub(super) struct DeskKind {
+    /// Whether it runs headless, without windows.
+    pub(super) headless: bool,
+    /// Whether programs may join it.
+    bridged: bool,
+    /// When its user approves what agents do.
+    pub(super) approving: Approving,
+}
+
+impl DeskKind {
+    /// That of a desk with `ports`, which has windows.
+    pub(super) fn of(ports: &Ports) -> Self {
+        Self {
+            headless: false,
+            bridged: ports.bridge.is_some(),
+            approving: Approving::by(ports.approver.is_some()),
+        }
+    }
+
+    /// Whether the desktop agent may start `app`. A headless desk starts none, and a program that cannot
+    /// join would never get what it was started for.
+    fn starts(self, app: &App) -> bool {
+        !self.headless && (self.bridged || !app.source.may_join())
+    }
+}
 
 /// The desk as a user with `roles` has it.
 pub(super) struct Admitted {
@@ -43,14 +71,12 @@ pub(super) struct Admitted {
 
 impl Admitted {
     /// Of the apps of `manifest` and the `modules`, those a user with `roles` has who `stopped` those
-    /// agents, on a desk that runs `headless` or not and whose user approves what agents do as
-    /// `approving` says.
+    /// agents, on a desk of this `kind`.
     pub(super) fn new(
         manifest: &Manifest,
         modules: &Registry,
         (roles, stopped): Has,
-        headless: bool,
-        approving: Approving,
+        kind: DeskKind,
     ) -> Self {
         let modules = modules.only(|loaded| Principal::Module(loaded).is_for(&roles));
         let apps = manifest.apps().iter();
@@ -58,7 +84,7 @@ impl Admitted {
             apps.filter(|app| Principal::App(app).is_for(&roles) && !stopped.contains(&app.id));
         let catalogue = Arc::new(Catalogue::new(apps.clone(), manifest.endpoints()));
         let agents = manifest.apps().iter().filter_map(|app| {
-            let grant = Grant::of(app, &catalogue, approving)?;
+            let grant = Grant::of(app, &catalogue, kind.approving)?;
             let grant = if stopped.contains(&app.id) {
                 grant.stopped()
             } else {
@@ -67,13 +93,7 @@ impl Admitted {
             Some((app.id.clone(), grant))
         });
         let listed = modules.modules().iter().map(|loaded| &loaded.module);
-        let directory = Directory::new(apps, listed);
-        // A headless desk starts no app, so the agent offers only those that run.
-        let directory = if headless {
-            directory.launching_none()
-        } else {
-            directory
-        };
+        let directory = Directory::new(apps, listed, |app| kind.starts(app));
         Self {
             directory: Arc::new(directory),
             agents: agents.collect(),
@@ -140,11 +160,11 @@ impl Runtime {
     #[cfg(not(target_arch = "wasm32"))]
     #[must_use]
     pub fn with_approvals(mut self, policies: &Policies) -> Self {
-        self.approving.reads = match policies.agent_approvals() {
+        self.kind.approving.reads = match policies.agent_approvals() {
             AgentApprovals::Change => false,
             AgentApprovals::Read => true,
         };
-        self.approving.lasting = policies.agent_standing_grants();
+        self.kind.approving.lasting = policies.agent_standing_grants();
         let admitted = self.with_has(Has::default());
         *lock(&self.admitted) = Arc::new(admitted);
         self
@@ -208,7 +228,7 @@ impl Runtime {
     /// The desk as a user has it.
     pub(super) fn with_has(&self, has: Has) -> Admitted {
         let (manifest, modules) = (&self.manifest, &self.all_modules);
-        Admitted::new(manifest, modules, has, self.headless, self.approving)
+        Admitted::new(manifest, modules, has, self.kind)
     }
 
     /// The signed-in user has other apps or modules than before: the windows and programs of the
@@ -258,4 +278,47 @@ pub(crate) fn with_tokens(
         None => ThemeStack::plain(default_theme()?),
     };
     under.with_team(&team)
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+    use url::Url;
+
+    use super::{Approving, DeskKind};
+
+    #[test]
+    fn the_agent_starts_only_what_can_then_get_what_it_is_started_for() {
+        let native = |id: &str, runs| {
+            json!({ "appId": id, "title": id, "type": "native", "details": { "path": "a.exe" },
+                "native": runs })
+        };
+        let web = json!({ "appId": "chart", "title": "Chart", "type": "web",
+            "details": { "url": "https://acme.example/" } });
+        let apps = [
+            web,
+            native("risk", json!({ "fdc3": true })),
+            native("excel", json!({})),
+        ];
+        let manifest = json!({ "platform": { "id": "d", "name": "D" }, "apps": apps }).to_string();
+        let at = Url::parse("file:///desk/qordia.json").unwrap();
+        let manifest = qordia_manifest::parse(manifest.as_bytes(), &at).unwrap();
+        for (headless, bridged, expected) in [
+            (false, true, vec!["chart", "risk", "excel"]),
+            (false, false, vec!["chart", "excel"]),
+            (true, true, vec![]),
+        ] {
+            let kind = DeskKind {
+                headless,
+                bridged,
+                approving: Approving::by(true),
+            };
+            let started = manifest.apps().iter().filter(|app| kind.starts(app));
+            let started: Vec<&str> = started.map(|app| app.id.as_str()).collect();
+            assert_eq!(
+                started, expected,
+                "headless: {headless}, bridged: {bridged}"
+            );
+        }
+    }
 }

@@ -4,7 +4,7 @@
 use core::time::Duration;
 
 use futures_util::{SinkExt as _, StreamExt as _};
-use qordia_core::{ErrorCode, InstanceId, Limit};
+use qordia_core::{ErrorCode, Limit};
 use qordia_types::qordia_call_v1::QordiaCallRequestType;
 use qordia_types::wscp_v1::WscpGoodbyeType;
 use serde::Deserialize;
@@ -14,11 +14,11 @@ use tokio_tungstenite::tungstenite::protocol::CloseFrame;
 use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
 use tokio_tungstenite::tungstenite::{Message, Utf8Bytes};
 
-use crate::clients::Receivers;
+use crate::clients::{Line, Receivers};
 use crate::close::Close;
 use crate::connection::Socket;
 use crate::server::Shared;
-use crate::work::Work;
+use crate::work::{Sent, Work};
 
 /// How long a program has to take a message: one that takes none for longer has stopped reading.
 const SEND_WAIT: Duration = Duration::from_secs(10);
@@ -51,13 +51,8 @@ struct AskedMeta {
     request_uuid: String,
 }
 
-/// Relays the messages of the program `instance` until its connection ends.
-pub(crate) async fn relay(
-    socket: &mut Socket,
-    shared: &Shared,
-    instance: &InstanceId,
-    receivers: Receivers,
-) {
+/// Relays the messages of the program on the connection `line` until that ends.
+pub(crate) async fn relay(socket: &mut Socket, shared: &Shared, line: &Line, receivers: Receivers) {
     let Receivers {
         mut out,
         mut closing,
@@ -78,7 +73,8 @@ pub(crate) async fn relay(
             }
             inbound = socket.next() => match inbound {
                 Some(Ok(Message::Text(text))) => {
-                    let Some(work) = route(instance, text) else { return };
+                    let Some(sent) = route(text) else { return };
+                    let work = Work::From(line.clone(), sent);
                     if shared.queue.send(work).await.is_err() {
                         return goodbye(socket, &desk_closed()).await;
                     }
@@ -94,32 +90,30 @@ pub(crate) async fn relay(
     }
 }
 
-/// The work for `text` from the program `instance`: a call, or else an FDC3 message. `None` when
-/// the program says goodbye.
-fn route(instance: &InstanceId, text: Utf8Bytes) -> Option<Work> {
-    let instance = instance.clone();
+/// What `text` from a program is: a call, or else an FDC3 message. `None` when the program says
+/// goodbye.
+fn route(text: Utf8Bytes) -> Option<Sent> {
     let kind = serde_json::from_str::<Typed>(text.as_str()).map(|typed| typed.kind);
     match kind {
         Ok(Kind::Goodbye(WscpGoodbyeType::WscpGoodbye)) => None,
-        Ok(Kind::Call(QordiaCallRequestType::QordiaCallRequest)) => Some(call(instance, text)),
-        Ok(Kind::Other(IgnoredAny)) | Err(_) => Some(Work::Post { instance, text }),
+        Ok(Kind::Call(QordiaCallRequestType::QordiaCallRequest)) => Some(call(text)),
+        Ok(Kind::Other(IgnoredAny)) | Err(_) => Some(Sent::Post(text)),
     }
 }
 
-/// The work for the call in `text`. One that cannot be read is answered with why, if it says
+/// The call in `text`. One that cannot be read is answered with why, if it says
 /// which call it is; otherwise it goes to the agent, which answers no message it cannot read.
-fn call(instance: InstanceId, text: Utf8Bytes) -> Work {
+fn call(text: Utf8Bytes) -> Sent {
     let error = match serde_json::from_str(text.as_str()) {
-        Ok(request) => return Work::Call { instance, request },
+        Ok(request) => return Sent::Call(request),
         Err(error) => error,
     };
     match serde_json::from_str::<Asked>(text.as_str()) {
-        Ok(asked) => Work::Unreadable {
-            instance,
+        Ok(asked) => Sent::Unreadable {
             uuid: asked.meta.request_uuid,
             why: error.to_string(),
         },
-        Err(_) => Work::Post { instance, text },
+        Err(_) => Sent::Post(text),
     }
 }
 

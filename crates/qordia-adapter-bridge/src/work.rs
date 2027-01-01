@@ -6,7 +6,7 @@ use std::io;
 use std::sync::Arc;
 use std::thread::{self, JoinHandle};
 
-use qordia_core::{AppId, ErrorCode, InstanceId, Limit};
+use qordia_core::{ErrorCode, InstanceId, Limit};
 use qordia_permissions::Command;
 use qordia_runtime::{Answer, Joining, Reply, RuntimeError, to_platform_error};
 use qordia_types::PlatformError;
@@ -20,41 +20,38 @@ use tokio::sync::{mpsc, oneshot};
 use tokio_tungstenite::tungstenite::Utf8Bytes;
 
 use crate::arrival::Arrival;
-use crate::clients::{Clients, Connection};
+use crate::clients::{Clients, Connection, Line};
 use crate::desk::Desk;
+use crate::secrets::Holder;
 
-/// How a program's join went: its instance and metadata, or why the desk refused it.
-pub(crate) type JoinAnswer = Result<(InstanceId, AppMetadata), PlatformError>;
+/// How a program's join went: its connection and metadata, or why the desk refused it.
+pub(crate) type JoinAnswer = Result<(Line, AppMetadata), PlatformError>;
 
 /// One piece of work for the desk.
 pub(crate) enum Work {
-    /// A program that gave the secret of `app` joins over `connection`.
+    /// The `holder` of the secret that a program gave joins over `connection`.
     Join {
-        app: AppId,
+        holder: Holder,
         arrival: Arrival,
         connection: Connection,
         answer: oneshot::Sender<JoinAnswer>,
     },
     /// The bridge refused a program before it said which app it is.
     Refused { code: ErrorCode, reason: String },
-    /// An FDC3 message from the program `instance`.
-    Post {
-        instance: InstanceId,
-        text: Utf8Bytes,
-    },
-    /// A call from the program `instance`.
-    Call {
-        instance: InstanceId,
-        request: QordiaCallRequest,
-    },
-    /// The call `uuid` from the program `instance`, which cannot be read because of `why`.
-    Unreadable {
-        instance: InstanceId,
-        uuid: String,
-        why: String,
-    },
-    /// The connection of the program `instance` has ended, and the bridge has forgotten it.
-    Left { instance: InstanceId },
+    /// What came over the connection of a program that joined.
+    From(Line, Sent),
+}
+
+/// What comes over a program's connection.
+pub(crate) enum Sent {
+    /// An FDC3 message.
+    Post(Utf8Bytes),
+    /// A call.
+    Call(QordiaCallRequest),
+    /// The call `uuid`, which cannot be read because of `why`.
+    Unreadable { uuid: String, why: String },
+    /// Its end. The bridge has forgotten it.
+    Left,
 }
 
 /// What the work for the desk needs.
@@ -79,53 +76,66 @@ impl Worker {
     fn run(&self, work: Work) {
         match work {
             Work::Join {
-                app,
+                holder,
                 arrival,
                 connection,
                 answer,
-            } => self.join(&app, &arrival, connection, answer),
+            } => self.join(&holder, &arrival, connection, answer),
             Work::Refused { code, reason } => self.desk.refused(code, &reason),
-            Work::Post { instance, text } => self.desk.post(&instance, text.as_str()),
-            Work::Call { instance, request } => self.call(&instance, request),
-            Work::Unreadable {
-                instance,
-                uuid,
-                why,
-            } => {
+            // The program it is from is on another connection now.
+            Work::From(line, _) if self.clients.is_replaced(&line) => {}
+            Work::From(line, sent) => self.take(&line, sent),
+        }
+    }
+
+    /// Does what `sent` over the connection `line` asks for.
+    fn take(&self, line: &Line, sent: Sent) {
+        match sent {
+            Sent::Post(text) => self.desk.post(&line.instance, text.as_str()),
+            Sent::Call(request) => self.call(line, request),
+            Sent::Unreadable { uuid, why } => {
                 let unreadable = RuntimeError::BadCall(format!("the call cannot be read: {why}"));
-                self.replier(&instance, uuid)(Err(to_platform_error(&unreadable)));
+                self.replier(line, uuid)(Err(to_platform_error(&unreadable)));
             }
-            Work::Left { instance } => self.desk.left(&instance),
+            Sent::Left => self.desk.left(&line.instance),
         }
     }
 
     /// The program joins, and its connection hears how it went. One that ended meanwhile leaves.
     fn join(
         &self,
-        app: &AppId,
+        holder: &Holder,
         arrival: &Arrival,
         connection: Connection,
         answer: oneshot::Sender<JoinAnswer>,
     ) {
+        let connection = Arc::new(connection);
+        let line = |instance: &InstanceId| Line {
+            instance: instance.clone(),
+            connection: Arc::clone(&connection),
+        };
         let mut attached = None;
         let attach = |instance: &InstanceId| {
-            self.clients.attach(instance, connection);
-            attached = Some(instance.clone());
+            let line = line(instance);
+            self.clients.attach(&line);
+            attached = Some(line);
         };
         let joining = Joining {
+            instance: holder.instance.as_ref(),
             as_agent: arrival.as_agent,
             chain: &|| arrival.chain(),
         };
-        match self.desk.join(app, joining, Box::new(attach)) {
+        match self.desk.join(&holder.app, joining, Box::new(attach)) {
             Ok((instance, metadata)) => {
-                if answer.send(Ok((instance.clone(), metadata))).is_err() {
-                    self.clients.forget(&instance);
+                let line = line(&instance);
+                if answer.send(Ok((line.clone(), metadata))).is_err() {
+                    self.clients.forget(&line);
                     self.desk.left(&instance);
                 }
             }
             Err(error) => {
-                if let Some(instance) = attached {
-                    self.clients.forget(&instance);
+                if let Some(line) = attached {
+                    self.clients.forget(&line);
                 }
                 // A connection that has ended needs no answer.
                 answer.send(Err(error)).ok();
@@ -133,26 +143,26 @@ impl Worker {
         }
     }
 
-    /// What sends the program `instance` the answer to its call `uuid`.
-    fn replier(&self, instance: &InstanceId, uuid: String) -> Reply {
-        let (clients, me) = (Arc::clone(&self.clients), instance.clone());
+    /// What sends the program on the connection `line` the answer to its call `uuid`.
+    fn replier(&self, line: &Line, uuid: String) -> Reply {
+        let (clients, line) = (Arc::clone(&self.clients), line.clone());
         Box::new(move |answer: Result<Answer, PlatformError>| {
             if let Some(frame) = response(&clients, uuid, answer) {
-                clients.push(&me, frame);
+                line.connection.push(frame);
             }
         })
     }
 
-    /// Runs `request` for the program `instance`, and sends it the answer.
-    fn call(&self, instance: &InstanceId, request: QordiaCallRequest) {
-        let reply = self.replier(instance, request.meta.request_uuid);
+    /// Runs `request`, which came over the connection `line`, and sends the answer there.
+    fn call(&self, line: &Line, request: QordiaCallRequest) {
+        let reply = self.replier(line, request.meta.request_uuid);
         let name = request.payload.command;
         let Some(command) = Command::named(&name) else {
             let unknown = RuntimeError::BadCall(format!("the desk has no command `{name}`"));
             return reply(Err(to_platform_error(&unknown)));
         };
         let args = Value::Object(request.payload.args);
-        self.desk.call(instance, command, &args, reply);
+        self.desk.call(&line.instance, command, &args, reply);
     }
 }
 

@@ -126,11 +126,14 @@ impl Runtime {
     }
 
     /// Shows that the windows of `instances` are on another user channel, or on none, and tells those
-    /// who may control them. One still opening does once it opens.
+    /// who may control them, and of the programs among them. One still opening does once it opens.
     pub(super) fn channels_changed(&self, instances: &[InstanceId]) {
         for instance in instances {
             self.dress(instance);
             self.tell_of(instance, WindowEventType::WindowChannelChanged);
+        }
+        if instances.iter().any(|it| self.here(it)) {
+            self.programs_changed();
         }
     }
 

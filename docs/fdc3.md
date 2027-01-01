@@ -30,6 +30,9 @@ lists only new windows, and one with `false` only open ones. Cancelling rejects 
 `UserCancelledResolution`, and so does a desk without a resolver, such as one with
 `"modules": []`.
 
+A [native app](native-apps.md#contexts-and-intents) gets contexts and intents too, over the bridge or as the
+arguments that its program starts with.
+
 An app opened with `fdc3.open` has 30 seconds to join the desktop agent, or the opener's call fails
 with `ApiTimeout`. If it is opened with a context, it must also listen for that type by then, or the
 call fails with `AppTimeout`.
@@ -177,8 +180,10 @@ await fdc3.raiseIntent('ViewChart', { type: 'fdc3.instrument', id: { ticker: 'AA
 
 - `createDesk(manifest, options)` takes the desk manifest (`qordia.json`).
 - `desk.connect(appId)` opens a window of that app and returns what its page gets: `fdc3`,
-  already connected, and the [platform API](platform.md). An app of `type` `other` joins as its
-  program would. If it is an agent, `approve` first says whether to let it in.
+  already connected, and the [platform API](platform.md). An app of `type` `other`, and a
+  [native app that speaks FDC3](native-apps.md#a-program-that-speaks-fdc3), joins as its
+  program would. If it is an agent, `approve` first says whether to let it in. A test desk starts no native
+  app: call `desk.connect` for it before you raise an intent at it.
 - `install()` on it makes the test's page that app's page, so components under test find
   `window.fdc3` and `@qordia/platform`.
 - `onLaunch(appId, app)` is called for each instance the agent starts itself, such as for

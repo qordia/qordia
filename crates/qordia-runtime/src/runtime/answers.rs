@@ -2,12 +2,13 @@
 
 use qordia_auth::AccessToken;
 use qordia_manifest::App;
-use qordia_types::agent_tool_v1::{AgentTool, FoundApps, OpenWindows, ToolContext};
+use qordia_types::agent_tool_v1::{AgentTool, FoundApps, OpenWindows, OpenedApp, ToolContext};
 use qordia_types::desk_setting_changed_v1::SettingInfo;
 use qordia_types::desk_snapshot_v1::DeskSnapshot;
 use qordia_types::fdc3::AppMetadata;
 use qordia_types::monitor_v1::Monitor;
 use qordia_types::placed_window_v1::PlacedWindow;
+use qordia_types::programs_changed_v1::ProgramInfo;
 use qordia_types::session_v1::SessionState;
 use qordia_types::shortcut_info_v1::ShortcutInfo;
 use qordia_types::theme_changed_v1::ThemeState;
@@ -58,6 +59,8 @@ pub enum Answer {
     Apps(Vec<DeskApp>),
     /// `list_categories`.
     Categories(Vec<CategoryInfo>),
+    /// `list_programs`.
+    Programs(Vec<ProgramInfo>),
     /// `get_manifest`.
     Manifest(Box<manifest_v1::App>),
     /// `launch_app` and `current_window`.
@@ -112,6 +115,8 @@ pub enum Answer {
     Endpoints(Vec<GatewayEndpoint>),
     /// `call_tool` for `find_apps`, and for `raise_intent` when several apps handle the intent.
     Found(FoundApps),
+    /// The tool `open_app`, for a native app that does not speak FDC3.
+    Opened(OpenedApp),
     /// `call_tool` for `list_windows`.
     OpenWindows(OpenWindows),
     /// `call_tool` for `get_context` and for an intent.

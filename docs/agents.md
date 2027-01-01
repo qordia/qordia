@@ -50,7 +50,7 @@ tools that need them, and no others.
 | `<app>__<intent>` | Raises an intent that its app marks for agents | The app says |
 | `share_context` | Broadcasts a context on a channel, or clears one | `change` |
 | `raise_intent` | Raises any other intent, or lists the apps that could handle it if there are several | `change` |
-| `open_app` | Opens an app, but no [native](native-apps.md) one. Needs `apps.launch` | `change` |
+| `open_app` | Opens an app, or starts a [native](#native-apps) one. Needs `apps.launch` | `change` |
 | `arrange_windows` | Moves, resizes, focuses and closes other apps' windows. Needs `windows.manage` | `change` |
 | `save_workspace`, `restore_workspace` | Saves or opens a workspace. Needs `workspaces.manage` | `change` |
 | `notify` | Shows the user a notification: a title and a text, with no buttons | `change` |
@@ -189,6 +189,22 @@ still does what it asked.
 Test an agent with [`@qordia/testing`](fdc3.md#testing-apps-without-the-runtime), whose `approve`
 answers as the user would.
 
+### Native apps
+
+An agent may open a [native app](native-apps.md) and raise an intent at one, with `open_app`, `raise_intent`
+and the intent's own tool. The program runs outside the desk's rules, so the user approves it each time, also
+while it runs already:
+
+- The approval names the program by its path in the manifest, and has a row for each argument that the agent's
+  context adds, with the manifest's entry for it.
+- There is no **Allow until sign-out**, and an intent of a native app cannot be marked `read`.
+- The arguments are filled before the user is asked. A context that [may not fill
+  them](native-apps.md#a-context-as-arguments), or that the approval could not show whole, is refused, and
+  the agent is told why: `unfilled` and `notShown` [below](#when-the-desk-refuses).
+
+What an agent shares on a channel reaches a native app that has joined the desk as it does any app, and starts
+none.
+
 ## See and stop an agent
 
 - A window that an agent opened, changed or sent a context to has the agent's name in its title, such
@@ -225,6 +241,8 @@ has a few more:
 | `permission_denied` | `sessionEnded` | The user signed out, or their session locked or expired |
 | `permission_denied` | `withdrawn` | The agent gave up on the call |
 | `permission_denied` | `stopped` | The user stopped the agent |
+| `permission_denied` | `unfilled` | A native app cannot start with this context: the message names the manifest's entry and the rule |
+| `permission_denied` | `notShown` | The approval could not show whole what a native app would start with |
 | `permission_denied` | `needsApproval` | The user has to approve this and cannot be asked: the desk is headless, or could not open the window |
 | `permission_denied` | `notForAgents` | There is no such tool, or no agent may do this, such as read a channel it does not declare |
 | `limit_exceeded` | `approvalPending` | Another approval of the agent waits, or eight of the desk's |

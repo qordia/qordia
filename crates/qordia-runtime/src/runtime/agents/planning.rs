@@ -4,10 +4,11 @@
 
 use std::ops::ControlFlow::{self, Break, Continue};
 
-use qordia_agents::{Act, Asked, Does, Refusal, Tool};
+use qordia_agents::{Act, Asked, Does, Grant, Refusal, Tool};
 use qordia_audit::TraceId;
 use qordia_core::{AppId, InstanceId};
 use qordia_fdc3::Handler;
+use qordia_manifest::AppSource;
 use qordia_permissions::Command;
 use qordia_types::agent_tool_v1::{
     ArrangeWindows, ArrangeWindowsAction, FindApps, GetContext, ListWindows, Notify, OpenApp,
@@ -51,13 +52,22 @@ pub(in crate::runtime) enum Plan {
 }
 
 impl Plan {
-    /// What it does, for the user to approve.
-    pub(super) fn act(&self) -> Option<Act> {
+    /// Has the desktop agent answer `request` of the agent that has `grant`, whose intent, if it raises
+    /// one, goes `to` there.
+    fn ask(grant: &Grant, request: AppRequest, to: Option<Handler<'_>>) -> Result<Self, Refusal> {
+        let act = grant.act_of_request(&request, to)?;
+        Ok(Self::Ask(Box::new(request), act))
+    }
+
+    /// What it does for the agent that has `grant`, for the user to approve.
+    pub(super) fn act(&self, grant: &Grant) -> Result<Act, Refusal> {
         match self {
-            Self::Run(command, args) | Self::Own(command, args) => Act::of_command(*command, args),
-            Self::Find(_) => Some(Act::FindApps),
-            Self::Read(payload) => Some(Act::Read(payload.channel_id.clone())),
-            Self::Ask(_, act) => Some(act.clone()),
+            Self::Run(command, args) | Self::Own(command, args) => {
+                grant.act_of_command(*command, args)
+            }
+            Self::Find(_) => Ok(Act::FindApps),
+            Self::Read(payload) => Ok(Act::Read(payload.channel_id.clone())),
+            Self::Ask(_, act) => Ok(act.clone()),
         }
     }
 
@@ -104,11 +114,12 @@ impl Runtime {
                         format!("`context.type` is `{given}`, and the tool takes `{takes}`");
                     return Err(RuntimeError::BadCall(error));
                 }
-                let (raise, act, runs) = self.raise(app, intent, context)?;
+                let (raise, runs) = self.raise(app, intent, context)?;
                 if !runs && !tool.may_start_its_app() {
                     return Err(RuntimeError::NotRunning(app.clone()));
                 }
-                Ok(Continue(Plan::Ask(raise, act)))
+                let to = Handler { app, intent, runs };
+                Ok(Continue(Plan::ask(asker.grant, raise, Some(to))?))
             }
             // Only the gateway uses it, so no grant gives it for a call.
             Does::Outside => Err(Refusal::NotForAgents.into()),
@@ -146,7 +157,7 @@ impl Runtime {
                 return Err(RuntimeError::BadCall(error));
             }
         };
-        let (raise, act, runs) = self.raise(app, &intent, context)?;
+        let (raise, runs) = self.raise(app, &intent, context)?;
         let to = Handler {
             app,
             intent: &intent,
@@ -160,18 +171,18 @@ impl Runtime {
                 );
                 Err(RuntimeError::BadCall(error))
             }
-            _ => Ok(Continue(Plan::Ask(raise, act))),
+            _ => Ok(Continue(Plan::ask(asker.grant, raise, Some(to))?)),
         }
     }
 
     /// Raising `intent` with `context` at `app`: at an instance of it that runs, or else at the app,
-    /// which starts it. With what that does, and whether one runs.
+    /// which starts it. With whether one runs.
     fn raise(
         &self,
         app: &AppId,
         intent: &str,
         context: Map<String, Value>,
-    ) -> Result<(Box<AppRequest>, Act, bool), RuntimeError> {
+    ) -> Result<(AppRequest, bool), RuntimeError> {
         let given = type_of(&context)?;
         let handler = self.agent().running_handler(app, intent, given).cloned();
         let runs = handler.is_some();
@@ -189,11 +200,7 @@ impl Runtime {
                 new_instance: None,
             },
         };
-        let act = Act::Raise {
-            app: app.clone(),
-            intent: intent.to_owned(),
-        };
-        Ok((Box::new(request), act, runs))
+        Ok((request, runs))
     }
 
     /// The desk's own `tool`, which does `desk`.
@@ -218,8 +225,8 @@ impl Runtime {
                     context_type: wanted.context_type,
                 })
             }
-            DeskTool::ShareContext => self.plan_share(me, read(input)?)?,
-            DeskTool::OpenApp => self.plan_open(read(input)?)?,
+            DeskTool::ShareContext => self.plan_share(asker, read(input)?)?,
+            DeskTool::OpenApp => self.plan_open(asker.grant, read(input)?)?,
             DeskTool::ArrangeWindows => plan_arrange(&read(input)?)?,
             DeskTool::SaveWorkspace => {
                 let SaveWorkspace { name } = read(input)?;
@@ -241,14 +248,13 @@ impl Runtime {
         }))
     }
 
-    fn plan_share(&self, me: &InstanceId, shared: ShareContext) -> Result<Plan, RuntimeError> {
+    fn plan_share(&self, asker: Asker<'_>, shared: ShareContext) -> Result<Plan, RuntimeError> {
         type_of(&shared.context)?;
-        let channel_id = self.channel(me, shared.channel_id)?;
+        let channel_id = self.channel(asker.me, shared.channel_id)?;
         if !self.agent().has_channel(&channel_id) {
             let error = format!("no app has opened the channel `{channel_id}`");
             return Err(RuntimeError::BadCall(error));
         }
-        let act = Act::Share(channel_id.clone());
         let request = AppRequest::BroadcastRequest {
             meta: self.request_meta(),
             payload: BroadcastRequestPayload {
@@ -257,14 +263,18 @@ impl Runtime {
                 metadata: None,
             },
         };
-        Ok(Plan::Ask(Box::new(request), act))
+        Ok(Plan::ask(asker.grant, request, None)?)
     }
 
-    fn plan_open(&self, opened: OpenApp) -> Result<Plan, RuntimeError> {
+    fn plan_open(&self, grant: &Grant, opened: OpenApp) -> Result<Plan, RuntimeError> {
         // An empty one is none, as FDC3 and the tool's schema have it.
         let context = Some(opened.context).filter(|context| !context.is_empty());
         context.as_ref().map(type_of).transpose()?;
-        let act = Act::Open(opened.app_id.clone());
+        let alone = self.never_joins(&opened.app_id);
+        if let Some(app) = alone.filter(|_| context.is_none()) {
+            let args = json!({ "appId": app.as_str() });
+            return Ok(Plan::Run(Command::LaunchApp, args));
+        }
         let request = AppRequest::OpenRequest {
             meta: self.request_meta(),
             payload: OpenRequestPayload {
@@ -277,7 +287,17 @@ impl Runtime {
                 metadata: None,
             },
         };
-        Ok(Plan::Ask(Box::new(request), act))
+        Ok(Plan::ask(grant, request, None)?)
+    }
+
+    /// The app that an agent names `app`, if it is a native one that does not speak FDC3. The desktop
+    /// agent never hears that such an app has opened, so what opens it is the platform's command.
+    fn never_joins(&self, app: &str) -> Option<AppId> {
+        let id = self.admitted().directory.named(app)?.clone();
+        let AppSource::Native(native) = &self.app(&id).ok()?.source else {
+            return None;
+        };
+        (!native.speaks_fdc3()).then_some(id)
     }
 
     /// The channel `named`, or the user channel that `me` is on.

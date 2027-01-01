@@ -1,0 +1,37 @@
+{
+  "$schema": "https://qordia.app/schemas/platform-manifest.v1.json",
+  "platform": {
+    "id": "native-desk",
+    "name": "Native Desk",
+    "icon": "branding/acme.png",
+    "startWorkspace": "trades"
+  },
+  "apps": [
+    {
+      "appId": "blotter",
+      "title": "Blotter",
+      "type": "web",
+      "description": "Today's trades, whose Chart buttons raise ViewChart.",
+      "details": { "url": "blotter/index.html" },
+      "window": { "width": 720, "height": 420 }
+    },
+    {
+      "appId": "edge-chart",
+      "title": "Chart in Edge",
+      "type": "native",
+      "description": "A program that knows nothing of the desk: it starts with the ticker in its arguments.",
+      "details": { "path": "msedge.exe", "arguments": "--new-window" },
+      "interop": {
+        "intents": {
+          "listensFor": {
+            "ViewChart": { "displayName": "View Chart", "contexts": ["fdc3.instrument"] }
+          }
+        }
+      },
+      "native": {
+        "contexts": { "fdc3.instrument": ["https://finance.yahoo.com/chart/{id.ticker}"] }
+      }
+    }
+  ],
+  "workspaces": [{ "id": "trades", "title": "Trades", "apps": [{ "appId": "blotter" }] }]
+}

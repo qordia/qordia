@@ -209,7 +209,7 @@ export interface OpenApp {
  */
 export interface OpenedApp {
   /**
-   * The app that opened, as FDC3 names it, with the `instanceId` of its new window.
+   * The app that opened, as FDC3 names it, with the `instanceId` of its new window or, for a native app, of its program.
    */
   appIdentifier: {
     appId: string;

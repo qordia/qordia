@@ -63,7 +63,7 @@ impl Runtime {
         self.start_theme();
         self.refresh_keys();
         self.retext();
-        if self.headless {
+        if self.kind.headless {
             return;
         }
         // Not for a sign-in page that shows at once.

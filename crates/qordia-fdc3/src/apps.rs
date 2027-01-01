@@ -14,6 +14,7 @@ use qordia_types::fdc3::{
 };
 
 use crate::agent::Agent;
+use crate::connection::Connection;
 use crate::judge::Given;
 use crate::outbox::Close;
 use crate::turn::Turn;
@@ -94,9 +95,10 @@ impl Agent {
         Ok(connection.metadata.clone())
     }
 
-    /// `open`: launches a new instance of the app, which may not be a module. It is answered
-    /// once the instance connects and, when there is a context, once the instance listens for
-    /// it. An app that may not have a context from another is not opened with one.
+    /// `open`: launches a new instance of the app, which may not be a module, or finds the one of an
+    /// app that runs once at a time. It is answered once the instance connects and, when there is a
+    /// context, once the instance listens for it. An app that may not have a context from another is
+    /// not opened with one.
     fn open(
         &mut self,
         turn: &mut Turn<'_>,
@@ -115,10 +117,14 @@ impl Agent {
         if delivery.is_some() && !turn.judge().gives(app.as_str(), Given::Opening) {
             return Err(OpenError::ResolverUnavailable);
         }
-        if !self.room_to_wait(true) {
+        let context_type = delivery.as_ref().map(|it| it.context_type.as_str());
+        let listens = |c: &Connection| context_type.is_none_or(|it| c.listens_anywhere(it));
+        let only = self.only_instance(app.as_str(), listens);
+        if !self.room_to_wait(only.is_none()) {
             return Err(OpenError::ErrorOnLaunch);
         }
-        let instance = turn.launch(app.clone(), from);
+        let launch = || turn.launch(app.clone(), from, delivery.as_ref());
+        let instance = only.unwrap_or_else(launch);
         let asker = Asker {
             from: from.clone(),
             request: request.clone(),

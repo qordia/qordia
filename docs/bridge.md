@@ -2,7 +2,8 @@
 
 A program that runs outside the desk, such as a Node.js service or a Python script, joins a
 running desk over its local bridge. It joins as one of the desk's apps of `type` `"other"` (see
-[the desk manifest](manifest.md#apps)). Then it broadcasts and listens on channels and raises and
+[the desk manifest](manifest.md#apps)), or as a [native
+app](native-apps.md#a-program-that-speaks-fdc3). Then it broadcasts and listens on channels and raises and
 handles intents as a window does, and it reads and writes the desk's state. It gets only the
 `permissions` its app's entry lists, and it is checked as a window of that app would be.
 
@@ -14,8 +15,8 @@ which does all of this.
 
 ## Finding the desk
 
-A desk with at least one app of `type` `"other"` writes a bridge file when it starts, and removes
-it when it ends:
+A desk with at least one app of `type` `"other"`, or a native app that speaks FDC3, writes a bridge file when
+it starts, and removes it when it ends:
 
 | System | Where |
 |---|---|
@@ -36,11 +37,11 @@ a URL, it is `platform.id` followed by the URL's origin, escaped. The file follo
 }
 ```
 
-`apps` holds a secret for each app of `type` `"other"`. A program gives the secret of the app it
-is, and that is all that says which app it is. The desk makes new secrets, and listens at a new
-port, each time it starts, so read the file again after the desk starts again. Only the user may
-read the file: on Windows and macOS it is in their profile, and on Linux its folder has mode 0700
-and the file 0600. The desk keeps only the secrets' SHA-256 hashes.
+`apps` holds a secret for each app of `type` `"other"` and each native app that speaks FDC3. A program gives
+the secret of the app it is, and that is all that says which app it is. The desk makes new secrets, and
+listens at a new port, each time it starts, so read the file again after the desk starts again. Only the user
+may read the file: on Windows and macOS it is in their profile, and on Linux its folder has mode 0700 and the
+file 0600. The desk keeps only the secrets' SHA-256 hashes.
 
 A desk that crashes leaves its file behind until it starts again, and another program may then
 listen at its port. So before connecting, check that the process `pid` still runs, and give a desk
@@ -48,14 +49,28 @@ whose process has ended its secrets no more.
 
 ### Programs the desk starts
 
-The desk starts the program of each of its [extensions](manifest.md#extensions) itself, in the
-program's folder, with two variables in its environment: `QORDIA_BRIDGE_URL`, the bridge's `url`,
-and `QORDIA_BRIDGE_SECRET`, a secret of the program's own that the bridge file does not hold. It
-joins the desk once, as the extension, and is good until the program joins or ends. A program in
-another language reads the two variables, then joins as below.
+The desk starts the programs of its [extensions](manifest.md#extensions), and a [native app that speaks
+FDC3](native-apps.md#a-program-that-speaks-fdc3) when it is opened. Each starts in its own folder, with these
+variables in its environment:
 
-The program should end when its connection to the desk ends, since the desk starts it again if it
-should run. That way it also ends when the desk is killed with no chance to stop it.
+| Variable | What it has |
+|---|---|
+| `QORDIA_BRIDGE_URL` | The bridge's `url` |
+| `QORDIA_BRIDGE_SECRET` | A secret of this start, which the bridge file does not hold |
+| `QORDIA_APP_ID` | The native app's `appId`. An extension has none |
+
+A program in another language reads them, then joins as below.
+
+**An extension** joins once, and its secret is good until it joins or ends. It should end when its connection
+to the desk ends, since the desk starts it again if it should run. That way it also ends when the desk is
+killed with no chance to stop it.
+
+**A native app** runs on when the desk ends. Its secret works while a process of that start runs, for the user
+who was signed in then, and the program may join with it any number of times. Each time it is the same
+instance, on the user channel that the desk has it on, with no listeners and no private channels. A new
+connection takes the place of the one before, which closes with 4409: do not join again then. A desk that
+starts later does not know the secret. Find that desk by its [bridge file](#finding-the-desk), which lists the
+app too.
 
 Qordia's repository has three extensions to start from in `templates`, each of which prices the
 instruments raised with the intent `GetPrice`, and `qordia add extension` writes one into a desk,
@@ -187,6 +202,7 @@ that says why, and the reason in the close frame:
 | 4400 | `invalid_input` | The hello cannot be read, or a frame is binary. |
 | 4401 | `unauthenticated` | The secret is not one this desk gave, nobody is signed in, or the user signed out. |
 | 4404 | `not_found` | The user's roles do not give them the app, or no longer do. |
+| 4409 | `conflict` | A newer connection joined as the same instance of a native app. |
 | 4429 | `limit_exceeded` | The desk has as many programs as it takes, or the program read the desk's messages too slowly. |
 
 Any other error closes the connection with 4000 plus the HTTP status nearest its code, such as
@@ -212,14 +228,13 @@ against a desk:
 qordia-shell --headless --manifest ci/qordia.json
 ```
 
-Its desktop agent, its bridge and its extensions run as on any desk, so its programs broadcast to
-each other and raise and handle intents. It opens no window and starts no webview, so it starts no
-app: `fdc3.open` fails at once with `AppNotFound`, as it does on any desk for an app of `type`
-`other`, and intents go only to the programs that run and listen for them. Nobody picks among them,
-as the resolver is a window, so a raise that more than one handles fails at once with
-`UserCancelledResolution`. It shows no splash, no sign-in page, no tray icon and no notifications,
-which go to its log. It opens no layout and saves none, so its user's layouts stay as they were.
-Nothing starts it again if it crashes.
+Its desktop agent, its bridge and its extensions run as on any desk, so its programs broadcast to each other
+and raise and handle intents. It opens no window and starts no webview, so it starts no app, native ones
+included: `fdc3.open` fails at once with `AppNotFound`, as it does on any desk for an app of `type` `other`,
+and intents go only to the programs that run and listen for them. Nobody picks among them, as the resolver is
+a window, so a raise that more than one handles fails at once with `UserCancelledResolution`. It shows no
+splash, no sign-in page, no tray icon and no notifications, which go to its log. It opens no layout and saves
+none, so its user's layouts stay as they were. Nothing starts it again if it crashes.
 
 It runs only if nothing in it waits for a person. Otherwise the runtime ends at once with exit code
 1, and says why on stderr, never in a dialog:
@@ -228,8 +243,8 @@ It runs only if nothing in it waits for a person. Otherwise the runtime ends at 
 - a desk from a `qordia://` link, which opens once its user confirms it;
 - a desk with a module that intercepts broadcasts, which it does in its window, so its programs'
   broadcasts would go uninspected;
-- a desk that would have nothing to do: one with no app of `type` `other` and no extension, or one
-  whose bridge policy closes or that cannot open.
+- a desk that would have nothing to do: one with no app of `type` `other`, no native app that speaks
+  FDC3 and no extension, or one whose bridge policy closes or that cannot open.
 
 Stop it by ending its process. Its programs should end as their connections end, as the templates'
 do, and the next start of the desk removes the bridge file it leaves. As with `--dev`, only an

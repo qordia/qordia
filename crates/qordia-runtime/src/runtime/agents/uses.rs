@@ -40,8 +40,8 @@ impl Use {
     }
 
     /// Has the auditor record that the desk refused it.
-    pub(super) fn refused(&self, audit: &Auditor, refusal: Refusal) {
-        let error = to_platform_error(&refusal);
+    pub(super) fn refused(&self, audit: &Auditor, refusal: &Refusal) {
+        let error = to_platform_error(refusal);
         let (agent, tool) = (self.agent(), self.tool(0, self.since));
         let why = failure(&error);
         audit.record(&Event::Agent(match refusal {

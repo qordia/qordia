@@ -245,9 +245,14 @@ impl Processes for FakeProcesses {
         lock(&self.0).asked.push(AskedNative::Check(app.clone()));
     }
 
-    fn begin(&self, instance: &InstanceId, native: &Native) {
+    fn begin(&self, instance: &InstanceId, _: &AppId, native: &Native) {
         let begin = AskedNative::Begin(instance.clone(), native.clone());
         lock(&self.0).asked.push(begin);
+    }
+
+    fn runs(&self, instance: &InstanceId) -> bool {
+        let ended = News::Native(instance.clone(), Became::Ended);
+        !lock(&self.0).news.contains(&ended)
     }
 
     fn front(&self, instance: &InstanceId) {

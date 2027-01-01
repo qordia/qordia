@@ -1,6 +1,6 @@
 //! The programs of the desk's native apps. Each is found, checked and started on a thread of its own,
-//! as reading who signed a program takes a while. None hears of the bridge, and each runs on when the
-//! bridge closes or the desk ends.
+//! as reading who signed a program takes a while. Each runs on when the bridge closes or the desk ends.
+//! Those that speak FDC3 join the bridge.
 
 use std::collections::{BTreeMap, VecDeque};
 use std::mem;
@@ -15,12 +15,13 @@ use qordia_runtime::{Became, News, NotStarted};
 use qordia_sys_windows::{Job, ask_to_close, bring_to_front, windows_of};
 use url::Url;
 
+use crate::launcher::Pass;
 use crate::program::Programs;
 
 /// What may take a while.
 enum Ask {
     Check(AppId, Native),
-    Begin(InstanceId, Native),
+    Begin(InstanceId, Native, Option<Pass>),
     Front(InstanceId),
 }
 
@@ -29,6 +30,13 @@ struct App {
     job: Job,
     /// Its windows that are still to be asked to close, once one was.
     left: Option<Vec<usize>>,
+}
+
+impl App {
+    /// Whether every process of it has ended. Not while Windows does not say.
+    fn has_ended(&self) -> bool {
+        self.job.processes().is_ok_and(|it| it.is_empty())
+    }
 }
 
 /// The programs that run, and what the runtime has yet to hear of them.
@@ -67,8 +75,8 @@ impl Natives {
         }
     }
 
-    pub(crate) fn begin(&self, instance: &InstanceId, native: &Native) {
-        if !self.ask(Ask::Begin(instance.clone(), native.clone())) {
+    pub(crate) fn begin(&self, instance: &InstanceId, native: &Native, pass: Option<Pass>) {
+        if !self.ask(Ask::Begin(instance.clone(), native.clone(), pass)) {
             let why = NotStarted {
                 code: ErrorCode::Unavailable,
                 reason: "the desk cannot start programs now".to_owned(),
@@ -76,6 +84,13 @@ impl Natives {
             };
             lock(&self.running).became(instance, Became::Refused(why));
         }
+    }
+
+    /// Whether `instance` runs, or has yet to start, as its program may do something before the desk has
+    /// noted its job.
+    pub(crate) fn runs(&self, instance: &InstanceId) -> bool {
+        let running = lock(&self.running);
+        !running.apps.get(instance).is_some_and(App::has_ended)
     }
 
     pub(crate) fn front(&self, instance: &InstanceId) {
@@ -104,11 +119,9 @@ impl Natives {
     pub(crate) fn news(&self) -> Vec<News> {
         let mut running = lock(&self.running);
         let Running { apps, news } = &mut *running;
-        let mut news = mem::take(news);
-        let ends = |app: &App| app.job.processes().is_ok_and(|it| it.is_empty());
-        let ended = apps.extract_if(.., |_, app| ends(app));
+        let ended = apps.extract_if(.., |_, app| app.has_ended());
         news.extend(ended.map(|(instance, _)| News::Native(instance, Became::Ended)));
-        news
+        mem::take(news)
     }
 
     /// Has the thread do as `asked`. False if it cannot, or has too much to do.
@@ -158,8 +171,8 @@ fn answer(asked: &Receiver<Ask>, programs: &Programs, running: &Mutex<Running>) 
                 let why = programs.find(&native).err().map(|why| why.reason);
                 lock(running).news.push(News::Checked(app, why));
             }
-            Ask::Begin(instance, native) => {
-                let started = programs.start(&native);
+            Ask::Begin(instance, native, pass) => {
+                let started = programs.start(&native, pass.as_ref());
                 let mut running = lock(running);
                 let became = match started {
                     Ok((job, path)) => {
@@ -209,7 +222,7 @@ fn processes(job: &Job) -> Vec<u32> {
 
 #[cfg(test)]
 mod tests {
-    use qordia_manifest::NativePath;
+    use qordia_manifest::{NativePath, Takes};
 
     use super::*;
 
@@ -221,6 +234,7 @@ mod tests {
             arguments: Vec::new(),
             one: false,
             closes_with_desk: false,
+            takes: Takes::Nothing,
         };
         for app in ["risk", "sheet"] {
             let app = AppId::parse(app).unwrap();

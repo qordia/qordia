@@ -59,7 +59,7 @@ describe('QordiaMessaging.resubscribe', () => {
     vi.restoreAllMocks();
   });
 
-  it('subscribes its listeners again, and drops those the agent refuses', async () => {
+  it('subscribes its listeners again, and drops those refused or unsubscribed meanwhile', async () => {
     const report = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const messaging = new QordiaMessaging({ appId: 'chart', instanceId: 'c1' }, () => undefined);
     const heard: string[] = [];
@@ -73,16 +73,23 @@ describe('QordiaMessaging.resubscribe', () => {
             return Promise.reject(new Error('NoChannelFound'));
           }
           it.id = again;
-          messaging.register(it as unknown as RegisterableListener);
+          messaging.register(it);
+          return Promise.resolve();
+        },
+        unsubscribe: () => {
+          messaging.unregister(it.id);
           return Promise.resolve();
         },
       };
-      return it as unknown as RegisterableListener;
+      return it;
     };
     messaging.register(listener('user-channel', 'user-channel-again'));
     messaging.register(listener('private-channel', null));
+    messaging.register(listener('unsubscribed', 'unsubscribed-again'));
 
-    await messaging.resubscribe();
+    const resubscribed = messaging.resubscribe();
+    messaging.unregister('unsubscribed');
+    await resubscribed;
     messaging.receive({ type: 'heartbeatEvent' } as BrowserTypes.HeartbeatEvent);
 
     await vi.waitFor(() => {

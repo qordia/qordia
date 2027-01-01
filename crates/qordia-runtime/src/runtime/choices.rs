@@ -56,9 +56,14 @@ impl Runtime {
         let app = self.app(&AppId::parse(&offered.app_id).ok()?).ok()?;
         let declared = app.intents.get(intent);
         let instance = match offered.instance_id.as_deref() {
-            // A new instance listens only for the intents its manifest entry declares, and the
-            // agent has no way to one of an app that runs outside the desk.
-            None if declared.is_none() || !app.source.is_web() => return None,
+            // A new instance listens only for the intents its manifest entry declares, and the program
+            // of a native app may not be on this computer.
+            None if declared.is_none()
+                || !self.admitted().directory.starts(app.id.as_str())
+                || self.cannot_start(app) =>
+            {
+                return None;
+            }
             None => None,
             Some(id) => {
                 let id = InstanceId::parse(id).ok()?;

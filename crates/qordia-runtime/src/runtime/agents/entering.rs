@@ -278,7 +278,7 @@ impl Runtime {
 
     /// Turns the program `me` away: the desk takes nothing more from it, `refused` answers its calls,
     /// and its connection ends with that.
-    fn turn_away(&self, me: &InstanceId, refused: &RuntimeError) {
+    pub(in crate::runtime) fn turn_away(&self, me: &InstanceId, refused: &RuntimeError) {
         let refused = to_platform_error(refused);
         let was_here = self.dismiss(me);
         let mut work = lock(&self.agents);

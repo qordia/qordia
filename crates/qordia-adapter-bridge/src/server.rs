@@ -29,11 +29,11 @@ const AFTER_FAILURE: Duration = Duration::from_millis(100);
 pub struct Programs {
     /// The desk, as the bridge file names it.
     pub desk: BridgeDesk,
-    /// Its apps of `type` `other`, each of which gets a secret.
+    /// Its apps that programs join as, each of which gets a secret.
     pub apps: Vec<AppId>,
     /// The folder of bridge files, where this desk's is `<desk id>.json`.
     pub folder: PathBuf,
-    /// What starts the programs of its extensions, as the runtime's `Processes` port.
+    /// What starts the programs of its extensions and native apps, as the runtime's `Processes` port.
     pub launcher: Arc<Launcher>,
 }
 

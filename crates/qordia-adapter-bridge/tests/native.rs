@@ -2,6 +2,8 @@
 #![cfg(test)]
 #![cfg(windows)]
 
+mod support;
+
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -15,6 +17,8 @@ use qordia_runtime::{Became, News, NotStarted, Processes as _};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 use url::Url;
+
+use support::{native, node};
 
 /// A program of Windows that ends at once and shows nothing.
 const HOSTNAME: &str = r"C:\Windows\System32\hostname.exe";
@@ -42,21 +46,16 @@ fn launcher(folder: &Path, settings: Value) -> Launcher {
     Launcher::new(Arc::new(FakeEntropy::default()), rules, &desk)
 }
 
-fn native(path: NativePath, arguments: &[&str]) -> Native {
-    Native {
-        path,
-        arguments: arguments.iter().map(|&it| it.to_owned()).collect(),
-        one: false,
-        closes_with_desk: false,
-    }
-}
-
 fn absolute(path: &str) -> Native {
     native(NativePath::Absolute(path.to_owned()), &[])
 }
 
 fn instance() -> InstanceId {
     InstanceId::parse("0b8f7a52-3c44-4f0e-8a51-1d2e3f405162").unwrap()
+}
+
+fn app() -> AppId {
+    AppId::parse("risk").unwrap()
 }
 
 /// The next news of the launcher.
@@ -80,19 +79,11 @@ fn became(launcher: &Launcher) -> Became {
 
 /// Why the launcher does not start `native`.
 fn refused(launcher: &Launcher, native: &Native) -> NotStarted {
-    launcher.begin(&instance(), native);
+    launcher.begin(&instance(), &app(), native);
     match became(launcher) {
         Became::Refused(why) => why,
         other => panic!("{other:?}"),
     }
-}
-
-/// The `node.exe` that is on the path.
-fn node() -> String {
-    let folders = std::env::var_os("PATH").unwrap();
-    let mut files = std::env::split_paths(&folders).map(|folder| folder.join("node.exe"));
-    let node = files.find(|file| file.is_file()).unwrap();
-    node.to_str().unwrap().to_owned()
 }
 
 fn folder() -> TempDir {
@@ -115,6 +106,7 @@ fn a_program_gets_its_arguments_as_the_manifest_has_them_and_its_end_is_heard_of
     let launcher = launcher(folder.path(), json!({}));
     launcher.begin(
         &instance(),
+        &app(),
         &native(NativePath::Absolute(node()), &arguments),
     );
     let Became::Started(path) = became(&launcher) else {
@@ -141,9 +133,16 @@ fn a_program_can_be_ended() {
         NativePath::Absolute(node()),
         &["-e", "setInterval(() => {}, 1000)"],
     );
-    launcher.begin(&instance(), &waits);
+    launcher.begin(&instance(), &app(), &waits);
+    assert!(launcher.runs(&instance()), "it is to start");
     assert!(matches!(became(&launcher), Became::Started(_)));
+    assert!(launcher.runs(&instance()));
     launcher.end(&instance());
+    let ended = (0..400).any(|_| {
+        std::thread::sleep(Duration::from_millis(25));
+        !launcher.runs(&instance())
+    });
+    assert!(ended, "before the desk hears of it");
     assert_eq!(became(&launcher), Became::Ended);
 }
 
@@ -205,7 +204,7 @@ fn a_program_of_the_desk_starts_from_its_folder_and_from_nowhere_a_link_leads() 
         let url = Url::from_file_path(desk.path().join(path)).unwrap();
         native(NativePath::InDesk(url), &[])
     };
-    launcher.begin(&instance(), &own("tools/risk.exe"));
+    launcher.begin(&instance(), &app(), &own("tools/risk.exe"));
     assert!(matches!(became(&launcher), Became::Started(_)));
     assert_eq!(became(&launcher), Became::Ended);
 

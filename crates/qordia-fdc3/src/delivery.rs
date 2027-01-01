@@ -1,7 +1,10 @@
 //! A context on its way from the app that sent it to the apps that get it.
 
 use qordia_core::{InstanceId, Limit, json_length};
-use qordia_types::fdc3::{AppProvidableContextMetadata, ChannelError, Context, ContextMetadata};
+use qordia_types::fdc3::{
+    AgentEvent, AppProvidableContextMetadata, BroadcastEventPayload, ChannelError, Context,
+    ContextMetadata,
+};
 use serde_json::{Map, Value};
 
 use crate::agent::Agent;
@@ -40,6 +43,17 @@ impl Delivery {
             metadata,
             bytes,
         })
+    }
+
+    /// The event that gives an app the context it was opened with.
+    pub(crate) fn opened(self, turn: &Turn<'_>) -> AgentEvent {
+        let payload = BroadcastEventPayload {
+            channel_id: None,
+            context: self.context,
+            metadata: self.metadata,
+        };
+        let meta = turn.event_meta();
+        AgentEvent::BroadcastEvent { meta, payload }
     }
 }
 

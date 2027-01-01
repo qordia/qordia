@@ -27,6 +27,7 @@ pub(crate) fn desk() -> Desk {
 
 /// How a program joins that says nothing of itself.
 pub(crate) const AS_APP: Joining<'static> = Joining {
+    instance: None,
     as_agent: false,
     chain: &Vec::new,
 };

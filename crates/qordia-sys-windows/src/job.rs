@@ -3,6 +3,9 @@
 
 use core::ffi::c_void;
 use core::ptr;
+use std::env;
+use std::ffi::{OsStr, OsString};
+use std::os::windows::ffi::OsStrExt as _;
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 use std::path::Path;
 
@@ -13,10 +16,13 @@ use windows_sys::Win32::System::JobObjects::{
     JobObjectExtendedLimitInformation, QueryInformationJobObject, SetInformationJobObject,
     TerminateJobObject,
 };
-use winsafe::{CreateProcess, HPROCESS, STARTUPINFO, co};
+use windows_sys::Win32::System::Threading::{
+    CREATE_DEFAULT_ERROR_MODE, CREATE_NEW_CONSOLE, CREATE_SUSPENDED, CREATE_UNICODE_ENVIRONMENT,
+    CreateProcessW, PROCESS_INFORMATION, ResumeThread, STARTUPINFOW, TerminateProcess,
+};
 
-use crate::error::{SysError, done, refused};
-use crate::wide::bytes_of;
+use crate::error::{SysError, done};
+use crate::wide::{bytes_of, wide};
 
 /// How many processes of one job are told of. A job with more still runs.
 const MOST: usize = 256;
@@ -29,34 +35,22 @@ pub struct Job(OwnedHandle);
 impl Job {
     /// Starts the program at the path `program`, in its own folder, with a line of `arguments` that it
     /// splits itself. It gets none of this process's handles, and a console of its own if it needs one.
+    /// It gets this process's environment, but for the variables that `changes` name, each with its new
+    /// value or with none.
     ///
     /// # Errors
     ///
     /// [`SysError`] when Windows does not start it, such as 740 when it runs only as an administrator.
-    pub fn start(program: &str, arguments: &str) -> Result<Self, SysError> {
-        const CALL: &str = "CreateProcessW";
-        let line = line_of(program, arguments);
-        let folder = Path::new(program).parent().and_then(Path::to_str);
-        // Windows would read the line only up to a NUL.
-        let Some(folder) = folder.filter(|_| !line.contains('\0')) else {
-            return Err(SysError::nul(CALL));
-        };
+    pub fn start(
+        program: &str,
+        arguments: &str,
+        changes: &[(&str, Option<&str>)],
+    ) -> Result<Self, SysError> {
         let job = Self::new()?;
-        let how = co::CREATE::SUSPENDED | co::CREATE::NEW_CONSOLE | co::CREATE::DEFAULT_ERROR_MODE;
-        let mut look = STARTUPINFO::default();
-        // The program is named apart from its line, so that Windows never looks for it elsewhere.
-        let (file, line, folder) = (Some(program), Some(&*line), Some(folder));
-        let started = CreateProcess(file, line, None, None, false, how, &[], folder, &mut look);
-        let started = started.map_err(refused(CALL))?;
-        let resume = |()| {
-            started
-                .hThread
-                .ResumeThread()
-                .map_err(refused("ResumeThread"))
-        };
-        if let Err(error) = job.take(&started.hProcess).and_then(resume) {
+        let started = Suspended::start(program, &line_of(program, arguments), changes)?;
+        if let Err(error) = job.take(&started).and_then(|()| started.resume()) {
             // It has run nothing, and never does if it cannot be ended.
-            started.hProcess.TerminateProcess(1).ok();
+            started.end();
             return Err(error);
         }
         Ok(job)
@@ -139,11 +133,111 @@ impl Job {
     }
 
     #[allow(unsafe_code)]
-    fn take(&self, process: &HPROCESS) -> Result<(), SysError> {
+    fn take(&self, started: &Suspended) -> Result<(), SysError> {
+        let process = started.process.as_raw_handle();
         // SAFETY: both handles are open for as long as their owners, which are borrowed.
-        let taken = unsafe { AssignProcessToJobObject(self.0.as_raw_handle(), process.ptr()) };
+        let taken = unsafe { AssignProcessToJobObject(self.0.as_raw_handle(), process) };
         done(taken, "AssignProcessToJobObject")
     }
+}
+
+/// A program that has started and run nothing yet. winsafe's `CreateProcess` frees the environment that
+/// it is given before Windows reads it, so this does without.
+struct Suspended {
+    process: OwnedHandle,
+    thread: OwnedHandle,
+}
+
+impl Suspended {
+    #[allow(unsafe_code)]
+    fn start(
+        program: &str,
+        line: &str,
+        changes: &[(&str, Option<&str>)],
+    ) -> Result<Self, SysError> {
+        const CALL: &str = "CreateProcessW";
+        let folder = Path::new(program).parent().and_then(Path::to_str);
+        let all = folder.and_then(|it| Some((wide(program)?, wide(line)?, wide(it)?)));
+        let environment = environment(changes);
+        let Some(((program, mut line, folder), environment)) = all.zip(environment) else {
+            return Err(SysError::nul(CALL));
+        };
+        let how = CREATE_SUSPENDED
+            | CREATE_NEW_CONSOLE
+            | CREATE_DEFAULT_ERROR_MODE
+            | CREATE_UNICODE_ENVIRONMENT;
+        let look = STARTUPINFOW {
+            cb: bytes_of::<STARTUPINFOW>(),
+            ..STARTUPINFOW::default()
+        };
+        let mut started = PROCESS_INFORMATION::default();
+        // The program is named apart from its line, so that Windows never looks for it elsewhere.
+        // SAFETY: every pointer is null or to something that lives until the call returns: strings that
+        // each end in a NUL, of which Windows may write in the line, the environment as it reads one,
+        // `look` with its size, and room for what it tells.
+        let gave = unsafe {
+            CreateProcessW(
+                program.as_ptr(),
+                line.as_mut_ptr(),
+                ptr::null(),
+                ptr::null(),
+                0,
+                how,
+                environment.as_ptr().cast(),
+                folder.as_ptr(),
+                &raw const look,
+                &raw mut started,
+            )
+        };
+        done(gave, CALL)?;
+        // SAFETY: Windows gave both handles just now, and nothing else closes them.
+        let [process, thread] = [started.hProcess, started.hThread]
+            .map(|handle| unsafe { OwnedHandle::from_raw_handle(handle) });
+        Ok(Self { process, thread })
+    }
+
+    #[allow(unsafe_code)]
+    fn resume(&self) -> Result<(), SysError> {
+        // SAFETY: the handle is ours, and the call takes no pointer.
+        let was = unsafe { ResumeThread(self.thread.as_raw_handle()) };
+        if was == u32::MAX {
+            return Err(SysError::last("ResumeThread"));
+        }
+        Ok(())
+    }
+
+    #[allow(unsafe_code)]
+    fn end(&self) {
+        // SAFETY: the handle is ours, and the call takes no pointer.
+        unsafe { TerminateProcess(self.process.as_raw_handle(), 1) };
+    }
+}
+
+/// This process's variables with `changes` made, as Windows takes them: `name=value`, sorted by name
+/// whatever its case, each with a NUL after it, and at the end two more, as it needs if there is no
+/// variable. `None` when a change holds a NUL.
+fn environment(changes: &[(&str, Option<&str>)]) -> Option<Vec<u16>> {
+    let replaced = |name: &OsStr| {
+        let mut changes = changes.iter();
+        changes.any(|(other, _)| name.eq_ignore_ascii_case(other))
+    };
+    let kept = env::vars_os().filter(|(name, _)| !replaced(name));
+    let given = changes.iter();
+    let given = given.filter_map(|(name, value)| Some(((*name).into(), (*value)?.into())));
+    let mut variables: Vec<(OsString, OsString)> = kept.chain(given).collect();
+    variables.sort_by_cached_key(|(name, _)| name.to_string_lossy().to_uppercase());
+    let mut block = Vec::new();
+    for (name, value) in &variables {
+        let named = name.encode_wide().chain([u16::from(b'=')]);
+        let whole: Vec<u16> = named.chain(value.encode_wide()).collect();
+        if whole.contains(&0) {
+            return None;
+        }
+        block.extend(whole);
+        block.push(0);
+    }
+    block.extend([0, 0]);
+    Some(block)
 }
 
 /// The line that starts `program`, with its name first, as every program expects it.
@@ -185,7 +279,7 @@ mod tests {
     #[test]
     fn a_job_has_what_its_program_started_once_that_is_gone() {
         let program = std::env::current_exe().unwrap();
-        let job = Job::start(program.to_str().unwrap(), AS_PROGRAM).unwrap();
+        let job = Job::start(program.to_str().unwrap(), AS_PROGRAM, &[]).unwrap();
         let [first] = job.processes().unwrap()[..] else {
             panic!("it runs alone at first");
         };
@@ -196,6 +290,45 @@ mod tests {
         });
         job.end().unwrap();
         wait_until(|| job.processes().unwrap().is_empty());
+    }
+
+    /// Not a test: writes what its variables are to the file that one of them names.
+    #[test]
+    #[ignore = "the test below starts it"]
+    fn as_a_program_that_tells() {
+        let all = env::vars().map(|(name, value)| [name, value].join("="));
+        let told = all.collect::<Vec<_>>().join("\n");
+        std::fs::write(env::var("QORDIA_TEST_TELLS").unwrap(), told).unwrap();
+    }
+
+    #[test]
+    fn a_program_gets_this_ones_variables_with_the_changes() {
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("told.txt");
+        let changes = [
+            ("QORDIA_TEST_TELLS", file.to_str()),
+            ("QORDIA_TEST_WIDE", Some("東京 = a;b")),
+            ("QORDIA_TEST_NONE", None),
+            // Cargo sets it, and a name is the same in any case.
+            ("cargo_pkg_name", None),
+            ("Cargo_Pkg_Version", Some("new")),
+        ];
+        let program = env::current_exe().unwrap();
+        let tells = "--exact job::tests::as_a_program_that_tells --ignored";
+        let job = Job::start(program.to_str().unwrap(), tells, &changes).unwrap();
+        wait_until(|| job.processes().unwrap().is_empty());
+        let told = std::fs::read_to_string(&file).unwrap();
+        let value = |name: &str| {
+            let mut lines = told.lines().filter_map(|line| line.split_once('='));
+            let named = lines.find(|(it, _)| it.eq_ignore_ascii_case(name));
+            named.map(|(_, value)| value.to_owned())
+        };
+        assert_eq!(value("QORDIA_TEST_WIDE").as_deref(), Some("東京 = a;b"));
+        assert_eq!(value("QORDIA_TEST_NONE"), None);
+        assert_eq!(value("CARGO_PKG_NAME"), None);
+        assert_eq!(value("CARGO_PKG_VERSION").as_deref(), Some("new"));
+        assert_eq!(value("PATH"), env::var("PATH").ok());
+        assert_eq!(environment(&[("a", Some("b\0c"))]), None);
     }
 
     #[test]
@@ -212,7 +345,7 @@ mod tests {
         std::fs::write(&text, "echo hello").unwrap();
         let text = text.to_str().unwrap();
         let refused = |program: &str, arguments: &str| {
-            let error = Job::start(program, arguments).unwrap_err();
+            let error = Job::start(program, arguments, &[]).unwrap_err();
             (error.call, error.code)
         };
         assert_eq!(refused(text, ""), ("CreateProcessW", 216));

@@ -103,7 +103,7 @@ impl Runtime {
         reply: Reply,
     ) {
         // A headless desk opens no resolver's page.
-        if self.headless || self.admitted().modules.resolver().is_none() {
+        if self.kind.headless || self.admitted().modules.resolver().is_none() {
             tracing::warn!("no module answers intent choices, so the choice is cancelled");
             return reply(Ok(Answer::Choice(None)));
         }

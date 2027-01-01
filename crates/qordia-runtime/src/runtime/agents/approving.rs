@@ -1,7 +1,7 @@
 //! Asking the user to approve what an agent does, and going on with their answer. An approval waits
 //! for [`APPROVAL_WAIT`] at most, and anything but a yes from the signed-in user refuses it.
 
-use qordia_agents::{APPROVAL_WAIT, Act, Program, Refusal, Waiting, Wish};
+use qordia_agents::{APPROVAL_WAIT, Act, Grant, Program, Refusal, Waiting, Wish};
 use qordia_audit::{AgentEvent, Asking, Caller as Audited, Event};
 use qordia_auth::AuthError;
 use qordia_core::{ApprovalId, InstanceId, Limit, lock};
@@ -64,9 +64,17 @@ pub(super) struct Decided {
 }
 
 impl Runtime {
-    /// Has the user asked about the call `plan`, which is a use of a tool, as [`Self::ask_user`].
-    pub(super) fn ask_for(&self, used: Use, plan: Plan, lasting: bool, reply: Reply) {
-        let act = match self.act_of(&plan) {
+    /// Has the user asked about the call `plan` of the agent that has `grant`, which is a use of a tool,
+    /// as [`Self::ask_user`].
+    pub(super) fn ask_for(
+        &self,
+        grant: &Grant,
+        used: Use,
+        plan: Plan,
+        lasting: bool,
+        reply: Reply,
+    ) {
+        let act = match self.act_of(grant, &plan) {
             Ok(act) => act,
             Err(refused) => return used.recorded(&self.ports, reply)(Err(refused)),
         };
@@ -75,13 +83,11 @@ impl Runtime {
         self.ask_user(Held::Use(Box::new(used), next), wish, lasting);
     }
 
-    /// What `plan` does, for the user to approve.
-    fn act_of(&self, plan: &Plan) -> Result<Act, PlatformError> {
-        // Nobody could tell the user what one without an act does.
-        let act = plan.act();
-        let act = act.ok_or_else(|| to_platform_error(&Refusal::NeedsApproval))?;
-        self.replacing(act)
-            .map_err(|error| to_platform_error(&error))
+    /// What `plan` does for the agent that has `grant`, for the user to approve.
+    fn act_of(&self, grant: &Grant, plan: &Plan) -> Result<Act, PlatformError> {
+        let act = plan.act(grant).map_err(RuntimeError::from);
+        let act = act.and_then(|act| self.replacing(act));
+        act.map_err(|error| to_platform_error(&error))
     }
 
     /// `act`, or that it replaces the workspace which the user has of the name it saves one under.
@@ -266,14 +272,16 @@ impl Runtime {
     /// Carries out the call `plan`, which the user allows to do `act`, unless its agent has left or
     /// may not use the tool any more, or it would do something else by now.
     fn call_allowed(&self, used: Use, act: &Act, plan: Plan, reply: Reply) {
-        let same = self.act_of(&plan).is_ok_and(|now| now == *act);
         let (admitted, me) = (self.admitted(), used.instance.clone());
         let allowed = self.still(&me, &used.tool, &admitted);
         let reply = used.recorded(&self.ports, reply);
-        match allowed {
-            Some((asker, tool)) if same => self.carry_out(asker, tool, plan, reply),
-            Some(_) => reply(Err(to_platform_error(&Refusal::NeedsApproval))),
-            None => reply(Err(to_platform_error(&RuntimeError::AgentLeft))),
+        let Some((asker, tool)) = allowed else {
+            return reply(Err(to_platform_error(&RuntimeError::AgentLeft)));
+        };
+        if self.act_of(asker.grant, &plan).is_ok_and(|now| now == *act) {
+            self.carry_out(asker, tool, plan, reply);
+        } else {
+            reply(Err(to_platform_error(&Refusal::NeedsApproval)));
         }
     }
 

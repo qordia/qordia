@@ -90,8 +90,10 @@ pub enum Command {
     UntabWindow,
     /// Go from the calling window, a tab in front, to another tab of its frame, or to the tabs themselves.
     SwitchTab,
-    /// Put an app's window on a user channel, or on none.
+    /// Put an app's window, or a program, on a user channel, or on none.
     JoinChannel,
+    /// List the programs on the desk that could go on a user channel.
+    ListPrograms,
     /// Show or hide a window: the calling module's, or the one of an app that it names.
     ShowWindow,
     /// List the monitors, for a module to place its window.
@@ -220,7 +222,7 @@ impl Command {
         match self {
             Self::ListApps | Self::ListCategories | Self::LaunchApp => Listed(Needs::AppsLaunch),
             Self::SignOut => Listed(Needs::AuthSignOut),
-            Self::JoinChannel => Listed(Needs::ChannelsManage),
+            Self::JoinChannel | Self::ListPrograms => Listed(Needs::ChannelsManage),
             Self::SaveWorkspace
             | Self::RestoreWorkspace
             | Self::ListWorkspaces

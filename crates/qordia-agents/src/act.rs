@@ -1,12 +1,11 @@
 //! What a use of a tool would do, as the person at the desk is asked about it.
 
 use qordia_core::AppId;
-use qordia_fdc3::Handler;
-use qordia_permissions::Command;
 use qordia_types::agent_tool_v1::ArrangeWindowsAction;
-use qordia_types::fdc3::{AddContextListenerRequestPayload, AppRequest};
-use serde_json::Value;
+use qordia_types::fdc3::AppRequest;
+use serde_json::{Map, Value};
 
+use crate::native::NativeUse;
 use crate::program::Program;
 
 /// What an agent would do, most of it with a tool. What it names is as the agent gave it, so there may
@@ -33,9 +32,16 @@ pub enum Act {
         app: AppId,
         /// The intent.
         intent: String,
+        /// The app's program, if it is a native one.
+        native: Option<NativeUse>,
     },
     /// Open an app.
-    Open(String),
+    Open {
+        /// The app.
+        app: String,
+        /// Its program, if it is a native one.
+        native: Option<NativeUse>,
+    },
     /// Change another app's window.
     Arrange {
         /// How.
@@ -45,7 +51,8 @@ pub enum Act {
     },
     /// Save the desk as a workspace.
     Save(String),
-    /// Save the desk over the workspace that has the name. [`Self::of_command`] does not know of it.
+    /// Save the desk over the workspace that has the name, which [`Grant::act_of_command`](crate::Grant::act_of_command)
+    /// does not know of.
     Replace(String),
     /// Close the user's windows, and open a workspace.
     Restore(String),
@@ -74,76 +81,20 @@ pub enum Scope {
 }
 
 impl Act {
-    /// What the platform command `command` with `args` would do. `None` for one that is no tool's.
-    #[must_use]
-    pub fn of_command(command: Command, args: &Value) -> Option<Self> {
-        let given = |field| text(args, field);
-        let arrange = |how| Self::Arrange {
-            how,
-            window: given("instanceId"),
-        };
-        Some(match command {
-            Command::ListApps => Self::FindApps,
-            Command::ListWindows => Self::ListWindows,
-            Command::LaunchApp => Self::Open(given("appId")),
-            Command::MoveWindow => arrange(ArrangeWindowsAction::Move),
-            Command::ResizeWindow => arrange(ArrangeWindowsAction::Resize),
-            Command::FocusWindow => arrange(ArrangeWindowsAction::Focus),
-            Command::CloseWindow => arrange(ArrangeWindowsAction::Close),
-            Command::SaveWorkspace => Self::Save(given("name")),
-            Command::RestoreWorkspace => Self::Restore(given("name")),
-            Command::CreateNotification => Self::Notify,
-            _ => return None,
-        })
-    }
-
-    /// What `request` would do, whose intent, if it raises one, goes `to` there. `None` for one that
-    /// is no tool's.
-    #[must_use]
-    pub fn of_request(request: &AppRequest, to: Option<Handler<'_>>) -> Option<Self> {
-        Some(match request {
-            AppRequest::FindInstancesRequest { .. }
-            | AppRequest::FindIntentRequest { .. }
-            | AppRequest::FindIntentsByContextRequest { .. }
-            | AppRequest::GetAppMetadataRequest { .. } => Self::FindApps,
-            AppRequest::GetCurrentContextRequest { payload, .. } => {
-                Self::Read(payload.channel_id.clone())
-            }
-            AppRequest::AddContextListenerRequest { payload, .. } => {
-                let (AddContextListenerRequestPayload::Variant0 { channel_id, .. }
-                | AddContextListenerRequestPayload::Variant1 { channel_id, .. }) = payload;
-                Self::Listen(channel_id.clone())
-            }
-            AppRequest::AddEventListenerRequest { payload, .. } => {
-                Self::Listen(payload.channel_id.clone())
-            }
-            AppRequest::BroadcastRequest { payload, .. } => Self::Share(payload.channel_id.clone()),
-            AppRequest::ClearContextRequest { payload, .. } => {
-                Self::Clear(payload.channel_id.clone())
-            }
-            AppRequest::OpenRequest { payload, .. } => Self::Open(payload.app.app_id.clone()),
-            AppRequest::RaiseIntentRequest { .. }
-            | AppRequest::RaiseIntentForContextRequest { .. } => {
-                match to {
-                    Some(Handler { app, intent, .. }) => Self::Raise {
-                        app: app.clone(),
-                        intent: intent.to_owned(),
-                    },
-                    // The answer says which apps handle it.
-                    None => Self::FindApps,
-                }
-            }
-            _ => return None,
-        })
-    }
-
     /// What a person who allows it until they sign out allows with it. `None` for what they allow
-    /// once only: to save a workspace again is to replace it, and a program that the desk cannot name
-    /// could be any.
+    /// once only: to save a workspace again is to replace it, a program that the desk cannot name could
+    /// be any, and a native app runs on their computer.
     #[must_use]
     pub const fn scope(&self) -> Option<Scope> {
         Some(match self {
-            Self::Save(_) | Self::Enter(Program { path: None, .. }) => return None,
+            Self::Save(_)
+            | Self::Enter(Program { path: None, .. })
+            | Self::Raise {
+                native: Some(_), ..
+            }
+            | Self::Open {
+                native: Some(_), ..
+            } => return None,
             Self::Enter(_) => Scope::SameProgram,
             Self::FindApps
             | Self::ListWindows
@@ -154,7 +105,7 @@ impl Act {
             | Self::Restore(_) => Scope::Same,
             Self::Share(_)
             | Self::Raise { .. }
-            | Self::Open(_)
+            | Self::Open { .. }
             | Self::Notify
             | Self::Outside { .. } => Scope::AnyContent,
             Self::Arrange { .. } => Scope::AnyWindow,
@@ -170,18 +121,37 @@ impl Act {
         }
     }
 
+    /// The native app's program that it has run, if it does.
+    #[must_use]
+    pub const fn native(&self) -> Option<&NativeUse> {
+        match self {
+            Self::Raise { native, .. } | Self::Open { native, .. } => native.as_ref(),
+            _ => None,
+        }
+    }
+
     /// Whether a person who allows `self` until they sign out allows `other` too, as its scope says.
     pub(crate) fn covers(&self, other: &Self) -> bool {
-        match (self, other) {
+        let same = match (self, other) {
             (Self::Arrange { how: allowed, .. }, Self::Arrange { how, .. }) => allowed == how,
             (Self::Enter(allowed), Self::Enter(program)) => allowed.path == program.path,
             (allowed, asked) => allowed == asked,
-        }
+        };
+        same && self.scope().is_some()
     }
 }
 
-/// The text at `field` of `args`, or none of it, which names nothing.
-fn text(args: &Value, field: &str) -> String {
-    let given = args.get(field).and_then(Value::as_str);
-    given.unwrap_or_default().to_owned()
+/// The context that `request` sends to other apps, with the metadata that its sender gives with it.
+#[must_use]
+pub fn context_of(request: &AppRequest) -> Option<(&Map<String, Value>, Option<&Value>)> {
+    let (context, metadata) = match request {
+        AppRequest::BroadcastRequest { payload, .. } => (&payload.context, &payload.metadata),
+        AppRequest::OpenRequest { payload, .. } => (payload.context.as_ref()?, &payload.metadata),
+        AppRequest::RaiseIntentRequest { payload, .. } => (&payload.context, &payload.metadata),
+        AppRequest::RaiseIntentForContextRequest { payload, .. } => {
+            (&payload.context, &payload.metadata)
+        }
+        _ => return None,
+    };
+    Some((context.0.as_object()?, metadata.as_deref()))
 }

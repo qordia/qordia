@@ -62,8 +62,7 @@ fn guarded() -> (Desk, [InstanceId; 3]) {
 
 /// The questions since the last look, and the page asked each.
 pub(crate) fn questions(desk: &Desk) -> Vec<(Value, InstanceId)> {
-    let events = desk.events.take().into_iter();
-    let asked = events.filter(|(event, _)| event["type"] == "interception.requested");
+    let asked = desk.events_of("interception.requested").into_iter();
     let asked = asked.map(|(event, to)| {
         let [page] = &to[..] else { panic!("{to:?}") };
         (event, page.clone())

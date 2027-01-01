@@ -2,14 +2,13 @@
 //! wrote stands apart from them, as its own.
 
 use qordia_agents::{
-    APPROVAL_WAIT, Act, Program, Scope, Wish, arguments, fields, quoted, quoted_end,
+    APPROVAL_WAIT, Act, Program, Scope, Wish, arguments, context_of, fields, quoted, quoted_end,
 };
 use qordia_core::{AppId, InstanceId};
 use qordia_fdc3::user_channel;
 use qordia_permissions::Command;
 use qordia_types::agent_tool_v1::ArrangeWindowsAction;
 use qordia_types::choice_requested_v1::ChoiceApp;
-use qordia_types::fdc3::AppRequest;
 use qordia_windows::{ApprovalText, Written};
 use qordia_workspace::Key;
 use serde_json::{Map, Value};
@@ -45,12 +44,17 @@ impl Runtime {
         let agent = known_as(self.any_app(&wish.agent)?.into(), &texts);
         let (wants, app, named) = self.wants(&wish.act, &texts)?;
         let (kind, written) = written(held);
+        let native = wish.act.native();
+        // Its program gets these in place of the context.
+        let arguments = native.and_then(|native| native.arguments.clone());
+        let written = arguments.map(|all| (all, 0)).or(written);
         let own = |phrase| texts.phrase(phrase, &[]);
         let known = |known: &ChoiceApp| format!("{} ({})", known.title, known.app_id);
         let mut about = vec![(own(says::AGENT), known(&agent))];
         about.extend(app.iter().map(|app| (own(says::APP), known(app))));
         about.extend(kind.map(|kind| (own(says::CONTEXT), quoted(kind))));
         about.extend(self.server(&wish.act).map(|at| (own(says::SERVER), at)));
+        about.extend(native.map(|it| (own(says::PROGRAM), quoted_end(&it.program))));
         let program = wish.act.program();
         about.extend(program.into_iter().flat_map(|it| runs_in(it, own)));
         let seconds = APPROVAL_WAIT.as_secs().to_string();
@@ -115,11 +119,11 @@ impl Runtime {
             }
             Act::Share(channel) => (says::SHARE, None, on(channel)),
             Act::Clear(channel) => (says::CLEAR, None, on(channel)),
-            Act::Raise { app, intent } => {
+            Act::Raise { app, intent, .. } => {
                 let intent = ("intent", quoted(intent));
                 (says::RAISE, known(app)?, Some(intent))
             }
-            Act::Open(app) => {
+            Act::Open { app, .. } => {
                 let directory = &self.admitted().directory;
                 let app = match directory.named(app) {
                     Some(app) => app.clone(),
@@ -206,16 +210,7 @@ fn context(held: &Held) -> Option<(&Map<String, Value>, Option<&Value>)> {
             _ => return None,
         },
     };
-    let (context, metadata) = match &**request {
-        AppRequest::BroadcastRequest { payload, .. } => (&payload.context, &payload.metadata),
-        AppRequest::OpenRequest { payload, .. } => (payload.context.as_ref()?, &payload.metadata),
-        AppRequest::RaiseIntentRequest { payload, .. } => (&payload.context, &payload.metadata),
-        AppRequest::RaiseIntentForContextRequest { payload, .. } => {
-            (&payload.context, &payload.metadata)
-        }
-        _ => return None,
-    };
-    Some((context.0.as_object()?, metadata.as_deref()))
+    context_of(request)
 }
 
 /// What allowing something of this `scope` until sign-out covers.

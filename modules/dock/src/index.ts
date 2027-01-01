@@ -1,7 +1,7 @@
 /**
  * Qordia's dock: a bar along an edge of the primary monitor, or floating. It opens the desk's apps,
  * which the user can pin, from a menu by category too, marks those that are open and brings their
- * windows to the front, can put windows on other user channels, runs the buttons the desk's modules
+ * windows to the front, can put windows and programs on other user channels, runs the buttons the desk's modules
  * contribute, signs the user out on a desk they sign in to, and can keep its edge of the screen, so
  * windows maximise beside it, or hide beyond it.
  *
@@ -45,8 +45,8 @@ function itemTiles({ commands, strings }: Context, items: readonly DockItemInfo[
 }
 
 /**
- * The dock's bar, with only the parts the desk granted it the permissions for. The open windows are
- * listed again as they change.
+ * The dock's bar, with only the parts the desk granted it the permissions for. The open windows and the
+ * programs are listed again as they change.
  */
 async function barOf(ctx: Context): Promise<Bar> {
   const { module, fdc3, windows, dock, auth, events, state, strings } = ctx;
@@ -65,13 +65,16 @@ async function barOf(ctx: Context): Promise<Bar> {
   // The desk may give the menu's button an icon. The dock has that button itself, before the others.
   const own = items.find(({ id }) => id === `${module.id}.menu`);
   const menuIcon = own?.icon;
-  const buttons = appButtons(ctx, { apps, categories, menuIcon, channels, launches, picks });
+  const buttons = appButtons(ctx, { apps, categories, menuIcon, channels, picks });
   if (launches) {
     // Before the dock shows, so that no button moves.
     await state.subscribe(PINS, buttons.pins).catch(failed('read the pinned apps'));
   }
   if (manages) {
     await Promise.all(CHANGES.map((type) => events.on(type, buttons.refresh)));
+    if (picks) {
+      await ctx.channels.onProgramsChange(buttons.refresh);
+    }
     buttons.refresh();
   }
   const tools = itemTiles(

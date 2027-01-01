@@ -111,7 +111,7 @@ impl Desk {
         let location = Url::parse("file:///desk/qordia.json").unwrap();
         let manifest = qordia_manifest::parse(text.as_bytes(), &location).unwrap();
         Self {
-            agent: Agent::new(Arc::new(Directory::new(manifest.apps(), modules))),
+            agent: Agent::new(Arc::new(Directory::new(manifest.apps(), modules, |_| true))),
             judge: Rc::new(NoRules),
             ids: SequentialIdGen::new(),
         }

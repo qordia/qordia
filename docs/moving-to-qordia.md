@@ -195,7 +195,10 @@ A program that is already on the computer, such as Excel or an in-house tool, go
   "details": { "path": "%ProgramFiles%\\Acme\\Risk\\Risk.exe", "arguments": "/desk london" } }
 ```
 
-The path and the arguments are the manifest's alone: no page gives a program or an argument to start. The desk
+Only the manifest names a program and its arguments. To have the program show something, an app raises an
+intent, and the manifest says which values of the context
+[become arguments](native-apps.md#a-context-as-arguments). A program that
+[speaks FDC3](native-apps.md#a-program-that-speaks-fdc3) gets contexts as it runs. The desk
 does not have the program's windows, so layouts do not keep them yet.
 
 A program that you write to work with the desk can be an [extension](manifest.md#extensions). The desk starts

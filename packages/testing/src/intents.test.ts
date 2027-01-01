@@ -62,6 +62,27 @@ describe('intents', () => {
   });
 });
 
+it('has the program of a native app that speaks FDC3 handle an intent', async () => {
+  const quotes = {
+    appId: 'quotes',
+    title: 'Quotes',
+    type: 'native' as const,
+    details: { path: 'C:\\Tools\\quotes.exe' },
+    interop: { intents: { listensFor: { ViewQuote: { contexts: ['fdc3.instrument'] } } } },
+    native: { fdc3: true },
+  };
+  const desk = await createDesk({ ...manifest, apps: [...manifest.apps, quotes] });
+  const { fdc3: blotter } = await desk.connect('blotter');
+  const { fdc3: program } = await desk.connect('quotes');
+  const { appMetadata } = await program.getInfo();
+  await program.addIntentListener('ViewQuote', (context) => Promise.resolve(context));
+
+  const raised = await blotter.raiseIntent('ViewQuote', instrument('AAPL'), undefined, false);
+
+  expect(raised.source).toEqual({ appId: 'quotes', instanceId: appMetadata.instanceId });
+  expect(await raised.getResult()).toEqual(instrument('AAPL'));
+});
+
 describe('the resolver', () => {
   it('is asked when several instances handle an intent', async () => {
     const desk = await createDesk(manifest);

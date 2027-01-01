@@ -42,7 +42,7 @@ pub static SCHEMAS: [(&str, &str); 16] = [
     ),
     (
         "OpenedApp",
-        "{\"additionalProperties\":false,\"description\":\"What `open_app` answers.\",\"properties\":{\"appIdentifier\":{\"description\":\"The app that opened, as FDC3 names it, with the `instanceId` of its new window.\",\"properties\":{\"appId\":{\"type\":\"string\"},\"instanceId\":{\"type\":\"string\"}},\"required\":[\"appId\"],\"type\":\"object\"}},\"required\":[\"appIdentifier\"],\"title\":\"OpenedApp\",\"type\":\"object\"}",
+        "{\"additionalProperties\":false,\"description\":\"What `open_app` answers.\",\"properties\":{\"appIdentifier\":{\"description\":\"The app that opened, as FDC3 names it, with the `instanceId` of its new window or, for a native app, of its program.\",\"properties\":{\"appId\":{\"type\":\"string\"},\"instanceId\":{\"type\":\"string\"}},\"required\":[\"appId\"],\"type\":\"object\"}},\"required\":[\"appIdentifier\"],\"title\":\"OpenedApp\",\"type\":\"object\"}",
     ),
     (
         "RaiseIntent",

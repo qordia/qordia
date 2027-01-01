@@ -1,24 +1,26 @@
-//! Native apps: programs on this computer that the user starts from the desk. The processes port
-//! starts them, and tells by its news what became of each. The desk never starts one again by itself,
-//! and ends only those that the manifest says close with it: once the user quits or signs out, their
-//! windows are asked to close, and what still runs after [`CLOSE_WAIT`] is ended.
+//! Native apps: programs on this computer that the user starts from the desk, or that the desktop
+//! agent launches. The processes port starts them, and tells by its news what became of each. One that
+//! speaks FDC3 joins the desk over the bridge, and another may start with a context in its arguments. The
+//! desk never starts one again by itself, and ends only those that the manifest says close with it: once
+//! the user quits or signs out, their windows are asked to close, and what still runs after
+//! [`CLOSE_WAIT`] is ended.
 
+mod starting;
+
+use core::mem;
 use core::time::Duration;
 use std::collections::BTreeMap;
 
-use qordia_agents::may_open;
 use qordia_audit::{Event as Audited, Failure};
 use qordia_core::{AppId, InstanceId, Limit, Timestamp, lock};
-use qordia_manifest::{AppSource, Native};
+use qordia_fdc3::Input;
+use qordia_manifest::{App, AppSource, Native};
 use qordia_types::windows_v1::StartedApp;
 use qordia_workspace::UserKey;
-use serde_json::Value;
 
 use super::Runtime;
-use super::answers::{Answer, DeskApp, Reply};
-use super::describing::has_room;
-use super::grouping::places_window;
-use crate::error::{RuntimeError, to_platform_error};
+use super::answers::{Answer, DeskApp};
+use crate::error::RuntimeError;
 use crate::processes::{Became, News, NotStarted, Processes};
 
 /// How long an app that closes with the desk has to, from when the desk is over.
@@ -33,6 +35,9 @@ struct Running {
     user: UserKey,
     /// Whether it closes with the desk.
     closes: bool,
+    /// Whether the context that the desktop agent launched it with is in its arguments. The agent hears
+    /// that it has that once it runs.
+    handed: bool,
     /// Where its program is, once it runs.
     path: Option<String>,
     /// Since when it is to close, once the desk is over for its user.
@@ -44,15 +49,57 @@ struct Running {
 #[derive(Default)]
 pub(super) struct Natives {
     running: BTreeMap<InstanceId, Running>,
-    /// Why the program of an app cannot start on this computer, as last found.
-    unavailable: BTreeMap<AppId, String>,
+    /// The apps whose program cannot start on this computer, as last found.
+    unavailable: BTreeMap<AppId, Unavailable>,
+}
+
+/// That a program cannot start.
+struct Unavailable {
+    why: String,
+    /// Whether the desk is looking again.
+    checking: bool,
+}
+
+impl Running {
+    /// `native`, the app `app`, which `user` starts.
+    const fn of(app: AppId, user: UserKey, native: &Native) -> Self {
+        Self {
+            app,
+            user,
+            closes: native.closes_with_desk,
+            handed: false,
+            path: None,
+            closing: None,
+        }
+    }
 }
 
 impl Natives {
+    /// Has `processes` start `native` as `instance`, which is `starting`.
+    ///
+    /// # Errors
+    ///
+    /// [`RuntimeError::Core`] when as many run as may.
+    fn begin(
+        &mut self,
+        processes: &dyn Processes,
+        instance: InstanceId,
+        native: &Native,
+        starting: Running,
+    ) -> Result<(), RuntimeError> {
+        Limit::NativeApps.check(self.running.len() + 1)?;
+        processes.begin(&instance, &starting.app, native);
+        self.running.insert(instance, starting);
+        Ok(())
+    }
+
     /// The program of `app` cannot start as `why` says, or can.
     fn found(&mut self, app: AppId, why: Option<String>) {
         match why {
-            Some(why) => self.unavailable.insert(app, why),
+            Some(why) => {
+                let checking = false;
+                self.unavailable.insert(app, Unavailable { why, checking })
+            }
             None => self.unavailable.remove(&app),
         };
     }
@@ -63,7 +110,7 @@ impl Runtime {
     /// them. A headless desk starts none.
     pub(super) fn check_natives(&self) {
         let processes = self.ports.processes.as_deref();
-        let Some(processes) = processes.filter(|_| !self.headless) else {
+        let Some(processes) = processes.filter(|_| !self.kind.headless) else {
             return;
         };
         for app in self.manifest.apps() {
@@ -73,97 +120,67 @@ impl Runtime {
         }
     }
 
-    /// The apps that the window `me` can open for the user, each with whether it can start here if it is
-    /// native.
-    pub(super) fn desk_apps(&self, me: &InstanceId) -> Vec<DeskApp> {
-        let by_agent = self.agent_of(me).is_some();
+    /// The apps that a call can open for the user, each with whether it can start here if it is native.
+    pub(super) fn desk_apps(&self) -> Vec<DeskApp> {
         let natives = lock(&self.natives);
-        let listed = self.launchable().filter(|app| !by_agent || may_open(app));
-        let listed = listed.map(|app| {
+        let listed = self.launchable().map(|app| {
             let native = app.source.is_native();
             let unavailable = match self.processes() {
                 Err(error) if native => Some(error.to_string()),
-                _ => natives.unavailable.get(&app.id).cloned(),
+                _ => natives.unavailable.get(&app.id).map(|it| it.why.clone()),
             };
             DeskApp::of(app, unavailable)
         });
         listed.collect()
     }
 
-    /// Who starts a native app, for a call that opens it with `args`.
-    ///
-    /// # Errors
-    ///
-    /// [`RuntimeError::BadCall`] for `args` that place a window, [`RuntimeError::Headless`], and
-    /// [`RuntimeError::Auth`] when nobody is signed in.
-    pub(super) fn starts_native(&self, args: &Value) -> Result<UserKey, RuntimeError> {
-        if places_window(args)? {
-            let why = "a native app places its own windows, so it opens with no other options";
-            return Err(RuntimeError::BadCall(why.to_owned()));
-        }
-        self.opens_windows()?;
-        self.viewer()
-    }
-
-    /// Has `native`, the app `app`, run for `user`, and gives `reply` it once it does: a new instance, or
-    /// the one that runs, which comes to the front, if the desk runs one at a time.
-    pub(super) fn start_native(&self, user: UserKey, app: AppId, native: &Native, reply: Reply) {
-        let mut natives = lock(&self.natives);
-        let answer = match self.native_for(&mut natives, user, app, native) {
-            Ok((instance, None)) => {
-                let call = self.waiting_call(instance, reply);
-                return self.waiting().push(call);
-            }
-            Ok((_, Some(answer))) => Ok(answer),
-            Err(error) => Err(error),
-        };
-        drop(natives);
-        reply(answer.map_err(|error| to_platform_error(&error)));
-    }
-
-    /// The instance that `native`, the app `app`, runs as for `user`, and what a call answers with for it, or
-    /// `None` while it starts.
-    ///
-    /// # Errors
-    ///
-    /// [`RuntimeError::NoNatives`], and [`RuntimeError::Core`] when as many run as may, or as many calls
-    /// wait for it.
-    fn native_for(
-        &self,
-        natives: &mut Natives,
-        user: UserKey,
-        app: AppId,
-        native: &Native,
-    ) -> Result<(InstanceId, Option<Answer>), RuntimeError> {
-        let processes = self.processes()?;
-        // One that closes as whoever started it left is not for the next user.
-        let serves = |it: &Running| it.app == app && (!it.closes || it.user == user);
-        let mut running = natives.running.iter().filter(|_| native.one);
-        if let Some((instance, running)) = running.find(|(_, it)| serves(it)) {
-            if running.path.is_none() {
-                has_room(&self.waiting(), instance)?;
-                return Ok((instance.clone(), None));
-            }
-            processes.front(instance);
-            return Ok((instance.clone(), Some(self.started(&app, instance)?)));
-        }
-        Limit::NativeApps.check(natives.running.len() + 1)?;
-        let instance = InstanceId::generate(&*self.ports.ids);
-        processes.begin(&instance, native);
-        let running = Running {
-            app,
-            user,
-            closes: native.closes_with_desk,
-            path: None,
-            closing: None,
-        };
-        natives.running.insert(instance.clone(), running);
-        Ok((instance, None))
-    }
-
     /// Whether `instance` is of a native app, whose windows the desk does not have.
     pub(super) fn is_native(&self, instance: &InstanceId) -> bool {
         lock(&self.natives).running.contains_key(instance)
+    }
+
+    /// Whether the desk found that the program of `app` cannot start on this computer. It then looks again,
+    /// for whoever asks next, as the program may have been installed or mended since.
+    pub(super) fn cannot_start(&self, app: &App) -> bool {
+        let AppSource::Native(native) = &app.source else {
+            return false;
+        };
+        let mut natives = lock(&self.natives);
+        let Some(unavailable) = natives.unavailable.get_mut(&app.id) else {
+            return false;
+        };
+        let checks = mem::replace(&mut unavailable.checking, true);
+        if let Some(processes) = self.ports.processes.as_ref().filter(|_| !checks) {
+            processes.check(&app.id, native);
+        }
+        true
+    }
+
+    /// The app that `instance` runs as, if it is of a native app.
+    pub(super) fn native_app_of(&self, instance: &InstanceId) -> Option<AppId> {
+        let natives = lock(&self.natives);
+        natives.running.get(instance).map(|it| it.app.clone())
+    }
+
+    /// Checks that the desk started `instance` of the native app `app` for `user`, and that it runs still.
+    ///
+    /// # Errors
+    ///
+    /// [`RuntimeError::NotRunning`], and [`RuntimeError::AnotherUser`].
+    pub(super) fn runs_for(
+        &self,
+        instance: &InstanceId,
+        app: &AppId,
+        user: &UserKey,
+    ) -> Result<(), RuntimeError> {
+        let processes = self.processes()?;
+        let natives = lock(&self.natives);
+        let running = natives.running.get(instance);
+        match running.filter(|_| processes.runs(instance)) {
+            Some(running) if running.user == *user => Ok(()),
+            Some(_) => Err(RuntimeError::AnotherUser(app.clone())),
+            None => Err(RuntimeError::NotRunning(app.clone())),
+        }
     }
 
     /// Lets time pass for the programs of extensions and of native apps: takes in what became of each.
@@ -213,7 +230,8 @@ impl Runtime {
         }))
     }
 
-    /// Takes in what `instance` of a native app `became`: records it, and answers the calls that waited.
+    /// Takes in what `instance` of a native app `became`: records it, tells the desktop agent, and answers
+    /// the calls that waited.
     fn native_became(&self, instance: &InstanceId, became: Became) {
         let mut natives = lock(&self.natives);
         let Some(running) = natives.running.get_mut(instance) else {
@@ -223,17 +241,24 @@ impl Runtime {
         let answer = match became {
             Became::Started(path) => {
                 running.path = Some(path.clone());
+                let handed = running.handed;
                 natives.found(app.clone(), None);
                 drop(natives);
                 let audited = Audited::AppLaunched(&app, instance, Some(&path));
                 self.ports.audit.record(&audited);
+                if handed {
+                    self.report(Input::Handed { instance });
+                }
                 self.started(&app, instance)
             }
             Became::Refused(why) => {
                 natives.running.remove(instance);
                 natives.found(app.clone(), Some(why.reason.clone()));
                 drop(natives);
+                let (path, reason) = (&why.path, &why.reason);
+                tracing::warn!(%app, path, reason, "a native app did not start");
                 self.native_refused(&app, &why);
+                self.fdc3_gone(instance);
                 Err(RuntimeError::NotStarted(app, why))
             }
             Became::Ended => {
@@ -243,15 +268,16 @@ impl Runtime {
                     let audited = Audited::AppClosed(&app, instance, Some(&path));
                     self.ports.audit.record(&audited);
                 }
+                self.program_ended(instance, app);
                 Err(RuntimeError::NeverOpened)
             }
         };
         self.resume(|call| call.instance == *instance, &answer);
     }
 
+    /// Records that the program of `app` did not start.
     fn native_refused(&self, app: &AppId, why: &NotStarted) {
         let NotStarted { code, reason, path } = why;
-        tracing::warn!(%app, path, reason, "a native app did not start");
         let why = Failure {
             code: *code,
             reason,

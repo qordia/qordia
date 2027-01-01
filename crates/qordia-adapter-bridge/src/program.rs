@@ -16,6 +16,8 @@ use url::Url;
 use windows_registry::LOCAL_MACHINE;
 use winsafe::{ExpandEnvironmentStrings, GetDriveType, SHGetKnownFolderPath, co};
 
+use crate::launcher::{Pass, variables};
+
 /// Where the installers of programs register them by name, for every user of the computer.
 const APP_PATHS: &str = r"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths";
 /// `ERROR_SHARING_VIOLATION`.
@@ -40,11 +42,17 @@ impl Programs {
         Self { rules, desk }
     }
 
-    /// Starts `native`. Gives its job, and where its program is.
-    pub(crate) fn start(&self, native: &Native) -> Result<(Job, String), NotStarted> {
+    /// Starts `native`, which joins the desk with its `pass` if it has one. Gives its job, and where its
+    /// program is.
+    pub(crate) fn start(
+        &self,
+        native: &Native,
+        pass: Option<&Pass>,
+    ) -> Result<(Job, String), NotStarted> {
         let program = self.find(native)?;
         let path = program.path().to_owned();
-        match Job::start(&path, &join_arguments(&native.arguments)) {
+        let arguments = join_arguments(&native.arguments);
+        match Job::start(&path, &arguments, &variables(pass)) {
             Ok(job) => Ok((job, path)),
             Err(error) => {
                 let reason = refused_by_windows(error);

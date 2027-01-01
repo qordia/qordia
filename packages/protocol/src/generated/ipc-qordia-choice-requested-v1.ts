@@ -54,7 +54,7 @@ export interface Choice {
   program?: ChoiceProgram;
 }
 /**
- * The open window to handle the intent, told apart from its app's others. A choice with neither a window nor a program is for a new window of the app.
+ * The open window to handle the intent, told apart from its app's others. A choice with neither a window nor a program is for a new window of the app, or for a native app, which then starts.
  *
  * This interface was referenced by `ChoiceRequested`'s JSON-Schema
  * via the `definition` "ChoiceWindow".

@@ -4,7 +4,6 @@ use qordia_agents::{Act, Approvals, Asked, Refusal, Waiting, Wish};
 use qordia_core::{AppId, ApprovalId, InstanceId, Limit, Timestamp};
 use qordia_permissions::Command;
 use qordia_types::agent_tool_v1::ArrangeWindowsAction;
-use qordia_types::fdc3::AppRequest;
 use serde_json::{Value, json};
 
 use crate::support::{grant, request, to};
@@ -34,8 +33,14 @@ fn allowed(approvals: &Approvals<()>, wish: &Wish) -> Option<ApprovalId> {
     approvals.before_asking(wish, true, true).unwrap()
 }
 
+/// Opening `target`, which is not native.
+fn opening(target: &str) -> Act {
+    let app = target.to_owned();
+    Act::Open { app, native: None }
+}
+
 fn opens(agent: &str, target: &str) -> Wish {
-    wish(agent, "open_app", Act::Open(target.to_owned()))
+    wish(agent, "open_app", opening(target))
 }
 
 fn waiting(approval: &str, wish: Wish) -> Waiting<()> {
@@ -50,10 +55,11 @@ fn waiting(approval: &str, wish: Wish) -> Waiting<()> {
 
 #[test]
 fn a_command_that_a_tool_covers_says_what_it_does() {
-    let does = |command, args: Value| Act::of_command(command, &args);
+    let grant = grant(&[]);
+    let does = |command, args: Value| grant.act_of_command(command, &args);
     let arranges = |how| {
         let window = "w1".to_owned();
-        Some(Act::Arrange { how, window })
+        Ok(Act::Arrange { how, window })
     };
     let window = json!({ "instanceId": "w1" });
     for (command, how) in [
@@ -68,16 +74,15 @@ fn a_command_that_a_tool_covers_says_what_it_does() {
     let morning = || "Morning".to_owned();
     assert_eq!(
         does(Command::SaveWorkspace, named.clone()),
-        Some(Act::Save(morning()))
+        Ok(Act::Save(morning()))
     );
     assert_eq!(
         does(Command::RestoreWorkspace, named),
-        Some(Act::Restore(morning()))
+        Ok(Act::Restore(morning()))
     );
-    let chart = Some(Act::Open("chart".to_owned()));
+    let chart = Ok(opening("chart"));
     assert_eq!(does(Command::LaunchApp, json!({ "appId": "chart" })), chart);
-    let nothing = Some(Act::Open(String::new()));
-    assert_eq!(does(Command::LaunchApp, json!({})), nothing);
+    assert_eq!(does(Command::LaunchApp, json!({})), Ok(opening("")));
 }
 
 /// Whatever the rules call a tool has an act, so that a person can be asked about it.
@@ -88,8 +93,8 @@ fn every_command_and_request_that_is_a_tools_has_an_act() {
     let other = json!({ "instanceId": "w1" });
     for &command in Command::ALL {
         if let Asked::Tool(tool) = grant.command(command, &other, &me, false) {
-            let act = Act::of_command(command, &other);
-            assert!(act.is_some() || tool.name == "raise_intent", "{command:?}");
+            let act = grant.act_of_command(command, &other);
+            assert!(act.is_ok() || tool.name == "raise_intent", "{command:?}");
         }
     }
     let context = json!({ "type": "fdc3.instrument" });
@@ -109,7 +114,7 @@ fn every_command_and_request_that_is_a_tools_has_an_act() {
             json!({ "channelId": channel, "context": context }),
             Act::Share(channel),
         ),
-        ("open", app_of.clone(), Act::Open("prices".to_owned())),
+        ("open", app_of.clone(), opening("prices")),
         ("getAppMetadata", app_of, Act::FindApps),
     ] {
         let request = request(kind, &payload);
@@ -117,24 +122,36 @@ fn every_command_and_request_that_is_a_tools_has_an_act() {
             matches!(grant.request(&request, None), Asked::Tool(_)),
             "{kind}"
         );
-        assert_eq!(Act::of_request(&request, None), Some(act), "{kind}");
+        assert_eq!(grant.act_of_request(&request, None), Ok(act), "{kind}");
     }
 }
 
 #[test]
 fn a_raise_says_where_it_goes() {
     let payload = json!({ "intent": "ViewPrice", "context": { "type": "t" } });
-    let raise: AppRequest = request("raiseIntent", &payload);
+    let (grant, raise) = (grant(&[]), request("raiseIntent", &payload));
     let prices = app("prices");
     let intent = "ViewPrice".to_owned();
     let raises = Act::Raise {
         app: prices.clone(),
         intent,
+        native: None,
     };
-    let goes = Act::of_request(&raise, Some(to(&prices, "ViewPrice", false)));
-    assert_eq!(goes, Some(raises));
-    let choice = Act::of_request(&raise, None);
-    assert_eq!(choice, Some(Act::FindApps), "it says which apps there are");
+    let goes = grant.act_of_request(&raise, Some(to(&prices, "ViewPrice", false)));
+    assert_eq!(goes, Ok(raises));
+    let choice = grant.act_of_request(&raise, None);
+    assert_eq!(choice, Ok(Act::FindApps), "it says which apps there are");
+}
+
+#[test]
+fn what_is_allowed_once_only_covers_nothing_more() {
+    let sheet = grant(&[]).act_of_command(Command::LaunchApp, &json!({ "appId": "excel" }));
+    let mut approvals = Approvals::default();
+    for act in [sheet.unwrap(), Act::Save("Morning".to_owned())] {
+        let wish = wish("one", "open_app", act);
+        approvals.stand(wish.clone(), id("a1"));
+        assert_eq!(allowed(&approvals, &wish), None, "{wish:?}");
+    }
 }
 
 #[test]
@@ -174,7 +191,7 @@ fn what_the_user_allowed_covers_the_same_agent_tool_and_target_only() {
     assert_eq!(allowed(&approvals, &opens("one", "chart")), Some(id("a1")));
     assert_eq!(allowed(&approvals, &opens("one", "news")), None);
     assert_eq!(allowed(&approvals, &opens("two", "chart")), None);
-    let raises = wish("one", "raise_intent", Act::Open("chart".to_owned()));
+    let raises = wish("one", "raise_intent", opening("chart"));
     assert_eq!(allowed(&approvals, &raises), None);
     assert_eq!(allowed(&approvals, &moves("w2")), Some(id("a2")));
     let posts = |tool: &str| {

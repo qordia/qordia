@@ -3,6 +3,7 @@
 
 mod acts;
 mod given;
+mod native;
 mod outside;
 mod refusals;
 mod requests;
@@ -279,6 +280,7 @@ fn each_command_is_the_agents_own_business_or_a_tool_or_refused() {
         Command::DeleteWorkspace,
         Command::PublishWorkspace,
         Command::JoinChannel,
+        Command::ListPrograms,
         Command::SignOut,
         Command::InspectDesk,
         Command::SetAnySetting,

@@ -26,7 +26,7 @@ export const WHAT = [
   },
   {
     part: 'The programs you already have',
-    what: 'Excel or an in-house tool opens from the same dock as your web apps, and needs no changes either.',
+    what: 'Excel or an in-house tool opens from the same dock as your web apps, and a web app can open it with something to show. It needs no changes either.',
     href: '/docs/native-apps',
     more: 'List one',
   },

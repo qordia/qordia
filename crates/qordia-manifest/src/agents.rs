@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use qordia_core::{AppId, AppKey, Limit};
 use qordia_types::manifest_v1::{
-    self as record, AppAgent, AppType, DeskTool, EndpointTool, IntentHandler, Permission,
+    self as record, AppAgent, AppType, DeskTool, EndpointTool, IntentHandler, Permission, ToolRisk,
 };
 
 use crate::apps::for_modules_only;
@@ -68,6 +68,11 @@ pub(crate) fn check(manifest: &record::PlatformManifest, issues: &mut Issues) {
                 let problem = "it takes no context, so no agent could use it";
                 let fix = "list the context types it takes, such as `fdc3.instrument`";
                 issues.push(Issue::new(format!("{at}.contexts"), problem, fix));
+            }
+            if app.type_ == AppType::Native && tool.risk == ToolRisk::Read {
+                let problem = "the user approves whatever an agent asks of a native app, so no intent of it only reads";
+                let fix = "mark it `change` or `irreversible`";
+                issues.push(Issue::new(format!("{at}.agent.risk"), problem, fix));
             }
             let name = intent_tool(key, intent);
             named(&name, &at, issues);

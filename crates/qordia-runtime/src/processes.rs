@@ -78,8 +78,8 @@ pub trait Processes: Send + Sync {
     /// Why it could not start, for people.
     fn start(&self, extension: &AppId, program: &Program) -> Result<u32, String>;
 
-    /// Whether it may start the programs of extensions: once the desk's bridge is open, until it
-    /// closes. Native apps need no bridge.
+    /// Whether the desk's bridge is open, which the programs of extensions need, and native apps that
+    /// speak FDC3.
     fn ready(&self) -> bool;
 
     /// Ends the process `pid` of an extension if it runs still, without waiting for it. Its end is
@@ -89,8 +89,14 @@ pub trait Processes: Send + Sync {
     /// Finds out whether the program of the native app `app` can start.
     fn check(&self, app: &AppId, native: &Native);
 
-    /// Starts the program of a native app, which runs as `instance`.
-    fn begin(&self, instance: &InstanceId, native: &Native);
+    /// Starts `native`, the program of the app `app`, which runs as `instance`. One that speaks FDC3 is
+    /// told where the desk's bridge is, if that is open, and a secret to join it as `instance` with for as
+    /// long as it runs, that no other program has.
+    fn begin(&self, instance: &InstanceId, app: &AppId, native: &Native);
+
+    /// Whether `instance`, which it was to start, may run still: not once every program of it has ended,
+    /// which [`Self::news`] has yet to tell.
+    fn runs(&self, instance: &InstanceId) -> bool;
 
     /// Brings the windows of `instance` to the front.
     fn front(&self, instance: &InstanceId);

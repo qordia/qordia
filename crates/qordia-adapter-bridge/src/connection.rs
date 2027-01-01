@@ -6,7 +6,7 @@ use std::sync::Arc;
 use core::time::Duration;
 
 use futures_util::StreamExt as _;
-use qordia_core::{AppId, ErrorCode, InstanceId, Limit};
+use qordia_core::{ErrorCode, Limit};
 use qordia_fdc3::wscp::{self, Hello};
 use qordia_types::fdc3::AppMetadata;
 use tokio::net::TcpStream;
@@ -19,11 +19,12 @@ use tokio_tungstenite::tungstenite::http::{StatusCode, header};
 use tokio_tungstenite::tungstenite::protocol::WebSocketConfig;
 
 use crate::arrival::Arrival;
-use crate::clients::{Connection, Receivers};
+use crate::clients::{Connection, Line, Receivers};
 use crate::close::Close;
 use crate::relay::{goodbye, relay, send};
+use crate::secrets::Holder;
 use crate::server::{Greeting, Shared};
-use crate::work::{JoinAnswer, Work};
+use crate::work::{JoinAnswer, Sent, Work};
 
 /// How long a program has to upgrade and say who it is.
 const HELLO_WAIT: Duration = Duration::from_secs(5);
@@ -43,8 +44,8 @@ pub(crate) async fn serve(stream: TcpStream, greeting: Greeting) {
         return;
     };
     let attempt = Some(hello.attempt.as_str());
-    let app = shared.secrets.holder(&hello.secret).cloned();
-    let Some(app) = app.or_else(|| shared.launcher.holder(&hello.secret)) else {
+    let holder = shared.secrets.holder(&hello.secret);
+    let Some(holder) = holder.or_else(|| shared.launcher.holder(&hello.secret)) else {
         let close = Close::new(
             ErrorCode::Unauthenticated,
             "the secret is not one this desk gave",
@@ -52,11 +53,11 @@ pub(crate) async fn serve(stream: TcpStream, greeting: Greeting) {
         return reject(&mut socket, shared, attempt, &close).await;
     };
     let (connection, receivers) = Connection::new();
-    match join(shared, app, arrival, connection).await {
-        Some(Ok((instance, metadata))) => {
+    match join(shared, holder, arrival, connection).await {
+        Some(Ok((line, metadata))) => {
             // The desk lets an extension's program join once: a refused one may try again.
             shared.launcher.joined(&hello.secret);
-            welcome(socket, shared, &hello, &instance, &metadata, receivers).await;
+            welcome(socket, shared, &hello, &line, &metadata, receivers).await;
         }
         // The desk has recorded why.
         Some(Err(error)) => refuse(&mut socket, shared, attempt, &Close::of(&error)).await,
@@ -127,17 +128,17 @@ fn refused_upgrade(close: &Close) -> ErrorResponse {
     refused
 }
 
-/// Asks the desk to let the program of `app` join over `connection`, and waits for its answer.
+/// Asks the desk to let the program `holder` join over `connection`, and waits for its answer.
 /// `None` once the desk has gone.
 async fn join(
     shared: &Shared,
-    app: AppId,
+    holder: Holder,
     arrival: Arrival,
     connection: Connection,
 ) -> Option<JoinAnswer> {
     let (answer, answered) = oneshot::channel();
     let join = Work::Join {
-        app,
+        holder,
         arrival,
         connection,
         answer,
@@ -146,25 +147,23 @@ async fn join(
     answered.await.ok()
 }
 
-/// Welcomes the program the desk took as `instance`, relays its messages until its connection
+/// Welcomes the program the desk took over the connection `line`, relays its messages until that
 /// ends, then tells the desk it left.
 async fn welcome(
     mut socket: Socket,
     shared: &Shared,
     hello: &Hello,
-    instance: &InstanceId,
+    line: &Line,
     metadata: &AppMetadata,
     receivers: Receivers,
 ) {
     let welcome = wscp::welcome(&hello.attempt, shared.clients.now(), metadata);
     if send(&mut socket, welcome.into()).await {
-        relay(&mut socket, shared, instance, receivers).await;
+        relay(&mut socket, shared, line, receivers).await;
     }
     // Forgotten first, so nothing more is queued for a connection that has ended.
-    shared.clients.forget(instance);
-    let left = Work::Left {
-        instance: instance.clone(),
-    };
+    shared.clients.forget(line);
+    let left = Work::From(line.clone(), Sent::Left);
     if shared.queue.send(left).await.is_err() {
         tracing::debug!("the desk has gone before a program left it");
     }

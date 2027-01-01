@@ -7,9 +7,10 @@ use qordia_runtime::Caller;
 use qordia_types::ErrorCode;
 use serde_json::{Value, json};
 
+use crate::bridge::joined;
 use crate::calls::{ladder, launch_ladder};
-use crate::choosing::{signed_in_with, started, window};
-use crate::support::{Answered, Desk};
+use crate::choosing::{desk_with_modules, signed_in_with, start, started, window};
+use crate::support::{Answered, Desk, fixture_with, push_prices};
 
 /// A module granted `permissions`, which puts app windows on channels as a dock's picker does.
 pub(crate) fn picker(id: &str, permissions: &[&str]) -> Value {
@@ -24,9 +25,7 @@ pub(crate) fn join(desk: &Desk, from: &Caller, target: &InstanceId, channel: &Va
 
 /// The `window.channelChanged` events since the last look, each with who heard it.
 fn channel_events(desk: &Desk) -> Vec<(Value, Vec<InstanceId>)> {
-    let events = desk.events.take().into_iter();
-    let changed = events.filter(|(event, _)| event["type"] == "window.channelChanged");
-    changed.collect()
+    desk.events_of("window.channelChanged")
 }
 
 /// The one `window.channelChanged` event since the last look, and who heard it.
@@ -115,4 +114,47 @@ fn no_window_moves_while_the_desk_is_locked() {
     assert_eq!(locked.0, ErrorCode::Unauthenticated);
     desk.come_back();
     assert!(join(&desk, &by_picker, &blotter, &one).ok().is_null());
+}
+
+/// The programs that `from` lists.
+pub(crate) fn programs(desk: &Desk, from: &Caller) -> Answered {
+    desk.call_as(from, Command::ListPrograms, &json!({}))
+}
+
+/// Who heard that the programs changed, for each time since the last look.
+fn program_events(desk: &Desk) -> Vec<Vec<InstanceId>> {
+    let events = desk.events_of("programs.changed").into_iter();
+    events.map(|(_, audience)| audience).collect()
+}
+
+#[test]
+fn a_picker_lists_the_programs_on_the_desk_and_puts_one_on_a_channel() {
+    let modules = [
+        picker("acme.picker", &["channels.manage"]),
+        picker("acme.other", &["windows.manage"]),
+    ];
+    let desk = desk_with_modules(fixture_with(push_prices), &modules);
+    let (desk, opened) = start(desk);
+    let picker = window(&opened, "acme.picker");
+    let by_picker = Caller::Module(picker.clone());
+    assert_eq!(programs(&desk, &by_picker).ok(), json!([]));
+
+    let prices = joined(&desk);
+    let heard = [vec![picker]];
+    assert_eq!(program_events(&desk), heard, "who may list them");
+    let listed = |channel: Value| json!([{ "instanceId": prices.as_str(), "appId": "prices", "title": "Prices", "channel": channel }]);
+    assert_eq!(programs(&desk, &by_picker).ok(), listed(Value::Null));
+    let one = json!("fdc3.channel.1");
+    join(&desk, &by_picker, &prices, &one).ok();
+    assert_eq!(program_events(&desk), heard);
+    assert_eq!(programs(&desk, &by_picker).ok(), listed(one));
+    let by_other = Caller::Module(window(&opened, "acme.other"));
+    let denied = programs(&desk, &by_other).error();
+    assert_eq!(denied.0, ErrorCode::PermissionDenied);
+
+    desk.runtime.bridge_left(&prices);
+    assert_eq!(program_events(&desk), heard);
+    assert_eq!(programs(&desk, &by_picker).ok(), json!([]));
+    let gone = join(&desk, &by_picker, &prices, &Value::Null).error();
+    assert_eq!(gone.0, ErrorCode::NotFound);
 }

@@ -5,21 +5,13 @@
 // the user quits the desk, a program with unsaved work runs on, and one that closes with the desk is asked
 // to, and is ended if it does not. Then policy lets only a publisher's programs start, with the bridge off,
 // and a desk from a URL start what policy lists. Windows only. See docs/native-apps.md.
-import { deepEqual, equal, match, ok } from 'node:assert/strict';
+import { deepEqual, equal, match, ok, rejects } from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import {
-  cpSync,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  symlinkSync,
-} from 'node:fs';
+import { cpSync, existsSync, mkdirSync, realpathSync, rmSync, symlinkSync } from 'node:fs';
 import { delimiter, join, resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 
-import { auditFiles, auditRecords, logFiles } from '../runtime/audit.mjs';
+import { auditFiles, auditRecords, logFiles, noneHas } from '../runtime/audit.mjs';
 import { call, evaluate, invoke, openApp, poll, until } from '../runtime/devtools.mjs';
 import {
   RUNTIME,
@@ -39,6 +31,7 @@ import {
   compile,
   endAll,
   isAdministrator,
+  native,
   registerForUser,
   runs,
 } from './programs.mjs';
@@ -93,20 +86,6 @@ const spy = join(DESK, 'extensions', 'spy');
 cpSync('tools/extensions/spy', spy, { recursive: true });
 const told = new Told(join(tools, 'app'));
 
-/**
- * The manifest entry of the native app `appId`, whose program is at `path`.
- * @param {string} appId
- * @param {string} path
- * @param {string} [args]
- * @param {object} [native]
- */
-const native = (appId, path, args = '', native = {}) => ({
-  appId,
-  title: appId,
-  type: 'native',
-  details: { path, arguments: args },
-  native,
-});
 const own = './tools/app/app.exe';
 const manifest = {
   platform: { id: ID, name: 'Native test', startWorkspace: 'all' },
@@ -187,16 +166,15 @@ async function starts(port) {
   // Nothing that a page adds reaches the program.
   const more = { appId: 'told', path: USERS, arguments: '/evil', details: { arguments: '/evil' } };
   await call(chart, 'launch_app', more);
-  for (const { said } of await told.starts('two words', 2)) {
+  equal(await refusal(chart, 'told', { route: '/evil' }), 'invalid_input');
+  // It starts, and FDC3 has the caller wait for it to join the desk, which it never does.
+  const opening = `fdc3.open({ appId: 'told' }, { type: 'evil' })`;
+  const unjoined = rejects(evaluate(chart, opening, 45_000), /ApiTimeout/);
+  for (const { said } of await told.starts('two words', 3)) {
     deepEqual(said.args, GETS);
   }
-  equal(await refusal(chart, 'told', { route: '/evil' }), 'invalid_input');
-  match(
-    String(await evaluate(chart, `fdc3.open({ appId: 'told' }).then(() => 'opened', String)`)),
-    /AppNotFound/,
-  );
 
-  await lasts(chart);
+  await Promise.all([unjoined, lasts(chart)]);
   for (const [app, [code, reason]] of Object.entries(REFUSED)) {
     equal(await refusal(chart, app), code, app);
     match(await unavailable(chart, app), reason);
@@ -273,17 +251,14 @@ function recorded(pid) {
       const { path } = /** @type {{ path?: string }} */ (record['program'] ?? {});
       return record.type === type && path !== undefined ? [path] : [];
     });
-  equal(paths('app.launched').filter((path) => path === program).length, 7);
+  equal(paths('app.launched').filter((path) => path === program).length, 8);
   ok(paths('app.closed').includes(program));
   const refused = records.filter(({ type }) => type === 'app.rejected');
   deepEqual(
     refused.map(({ code }) => code),
     Object.values(REFUSED).map(([code]) => code),
   );
-  for (const file of [LOG, ...logFiles(pid), ...auditFiles(pid)]) {
-    const text = readFileSync(file, 'utf8');
-    for (const secret of ['two words', '東京']) ok(!text.includes(secret), `${file} has arguments`);
-  }
+  noneHas([LOG, ...logFiles(pid), ...auditFiles(pid)], 'two words', '東京');
 }
 
 /** Policy lets the desk start what a publisher signed, as it was, and no extension. */

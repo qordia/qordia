@@ -106,9 +106,8 @@ uninspected, and a desk that lists them means each broadcast to be.
 
 The FDC3 3.0 conformance suite also runs over the bridge: its tests, bundled unchanged, run in
 Node.js as `Conformance1` of `type` `other`, and its mock apps open in windows as before. Only
-`getAgent` differs, giving the agent of `@qordia/node`. The manual test `ChannelChangedEvent` does not
-run there: a user changes an app's user channel in the dock, which shows windows, and a program has
-none.
+`getAgent` differs, giving the agent of `@qordia/node`. The manual test `ChannelChangedEvent` ran
+there only once the dock showed programs too ([ADR 0032](0032-native-apps-and-fdc3.md)).
 
 ## Consequences
 

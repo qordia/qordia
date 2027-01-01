@@ -25,6 +25,7 @@ export {
   type ProgramPlatform,
   type Monitor,
   type Position,
+  type ProgramInfo,
   QordiaError,
   type Rect,
   type ReservedEdge,

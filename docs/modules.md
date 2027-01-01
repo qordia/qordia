@@ -162,8 +162,8 @@ window, such as in a test, it only returns `definition`. The context has:
 - `windows`, `events` and `workspaces`: as in [`@qordia/platform`](platform.md), for app windows.
   Opening one needs `apps.launch`, controlling any app's needs `windows.manage`, and workspaces
   need `workspaces.manage`, or `workspaces.publish` to publish one.
-- `channels`: `join(instanceId, channelId)`, which needs `channels.manage`, as in
-  [`@qordia/platform`](platform.md).
+- `channels`: `join(instanceId, channelId)`, `programs()` and `onProgramsChange(handler)`, which need
+  `channels.manage`, as in [`@qordia/platform`](platform.md#what-a-window-says).
 - `auth`: `getSession()`, the session now, or `null` on a desk users do not sign in to;
   `signOut()`, which needs `auth.signOut`; `onSessionChange(handler)`; and `signIn()` and
   `cancelSignIn()`, for the module that shows the sign-in page (see [slots](#slots)).
@@ -600,8 +600,8 @@ Its settings, each of which applies as it changes:
 | `showApps` | `false` leaves out the apps that are neither pinned nor open. The menu still has them | `true` |
 | `pinning` | `false` leaves out the pin buttons, and the pinned apps are no longer first | `true` |
 | `markUnavailable` | `false` shows the [native apps](native-apps.md) that cannot start on this computer like the others, not dimmed and with no reason in their names. The user is still told as they open one | `true` |
-| `showWindows` | `false` makes the dock a launcher only: it does not say which apps are open, and a button always opens another window | `true` |
-| `showChannels` | `true` puts a ring after each window's button, in its channel's colour with its number in it, or after the app's button if that has one window. Pressing the ring shows the channels to put the window on. A desk that runs on macOS turns it on, as windows have no channel menu there | `false` |
+| `showWindows` | `false` makes the dock a launcher only: it does not say which apps are open, leaves out [programs that joined the desk](bridge.md), and a button always opens another window | `true` |
+| `showChannels` | `true` puts a ring after each window's button, in its channel's colour with its number in it, or after the app's button if that has one window. Pressing the ring shows the channels to put the window on. Programs that joined the desk have a ring too. A desk that runs on macOS turns it on, as windows have no channel menu there | `false` |
 | `showTools` | `false` leaves out the modules' dock items | `true` |
 
 ```json
@@ -618,9 +618,14 @@ keyboard. `qordia.dock.open-menu` does so too, and opens the menu, if the dock h
 its first app. The desk may give either a key, by the module's `hotkeys`. The **All apps** button is the
 dock item `qordia.dock.menu`, so another dock on the desk shows it as well, and it opens this one's menu.
 
+A program that joined the desk, such as a [native app that speaks
+FDC3](native-apps.md#a-program-that-speaks-fdc3), makes its app show as open. The dock cannot bring a program
+to the front, so if an app has several programs, it shows them as numbers that cannot be pressed. An app that
+the desk cannot open, of `type` `other`, has a button only while its program is there.
+
 It shows only what the desk grants it: without `apps.launch` it has no app tiles and shows each
-window by its first letter, without `windows.manage` no open windows, and without
-`channels.manage` each window's ring only shows its channel. Any module with the same
+window by its first letter, without `windows.manage` no open windows, and without `channels.manage` each
+window's ring only shows its channel. Programs need both. Any module with the same
 permissions (`apps.launch`, `windows.manage`, `channels.manage`, `auth.signOut` and
 `screen.reserve`) can be the desk's dock in its place.
 

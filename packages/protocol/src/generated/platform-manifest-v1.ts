@@ -586,6 +586,16 @@ export interface AppNative {
    * Whether it ends with the desk. Defaults to false: it runs on when the user quits the desk or signs out. If true, the desk then asks its windows to close, as Task Manager does, and ends it if it still runs after 10 seconds.
    */
   closeWithDesk?: boolean;
+  /**
+   * Whether the program speaks FDC3: it joins the desk over the local bridge, as with `@qordia/node`, and then gets contexts and intents, and may put itself on channels, like any app. The desk starts it with what it joins with in its environment. Defaults to false.
+   */
+  fdc3?: boolean;
+  /**
+   * For a program that does not speak FDC3: the arguments it starts with for a context, after those of `details`, by the type of the context. Each entry is one argument, whatever the context holds. `{id.ticker}` is the text or number there in the context, and `{{` and `}}` are braces. A value that is missing, longer than 1 KiB or could change the arguments, such as one that would start with `-` or `/`, keeps the program from starting.
+   */
+  contexts?: {
+    [k: string]: string[];
+  };
 }
 /**
  * A category of apps, as the desk shows it.

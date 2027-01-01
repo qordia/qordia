@@ -1,28 +1,28 @@
 import type { Channel } from '@finos/fdc3-standard';
-import type { WindowInfo } from '@qordia/module';
 
-import { group, labelled, relabel } from './parts';
+import { group, labelled, sign } from './parts';
+import type { Running } from './shown';
 import type { OwnStrings } from './strings';
 
-/** What the dock does when the user presses a window's channel, or one of those to put it on. */
+/** What the dock does when the user presses the channel of a window or program, or one of those to put it on. */
 export interface ChannelActions {
   /**
-   * Shows the user channels to put the window on, or hides them; `undefined` when the dock may
-   * not put windows on channels.
+   * Shows the user channels to put it on, or hides them; `undefined` when the dock may put nothing on
+   * channels.
    */
   toggle: ((instanceId: string) => void) | undefined;
-  /** Puts the window on the user channel `channelId`, or on none. */
+  /** Puts it on the user channel `channelId`, or on none. */
   join: (instanceId: string, channelId: string | null) => void;
 }
 
 /**
- * The user channel of `window`, named `title`: a swatch that shows the channels to put it on if the
+ * The user channel of the window or program named `title`: a swatch that shows the channels to put it on if the
  * dock may. When `expanded`, those follow, as swatches with `data-channel` set. Each button's
  * `data-key` finds it again after the dock redraws.
  */
 export function channelPicker(
   strings: OwnStrings,
-  { instanceId, channel }: WindowInfo,
+  { instanceId, channel }: Running,
   title: string,
   channels: readonly Channel[],
   expanded: boolean,
@@ -58,7 +58,7 @@ export function channelPicker(
   return [picker, row];
 }
 
-/** What says that the window named `title` is on `channel`, or on none. */
+/** What says that the window or program named `title` is on `channel`, or on none. */
 export function onChannel(
   strings: OwnStrings,
   title: string,
@@ -81,17 +81,10 @@ export function paint(made: HTMLElement, channel: Channel | undefined): void {
 /** A round button named `label` that shows `channel`, or without `onClick` a round picture. */
 function swatch(channel: Channel | undefined, label: string, onClick?: () => void): HTMLElement {
   const made =
-    onClick === undefined ? picture(label) : labelled('q-flat q-dock-swatch', label, onClick);
+    onClick === undefined
+      ? sign('q-dock-swatch', label)
+      : labelled('q-flat q-dock-swatch', label, onClick);
   paint(made, channel);
-  return made;
-}
-
-/** A picture of class `q-dock-swatch`, named `label` for people and screen readers. */
-function picture(label: string): HTMLElement {
-  const made = document.createElement('span');
-  made.className = 'q-dock-swatch';
-  made.setAttribute('role', 'img');
-  relabel(made, label);
   return made;
 }
 

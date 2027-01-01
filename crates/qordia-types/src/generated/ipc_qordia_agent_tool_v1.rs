@@ -244,7 +244,7 @@ pub struct OpenedApp {
     #[serde(rename = "appIdentifier")]
     pub app_identifier: OpenedAppAppIdentifier,
 }
-///The app that opened, as FDC3 names it, with the `instanceId` of its new window.
+///The app that opened, as FDC3 names it, with the `instanceId` of its new window or, for a native app, of its program.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Eq, PartialEq)]
 pub struct OpenedAppAppIdentifier {
     #[serde(rename = "appId")]

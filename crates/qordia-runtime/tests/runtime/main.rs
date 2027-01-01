@@ -42,6 +42,8 @@ mod locking;
 mod marking;
 mod modules;
 mod monitors;
+mod native_agents;
+mod native_fdc3;
 mod natives;
 mod notifications;
 mod offline;

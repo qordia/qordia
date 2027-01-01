@@ -53,6 +53,13 @@ pub enum Input<'a> {
         /// The instance.
         instance: &'a InstanceId,
     },
+    /// The runtime started an instance that the agent launched, and gave it what it was opened with
+    /// itself, as it does to a program that does not speak FDC3. So that is delivered, and the instance
+    /// never connects.
+    Handed {
+        /// The instance.
+        instance: &'a InstanceId,
+    },
     /// The runtime could not close a window the agent asked it to.
     CloseFailed(&'a Close),
     /// The user put an instance on a user channel, or on none, such as with a channel picker.
@@ -194,6 +201,7 @@ impl Agent {
                     self.starts_on.insert(instance.clone(), channel);
                 }
             }
+            Input::Handed { instance } => self.handed(&mut turn, instance),
             Input::CloseFailed(close) => self.close_failed(&mut turn, close),
             Input::SetUserChannel { instance, channel } => {
                 self.set_user_channel(&mut turn, instance, channel)?;

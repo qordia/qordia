@@ -17,6 +17,11 @@ export const english = {
   windowsOf: 'Windows of {app}',
   windowOfApp: '{app}, window {number}',
   newWindow: 'New window of {app}',
+  /** The same of an app that is a program outside the desk, such as a native app. */
+  appPrograms: '{app}, {count} programs running',
+  programsOf: 'Programs of {app}',
+  programOfApp: '{app}, program {number}',
+  openApp: 'Open {app}',
   pin: 'Pin {app} to the dock',
   unpin: 'Unpin {app} from the dock',
   onChannel: '{window}: {channel}',

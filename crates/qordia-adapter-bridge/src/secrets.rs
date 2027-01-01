@@ -4,11 +4,20 @@
 use std::collections::BTreeMap;
 
 use qordia_auth::{Entropy, NoEntropy, random_secret};
-use qordia_core::{AppId, Limit};
+use qordia_core::{AppId, InstanceId, Limit};
 use sha2::{Digest as _, Sha256};
 
 /// A secret's SHA-256.
 pub(crate) type Hash = [u8; 32];
+
+/// What a program is that has a secret of the desk's.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Holder {
+    /// Its app or extension.
+    pub(crate) app: AppId,
+    /// The instance of a native app that the desk started it as, if it did. It may join more than once.
+    pub(crate) instance: Option<InstanceId>,
+}
 
 /// The apps' secrets, by hash.
 #[derive(Debug, Default)]
@@ -33,9 +42,13 @@ impl Secrets {
         Ok((secrets, given))
     }
 
-    /// The app whose secret `secret` is.
-    pub(crate) fn holder(&self, secret: &str) -> Option<&AppId> {
-        self.by_hash.get(&hash(secret))
+    /// The app whose secret `secret` is. Each program that joins with it is another instance.
+    pub(crate) fn holder(&self, secret: &str) -> Option<Holder> {
+        let app = self.by_hash.get(&hash(secret))?.clone();
+        Some(Holder {
+            app,
+            instance: None,
+        })
     }
 }
 
@@ -60,8 +73,9 @@ mod tests {
         let prices = &given["prices"];
         assert_eq!(prices.len(), 43, "32 bytes in base64url");
         assert_ne!(prices, &given["risk"]);
-        assert_eq!(secrets.holder(prices), Some(&apps[0]));
-        assert_eq!(secrets.holder(&given["risk"]), Some(&apps[1]));
+        let holder = |secret: &str| secrets.holder(secret).map(|it| it.app);
+        assert_eq!(holder(prices).as_ref(), Some(&apps[0]));
+        assert_eq!(holder(&given["risk"]).as_ref(), Some(&apps[1]));
         assert_eq!(secrets.holder("guess"), None);
         let (again, _) = Secrets::new(&apps, &entropy).unwrap();
         assert_eq!(again.holder(prices), None, "fresh each run");

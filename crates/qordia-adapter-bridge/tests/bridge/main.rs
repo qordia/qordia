@@ -2,211 +2,28 @@
 //! way once a program has.
 #![cfg(test)]
 
-use std::sync::{Arc, Mutex};
+mod fake;
+#[cfg(windows)]
+#[path = "../support/mod.rs"]
+mod support;
 
-use futures_util::{SinkExt as _, StreamExt as _};
-use qordia_adapter_bridge::{Attach, Clients, Desk, Launcher, Programs, Server, open};
-use qordia_auth::fakes::FakeEntropy;
-use qordia_core::fakes::FakeClock;
-use qordia_core::{AppId, ErrorCode, InstanceId, Limit, Timestamp};
-use qordia_permissions::Command;
-use qordia_policy::{Policies, Read};
-use qordia_runtime::{Answer, Bridge as _, Event, EventSink as _, Joining, Reply};
-use qordia_types::fdc3::AppMetadata;
-use qordia_types::{BridgeDesk, BridgeFile, PlatformError};
+use futures_util::SinkExt as _;
+#[cfg(windows)]
+use qordia_core::AppId;
+use qordia_core::{ErrorCode, InstanceId, Limit};
+#[cfg(windows)]
+use qordia_manifest::{Native, NativePath, Takes};
+#[cfg(windows)]
+use qordia_runtime::{Became, News, Processes as _};
+use qordia_runtime::{Bridge as _, Event, EventSink as _};
 use serde_json::{Value, json};
-use tempfile::TempDir;
-use tokio::net::TcpStream;
-use tokio_tungstenite::tungstenite::client::IntoClientRequest as _;
-use tokio_tungstenite::tungstenite::http::HeaderValue;
 use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
 use tokio_tungstenite::tungstenite::{Error, Message};
-use tokio_tungstenite::{MaybeTlsStream, WebSocketStream};
-use url::Url;
 
-type Client = WebSocketStream<MaybeTlsStream<TcpStream>>;
-
-/// What the desk heard, in order. It refuses the app `risk`.
-#[derive(Default)]
-struct FakeDesk {
-    heard: Mutex<Vec<String>>,
-}
-
-impl FakeDesk {
-    fn heard(&self) -> Vec<String> {
-        self.heard.lock().unwrap().clone()
-    }
-
-    fn hear(&self, what: String) {
-        self.heard.lock().unwrap().push(what);
-    }
-}
-
-impl Desk for FakeDesk {
-    fn join(
-        &self,
-        app: &AppId,
-        joining: Joining<'_>,
-        attach: Attach<'_>,
-    ) -> Result<(InstanceId, AppMetadata), PlatformError> {
-        let how = if joining.as_agent { " as an agent" } else { "" };
-        self.hear(format!("join {app}{how}"));
-        if app.as_str() == "risk" {
-            return Err(error(
-                ErrorCode::PermissionDenied,
-                "the user may not use `risk`",
-            ));
-        }
-        let instance = InstanceId::parse("p1").unwrap();
-        attach(&instance);
-        let metadata = json!({ "appId": app.as_str(), "instanceId": "p1" });
-        Ok((instance, serde_json::from_value(metadata).unwrap()))
-    }
-
-    fn refused(&self, code: ErrorCode, reason: &str) {
-        self.hear(format!("refused {code:?} {reason}"));
-    }
-
-    fn post(&self, instance: &InstanceId, json: &str) {
-        self.hear(format!("post {instance} {json}"));
-    }
-
-    fn call(&self, instance: &InstanceId, command: Command, _args: &Value, reply: Reply) {
-        self.hear(format!("call {instance} {}", command.name()));
-        reply(Ok(Answer::Passed));
-    }
-
-    fn left(&self, instance: &InstanceId) {
-        self.hear(format!("left {instance}"));
-    }
-}
-
-fn error(code: ErrorCode, message: &str) -> PlatformError {
-    PlatformError {
-        code,
-        message: message.to_owned(),
-        details: serde_json::Map::new(),
-    }
-}
-
-struct Bridge {
-    server: Server,
-    desk: Arc<FakeDesk>,
-    clients: Arc<Clients>,
-    /// The bridge file, as programs read it.
-    file: BridgeFile,
-    folder: TempDir,
-}
-
-impl Bridge {
-    fn secret(&self, app: &str) -> &str {
-        &self.file.apps[app]
-    }
-}
-
-/// A bridge for the apps `prices` and `risk`, whose file is in a folder of its own.
-fn bridge() -> Bridge {
-    let desk = Arc::new(FakeDesk::default());
-    let clock = Arc::new(FakeClock::new(Timestamp::from_millis(1_796_211_045_123)));
-    let clients = Arc::new(Clients::new(clock));
-    let folder = tempfile::tempdir().unwrap();
-    let rules = Policies::parse(&Read::default()).unwrap().native_apps(true);
-    let at = Url::from_file_path(folder.path().join("qordia.json")).unwrap();
-    let launcher = Launcher::new(Arc::new(FakeEntropy::default()), rules, &at);
-    let programs = Programs {
-        desk: BridgeDesk {
-            id: "acme".to_owned(),
-            name: "Acme".to_owned(),
-        },
-        apps: ["prices", "risk"]
-            .map(|app| AppId::parse(app).unwrap())
-            .to_vec(),
-        folder: folder.path().to_path_buf(),
-        launcher: Arc::new(launcher),
-    };
-    let server = open(desk.clone(), clients.clone(), programs).unwrap();
-    let text = std::fs::read(folder.path().join("acme.json")).unwrap();
-    let file = serde_json::from_slice(&text).unwrap();
-    Bridge {
-        server,
-        desk,
-        clients,
-        file,
-        folder,
-    }
-}
-
-fn text(message: &Value) -> Message {
-    Message::text(message.to_string())
-}
-
-fn hello(secret: &str) -> Message {
-    let meta = json!({ "timestamp": "2026-12-15T10:00:00Z", "connectionAttemptUuid": "a1" });
-    let payload = json!({ "protocolVersion": "1.0", "sharedSecret": secret });
-    text(&json!({ "type": "WSCPApplicationConnect", "meta": meta, "payload": payload }))
-}
-
-fn call(uuid: &str, command: &str) -> Message {
-    let meta = json!({ "requestUuid": uuid, "timestamp": "2026-12-15T10:00:00Z" });
-    let payload = json!({ "command": command });
-    text(&json!({ "type": "qordiaCallRequest", "meta": meta, "payload": payload }))
-}
-
-/// Connects to `bridge`, with `header` set as well when given.
-async fn connect(bridge: &Bridge, header: Option<(&'static str, &str)>) -> Result<Client, Error> {
-    connect_at(bridge.server.url(), header).await
-}
-
-async fn connect_at(url: &str, header: Option<(&'static str, &str)>) -> Result<Client, Error> {
-    let mut request = url.into_client_request()?;
-    if let Some((name, value)) = header {
-        request
-            .headers_mut()
-            .insert(name, HeaderValue::from_str(value).unwrap());
-    }
-    Ok(tokio_tungstenite::connect_async(request).await?.0)
-}
-
-async fn next(client: &mut Client) -> Value {
-    loop {
-        match client.next().await.unwrap().unwrap() {
-            Message::Text(text) => return serde_json::from_str(text.as_str()).unwrap(),
-            Message::Close(frame) => panic!("closed: {frame:?}"),
-            _ => {}
-        }
-    }
-}
-
-/// The close code the connection ends with.
-async fn closed(client: &mut Client) -> Option<u16> {
-    loop {
-        match client.next().await {
-            Some(Ok(Message::Close(frame))) => return frame.map(|f| u16::from(f.code)),
-            Some(Ok(_)) => {}
-            Some(Err(_)) | None => return None,
-        }
-    }
-}
-
-/// A program that has said hello with `secret`, and the desk's answer.
-async fn greeted(bridge: &Bridge, secret: &str) -> (Client, Value) {
-    let mut client = connect(bridge, None).await.unwrap();
-    client.send(hello(secret)).await.unwrap();
-    let answer = next(&mut client).await;
-    (client, answer)
-}
-
-/// Waits until the desk has heard `count` things.
-async fn heard_at_least(desk: &FakeDesk, count: usize) -> Vec<String> {
-    for _ in 0..200 {
-        let heard = desk.heard();
-        if heard.len() >= count {
-            return heard;
-        }
-        tokio::time::sleep(core::time::Duration::from_millis(10)).await;
-    }
-    desk.heard()
-}
+use fake::{
+    Bridge, bridge, call, closed, connect, connect_at, error, greeted, heard_at_least, hello, next,
+    text,
+};
 
 #[tokio::test]
 async fn a_program_with_its_apps_secret_joins_and_talks_to_the_desk_both_ways() {
@@ -244,6 +61,70 @@ async fn a_program_with_its_apps_secret_joins_and_talks_to_the_desk_both_ways() 
         .await
         .unwrap();
     assert_eq!(heard_at_least(&bridge.desk, 6).await[5], "left p1");
+}
+
+#[tokio::test]
+async fn a_program_that_joins_again_ends_its_connection_before_and_nothing_more_is_taken_from_that()
+{
+    let bridge = bridge();
+    // The desk of this test has each program of `prices` as the same instance.
+    let (mut before, _) = greeted(&bridge, bridge.secret("prices")).await;
+    let (mut now, _) = greeted(&bridge, bridge.secret("prices")).await;
+    assert_eq!(closed(&mut before).await, Some(4409));
+    now.send(call("c1", "get_user")).await.unwrap();
+    assert_eq!(next(&mut now).await["meta"]["requestUuid"], "c1");
+    drop(now);
+    let heard = heard_at_least(&bridge.desk, 4).await;
+    let expected = ["join prices", "join prices", "call p1 get_user", "left p1"];
+    assert_eq!(heard, expected, "only the second one left");
+}
+
+/// A program that the desk starts joins it with what its variables say, twice, and ends.
+#[cfg(windows)]
+#[tokio::test]
+async fn a_native_app_that_the_desk_starts_joins_it_as_its_instance_each_time_until_it_ends() {
+    const JOINS: &str = "const { QORDIA_BRIDGE_URL: url, QORDIA_BRIDGE_SECRET: sharedSecret } = process.env; \
+        if (process.env.QORDIA_APP_ID !== 'sheet') process.exit(1); \
+        const join = (then) => { const socket = new WebSocket(url); \
+        const meta = { timestamp: new Date().toISOString(), connectionAttemptUuid: 'a1' }; \
+        const payload = { protocolVersion: '1.0', sharedSecret }; \
+        socket.onopen = () => socket.send(JSON.stringify({ type: 'WSCPApplicationConnect', meta, payload })); \
+        socket.onmessage = () => { socket.onmessage = null; socket.close(); then(sharedSecret); }; }; \
+        join(() => join((secret) => { \
+        require('node:fs').writeFileSync(process.argv[1], secret); process.exit(); }))";
+    let bridge = bridge();
+    let told = bridge.folder.path().join("secret.txt");
+    let native = Native {
+        takes: Takes::Fdc3,
+        ..support::native(
+            NativePath::Absolute(support::node()),
+            &["-e", JOINS, told.to_str().unwrap()],
+        )
+    };
+    let (instance, app) = (
+        InstanceId::parse("n1").unwrap(),
+        AppId::parse("sheet").unwrap(),
+    );
+    bridge.launcher.begin(&instance, &app, &native);
+    let heard = heard_at_least(&bridge.desk, 4).await;
+    let joins: Vec<_> = heard.iter().filter(|it| it.starts_with("join")).collect();
+    assert_eq!(joins, ["join sheet as n1"; 2], "{heard:?}");
+    let ended = News::Native(instance, Became::Ended);
+    let mut news = Vec::new();
+    for _ in 0..400 {
+        news.extend(bridge.launcher.news());
+        if news.contains(&ended) {
+            break;
+        }
+        tokio::time::sleep(core::time::Duration::from_millis(25)).await;
+    }
+    assert!(news.contains(&ended), "{news:?}");
+    let secret = std::fs::read_to_string(told).unwrap();
+    let (_, refused) = greeted(&bridge, &secret).await;
+    assert_eq!(
+        refused["type"], "WSCPConnectFailed",
+        "its secret went with it"
+    );
 }
 
 #[tokio::test]

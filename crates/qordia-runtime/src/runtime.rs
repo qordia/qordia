@@ -56,7 +56,6 @@ use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock};
 
 use core::time::Duration;
-use qordia_agents::Approving;
 use qordia_auth::Broker;
 use qordia_core::{AppId, AppKey, InstanceId, Timestamp, lock};
 use qordia_fdc3::Agent;
@@ -96,7 +95,7 @@ use notifying::Notifying;
 use opening::{Owned, Start};
 use publishing::TeamChange;
 use recovering::Recovering;
-use roles::{Admitted, Has};
+use roles::{Admitted, DeskKind, Has};
 use session::Session;
 
 /// How often the host lets time pass, with [`Runtime::tick`]. A wait times out at most this
@@ -134,8 +133,8 @@ pub struct Runtime {
     agents: Mutex<agents::AtWork>,
     /// Those that came for what agents ask outside the desk.
     tokens: agents::Tokens,
-    /// When the user approves what agents do.
-    approving: Approving,
+    /// What the desk can do, whoever its user is.
+    kind: DeskKind,
     marks: Mutex<marking::Marks>,
     /// Held while an app's window is told how to look.
     dressing: Mutex<()>,
@@ -188,8 +187,6 @@ pub struct Runtime {
     given_locales: Mutex<Option<Vec<Locale>>>,
     /// Whether machine policy leaves the computer unmanaged, which the tray says.
     unmanaged: bool,
-    /// Whether the desk runs headless, without windows.
-    headless: bool,
     /// What the desk's own text in its tray, About page and module windows' titles was for, once
     /// shown: the locales, and the roles of the user, who has only some commands. Held only to
     /// read or write it.
@@ -231,8 +228,8 @@ impl Runtime {
     #[must_use]
     pub fn new(manifest: Manifest, modules: Registry, ports: Ports) -> Self {
         ports.audit.begin();
-        let approving = Approving::by(ports.approver.is_some());
-        let admitted = Admitted::new(&manifest, &modules, Has::default(), false, approving);
+        let kind = DeskKind::of(&ports);
+        let admitted = Admitted::new(&manifest, &modules, Has::default(), kind);
         let broker = manifest.auth().map(|a| Broker::new(manifest.desk_id(), a));
         Self {
             manifest,
@@ -247,7 +244,7 @@ impl Runtime {
             edges: Mutex::default(),
             agents: Mutex::default(),
             tokens: agents::Tokens::default(),
-            approving,
+            kind,
             marks: Mutex::default(),
             dressing: Mutex::default(),
             redress: AtomicBool::default(),
@@ -276,7 +273,6 @@ impl Runtime {
             system_locale: None,
             given_locales: Mutex::default(),
             unmanaged: false,
-            headless: false,
             texted: Mutex::default(),
             appearance: Mutex::default(),
             splash: Mutex::default(),
@@ -330,7 +326,7 @@ impl Runtime {
         self.layout_tick();
         self.splash_tick();
         // Only windows hear of screens and the system's look.
-        if !self.headless {
+        if !self.kind.headless {
             self.check_monitors();
             self.groups_tick();
             self.check_appearance();

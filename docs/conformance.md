@@ -7,13 +7,13 @@ FDC3 web apps.
 
 ## Results
 
-Last run: 17 December 2026, on Windows 11 with WebView2. No test failed.
+Last run: 1 January 2027, on Windows 11 with WebView2. No test failed.
 
 | Tests | Passed over Tauri IPC | Passed over the bridge |
 |---|---|---|
 | Automatic, the suite's "All" pack: 16 basic and 116 advanced tests | 132 | 132 |
 | Manual, answered in the intent resolver module | 4 | 4 |
-| Manual, answered in the dock's channel picker | 1 | not run |
+| Manual, answered in the dock's channel picker | 1 | 1 |
 
 The manual tests are those a person must answer:
 
@@ -22,7 +22,7 @@ The manual tests are those a person must answer:
   as a user might.
 - `ChannelChangedEvent` listens for eight seconds while the user changes the app's user
   channel. The harness changes it a few times a second in the window of the desk's dock module, by
-  pressing the channels of the app's window, as a user would.
+  pressing the channels of the app's window or program, as a user would.
 
 The conformance app runs one pack per load, so the harness reloads it before each manual test and
 waits until it has joined the desktop agent. Each manual test adds its test only once
@@ -61,10 +61,9 @@ with one difference: `getAgent()` of `@finos/fdc3`, which in a window finds the 
 agent of `@qordia/node`, joined as `Conformance1`. `tools/conformance/in-node.mjs` runs each pack in
 a Node.js process of its own, as a new instance of the app, as the page runs one pack per load.
 
-The four resolver tests run as over IPC: the program raises the intent, and the harness picks the
-first choice in the resolver's window. `ChannelChangedEvent` does not run: a user changes an app's
-user channel in the dock, which shows windows, and a program has none. So the run over the bridge
-fails unless the other 136 tests run and pass. Its results are saved in
+The manual tests run as over IPC: the program raises the intents, and the harness picks the first choice
+in the resolver's window and changes the program's channel in the dock. So this run too fails unless all 137
+tests run and pass. Its results are saved in
 `target/conformance/report-bridge.json`, and the runtime's log in
 `target/conformance/runtime-bridge.log`.
 

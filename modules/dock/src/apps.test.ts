@@ -101,6 +101,46 @@ describe('an app that cannot start here', () => {
   });
 });
 
+describe('a program on the desk', () => {
+  const feed = { appId: 'feed', title: 'Feed', type: 'other' as const, details: {} };
+  const withFeed = { ...desk, apps: [...desk.apps, feed] };
+  const swatch = () => found('[data-app="feed"] .q-dock-swatch');
+
+  it('has a button while it is there, beside which the user puts it on a channel', async () => {
+    const started = await calling({}, { showChannels: true }, withFeed);
+    await buttonOf('chart', 'Chart');
+    expect(document.querySelector('[data-app="feed"]')).toBeNull();
+    const { fdc3 } = await started.connect('feed');
+    await buttonOf('feed', 'Feed, open');
+    (await swatch()).click();
+    (await found('[data-channel="fdc3.channel.3"]')).click();
+    await vi.waitFor(async () => {
+      expect((await fdc3.getCurrentChannel())?.id).toBe('fdc3.channel.3');
+      expect((await swatch()).getAttribute('aria-label')).toContain('Channel 3');
+    });
+    await fdc3.leaveCurrentChannel();
+    await vi.waitFor(async () => {
+      expect((await swatch()).getAttribute('aria-label')).toContain('no channel');
+    });
+  });
+
+  it('is told apart from others of its app, and no button opens one or brings it to the front', async () => {
+    const calls = { open: vi.fn(), focus: vi.fn() };
+    const started = await calling(calls, {}, withFeed);
+    const { fdc3 } = await started.connect('feed');
+    await fdc3.joinUserChannel('fdc3.channel.2');
+    (await buttonOf('feed', 'Feed, open')).click();
+    await vi.waitFor(() => {
+      expect(beside('feed')).toEqual(['Feed, program 1: Channel 2']);
+    });
+    await started.connect('feed');
+    await buttonOf('feed', 'Feed, 2 programs running');
+    expect(beside('feed')).toHaveLength(2);
+    expect(document.querySelector('.q-dock-windows button')).toBeNull();
+    expect([calls.open, calls.focus].map((call) => call.mock.calls)).toEqual([[], []]);
+  });
+});
+
 describe("an app's windows in the dock", () => {
   it('hide again at Escape, at another press and as the user goes elsewhere', async () => {
     const started = await calling();

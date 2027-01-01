@@ -13,8 +13,8 @@ impl Runtime {
     /// they were.
     #[must_use]
     pub fn with_headless(mut self, headless: bool) -> Self {
-        self.headless = headless;
-        self.approving.person &= !headless;
+        self.kind.headless = headless;
+        self.kind.approving.person &= !headless;
         self.admitted = Mutex::new(Arc::new(self.with_has(Has::default())));
         self
     }
@@ -25,7 +25,7 @@ impl Runtime {
     ///
     /// [`RuntimeError::Headless`] when the desk runs headless.
     pub(super) const fn opens_windows(&self) -> Result<(), RuntimeError> {
-        if self.headless {
+        if self.kind.headless {
             return Err(RuntimeError::Headless);
         }
         Ok(())

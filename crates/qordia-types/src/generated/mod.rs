@@ -33,6 +33,7 @@ pub mod ipc_qordia_monitors_changed_v1;
 pub mod ipc_qordia_notification_created_v1;
 pub mod ipc_qordia_notification_request_v1;
 pub mod ipc_qordia_placed_window_v1;
+pub mod ipc_qordia_programs_changed_v1;
 pub mod ipc_qordia_qordia_call_v1;
 pub mod ipc_qordia_reserved_edge_v1;
 pub mod ipc_qordia_session_v1;

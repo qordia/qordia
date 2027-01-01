@@ -54,6 +54,10 @@ fn free(pointer: *mut u16) {
 
 #[cfg(test)]
 mod tests {
+    use core::ptr;
+
+    use windows_sys::Win32::Globalization::WideCharToMultiByte;
+
     use super::*;
 
     #[test]
@@ -65,5 +69,39 @@ mod tests {
     #[test]
     fn no_string_is_none() {
         assert_eq!(take_global(core::ptr::null_mut()), None);
+    }
+
+    /// What Windows gives a program for `c` that reads its arguments in the ANSI code page `page`.
+    #[allow(unsafe_code)]
+    fn ansi(page: u32, c: u16) -> Vec<u8> {
+        let mut bytes = [0; 8];
+        let room = i32::try_from(bytes.len()).unwrap();
+        // SAFETY: one unit is read from `c`, and at most `room` bytes are written to `bytes`. The two
+        // nulls ask for the page's own sign for what it lacks.
+        let count = unsafe {
+            let (into, none) = (bytes.as_mut_ptr(), ptr::null());
+            WideCharToMultiByte(page, 0, &raw const c, 1, into, room, none, ptr::null_mut())
+        };
+        bytes[..usize::try_from(count).unwrap()].to_vec()
+    }
+
+    /// Windows uses these as the ANSI code page, beside UTF-8, which changes nothing.
+    const PAGES: [u32; 14] = [
+        874, 932, 936, 949, 950, 1250, 1251, 1252, 1253, 1254, 1255, 1256, 1257, 1258,
+    ];
+
+    /// The runtime refuses these in what a context gives a native app as an argument.
+    #[test]
+    fn the_listed_characters_are_those_that_windows_turns_into_one_that_matters_in_arguments() {
+        let matters = |byte: u8| byte.is_ascii_control() || br#""\-/@"#.contains(&byte);
+        let turns = |c: &u16| {
+            let mut of_pages = PAGES.iter().map(|&page| ansi(page, *c));
+            of_pages.any(|bytes| matches!(bytes[..], [byte] if matters(byte)))
+        };
+        // Below are ASCII and the control characters, and a surrogate is no character.
+        let all = (0xa0..0xd800).chain(0xe000..=0xffff).filter(turns);
+        let found: Vec<String> = all.map(|c| format!("{c:04X}")).collect();
+        let listed = include_str!("../../qordia-manifest/src/ansi.txt");
+        assert_eq!(found, listed.lines().collect::<Vec<_>>());
     }
 }

@@ -60,7 +60,9 @@ impl Runtime {
             });
         }
         for delivered in outbox.delivered() {
-            let Ok(app) = self.fdc3_app_of(delivered.to) else {
+            let app = self.fdc3_app_of(delivered.to).ok();
+            // A native app that got the context in its arguments has no window or connection.
+            let Some(app) = app.or_else(|| self.native_app_of(delivered.to)) else {
                 continue;
             };
             let metadata = delivered.metadata;

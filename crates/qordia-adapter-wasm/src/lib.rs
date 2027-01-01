@@ -198,7 +198,7 @@ impl Desk {
     }
 
     /// Opens a window of the app `app_id`, as the desk's user would, or has a program join as it if
-    /// it is of `type` `other`, and returns its instance id. The next input reports what else that did.
+    /// programs may, and returns its instance id. The next input reports what else that did.
     ///
     /// # Errors
     ///
@@ -206,7 +206,7 @@ impl Desk {
     pub fn open(&self, app_id: &str) -> Result<String, String> {
         let app = AppId::parse(app_id).map_err(|e| e.to_string())?;
         let mut apps = self.runtime.manifest().apps().iter();
-        let instance = if apps.any(|listed| listed.id == app && listed.source.joins()) {
+        let instance = if apps.any(|listed| listed.id == app && listed.source.may_join()) {
             self.programs.join(&self.runtime, &app)
         } else {
             self.runtime.launch_app(&app)

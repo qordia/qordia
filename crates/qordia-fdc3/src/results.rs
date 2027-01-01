@@ -5,9 +5,9 @@ use core::time::Duration;
 
 use qordia_core::{InstanceId, Limit, Timestamp};
 use qordia_types::fdc3::{
-    AgentResponse, AppRequestMeta, ChannelType, IntentResult, IntentResultRequestPayload,
-    RaiseIntentResultErrorResponsePayload, RaiseIntentResultResponsePayload,
-    RaiseIntentResultSuccessResponsePayload, ResultError,
+    AgentResponse, AppIdentifier, AppRequestMeta, ChannelType, IntentResult,
+    IntentResultRequestPayload, RaiseIntentResultErrorResponsePayload,
+    RaiseIntentResultResponsePayload, RaiseIntentResultSuccessResponsePayload, ResultError,
 };
 
 use crate::agent::Agent;
@@ -94,7 +94,7 @@ impl Agent {
         let raiser = app_of(&owed.raiser);
         let allowed = (raiser.zip(given)).is_some_and(|(to, given)| turn.judge().gives(to, given));
         if !allowed {
-            return self.pay(turn, owed, no_result());
+            return self.pay(turn, &owed.raiser, &owed.request, no_result());
         }
         if let IntentResult::Channel { channel } = &payload.intent_result
             && channel.type_ == ChannelType::Private
@@ -108,7 +108,19 @@ impl Agent {
             intent_result: payload.intent_result,
             result_metadata: handler.map(|from| codec::context_metadata(turn, from, said)),
         };
-        self.pay(turn, owed, result.into());
+        self.pay(turn, &owed.raiser, &owed.request, result.into());
+    }
+
+    /// Gives `asker` the empty result of `handler`, which took its intent and can return none.
+    pub(crate) fn pay_nothing(&self, turn: &mut Turn<'_>, asker: &Asker, handler: AppIdentifier) {
+        if asker.gone {
+            return;
+        }
+        let result = RaiseIntentResultSuccessResponsePayload {
+            intent_result: IntentResult::Void {},
+            result_metadata: Some(codec::context_metadata(turn, handler, None)),
+        };
+        self.pay(turn, &asker.from, &asker.request, result.into());
     }
 
     /// The intent results owed to apps that raised intents, which [`Limit::PendingResults`] caps.
@@ -142,14 +154,20 @@ impl Agent {
         let failed = self.results.extract_if(.., |_, owed| picked(owed));
         let failed: Vec<Owed> = failed.map(|(_, owed)| owed).collect();
         for owed in failed {
-            self.pay(turn, &owed, no_result());
+            self.pay(turn, &owed.raiser, &owed.request, no_result());
         }
     }
 
-    /// Sends the raiser its result.
-    fn pay(&self, turn: &mut Turn<'_>, owed: &Owed, payload: RaiseIntentResultResponsePayload) {
+    /// Sends `raiser` the result of its raise `request`.
+    fn pay(
+        &self,
+        turn: &mut Turn<'_>,
+        raiser: &InstanceId,
+        request: &AppRequestMeta,
+        payload: RaiseIntentResultResponsePayload,
+    ) {
         let response = |meta| AgentResponse::RaiseIntentResultResponse { meta, payload };
-        self.answer_later(turn, &owed.raiser, &owed.request, response);
+        self.answer_later(turn, raiser, request, response);
     }
 }
 

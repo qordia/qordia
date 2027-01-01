@@ -11,7 +11,7 @@ use crate::choosing::{Answered, answer, asked, heard, resolving};
 use crate::support::Desk;
 
 /// `from` raises with `options`, as the agent left them, and the context `context`.
-fn choose(desk: &Desk, from: &InstanceId, options: &Value) -> Answered {
+pub(crate) fn choose(desk: &Desk, from: &InstanceId, options: &Value) -> Answered {
     let context = json!({ "type": "fdc3.instrument", "id": { "ticker": "AAPL" } });
     let args = json!({ "appIntents": options, "context": context });
     desk.call(from, Command::Fdc3ChooseIntent, &args)
