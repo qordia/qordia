@@ -29,6 +29,7 @@ mod native;
 mod package;
 mod place;
 mod placeholders;
+mod program;
 mod route;
 mod source;
 mod state;
@@ -65,12 +66,13 @@ pub use model::{
     WorkspaceKind,
 };
 pub use modules::{FIRST_PARTY, INSPECTOR, ships_with_runtime};
-pub use native::{Native, NativePath, ProgramRefusal, Takes, WindowsFolder, check_program};
+pub use native::{Native, Takes};
 pub use package::package_file;
 pub use place::{
     has_user, hides_separator, inside, is_file_here, is_plain_name, is_plain_path, is_this_computer,
 };
 pub use placeholders::{Template, Unfilled, ValueRefusal};
+pub use program::{NativePath, ProgramRefusal, WindowsFolder, check_program};
 pub use qordia_types::manifest_v1::{
     DeskWindows, EndpointKind, KeyHeader, LocalMode, ModeChoice, Permission,
 };
