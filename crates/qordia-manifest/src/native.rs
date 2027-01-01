@@ -1,5 +1,6 @@
-//! Apps of `type` `native`: the program of each, how the desk runs it and how it gets a context. Nothing here looks
-//! at the computer, so whether the program is there, and whether policy lets it start, comes later.
+//! Apps of `type` `native`: the program of each, how the desk runs it and how it gets a context. Nothing
+//! here looks at the computer, so whether the program is there, and whether policy lets it start, comes
+//! later.
 
 use std::collections::BTreeMap;
 

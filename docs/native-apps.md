@@ -49,7 +49,8 @@ Windows does: at spaces, except between double quotes. In JSON, `\"` is a double
 backslash. The program gets exactly those arguments. No shell reads them, so `%PATH%`, `&` and `>` are only
 text.
 
-Pages cannot change them. An app opens another by its `appId`, and no call takes a path or an argument.
+Pages cannot change them. An app opens another by its `appId`, and no call takes a path or an argument. A
+context [adds some](#a-context-as-arguments) only where the manifest says so.
 
 ## How it runs
 
@@ -69,9 +70,104 @@ Many programs start through a small one that ends at once. The app counts as run
 that it started has ended.
 
 A native app takes none of `window`, `session`, `protection`, `theme` and `agent`, as the desk cannot apply
-them to the window of another program. It is not in saved layouts or in the manifest's `workspaces` yet, and
-FDC3 does not open it: `fdc3.open` and intents find only web apps and the
-[programs that join the desk](bridge.md).
+them to the window of another program. It is not in saved layouts or in the manifest's `workspaces` yet.
+
+## Contexts and intents
+
+With `interop` in its entry, as for any app, a native app handles intents: the user finds it in the intent
+resolver beside the web apps, and `fdc3.open` and `fdc3.raiseIntent` start it. Say in `native` how it gets the
+context:
+
+| | `native.contexts` | `native.fdc3` |
+|---|---|---|
+| For | A program that knows nothing of Qordia | A program that [joins the desk](#a-program-that-speaks-fdc3) |
+| It gets the context | In its arguments, as it starts | As a web app does, as often as one is sent |
+| A raised intent resolves | Once it has started, with no result | Once it has the context, with the result that it returns |
+| Raised again while it runs | It starts again, or with `instances: "one"` the raise fails | The user picks it or a new one, or with `instances: "one"` it gets the context |
+
+An entry with neither only starts, so open it with `windows.open`. `fdc3.open` starts it too, and then rejects
+with `ApiTimeout` after 30 seconds, as FDC3 has it for an app that never joins. `qordia validate` refuses an
+entry that lists intents and cannot take their contexts.
+
+### A context as arguments
+
+```json
+{
+  "appId": "risk",
+  "title": "Risk Monitor",
+  "type": "native",
+  "details": { "path": "%ProgramFiles%\\Acme\\Risk\\Risk.exe", "arguments": "/desk london" },
+  "interop": {
+    "intents": { "listensFor": { "ViewRisk": { "contexts": ["fdc3.instrument"] } } }
+  },
+  "native": {
+    "contexts": { "fdc3.instrument": ["/symbol", "{id.ticker}"] }
+  }
+}
+```
+
+`contexts` lists, for each type of context, the arguments that follow those of `details`. Raised with the
+instrument AAPL, `ViewRisk` starts `Risk.exe` with `/desk`, `london`, `/symbol` and `AAPL`.
+
+Each entry of the list is one argument, whatever the context holds. `{id.ticker}` stands for the text or number
+at `id.ticker` in the context. Write `{{` and `}}` for braces. An entry may have text around a placeholder,
+such as `--symbol={id.ticker}`.
+
+A context comes from another app, so the desk starts nothing for a value that could change what the
+arguments mean:
+
+- one that is missing, empty, or neither text nor a number
+- one longer than 1 KiB, or that makes the arguments longer than 4,096 bytes together
+- one with a double quote, a line break or another control character, or one of the few characters that
+  Windows turns into a quote, a dash, a slash or `@` for older programs
+- one that starts the argument with `-`, `/` or `@`, which programs read as an option or a file of arguments
+
+The raise then fails with `IntentDeliveryFailed`, and `open` with `ErrorOnLaunch`. The log and the audit record
+say which entry and which rule, and never the value. List a context only for arguments that the program reads as
+data: the desk cannot know what the program does with a ticker.
+
+If the program itself passes its arguments on to the copy that runs, leave `instances` at `many`.
+
+[`examples/native-desk.json`](https://github.com/qordia/qordia/blob/main/examples/native-desk.json) charts an
+instrument from the example blotter in a window of Microsoft Edge, which Windows comes with. In the repository,
+`pnpm dev:native` opens it.
+
+### A program that speaks FDC3
+
+```json
+{
+  "appId": "quotes",
+  "title": "Quotes",
+  "type": "native",
+  "details": { "path": "%ProgramFiles%\\Acme\\Quotes\\Quotes.exe" },
+  "interop": {
+    "intents": {
+      "listensFor": { "ViewQuote": { "contexts": ["fdc3.instrument"], "resultType": "fdc3.valuation" } }
+    }
+  },
+  "native": { "fdc3": true }
+}
+```
+
+The desk gives the program the bridge's address and a secret to join with, in environment variables. On
+Node.js, `connect()` of [`@qordia/node`](node.md#a-program-that-the-desk-starts) does the rest. A program in
+another language reads [three variables](bridge.md#programs-the-desk-starts) and speaks the messages of the
+bridge itself, as the Rust and .NET templates of extensions do.
+
+It is then an app like any other. It raises intents, broadcasts, returns results, and calls
+[the platform](bridge.md#qordias-calls) as its `permissions` allow. It has 30 seconds from its start to join and
+to listen for the intent, or the raise fails.
+
+- **A program that loses its connection** joins again as the same instance, on the same user channel. [Its
+  secret](bridge.md#programs-the-desk-starts) works until it ends.
+- **A process that the program starts** inherits those variables, and takes the program's place if it joins
+  with them. Start it without them.
+- **The user may also start it without the desk.** It then joins as a [program of an app of `type`
+  `other`](bridge.md#finding-the-desk) does, and is another instance each time.
+- **It closes itself.** `fdc3.close()` fails with `ErrorOnClose`, as the desk does not have its windows.
+
+The user puts a program that has joined on a user channel in [the dock](modules.md#qordias-own-modules), with
+`showChannels` on.
 
 ## Open one from an app
 
@@ -106,7 +202,8 @@ If the program does not start, `open` rejects:
 while the program cannot start. The dock and the launcher show such an app dimmed with that reason. The user
 can still press it, which looks again.
 
-[Agents](agents.md) cannot open native apps, and the desk lists none to them.
+[Agents](agents.md) may use native apps. The user [approves each use](agents.md#native-apps), and sees the
+program and its arguments.
 
 ## Which desks start programs
 
@@ -129,7 +226,11 @@ start. The user sees the same reason in the dock.
 
 - **A name such as `risk.exe` is not found.** Its installer registered it for one user, or not at all. Give
   its full path.
-- **It opens, and the dock does not show it as open.** That is so for every native app today.
+- **It opens, and the dock does not show it as open.** The dock shows only programs that
+  [join the desk](#a-program-that-speaks-fdc3).
+- **A raised intent waits, and then fails.** The program did not join within 30 seconds, or does not listen
+  for that intent. Only a process that the desk started, or one that it started in turn, has a secret that
+  works. A copy that ran already has none, nor does a process that Windows started for the program.
 - **It does not offer to save as the desk closes it.** A Windows Forms program is told `TaskManagerClosing`, and
   not `UserClosing`, as the reason. One that offers to save only for the second needs a change for that.
 - **It closes at once.** It may have handed over to a copy that runs already, as Excel does.

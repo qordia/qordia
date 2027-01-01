@@ -32,7 +32,7 @@ and the requests they refused, by place but never by content.
 | `agent.interrupted` | The user stopped an agent. |
 | `approval.asked`, `approval.answered` | The desk asked its user to [approve](agents.md#approvals) what an agent wants to do, or to let it in, and how that ended: the agent, the tool or the program it runs in, and the approval's id, never what the window showed. The `agent.called` that an approval allowed has its id. |
 | `app.launched`, `app.closed` | An app's instance started or closed. For a [native app](native-apps.md), `program.path` is its program. |
-| `app.rejected` | The program of a native app did not start: `program.path` is where it is, as far as it was found, and the reason says why, such as that policy does not allow it. No record has its arguments. |
+| `app.rejected` | The program of a native app did not start: `program.path` is where it is, as far as it was found, and the reason says why, such as that policy does not allow it, or which entry of the manifest a context could not fill. No record has its arguments or what was in the context. |
 | `window.unprotected` | A window opened that should stay out of screenshots and recordings, on a system that cannot keep it out. |
 | `page.failed` | The page of an app or a module crashed or hung, with how. See [when things fail](resilience.md). |
 | `runtime.restarted` | The runtime [started again by itself](resilience.md#when-the-runtime-fails), after it crashed or hung, with which. |

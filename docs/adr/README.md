@@ -37,3 +37,4 @@ to the crates, to which may depend on which, or to the engineering standards nee
 | [0029](0029-the-reference-copilot.md) | The reference copilot, and endpoints that name their model |
 | [0030](0030-tabs-and-snapped-windows.md) | Tabs and snapped windows |
 | [0031](0031-native-apps.md) | Native apps: which programs a desk starts, and how |
+| [0032](0032-native-apps-and-fdc3.md) | Native apps and FDC3: contexts as arguments, and programs that join again |

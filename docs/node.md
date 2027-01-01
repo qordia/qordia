@@ -38,7 +38,8 @@ The program joins as one of the desk's apps of `type` `"other"`, which the desk'
 
 It gets only the `permissions` its entry lists, and the user's roles decide whether it may join,
 as they decide whether a window of the app may open. The desk shows no window for it, and does not
-start it: start the program yourself, before or after the desk.
+start it: start the program yourself, before or after the desk, or list it as a [native
+app](#a-program-that-the-desk-starts), which the desk starts.
 
 ## Connecting
 
@@ -48,7 +49,7 @@ and keeps looking until a desk with the app runs, for `timeout` milliseconds.
 
 | Option | What it does |
 |---|---|
-| `appId` | The app of `type` `"other"` that the program is. |
+| `appId` | The app that the program is, of `type` `"other"` or a native one. A program that [only the desk starts](#a-program-that-the-desk-starts) may leave it out. |
 | `desk` | The desk's id, when more than one running desk has the app. |
 | `timeout` | How long to look for the desk, in ms. 30 000 by default. |
 | `reconnect` | Whether to join the desk again after the connection drops. `true` by default. |
@@ -118,10 +119,12 @@ While it is away, FDC3 calls wait for the desk and time out as they would in a w
 waits for more than 10 seconds is dropped. The platform calls, `state`, `auth` and `agent`, reject at
 once with `unavailable`.
 
-Once it is back, the program is a new instance of its app, with a new `instanceId`. It is on its
+Once it is back, the program is a new instance of its app, with a new `instanceId`, unless it is a [native
+app](#a-program-that-the-desk-starts) and the desk never ended. It is on its
 user channel and app channels again, and each of its listeners, for contexts, intents, events, the
 state it follows and the session, listens again: the handles the program holds still unsubscribe.
-Each listener hears its channel's context once, and each state subscription hears the value its key
+Each listener hears its channel's context once, a native app's listeners for `userChannelChanged` hear the
+channel it is on, and each state subscription hears the value its key
 has now, which may have changed while the program was away. Events that happened while it was
 away, such as a sign-out, are not replayed.
 A private channel ends with the connection, and the other side hears that the program
@@ -132,15 +135,35 @@ so does each later call. Pass `reconnect: false` to have the program end with th
 
 ## A program that the desk starts
 
-An extension, a program that the desk starts and stops itself, connects with `connect()` and no
-`appId`: the desk passes it its own secret. If its connection drops, it does not join again:
+A program that the desk starts connects with `connect()` and no `appId`: environment variables from the desk
+say which app it is.
+
+**A [native app](native-apps.md#a-program-that-speaks-fdc3)** with `"native": { "fdc3": true }` joins as the
+instance that the desk started:
+
+```js
+const desk = await connect();
+await desk.fdc3.addIntentListener('ViewQuote', async (instrument, { source }) => {
+  show(instrument.id.ticker, source.appId);
+  return quoteOf(instrument.id.ticker);
+});
+```
+
+Add the listener within 30 seconds of the start, or the raise that started the program fails. After a drop it
+joins again as the same instance, on the user channel that the desk has it on now. Once that desk has ended, it
+joins the next one that has its app, as another instance. If [another process takes its
+place](native-apps.md#a-program-that-speaks-fdc3), its connection closes for good.
+
+If the user may start the program without the desk too, give `connect` the `appId`: it then joins either way.
+
+**An extension** is a program that the desk also stops. If its connection drops, it does not join again:
 `onConnectionChange` reports `'closed'`, and the program should then exit, since the desk starts it
 again.
 
 ## Testing a program
 
 In Vitest, with no desk open, [`@qordia/testing`](fdc3.md#testing-apps-without-the-runtime) joins an app
-of `type` `other` as its program would.
+of `type` `other`, or a native one that speaks FDC3, as its program would.
 
 To test a program against a desk in continuous integration, where nobody is at the screen, run the
 desk with [`--headless`](bridge.md#a-desk-without-windows): its programs and extensions join it

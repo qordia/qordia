@@ -215,7 +215,7 @@ Approved 1 Jan 2027. ADR 0032 has the reasons. Where this differs from "Design" 
 - Each start gets a new one, and the desk keeps only its hash, with the app and the instance. The program also gets `QORDIA_APP_ID`. The desk first takes all three variables out of what it inherited itself, for every native app.
 - It works while a process of the program's job runs, which the desk asks Windows as the program joins, and only for the user it was started for. Joining does not use it up.
 - A drop is `PageLost`: the instance leaves `findInstances`, what waits on it fails at once, and its user channel is kept. Joining again is `PageLost`, if the desk has not noticed the drop, and then `Connected`. The program's end is `Disconnected`.
-- Each connection has a number, which everything from it carries, so that an old one cannot touch the one that took its place. The old one closes with 4409, and its client does not join again.
+- What comes from a connection counts only while it is the instance's own, so that an old one cannot touch the one that took its place. The old one closes with 4409, and its client does not join again.
 - The app is in the bridge file too. A program that joins with that secret is a new instance each time. Any program of the user can read the file, so the secret of a start tells which instance a program is and protects nothing more.
 - `@qordia/node` uses the environment if `QORDIA_APP_ID` is the app it wants and that desk still runs, and else the bridge files, so it finds the desk again after a restart.
 
@@ -237,7 +237,8 @@ Approved 1 Jan 2027. ADR 0032 has the reasons. Where this differs from "Design" 
 
 **Agents**
 - The user approves everything that an agent asks of a native app, each time, also where it runs already. There is no "Allow until sign-out" for it, and no standing grant covers it. What an agent shares on a channel may reach a connected app, by the rules for sharing, and starts none.
-- The approval has the program's path from the manifest and a row for each argument made from the context. The arguments are filled before anyone is asked: a refused value, or one that the window cannot show whole, goes back to the agent. An agent that raised through FDC3 itself gets `ResolverUnavailable`, which has no room for the reason. The reason is in what `call_tool` answers, and in the log.
+- The approval has the program's path from the manifest and a row for each argument that the context adds. The arguments are filled before anyone is asked: a refused value, or one that the window cannot show whole, goes back to the agent. An agent that raised through FDC3 itself gets `ResolverUnavailable`, which has no room for the reason. The reason is in what `call_tool` answers, and in the log.
+- `open_app` answers once the program runs for an app without `fdc3`, if it gives no context. With a context of a type that the app does not take, it is refused before anyone is asked.
 
 **The dock** lists connected programs, also those of `type` `other`, through `channels.programs()` and an event, and puts them on channels, under its settings for windows and channels.
 

@@ -76,6 +76,19 @@ if (blotter) await channels.join(blotter.instanceId, 'fdc3.channel.2');
 
 The app hears of it as if it had joined the channel itself. A window still opening starts there.
 
+Programs on the [bridge](bridge.md), such as a [native app that speaks
+FDC3](native-apps.md#a-program-that-speaks-fdc3), have no window in `windows.list()`. `channels.programs()`
+lists them for a channel picker, each with its `instanceId`, `appId`, `title` and `channel`, and
+`channels.join` takes one too. `onProgramsChange` calls its handler when one joins, leaves or changes channel:
+
+```ts
+const show = async () => render(await channels.programs());
+await channels.onProgramsChange(show);
+await show();
+```
+
+Both need `channels.manage`.
+
 Each window also says which others it is [snapped to](windows.md), by their ids, as `snapped`, and which
 are tabs of the same window, in their order and itself among them, as `tabs`. Its `window.arranged` event
 tells when either changes. `windows.snap` and `windows.unsnap` snap a window to another and take it out of

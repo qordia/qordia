@@ -76,7 +76,8 @@ any URL, and any page of the desk may ask for an app.
   opened and closed.
 - `qordia validate` cannot tell whether a program is there, as the computer that builds a desk rarely has
   it. `qordia doctor` asks the runtime, which looks as it would before a start.
-- Agents open no native app, and the desk lists none to them, until NA2 has the user approve it.
+- Until NA2, agents opened no native app and the desk listed none to them. Now they may, and the user approves
+  each use ([ADR 0032](0032-native-apps-and-fdc3.md)).
 - On macOS and Linux native apps are listed as unavailable.
 
 ## What we did not choose
