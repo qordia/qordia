@@ -28,6 +28,7 @@ export const SIDEBAR: Group[] = [
       page('Snapped windows and tabs', '/docs/windows'),
       page('Save layouts and state', '/docs/save-state'),
       page('Node.js programs', '/docs/node'),
+      page('Native apps', '/docs/native-apps'),
       page('Programs outside the desk', '/docs/bridge'),
       page('Agents', '/docs/agents'),
       page('The copilot', '/docs/copilot'),

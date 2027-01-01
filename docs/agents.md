@@ -50,7 +50,7 @@ tools that need them, and no others.
 | `<app>__<intent>` | Raises an intent that its app marks for agents | The app says |
 | `share_context` | Broadcasts a context on a channel, or clears one | `change` |
 | `raise_intent` | Raises any other intent, or lists the apps that could handle it if there are several | `change` |
-| `open_app` | Opens an app. Needs `apps.launch` | `change` |
+| `open_app` | Opens an app, but no [native](native-apps.md) one. Needs `apps.launch` | `change` |
 | `arrange_windows` | Moves, resizes, focuses and closes other apps' windows. Needs `windows.manage` | `change` |
 | `save_workspace`, `restore_workspace` | Saves or opens a workspace. Needs `workspaces.manage` | `change` |
 | `notify` | Shows the user a notification: a title and a text, with no buttons | `change` |

@@ -21,7 +21,7 @@ mod refusal;
 pub use act::{Act, Scope};
 pub use approvals::{APPROVAL_WAIT, Approvals, Approving, Permit, Waiting, Wish};
 pub use calls::Calls;
-pub use catalogue::{Catalogue, Does, Tool};
+pub use catalogue::{Catalogue, Does, Tool, may_open};
 pub use gateway::{Method, Outside, OutsideRequest, ReplyReader, UNREAD_WAIT, passed_back};
 pub use grant::{Asked, Grant};
 pub use program::Program;

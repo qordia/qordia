@@ -117,6 +117,19 @@
         <list id="AllowedModules" key="Software\Policies\Qordia\AllowedModules" valuePrefix="" />
       </elements>
     </policy>
+    <policy name="AllowedNativeApps" class="Both" displayName="$(string.AllowedNativeApps)" explainText="$(string.AllowedNativeApps_Explain)" key="Software\Policies\Qordia" valueName="AllowedNativeApps" presentation="$(presentation.AllowedNativeApps)">
+      <parentCategory ref="Qordia" />
+      <supportedOn ref="SUPPORTED_Qordia" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <delete />
+      </disabledValue>
+      <elements>
+        <list id="AllowedNativeApps" key="Software\Policies\Qordia\AllowedNativeApps" valuePrefix="" />
+      </elements>
+    </policy>
     <policy name="AllowedRuntimeVersions" class="Both" displayName="$(string.AllowedRuntimeVersions)" explainText="$(string.AllowedRuntimeVersions_Explain)" key="Software\Policies\Qordia" presentation="$(presentation.AllowedRuntimeVersions)">
       <parentCategory ref="Qordia" />
       <supportedOn ref="SUPPORTED_Qordia" />
@@ -310,6 +323,16 @@
       <elements>
         <list id="ManifestSigningKeys" key="Software\Policies\Qordia\ManifestSigningKeys" valuePrefix="" />
       </elements>
+    </policy>
+    <policy name="NativeAppsEnabled" class="Both" displayName="$(string.NativeAppsEnabled)" explainText="$(string.NativeAppsEnabled_Explain)" key="Software\Policies\Qordia" valueName="NativeAppsEnabled">
+      <parentCategory ref="Qordia" />
+      <supportedOn ref="SUPPORTED_Qordia" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
     </policy>
     <policy name="OfflineGraceMinutes" class="Both" displayName="$(string.OfflineGraceMinutes)" explainText="$(string.OfflineGraceMinutes_Explain)" key="Software\Policies\Qordia" presentation="$(presentation.OfflineGraceMinutes)">
       <parentCategory ref="Qordia" />

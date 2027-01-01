@@ -233,12 +233,9 @@ fn program_of(_: &Module, _: &Url) -> Result<crate::processes::Program, String> 
 }
 
 impl Runtime {
-    /// Lets time pass for the extensions: takes in which programs ended, stops those no longer
-    /// wanted or stuck, and starts those due.
-    pub(super) fn extensions_tick(&self) {
-        let Some(processes) = self.ports.processes.as_deref() else {
-            return;
-        };
+    /// Lets time pass for the extensions, whose programs `processes` runs: takes in that `ended` did,
+    /// stops those no longer wanted or stuck, and starts those due.
+    pub(super) fn extensions_tick(&self, processes: &dyn Processes, ended: Vec<Ended>) {
         let mut all = self.all_modules.modules().iter();
         if !all.any(|l| l.module.process().is_some()) {
             return;
@@ -253,7 +250,7 @@ impl Runtime {
                 extensions.stop_unwanted(&[], processes);
                 extensions.user = wanted.user;
             }
-            for ended in processes.ended() {
+            for ended in ended {
                 extensions.ended(ended, now, &mut failed);
             }
             extensions.stop_unwanted(&wanted.kept, processes);

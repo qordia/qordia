@@ -3,8 +3,8 @@
 export const HOST = 'https://qordia.app';
 export const REPOSITORY = 'https://github.com/qordia/qordia';
 
-/** Files of `docs/` that the site leaves out: the plan of work. */
-export const LEFT_OUT = ['BUILD_PLAN.md'];
+/** Files of `docs/` that the site leaves out: the plans of work. */
+export const LEFT_OUT = ['BUILD_PLAN.md', 'NATIVE_APPS_PLAN.md'];
 
 /** Pages at the top of the site. Every other file of `docs/` is under `/docs/`. */
 const TOP = new Set(['index.md', 'it.md']);

@@ -7,20 +7,32 @@
 //! of an extension that the desk starts, which joins with it once. The handshake follows
 //! the draft FDC3 WebSocket Connection Protocol, through `qordia-fdc3`, as the FDC3 messages after
 //! it do. Qordia's own calls go to the runtime with the same checks as a page's.
+//!
+//! The [`Launcher`] starts the programs of extensions, and those of native apps, which the bridge knows
+//! nothing of.
 #![forbid(unsafe_code)]
 
 mod arrival;
+mod checking;
 mod clients;
 mod close;
 mod connection;
 mod desk;
 mod file;
 mod launcher;
+#[cfg(windows)]
+mod native;
+#[cfg(not(windows))]
+#[path = "no_native.rs"]
+mod native;
+#[cfg(windows)]
+mod program;
 mod relay;
 mod secrets;
 mod server;
 mod work;
 
+pub use checking::{CheckedNative, check_natives};
 pub use clients::Clients;
 pub use desk::{Attach, Desk};
 pub use file::forget_bridge_file;

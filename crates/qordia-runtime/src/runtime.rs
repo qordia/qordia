@@ -29,6 +29,7 @@ mod locales;
 mod marking;
 mod modules;
 mod monitors;
+mod natives;
 mod notifying;
 mod opening;
 mod ports;
@@ -90,6 +91,7 @@ use layouts::Layout;
 use leaving::Leaving;
 use modules::ModuleWindows;
 use monitors::Monitors;
+use natives::Natives;
 use notifying::Notifying;
 use opening::{Owned, Start};
 use publishing::TeamChange;
@@ -157,6 +159,7 @@ pub struct Runtime {
     /// The programs on the desk's local bridge.
     clients: Mutex<bridge::Clients>,
     extensions: Mutex<extensions::Extensions>,
+    natives: Mutex<Natives>,
     /// The desk's layout. The registry may be taken while it is held, but no port is called.
     layout: Mutex<Layout>,
     leaving: Mutex<Leaving>,
@@ -230,8 +233,7 @@ impl Runtime {
         ports.audit.begin();
         let approving = Approving::by(ports.approver.is_some());
         let admitted = Admitted::new(&manifest, &modules, Has::default(), false, approving);
-        let auth = manifest.auth();
-        let broker = auth.map(|auth| Broker::new(manifest.desk_id(), auth));
+        let broker = manifest.auth().map(|a| Broker::new(manifest.desk_id(), a));
         Self {
             manifest,
             all_modules: modules,
@@ -259,6 +261,7 @@ impl Runtime {
             owned: Mutex::new(BTreeMap::new()),
             clients: Mutex::default(),
             extensions: Mutex::default(),
+            natives: Mutex::default(),
             layout: Mutex::new(Layout::default()),
             leaving: Mutex::default(),
             last_sync: Condvar::new(),
@@ -339,7 +342,7 @@ impl Runtime {
         self.notifications_tick();
         self.expire_waiting();
         self.recover_tick();
-        self.extensions_tick();
+        self.processes_tick();
         self.reload_modules();
         self.agents_tick();
         self.titles_tick();

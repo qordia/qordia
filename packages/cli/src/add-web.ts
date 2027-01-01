@@ -1,10 +1,11 @@
 /**
  * `qordia add app` and `qordia add module`: a new web app or web module of a desk, from the
- * templates, in a folder of its own that the desk's `npm run build` builds, named in its manifest.
+ * templates, in a folder of its own that the desk's `npm run build` builds, named in its manifest; or
+ * a native app, which the manifest names and the desk starts.
  */
 import { writeFileSync } from 'node:fs';
 
-import { type Added, checkOpens, listed, moduleId, newFolder, readDesk } from './adding';
+import { type Added, checkName, checkOpens, listed, moduleId, newFolder, readDesk } from './adding';
 import { type Framework, writeApp } from './create';
 import { engine } from './engine';
 import { signAgain } from './sign';
@@ -35,6 +36,20 @@ export async function addApp(name: string, framework: Framework, manifest: strin
   writeApp(folder, name, title, framework);
   writeFileSync(manifest, changed);
   return { folder, notes: signAgain(manifest) };
+}
+
+/**
+ * Lists the native app `name`, whose program is at `path` as a manifest has it, in the `apps` of the
+ * desk's manifest at `manifest`. Gives what is left to do.
+ */
+export async function addNative(name: string, path: string, manifest: string): Promise<string[]> {
+  checkName(name, 'risk');
+  const { text, desk } = readDesk(manifest);
+  const entry = { appId: name, title: titleOf(name), type: 'native', details: { path } };
+  const changed = listed(text, desk, 'apps', entry);
+  await checkOpens(manifest, changed, `with the app ${name}`);
+  writeFileSync(manifest, changed);
+  return ['Run qordia doctor to see whether it can start here.', ...signAgain(manifest)];
 }
 
 /**

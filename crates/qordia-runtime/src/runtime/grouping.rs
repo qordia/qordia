@@ -19,7 +19,7 @@ use qordia_windows::{
 
 use super::Runtime;
 use crate::error::RuntimeError;
-pub(super) use called::Joins;
+pub(super) use called::{Joins, places_window};
 
 /// The windows of groups, by instance.
 type Grouped = BTreeMap<InstanceId, WindowState>;

@@ -13,23 +13,34 @@ use qordia_types::PlatformError;
 use qordia_windows::{HostError, WindowError};
 use qordia_workspace::{Key, StoreError};
 
+use crate::processes::NotStarted;
+
 /// Why a runtime command failed.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum RuntimeError {
     /// The desk has no app with this id, or not for its user.
     #[error("the desk has no app `{0}`")]
     UnknownApp(AppId),
-    /// The app runs outside the desk, so it has no window to open.
-    #[error(
-        "app `{0}` has no windows: it runs outside the desk and joins it over the local bridge"
-    )]
+    /// The app is not a web app, so the desk has no window of it to open.
+    #[error("the desk opens no window of app `{0}`: it is not a web app")]
     NoWindows(AppId),
+    /// The program of a native app did not start.
+    #[error("app `{0}` did not start: {reason}", reason = .1.reason)]
+    NotStarted(AppId, NotStarted),
+    /// Nothing starts programs here.
+    #[error("native apps start only in the Qordia runtime")]
+    NoNatives,
+    /// The desk does not have the windows of native apps.
+    #[error("a native app has its own windows, which the desk cannot control")]
+    NativeWindow,
     /// The desk runs headless, so it opens no window.
     #[error("the desk runs headless, so it opens no window")]
     Headless,
-    /// The app opens in windows, so no program joins the desk as it.
-    #[error("app `{0}` opens in windows, so no program joins the desk's local bridge as it")]
-    InWindows(AppId),
+    /// The app is not of `type` `other`, so no program joins the desk as it.
+    #[error(
+        "no program joins the desk's local bridge as app `{0}`: only one of `type` `other` does"
+    )]
+    JoinsNever(AppId),
     /// The program says that it is an agent, and the desk's manifest does not make its app one.
     #[error("app `{0}` is no agent: it needs an `agent` section in the desk's manifest")]
     NotAnAgent(AppId),
@@ -225,8 +236,11 @@ impl Classify for RuntimeError {
             Self::Core(error) => error.code(),
             Self::Store(error) => error.code(),
             Self::Window(error) => error.code(),
+            Self::NotStarted(_, why) => why.code,
             Self::Host(_)
             | Self::Headless
+            | Self::NoNatives
+            | Self::NativeWindow
             | Self::NoSnapping
             | Self::NoTabs
             | Self::Starting
@@ -247,7 +261,7 @@ impl Classify for RuntimeError {
             Self::BadCall(_)
             | Self::Route(_)
             | Self::NoWindows(_)
-            | Self::InWindows(_)
+            | Self::JoinsNever(_)
             | Self::NothingToRead => ErrorCode::InvalidInput,
             Self::OpenTimeout | Self::Unread => ErrorCode::Timeout,
             Self::Theme(_) => ErrorCode::Internal,

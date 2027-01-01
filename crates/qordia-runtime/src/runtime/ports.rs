@@ -33,7 +33,7 @@ pub struct Ports {
     pub transport: Arc<dyn Transport>,
     /// The desk's local bridge, unless machine policy closes it.
     pub bridge: Option<Arc<dyn Bridge>>,
-    /// Starts the programs of the desk's extensions, with its bridge.
+    /// Starts the programs of the desk's extensions, with its bridge, and those of its native apps.
     pub processes: Option<Arc<dyn Processes>>,
     /// Carries what agents ask of models and MCP servers.
     pub outbound: Arc<dyn Outbound>,

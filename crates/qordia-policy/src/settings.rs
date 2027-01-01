@@ -15,6 +15,7 @@ use x509_cert::der::Decode;
 use crate::agents::Agents;
 use crate::error::{Level, PolicyError};
 use crate::jws::SigningKey;
+use crate::native::NativeApps;
 use crate::prefix::Prefix;
 use crate::reader::Reader;
 use crate::telemetry::{AuditDestination, TelemetryMode};
@@ -67,6 +68,7 @@ pub(crate) struct Settings {
     pub(crate) require_integrity: bool,
     pub(crate) bridge: bool,
     pub(crate) agents: Agents,
+    pub(crate) native_apps: NativeApps,
     /// Whether pages sign in with the Windows account. Only the computer's policy sets it.
     pub(crate) single_sign_on: bool,
     /// The most a desk may keep on disk.
@@ -89,6 +91,8 @@ pub(crate) struct Settings {
     pub(crate) locks: Vec<Lock>,
 }
 
+const MODULES_FIX: &str = "give module ids, such as acme.audit, or prefixes, such as acme.*";
+
 impl Settings {
     /// The settings `level` sets in `policy`, a JSON object.
     pub(crate) fn read(
@@ -102,7 +106,6 @@ impl Settings {
         };
         let mut reader = Reader { level, map, issues };
         let keys_fix = "paste the line `qordia manifest keygen` prints";
-        let modules_fix = "give module ids, such as acme.audit, or prefixes, such as acme.*";
         let ca_fix = "paste the certificate's base64, the body of its PEM file, on one line";
         let issuer_fix = "give a part of the issuer's name, such as Acme Issuing CA";
         let sink_fix = "give a URL such as syslog+tls://siem.acme.example:6514";
@@ -115,11 +118,12 @@ impl Settings {
             require_signed: reader.flag("RequireSignedManifest", true),
             runtimes: Runtimes::read(&mut reader),
             dev_tools: reader.flag("DevToolsEnabled", false),
-            modules: reader.list("AllowedModules", ModulePattern::parse, modules_fix),
+            modules: reader.list("AllowedModules", ModulePattern::parse, MODULES_FIX),
             registries: reader.list("AllowedModuleRegistries", Prefix::parse, URL_FIX),
             require_integrity: reader.flag("RequireModuleIntegrity", true),
             bridge: reader.flag("BridgeEnabled", false),
             agents: Agents::read(&mut reader),
+            native_apps: NativeApps::read(&mut reader),
             single_sign_on: reader.flag("WebViewSingleSignOn", false),
             local_mode: reader
                 .choice(

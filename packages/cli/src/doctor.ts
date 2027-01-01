@@ -6,9 +6,11 @@ import { spawnSync } from 'node:child_process';
 import tls from 'node:tls';
 
 import { engine } from './engine';
+import { answerOf } from './runtime/ask';
 import { checkNode } from './runtime/fetch';
 import { findRuntime } from './runtime/find';
-import { validateDesk } from './validate';
+import type { Runtime } from './runtime/resolve';
+import { checkedDesk } from './validate';
 
 /** One thing checked: what was found, and whether it is as it should be. */
 export interface Finding {
@@ -30,14 +32,16 @@ export async function doctor(
 ): Promise<Finding[]> {
   const findings = [nodeFinding(), ...networkFindings()];
   if (process.platform === 'win32') findings.push(await webview2Finding(installedWebview2()));
-  findings.push(await runtimeFinding(version));
+  const [found, runtime] = await runtimeFinding(version);
+  findings.push(found);
   if (manifest !== undefined) {
-    const problems = await validateDesk(manifest);
-    findings.push(
-      problems.length === 0
-        ? { ok: true, text: `${manifest} has no problems.` }
-        : { ok: false, text: problems.join('\n') },
-    );
+    const { problems, natives } = await checkedDesk(manifest);
+    if (problems.length > 0) return [...findings, { ok: false, text: problems.join('\n') }];
+    findings.push({ ok: true, text: `${manifest} has no problems.` });
+    if (runtime !== undefined && natives) {
+      const args = ['--check-apps', '--manifest', manifest];
+      findings.push(...nativeFindings(() => answerOf(runtime.program, args, { minutes: 1 })));
+    }
   }
   return findings;
 }
@@ -110,12 +114,30 @@ export async function webview2Finding(version: string | undefined): Promise<Find
   return { ok: true, text: `WebView2 ${String(version)}, which shows the desk's windows.` };
 }
 
-async function runtimeFinding(version: string | undefined): Promise<Finding> {
+async function runtimeFinding(version: string | undefined): Promise<[Finding, Runtime?]> {
   try {
     const runtime = await findRuntime(version, { hashes: true });
     const text = `The Qordia runtime ${runtime.version}, its signature and every file's hash checked, in ${runtime.folder}.`;
-    return { ok: true, text };
+    return [{ ok: true, text }, runtime];
   } catch (error) {
-    return { ok: false, text: (error as Error).message };
+    return [{ ok: false, text: (error as Error).message }];
   }
+}
+
+/** Whether each native app of a desk can start here, as the runtime says once it is `asked`. */
+export function nativeFindings(asked: () => ReturnType<typeof answerOf>): Finding[] {
+  let apps: { title: string; path: string; unavailable?: string }[];
+  try {
+    const { status, stdout, stderr } = asked();
+    if (status !== 0) throw new Error(stderr.trim() || 'it gave no answer');
+    apps = JSON.parse(stdout) as typeof apps;
+  } catch (error) {
+    const why = (error as Error).message;
+    return [{ ok: false, text: `The runtime cannot check the desk's native apps: ${why}` }];
+  }
+  return apps.map(({ title, path, unavailable }) =>
+    unavailable === undefined
+      ? { ok: true, text: `The native app ${title} can start, from ${path}.` }
+      : { ok: false, text: `The native app ${title}, ${path}, cannot start: ${unavailable}.` },
+  );
 }

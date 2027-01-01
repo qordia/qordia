@@ -1,10 +1,12 @@
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { newFolders, plainDesk } from './desk.fixture';
-import { doctor, webview2Finding } from './doctor';
+import { doctor, nativeFindings, webview2Finding } from './doctor';
+import { answerOf } from './runtime/ask';
 
 const newFolder = newFolders('doctor');
 afterEach(() => {
@@ -80,5 +82,27 @@ describe('qordia doctor', () => {
     });
     const bad = plainDesk(newFolder(), ',\n  "nonsense": 1');
     expect((await doctor('0.0.1', bad)).at(-1)?.ok).toBe(false);
+  });
+});
+
+describe('qordia doctor on native apps', () => {
+  it('says of each whether the runtime can start it, or that it cannot tell', () => {
+    const apps = [
+      { appId: 'excel', title: 'Excel', path: String.raw`C:\Office\excel.exe` },
+      { appId: 'risk', title: 'Risk', path: 'risk.exe', unavailable: 'it is not there' },
+    ];
+    const said = { status: 0, stdout: `${JSON.stringify(apps)}\n`, stderr: '' };
+    expect(nativeFindings(() => said)).toEqual([
+      { ok: true, text: String.raw`The native app Excel can start, from C:\Office\excel.exe.` },
+      { ok: false, text: 'The native app Risk, risk.exe, cannot start: it is not there.' },
+    ]);
+    const failed = { status: 1, stdout: '', stderr: 'qordia: no policy\n' };
+    expect(nativeFindings(() => failed)).toMatchObject([
+      { ok: false, text: expect.stringContaining('qordia: no policy') as string },
+    ]);
+    const nowhere = join(tmpdir(), 'qordia-no-such-runtime.exe');
+    expect(nativeFindings(() => answerOf(nowhere, [], { minutes: 1 }))).toMatchObject([
+      { ok: false, text: expect.stringContaining('ENOENT') as string },
+    ]);
   });
 });

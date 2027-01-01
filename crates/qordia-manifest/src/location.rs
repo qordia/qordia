@@ -2,11 +2,9 @@
 //! own location. Only https, or plain http on a loopback host, may be loaded from the
 //! network; files may be loaded only from a local manifest's own folder.
 
-use qordia_types::manifest_v1::{self as record, AppType};
 use url::Url;
 
-use crate::error::{Issue, Issues};
-use crate::model::AppSource;
+use crate::error::Issue;
 use crate::place::inside;
 
 /// The only hosts allowed over plain http: local dev servers. Matched exactly.
@@ -153,55 +151,6 @@ pub(crate) fn is_loopback(url: &Url) -> bool {
     url.host_str().is_some_and(|host| LOOPBACK.contains(&host))
 }
 
-/// Where the app of `record` comes from: a web app's `details.url`, or nowhere for an app of `type`
-/// `other`. Its `details` must be those of its `type`.
-pub(crate) fn source_of(
-    record: &record::App,
-    base: &Base,
-    at: &impl Fn(&str) -> String,
-    issues: &mut Issues,
-) -> Option<AppSource> {
-    match (record.type_, &record.details.url) {
-        (AppType::Web, Some(url)) => {
-            let url = issues.keep(base.resolve(url, &at("details.url")))?;
-            Some(app_source(url))
-        }
-        (AppType::Other, None) => Some(AppSource::Bridge),
-        (AppType::Web, None) => {
-            let problem = "a web app needs the `url` it loads from";
-            let fix =
-                "give `details.url`, or make it `\"type\": \"other\"` if it runs outside the desk";
-            issues.push(Issue::new(at("details"), problem, fix));
-            None
-        }
-        (AppType::Other, Some(_)) => {
-            let problem = "an app of `type` `other` runs outside the desk, so it has no `url`";
-            let fix = "give it `\"details\": {}`, or make it `\"type\": \"web\"`";
-            issues.push(Issue::new(at("details.url"), problem, fix));
-            None
-        }
-    }
-}
-
-/// Splits a resolved app URL into where it loads from. A `file:` URL names the entry page
-/// of a static bundle, whose folder is the bundle's root.
-pub(crate) fn app_source(url: Url) -> AppSource {
-    if url.scheme() != "file" {
-        return AppSource::Remote(url);
-    }
-    let root = url.join("./").unwrap_or_else(|_| url.clone());
-    let folder = root.path().strip_suffix('/').unwrap_or(root.path());
-    let mut entry = url.path().strip_prefix(folder).unwrap_or("/").to_owned();
-    for (mark, part) in [('?', url.query()), ('#', url.fragment())] {
-        if let Some(part) = part {
-            entry.push(mark);
-            entry.push_str(part);
-        }
-    }
-    debug_assert!(entry.starts_with('/'));
-    AppSource::Bundle { root, entry }
-}
-
 /// Bases for the crate's unit tests.
 #[cfg(test)]
 pub(crate) mod testing {
@@ -222,6 +171,7 @@ pub(crate) mod testing {
 mod tests {
     use super::testing::{base, local};
     use super::*;
+    use crate::source::{AppSource, app_source};
     use proptest::prelude::*;
 
     fn bundle(raw: &str) -> (String, String) {

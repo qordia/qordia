@@ -151,7 +151,7 @@ fn a_bad_manifest_names_its_location_field_and_fix() {
     let error = load(&fixture("bad/qordia.json"), &no_fetch()).unwrap_err();
     let text = error.to_string();
     assert!(text.starts_with("invalid manifest file:///"), "{text}");
-    assert!(text.contains("bad/qordia.json\nthe manifest has 1 problem\nat apps[0].type: unknown variant `native`, expected `web`"), "{text}");
+    assert!(text.contains("bad/qordia.json\nthe manifest has 1 problem\nat apps[0].type: unknown variant `desktop`, expected one of `web`"), "{text}");
     assert!(
         text.ends_with("fix: use one of the expected values"),
         "{text}"

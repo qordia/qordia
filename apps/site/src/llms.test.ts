@@ -28,7 +28,7 @@ describe('a Markdown copy of a page', () => {
     expect(copyOf('README.md')).toBe('docs/index.md');
     expect(copyOf('it.md')).toBe('it.md');
     expect(copyOf('index.md')).toBeUndefined();
-    expect(isPage('BUILD_PLAN.md') || isPage('api/index.html')).toBe(false);
+    expect(isPage('NATIVE_APPS_PLAN.md') || isPage('api/index.html')).toBe(false);
   });
 
   it('makes each link absolute, and leaves code and links to other sites alone', () => {

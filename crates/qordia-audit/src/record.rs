@@ -6,8 +6,9 @@ use qordia_core::{AppId, ApprovalId, InstanceId, Limit, Timestamp, redact};
 use qordia_manifest::ModuleSource;
 use qordia_types::audit_event_v1::{
     ApprovalAnswer, AuditApp, AuditApproval, AuditContext, AuditDesk, AuditEndpoint, AuditMachine,
-    AuditManifest, AuditModel, AuditModule, AuditOutcome, AuditPermission, AuditRecord,
-    AuditService, AuditStorage, AuditTeam, AuditTool, AuditUpdate, AuditUser, AuditWorkspace,
+    AuditManifest, AuditModel, AuditModule, AuditOutcome, AuditPermission, AuditProgram,
+    AuditRecord, AuditService, AuditStorage, AuditTeam, AuditTool, AuditUpdate, AuditUser,
+    AuditWorkspace,
 };
 use url::Url;
 
@@ -145,17 +146,17 @@ fn fill(record: &mut AuditRecord, event: &Event<'_>) {
         Event::WindowUnprotected(whose)
         | Event::PageFailed { whose, .. }
         | Event::BridgeConnected(whose) => caller(record, whose),
-        Event::AppLaunched(app, instance) | Event::AppClosed(app, instance) => {
-            record.app = Some(app_of(app, Some(instance)));
+        Event::AppLaunched(app, instance, path) | Event::AppClosed(app, instance, path) => {
+            of_app(record, app, Some(instance), path);
         }
+        Event::AppRejected(app, path, _) => of_app(record, app, None, Some(path)),
         Event::Agent(event) => agent(record, event),
         Event::BridgeRejected { app, .. } => record.app = app.map(|app| app_of(app, None)),
         Event::WorkspacePublished { name, role } => {
             record.workspace = Some(workspace(name, role));
         }
         Event::UpdateApplied { from, to } | Event::UpdateRejected { from, to, .. } => {
-            let (from, to) = (Some(from.to_owned()), Some(to.to_owned()));
-            record.update = Some(AuditUpdate { from, to });
+            record.update = Some(update(from, to));
         }
         Event::StorageWritten(place) | Event::StorageDeleted(place) => {
             record.storage = Some(storage(place));
@@ -167,6 +168,20 @@ fn fill(record: &mut AuditRecord, event: &Event<'_>) {
         | Event::SessionExpired
         | Event::RuntimeRestarted(_) => {}
     }
+}
+
+/// About `instance` of `app`, or none of it, whose program is at `path` if it is a native app.
+fn of_app(
+    record: &mut AuditRecord,
+    app: &AppId,
+    instance: Option<&InstanceId>,
+    path: Option<&str>,
+) {
+    record.app = Some(app_of(app, instance));
+    record.program = path.map(|path| AuditProgram {
+        path: Some(path.to_owned()),
+        through: None,
+    });
 }
 
 fn agent(record: &mut AuditRecord, event: AgentEvent<'_>) {
@@ -326,6 +341,11 @@ fn team(url: &Url) -> AuditTeam {
     AuditTeam {
         url: Some(bare(url)),
     }
+}
+
+fn update(from: &str, to: &str) -> AuditUpdate {
+    let (from, to) = (Some(from.to_owned()), Some(to.to_owned()));
+    AuditUpdate { from, to }
 }
 
 fn storage(place: Place<'_>) -> AuditStorage {

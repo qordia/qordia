@@ -26,6 +26,7 @@ const PLACES: [&str; 3] = [
 const MODULES: [&str; 3] = ["qordia.*", "acme.audit", "acme.*"];
 const MODULE_IDS: [&str; 3] = ["qordia.dock", "acme.audit", "acme.blotter"];
 const AGENTS: [&str; 2] = ["assistant", "prices"];
+const PROGRAMS: [&str; 3] = [r"C:\Tools\", r"C:\Tools\risk.exe", "publisher:Acme Ltd"];
 const SOURCES: [&str; 2] = [
     "https://registry.npmjs.org/@acme/",
     "https://modules.acme.example/audit.tgz",
@@ -72,6 +73,8 @@ fn level(keys: Vec<String>) -> impl Strategy<Value = Value> {
         ("AllowedAgentEndpoints", list(owned(&SOURCES))),
         ("AgentApprovals", one(&["read", "change"])),
         ("AgentStandingGrants", flag()),
+        ("NativeAppsEnabled", flag()),
+        ("AllowedNativeApps", list(owned(&PROGRAMS))),
         ("StateLocalMode", one(&["cache", "memory"])),
         ("AllowedStateServices", list(owned(&SOURCES))),
     ]
@@ -108,6 +111,14 @@ fn case() -> impl Strategy<Value = (Value, Value, &'static str, Option<Vec<u8>>)
     )
 }
 
+/// Whether a desk, `local` or not, may start one of three programs.
+fn starts(policies: &Policies, local: bool, pick: usize) -> bool {
+    let path = [r"C:\Tools\risk.exe", r"C:\Tools\other.exe", r"D:\risk.exe"][pick % 3];
+    let publisher = ["Acme Ltd", "Other Ltd"][pick % 2];
+    let rules = policies.native_apps(local);
+    rules.check(path, || Some(publisher.to_owned())).is_ok()
+}
+
 /// Every decision, for one desk, module and version, each true when it allows.
 fn decide(policies: &Policies, desk: &Url, signature: Option<&[u8]>, pick: usize) -> Vec<bool> {
     let id = module(MODULE_IDS[pick % 3]);
@@ -130,6 +141,7 @@ fn decide(policies: &Policies, desk: &Url, signature: Option<&[u8]>, pick: usize
         policies.check_agent(&app(AGENTS[pick % 2])).is_ok(),
         policies.agent_approvals() == AgentApprovals::Change,
         policies.agent_standing_grants(),
+        starts(policies, true, pick),
         policies.check_state_service(&source).is_ok(),
         policies.local_mode(LocalMode::Cache) == LocalMode::Cache,
     ]
@@ -149,6 +161,19 @@ proptest! {
         let (alone, other) = (decide(&levels(Some(machine), None)), decide(&levels(None, Some(user))));
         let wanted: Vec<bool> = alone.iter().zip(&other).map(|(a, b)| *a && *b).collect();
         prop_assert_eq!(both, wanted);
+    }
+
+    /// A desk from the network starts what the computer's policy lets it, less what the user's does not.
+    #[test]
+    #[cfg_attr(miri, ignore = "elliptic-curve arithmetic is too slow under miri")]
+    fn a_users_policy_lets_a_desk_from_the_network_start_nothing(
+        (machine, user, ..) in case(),
+        pick in 0..6_usize,
+    ) {
+        let both = starts(&levels(Some(machine.clone()), Some(user.clone())), false, pick);
+        let by_machine = starts(&levels(Some(machine), None), false, pick);
+        let by_user = starts(&levels(None, Some(user)), true, pick);
+        prop_assert_eq!(both, by_machine && by_user);
     }
 
     /// What `may_open` refuses no signature opens, and a desk opens unsigned exactly when no

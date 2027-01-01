@@ -87,6 +87,9 @@ pub(crate) fn desk_where(interop: &Value, tools: &[&str]) -> Manifest {
             app("prices", intents(prices)),
             app("orders", intents(orders)),
             risk,
+            app("sheet", json!({})),
+            { "appId": "sheet@acme.example", "title": "Sheet", "type": "native", "details": { "path": "sheet.exe" } },
+            { "appId": "excel@acme.example", "title": "Excel", "type": "native", "details": { "path": "excel.exe" } },
         ],
     });
     let at = Url::parse("file:///desk/qordia.json").unwrap();

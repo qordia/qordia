@@ -5,8 +5,8 @@ use std::path::Path;
 
 use qordia_audit::{AgentEvent, Auditor, Event, Failure};
 use qordia_core::{AppId, Classify, ErrorCode, Limit};
-use qordia_manifest::{LocalMode, Manifest, ModuleSource};
-use qordia_policy::{ModuleOrigin, Policies, PolicyError, PolicySource};
+use qordia_manifest::{LocalMode, Manifest, ModuleSource, is_file_here};
+use qordia_policy::{ModuleOrigin, NativeRules, Policies, PolicyError, PolicySource};
 use qordia_types::audit_event_v1::AuditPolicy;
 use semver::Version;
 use url::Url;
@@ -80,6 +80,15 @@ pub(crate) fn local_url(path: &Path, policies: &Policies) -> Result<Url, LoadErr
         return Err(unreadable(error));
     }
     Ok(given)
+}
+
+/// What the native apps of `manifest`'s desk may start, as `policies` say. The desk is on this computer if
+/// its manifest is a file here and its real path is known: behind any other may be a shared folder.
+#[must_use]
+pub fn native_rules(manifest: &Manifest, policies: &Policies) -> NativeRules {
+    let at = manifest.location();
+    let real = || real_file_url(&at.to_file_path().ok()?).ok();
+    policies.native_apps(is_file_here(at) && real().as_ref() == Some(at))
 }
 
 /// The signature beside the manifest at `manifest`, such as `qordia.json.jws`, or `None` when

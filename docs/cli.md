@@ -29,6 +29,7 @@ in its folder runs the CLI of its version.
 | `qordia doctor [--manifest <file>]` | Checks what desks need on this computer, and says the fix of what fails ([below](#checking-a-computer)). |
 | `qordia diagnostics [file] [--manifest <file or url>]` | Writes the zip of [diagnostics](telemetry.md) a desk's support asks for, with no desk opened. |
 | `qordia add app <name> [--template react\|vue\|svelte\|vanilla] [--no-install]` | Adds a web app, linked to the others over FDC3, from the template of its framework. |
+| `qordia add app <name> --native <path>` | Lists a program on the computer as a [native app](native-apps.md) of the desk. |
 | `qordia add module <name> [--no-install]` | Adds a web [module](modules.md), code the desk runs in a window of its own. |
 | `qordia add extension <name> [--node\|--rust\|--dotnet] [--no-install]` | Adds an [extension](manifest.md#extensions), a program the desk starts, from a template. |
 | `qordia add agent <name> [--template web\|node] [--provider ollama\|anthropic\|openai] [--no-install]` | Adds an [agent](agents.md) of your own, a page or a program, with the model it asks. See [write an agent](write-an-agent.md). |
@@ -113,6 +114,9 @@ what each setting it sets does, in the words of `schemas/policy.v1.json`.
 - The runtime the desk names, which it takes from npm or downloads if the cache lacks it, checked
   as [below](#the-runtime).
 - The desk's manifest, if there is one, as `qordia validate` checks it.
+- The program of each [native app](native-apps.md) of the desk: the runtime says where it found it, or why it
+  cannot start, such as that policy does not allow it. `qordia validate` cannot tell, as the computer that
+  runs your CI rarely has the program.
 
 It says the fix of each that fails, and exits with 1 if one does.
 

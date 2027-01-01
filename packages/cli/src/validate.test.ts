@@ -64,6 +64,19 @@ describe('qordia validate', () => {
       text: `${manifest} has no problems.`,
     });
   });
+
+  it('says what tells whether the native apps of a desk start', async () => {
+    const manifest = write({
+      'qordia.json': `{
+  "platform": { "id": "d", "name": "D" },
+  "apps": [{ "appId": "excel", "title": "Excel", "type": "native", "details": { "path": "excel.exe" } }]
+}
+`,
+    });
+    const { ok, text } = await validation({ manifest });
+    expect(ok).toBe(true);
+    expect(text).toMatch(/has no problems\.\n.*qordia doctor/);
+  });
 });
 
 describe('qordia validate --policy', () => {

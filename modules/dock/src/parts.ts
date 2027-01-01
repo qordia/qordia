@@ -88,6 +88,9 @@ main.q-dock-side > .q-dock-grip { width: auto; height: 20px; }
   border-radius: 2px;
 }
 .q-dock-tile[data-open='several']::after, [data-open='several'] > .q-dock-face::after { width: 20px; }
+/* An app that cannot start here, which the user may still try. */
+.q-dock-tile[data-unavailable], .q-dock-open[data-unavailable] { color: ${tokenVar('color.textMuted')}; }
+[data-unavailable] img { opacity: 0.4; filter: grayscale(1); }
 /* The Sign out button covers the tile before its own, so none moves from under the pointer. */
 .q-dock-session { position: relative; }
 .q-dock-confirm {

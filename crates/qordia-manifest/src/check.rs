@@ -292,7 +292,7 @@ fn workspace(
     for (j, entry) in record.apps.iter().enumerate() {
         if !known.contains(entry.app_id.as_str()) {
             let problem = format!("`{}` is not the appId of a web app in `apps`", entry.app_id);
-            let fix = "use the appId of a web app in this manifest: an app of `type` `other` has no window";
+            let fix = "use the appId of a web app in this manifest: the desk opens no window of any other";
             issues.push(Issue::new(at(&format!("apps[{j}].appId")), problem, fix));
         }
         // An app id that fails to parse is reported once, at the app itself.

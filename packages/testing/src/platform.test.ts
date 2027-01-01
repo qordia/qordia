@@ -68,12 +68,29 @@ describe('windows', () => {
   });
 });
 
+describe('a native app', () => {
+  it('is listed with why it cannot start on a test desk, which starts no programs', async () => {
+    const details = { path: 'C:\\Tools\\risk.exe' };
+    const risk = { appId: 'risk', title: 'Risk', type: 'native' as const, details };
+    const desk = await createDesk({ ...manifest, apps: [...manifest.apps, risk] });
+    const { windows } = await desk.connect('chart');
+
+    const listed = await windows.apps();
+    const { native, unavailable } = listed.find(({ appId }) => appId === 'risk') ?? {};
+    expect(native).toBe(true);
+    const refused = { name: 'QordiaError', code: 'unavailable', message: unavailable };
+    await expect(windows.open('risk')).rejects.toMatchObject(refused);
+    expect(listed.find(({ appId }) => appId === 'chart')).not.toHaveProperty('native');
+  });
+});
+
 describe('the state of a window', () => {
   it('minimises, maximises and restores a window, which says so', async () => {
     const { chart } = await apps();
     const size = { width: 300, height: 500 };
-    const { instanceId, state } = await chart.windows.open('blotter', { size });
-    expect(state).toBe('normal');
+    const opened = await chart.windows.open('blotter', { size });
+    expect(opened).toMatchObject({ state: 'normal' });
+    const { instanceId } = opened;
     const heard: string[] = [];
     await chart.events.on('window.stateChanged', ({ window }) => heard.push(window.state));
 
@@ -121,8 +138,9 @@ describe('windows that belong together', () => {
       size,
       snapTo: { instanceId: a, side: 'bottom' },
     });
-    expect(opened.position.x).toBe(300);
-    expect(new Set(opened.snapped)).toEqual(new Set([a, b]));
+    const below = await at(opened.instanceId);
+    expect(below?.position.x).toBe(300);
+    expect(new Set(below?.snapped)).toEqual(new Set([a, b]));
 
     await chart.windows.unsnap(b);
     expect((await at(b))?.snapped).toEqual([]);
@@ -144,7 +162,7 @@ describe('windows that belong together', () => {
     expect(await at(b)).toMatchObject({ shown: false });
 
     const opened = await chart.windows.open('blotter', { tabWith: a });
-    expect(opened.tabs).toEqual([b, a, opened.instanceId]);
+    expect(opened).toMatchObject({ tabs: [b, a, opened.instanceId] });
     await chart.windows.untab(a, { x: 7, y: 8 });
     expect(await at(a)).toMatchObject({ position: { x: 7, y: 8 }, tabs: [], shown: true });
   });

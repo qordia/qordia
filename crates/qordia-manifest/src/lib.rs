@@ -8,6 +8,7 @@
 
 mod agents;
 mod apps;
+mod arguments;
 mod auth;
 mod categories;
 mod check;
@@ -24,9 +25,11 @@ mod listing;
 mod location;
 mod model;
 mod modules;
+mod native;
 mod package;
 mod place;
 mod route;
+mod source;
 mod state;
 mod strings;
 mod team;
@@ -40,6 +43,7 @@ use url::Url;
 
 pub use agents::{check_unmarked, intent_tool, is_tool_name, is_unseen};
 pub use apps::for_modules_only;
+pub use arguments::{ArgumentsError, join_arguments, split_arguments};
 pub use categories::Category;
 pub use check::{
     is_exact_version, is_identifier, is_module_id, is_platform_id, key_path, not_blank, short_name,
@@ -56,18 +60,20 @@ pub use integrity::Integrity;
 pub use intents::{check_contexts, check_intents};
 pub use location::{Base, NetworkRefusal, check_network, is_loadable};
 pub use model::{
-    App, AppSource, Auth, Listing, Manifest, Platform, RemoteState, Roles, State, Workspace,
-    WorkspaceId, WorkspaceKind,
+    App, Auth, Listing, Manifest, Platform, RemoteState, Roles, State, Workspace, WorkspaceId,
+    WorkspaceKind,
 };
 pub use modules::{FIRST_PARTY, INSPECTOR, ships_with_runtime};
+pub use native::{Native, NativePath, ProgramRefusal, WindowsFolder, check_program};
 pub use package::package_file;
 pub use place::{
-    has_user, hides_separator, inside, is_plain_name, is_plain_path, is_this_computer,
+    has_user, hides_separator, inside, is_file_here, is_plain_name, is_plain_path, is_this_computer,
 };
 pub use qordia_types::manifest_v1::{
     DeskWindows, EndpointKind, KeyHeader, LocalMode, ModeChoice, Permission,
 };
 pub use route::RouteRefusal;
+pub use source::AppSource;
 pub use team::{DeskTeam, TeamDefaults, TeamFile, parse_team};
 pub use theme::DeskTheme;
 pub use window::window_size;

@@ -26,7 +26,7 @@ mod retries;
 pub mod fakes;
 
 pub use app::{
-    App, AppId, AppKey, Approval, ApprovalId, Instance, InstanceId, Scope, ScopeKind,
+    App, AppId, AppKey, Approval, ApprovalId, Instance, InstanceId, Scope, ScopeKind, find_app,
     without_directory,
 };
 pub use backoff::backoff;

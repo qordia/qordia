@@ -1,9 +1,14 @@
-//! UTF-16 strings to and from the system.
+//! UTF-16 strings to and from the system, and the sizes it is told.
 
 use windows_sys::Win32::Foundation::GlobalFree;
 
 /// The longest string the system hands back that is read, in UTF-16 units.
 const MOST_UNITS: usize = 1 << 16;
+
+/// The size of `T` in bytes, as the system's structures name their own.
+pub(crate) fn bytes_of<T>() -> u32 {
+    u32::try_from(size_of::<T>()).unwrap_or(u32::MAX)
+}
 
 /// `text` with a NUL after it, or `None` when it holds one already.
 pub(crate) fn wide(text: &str) -> Option<Vec<u16>> {

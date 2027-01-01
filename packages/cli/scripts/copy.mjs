@@ -5,8 +5,8 @@ import { cpSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:f
 import { join } from 'node:path';
 
 const BUILT = /[\\/](?:node_modules|target|bin|obj|dist)$/;
-/** What the site leaves out of the docs: the SDK reference, which is HTML, and the plan of work. */
-const NOT_PAGES = /[\\/]docs[\\/](?:api|BUILD_PLAN\.md)$/;
+/** What the site leaves out of the docs: the SDK reference, which is HTML, and the plans of work. */
+const NOT_PAGES = /[\\/]docs[\\/](?:api|(?:BUILD|NATIVE_APPS)_PLAN\.md)$/;
 
 for (const folder of ['templates', 'docs', 'schemas'])
   rmSync(folder, { recursive: true, force: true });

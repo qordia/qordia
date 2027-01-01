@@ -24,6 +24,7 @@ export {
   type StateScope,
   type Size,
   type SnapTo,
+  type StartedApp,
   type ThemeMode,
   type ThemeState,
   type User,

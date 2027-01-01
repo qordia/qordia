@@ -25,6 +25,8 @@
       <string id="AllowedModuleRegistries_Explain">The URLs modules may be downloaded from: a module's .tgz, or a module served from a folder URL. One ending in / allows its whole folder.</string>
       <string id="AllowedModules">Modules desks may run</string>
       <string id="AllowedModules_Explain">The ids of the modules desks may run, such as qordia.dock, or a prefix such as acme.* for every module whose id starts with acme.</string>
+      <string id="AllowedNativeApps">Programs desks may start</string>
+      <string id="AllowedNativeApps_Explain">The programs that desks may start as native apps: the full path of an .exe, a folder ending in \, for every program in it and below it, or publisher: and the name that a valid signature's certificate is issued to, as the Digital Signatures tab of the file's properties shows it. Prefer a publisher for a folder that users can write to. When not set, a desk from a file on this computer starts what its manifest lists. A desk from a URL or a share starts a program only when the computer's policy lists it here and also sets AllowedManifestUrls or RequireSignedManifest. A user's list only narrows the computer's.</string>
       <string id="AllowedRuntimeVersions">Qordia versions allowed</string>
       <string id="AllowedRuntimeVersions_Explain">The versions of Qordia that may run, as a semver range such as &gt;=0.4, &lt;0.6. Any other version refuses to start. A pre-release counts as its release.</string>
       <string id="AllowedStateServices">State services desks may use</string>
@@ -63,6 +65,8 @@
       <string id="LockedSettings_Explain">Settings users may not change: each the id of a setting, its module's id then its name, such as qordia.desk.themeMode for the user's light or dark mode, the id of a command, such as qordia.launcher.show, for its key, or a prefix such as qordia.dock.* for every setting and command of the dock. A locked setting has the team's value, else the desk's, else its default, and a locked command the key the team, the desk or its module gives it; the value or key a user gave is kept but not used, and a change through the SDK is refused. Users cannot choose a theme or change its tokens, so a desk's brand needs no lock. What the computer's policy and the user's lock are both locked. A list, or an entry of it, that cannot be read locks every setting.</string>
       <string id="ManifestSigningKeys">Keys that sign desks</string>
       <string id="ManifestSigningKeys_Explain">The public keys whose signatures make a desk trusted, each a P-256 JSON Web Key with a kid, on one line, as qordia manifest keygen prints it. A signed desk opens from the place its signature names.</string>
+      <string id="NativeAppsEnabled">Let desks start programs</string>
+      <string id="NativeAppsEnabled_Explain">When disabled, desks start no native apps: programs on this computer that a desk's manifest lists beside its web apps. They stay in the dock and the launcher, marked as unavailable.</string>
       <string id="OfflineGraceMinutes">Minutes a desk works offline</string>
       <string id="OfflineGraceMinutes_Explain">How long, in minutes, a desk keeps working when it cannot reach its identity provider, as when the network or a proxy is down, counted from when the provider last confirmed the session. Once this time is over and the provider has then been out of reach for a minute, the session expires, and the user signs in again once the provider answers. A desk that starts after this time asks the user to sign in too. A running desk that reaches its provider never locks for this. The desk checks 5 minutes before this time is over, and no more often than every 5 minutes: at 0, every restart asks the user to sign in, and under 10 a restart may; under 5, a session may last up to 6 minutes without the provider. It limits as well how long ago the server of a signed desk last gave its manifest, for the desk to open from the copy kept of it while that server is down: at 0, no desk does. Not set: no limit.</string>
       <string id="RequireModuleIntegrity">Run only pinned modules</string>
@@ -106,6 +110,7 @@
       <presentation id="AllowedManifestUrls"><listBox refId="AllowedManifestUrls">Desks Qordia may open</listBox></presentation>
       <presentation id="AllowedModuleRegistries"><listBox refId="AllowedModuleRegistries">Where modules may download from</listBox></presentation>
       <presentation id="AllowedModules"><listBox refId="AllowedModules">Modules desks may run</listBox></presentation>
+      <presentation id="AllowedNativeApps"><listBox refId="AllowedNativeApps">Programs desks may start</listBox></presentation>
       <presentation id="AllowedRuntimeVersions"><textBox refId="AllowedRuntimeVersions"><label>Qordia versions allowed</label></textBox></presentation>
       <presentation id="AllowedStateServices"><listBox refId="AllowedStateServices">State services desks may use</listBox></presentation>
       <presentation id="AuditSinks"><listBox refId="AuditSinks">Where audit records go</listBox></presentation>

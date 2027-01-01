@@ -169,9 +169,9 @@ impl Runtime {
         apps.filter(move |app| admitted.has(app))
     }
 
-    /// The apps that a call can launch for the user: none that runs outside the desk.
+    /// The apps that a call can open for the user: none that only joins the desk from outside.
     pub(super) fn launchable(&self) -> impl Iterator<Item = &App> {
-        self.apps().filter(|app| app.source.has_windows())
+        self.apps().filter(|app| !app.source.joins())
     }
 
     /// Has the desk be as a user with `roles` has it. Whether they are other roles than before.

@@ -53,6 +53,7 @@ impl Runtime {
     /// Starts the desk. It goes on with the session of an earlier run, or asks the user to sign
     /// in. The host calls this once it can open windows. A headless desk opens none.
     pub fn start(&self) {
+        self.check_natives();
         if let Ok(mut broker) = self.broker() {
             let kept = self.ports.secrets.load(broker.entry());
             let kept = kept.inspect_err(|error| tracing::warn!(%error, "cannot read the session"));

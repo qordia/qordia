@@ -21,21 +21,29 @@ use serde_json::Value;
 
 use super::choosing::Chosen;
 
-/// An app of the desk: as FDC3 describes it, and the categories its manifest entry gives, which FDC3's
-/// metadata has no field for.
+/// An app of the desk: as FDC3 describes it, and what FDC3's metadata has no field for.
 #[derive(Clone, Debug, Serialize)]
 pub struct DeskApp {
     #[serde(flatten)]
     metadata: AppMetadata,
+    /// Those its manifest entry gives.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     categories: Vec<String>,
+    /// Whether it is a program on this computer.
+    #[serde(skip_serializing_if = "core::ops::Not::not")]
+    native: bool,
+    /// Why its program cannot start here, if so.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    unavailable: Option<String>,
 }
 
-impl From<&App> for DeskApp {
-    fn from(app: &App) -> Self {
+impl DeskApp {
+    pub(super) fn of(app: &App, unavailable: Option<String>) -> Self {
         Self {
             metadata: qordia_fdc3::app_metadata(app),
             categories: app.listing.categories.clone(),
+            native: app.source.is_native(),
+            unavailable,
         }
     }
 }
@@ -54,6 +62,8 @@ pub enum Answer {
     Manifest(Box<manifest_v1::App>),
     /// `launch_app` and `current_window`.
     Window(wire::WindowInfo),
+    /// `launch_app` for a native app.
+    Started(wire::StartedApp),
     /// `list_windows`.
     Windows(Vec<wire::WindowInfo>),
     /// `get_token`.

@@ -25,6 +25,12 @@ export const WHAT = [
     more: 'Or put your own in their place',
   },
   {
+    part: 'The programs you already have',
+    what: 'Excel or an in-house tool opens from the same dock as your web apps, and needs no changes either.',
+    href: '/docs/native-apps',
+    more: 'List one',
+  },
+  {
     part: 'An open standard between them',
     what: "Apps talk through FDC3 3.0, which FINOS looks after, so what you write isn't tied to us.",
     href: '/docs/fdc3',

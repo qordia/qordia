@@ -79,6 +79,9 @@ which Qordia refuses.
 `type` is one of:
 - `"web"`: the app opens in the desk's windows from `details.url`
   ([below](#where-an-app-loads-from)).
+- `"native"`: a program on the user's computer, such as Excel, that the desk starts from `details.path` with
+  `details.arguments`. See [native apps](native-apps.md) for its paths, its `native` field and which desks may
+  start one.
 - `"other"`: a program that runs outside the desk, such as a Node.js service, and joins it over
   the [local bridge](bridge.md). Its `details` is `{}`. The desk never starts it, and it has no window, so it
   takes none of `window`, `session`, `protection` and `theme`, and no layout opens it. While it

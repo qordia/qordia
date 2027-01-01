@@ -48,19 +48,16 @@ export async function packageShared(manifest: string, options: SharedOptions): P
   const bytes = readFileSync(manifest);
   const desk = await checked(manifest, bytes);
   const published = new URL(name, at ?? SOMEWHERE).href;
-  const { unreachable } = await checked(manifest, bytes, published, 'From a web server, ');
+  const there = await checked(manifest, bytes, published, 'From a web server, ');
   const out = resolve(options.out ?? join(dirname(manifest), 'dist', 'web'));
   const files = filesOf(manifest, desk, out);
   clearOut(out);
   for (const [from, to] of files) copy(from, to);
   writeFileSync(join(out, name), bytes);
-  const notes = [`Wrote the desk for a web server in ${out}: publish the folder as it is.`];
-  if (unreachable.length > 0) {
-    notes.push(
-      `From there its agents cannot call ${unreachable.join(', ')} of agents.endpoints: a desk from ` +
-        "a web server reaches no model or MCP server on its user's computer. An installer's does.",
-    );
-  }
+  const notes = [
+    `Wrote the desk for a web server in ${out}: publish the folder as it is.`,
+    ...cautions(there),
+  ];
   if (at === undefined) {
     notes.push('Give --url with where it will be, for the link that opens it there.');
     return notes;
@@ -70,6 +67,17 @@ export async function packageShared(manifest: string, options: SharedOptions): P
   }
   notes.push(...writeShortcuts(dirname(out), desk.id, published));
   return notes;
+}
+
+/** What a desk that opens from a web server cannot do there, or only where policy allows it. */
+function cautions({ unreachable, natives }: CheckedDesk): string[] {
+  const agents =
+    `From there its agents cannot call ${unreachable.join(', ')} of agents.endpoints: a desk from ` +
+    "a web server reaches no model or MCP server on its user's computer. An installer's does.";
+  const programs =
+    'From there its native apps start only on a computer whose policy lists their programs, in ' +
+    'AllowedNativeApps, and says which desks open.';
+  return [...(unreachable.length > 0 ? [agents] : []), ...(natives ? [programs] : [])];
 }
 
 /**
@@ -102,9 +110,9 @@ export async function checked(
 }
 
 /**
- * Each file the desk of `manifest` names, and each in the folders it names but what npm installed
- * and dotfiles such as `.env`, with where it goes in `out`. Fails on one that is not there, an app
- * whose folder is the desk's own, and an `out` inside one of them.
+ * Each file the desk of `manifest` names, and each in the folders it names but dotfiles such as `.env`
+ * and, except beside a program, what npm installed, with where it goes in `out`. Fails on one that is
+ * not there, an app whose folder is the desk's own, and an `out` inside one of them.
  */
 export function filesOf(manifest: string, desk: CheckedDesk, out: string): [string, string][] {
   const folder = dirname(manifest);
@@ -114,7 +122,8 @@ export function filesOf(manifest: string, desk: CheckedDesk, out: string): [stri
   for (const local of desk.local) {
     const from = checkedLocal(manifest, local, out);
     const to = join(out, relative(folder, from));
-    const below = local.url.endsWith('/') ? filesBelow(from, MOST_FILES, leftOut) : [''];
+    const skip = local.program ? isHidden : leftOut;
+    const below = local.url.endsWith('/') ? filesBelow(from, MOST_FILES, skip) : [''];
     for (const file of below) files.set(join(to, file), join(from, file));
     if (files.size > MOST_FILES) {
       throw new Error(`the desk's folders hold over ${String(MOST_FILES)} files`);
@@ -123,35 +132,40 @@ export function filesOf(manifest: string, desk: CheckedDesk, out: string): [stri
   return [...files].map(([to, from]) => [from, to]);
 }
 
-/** What is left out of a folder of the desk: what npm installed, and dotfiles such as `.env`. */
+/** What is left out of a folder of the desk: what npm installed, and what is hidden. */
 function leftOut(name: string): boolean {
-  return name.startsWith('.') || name === 'node_modules';
+  return isHidden(name) || name === 'node_modules';
+}
+
+/** Whether `name` is a dotfile's, such as `.env`, which may hold secrets. */
+function isHidden(name: string): boolean {
+  return name.startsWith('.');
 }
 
 /**
  * The path of the file or folder `local` of the desk of `manifest`, once it is there, it is not an
- * app's page in the desk's own folder, and `out` is not inside it.
+ * app's page or program in the desk's own folder, and `out` is not inside it.
  */
 function checkedLocal(
   manifest: string,
-  { path, url, page }: CheckedDesk['local'][number],
+  { path, url, entry }: CheckedDesk['local'][number],
   out: string,
 ) {
   const from = fileURLToPath(url);
-  const missing = page === undefined ? from : fileURLToPath(page);
-  if (!existsSync(missing)) throw new Error(notThere(manifest, path, missing, page !== undefined));
-  if (page !== undefined && resolve(from) === dirname(manifest)) {
+  const missing = entry === undefined ? from : fileURLToPath(entry);
+  if (!existsSync(missing)) throw new Error(notThere(manifest, path, missing, entry !== undefined));
+  if (entry !== undefined && resolve(from) === dirname(manifest)) {
     throw new Error(
-      `${path} of ${manifest} opens a page in the desk's own folder, so the app would be the ` +
-        'whole desk: build it into a folder of its own, such as apps/<app>/dist, and name that page',
+      `${path} of ${manifest} names a file in the desk's own folder, so the app would be the ` +
+        'whole desk: put the app in a folder of its own, such as apps/<app>/dist, and name it there',
     );
   }
   if (isInside(from, out)) throw new Error(`${out} is inside ${from}: name another with --out`);
   return from;
 }
 
-function notThere(manifest: string, path: string, missing: string, page: boolean): string {
-  const fix = page
+function notThere(manifest: string, path: string, missing: string, ofApp: boolean): string {
+  const fix = ofApp
     ? 'build the apps first, with `npm run build`, which `npm run package` runs'
     : 'put it there, or change the manifest';
   return `${path} of ${manifest} names ${missing}, which is not there: ${fix}`;

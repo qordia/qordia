@@ -51,7 +51,7 @@ impl ::std::convert::TryFrom<::std::string::String> for AgentApprovals {
         value.parse()
     }
 }
-///What IT allows Qordia to do on this computer, set by Group Policy, an MDM profile or /etc/qordia/policy.json. A setting narrows what Qordia may do: one that is not set allows everything it covers, and a user's policy can only narrow the computer's. The settings marked x-machine-only grant trust instead: they are read from the computer's policy only, and grant nothing when not set.
+///What IT allows Qordia to do on this computer, set by Group Policy, an MDM profile or /etc/qordia/policy.json. A setting narrows what Qordia may do: one that is not set allows everything it covers, and a user's policy can only narrow the computer's. AllowedNativeApps differs for a desk from the network, which starts no program unless the computer's policy lists it. The settings marked x-machine-only grant trust instead: they are read from the computer's policy only, and grant nothing when not set.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Default, Eq, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct Policy {
@@ -103,6 +103,12 @@ pub struct Policy {
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub allowed_modules: ::std::option::Option<Strings>,
+    ///The programs that desks may start as native apps: the full path of an .exe, a folder ending in \, for every program in it and below it, or publisher: and the name that a valid signature's certificate is issued to, as the Digital Signatures tab of the file's properties shows it. Prefer a publisher for a folder that users can write to. When not set, a desk from a file on this computer starts what its manifest lists. A desk from a URL or a share starts a program only when the computer's policy lists it here and also sets AllowedManifestUrls or RequireSignedManifest. A user's list only narrows the computer's.
+    #[serde(
+        rename = "AllowedNativeApps",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub allowed_native_apps: ::std::option::Option<Strings>,
     ///The versions of Qordia that may run, as a semver range such as >=0.4, <0.6. Any other version refuses to start. A pre-release counts as its release.
     #[serde(
         rename = "AllowedRuntimeVersions",
@@ -188,6 +194,12 @@ pub struct Policy {
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub manifest_signing_keys: ::std::option::Option<Strings>,
+    ///When disabled, desks start no native apps: programs on this computer that a desk's manifest lists beside its web apps. They stay in the dock and the launcher, marked as unavailable.
+    #[serde(
+        rename = "NativeAppsEnabled",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub native_apps_enabled: ::std::option::Option<bool>,
     ///How long, in minutes, a desk keeps working when it cannot reach its identity provider, as when the network or a proxy is down, counted from when the provider last confirmed the session. Once this time is over and the provider has then been out of reach for a minute, the session expires, and the user signs in again once the provider answers. A desk that starts after this time asks the user to sign in too. A running desk that reaches its provider never locks for this. The desk checks 5 minutes before this time is over, and no more often than every 5 minutes: at 0, every restart asks the user to sign in, and under 10 a restart may; under 5, a session may last up to 6 minutes without the provider. It limits as well how long ago the server of a signed desk last gave its manifest, for the desk to open from the copy kept of it while that server is down: at 0, no desk does. Not set: no limit.
     #[serde(
         rename = "OfflineGraceMinutes",

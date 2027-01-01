@@ -9,6 +9,8 @@ use windows_sys::Win32::UI::Shell::{
     APPBARDATA, SHAppBarMessage,
 };
 
+use crate::wide::bytes_of;
+
 /// The edge of a monitor an app bar keeps.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Edge {
@@ -94,7 +96,7 @@ fn register(window: usize) -> bool {
 /// The message for `window` along `edge` with `rc`. Its callback message is `WM_NULL`, which every
 /// window ignores.
 fn data(window: usize, edge: Edge, rc: Rect) -> APPBARDATA {
-    let size = u32::try_from(size_of::<APPBARDATA>()).unwrap_or(u32::MAX);
+    let size = bytes_of::<APPBARDATA>();
     let edge = match edge {
         Edge::Left => ABE_LEFT,
         Edge::Top => ABE_TOP,

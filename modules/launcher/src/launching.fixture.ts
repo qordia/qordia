@@ -10,8 +10,10 @@ import { expect, vi } from 'vitest';
 import manifest from '../qordia-module.json';
 import launcher from './index';
 
+type Desk = Parameters<typeof createDesk>[0];
+
 /** A desk whose blotter may save workspaces. */
-const desk: Parameters<typeof createDesk>[0] = {
+const desk: Desk = {
   platform: { id: 'test', name: 'Test' },
   apps: [
     {
@@ -46,9 +48,13 @@ export type Permission = ModuleInfo['permissions'][number];
  * A desk with the launcher and the audit module, where blotter is open and saved as the workspace
  * Morning, by `blotter`. `launched` lists each app the desk opened since, and `show` and `hide` watch the
  * launcher's window. The launcher asks for none of the permissions `withheld`, and the desk has the
- * strings and locale `given`.
+ * strings and locale `given`, and the apps `more`.
  */
-export async function launching(withheld: readonly Permission[] = [], given: DeskOptions = {}) {
+export async function launching(
+  withheld: readonly Permission[] = [],
+  given: DeskOptions = {},
+  more: Desk['apps'] = [],
+) {
   const own = manifest as ModuleManifest;
   const asks = (own.permissions ?? []).filter((asked) => !withheld.includes(asked));
   const launched: string[] = [];
@@ -66,16 +72,19 @@ export async function launching(withheld: readonly Permission[] = [], given: Des
       await commands.handle('acme.audit.show', audited);
     },
   });
-  const started = await createDesk(desk, {
-    ...given,
-    modules: [
-      { manifest: { ...own, permissions: asks }, definition: watched },
-      { manifest: audit, definition: handles },
-    ],
-    onLaunch: (appId) => {
-      launched.push(appId);
+  const started = await createDesk(
+    { ...desk, apps: [...desk.apps, ...more] },
+    {
+      ...given,
+      modules: [
+        { manifest: { ...own, permissions: asks }, definition: watched },
+        { manifest: audit, definition: handles },
+      ],
+      onLaunch: (appId) => {
+        launched.push(appId);
+      },
     },
-  });
+  );
   const blotter = await started.connect('blotter');
   await blotter.workspaces.save('Morning');
   if (!context) throw new Error('the launcher has not activated');

@@ -37,6 +37,7 @@ export type AuditType =
   | 'approval.answered'
   | 'app.launched'
   | 'app.closed'
+  | 'app.rejected'
   | 'window.unprotected'
   | 'page.failed'
   | 'runtime.restarted'
@@ -171,7 +172,7 @@ export interface AuditRecord {
    */
   tool?: AuditTool;
   /**
-   * The program that an agent runs in, outside the desk: `approval.asked` and `approval.answered` about letting it in, and `agent.connected`.
+   * The program that it is about. Of an agent, the one that it runs in, outside the desk: `approval.asked` and `approval.answered` about letting it in, and `agent.connected`. Of a native app, its own: `app.launched`, `app.closed` and `app.rejected`, never with its arguments.
    */
   program?: AuditProgram;
   /**
@@ -428,7 +429,7 @@ export interface AuditModel {
   durationMs: number;
 }
 /**
- * The program behind an agent's connection, as far as the desk can tell.
+ * A program on the computer, as far as the desk can tell.
  *
  * This interface was referenced by `AuditRecord`'s JSON-Schema
  * via the `definition` "AuditProgram".

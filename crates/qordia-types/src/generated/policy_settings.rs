@@ -18,7 +18,7 @@ pub enum Kind {
 }
 
 /// Every setting, by name.
-pub const SETTINGS: [(&str, Kind); 33] = [
+pub const SETTINGS: [(&str, Kind); 35] = [
     ("AgentApprovals", Kind::Text),
     ("AgentStandingGrants", Kind::Flag),
     ("AgentsEnabled", Kind::Flag),
@@ -27,6 +27,7 @@ pub const SETTINGS: [(&str, Kind); 33] = [
     ("AllowedManifestUrls", Kind::List),
     ("AllowedModuleRegistries", Kind::List),
     ("AllowedModules", Kind::List),
+    ("AllowedNativeApps", Kind::List),
     ("AllowedRuntimeVersions", Kind::Text),
     ("AllowedStateServices", Kind::List),
     ("AuditSinks", Kind::List),
@@ -41,6 +42,7 @@ pub const SETTINGS: [(&str, Kind); 33] = [
     ("DevToolsEnabled", Kind::Flag),
     ("LockedSettings", Kind::List),
     ("ManifestSigningKeys", Kind::List),
+    ("NativeAppsEnabled", Kind::Flag),
     ("OfflineGraceMinutes", Kind::Number { min: 0, max: 43200 }),
     ("RequireModuleIntegrity", Kind::Flag),
     ("RequireSignedManifest", Kind::Flag),
@@ -55,7 +57,7 @@ pub const SETTINGS: [(&str, Kind); 33] = [
 ];
 
 /// What each setting does, as the schema describes it.
-pub const DESCRIPTIONS: [(&str, &str); 33] = [
+pub const DESCRIPTIONS: [(&str, &str); 35] = [
     (
         "AgentApprovals",
         "What agents ask the person at the desk about before the desk does it. change: whatever changes something, such as opening an app. read: that, and each read too. When the computer's policy and the user's set it differently, read applies. Not set, as Disabled in the Group Policy editor leaves it: change.",
@@ -87,6 +89,10 @@ pub const DESCRIPTIONS: [(&str, &str); 33] = [
     (
         "AllowedModules",
         "The ids of the modules desks may run, such as qordia.dock, or a prefix such as acme.* for every module whose id starts with acme.",
+    ),
+    (
+        "AllowedNativeApps",
+        "The programs that desks may start as native apps: the full path of an .exe, a folder ending in \\, for every program in it and below it, or publisher: and the name that a valid signature's certificate is issued to, as the Digital Signatures tab of the file's properties shows it. Prefer a publisher for a folder that users can write to. When not set, a desk from a file on this computer starts what its manifest lists. A desk from a URL or a share starts a program only when the computer's policy lists it here and also sets AllowedManifestUrls or RequireSignedManifest. A user's list only narrows the computer's.",
     ),
     (
         "AllowedRuntimeVersions",
@@ -143,6 +149,10 @@ pub const DESCRIPTIONS: [(&str, &str); 33] = [
     (
         "ManifestSigningKeys",
         "The public keys whose signatures make a desk trusted, each a P-256 JSON Web Key with a kid, on one line, as qordia manifest keygen prints it. A signed desk opens from the place its signature names.",
+    ),
+    (
+        "NativeAppsEnabled",
+        "When disabled, desks start no native apps: programs on this computer that a desk's manifest lists beside its web apps. They stay in the dock and the launcher, marked as unavailable.",
     ),
     (
         "OfflineGraceMinutes",

@@ -153,9 +153,14 @@ windows-sys = { version = "0.61", features = [
     "Win32_Networking_WinSock",
     "Win32_Security_Authentication_Identity",
     "Win32_Security_Credentials",
+    "Win32_Security_Cryptography_Catalog",
+    "Win32_Security_Cryptography_Sip",
+    "Win32_Security_WinTrust",
+    "Win32_Storage_FileSystem",
     "Win32_Storage_Xps",
     "Win32_System_Com",
     "Win32_System_Diagnostics_Debug",
+    "Win32_System_JobObjects",
     "Win32_System_SystemServices",
     "Win32_System_Threading",
     "Win32_UI_Shell",
@@ -173,7 +178,7 @@ minidumper-child = "0.7"
 # Names the computer and its system in audit records; on Windows the account comes from the token.
 sysinfo = { version = "0.40", default-features = false, features = ["system"] }
 whoami = "2"
-winsafe = { version = "0.0.29", features = ["advapi", "dwm", "user"] }
+winsafe = { version = "0.0.29", features = ["advapi", "dwm", "shell", "user"] }
 # Makes a webview as Tauri does, at the version it uses, for the test of lending one's page (ADR 0030).
 wry = { version = "0.58", default-features = false }
 # Reads certificates: that a CA in policy is one, and a client certificate's validity and usage.

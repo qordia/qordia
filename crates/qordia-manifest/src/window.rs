@@ -1,34 +1,19 @@
-//! An app's windows: their size and session, what users may take out of them, and the fields of a
-//! window that an app of `type` `other`, which has none, may not give.
+//! An app's windows: their size and session, and what users may take out of them.
 
-use qordia_types::manifest_v1::{self as record, AppProtection};
+use qordia_types::manifest_v1::{self as record, AppProtection, AppType};
 use qordia_windows::{Kind, Protection, Size};
 
 use crate::check::given_name;
 use crate::error::{Issue, Issues};
-use crate::model::{App, AppSource};
+use crate::model::App;
 
-/// The size of the app's windows, once its window and session are checked. An app of `type`
-/// `other` has no windows, so each of a window's fields it gives is an issue.
+/// The size of the app's windows, once its window and session are checked.
 pub(crate) fn windows(
     record: &record::App,
-    source: Option<&AppSource>,
     at: &impl Fn(&str) -> String,
     issues: &mut Issues,
 ) -> Option<Size> {
-    if source == Some(&AppSource::Bridge) {
-        let windowed = [
-            ("window", record.window.is_some()),
-            ("session", record.session.is_some()),
-            ("protection", record.protection.is_some()),
-            ("theme", record.theme.is_some()),
-        ];
-        for (field, given) in windowed {
-            if given {
-                let problem = format!("an app of `type` `other` has no windows, so no `{field}`");
-                issues.push(Issue::new(at(field), problem, "remove it"));
-            }
-        }
+    if record.type_ != AppType::Web {
         return Some(Size::DEFAULT);
     }
     let window = record.window.clone().unwrap_or_default();

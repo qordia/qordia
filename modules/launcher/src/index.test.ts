@@ -144,6 +144,17 @@ describe('the launcher, in the user’s locale', () => {
   });
 });
 
+describe('a native app in the launcher', () => {
+  it('says why it cannot start', async () => {
+    const details = { path: 'C:\\Tools\\risk.exe' };
+    const risk = { appId: 'risk', title: 'Risk', type: 'native' as const, details };
+    const { context } = await launching([], {}, [risk]);
+    await show(context);
+    // The test desk starts no programs.
+    expect(listed()).toContainEqual(expect.stringMatching(/^Risk \(App, unavailable: .+\)$/));
+  });
+});
+
 describe('what the user picks in the launcher', () => {
   it('restores a workspace and runs a command', async () => {
     const { context, launched, audited } = await launching();

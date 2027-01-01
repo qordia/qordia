@@ -10,6 +10,10 @@ export const english = {
   apps: 'Apps',
   appOpen: '{app}, open',
   appWindows: '{app}, {count} windows open',
+  /** A native app whose program cannot start on this computer. */
+  appUnavailable: '{app}, unavailable: {reason}',
+  /** The title of a notification, which then says why. */
+  notOpened: '{app} did not open',
   windowsOf: 'Windows of {app}',
   windowOfApp: '{app}, window {number}',
   newWindow: 'New window of {app}',

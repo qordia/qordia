@@ -232,8 +232,32 @@
         },
         "agent": {
           "$ref": "#/definitions/AppAgent"
+        },
+        "native": {
+          "$ref": "#/definitions/AppNative"
         }
       }
+    },
+    "AppNative": {
+      "title": "AppNative",
+      "description": "How the desk runs an app of `type` `native`, and only one.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "instances": {
+          "$ref": "#/definitions/NativeInstances"
+        },
+        "closeWithDesk": {
+          "description": "Whether it ends with the desk. Defaults to false: it runs on when the user quits the desk or signs out. If true, the desk then asks its windows to close, as Task Manager does, and ends it if it still runs after 10 seconds.",
+          "type": "boolean"
+        }
+      }
+    },
+    "NativeInstances": {
+      "title": "NativeInstances",
+      "description": "How often the program runs at once. `many`, the default: each time the user opens it, it starts again. `one`: the one that this desk started comes to the front.",
+      "type": "string",
+      "enum": ["many", "one"]
     },
     "AppAgent": {
       "title": "AppAgent",
@@ -523,12 +547,16 @@
         {
           "description": "A program that runs outside the desk, such as a Node.js service, and joins it over the local bridge with `@qordia/node`. The desk never starts it, so its `details` is `{}`, and it has no `window`, `session`, `protection` or `theme`.",
           "const": "other"
+        },
+        {
+          "description": "A program installed on this computer, or in the desk's folder, that the desk starts, on Windows. It opens its own windows, which the desk does not draw, so it has no `window`, `session`, `protection`, `theme` or `agent`, and no workspace opens it. Machine policy may say which start.",
+          "const": "native"
         }
       ]
     },
     "AppDetails": {
       "title": "AppDetails",
-      "description": "Where the app comes from: a web app gives the `url` it loads from, and an app of `type` `other` gives nothing, as `{}`.",
+      "description": "Where the app comes from: a web app gives the `url` it loads from, an app of `type` `native` the `path` of its program, and an app of `type` `other` nothing, as `{}`.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -536,6 +564,14 @@
           "description": "For a web app, and only for one: an absolute https URL (or http on localhost), or a path relative to this manifest. When the manifest is a local file, a relative path names the entry page of a static bundle folder, which the runtime serves itself with no web server.",
           "type": "string",
           "format": "uri-reference"
+        },
+        "path": {
+          "description": "For a native app, and only for one: its program, an `.exe`, in one of three ways. An absolute path on a drive, which may start with `%ProgramFiles%`, `%ProgramFiles(x86)%` or `%LocalAppData%`. A path relative to this manifest, such as `./tools/risk.exe`, when the manifest is a local file: the program stays in its folder. Or a name alone, such as `excel.exe`, that its installer registered for every user of the computer. No script, shortcut or shell starts, nor anything on a network path.",
+          "type": "string"
+        },
+        "arguments": {
+          "description": "For a native app: what its program starts with, as one line that is split where Windows' programs split theirs. `/desk \"New York\"` is two arguments. At most 4096 bytes and 64 arguments. Nothing in it is replaced, and no page can change it.",
+          "type": "string"
         }
       }
     },

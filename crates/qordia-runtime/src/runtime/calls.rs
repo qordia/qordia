@@ -3,18 +3,18 @@
 use qordia_agents::{Act, Grant};
 use qordia_auth::{AppScopes, check_scopes};
 use qordia_core::{AppId, InstanceId};
-use qordia_manifest::App;
+use qordia_manifest::{App, AppSource, Native};
 use qordia_permissions::{Command, Denied, Principal, check_command, check_sign_in};
 use qordia_types::fdc3::AppIntent;
 use qordia_types::reserved_edge_v1::ReservedEdge;
 use qordia_windows::WindowError;
-use qordia_workspace::Key;
+use qordia_workspace::{Key, UserKey};
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
 use super::Runtime;
 use super::agents::Sent;
-use super::answers::{Answer, DeskApp, Reply};
+use super::answers::{Answer, Reply};
 use super::caller::Caller;
 use super::opening::Start;
 use super::publishing::TeamChange;
@@ -51,6 +51,8 @@ enum Next {
     Answer(Answer),
     /// Answer with this instance's window, once it is open.
     Describe(InstanceId),
+    /// Have this native app run for this user, and answer once it does.
+    Start(UserKey, AppId, Native),
     /// Answer with an access token, once the provider gives one.
     Token(AppScopes),
     /// Answer once the user has signed in.
@@ -127,6 +129,7 @@ impl Runtime {
         match next {
             Ok(Next::Answer(answer)) => reply(Ok(answer)),
             Ok(Next::Describe(instance)) => self.describe(instance, reply),
+            Ok(Next::Start(user, app, native)) => self.start_native(user, app, &native, reply),
             Ok(Next::Token(scopes)) => {
                 self.get_token(scopes, reply);
             }
@@ -169,13 +172,15 @@ impl Runtime {
         let all = args;
         let args: Args = read(all)?;
         match command {
-            Command::ListApps => {
-                let apps = self.launchable().map(DeskApp::from);
-                Ok(Next::Answer(Answer::Apps(apps.collect())))
-            }
+            Command::ListApps => Ok(Next::Answer(Answer::Apps(self.desk_apps(me)))),
             Command::ListCategories => Ok(Next::Answer(Answer::Categories(self.categories()))),
             Command::LaunchApp => {
                 let app = AppId::parse(&need(args.app_id, "appId")?)?;
+                let listed = self.app(&app)?;
+                if let AppSource::Native(native) = &listed.source {
+                    let user = self.starts_native(all)?;
+                    return Ok(Next::Start(user, app, native.clone()));
+                }
                 let start = Start {
                     by: self.agent_of(me),
                     ..self.start_of(me, who, &app, all)?

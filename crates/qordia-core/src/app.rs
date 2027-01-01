@@ -37,6 +37,18 @@ pub fn without_directory(app_id: &str) -> &str {
     app_id.split_once('@').map_or(app_id, |(name, _)| name)
 }
 
+/// The one of `apps`, whose ids `id_of` gives, that `app_id` names. An id with its directory and one
+/// without name the same app, unless another app has exactly the id asked for.
+pub fn find_app<'a, T>(apps: &'a [T], id_of: impl Fn(&T) -> &AppId, app_id: &str) -> Option<&'a T> {
+    let find = |same: fn(&str, &str) -> bool| {
+        let mut apps = apps.iter();
+        apps.find(|app| same(id_of(app).as_str(), app_id))
+    };
+    find(|id, wanted| id == wanted).or_else(|| {
+        find(|id, wanted| without_directory(id) == wanted || id == without_directory(wanted))
+    })
+}
+
 /// Marker for [`Scope`].
 pub enum ScopeKind {}
 impl IdKind for ScopeKind {
@@ -112,6 +124,17 @@ mod tests {
 
     fn key(raw: &str) -> Result<AppKey, CoreError> {
         AppKey::of(&AppId::parse(raw).unwrap())
+    }
+
+    #[test]
+    fn an_app_is_found_with_its_directory_or_without_and_by_its_exact_id_first() {
+        let apps = ["chart@acme.example", "news", "chart"].map(|id| AppId::parse(id).unwrap());
+        let found = |id| find_app(&apps, |app| app, id).map(AppId::as_str);
+        assert_eq!(found("chart"), Some("chart"));
+        assert_eq!(found("chart@acme.example"), Some("chart@acme.example"));
+        assert_eq!(found("news@acme.example"), Some("news"));
+        assert_eq!(find_app(&apps[..1], |app| app, "chart"), Some(&apps[0]));
+        assert_eq!(found("orders"), None);
     }
 
     #[test]

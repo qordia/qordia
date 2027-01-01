@@ -6,13 +6,13 @@ use qordia_agents::OutsideRequest;
 use qordia_core::{AppId, InstanceId, lock};
 use qordia_fdc3::fakes::RecordingTransport;
 use qordia_fdc3::{AgentMessage, Transport};
-use qordia_manifest::Hotkey;
+use qordia_manifest::{Hotkey, Native};
 use qordia_types::PlatformError;
 use serde_json::Value;
 
 use crate::events::{Bridge, Event, EventSink, Hotkeys, SystemNotifier};
 use crate::outbound::{Credential, Outbound, OutboundId};
-use crate::processes::{Ended, Processes, Program};
+use crate::processes::{Became, Ended, News, Processes, Program};
 
 /// Records every event, as pages get it, with the instances that may hear of it.
 #[derive(Debug, Default)]
@@ -138,8 +138,9 @@ impl Bridge for RecordingBridge {
     }
 }
 
-/// Processes that run nothing: each start is recorded and given the next pid, from 1001, and each
-/// process ends when the test says or once it is stopped.
+/// Processes that run nothing. Each start of an extension is recorded and given the next pid, from
+/// 1001, and ends when the test says or once it is stopped. What is asked for native apps is recorded,
+/// and what becomes of them is what the test says.
 #[derive(Debug, Default)]
 pub struct FakeProcesses(Mutex<Launched>);
 
@@ -148,14 +149,47 @@ struct Launched {
     /// Each start, by extension id, and its pid.
     started: Vec<(String, u32)>,
     stopped: Vec<u32>,
-    ended: Vec<Ended>,
+    news: Vec<News>,
+    asked: Vec<AskedNative>,
     /// Why starts fail, while they do.
     refused: Option<String>,
     /// Whether the desk's bridge is open.
     ready: bool,
 }
 
+/// Something the [`Processes`] port was asked for about a native app.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum AskedNative {
+    /// [`Processes::check`].
+    Check(AppId),
+    /// [`Processes::begin`].
+    Begin(InstanceId, Native),
+    /// [`Processes::front`].
+    Front(InstanceId),
+    /// [`Processes::ask_to_close`], and whether anew.
+    Close(InstanceId, bool),
+    /// [`Processes::end`].
+    End(InstanceId),
+}
+
 impl FakeProcesses {
+    /// What was asked about native apps since the last look.
+    pub fn asked(&self) -> Vec<AskedNative> {
+        core::mem::take(&mut lock(&self.0).asked)
+    }
+
+    /// The program of `app` cannot start as `why` says, or can.
+    pub fn found(&self, app: &AppId, why: Option<&str>) {
+        let why = why.map(str::to_owned);
+        lock(&self.0).news.push(News::Checked(app.clone(), why));
+    }
+
+    /// The native app that runs as `instance` `became` this.
+    pub fn becomes(&self, instance: &InstanceId, became: Became) {
+        let news = News::Native(instance.clone(), became);
+        lock(&self.0).news.push(news);
+    }
+
     /// The desk's bridge opens, so programs may start.
     pub fn open(&self) {
         lock(&self.0).ready = true;
@@ -173,7 +207,9 @@ impl FakeProcesses {
 
     /// The process `pid` ends, with `code` if given.
     pub fn end(&self, pid: u32, code: Option<i32>) {
-        lock(&self.0).ended.push(Ended { pid, code });
+        lock(&self.0)
+            .news
+            .push(News::Extension(Ended { pid, code }));
     }
 
     /// Starts fail as `why` says from now on, or succeed again with `None`.
@@ -200,10 +236,36 @@ impl Processes for FakeProcesses {
     fn stop(&self, pid: u32) {
         let mut processes = lock(&self.0);
         processes.stopped.push(pid);
-        processes.ended.push(Ended { pid, code: None });
+        processes
+            .news
+            .push(News::Extension(Ended { pid, code: None }));
     }
 
-    fn ended(&self) -> Vec<Ended> {
-        core::mem::take(&mut lock(&self.0).ended)
+    fn check(&self, app: &AppId, _: &Native) {
+        lock(&self.0).asked.push(AskedNative::Check(app.clone()));
+    }
+
+    fn begin(&self, instance: &InstanceId, native: &Native) {
+        let begin = AskedNative::Begin(instance.clone(), native.clone());
+        lock(&self.0).asked.push(begin);
+    }
+
+    fn front(&self, instance: &InstanceId) {
+        lock(&self.0)
+            .asked
+            .push(AskedNative::Front(instance.clone()));
+    }
+
+    fn ask_to_close(&self, instance: &InstanceId, anew: bool) {
+        let close = AskedNative::Close(instance.clone(), anew);
+        lock(&self.0).asked.push(close);
+    }
+
+    fn end(&self, instance: &InstanceId) {
+        lock(&self.0).asked.push(AskedNative::End(instance.clone()));
+    }
+
+    fn news(&self) -> Vec<News> {
+        core::mem::take(&mut lock(&self.0).news)
     }
 }

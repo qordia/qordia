@@ -36,7 +36,7 @@ names Qordia's way for each job that such code does, and says **not yet** where 
 | Change a notification, or take it back | **Not yet** |
 | Keys of one app | [The page's own `keydown`](#keys) |
 | Keys that work in every window of the desk | [A module's command](#keys) |
-| Start a program on the computer | [An extension](#programs) |
+| Start a program on the computer | [A native app](#programs), which the user or an app opens |
 | Save a file | [The page's own download](#files), which the window shows in a list |
 | Find out whether the app runs in a container | [`fdc3.getInfo`](#which-desk-the-app-is-on) |
 | Open a window with `window.open`, or a link with `target="_blank"` | **Not yet**: nothing opens. For a view of the app, use `windows.open` with a `route` |
@@ -186,8 +186,20 @@ has the keyboard.
 
 ## Programs
 
-A page starts no program. An [extension](manifest.md#extensions) is a program that the desk starts and
-stops, in any language. It listens for an intent, so that any app can ask it:
+A program that is already on the computer, such as Excel or an in-house tool, goes in `apps` as a
+[native app](native-apps.md). The user opens it from the dock like any other, and an app does so with
+`windows.open(appId)`:
+
+```json
+{ "appId": "risk", "title": "Risk Monitor", "type": "native",
+  "details": { "path": "%ProgramFiles%\\Acme\\Risk\\Risk.exe", "arguments": "/desk london" } }
+```
+
+The path and the arguments are the manifest's alone: no page gives a program or an argument to start. The desk
+does not have the program's windows, so layouts do not keep them yet.
+
+A program that you write to work with the desk can be an [extension](manifest.md#extensions). The desk starts
+and stops it, and it listens for an intent, so that any app can ask it:
 
 ```js
 // In a Node.js extension, which `npx qordia add extension opener --node` writes.
@@ -221,7 +233,8 @@ printing.
 | Where they are, and what is a tab of what | A workspace that you save on the desk and publish, named in `state.defaults.workspace` |
 | Colours, fonts and the look of title bars | `theme` |
 | Who may sign in, and where | `auth`, and `roles` for apps that only some users get |
-| Programs to start | `extensions` |
+| Programs to start | `apps`, with `"type": "native"` |
+| Services of your own that run with it | `extensions` |
 | Keys for all of its windows, and items in the tray's menu | `modules` |
 | The version of the container | `runtime.version` |
 | Scripts to run in every page | Nothing. A page imports what it needs |

@@ -3,7 +3,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use qordia_core::AppId;
+use qordia_core::{AppId, find_app};
 use qordia_manifest::{App, Endpoint, endpoint_tool, intent_tool};
 use qordia_types::agent_tool_v1::AgentTool;
 use qordia_types::manifest_v1::{DeskTool, IntentTool, ToolRisk};
@@ -145,19 +145,32 @@ impl Tool {
     }
 }
 
-/// The tools of a desk, and its endpoints.
+/// Whether agents may open `app`: none starts a program on the computer.
+#[must_use]
+pub const fn may_open(app: &App) -> bool {
+    !app.source.is_native()
+}
+
+/// The tools of a desk, its apps and its endpoints.
 #[derive(Debug)]
 pub struct Catalogue {
     tools: BTreeMap<String, Tool>,
+    /// The apps, each with whether agents may open it.
+    apps: Vec<(AppId, bool)>,
     endpoints: Vec<Endpoint>,
 }
 
 impl Catalogue {
     /// The desk's own tools, the intents that `apps` mark, and the tools of `endpoints`.
     #[must_use]
-    pub fn new<'a>(apps: impl IntoIterator<Item = &'a App>, endpoints: &[Endpoint]) -> Self {
+    pub fn new<'a>(
+        apps: impl IntoIterator<Item = &'a App, IntoIter: Clone>,
+        endpoints: &[Endpoint],
+    ) -> Self {
+        let apps = apps.into_iter();
+        let opened = apps.clone().map(|app| (app.id.clone(), may_open(app)));
         let desk = DESK.map(Tool::desk);
-        let intents = apps.into_iter().flat_map(|app| {
+        let intents = apps.flat_map(|app| {
             let handled = app.intents.iter();
             handled.filter_map(move |(intent, handler)| {
                 let tool = handler.agent.as_ref()?;
@@ -170,6 +183,7 @@ impl Catalogue {
         });
         let tools = desk.into_iter().chain(intents).chain(outside);
         Self {
+            apps: opened.collect(),
             tools: tools.map(|tool| (tool.name.clone(), tool)).collect(),
             endpoints: endpoints.to_vec(),
         }
@@ -183,6 +197,11 @@ impl Catalogue {
     /// The tool `name`.
     pub(crate) fn tool(&self, name: &str) -> Option<&Tool> {
         self.tools.get(name)
+    }
+
+    /// Whether agents may open the app that a request names `app`, with its directory or without.
+    pub(crate) fn may_open(&self, app: &str) -> bool {
+        find_app(&self.apps, |(id, _)| id, app).is_none_or(|(_, opened)| *opened)
     }
 
     /// The tool that `intent` of `app` is, if `app` marks it.

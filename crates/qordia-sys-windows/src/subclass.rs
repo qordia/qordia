@@ -12,7 +12,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     GetWindowThreadProcessId, ISMEX_NOSEND, InSendMessageEx, WM_NCDESTROY,
 };
 
-use crate::error::SysError;
+use crate::error::{SysError, done};
 
 /// Our subclasses of a window, by their ids among those of the libraries that made it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -67,9 +67,8 @@ pub(crate) fn listen(
     let id = listener as usize;
     // SAFETY: the window is of this thread, and `hear` is a subclass procedure that lives as long as
     // the program and takes no data. For a window that has it, nothing changes.
-    if unsafe { SetWindowSubclass(handle, Some(hear), id, 0) } == 0 {
-        return Err(SysError::last("SetWindowSubclass"));
-    }
+    let set = unsafe { SetWindowSubclass(handle, Some(hear), id, 0) };
+    done(set, "SetWindowSubclass")?;
     // Dropped once the map is free again, as what it holds may do anything as it goes.
     drop(HEARING.with_borrow_mut(|hearing| hearing.insert((window, id), Rc::new(heard))));
     Ok(())

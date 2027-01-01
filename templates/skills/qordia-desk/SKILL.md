@@ -13,6 +13,7 @@ modules in `modules/` and extensions in `extensions/`. Run every command in the 
 
 1. Write it from Qordia's template, which also lists it in `qordia.json`:
    - an app: `npx qordia add app <id> --template react|vue|svelte|vanilla`
+   - a program on the computer, such as Excel: `npx qordia add app <id> --native <path>`
    - a module, code the desk runs in a window of its own: `npx qordia add module <name>`
    - an extension, a program the desk starts: `npx qordia add extension <name> --node`
    - an agent, which a language model drives: `npx qordia add agent <name>`, with the `qordia-agents`

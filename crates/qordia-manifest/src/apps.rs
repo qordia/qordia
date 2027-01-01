@@ -9,8 +9,9 @@ use qordia_types::manifest_v1::{self as record, AppThemeInject, Permission, Wind
 use crate::check::{SPLIT, not_blank, within};
 use crate::error::{Issue, Issues};
 use crate::intents::{check_intents, handled};
-use crate::location::{self, Base};
+use crate::location::Base;
 use crate::model::App;
+use crate::source::{refuse_fields, source_of};
 use crate::window::{clash_in_session, protection, windows};
 use crate::{auth, listing};
 
@@ -75,8 +76,9 @@ fn app(
         "give the app a display title",
         issues,
     );
-    let source = location::source_of(record, base, &at, issues);
-    let size = windows(record, source.as_ref(), &at, issues);
+    refuse_fields(record, &at, issues);
+    let source = source_of(record, base, &at, issues);
+    let size = windows(record, &at, issues);
     let listing = listing::check(record, &at, base, issues);
     let path = at("interop.intents.listensFor");
     let intents = handled(record).map_or_else(Default::default, |handled| {
@@ -153,7 +155,7 @@ pub const fn for_modules_only(permission: Permission) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::AppSource;
+    use crate::source::AppSource;
     use qordia_types::manifest_v1::{Allowance, AppProtection};
     use qordia_windows::Size;
     use url::Url;

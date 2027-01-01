@@ -80,7 +80,8 @@ pub(crate) fn check(manifest: &record::PlatformManifest, issues: &mut Issues) {
         }
     }
     for (i, app) in apps.iter().enumerate() {
-        if let Some(agent) = &app.agent {
+        // A native app is none, which is reported at its `agent`.
+        if let Some(agent) = app.agent.as_ref().filter(|_| app.type_ != AppType::Native) {
             check_agent(
                 app,
                 agent,

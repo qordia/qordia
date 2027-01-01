@@ -44,6 +44,11 @@
 									<string>qordia.*</string>
 									<string>acme.blotter-tools</string>
 								</array>
+								<key>AllowedNativeApps</key>
+								<array>
+									<string>C:\Program Files\Acme\Risk\</string>
+									<string>publisher:Acme Ltd</string>
+								</array>
 								<key>AllowedRuntimeVersions</key>
 								<string>&gt;=0.4, &lt;0.6</string>
 								<key>AllowedStateServices</key>
@@ -86,6 +91,8 @@
 								<array>
 									<string>{&quot;kty&quot;:&quot;EC&quot;,&quot;crv&quot;:&quot;P-256&quot;,&quot;kid&quot;:&quot;91khzW07t7NAXCGmR9gt3BgE2zeKfckPlTf9E3W_EWE&quot;,&quot;x&quot;:&quot;mAJDCm8VdBfkktSnfOespWE1aL_QUWBV-emLLJZ9tjY&quot;,&quot;y&quot;:&quot;8iwrm1D8RLxEJ_DeRHWTVp88aV4mFw6IQmbCyJ-lqsE&quot;}</string>
 								</array>
+								<key>NativeAppsEnabled</key>
+								<true/>
 								<key>OfflineGraceMinutes</key>
 								<integer>480</integer>
 								<key>RequireModuleIntegrity</key>

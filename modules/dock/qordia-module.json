@@ -77,6 +77,12 @@
         "title": "Pin apps",
         "description": "Whether the user can pin apps, from the right click on an app's button. The pinned apps come first."
       },
+      "markUnavailable": {
+        "type": "boolean",
+        "default": true,
+        "title": "Mark apps that cannot start",
+        "description": "Whether the dock dims the native apps that cannot start on this computer, and gives the reason in their names. Off, they look like the others, and the user is told as they open one."
+      },
       "showWindows": {
         "type": "boolean",
         "default": true,

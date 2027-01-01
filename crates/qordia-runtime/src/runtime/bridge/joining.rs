@@ -38,7 +38,7 @@ impl Runtime {
     ///
     /// [`RuntimeError::Auth`] when nobody is signed in, [`RuntimeError::UnknownApp`] for an app
     /// the desk does not have for its user, [`RuntimeError::Refused`] for an agent that they stopped,
-    /// [`RuntimeError::InWindows`] for an app that opens in windows, [`RuntimeError::NotAnAgent`] for
+    /// [`RuntimeError::JoinsNever`] for an app that no program joins as, [`RuntimeError::NotAnAgent`] for
     /// one that says it is an agent and is not, a cap from [`Limit`] such as [`Limit::BridgeClients`],
     /// or [`RuntimeError::Agent`] when the agent refuses it. `attach` may have run: the bridge then
     /// forgets the instance.
@@ -127,8 +127,8 @@ impl Runtime {
         let who = self.member(id);
         let who = who.ok_or_else(|| self.absent(id))?;
         let metadata = match who {
-            Principal::App(app) if app.source.has_windows() => {
-                return Err(RuntimeError::InWindows(app.id.clone()));
+            Principal::App(app) if !app.source.joins() => {
+                return Err(RuntimeError::JoinsNever(app.id.clone()));
             }
             Principal::App(app) => {
                 let mut metadata = qordia_fdc3::app_metadata(app);

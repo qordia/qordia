@@ -6,13 +6,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { beside, buttonOf, cleanUp, desk, found, rightClick, set } from './desk.fixture';
 import dock from './index';
 
-/** A desk with a dock with `settings`, which calls `calls` to open an app or focus a window. */
-function calling(calls: Partial<ModuleContext['windows']> = {}, settings = {}) {
+/** The desk `on`, with a dock with `settings`, which calls `calls` to open an app or focus a window. */
+function calling(calls: Partial<ModuleContext['windows']> = {}, settings = {}, on = desk) {
   const definition = defineModule({
     ...dock,
     activate: (ctx) => dock.activate({ ...ctx, windows: { ...ctx.windows, ...calls } }),
   });
-  return createDesk(desk, { modules: [{ manifest: set(settings), definition }] });
+  return createDesk(on, { modules: [{ manifest: set(settings), definition }] });
 }
 
 afterEach(cleanUp);
@@ -62,6 +62,42 @@ describe("the dock's apps", () => {
     (await found('[aria-label="New window of Blotter"]')).click();
     await buttonOf('blotter', 'Blotter, 3 windows open');
     expect(beside('blotter')).toEqual([]);
+  });
+});
+
+describe('an app that cannot start here', () => {
+  /** The test desk starts no programs, so its native app is never available. */
+  const risk = {
+    ...desk,
+    apps: [
+      ...desk.apps,
+      {
+        appId: 'risk',
+        title: 'Risk',
+        type: 'native' as const,
+        details: { path: 'C:\\Tools\\risk.exe' },
+      },
+    ],
+  };
+  const named = /^Risk, unavailable: ./;
+
+  it('says why, and again as the user opens it all the same', async () => {
+    const started = await calling({}, {}, risk);
+    const button = await found('[data-app="risk"] > .q-dock-tile[data-unavailable]');
+    expect(button.getAttribute('aria-label')).toMatch(named);
+
+    button.click();
+
+    await vi.waitFor(() => {
+      const [told] = started.systemNotifications;
+      expect(told).toMatchObject({ title: 'Dock: Risk did not open' });
+    });
+  });
+
+  it('looks like any other where the desk does not have it marked', async () => {
+    await calling({}, { markUnavailable: false }, risk);
+    const button = await buttonOf('risk', 'Risk');
+    expect(button.hasAttribute('data-unavailable')).toBe(false);
   });
 });
 
