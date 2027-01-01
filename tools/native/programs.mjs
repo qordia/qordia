@@ -62,6 +62,17 @@ export function isAdministrator() {
   return told.trim() === 'True';
 }
 
+/**
+ * The manifest entry of the native app `appId`, whose program is at `path`.
+ * @param {string} appId
+ * @param {string} path
+ * @param {string} [args]
+ * @param {object} [native]
+ */
+export function native(appId, path, args = '', native = {}) {
+  return { appId, title: appId, type: 'native', details: { path, arguments: args }, native };
+}
+
 /** What the program in one folder said, while the desk ran and after. */
 export class Told {
   /** @param {string} folder */

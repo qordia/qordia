@@ -25,7 +25,7 @@ import {
   webViewProcesses,
   writeDesk,
 } from '../runtime/launch.mjs';
-import { npmInstall, packNode } from '../runtime/node.mjs';
+import { installNode } from '../runtime/node.mjs';
 import { powershell, started } from '../runtime/programs.mjs';
 import { logOff } from '../runtime/window.mjs';
 
@@ -45,7 +45,10 @@ const INSTRUMENT = "{ type: 'fdc3.instrument', id: { ticker: 'MSFT' } }";
 
 build();
 rmSync(DIR, { recursive: true, force: true });
-const folder = install(join(DIR, 'program'));
+const folder = installNode(
+  join(DIR, 'program'),
+  ['prices.mjs', 'intruder.mjs', 'quotes.mjs'].map((script) => join('tools/bridge', script)),
+);
 const manifest = {
   platform: { id: ID, name: 'Bridge test', startWorkspace: 'all' },
   apps: [testApp('chart'), PRICES],
@@ -222,19 +225,4 @@ function start(script, env) {
     return /** @type {const} */ (true);
   };
   return { child, lines, said };
-}
-
-/**
- * Packs `@qordia/node` and the packages it needs, and installs it with npm in `program`, with the
- * programs this test runs. Returns `program`.
- * @param {string} program
- */
-function install(program) {
-  // So the program depends on `@qordia/node` alone.
-  const { '@qordia/node': node = '', ...ours } = packNode(join(DIR, 'packs'));
-  npmInstall(program, [node], ours);
-  for (const script of ['prices.mjs', 'intruder.mjs', 'quotes.mjs']) {
-    copyFileSync(join('tools/bridge', script), join(program, script));
-  }
-  return program;
 }

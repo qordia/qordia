@@ -11,7 +11,7 @@ import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 
-import { auditFiles, auditRecords, logFiles } from '../runtime/audit.mjs';
+import { auditFiles, auditRecords, logFiles, noneHas } from '../runtime/audit.mjs';
 import { evaluate, openApp, poll } from '../runtime/devtools.mjs';
 import { KEPT, build, drive, forget, testApp, unwatch, writeDesk } from '../runtime/launch.mjs';
 import { powershell } from '../runtime/programs.mjs';
@@ -63,9 +63,7 @@ async function check(port, pid) {
   for (const { id } of installed) await priced(chart, id);
   await supervised(chart, pid);
   const told = await spied();
-  for (const file of [join(DIR, 'desk.log'), ...kept(pid)]) {
-    ok(!readFileSync(file, 'utf8').includes(told), `${file} holds a secret`);
-  }
+  noneHas([join(DIR, 'desk.log'), ...kept(pid)], told);
   equal(programs(...all).length, all.length - 1, "each program runs but the pricer's");
   // Otherwise it starts the runtime again once the test kills it.
   equal(unwatch(pid), 1, 'nothing watched the runtime');

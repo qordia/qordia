@@ -42,6 +42,19 @@ export function logFiles(pid) {
 }
 
 /**
+ * Checks that none of `files` has any of `secrets`.
+ * @param {string[]} files
+ * @param {string[]} secrets
+ */
+export function noneHas(files, ...secrets) {
+  for (const file of files) {
+    const text = readFileSync(file, 'utf8');
+    const nth = secrets.findIndex((secret) => text.includes(secret));
+    if (nth >= 0) throw new Error(`${file} has text ${String(nth)}, which it may not`);
+  }
+}
+
+/**
  * Runs `qordia audit verify` on the audit files and folders `paths`: it throws if a chain is
  * broken.
  * @param {string[]} paths
