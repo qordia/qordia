@@ -61,6 +61,16 @@ pub(crate) fn desk_where(interop: &Value, tools: &[&str]) -> Manifest {
         intents(json!({ "GetLimits": marked("fdc3.instrument", "read") })),
     );
     risk["roles"] = json!(["trader"]);
+    let excel = json!({
+        "appId": "excel@acme.example", "title": "Excel", "type": "native",
+        "details": { "path": "excel.exe" },
+        "native": { "contexts": {
+            "fdc3.instrument": ["/new", "/symbol:{id.ticker}"],
+            "acme.six": ["{a}", "{b}", "{c}", "{d}", "{e}", "{f}"],
+            "acme.seven": ["{a}", "{b}", "{c}", "{d}", "{e}", "{f}", "{g}"],
+        } },
+        "interop": intents(json!({ "ViewSheet": { "contexts": ["fdc3.instrument"] } })),
+    });
     let orders = json!({ "SendOrder": marked("fdc3.order", "irreversible") });
     let manifest = json!({
         "platform": { "id": "acme", "name": "Acme" },
@@ -89,7 +99,7 @@ pub(crate) fn desk_where(interop: &Value, tools: &[&str]) -> Manifest {
             risk,
             app("sheet", json!({})),
             { "appId": "sheet@acme.example", "title": "Sheet", "type": "native", "details": { "path": "sheet.exe" } },
-            { "appId": "excel@acme.example", "title": "Excel", "type": "native", "details": { "path": "excel.exe" } },
+            excel,
         ],
     });
     let at = Url::parse("file:///desk/qordia.json").unwrap();

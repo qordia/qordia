@@ -3,7 +3,7 @@
 use std::mem;
 use std::sync::Arc;
 
-use qordia_agents::{Act, Asked, Permit, Refusal, Tool};
+use qordia_agents::{Asked, Grant, Permit, Refusal, Tool};
 use qordia_core::{AppId, Timestamp, lock};
 use qordia_fdc3::{Ask, Given, Input, Judge, Outbox, Verdict, envelope};
 use qordia_types::manifest_v1::ClipboardReach;
@@ -52,9 +52,9 @@ impl Judge for Rules<'_> {
         if let Some(decided) = work.take_decided(ask.instance, ask.request) {
             let tool = grant.usable(&decided.tool);
             let same = tool.filter(|tool| {
-                let act = Act::of_request(ask.request, ask.to);
-                matches!(asked, Asked::Tool(asked) if asked.name == tool.name)
-                    && act.as_ref() == Some(&decided.act)
+                decided.refused.is_none()
+                    && matches!(asked, Asked::Tool(asked) if asked.name == tool.name)
+                    && grant.act_of_request(ask.request, ask.to).as_ref() == Ok(&decided.act)
             });
             return follow(&mut work, agent, decided, same, &ask);
         }
@@ -80,7 +80,9 @@ impl Judge for Rules<'_> {
                 };
                 match work.admit(&mut used, grant, tool) {
                     Ok(Permit::Go) => self.go(&mut work, used, tool, &ask),
-                    Ok(Permit::Ask { lasting }) => self.hold(&mut work, used, tool, &ask, lasting),
+                    Ok(Permit::Ask { lasting }) => {
+                        self.hold(&mut work, grant, used, tool, &ask, lasting)
+                    }
                     Err(refusal) => refuse(&mut work, used, refusal),
                 }
             }
@@ -104,20 +106,23 @@ impl Rules<'_> {
         Verdict::Allow
     }
 
-    /// Has the user asked about `ask`, once the desktop agent is free, unless they allowed it until
-    /// they sign out, which `lasting` says they may.
+    /// Has the user asked about `ask` of the agent that has `grant`, once the desktop agent is free,
+    /// unless they allowed it until they sign out, which `lasting` says they may.
     fn hold(
         &self,
         work: &mut AtWork,
+        grant: &Grant,
         mut used: Use,
         tool: &Tool,
         ask: &Ask<'_>,
         lasting: bool,
     ) -> Verdict {
-        let Some(act) = Act::of_request(ask.request, ask.to) else {
-            // Nobody could tell the user what it does.
-            work.did(&used, false);
-            return refuse(work, used, Refusal::NeedsApproval);
+        let act = match grant.act_of_request(ask.request, ask.to) {
+            Ok(act) => act,
+            Err(refusal) => {
+                work.did(&used, false);
+                return refuse(work, used, refusal);
+            }
         };
         let wish = used.wish(act);
         match work.approvals.before_asking(&wish, lasting, self.here) {

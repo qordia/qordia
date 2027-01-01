@@ -2,7 +2,7 @@
 
 use qordia_auth::AccessToken;
 use qordia_manifest::App;
-use qordia_types::agent_tool_v1::{AgentTool, FoundApps, OpenWindows, ToolContext};
+use qordia_types::agent_tool_v1::{AgentTool, FoundApps, OpenWindows, OpenedApp, ToolContext};
 use qordia_types::desk_setting_changed_v1::SettingInfo;
 use qordia_types::desk_snapshot_v1::DeskSnapshot;
 use qordia_types::fdc3::AppMetadata;
@@ -112,6 +112,8 @@ pub enum Answer {
     Endpoints(Vec<GatewayEndpoint>),
     /// `call_tool` for `find_apps`, and for `raise_intent` when several apps handle the intent.
     Found(FoundApps),
+    /// The tool `open_app`, for a native app that does not speak FDC3.
+    Opened(OpenedApp),
     /// `call_tool` for `list_windows`.
     OpenWindows(OpenWindows),
     /// `call_tool` for `get_context` and for an intent.

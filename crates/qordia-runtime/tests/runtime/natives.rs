@@ -1,5 +1,5 @@
-//! Native apps: what the desk starts for its user, what it tells of it and records, which one agent no
-//! asks for opens, and how the ones that close with the desk do so.
+//! Native apps: what the desk starts for its user, what it tells of it and records, and how the ones
+//! that close with the desk do so.
 
 use core::time::Duration;
 use std::sync::Arc;
@@ -14,12 +14,10 @@ use qordia_types::audit_event_v1::{AuditRecord, AuditType};
 use qordia_windows::fakes::Request;
 use serde_json::{Value, json};
 
-use crate::agent_tools::call;
 use crate::support::{
     Answered, Desk, app, desk_for, fixture_with, manifest_signing_in, sign_in, sign_out,
     signed_in_on,
 };
-use crate::{agents, approvals};
 
 pub(crate) const RISK: &str = r"C:\Tools\risk.exe";
 
@@ -72,11 +70,16 @@ pub(crate) fn open(desk: &Desk, from: &InstanceId, id: &str) -> Answered {
 
 /// The one instance that the desk has just asked to start.
 pub(crate) fn begun(desk: &Desk) -> InstanceId {
+    begun_with(desk).0
+}
+
+/// The same, with the arguments that it is to start with.
+pub(crate) fn begun_with(desk: &Desk) -> (InstanceId, Vec<String>) {
     let asked = desk.processes.asked();
-    let [AskedNative::Begin(instance, _)] = &asked[..] else {
+    let [AskedNative::Begin(instance, native)] = &asked[..] else {
         panic!("{asked:?}")
     };
-    instance.clone()
+    (instance.clone(), native.arguments.clone())
 }
 
 pub(crate) fn becomes(desk: &Desk, instance: &InstanceId, became: Became) {
@@ -103,18 +106,15 @@ pub(crate) fn records(desk: &Desk) -> Vec<AuditRecord> {
 fn a_native_app_answers_once_it_runs_and_is_recorded_without_its_arguments() {
     let (desk, chart) = desk();
     let opened = open(&desk, &chart, "risk");
-    let asked = desk.processes.asked();
-    let [AskedNative::Begin(instance, native)] = &asked[..] else {
-        panic!("{asked:?}")
-    };
-    assert_eq!(native.arguments, ["--desk", "main"]);
+    let (instance, arguments) = begun_with(&desk);
+    assert_eq!(arguments, ["--desk", "main"]);
     desk.wait(TICK);
     assert!(opened.is_waiting(), "it does not run yet");
-    becomes(&desk, instance, Became::Started(RISK.to_owned()));
+    becomes(&desk, &instance, Became::Started(RISK.to_owned()));
     let risk = json!({ "instanceId": instance.as_str(), "appId": "risk", "title": "RISK",
         "native": true });
     assert_eq!(opened.ok(), risk);
-    becomes(&desk, instance, Became::Ended);
+    becomes(&desk, &instance, Became::Ended);
 
     let records = records(&desk);
     let kinds: Vec<AuditType> = records.iter().map(|record| record.type_).collect();
@@ -255,40 +255,6 @@ fn a_call_waits_so_long_for_a_program_that_starts_later() {
         instance.as_str(),
         "it runs all the same"
     );
-}
-
-#[test]
-fn an_agent_opens_no_native_app_and_the_user_is_not_asked() {
-    let desk = signed_in_to(|manifest| {
-        push_natives(manifest);
-        // The desk with agents has a web app of this id.
-        let apps = manifest["apps"].as_array_mut().unwrap();
-        apps.retain(|app| app["appId"] != "risk");
-        approvals::push_doers(manifest);
-    });
-    let (desk, _) = desk;
-    let agent = desk.joined("assistant");
-    desk.processes.asked();
-    let sheet = json!({ "appId": "sheet" });
-    for refused in [
-        open(&desk, &agent, "sheet"),
-        call(&desk, &agent, "open_app", &sheet),
-    ] {
-        let refused = refused.refusal();
-        assert_eq!(refused.code, ErrorCode::PermissionDenied);
-        assert_eq!(refused.details["reason"], "notForAgents");
-    }
-    desk.post(&agent, "openRequest", &json!({ "app": sheet }));
-    let answered = agents::sent_to(&desk, &agent);
-    assert_eq!(answered, [json!({ "error": "ResolverUnavailable" })]);
-    assert!(!approvals::is_asked(&desk));
-    assert_eq!(desk.processes.asked(), []);
-
-    let named = |apps: &Value| apps.to_string().contains("sheet");
-    let apps = desk.call(&agent, Command::ListApps, &json!({})).ok();
-    assert!(!named(&apps), "nor is it told of one: {apps}");
-    let found = call(&desk, &agent, "find_apps", &json!({})).ok();
-    assert!(!named(&found), "{found}");
 }
 
 #[test]

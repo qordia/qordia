@@ -19,12 +19,12 @@ use crate::choosing::{
     answer, asked, desk_with_modules, listen as listen_choices, resolver, start, window,
 };
 use crate::layouts::CHANNEL;
-use crate::natives::{RISK, becomes, begun, open, records, signed_in_to, started};
+use crate::natives::{RISK, becomes, begun, begun_with, open, records, signed_in_to, started};
 use crate::support::{Desk, app, desk_for, fixture_with, sign_in, sign_out};
 
 /// Adds `risk`, of which one runs at a time and which speaks FDC3, and `charts`, which takes an
 /// instrument in its arguments.
-fn push_natives(manifest: &mut Value) {
+pub(crate) fn push_natives(manifest: &mut Value) {
     let native = |id: &str, intent: &str, runs: Value| {
         json!({ "appId": id, "title": id.to_uppercase(), "type": "native",
             "details": { "path": RISK, "arguments": "--desk main" }, "native": runs,
@@ -56,7 +56,7 @@ fn desk() -> (Desk, InstanceId) {
     (desk, blotter)
 }
 
-fn raise(desk: &Desk, from: &InstanceId, intent: &str, id: &str, context: &Value) {
+pub(crate) fn raise(desk: &Desk, from: &InstanceId, intent: &str, id: &str, context: &Value) {
     let raise = json!({ "intent": intent, "app": { "appId": id }, "context": context });
     desk.post(from, "raiseIntentRequest", &raise);
 }
@@ -74,10 +74,11 @@ fn as_started(instance: &InstanceId) -> Joining<'_> {
     }
 }
 
-fn join(desk: &Desk, instance: &InstanceId) {
+/// The program that the desk started as `instance` of the app `id` joins it.
+pub(crate) fn join(desk: &Desk, id: &str, instance: &InstanceId) {
     let joined = desk
         .runtime
-        .bridge_join(&app("risk"), as_started(instance), |_| {});
+        .bridge_join(&app(id), as_started(instance), |_| {});
     let (joined, metadata) = joined.unwrap();
     assert_eq!(&joined, instance);
     assert_eq!(metadata.instance_id.as_deref(), Some(instance.as_str()));
@@ -103,7 +104,7 @@ fn risk(desk: &Desk, from: &InstanceId) -> InstanceId {
     raise(desk, from, "ViewRisk", "risk", &instrument());
     let risk = begun(desk);
     becomes(desk, &risk, Became::Started(RISK.to_owned()));
-    join(desk, &risk);
+    join(desk, "risk", &risk);
     risk
 }
 
@@ -114,7 +115,7 @@ fn an_intent_starts_a_connected_program_which_gets_it_once_it_listens() {
     let risk = begun(&desk);
     becomes(&desk, &risk, Became::Started(RISK.to_owned()));
     assert_eq!(desk.sent.take(), [], "it has not joined yet");
-    join(&desk, &risk);
+    join(&desk, "risk", &risk);
     listen(&desk, &risk, "ViewRisk");
     let mut heard_by_it = heard(&desk);
     heard_by_it.sort_by_key(ToString::to_string);
@@ -137,13 +138,10 @@ fn a_context_fills_the_arguments_and_the_intent_succeeds_once_the_program_runs()
         } else {
             raise(&desk, &blotter, "ViewCharts", "charts", &instrument());
         }
-        let begins = desk.processes.asked();
-        let [AskedNative::Begin(instance, native)] = &begins[..] else {
-            panic!("{begins:?}")
-        };
-        assert_eq!(native.arguments, ["--desk", "main", "--symbol=AAPL"]);
+        let (instance, arguments) = begun_with(&desk);
+        assert_eq!(arguments, ["--desk", "main", "--symbol=AAPL"]);
         assert_eq!(desk.sent.take(), [], "it does not run yet");
-        becomes(&desk, instance, Became::Started(RISK.to_owned()));
+        becomes(&desk, &instance, Became::Started(RISK.to_owned()));
         let sent = desk.sent.take();
         assert_ne!(sent, []);
         let mut payloads = sent.iter().map(|(_, message)| &message["payload"]);
@@ -235,7 +233,7 @@ fn a_program_joins_again_as_the_same_instance_on_the_channel_that_it_was_on() {
         if left {
             desk.runtime.bridge_left(&risk);
         }
-        join(&desk, &risk);
+        join(&desk, "risk", &risk);
         let replaced = desk.bridge.take_ended().into_iter();
         let replaced: Vec<_> = replaced.map(|(_, why)| why.code).collect();
         let expected: &[_] = if left { &[] } else { &[ErrorCode::Conflict] };
@@ -279,7 +277,7 @@ fn a_connected_program_that_ends_is_gone_from_the_desk() {
 fn a_program_joins_only_for_the_user_that_the_desk_started_it_for() {
     let (desk, chart) = signed_in_to(push_natives);
     let risk = started(&desk, &chart, "risk");
-    join(&desk, &risk);
+    join(&desk, "risk", &risk);
     sign_out(&desk);
     desk.user.set("bob");
     sign_in(&desk);
@@ -320,7 +318,7 @@ fn a_desk_full_of_programs_has_room_for_one_that_joins_again() {
     }
     let full = desk.runtime.bridge_join(&app("risk"), AS_APP, |_| {});
     assert_eq!(full.unwrap_err().code(), ErrorCode::LimitExceeded);
-    join(&desk, &risk);
+    join(&desk, "risk", &risk);
 }
 
 #[test]

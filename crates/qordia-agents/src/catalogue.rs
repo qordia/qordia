@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use qordia_core::{AppId, find_app};
-use qordia_manifest::{App, Endpoint, endpoint_tool, intent_tool};
+use qordia_manifest::{App, AppSource, Endpoint, Native, endpoint_tool, intent_tool};
 use qordia_types::agent_tool_v1::AgentTool;
 use qordia_types::manifest_v1::{DeskTool, IntentTool, ToolRisk};
 use qordia_types::{fdc3_contexts, tool_shapes};
@@ -145,18 +145,12 @@ impl Tool {
     }
 }
 
-/// Whether agents may open `app`: none starts a program on the computer.
-#[must_use]
-pub const fn may_open(app: &App) -> bool {
-    !app.source.is_native()
-}
-
 /// The tools of a desk, its apps and its endpoints.
 #[derive(Debug)]
 pub struct Catalogue {
     tools: BTreeMap<String, Tool>,
-    /// The apps, each with whether agents may open it.
-    apps: Vec<(AppId, bool)>,
+    /// The apps, each with its program if it is a native one.
+    apps: Vec<(AppId, Option<Native>)>,
     endpoints: Vec<Endpoint>,
 }
 
@@ -168,7 +162,13 @@ impl Catalogue {
         endpoints: &[Endpoint],
     ) -> Self {
         let apps = apps.into_iter();
-        let opened = apps.clone().map(|app| (app.id.clone(), may_open(app)));
+        let known = apps.clone().map(|app| {
+            let native = match &app.source {
+                AppSource::Native(native) => Some(native.clone()),
+                _ => None,
+            };
+            (app.id.clone(), native)
+        });
         let desk = DESK.map(Tool::desk);
         let intents = apps.flat_map(|app| {
             let handled = app.intents.iter();
@@ -183,7 +183,7 @@ impl Catalogue {
         });
         let tools = desk.into_iter().chain(intents).chain(outside);
         Self {
-            apps: opened.collect(),
+            apps: known.collect(),
             tools: tools.map(|tool| (tool.name.clone(), tool)).collect(),
             endpoints: endpoints.to_vec(),
         }
@@ -199,9 +199,11 @@ impl Catalogue {
         self.tools.get(name)
     }
 
-    /// Whether agents may open the app that a request names `app`, with its directory or without.
-    pub(crate) fn may_open(&self, app: &str) -> bool {
-        find_app(&self.apps, |(id, _)| id, app).is_none_or(|(_, opened)| *opened)
+    /// The program of the app that a request names `app`, with its directory or without, if that is a
+    /// native one.
+    pub(crate) fn native(&self, app: &str) -> Option<&Native> {
+        let (_, native) = find_app(&self.apps, |(id, _)| id, app)?;
+        native.as_ref()
     }
 
     /// The tool that `intent` of `app` is, if `app` marks it.

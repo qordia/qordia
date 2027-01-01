@@ -9,7 +9,6 @@ use core::mem;
 use core::time::Duration;
 use std::collections::BTreeMap;
 
-use qordia_agents::{Refusal, may_open};
 use qordia_audit::{Event as Audited, Failure};
 use qordia_core::{AppId, ErrorCode, InstanceId, Limit, Timestamp, lock};
 use qordia_fdc3::{Input, Launch};
@@ -122,13 +121,10 @@ impl Runtime {
         }
     }
 
-    /// The apps that the window `me` can open for the user, each with whether it can start here if it is
-    /// native.
-    pub(super) fn desk_apps(&self, me: &InstanceId) -> Vec<DeskApp> {
-        let by_agent = self.agent_of(me).is_some();
+    /// The apps that a call can open for the user, each with whether it can start here if it is native.
+    pub(super) fn desk_apps(&self) -> Vec<DeskApp> {
         let natives = lock(&self.natives);
-        let listed = self.launchable().filter(|app| !by_agent || may_open(app));
-        let listed = listed.map(|app| {
+        let listed = self.launchable().map(|app| {
             let native = app.source.is_native();
             let unavailable = match self.processes() {
                 Err(error) if native => Some(error.to_string()),
@@ -218,9 +214,6 @@ impl Runtime {
         native: &Native,
     ) -> Result<(), RuntimeError> {
         self.opens_windows()?;
-        if self.agent_of(&launch.by).is_some() {
-            return Err(Refusal::NotForAgents.into());
-        }
         let user = self.viewer()?;
         let app = &launch.app;
         let given = self.given(launch, native)?;

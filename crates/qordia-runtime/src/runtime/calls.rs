@@ -3,7 +3,7 @@
 use qordia_agents::{Act, Grant};
 use qordia_auth::{AppScopes, check_scopes};
 use qordia_core::{AppId, InstanceId};
-use qordia_manifest::{App, AppSource, Native};
+use qordia_manifest::{AppSource, Native};
 use qordia_permissions::{Command, Denied, Principal, check_command, check_sign_in};
 use qordia_types::fdc3::AppIntent;
 use qordia_types::reserved_edge_v1::ReservedEdge;
@@ -13,7 +13,7 @@ use serde::Deserialize;
 use serde_json::{Map, Value};
 
 use super::Runtime;
-use super::agents::Sent;
+use super::agents::{Asker, Sent};
 use super::answers::{Answer, Reply};
 use super::caller::Caller;
 use super::opening::Start;
@@ -97,19 +97,19 @@ impl Runtime {
         self.follow(caller.instance(), command, next, reply);
     }
 
-    /// Runs `command` with `args` for the agent `app`, whichever program its instance `me` is, and
-    /// marks the app window that this changes.
+    /// Runs `command` with `args` for the agent `by`, whichever program its instance is, and marks the
+    /// app window that this changes.
     pub(super) fn run_for_agent(
         &self,
-        me: &InstanceId,
-        app: &App,
+        by: Asker<'_>,
         command: Command,
         args: &Value,
         reply: Reply,
     ) {
+        let Asker { me, app, grant } = by;
         let next = self.run_by(me, app.into(), command, args);
         if next.is_ok()
-            && let Some(Act::Arrange { window, .. }) = Act::of_command(command, args)
+            && let Ok(Act::Arrange { window, .. }) = grant.act_of_command(command, args)
             && let Ok(window) = InstanceId::parse(&window)
         {
             self.mark_window(&window, &app.id);
@@ -172,7 +172,7 @@ impl Runtime {
         let all = args;
         let args: Args = read(all)?;
         match command {
-            Command::ListApps => Ok(Next::Answer(Answer::Apps(self.desk_apps(me)))),
+            Command::ListApps => Ok(Next::Answer(Answer::Apps(self.desk_apps()))),
             Command::ListCategories => Ok(Next::Answer(Answer::Categories(self.categories()))),
             Command::LaunchApp => {
                 let app = AppId::parse(&need(args.app_id, "appId")?)?;

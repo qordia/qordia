@@ -44,10 +44,10 @@ use crate::error::{RuntimeError, to_platform_error};
 
 /// One of the desk's agents that asks for something.
 #[derive(Clone, Copy)]
-struct Asker<'a> {
-    me: &'a InstanceId,
-    app: &'a App,
-    grant: &'a Grant,
+pub(super) struct Asker<'a> {
+    pub(super) me: &'a InstanceId,
+    pub(super) app: &'a App,
+    pub(super) grant: &'a Grant,
 }
 
 /// How long a request of `app` may wait for the user's approval, which only an agent's needs.
@@ -79,7 +79,7 @@ impl Runtime {
                 Happened::Denied(agent, instance, request) => {
                     self.record_denied(Audited::App(&agent, &instance), request);
                 }
-                Happened::Refused(used, refusal) => used.refused(audit, refusal),
+                Happened::Refused(used, refusal) => self.tell_refused(&used, &refusal),
                 Happened::Answered(reply, answer) => reply(answer),
                 Happened::Asks(held, wish, lasting) => self.ask_user(*held, wish, lasting),
                 Happened::Unanswered(waiting) => {
@@ -132,6 +132,17 @@ impl Runtime {
         who.id == *app || grant.is_none_or(Grant::may_see_windows)
     }
 
+    /// Records that the FDC3 request of an agent with which it `used` a tool had a `refusal`. The answer
+    /// to the agent has no room for the reason, so the log has it too, unless the agent makes so many
+    /// calls that it would fill it.
+    fn tell_refused(&self, used: &Use, refusal: &Refusal) {
+        if *refusal != Refusal::TooManyCalls {
+            let (agent, tool) = (&used.agent, &used.tool);
+            tracing::warn!(%agent, tool, %refusal, "an agent was refused");
+        }
+        used.refused(&self.ports.audit, refusal);
+    }
+
     /// Judges the call of `command` by `caller` if it is one of the desk's agents. Gives the reply
     /// back for a call that goes on, and answers any other.
     pub(super) fn judged(
@@ -171,7 +182,10 @@ impl Runtime {
             }
         });
         match may {
-            Ok(()) => self.ask_for(used, Plan::Own(command, args.clone()), lasting, reply),
+            Ok(()) => {
+                let plan = Plan::Own(command, args.clone());
+                self.ask_for(by.grant, used, plan, lasting, reply);
+            }
             Err(denied) => {
                 let denied = to_platform_error(&denied);
                 used.recorded(&self.ports, reply)(Err(denied));
@@ -268,7 +282,7 @@ impl Runtime {
         match admitted {
             Ok(permit) => Some((used, permit, reply)),
             Err(refusal) => {
-                used.refused(&self.ports.audit, refusal);
+                used.refused(&self.ports.audit, &refusal);
                 reply(Err(to_platform_error(&refusal)));
                 None
             }

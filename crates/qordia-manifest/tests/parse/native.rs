@@ -155,7 +155,11 @@ fn a_context_becomes_arguments_after_the_apps_own() {
     assert_eq!(native.arguments, ["/desk", "london"]);
     let context = json!({"type": "fdc3.instrument", "id": {"ticker": "AAPL"}});
     let filled = native.filled(context.as_object().unwrap()).unwrap();
-    assert_eq!(filled, [("{id.ticker}".to_owned(), "AAPL".to_owned())]);
+    let filled = filled
+        .iter()
+        .map(|(entry, it)| (entry.as_str(), it.as_str()));
+    let expected = [("/symbol", "/symbol"), ("{id.ticker}", "AAPL")];
+    assert_eq!(filled.collect::<Vec<_>>(), expected);
 }
 
 #[test]

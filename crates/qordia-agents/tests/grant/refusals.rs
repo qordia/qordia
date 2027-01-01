@@ -51,6 +51,7 @@ fn a_refusal_says_why_and_is_an_error_apps_know() {
             ErrorCode::LimitExceeded,
             "tooManyRequests",
         ),
+        (Refusal::NotShown, ErrorCode::PermissionDenied, "notShown"),
     ] {
         assert_eq!(refusal.code(), code);
         assert_eq!(refusal.details()["reason"], reason);

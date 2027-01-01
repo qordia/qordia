@@ -1,10 +1,11 @@
 //! Why an agent may not do what it asks for.
 
 use qordia_core::{Classify, ErrorCode, Limit};
+use qordia_manifest::Unfilled;
 use serde_json::{Map, Value};
 
 /// Why an agent may not do what it asks for.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum Refusal {
     /// No tool covers it.
     #[error("no agent may do this")]
@@ -63,11 +64,22 @@ pub enum Refusal {
     /// [`Limit::AgentIntentsWaiting`] of the agent's intents wait for a result.
     #[error("at most {} of an agent's intents wait for a result", Limit::AgentIntentsWaiting.max())]
     TooManyWaiting,
+    /// The context may not be in the arguments of the native app that it is for.
+    #[error(transparent)]
+    Unfilled(Unfilled),
+    /// An approval cannot show whole what a native app would start with.
+    #[error(
+        "the user could not see all that the app would start with: a context may make at most {} \
+         arguments, each of at most {} characters that people can see",
+        Limit::ApprovalFields.max(),
+        Limit::ApprovalTextChars.max()
+    )]
+    NotShown,
 }
 
 impl Refusal {
     /// Its name for programs.
-    const fn reason(self) -> &'static str {
+    const fn reason(&self) -> &'static str {
         match self {
             Self::NotForAgents => "notForAgents",
             Self::NotListed => "notListed",
@@ -88,6 +100,8 @@ impl Refusal {
             Self::OnlyTools => "onlyTools",
             Self::TooLarge(_) => "tooLarge",
             Self::TooManyRequests => "tooManyRequests",
+            Self::Unfilled(_) => "unfilled",
+            Self::NotShown => "notShown",
         }
     }
 }

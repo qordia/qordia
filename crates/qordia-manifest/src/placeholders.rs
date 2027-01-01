@@ -99,11 +99,6 @@ impl Template {
         Ok(Self { entry, parts })
     }
 
-    /// Whether it has a placeholder.
-    pub(crate) fn has_values(&self) -> bool {
-        self.parts.iter().any(|it| matches!(it, Part::Value(_)))
-    }
-
     /// The argument, with the values of `context` in it.
     pub(crate) fn fill(&self, context: &Map<String, Value>) -> Result<String, Unfilled> {
         let mut argument = String::new();
@@ -319,8 +314,6 @@ mod tests {
                 }
             }
             prop_assert_eq!(fill(&entry, &json!({"v": "x"})), Ok(argument));
-            let values = parts.iter().any(|(is_value, _)| *is_value);
-            prop_assert_eq!(Template::read(&entry).unwrap().has_values(), values);
         }
     }
 }

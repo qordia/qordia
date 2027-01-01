@@ -95,16 +95,18 @@ impl Native {
         })
     }
 
-    /// Each argument that holds a value of `context`, after the entry of the manifest that it fills.
+    /// Each argument that [`Self::given`] adds for `context`, after the entry of the manifest that
+    /// makes it.
     ///
     /// # Errors
     ///
     /// As [`Self::given`].
     pub fn filled(&self, context: &Map<String, Value>) -> Result<Vec<(String, String)>, Unfilled> {
-        let templates = self.templates(context)?.iter();
-        let made = templates.filter(|it| it.has_values());
-        made.map(|it| Ok((it.entry.clone(), it.fill(context)?)))
-            .collect()
+        let entries = self.templates(context)?.iter();
+        let entries = entries.map(|template| template.entry.clone());
+        // They come after its own.
+        let given = self.given(context)?.arguments.into_iter();
+        Ok(entries.zip(given.skip(self.arguments.len())).collect())
     }
 
     fn templates(&self, context: &Map<String, Value>) -> Result<&[Template], Unfilled> {
