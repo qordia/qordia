@@ -1,8 +1,9 @@
 //! The runtime's `Processes` port. The program of each of the desk's extensions starts in its folder
 //! with the bridge's URL and a secret that joins it to the desk once, and ends as the runtime asks or
-//! the bridge closes. Those of native apps are `native.rs`'s.
+//! the bridge closes. Those of native apps are `native.rs`'s. Each that speaks FDC3 gets the same, with
+//! a secret that joins it as its instance for as long as it runs.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
@@ -11,16 +12,37 @@ use qordia_auth::{Entropy, random_secret};
 use qordia_core::{AppId, InstanceId, Limit, lock};
 use qordia_manifest::Native;
 use qordia_policy::NativeRules;
-use qordia_runtime::{Ended, News, Processes, Program};
+use qordia_runtime::{Became, Ended, News, Processes, Program};
 use url::Url;
 
 use crate::native::Natives;
-use crate::secrets::{Hash, hash};
+use crate::secrets::{Hash, Holder, hash};
 
 /// The variable that tells a program where the bridge is.
 const URL: &str = "QORDIA_BRIDGE_URL";
 /// The variable that gives a program its secret.
 const SECRET: &str = "QORDIA_BRIDGE_SECRET";
+/// The variable that tells a program which app it is.
+const APP: &str = "QORDIA_APP_ID";
+
+/// What a program that the desk starts joins it with.
+pub(crate) struct Pass {
+    url: String,
+    secret: String,
+    /// The native app that it is.
+    app: Option<AppId>,
+}
+
+/// The variables that give a program its `pass`. It has none of the others, not even those that this
+/// process was started with.
+pub(crate) fn variables(pass: Option<&Pass>) -> [(&'static str, Option<&str>); 3] {
+    let app = pass.and_then(|it| it.app.as_ref());
+    [
+        (URL, pass.map(|it| &*it.url)),
+        (SECRET, pass.map(|it| &*it.secret)),
+        (APP, app.map(AppId::as_str)),
+    ]
+}
 
 /// Starts and ends the programs of the desk's extensions, once its bridge is open, and those of its
 /// native apps.
@@ -31,15 +53,26 @@ pub struct Launcher {
     natives: Natives,
 }
 
-/// The programs of extensions.
+/// The programs of extensions, and what any program that the desk started joins it with.
 #[derive(Default)]
 struct Running {
     /// Where the bridge is, while it is open.
     url: Option<String>,
     /// Each program by its process, with the hash of the secret it was given.
     children: BTreeMap<u32, (Child, Hash)>,
-    /// The secrets that have yet to join, with the extension of each.
-    secrets: BTreeMap<Hash, AppId>,
+    /// The secrets that programs may join with, and what each then is: an extension's until it has
+    /// joined, and that of a native app while its program runs.
+    secrets: BTreeMap<Hash, Holder>,
+}
+
+impl Running {
+    /// What a program joins the desk with, as the native app `app` if it is one.
+    fn pass(&self, entropy: &dyn Entropy, app: Option<&AppId>) -> Result<Pass, String> {
+        let url = self.url.clone().ok_or("the desk's bridge is not open")?;
+        let secret = random_secret(entropy).map_err(|error| error.to_string())?;
+        let app = app.cloned();
+        Ok(Pass { url, secret, app })
+    }
 }
 
 impl Launcher {
@@ -59,14 +92,30 @@ impl Launcher {
         lock(&self.running).url = Some(url.to_owned());
     }
 
-    /// The extension whose program holds `secret`, which it may join the desk with.
-    pub(crate) fn holder(&self, secret: &str) -> Option<AppId> {
+    /// The extension, or the native app's instance, whose program holds `secret`, which it may join the
+    /// desk with.
+    pub(crate) fn holder(&self, secret: &str) -> Option<Holder> {
         lock(&self.running).secrets.get(&hash(secret)).cloned()
     }
 
-    /// The program that holds `secret` joined the desk, and cannot join with it again.
+    /// The program that holds `secret` joined the desk. An extension's cannot join with it again.
     pub(crate) fn joined(&self, secret: &str) {
-        lock(&self.running).secrets.remove(&hash(secret));
+        let joined = hash(secret);
+        let stays = |hash: &Hash, holder: &Holder| *hash != joined || holder.instance.is_some();
+        let mut running = lock(&self.running);
+        running.secrets.retain(|hash, holder| stays(hash, holder));
+    }
+
+    /// What the program of `instance`, of the native app `app`, joins the desk with.
+    fn pass(&self, instance: &InstanceId, app: &AppId) -> Result<Pass, String> {
+        let mut running = lock(&self.running);
+        let pass = running.pass(&*self.entropy, Some(app))?;
+        let holder = Holder {
+            app: app.clone(),
+            instance: Some(instance.clone()),
+        };
+        running.secrets.insert(hash(&pass.secret), holder);
+        Ok(pass)
     }
 
     /// Ends every program of an extension, without waiting for them, and starts no more.
@@ -106,17 +155,20 @@ impl Launcher {
 impl Processes for Launcher {
     fn start(&self, extension: &AppId, program: &Program) -> Result<u32, String> {
         let mut running = lock(&self.running);
-        let url = running.url.clone().ok_or("the desk's bridge is not open")?;
+        let pass = running.pass(&*self.entropy, None)?;
         if running.children.len() >= Limit::Modules.max() {
             return Err("the desk runs as many programs as it may".to_owned());
         }
-        let secret = random_secret(&*self.entropy).map_err(|error| error.to_string())?;
-        let child = command(program, &url, &secret)
+        let child = command(program, &pass)
             .spawn()
             .map_err(|error| spawn_failed(program, &error))?;
-        let (pid, hash) = (child.id(), hash(&secret));
+        let (pid, hash) = (child.id(), hash(&pass.secret));
         running.children.insert(pid, (child, hash));
-        running.secrets.insert(hash, extension.clone());
+        let holder = Holder {
+            app: extension.clone(),
+            instance: None,
+        };
+        running.secrets.insert(hash, holder);
         Ok(pid)
     }
 
@@ -134,8 +186,17 @@ impl Processes for Launcher {
         self.natives.check(app, native);
     }
 
-    fn begin(&self, instance: &InstanceId, native: &Native) {
-        self.natives.begin(instance, native);
+    fn begin(&self, instance: &InstanceId, app: &AppId, native: &Native) {
+        let pass = native.speaks_fdc3().then(|| self.pass(instance, app));
+        let pass = pass.transpose().unwrap_or_else(|why| {
+            tracing::warn!(why, %app, "a native app starts with no way to join the desk");
+            None
+        });
+        self.natives.begin(instance, native, pass);
+    }
+
+    fn runs(&self, instance: &InstanceId) -> bool {
+        self.natives.runs(instance)
     }
 
     fn front(&self, instance: &InstanceId) {
@@ -151,14 +212,23 @@ impl Processes for Launcher {
     }
 
     fn news(&self) -> Vec<News> {
-        let ended = self.ended().into_iter().map(News::Extension);
-        ended.chain(self.natives.news()).collect()
+        let mut news = self.natives.news();
+        let over = news.iter().filter_map(|it| match it {
+            News::Native(instance, Became::Refused(_) | Became::Ended) => Some(instance),
+            _ => None,
+        });
+        let over: BTreeSet<_> = over.collect();
+        let is_over = |it: &Holder| it.instance.as_ref().is_some_and(|it| over.contains(it));
+        let mut running = lock(&self.running);
+        running.secrets.retain(|_, holder| !is_over(holder));
+        drop(running);
+        news.extend(self.ended().into_iter().map(News::Extension));
+        news
     }
 }
 
-/// How `program` starts in its folder, with nothing to read, and with the bridge at `url` and
-/// `secret` in its environment.
-fn command(program: &Program, url: &str, secret: &str) -> Command {
+/// How `program` starts in its folder, with nothing to read, and with `pass` in its environment.
+fn command(program: &Program, pass: &Pass) -> Command {
     let file = program.file();
     let mut command = match program {
         Program::Binary(_) => Command::new(file),
@@ -171,7 +241,12 @@ fn command(program: &Program, url: &str, secret: &str) -> Command {
     if let Some(folder) = file.parent() {
         command.current_dir(folder);
     }
-    command.env(URL, url).env(SECRET, secret);
+    for (name, value) in variables(Some(pass)) {
+        match value {
+            Some(value) => command.env(name, value),
+            None => command.env_remove(name),
+        };
+    }
     command.stdin(Stdio::null());
     no_window(&mut command);
     command
@@ -265,12 +340,12 @@ mod tests {
         let (_, told_first, _a) = started(&launcher, &pricer);
         assert_eq!(told_first["url"], "ws://127.0.0.1:4100");
         let secret = told_first["secret"].as_str().unwrap();
-        assert_eq!(launcher.holder(secret), Some(pricer.clone()));
-        assert_eq!(
-            launcher.holder(secret),
-            Some(pricer.clone()),
-            "till it joins"
-        );
+        let holder = Some(Holder {
+            app: pricer.clone(),
+            instance: None,
+        });
+        assert_eq!(launcher.holder(secret), holder);
+        assert_eq!(launcher.holder(secret), holder, "till it joins");
         launcher.joined(secret);
         assert_eq!(launcher.holder(secret), None, "once");
 

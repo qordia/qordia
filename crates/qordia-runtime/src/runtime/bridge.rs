@@ -1,5 +1,6 @@
-//! Programs on the desk's local bridge: apps of `type` `other`, and the desk's extensions, which
-//! the desk starts (see `runtime/extensions.rs`). One joins the desktop agent as a window's page
+//! Programs on the desk's local bridge: apps of `type` `other`, native apps that speak FDC3 (see
+//! `runtime/natives.rs`), and the desk's extensions, which the desk starts (see
+//! `runtime/extensions.rs`). One joins the desktop agent as a window's page
 //! does, for the user signed in then, and leaves it when its connection ends. Once that user signs
 //! out, or loses its app or extension, the program is gone from the desk at once, and the bridge
 //! ends its connection. The agent's messages and the desk's events reach it through the bridge,
@@ -31,7 +32,7 @@ pub use self::joining::Joining;
 /// What a program on the bridge is on the desk.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Member {
-    /// An instance of an app of `type` `other`.
+    /// An instance of an app of `type` `other`, or of a native one.
     App,
     /// The program of an extension.
     Extension,
@@ -105,15 +106,27 @@ impl Runtime {
     }
 
     /// `bridge_left`: the connection of the program `instance` has ended. It leaves the agent, and
-    /// what it waited on ends.
+    /// what it waited on ends. A native app that runs still may join again as the same instance, on the
+    /// user channel that it was on.
     pub fn bridge_left(&self, instance: &InstanceId) {
         let Some(client) = self.clients().remove(instance) else {
             return;
         };
-        self.fdc3_gone(instance);
+        if self.is_native(instance) {
+            self.fdc3_lost(instance);
+        } else {
+            self.fdc3_gone(instance);
+        }
         if client.member == Member::Extension {
             self.extension_left(&client.app, instance);
         }
+    }
+
+    /// The program of the native app `app` that ran as `instance` has ended, so the instance is no more.
+    /// What the program started on its own may be connected as it still.
+    pub(super) fn program_ended(&self, instance: &InstanceId, app: AppId) {
+        self.turn_away(instance, &RuntimeError::NotRunning(app));
+        self.fdc3_gone(instance);
     }
 
     /// `bridge_refused`: a program the bridge refused, as `code` and `reason` say, claiming `app` if

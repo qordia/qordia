@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use qordia_core::{AppId, InstanceId, Limit, Timestamp};
 use qordia_types::fdc3::{
-    AgentResponse, AppIdentifier, AppRequestMeta, Context, IntentResolution, OpenError,
+    AgentResponse, AppIdentifier, AppRequestMeta, IntentResolution, OpenError,
     OpenErrorResponsePayload, OpenSuccessResponsePayload, ResolveError,
 };
 
@@ -52,14 +52,6 @@ pub(crate) struct Waiting {
 }
 
 impl Waiting {
-    /// What its instance is to get, if it is opened with anything.
-    const fn delivery(&self) -> Option<&Delivery> {
-        match &self.awaits {
-            Awaits::Open(delivery) => delivery.as_ref(),
-            Awaits::Intent(raised) => Some(&raised.delivery),
-        }
-    }
-
     /// How FDC3 addresses its instance.
     fn identifier(&self) -> AppIdentifier {
         AppIdentifier {
@@ -133,24 +125,11 @@ impl Agent {
         self.waiting.extract_if(.., on_it).collect()
     }
 
-    /// What has waited longest on `instance`.
-    fn waiting_on(&self, instance: &InstanceId) -> Option<&Waiting> {
-        let mut waiting = self.waiting.iter();
-        waiting.find(|waiting| waiting.instance == *instance)
-    }
-
     /// The instance of `app` that is being launched, if one is.
     pub(crate) fn launching(&self, app: &AppId) -> Option<&InstanceId> {
         let mut waiting = self.waiting.iter();
         let found = waiting.find(|waiting| waiting.app == *app);
         found.map(|waiting| &waiting.instance)
-    }
-
-    /// The context that `instance`, which the agent launched, is to get first. `None` once it has it, or
-    /// when it was opened with none.
-    #[must_use]
-    pub fn launched_with(&self, instance: &InstanceId) -> Option<&Context> {
-        Some(&self.waiting_on(instance)?.delivery()?.context)
     }
 
     /// Settles what waits on `instance`, which has what it was launched with and never connects.
@@ -200,8 +179,11 @@ impl Agent {
         if let Some(connection) = self.connections.get(instance) {
             return Some(&connection.metadata.app_id);
         }
-        self.waiting_on(instance)
-            .map(|waiting| waiting.app.as_str())
+        let launch = self
+            .waiting
+            .iter()
+            .find(|waiting| waiting.instance == *instance);
+        launch.map(|waiting| waiting.app.as_str())
     }
 
     /// The instances [`Limit::Instances`] counts: those connected, and those launched that have

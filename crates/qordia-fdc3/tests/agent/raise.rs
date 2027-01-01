@@ -229,6 +229,7 @@ fn a_result_fails_when_its_handler_goes_or_takes_too_long() {
                 by: chart.clone(),
                 instance: chart,
                 app,
+                context: None,
             })
         } else {
             desk.close(&chart)

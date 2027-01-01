@@ -123,7 +123,8 @@ impl Agent {
         if !self.room_to_wait(only.is_none()) {
             return Err(OpenError::ErrorOnLaunch);
         }
-        let instance = only.unwrap_or_else(|| turn.launch(app.clone(), from));
+        let launch = || turn.launch(app.clone(), from, delivery.as_ref());
+        let instance = only.unwrap_or_else(launch);
         let asker = Asker {
             from: from.clone(),
             request: request.clone(),

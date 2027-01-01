@@ -36,9 +36,13 @@ pub enum RuntimeError {
     /// The desk runs headless, so it opens no window.
     #[error("the desk runs headless, so it opens no window")]
     Headless,
-    /// The app is not of `type` `other`, so no program joins the desk as it.
+    /// The app runs, its program cannot be given anything more, and the desk runs one at a time.
+    #[error("app `{0}` runs already, and the desk runs one of it at a time")]
+    RunsAlready(AppId),
+    /// The app is neither of `type` `other` nor a native app that speaks FDC3, so no program joins the
+    /// desk as it.
     #[error(
-        "no program joins the desk's local bridge as app `{0}`: only one of `type` `other` does"
+        "no program joins the desk's local bridge as app `{0}`: only one of `type` `other` does, or a native app with `fdc3`"
     )]
     JoinsNever(AppId),
     /// The program says that it is an agent, and the desk's manifest does not make its app one.
@@ -91,9 +95,15 @@ pub enum RuntimeError {
     /// An agent may not do what it asked, or be on the desk.
     #[error(transparent)]
     Refused(#[from] Refusal),
-    /// The app whose intent an agent's tool raises does not run.
+    /// The app whose intent an agent's tool raises, or as which a program joins the desk, does not run.
     #[error("app `{0}` does not run now")]
     NotRunning(AppId),
+    /// The program has another connection to the desk now, which takes the place of this one.
+    #[error("the program joined the desk again over another connection")]
+    JoinedAgain,
+    /// The desk started the program for a user who is not signed in now.
+    #[error("the desk started app `{0}` for another user")]
+    AnotherUser(AppId),
     /// The agent left the desk before a tool it called answered.
     #[error("the agent left the desk before the tool answered")]
     AgentLeft,
@@ -230,8 +240,11 @@ impl Classify for RuntimeError {
             | Self::CannotSnap
             | Self::NoRoom
             | Self::FixedSize
+            | Self::RunsAlready(_)
+            | Self::JoinedAgain
             | Self::SharedFrame
             | Self::KeyTaken { .. } => ErrorCode::Conflict,
+            Self::AnotherUser(_) => ErrorCode::Unauthenticated,
             Self::Auth(error) => error.code(),
             Self::Core(error) => error.code(),
             Self::Store(error) => error.code(),

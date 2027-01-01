@@ -185,7 +185,8 @@ impl Agent {
             let failed = Err(ResolveError::IntentDeliveryFailed);
             return self.answer_raise(turn, &asker, kind, failed);
         }
-        let instance = instance.unwrap_or_else(|| turn.launch(app.clone(), &asker.from));
+        let launch = || turn.launch(app.clone(), &asker.from, Some(&raised.delivery));
+        let instance = instance.unwrap_or_else(launch);
         self.wait(turn, asker, instance, app, Awaits::Intent(raised));
     }
 

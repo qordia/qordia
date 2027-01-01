@@ -9,6 +9,8 @@ use qordia_policy::NativeRules;
 use qordia_runtime::{Became, News, NotStarted};
 use url::Url;
 
+use crate::launcher::Pass;
+
 /// Refuses each native app of the desk.
 #[derive(Default)]
 pub(crate) struct Natives {
@@ -30,9 +32,13 @@ impl Natives {
         lock(&self.news).push(News::Checked(app.clone(), why));
     }
 
-    pub(crate) fn begin(&self, instance: &InstanceId, native: &Native) {
+    pub(crate) fn begin(&self, instance: &InstanceId, native: &Native, _: Option<Pass>) {
         let became = Became::Refused(not_here(native));
         lock(&self.news).push(News::Native(instance.clone(), became));
+    }
+
+    pub(crate) const fn runs(&self, _: &InstanceId) -> bool {
+        false
     }
 
     pub(crate) const fn front(&self, _: &InstanceId) {}

@@ -23,16 +23,15 @@ pub fn headless_flag(args: &[String]) -> bool {
 ///
 /// # Errors
 ///
-/// [`StartupError::NotHeadless`] for a desk with no app of `type` `other` and no extension, one
-/// whose bridge machine policy closes, one whose users sign in, or one from a link, which opens
-/// only once its user confirms it.
+/// [`StartupError::NotHeadless`] for a desk that no program joins, one whose bridge machine policy
+/// closes, one whose users sign in, or one from a link, which opens only once its user confirms it.
 pub fn check_headless(
     source: &ManifestSource,
     manifest: &Manifest,
     policies: &Policies,
 ) -> Result<(), StartupError> {
     let why = if !manifest.has_programs() {
-        "it has no app of type other and no extension"
+        "it has no app of type other, no native app that speaks FDC3 and no extension"
     } else if !policies.bridge() {
         "machine policy closes its bridge (BridgeEnabled)"
     } else if manifest.auth().is_some() {
@@ -116,7 +115,10 @@ mod tests {
         let chart = json!([{ "appId": "chart", "title": "Chart", "type": "web",
             "details": { "url": "https://apps.acme.example/chart" } }]);
         let idle = why(&file, manifest(chart, None), &open);
-        assert_eq!(idle, "it has no app of type other and no extension");
+        assert_eq!(
+            idle,
+            "it has no app of type other, no native app that speaks FDC3 and no extension"
+        );
         let closed = policies(Some(json!({ "BridgeEnabled": false })));
         let closing = why(&file, manifest(prices(), None), &closed);
         assert_eq!(closing, "machine policy closes its bridge (BridgeEnabled)");

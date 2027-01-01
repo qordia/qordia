@@ -10,6 +10,7 @@ use qordia_types::fdc3::{
 };
 
 use crate::codec::AgentMessage;
+use crate::delivery::Delivery;
 use crate::holding::Held;
 use crate::judge::Judge;
 use crate::outbox::{Close, Launch, Outbox};
@@ -54,14 +55,20 @@ impl<'a> Turn<'a> {
         self.judge
     }
 
-    /// Has the runtime start an instance of `app`, as `by` asked, and returns the id the agent picked
-    /// for it.
-    pub(crate) fn launch(&mut self, app: AppId, by: &InstanceId) -> InstanceId {
+    /// Has the runtime start an instance of `app`, as `by` asked, for the context of `delivery`, and
+    /// returns the id the agent picked for it.
+    pub(crate) fn launch(
+        &mut self,
+        app: AppId,
+        by: &InstanceId,
+        delivery: Option<&Delivery>,
+    ) -> InstanceId {
         let instance = InstanceId::generate(self.ids);
         let launch = Launch {
             instance: instance.clone(),
             app,
             by: by.clone(),
+            context: delivery.map(|it| it.context.clone()),
         };
         self.outbox.launch(launch);
         instance

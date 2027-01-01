@@ -64,20 +64,17 @@ fn a_program_that_speaks_fdc3_is_launched_and_waited_for_as_a_page_is() {
 }
 
 #[test]
-fn what_an_instance_was_launched_with_is_known_until_it_has_it() {
+fn a_launch_has_the_context_that_the_instance_is_to_get_first() {
     let (mut desk, blotter) = desk();
     for launch in [
         raise(&mut desk, &blotter, "ViewChart").1.unwrap(),
         open(&mut desk, &blotter, "charts").1.unwrap(),
     ] {
-        let with = desk.agent.launched_with(&launch.instance);
-        assert_eq!(with.map(|it| &it.0), Some(&instrument("AAPL")));
-        handed(&mut desk, &launch);
-        assert_eq!(desk.agent.launched_with(&launch.instance), None);
+        assert_eq!(launch.context.map(|it| it.0), Some(instrument("AAPL")));
     }
     let bare = json!({"app": {"appId": "charts"}});
     let launch = desk.open(&blotter, &bare).1.unwrap();
-    assert_eq!(desk.agent.launched_with(&launch.instance), None);
+    assert_eq!(launch.context, None);
 }
 
 #[test]

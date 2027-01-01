@@ -133,7 +133,7 @@ impl Runtime {
         snapshot: Option<WorkspaceSnapshot>,
         by: Option<AppId>,
     ) {
-        if self.headless {
+        if self.kind.headless {
             return;
         }
         self.close_apps();

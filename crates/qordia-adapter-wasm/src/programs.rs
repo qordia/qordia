@@ -20,6 +20,7 @@ impl Programs {
     /// A program joins the desk of `runtime` as `app`.
     pub(crate) fn join(&self, runtime: &Runtime, app: &AppId) -> Result<InstanceId, RuntimeError> {
         let joining = Joining {
+            instance: None,
             as_agent: false,
             chain: &Vec::new,
         };

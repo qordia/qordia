@@ -31,6 +31,12 @@ fn a_native_app_has_a_program_and_no_window_of_the_desk() {
     assert!(native.one && native.closes_with_desk);
     assert!(!excel.source.is_web() && !excel.source.joins());
     assert!(!parsed.has_programs(), "it joins no bridge");
+    assert!(!excel.source.may_join());
+    let mut desk = desk();
+    desk["apps"][1]["native"]["fdc3"] = json!(true);
+    let parsed = parse(desk.to_string().as_bytes(), &local()).unwrap();
+    let excel = &parsed.apps()[1].source;
+    assert!(parsed.has_programs() && excel.may_join() && !excel.joins());
 }
 
 #[test]

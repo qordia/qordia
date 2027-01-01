@@ -1,7 +1,7 @@
 //! What one input makes the agent do, and the port its messages go through.
 
 use qordia_core::{AppId, InstanceId};
-use qordia_types::fdc3::{AgentEvent, AgentResponse, AppRequestMeta, ContextMetadata};
+use qordia_types::fdc3::{AgentEvent, AgentResponse, AppRequestMeta, Context, ContextMetadata};
 
 use crate::codec::AgentMessage;
 use crate::delivery::context_type;
@@ -18,6 +18,8 @@ pub struct Launch {
     pub app: AppId,
     /// The instance whose request it answers.
     pub by: InstanceId,
+    /// What it is to get first, if anything.
+    pub context: Option<Context>,
 }
 
 /// A window for the runtime to close, since the app in it called `fdc3.close()`. The runtime hands

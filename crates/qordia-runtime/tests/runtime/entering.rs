@@ -25,6 +25,7 @@ fn agent_in(desk: &Desk, chain: &[&str]) -> InstanceId {
     let joining = Joining {
         as_agent: true,
         chain: &chain,
+        ..AS_APP
     };
     let joined = desk
         .runtime

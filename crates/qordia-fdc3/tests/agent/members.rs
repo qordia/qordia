@@ -155,6 +155,7 @@ fn closing_or_reloading_an_instance_leaves_its_private_channels() {
                 by: chart.clone(),
                 instance: chart,
                 app,
+                context: None,
             })
         } else {
             members.desk.close(&chart)

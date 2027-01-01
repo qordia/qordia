@@ -39,10 +39,20 @@ impl AppSource {
         matches!(self, Self::Native(_))
     }
 
-    /// Whether a program joins the desk as the app, over its local bridge.
+    /// Whether it only joins the desk, over its local bridge: nothing in the desk starts it.
     #[must_use]
     pub const fn joins(&self) -> bool {
         matches!(self, Self::Bridge)
+    }
+
+    /// Whether programs may join the desk as the app, over its local bridge.
+    #[must_use]
+    pub const fn may_join(&self) -> bool {
+        match self {
+            Self::Bridge => true,
+            Self::Native(native) => native.speaks_fdc3(),
+            Self::Remote(_) | Self::Bundle { .. } => false,
+        }
     }
 }
 
@@ -81,7 +91,7 @@ pub(crate) fn source_of(
 }
 
 /// An issue for each field of `record` that no app of its `type` has. The desk opens no window of an app
-/// of `type` `other` or `native`, and a native app's program does not join it, so is no agent.
+/// of `type` `other` or `native`, and a native app is no agent.
 pub(crate) fn refuse_fields(
     record: &record::App,
     at: &impl Fn(&str) -> String,

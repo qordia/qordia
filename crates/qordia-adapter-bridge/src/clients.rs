@@ -45,7 +45,7 @@ impl Connection {
     }
 
     /// Queues `frame`. A program whose queue is full reads too slowly, so its connection ends.
-    fn push(&self, frame: Utf8Bytes) {
+    pub(crate) fn push(&self, frame: Utf8Bytes) {
         if let Err(mpsc::error::TrySendError::Full(_)) = self.out.try_send(frame) {
             let why = "the program reads the desk's messages too slowly";
             self.close(Close::new(ErrorCode::LimitExceeded, why));
@@ -64,9 +64,17 @@ impl Connection {
     }
 }
 
+/// Which connection of which program something came over. A program that joins again has another, and
+/// what came over the one before counts for nothing.
+#[derive(Clone)]
+pub(crate) struct Line {
+    pub(crate) instance: InstanceId,
+    pub(crate) connection: Arc<Connection>,
+}
+
 /// The connected programs, by instance.
 pub struct Clients {
-    connections: Mutex<BTreeMap<InstanceId, Connection>>,
+    connections: Mutex<BTreeMap<InstanceId, Arc<Connection>>>,
     clock: Arc<dyn Clock>,
 }
 
@@ -74,8 +82,10 @@ impl Clients {
     /// No programs yet; what the bridge sends is stamped with the time `clock` tells.
     #[must_use]
     pub fn new(clock: Arc<dyn Clock>) -> Self {
-        let connections = Mutex::new(BTreeMap::new());
-        Self { connections, clock }
+        Self {
+            connections: Mutex::default(),
+            clock,
+        }
     }
 
     /// The time now.
@@ -83,20 +93,25 @@ impl Clients {
         self.clock.now()
     }
 
-    /// Routes `instance`'s messages to `connection`.
-    pub(crate) fn attach(&self, instance: &InstanceId, connection: Connection) {
-        lock(&self.connections).insert(instance.clone(), connection);
+    /// Routes the program's messages to this connection.
+    pub(crate) fn attach(&self, line: &Line) {
+        let connection = Arc::clone(&line.connection);
+        lock(&self.connections).insert(line.instance.clone(), connection);
     }
 
-    /// Forgets the connection of `instance`, which has ended.
-    pub(crate) fn forget(&self, instance: &InstanceId) {
-        lock(&self.connections).remove(instance);
+    /// Whether the program has joined again since over another connection than `line`.
+    pub(crate) fn is_replaced(&self, line: &Line) -> bool {
+        let connections = lock(&self.connections);
+        let now = connections.get(&line.instance);
+        now.is_some_and(|now| !Arc::ptr_eq(now, &line.connection))
     }
 
-    /// Queues `frame` for `instance`.
-    pub(crate) fn push(&self, instance: &InstanceId, frame: Utf8Bytes) {
-        if let Some(connection) = lock(&self.connections).get(instance) {
-            connection.push(frame);
+    /// Forgets the connection `line`, which has ended.
+    pub(crate) fn forget(&self, line: &Line) {
+        let mut connections = lock(&self.connections);
+        let now = connections.get(&line.instance);
+        if now.is_some_and(|now| Arc::ptr_eq(now, &line.connection)) {
+            connections.remove(&line.instance);
         }
     }
 
@@ -132,10 +147,8 @@ impl Transport for Clients {
 impl EventSink for Clients {
     fn publish(&self, event: &Event, audience: &[InstanceId]) {
         let connections = lock(&self.connections);
-        let open = audience
-            .iter()
-            .filter_map(|instance| connections.get(instance));
-        let open: Vec<&Connection> = open.filter(|c| !c.is_closing()).collect();
+        let open = audience.iter().filter_map(|it| connections.get(it));
+        let open: Vec<_> = open.filter(|c| !c.is_closing()).collect();
         if open.is_empty() {
             return;
         }
@@ -162,36 +175,60 @@ mod tests {
 
     use super::*;
 
-    #[test]
-    fn a_program_that_reads_too_slowly_is_closed_once_and_one_that_left_hears_nothing() {
-        let clients = Clients::new(Arc::new(FakeClock::new(Timestamp::from_millis(0))));
-        let (connection, mut receivers) = Connection::new();
-        let p1 = InstanceId::parse("p1").unwrap();
-        clients.attach(&p1, connection);
-        for n in 0..Limit::QueueDepth.max() {
-            clients.push(&p1, n.to_string().into());
-        }
-        assert!(receivers.closing.borrow().is_none());
-        clients.push(&p1, "one too many".into());
-        let close = receivers.closing.borrow_and_update().clone().unwrap();
-        assert_eq!(close.error_code, ErrorCode::LimitExceeded);
-        let later = PlatformError {
+    fn clients() -> Clients {
+        Clients::new(Arc::new(FakeClock::new(Timestamp::from_millis(0))))
+    }
+
+    /// The program `p1` joins over a connection of its own.
+    fn joined(clients: &Clients) -> (Line, Receivers) {
+        let (connection, receivers) = Connection::new();
+        let line = Line {
+            instance: InstanceId::parse("p1").unwrap(),
+            connection: Arc::new(connection),
+        };
+        clients.attach(&line);
+        (line, receivers)
+    }
+
+    fn error() -> PlatformError {
+        PlatformError {
             code: ErrorCode::Internal,
             message: String::new(),
             details: serde_json::Map::new(),
-        };
-        clients.disconnect(&p1, &later);
+        }
+    }
+
+    #[test]
+    fn a_program_that_reads_too_slowly_is_closed_once() {
+        let clients = clients();
+        let (line, mut receivers) = joined(&clients);
+        for n in 0..Limit::QueueDepth.max() {
+            line.connection.push(n.to_string().into());
+        }
+        assert!(receivers.closing.borrow().is_none());
+        line.connection.push("one too many".into());
+        let close = receivers.closing.borrow_and_update().clone().unwrap();
+        assert_eq!(close.error_code, ErrorCode::LimitExceeded);
+        clients.disconnect(&line.instance, &error());
         assert!(
             !receivers.closing.has_changed().unwrap(),
             "the first reason stands"
         );
         assert_eq!(receivers.out.try_recv().unwrap().as_str(), "0");
-        clients.forget(&p1);
-        clients.push(&p1, "after".into());
-        assert_eq!(
-            receivers.out.try_recv().unwrap().as_str(),
-            "1",
-            "only what came before"
-        );
+    }
+
+    #[test]
+    fn a_program_that_joins_again_leaves_nothing_to_the_connection_it_had() {
+        let clients = clients();
+        let (first, _before) = joined(&clients);
+        assert!(!clients.is_replaced(&first));
+        let (second, now) = joined(&clients);
+        assert!(clients.is_replaced(&first) && !clients.is_replaced(&second));
+        clients.forget(&first);
+        assert!(clients.is_replaced(&first), "the other one is there still");
+        clients.forget(&second);
+        assert!(!clients.is_replaced(&first), "nothing took its place now");
+        clients.disconnect(&second.instance, &error());
+        assert!(!now.closing.has_changed().unwrap(), "it has left");
     }
 }

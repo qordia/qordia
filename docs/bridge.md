@@ -228,8 +228,8 @@ It runs only if nothing in it waits for a person. Otherwise the runtime ends at 
 - a desk from a `qordia://` link, which opens once its user confirms it;
 - a desk with a module that intercepts broadcasts, which it does in its window, so its programs'
   broadcasts would go uninspected;
-- a desk that would have nothing to do: one with no app of `type` `other` and no extension, or one
-  whose bridge policy closes or that cannot open.
+- a desk that would have nothing to do: one with no app of `type` `other`, no native app that speaks
+  FDC3 and no extension, or one whose bridge policy closes or that cannot open.
 
 Stop it by ending its process. Its programs should end as their connections end, as the templates'
 do, and the next start of the desk removes the bridge file it leaves. As with `--dev`, only an
