@@ -22,13 +22,16 @@ interface Program {
   heard: Message[];
 }
 
-const USER_CHANNELS = [{ id: 'fdc3.channel.1', type: 'user', displayMetadata: { name: 'Red' } }];
+export const USER_CHANNELS = [
+  { id: 'fdc3.channel.1', type: 'user', displayMetadata: { name: 'Red' } },
+  { id: 'fdc3.channel.2', type: 'user', displayMetadata: { name: 'Orange' } },
+] as const;
 
 /**
  * What the fake desk answers each FDC3 request with, unless a test says otherwise, with `context` as
- * the current context of every channel.
+ * the current context of every channel, and `channel` as the program's user channel.
  */
-function payload(request: Message, context: unknown): unknown {
+function payload(request: Message, { context, channel }: FakeDesk): unknown {
   const asked = request['payload'] as Record<string, unknown>;
   switch (request.type) {
     case 'addContextListenerRequest':
@@ -36,7 +39,7 @@ function payload(request: Message, context: unknown): unknown {
     case 'addEventListenerRequest':
       return { listenerUUID: crypto.randomUUID() };
     case 'getCurrentChannelRequest':
-      return { channel: null };
+      return { channel };
     case 'getUserChannelsRequest':
       return { userChannels: USER_CHANNELS };
     case 'getOrCreateChannelRequest':
@@ -66,6 +69,10 @@ export class FakeDesk {
   silent = false;
   /** The current context of every channel. */
   context: unknown = null;
+  /** The user channel that the desk has the program on. */
+  channel: (typeof USER_CHANNELS)[number] | null = null;
+  /** The instance that it makes a program that joins, by its number: another each time. */
+  instanceOf = (nth: number) => `prices-${String(nth)}`;
   /** How long the desk may ask its user about what a program does, in ms: for an agent only. */
   approvalWaitMs = 0;
   apps: Record<string, string> = { prices: 'secret-1' };
@@ -161,7 +168,7 @@ export class FakeDesk {
       const type = message.type.replace(/Request$/, 'Response');
       const responseMeta = { ...meta, responseUuid: crypto.randomUUID() };
       const error = this.refusals[message.type];
-      const answer = error === undefined ? payload(message, this.context) : { error };
+      const answer = error === undefined ? payload(message, this) : { error };
       socket.send(JSON.stringify({ type, meta: responseMeta, payload: answer }));
     }
   }
@@ -176,7 +183,7 @@ export class FakeDesk {
       socket.close(4401, why);
       return;
     }
-    const instanceId = `${appId}-${String(this.programs.length + 1)}`;
+    const instanceId = this.instanceOf(this.programs.length + 1);
     this.programs.push({ socket, instanceId, path, heard: [] });
     const { approvalWaitMs } = this;
     const appMetadata = { appId, instanceId, instanceMetadata: { approvalWaitMs } };

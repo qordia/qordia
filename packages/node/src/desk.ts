@@ -15,7 +15,7 @@ import {
   createDesktopAgent,
 } from '@qordia/sdk-fdc3';
 
-import { type Place, find as findDesk } from './discovery';
+import { type Place, find as findDesk, startedAs } from './discovery';
 import { type ConnectionState, Link } from './link';
 import { lasting, settle } from './restore';
 import type { Heard, Open } from './socket';
@@ -23,7 +23,7 @@ import type { Heard, Open } from './socket';
 export interface ConnectOptions {
   /**
    * One of the desk's apps of `type` `other`, which this program is. Leave it out in a program
-   * that the runtime started, which joins as itself.
+   * that the runtime started, a native app or an extension, which joins as itself.
    */
   appId?: string;
   /** The id of the desk to join, when more than one running desk has the app. */
@@ -92,10 +92,7 @@ class BridgeMessaging extends QordiaMessaging {
 
 /** `connect`, looking for the desk in `place` and opening its sockets with `open`. */
 export async function connectTo(options: ConnectOptions, place: Place, open: Open): Promise<Desk> {
-  const { appId, reconnect = true } = options;
-  // A program that the runtime started joins without an app, and ends with its connection, as the
-  // runtime starts it again.
-  const link = await openLink(options, place, open, reconnect && appId !== undefined);
+  const link = await openLink(options, place, open, options.reconnect ?? true);
   try {
     const agent = await desktopAgent(link);
     const platform = createPlatform(createConnection(link.ipc));
@@ -136,14 +133,17 @@ export async function connectAgentTo(
 
 /** Joins the desk in `place` over a socket from `open`, and again after a drop with `reconnect`. */
 function openLink(
-  { appId, desk, timeout = 30_000 }: ConnectOptions,
+  { appId: named, desk, timeout = 30_000 }: ConnectOptions,
   place: Place,
   open: Open,
   reconnect: boolean,
 ): Promise<Link> {
+  const appId = named ?? startedAs(place.env);
   const find = () => findDesk({ appId, desk }, place);
   const missing = `no running desk has the app ${String(appId)}`;
-  return Link.open({ find, open, reconnect, missing }, timeout);
+  // An extension joins without an app, and ends with its connection, as the runtime starts it again.
+  const again = reconnect && appId !== undefined;
+  return Link.open({ find, open, reconnect: again, missing }, timeout);
 }
 
 /**
@@ -160,15 +160,19 @@ async function desktopAgent(link: Link): Promise<{ fdc3: DesktopAgent; restore()
     messaging.receive(message as unknown as AgentMessage);
   };
   const fdc3 = createDesktopAgent(messaging, askUser(link.ipc), link.approvalWaitMs);
+  let { instanceId } = link.identity;
   const restore = async () => {
-    const channel = await fdc3.getCurrentChannel();
+    const channel = (await fdc3.getCurrentChannel())?.id ?? null;
+    const same = link.identity.instanceId === instanceId;
+    ({ instanceId } = link.identity);
     const channels = settle([
-      channel === null ? Promise.resolve() : rejoin(messaging, channel.id),
+      same || channel === null ? Promise.resolve() : rejoin(messaging, channel),
       ...[...appChannels].map((id) => fdc3.getOrCreateChannel(id)),
     ]);
     await channels.catch(() => undefined);
     await messaging.resubscribe();
-    await channels;
+    // Once its listeners are back, as it may tell them.
+    await settle([channels, same ? follow(messaging, channel) : Promise.resolve()]);
   };
   try {
     await fdc3.connect();
@@ -193,6 +197,26 @@ async function rejoin(messaging: QordiaMessaging, id: string): Promise<void> {
     payload: { channelId: id },
   };
   await messaging.exchange(request, 'joinUserChannelResponse', EXCHANGE_TIMEOUT_MS);
+}
+
+/**
+ * Has the program, which the desk knows still, follow the user channel that it is on there. The user may
+ * have put it on another than `id` in a channel picker before the program could hear of it.
+ */
+async function follow(messaging: QordiaMessaging, id: string | null): Promise<void> {
+  const request = {
+    type: 'getCurrentChannelRequest' as const,
+    meta: messaging.createMeta(),
+    payload: {},
+  };
+  const answer = await messaging.exchange<
+    Extract<AgentMessage, { type: 'getCurrentChannelResponse' }>
+  >(request, 'getCurrentChannelResponse', EXCHANGE_TIMEOUT_MS);
+  const currentChannelId = answer.payload.channel?.id ?? null;
+  if (currentChannelId !== id) {
+    const meta = { eventUuid: messaging.createUUID(), timestamp: new Date() };
+    messaging.receive({ type: 'channelChangedEvent', meta, payload: { currentChannelId } });
+  }
 }
 
 /** Adds the app channel that `message` gives the program, if it gives one, to `channels`. */

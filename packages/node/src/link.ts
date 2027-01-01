@@ -44,7 +44,7 @@ interface Call {
  * messages wait for it meanwhile. Qordia's calls reject with `unavailable` while it is away.
  */
 export class Link {
-  /** The app instance that the desk made this program, which changes as it joins again. */
+  /** The app instance that the desk made this program, which may change as it joins again. */
   identity: AppIdentifier;
   /** How much longer the program's requests may wait, for the user's approval. */
   readonly approvalWaitMs: number;
@@ -187,12 +187,14 @@ export class Link {
 
   /**
    * The connection dropped because of `error`: the program joins the desk again, if it may. It does
-   * not once the user refused it, as that would have them asked again.
+   * not once the user refused it, as that would have them asked again, nor once a newer connection of
+   * the same instance took its place, as the two would take it from each other.
    */
   #dropped(error: QordiaError): void {
     this.#joined = undefined;
     this.#refuseCalls(error.message);
-    if (!this.#linking.reconnect || error.code === 'permission_denied') {
+    const over = error.code === 'permission_denied' || error.code === 'conflict';
+    if (over || !this.#linking.reconnect) {
       this.#end(error);
     } else {
       this.#set('reconnecting');

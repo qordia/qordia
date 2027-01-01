@@ -92,6 +92,25 @@ describe('find', () => {
     expect(given).toEqual({ url: 'ws://127.0.0.1:1', secret: 's' });
     await expect(without).rejects.toMatchObject({ code: 'invalid_input' });
   });
+
+  it('has a native app join the desk that started it, as its app and while that desk runs', async () => {
+    const folder = bridgeFiles({ acme: 1, beta: 2 });
+    const env = {
+      QORDIA_BRIDGE_URL: 'ws://acme',
+      QORDIA_BRIDGE_SECRET: 'its-own',
+      QORDIA_APP_ID: 'prices',
+    };
+    const own = { url: 'ws://acme', secret: 'its-own' };
+    const beta = { url: 'ws://beta', secret: 'beta-1' };
+    const place = { ...ALWAYS, env, folder };
+
+    expect(await find({ appId: 'prices' }, place)).toEqual(own);
+    expect(await find({ appId: 'prices', desk: 'beta' }, place)).toEqual(beta);
+    expect(await find({ appId: 'charts' }, place)).toBeUndefined();
+    expect(await find({ appId: 'prices' }, { ...place, running: (pid) => pid === 2 })).toEqual(
+      beta,
+    );
+  });
 });
 
 describe('running', () => {

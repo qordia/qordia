@@ -44,23 +44,30 @@ export function bridgeFolder(
   return join(local, 'app.qordia.desktop', 'bridge');
 }
 
+/** The native app that the runtime started this program as, if it did. */
+export function startedAs(env: Place['env']): string | undefined {
+  return env['QORDIA_APP_ID'];
+}
+
 /**
- * The desk to join as `wanted.appId`, or undefined while none runs. Without an app, the secret
- * that the runtime gave this program. Throws `invalid_input` when more than one desk has the app
- * and `wanted.desk` does not say which.
+ * The desk to join as `wanted.appId`, or undefined while none runs. Without an app, the program is an
+ * extension, which joins the desk that started it. What the runtime started as the app joins that desk with
+ * the secret of its start while the desk runs, and after that any desk that has the app, as others do.
+ * Throws `invalid_input` when more than one desk has the app and `wanted.desk` does not say which.
  */
 export async function find(wanted: Wanted, place: Place): Promise<Found | undefined> {
   const { appId, desk } = wanted;
   if (appId === undefined) {
-    return given(place.env);
+    return ofExtension(place.env);
   }
-  const files = await bridgeFiles(place.folder);
-  const fit = files.filter(
-    (file) =>
-      (desk === undefined || file.desk.id === desk) &&
-      file.apps[appId] !== undefined &&
-      place.running(file.pid),
+  const files = (await bridgeFiles(place.folder)).filter(
+    (file) => (desk === undefined || file.desk.id === desk) && place.running(file.pid),
   );
+  const started = appId === startedAs(place.env) ? given(place.env) : undefined;
+  if (started !== undefined && files.some(({ url }) => url === started.url)) {
+    return started;
+  }
+  const fit = files.filter((file) => file.apps[appId] !== undefined);
   const [first, second] = fit;
   if (second !== undefined) {
     const desks = fit.map((file) => file.desk.id).join(', ');
@@ -82,14 +89,20 @@ export function running(pid: number): boolean {
 }
 
 /** The bridge and secret that the runtime put in the environment of a program it started. */
-function given(env: Record<string, string | undefined>): Found {
+function given(env: Place['env']): Found | undefined {
   const url = env['QORDIA_BRIDGE_URL'];
   const secret = env['QORDIA_BRIDGE_SECRET'];
-  if (url === undefined || secret === undefined) {
+  return url === undefined || secret === undefined ? undefined : { url, secret };
+}
+
+/** The same for an extension, which has no app. */
+function ofExtension(env: Place['env']): Found {
+  const found = given(env);
+  if (found === undefined) {
     const message = 'give `appId`: only a program that the runtime started joins without one';
     throw new QordiaError({ code: 'invalid_input', message });
   }
-  return { url, secret };
+  return found;
 }
 
 /** The bridge files in `folder` that can be read. */
