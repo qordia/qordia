@@ -15,14 +15,13 @@ use qordia_windows::fakes::Request;
 use serde_json::{Value, json};
 
 use crate::support::{
-    Answered, Desk, app, desk_for, fixture_with, manifest_signing_in, sign_in, sign_out,
-    signed_in_on,
+    Answered, Desk, app, desk_for, fixture_with, manifest_signing_in, signed_in_on,
 };
 
 pub(crate) const RISK: &str = r"C:\Tools\risk.exe";
 
 /// Adds `risk`, of which one runs at a time, and `sheet`, which closes with the desk.
-fn push_natives(manifest: &mut Value) {
+pub(crate) fn push_natives(manifest: &mut Value) {
     let native = |id: &str, path: &str, runs: Value| {
         json!({ "appId": id, "title": id.to_uppercase(), "type": "native",
             "details": { "path": path, "arguments": "--desk main" }, "native": runs })
@@ -38,6 +37,12 @@ fn push_natives(manifest: &mut Value) {
     manifest["apps"].as_array_mut().unwrap().extend(apps);
 }
 
+/// Has the native app `id` of `manifest` run as `value` says of `key`.
+pub(crate) fn has_run(manifest: &mut Value, id: &str, key: &str, value: Value) {
+    let mut apps = manifest["apps"].as_array_mut().unwrap().iter_mut();
+    apps.find(|app| app["appId"] == id).unwrap()["native"][key] = value;
+}
+
 fn natives() -> Manifest {
     fixture_with(push_natives)
 }
@@ -50,7 +55,7 @@ fn desk() -> (Desk, InstanceId) {
 }
 
 /// The same, where alice has signed in.
-fn signed_in() -> (Desk, InstanceId) {
+pub(crate) fn signed_in() -> (Desk, InstanceId) {
     signed_in_to(push_natives)
 }
 
@@ -292,45 +297,4 @@ fn the_desk_quits_without_a_program_that_does_not_end() {
     assert!(!desk.host.take().contains(&Request::Quit));
     desk.wait(Duration::from_secs(1));
     assert!(desk.host.take().contains(&Request::Quit));
-}
-
-#[test]
-fn signing_out_closes_what_closes_with_the_desk_unless_the_user_is_back() {
-    let (desk, chart) = signed_in();
-    let sheet = started(&desk, &chart, "sheet");
-    sign_out(&desk);
-    let closes = AskedNative::Close(sheet, true);
-    assert!(desk.processes.asked().contains(&closes));
-    sign_in(&desk);
-    desk.wait(Duration::from_secs(10));
-    assert_eq!(
-        desk.processes.asked(),
-        [],
-        "alice is back, and so is her app"
-    );
-    sign_out(&desk);
-    let asked = desk.processes.asked();
-    assert!(asked.contains(&closes), "its windows are asked again");
-}
-
-#[test]
-fn an_app_that_closes_as_its_user_left_is_not_the_next_users() {
-    let one = |manifest: &mut Value| {
-        push_natives(manifest);
-        let apps = manifest["apps"].as_array_mut().unwrap();
-        let sheet = apps.iter_mut().find(|app| app["appId"] == "sheet");
-        sheet.unwrap()["native"]["instances"] = json!("one");
-    };
-    let (desk, chart) = signed_in_to(one);
-    let alices = started(&desk, &chart, "sheet");
-    assert_eq!(
-        open(&desk, &chart, "sheet").ok()["instanceId"],
-        alices.as_str()
-    );
-    sign_out(&desk);
-    desk.user.set("bob");
-    sign_in(&desk);
-    let chart = desk.open("chart");
-    desk.processes.asked();
-    assert_ne!(started(&desk, &chart, "sheet"), alices);
 }
