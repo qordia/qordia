@@ -244,24 +244,24 @@ Approved 1 Jan 2027. ADR 0032 has the reasons. Where this differs from "Design" 
 
 ### Tasks
 
-- [ ] `native.fdc3` and `native.contexts` in the schema, with checks: a context the app lists but cannot take is an error. Placeholder filling is a pure function with property tests and a fuzz target.
-- [ ] Secrets that last as long as the process, and joining again as the same instance.
-- [ ] Launch for `open`, `raiseIntent` and `raiseIntentForContext` in `qordia-fdc3`, which stays pure: it sees only a launchable app.
-- [ ] The desk's stand-in for started apps.
-- [ ] `qordia-agents`: place native apps in the grant and the approval.
-- [ ] The resolver lists native apps, new and running. The dock can put a connected one on a user channel, which closes the gap M7 left for programs.
-- [ ] Extend `pnpm test:native` with a connected and a started program, and run the conformance suite again.
-- [ ] Docs: `native-apps.md`, `bridge.md`, `fdc3.md`, and `examples/native-desk.json`.
+- [x] `native.fdc3` and `native.contexts` in the schema, with checks: a context the app lists but cannot take is an error. Placeholder filling is a pure function with property tests and a fuzz target.
+- [x] Secrets that last as long as the process, and joining again as the same instance.
+- [x] Launch for `open`, `raiseIntent` and `raiseIntentForContext` in `qordia-fdc3`, which stays pure: it sees only a launchable app.
+- [x] The desk's stand-in for started apps.
+- [x] `qordia-agents`: place native apps in the grant and the approval.
+- [x] The resolver lists native apps, new and running. The dock can put a connected one on a user channel, which closes the gap M7 left for programs.
+- [x] Extend `pnpm test:native` with a connected and a started program, and run the conformance suite again.
+- [x] Docs: `native-apps.md`, `bridge.md`, `fdc3.md`, and `examples/native-desk.json`.
 
 ### Acceptance
 
-- [ ] From the example blotter, `ViewChart` starts the connected test program, which receives the instrument with its metadata and returns a result.
-- [ ] The same raise starts the unconnected one with `/symbol AAPL`.
-- [ ] Tickers such as `/admin`, `" & calc`, one of 2 KiB and one with a newline never change the number or the meaning of arguments (property test).
-- [ ] A connected program that drops its connection rejoins as the same instance.
-- [ ] A second program that presents a secret after its process ended is refused.
-- [ ] An agent cannot start a native app without approval, even with a standing grant.
-- [ ] FDC3 3.0 conformance still passes over Tauri IPC and over the bridge.
+- [x] From the example blotter, `ViewChart` starts the connected test program, which receives the instrument with its metadata and returns a result.
+- [x] The same raise starts the unconnected one with `/symbol AAPL`.
+- [x] Tickers such as `/admin`, `" & calc`, one of 2 KiB and one with a newline never change the number or the meaning of arguments (property test).
+- [x] A connected program that drops its connection rejoins as the same instance.
+- [x] A second program that presents a secret after its process ended is refused.
+- [x] An agent cannot start a native app without approval, even with a standing grant.
+- [x] FDC3 3.0 conformance still passes over Tauri IPC and over the bridge.
 
 ### Prompt
 
