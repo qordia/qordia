@@ -127,8 +127,10 @@ jobs:
       - name: Pack them with their licences, and bundle the signing
         run: |
           node tools/release/notices.mjs packages
-          pnpm --filter './packages/*' --filter './modules/*' --filter '!@qordia/runtime-*' \
-            pack --pack-destination "$RUNNER_TEMP/packages/npm"
+          # Not the private ones, which npm never gets, nor the runtime's, which the next job packs.
+          filters=$(pnpm ls -r --depth -1 --json | jq -r '.[] | select(.private | not) | .name
+            | select(startswith("@qordia/runtime-") | not) | "--filter=" + .')
+          pnpm $filters pack --pack-destination "$RUNNER_TEMP/packages/npm"
           node tools/release/bundle.mjs "$RUNNER_TEMP/packages/signer"
 
       - name: SBOMs
