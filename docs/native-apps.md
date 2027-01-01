@@ -109,9 +109,9 @@ entry that lists intents and cannot take their contexts.
 `contexts` lists, for each type of context, the arguments that follow those of `details`. Raised with the
 instrument AAPL, `ViewRisk` starts `Risk.exe` with `/desk`, `london`, `/symbol` and `AAPL`.
 
-Each entry of the list is one argument, whatever the context holds. `{id.ticker}` stands for the text or number
-at `id.ticker` in the context. Write `{{` and `}}` for braces. An entry may have text around a placeholder,
-such as `--symbol={id.ticker}`.
+Each entry of the list is one argument, whatever the context holds. `{id.ticker}` stands for the text or
+number at `id.ticker` in the context. Write a brace twice for one that is only text. An entry may have text
+around a placeholder, such as `--symbol={id.ticker}`.
 
 A context comes from another app, so the desk starts nothing for a value that could change what the
 arguments mean:
