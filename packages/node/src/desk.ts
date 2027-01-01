@@ -162,17 +162,20 @@ async function desktopAgent(link: Link): Promise<{ fdc3: DesktopAgent; restore()
   const fdc3 = createDesktopAgent(messaging, askUser(link.ipc), link.approvalWaitMs);
   let { instanceId } = link.identity;
   const restore = async () => {
-    const channel = (await fdc3.getCurrentChannel())?.id ?? null;
     const same = link.identity.instanceId === instanceId;
     ({ instanceId } = link.identity);
+    let told: string | null | undefined;
+    const follow = async () => {
+      told = await followDesk(fdc3, messaging, told);
+    };
     const channels = settle([
-      same || channel === null ? Promise.resolve() : rejoin(messaging, channel),
+      same ? follow() : rejoin(fdc3, messaging),
       ...[...appChannels].map((id) => fdc3.getOrCreateChannel(id)),
     ]);
     await channels.catch(() => undefined);
     await messaging.resubscribe();
-    // Once its listeners are back, as it may tell them.
-    await settle([channels, same ? follow(messaging, channel) : Promise.resolve()]);
+    // The user may have put it on another channel before its listeners were back.
+    await settle([channels, same ? follow() : Promise.resolve()]);
   };
   try {
     await fdc3.connect();
@@ -187,23 +190,33 @@ async function desktopAgent(link: Link): Promise<{ fdc3: DesktopAgent; restore()
 }
 
 /**
- * Joins the user channel `id` on the desk alone: the agent's `joinUserChannel` would also give its
- * listeners the channel's context, which they get again as they listen again.
+ * Joins the program's user channel, if it was on one, on the desk alone: the agent's `joinUserChannel`
+ * would also give its listeners the channel's context, which they get again as they listen again.
  */
-async function rejoin(messaging: QordiaMessaging, id: string): Promise<void> {
+async function rejoin(fdc3: DesktopAgent, messaging: QordiaMessaging): Promise<void> {
+  const channel = await fdc3.getCurrentChannel();
+  if (channel === null) {
+    return;
+  }
   const request = {
     type: 'joinUserChannelRequest' as const,
     meta: messaging.createMeta(),
-    payload: { channelId: id },
+    payload: { channelId: channel.id },
   };
   await messaging.exchange(request, 'joinUserChannelResponse', EXCHANGE_TIMEOUT_MS);
 }
 
 /**
- * Has the program, which the desk knows still, follow the user channel that it is on there. The user may
- * have put it on another than `id` in a channel picker before the program could hear of it.
+ * Tells the program, which the desk knows still, the user channel that it is on there, unless that is the
+ * one it was `told`, and returns it. The user may have picked another while the program could not hear.
  */
-async function follow(messaging: QordiaMessaging, id: string | null): Promise<void> {
+async function followDesk(
+  fdc3: DesktopAgent,
+  messaging: QordiaMessaging,
+  told: string | null | undefined,
+): Promise<string | null> {
+  // The agent then finds the event's channel at once, before its listeners ask for that channel's context.
+  await fdc3.getUserChannels();
   const request = {
     type: 'getCurrentChannelRequest' as const,
     meta: messaging.createMeta(),
@@ -213,10 +226,12 @@ async function follow(messaging: QordiaMessaging, id: string | null): Promise<vo
     Extract<AgentMessage, { type: 'getCurrentChannelResponse' }>
   >(request, 'getCurrentChannelResponse', EXCHANGE_TIMEOUT_MS);
   const currentChannelId = answer.payload.channel?.id ?? null;
-  if (currentChannelId !== id) {
+  if (currentChannelId !== told) {
     const meta = { eventUuid: messaging.createUUID(), timestamp: new Date() };
     messaging.receive({ type: 'channelChangedEvent', meta, payload: { currentChannelId } });
+    await messaging.delivered();
   }
+  return currentChannelId;
 }
 
 /** Adds the app channel that `message` gives the program, if it gives one, to `channels`. */

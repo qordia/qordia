@@ -8,6 +8,9 @@ import type { ConnectionState } from './link';
 
 const INSTRUMENT: Context = { type: 'fdc3.instrument', id: { ticker: 'MSFT' } };
 
+/** The states that a connection goes through as it drops and comes back. */
+const DROP = ['reconnecting', 'connected'] as const;
+
 const trial = new Trial();
 
 beforeEach(() => {
@@ -83,32 +86,43 @@ describe('the program of a native app', () => {
     await reaches(seen, 'reconnecting', 'connected', 'reconnecting', 'connected');
   }, 15_000);
 
-  it('stays on the user channel that the user put it on while it was away', async () => {
+  it('follows the user channel that the user put it on while it was away', async () => {
     const desk = await trial.desk();
     desk.instanceOf = () => 'prices-1';
     const program = await trial.join(desk);
     const seen = states(program);
     const { fdc3 } = program;
-    await fdc3.joinUserChannel('fdc3.channel.1');
+    const heard = vi.fn();
+    await fdc3.addContextListener('fdc3.instrument', heard);
     const changed = vi.fn();
     await fdc3.addEventListener('userChannelChanged', ({ details }) => {
       changed(details);
     });
-    for (const channel of [USER_CHANNELS[1], null]) {
-      const connection = desk.programs.length;
+    for (const [nth, channel] of [...USER_CHANNELS, null].entries()) {
       desk.channel = channel;
-      desk.program(connection - 1).socket.terminate();
-      await vi.waitFor(
-        async () => {
-          expect(seen).toHaveLength(2 * connection);
-          expect((await fdc3.getCurrentChannel())?.id).toBe(channel?.id);
-        },
-        { timeout: 10_000 },
-      );
-      expect(changed).toHaveBeenLastCalledWith({ currentChannelId: channel?.id ?? null });
-      const types = desk.program(connection).heard.map(({ type }) => type);
+      desk.program(nth).socket.terminate();
+      const drops = Array.from({ length: nth + 1 }, () => DROP);
+      await reaches(seen, ...drops.flat());
+      const currentChannelId = channel?.id ?? null;
+      expect(changed.mock.calls).toHaveLength(nth + 1);
+      expect(changed).toHaveBeenLastCalledWith({ currentChannelId });
+      const again = desk.program(nth + 1);
+      const types = again.heard.map(({ type }) => type);
       expect(types).not.toContain('joinUserChannelRequest');
+      // Its listener asks for the context of that channel, and of no other.
+      const asked = again.heard.filter(({ type }) => type === 'getCurrentContextRequest');
+      expect(asked.map((request) => request['payload'])).toEqual(
+        channel === null ? [] : [{ channelId: channel.id, contextType: 'fdc3.instrument' }],
+      );
+      for (const { id: channelId } of USER_CHANNELS) {
+        const payload = { channelId, context: { ...INSTRUMENT, name: channelId } };
+        desk.send(again, { type: 'broadcastEvent', meta: {}, payload });
+      }
     }
+    await after(100);
+    expect(heard.mock.calls.map(([context]) => (context as Context).name)).toEqual(
+      USER_CHANNELS.map(({ id }) => id),
+    );
   }, 15_000);
 
   it('does not take its place back from a newer connection', async () => {

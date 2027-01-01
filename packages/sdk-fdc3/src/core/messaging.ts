@@ -69,6 +69,8 @@ function contextMetadata(message: AgentMessage): { timestamp: Date } | null | un
 export class QordiaMessaging extends AbstractMessaging {
   readonly #send: Send;
   readonly #listeners = new Map<string, RegisterableListener>();
+  /** The ids of the listeners that `resubscribe` has not subscribed again yet. */
+  readonly #returning = new Set<string>();
   readonly #later = taskQueue();
   #sending: Promise<void> = Promise.resolve();
 
@@ -113,21 +115,31 @@ export class QordiaMessaging extends AbstractMessaging {
 
   unregister(id: string): void {
     this.#listeners.delete(id);
+    this.#returning.delete(id);
   }
 
   /**
    * Subscribes every listener again, with the agent of a new connection, which has none of them.
-   * A listener that the agent refuses, such as one on a private channel that ended, hears no more.
+   * A listener that the agent refuses, such as one on a private channel that ended, hears no more, nor
+   * does one that the app unsubscribes meanwhile, by the id that it had.
    */
   async resubscribe(): Promise<void> {
-    const listeners = [...this.#listeners.values()];
+    const listeners = [...this.#listeners];
     this.#listeners.clear();
     await Promise.all(
-      listeners.map((listener) =>
-        listener.register().catch((error: unknown) => {
+      listeners.map(async ([id, listener]) => {
+        this.#returning.add(id);
+        try {
+          await listener.register();
+          if (!this.#returning.has(id)) {
+            await listener.unsubscribe();
+          }
+        } catch (error: unknown) {
           console.warn('Qordia: a listener ended with the connection it was made on', error);
-        }),
-      ),
+        } finally {
+          this.#returning.delete(id);
+        }
+      }),
     );
   }
 
@@ -139,6 +151,13 @@ export class QordiaMessaging extends AbstractMessaging {
     }
     this.#later(() => {
       this.#dispatch(message);
+    });
+  }
+
+  /** Resolves once every message received before now is delivered. */
+  delivered(): Promise<void> {
+    return new Promise((resolve) => {
+      this.#later(resolve);
     });
   }
 
