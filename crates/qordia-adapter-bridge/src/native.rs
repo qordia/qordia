@@ -209,7 +209,7 @@ fn processes(job: &Job) -> Vec<u32> {
 
 #[cfg(test)]
 mod tests {
-    use qordia_manifest::NativePath;
+    use qordia_manifest::{NativePath, Takes};
 
     use super::*;
 
@@ -221,6 +221,7 @@ mod tests {
             arguments: Vec::new(),
             one: false,
             closes_with_desk: false,
+            takes: Takes::Nothing,
         };
         for app in ["risk", "sheet"] {
             let app = AppId::parse(app).unwrap();

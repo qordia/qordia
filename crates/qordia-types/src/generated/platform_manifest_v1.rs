@@ -246,6 +246,16 @@ pub struct AppNative {
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub close_with_desk: ::std::option::Option<bool>,
+    ///For a program that does not speak FDC3: the arguments it starts with for a context, after those of `details`, by the type of the context. Each entry is one argument, whatever the context holds. `{id.ticker}` is the text or number there in the context, and `{{` and `}}` are braces. A value that is missing, longer than 1 KiB or could change the arguments, such as one that would start with `-` or `/`, keeps the program from starting.
+    #[serde(
+        default,
+        skip_serializing_if = "::std::collections::BTreeMap::is_empty"
+    )]
+    pub contexts:
+        ::std::collections::BTreeMap<::std::string::String, ::std::vec::Vec<::std::string::String>>,
+    ///Whether the program speaks FDC3: it joins the desk over the local bridge, as with `@qordia/node`, and then gets contexts and intents, and may put itself on channels, like any app. The desk starts it with what it joins with in its environment. Defaults to false.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub fdc3: ::std::option::Option<bool>,
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub instances: ::std::option::Option<NativeInstances>,
 }
@@ -1611,7 +1621,7 @@ pub enum ToolRisk {
     ///It only reads. Agents use it without approval, unless machine policy says otherwise, and an intent goes only to an instance of its app that runs already.
     #[serde(rename = "read")]
     Read,
-    ///It changes something that can be changed back. The user may allow an agent the same until they sign out.
+    ///It changes something that can be changed back. The user may allow an agent the same until they sign out, except of a native app, where they approve each time.
     #[serde(rename = "change")]
     Change,
     ///It does what cannot be undone, such as sending an order. The user approves each use.

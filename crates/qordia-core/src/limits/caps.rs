@@ -42,6 +42,7 @@ impl Limit {
             | Self::ErrorMessageChars
             | Self::IconSide
             | Self::NativePathBytes
+            | Self::NativeValueBytes
             | Self::ToolDescriptionChars => 1024,
             Self::IdLength | Self::DocumentKeyBytes => 256,
             Self::EndpointToolNameLength | Self::ModelNameLength | Self::PageTitleChars => 128,
@@ -101,7 +102,8 @@ impl Limit {
             | Self::ResolverEntries
             | Self::SentAtDoor
             | Self::BridgeClients
-            | Self::NativeArguments => 64,
+            | Self::NativeArguments
+            | Self::NativeContexts => 64,
             Self::AgentCallsPerMinute => 60,
             _ => self.small_count(),
         }

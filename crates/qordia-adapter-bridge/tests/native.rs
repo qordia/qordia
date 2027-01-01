@@ -9,7 +9,7 @@ use std::time::Duration;
 use qordia_adapter_bridge::Launcher;
 use qordia_auth::fakes::FakeEntropy;
 use qordia_core::{AppId, ErrorCode, InstanceId};
-use qordia_manifest::{Native, NativePath};
+use qordia_manifest::{Native, NativePath, Takes};
 use qordia_policy::{Policies, Read};
 use qordia_runtime::{Became, News, NotStarted, Processes as _};
 use serde_json::{Value, json};
@@ -48,6 +48,7 @@ fn native(path: NativePath, arguments: &[&str]) -> Native {
         arguments: arguments.iter().map(|&it| it.to_owned()).collect(),
         one: false,
         closes_with_desk: false,
+        takes: Takes::Nothing,
     }
 }
 

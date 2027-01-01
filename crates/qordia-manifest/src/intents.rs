@@ -9,7 +9,7 @@ use crate::check::{key_path, short_name, within};
 use crate::error::Issues;
 
 const INTENT_FIX: &str = "name it as apps raise it, such as `ViewChart`";
-const CONTEXT_FIX: &str = "name a context type, such as `fdc3.instrument`";
+pub(crate) const CONTEXT_FIX: &str = "name a context type, such as `fdc3.instrument`";
 const RESULT_FIX: &str = "name the result type, such as `fdc3.order` or `channel<fdc3.order>`";
 
 /// The intents that `app` lists, by name, if it has such a list.

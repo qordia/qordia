@@ -207,6 +207,40 @@ A context comes from another app, so it is untrusted input to a command line:
 
 **Agents.** `open_app` and `raise_intent` may now reach native apps, always as a change the user approves each time. A standing grant does not cover them, and the approval names the program and shows the arguments made from the context.
 
+### Approved design
+
+Approved 1 Jan 2027. ADR 0032 has the reasons. Where this differs from "Design" above, this wins.
+
+**A connected app's secret**
+- Each start gets a new one, and the desk keeps only its hash, with the app and the instance. The program also gets `QORDIA_APP_ID`. The desk first takes all three variables out of what it inherited itself, for every native app.
+- It works while a process of the program's job runs, which the desk asks Windows as the program joins, and only for the user it was started for. Joining does not use it up.
+- A drop is `PageLost`: the instance leaves `findInstances`, what waits on it fails at once, and its user channel is kept. Joining again is `PageLost`, if the desk has not noticed the drop, and then `Connected`. The program's end is `Disconnected`.
+- Each connection has a number, which everything from it carries, so that an old one cannot touch the one that took its place. The old one closes with 4409, and its client does not join again.
+- The app is in the bridge file too. A program that joins with that secret is a new instance each time. Any program of the user can read the file, so the secret of a start tells which instance a program is and protects nothing more.
+- `@qordia/node` uses the environment if `QORDIA_APP_ID` is the app it wants and that desk still runs, and else the bridge files, so it finds the desk again after a restart.
+
+**Placeholders**
+- An entry is text with `{name.name}`, and `{{` or `}}` for a brace. Names are keys of objects: no index, default or expression. Filling is one pass.
+- A value is a string that is not empty or a number, at most 1 KiB, with no control character and no `"`. Nor may it have one of the characters that Windows turns into `"`, `\`, `-`, `/`, `@` or a control character for programs that read their arguments in an ANSI code page, as those split the line after that. A test compares the list with Windows.
+- Where nothing but white space comes before the placeholder, the value may not begin with `-`, `/` or `@`. Many programs read `@file` as more arguments.
+- An argument with a space or a character outside ASCII is written in quotes. The limits of `details.arguments` hold for all arguments together, once filled.
+- A refused value is named in the log and the audit by its entry and the rule, never by what it was.
+- Errors in the manifest: `fdc3` with `contexts`, a context type that an intent lists and `contexts` lacks, intents with neither key, `resultType` or `listensFor` for channels on an app that is not connected, and an intent marked `read` for agents on any native app.
+
+**What FDC3 answers**
+- A connected app answers as a web app does. A started one with a context that `contexts` lists answers `open` and raises once its program has started, and a raise has an empty result. FDC3 3.0's text has `open` reject for every program that does not speak FDC3; here the desk hands the context over for it.
+- A started app opened without a context it can take is started, and `open` rejects with `ApiTimeout` after 30 seconds, as FDC3 has the rejection come after the agent's timeout.
+- What could not start, or has a refused value, is `ErrorOnLaunch` or `IntentDeliveryFailed` at once.
+- The stand-in is one input to the agent, which says that an instance was given what it was launched with. The instance never connects, so nothing later is raised at it.
+- `instances: "one"`: a connected app that runs, or that FDC3 is starting, gets the context. A started one that runs fails at once, and so does a connected one that has not joined since `windows.open` started it, or that another user left running.
+- The resolver leaves out a new instance of an app that cannot start on this computer.
+
+**Agents**
+- The user approves everything that an agent asks of a native app, each time, also where it runs already. There is no "Allow until sign-out" for it, and no standing grant covers it. What an agent shares on a channel may reach a connected app, by the rules for sharing, and starts none.
+- The approval has the program's path from the manifest and a row for each argument made from the context. The arguments are filled before anyone is asked: a refused value, or one that the window cannot show whole, goes back to the agent. An agent that raised through FDC3 itself gets `ResolverUnavailable`, which has no room for the reason. The reason is in what `call_tool` answers, and in the log.
+
+**The dock** lists connected programs, also those of `type` `other`, through `channels.programs()` and an event, and puts them on channels, under its settings for windows and channels.
+
 ### Tasks
 
 - [ ] `native.fdc3` and `native.contexts` in the schema, with checks: a context the app lists but cannot take is an error. Placeholder filling is a pure function with property tests and a fuzz target.

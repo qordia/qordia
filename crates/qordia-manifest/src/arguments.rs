@@ -116,7 +116,10 @@ impl Split {
 }
 
 /// The line that programs split into `arguments` again, whichever of Windows' two parsers they use:
-/// it has no `""` inside quotes, which those read differently.
+/// it has no `""` inside quotes, which those read differently. An argument is in quotes unless each of its
+/// characters is plain everywhere. Programs made for Cygwin take `'` for a quote and `*` for the files of a
+/// folder, and Windows turns some characters outside ASCII into a space for those that read an ANSI code
+/// page.
 #[must_use]
 pub fn join_arguments(arguments: &[String]) -> String {
     let mut line = String::new();
@@ -124,10 +127,11 @@ pub fn join_arguments(arguments: &[String]) -> String {
         if !line.is_empty() {
             line.push(' ');
         }
-        if argument.is_empty() || argument.contains([' ', '\t', '"']) {
-            quote(argument, &mut line);
-        } else {
+        let plain = |c: char| c.is_ascii_alphanumeric() || r"-_.:/\=,+@%".contains(c);
+        if !argument.is_empty() && argument.chars().all(plain) {
             line.push_str(argument);
+        } else {
+            quote(argument, &mut line);
         }
     }
     line
@@ -176,6 +180,19 @@ mod tests {
         ];
         for (line, arguments) in cases {
             assert_eq!(split_arguments(line).unwrap(), arguments, "{line}");
+        }
+    }
+
+    #[test]
+    fn what_some_programs_read_as_more_than_text_is_in_quotes() {
+        let joined = |argument: &str| join_arguments(&[argument.to_owned()]);
+        for plain in ["/desk", r"C:\x-1.0\", "--a=b,c", "%PATH%", "@me", "a+b_c"] {
+            assert_eq!(joined(plain), plain);
+        }
+        for special in [
+            "", "a b", "*", "?", "'A", "~", "{a,b}", "[a]", "(x)", "$A", "`a`", "é",
+        ] {
+            assert_eq!(joined(special), format!("\"{special}\""));
         }
     }
 

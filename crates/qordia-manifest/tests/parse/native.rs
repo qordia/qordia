@@ -1,6 +1,10 @@
 //! Apps of `type` `native`: programs that the desk starts.
 
-use qordia_manifest::{AppSource, NativePath, parse};
+use proptest::prelude::*;
+use qordia_core::Limit;
+use qordia_manifest::{
+    AppSource, Native, NativePath, Takes, Unfilled, join_arguments, parse, split_arguments,
+};
 use serde_json::{Value, json};
 
 use crate::support::{BLOTTER, issues, local, manifest, problems};
@@ -34,10 +38,7 @@ fn a_native_app_runs_as_often_as_the_user_opens_it_and_outlives_the_desk_by_defa
     let mut desk = desk();
     desk["apps"][1]["details"] = json!({"path": "excel.exe"});
     desk["apps"][1].as_object_mut().unwrap().remove("native");
-    let parsed = parse(desk.to_string().as_bytes(), &local()).unwrap();
-    let AppSource::Native(native) = &parsed.apps()[1].source else {
-        panic!("{:?}", parsed.apps()[1].source);
-    };
+    let native = second(&desk);
     assert!(native.arguments.is_empty() && !native.one && !native.closes_with_desk);
 }
 
@@ -106,4 +107,218 @@ fn a_workspace_opens_no_native_app() {
         "{}",
         found[0].problem
     );
+}
+
+/// A desk with an app that takes `contexts` as arguments, and the intent `ViewChart` with an instrument.
+fn charts(contexts: &Value) -> Value {
+    let charts = json!({
+        "appId": "charts", "title": "Charts", "type": "native",
+        "details": {"path": "charts.exe", "arguments": "/desk london"},
+        "interop": {"intents": {"listensFor": {"ViewChart": {"contexts": ["fdc3.instrument"]}}}},
+        "native": {"contexts": contexts},
+    });
+    serde_json::from_str(&manifest(&format!("{BLOTTER},{charts}"), "", "")).unwrap()
+}
+
+/// The program of the second app of `desk`.
+fn second(desk: &Value) -> Native {
+    let parsed = parse(desk.to_string().as_bytes(), &local()).unwrap();
+    let AppSource::Native(native) = &parsed.apps()[1].source else {
+        panic!("{:?}", parsed.apps()[1].source);
+    };
+    native.clone()
+}
+
+fn by_symbol() -> Native {
+    let entries = json!(["/symbol", "{id.ticker}"]);
+    second(&charts(&json!({"fdc3.instrument": entries})))
+}
+
+/// What `native` starts with for an instrument with the ticker `ticker`.
+fn given(native: &Native, ticker: &Value) -> Result<Vec<String>, Unfilled> {
+    let context = json!({"type": "fdc3.instrument", "id": {"ticker": ticker}});
+    let given = native.given(context.as_object().unwrap());
+    given.map(|native| native.arguments)
+}
+
+#[test]
+fn a_context_becomes_arguments_after_the_apps_own() {
+    let native = by_symbol();
+    let arguments = ["/desk", "london", "/symbol", "AAPL"];
+    assert_eq!(given(&native, &json!("AAPL")).unwrap(), arguments);
+    assert_eq!(native.arguments, ["/desk", "london"]);
+    let context = json!({"type": "fdc3.instrument", "id": {"ticker": "AAPL"}});
+    let filled = native.filled(context.as_object().unwrap()).unwrap();
+    assert_eq!(filled, [("{id.ticker}".to_owned(), "AAPL".to_owned())]);
+}
+
+#[test]
+fn a_context_it_does_not_take_gives_no_arguments() {
+    let order = json!({"type": "fdc3.order", "id": {"ticker": "AAPL"}});
+    let order = order.as_object().unwrap();
+    assert_eq!(by_symbol().given(order), Err(Unfilled::Type));
+    let excel = second(&desk());
+    assert_eq!(excel.takes, Takes::Nothing);
+    assert_eq!(excel.given(order), Err(Unfilled::Type));
+}
+
+#[test]
+fn why_a_context_gives_no_arguments_never_tells_what_it_holds() {
+    for ticker in [
+        json!("/admin"),
+        json!("\" & calc"),
+        json!("x\ny"),
+        json!("A".repeat(2048)),
+    ] {
+        let error = given(&by_symbol(), &ticker).unwrap_err().to_string();
+        assert!(error.contains("`{id.ticker}`"), "{error}");
+        for held in ["admin", "calc", "AAA"] {
+            assert!(!error.contains(held), "{error}");
+        }
+    }
+}
+
+#[test]
+fn all_arguments_together_stay_within_the_limits() {
+    let entries = |count| json!({"fdc3.instrument": vec!["{id.ticker}"; count]});
+    let most = Limit::NativeArguments.max();
+    let fits = second(&charts(&entries(most - 2)));
+    assert_eq!(given(&fits, &json!("A")).unwrap().len(), most);
+    let over = second(&charts(&entries(most - 1)));
+    assert_eq!(given(&over, &json!("A")), Err(Unfilled::TooMuch));
+    // Ten bytes of its own and a space, then four values of which each has a space before the next.
+    let long = second(&charts(&entries(4)));
+    let bytes = |count: usize| json!("A".repeat(count));
+    assert!(given(&long, &bytes(1020)).is_ok());
+    assert_eq!(given(&long, &bytes(1021)), Err(Unfilled::TooMuch));
+    let one = second(&charts(
+        &json!({"fdc3.instrument": ["{id.ticker}".repeat(5)]}),
+    ));
+    let context = json!({"type": "fdc3.instrument", "id": {"ticker": bytes(1000)}});
+    let filled = one.filled(context.as_object().unwrap());
+    assert_eq!(
+        filled,
+        Err(Unfilled::TooMuch),
+        "one argument may be too long too"
+    );
+}
+
+#[test]
+fn a_program_that_speaks_fdc3_gets_no_arguments_and_may_do_what_apps_do() {
+    let mut desk = charts(&json!({}));
+    desk["apps"][1]["native"] = json!({"fdc3": true});
+    desk["apps"][1]["interop"]["userChannels"] = json!({"listensFor": ["fdc3.instrument"]});
+    desk["apps"][1]["interop"]["intents"]["listensFor"]["ViewChart"]["resultType"] = json!("x.y");
+    let native = second(&desk);
+    assert!(native.speaks_fdc3());
+    assert_eq!(given(&native, &json!("A")), Err(Unfilled::Type));
+    let both = problems(desk, |desk| {
+        desk["apps"][1]["native"]["contexts"] = json!({"fdc3.instrument": []});
+    });
+    assert_eq!(both[0].0, "apps[1].native.contexts");
+}
+
+#[test]
+fn what_a_program_that_does_not_speak_fdc3_cannot_do_is_refused() {
+    let symbol = json!({"fdc3.instrument": ["{id.ticker}"]});
+    let found = problems(charts(&symbol), |desk| {
+        let app = &mut desk["apps"][1];
+        app["interop"] = json!({
+            "intents": {"listensFor": {
+                "ViewChart": {"contexts": ["fdc3.instrument", "fdc3.order"], "resultType": "x.y"},
+                "ViewNews": {"contexts": []},
+            }},
+            "userChannels": {"broadcasts": ["a.b"], "listensFor": ["a.b"]},
+            "appChannels": [{"id": "a"}, {"id": "b", "listensFor": ["a.b"]}],
+        });
+    });
+    let paths: Vec<&str> = found.iter().map(|(path, _)| path.as_str()).collect();
+    let intents = "apps[1].interop.intents.listensFor";
+    assert_eq!(
+        paths,
+        [
+            &*format!(r#"{intents}["ViewChart"].contexts[1]"#),
+            &*format!(r#"{intents}["ViewChart"].resultType"#),
+            &*format!(r#"{intents}["ViewNews"].contexts"#),
+            "apps[1].interop.userChannels.listensFor",
+            "apps[1].interop.appChannels[1].listensFor",
+        ]
+    );
+    let neither = problems(charts(&json!({})), |_| {});
+    assert_eq!(neither[0].0, format!(r#"{intents}["ViewChart"]"#));
+    assert!(neither[0].1.contains("no way"), "{}", neither[0].1);
+}
+
+#[test]
+fn no_intent_of_a_native_app_only_reads_for_an_agent() {
+    for native in [
+        json!({"fdc3": true}),
+        json!({"contexts": {"fdc3.instrument": []}}),
+    ] {
+        let with = |risk: &str| {
+            let mut desk = charts(&json!({}));
+            let app = &mut desk["apps"][1];
+            app["native"] = native.clone();
+            let tool = json!({"description": "Shows a chart.", "risk": risk});
+            app["interop"]["intents"]["listensFor"]["ViewChart"]["agent"] = tool;
+            desk
+        };
+        let found = problems(with("read"), |_| {});
+        let path = r#"apps[1].interop.intents.listensFor["ViewChart"].agent.risk"#;
+        assert_eq!(found[0].0, path);
+        for risk in ["change", "irreversible"] {
+            second(&with(risk));
+        }
+    }
+}
+
+#[test]
+fn contexts_are_read_with_the_manifest() {
+    let long = "c".repeat(Limit::IdLength.max() + 1);
+    let found = problems(
+        charts(&json!({"fdc3.instrument": ["{id.ticker", "ok", "{}"], long.clone(): []})),
+        |_| {},
+    );
+    let at = "apps[1].native.contexts";
+    let paths: Vec<&str> = found.iter().map(|(path, _)| path.as_str()).collect();
+    let entry = |i: usize| format!(r#"{at}["fdc3.instrument"][{i}]"#);
+    assert_eq!(paths, [format!(r#"{at}["{long}"]"#), entry(0), entry(2)]);
+    let types = |count: usize| {
+        let types = (0..count).map(|n| (format!("t{n}"), json!([])));
+        let mut desk = charts(&Value::Object(types.collect()));
+        desk["apps"][1].as_object_mut().unwrap().remove("interop");
+        desk
+    };
+    let most = Limit::NativeContexts.max();
+    second(&types(most));
+    assert_eq!(problems(types(most + 1), |_| {})[0].0, at);
+    let entries = |count| json!({"fdc3.instrument": vec!["a"; count]});
+    let most = Limit::NativeArguments.max();
+    second(&charts(&entries(most)));
+    let over = problems(charts(&entries(most + 1)), |_| {});
+    assert_eq!(over[0].0, format!(r#"{at}["fdc3.instrument"]"#));
+}
+
+proptest! {
+    /// Whatever a context holds, it fills as many arguments as the manifest lists, in their places, and
+    /// makes none an option.
+    #[test]
+    fn no_value_changes_the_number_or_the_meaning_of_arguments(
+        ticker in prop_oneof![
+            r#"[ \t\n"\\/@&a-c{}＂＼○-]{0,12}"#,
+            any::<String>(),
+            Just("/admin".to_owned()),
+            Just("\" & calc".to_owned()),
+            Just("A".repeat(2048)),
+            Just("AAPL\nMSFT".to_owned()),
+        ]
+    ) {
+        if let Ok(arguments) = given(&by_symbol(), &json!(ticker)) {
+            prop_assert_eq!(&arguments[..3], ["/desk", "london", "/symbol"]);
+            prop_assert_eq!(&arguments[3..], [ticker.clone()]);
+            prop_assert!(!ticker.trim_start().starts_with(['-', '/', '@']));
+            let line = join_arguments(&arguments);
+            prop_assert_eq!(split_arguments(&line), Ok(arguments));
+        }
+    }
 }

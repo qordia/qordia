@@ -333,6 +333,10 @@ pub enum Limit {
     NativeArgumentsBytes,
     /// Longest path of a native app's program, in bytes.
     NativePathBytes,
+    /// Most types of context that a native app starts with as arguments.
+    NativeContexts,
+    /// Longest value of a context in a native app's arguments, in bytes.
+    NativeValueBytes,
 }
 
 impl Limit {
