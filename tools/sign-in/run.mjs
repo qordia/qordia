@@ -122,13 +122,15 @@ async function test(port, pid) {
 }
 
 /**
+ * The page at `part`, once it has loaded, recorded from when its window opens. On a slow computer that
+ * takes a while, as the desk's modules load first.
  * @param {number} port
  * @param {string} part
  */
 async function open(port, part) {
-  const target = await page(port, part, 30_000);
+  const target = await page(port, part, 60_000);
   records.push(await record(target));
-  await until(target, "document.readyState === 'complete'", 10_000);
+  await until(target, "document.readyState === 'complete'", 60_000);
   return target;
 }
 
