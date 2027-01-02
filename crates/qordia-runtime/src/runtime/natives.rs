@@ -42,6 +42,8 @@ struct Running {
     path: Option<String>,
     /// Since when it is to close, once the desk is over for its user.
     closing: Option<Timestamp>,
+    /// Whether its user has left, and the desktop agent knows that it is not for the next one.
+    left: bool,
 }
 
 /// The native apps. Held across the calls to the processes port, which neither block nor call back. The
@@ -70,11 +72,29 @@ impl Running {
             handed: false,
             path: None,
             closing: None,
+            left: false,
         }
     }
 }
 
 impl Natives {
+    /// The instance that `native`, the app `app`, runs as for `user`, if the desk runs one at a time. One
+    /// that closes as whoever started it left is not for the next user.
+    fn running_one(
+        &self,
+        processes: &dyn Processes,
+        app: &AppId,
+        native: &Native,
+        user: &UserKey,
+    ) -> Option<(&InstanceId, &Running)> {
+        if !native.one {
+            return None;
+        }
+        let serves = |it: &Running| it.app == *app && (!it.closes || it.user == *user);
+        let mut running = self.running.iter();
+        running.find(|(instance, it)| serves(it) && processes.runs(instance))
+    }
+
     /// Has `processes` start `native` as `instance`, which is `starting`.
     ///
     /// # Errors
@@ -287,13 +307,20 @@ impl Runtime {
             .record(&Audited::AppRejected(app, path, why));
     }
 
-    /// Has the apps that close with the desk do so, once it is over for whoever started them.
+    /// Has the apps that close with the desk do so, once it is over for whoever started them. Once their user
+    /// has left, the desktop agent has them no more, unless that user is back and they join again.
     fn close_natives(&self, processes: &dyn Processes) {
         let (now, owner) = (self.ports.clock.now(), self.owner());
         let is_leaving = self.is_leaving();
+        let mut left = Vec::new();
         let mut natives = lock(&self.natives);
         for (instance, running) in natives.running.iter_mut().filter(|(_, it)| it.closes) {
-            if !is_leaving && owner.as_ref() == Some(&running.user) {
+            let has_left = owner.as_ref() != Some(&running.user);
+            if has_left && !running.left {
+                left.push(instance.clone());
+            }
+            running.left = has_left;
+            if !is_leaving && !has_left {
                 running.closing = None;
                 continue;
             }
@@ -304,6 +331,10 @@ impl Runtime {
             } else {
                 processes.ask_to_close(instance, anew);
             }
+        }
+        drop(natives);
+        for instance in left {
+            self.fdc3_lost(&instance);
         }
     }
 }

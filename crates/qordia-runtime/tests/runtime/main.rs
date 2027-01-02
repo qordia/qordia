@@ -44,6 +44,7 @@ mod modules;
 mod monitors;
 mod native_agents;
 mod native_fdc3;
+mod native_users;
 mod natives;
 mod notifications;
 mod offline;

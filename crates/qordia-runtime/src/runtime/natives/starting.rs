@@ -68,11 +68,7 @@ impl Runtime {
         native: &Native,
     ) -> Result<(InstanceId, Option<Answer>), RuntimeError> {
         let processes = self.processes()?;
-        // One that closes as whoever started it left is not for the next user.
-        let serves = |it: &Running| it.app == app && (!it.closes || it.user == user);
-        let mut running = natives.running.iter().filter(|_| native.one);
-        let running = running.find(|(instance, it)| serves(it) && processes.runs(instance));
-        if let Some((instance, running)) = running {
+        if let Some((instance, running)) = natives.running_one(processes, &app, native, &user) {
             if running.path.is_none() {
                 has_room(&self.waiting(), instance)?;
                 return Ok((instance.clone(), None));
@@ -93,8 +89,8 @@ impl Runtime {
     ///
     /// As [`Self::starts_native`] and [`Self::native_for`], [`RuntimeError::NotStarted`] for a context
     /// that may not fill the arguments and for a program that could not join the desk, and
-    /// [`RuntimeError::RunsAlready`] for an app that runs, which the agent cannot reach, when the desk
-    /// runs one at a time.
+    /// [`RuntimeError::RunsAlready`] for an app that runs for the user, which the agent cannot reach, when
+    /// the desk runs one at a time.
     pub(in super::super) fn launch_native(
         &self,
         launch: &Launch,
@@ -110,8 +106,7 @@ impl Runtime {
             return Err(self.not_started(app, native, ErrorCode::Unavailable, why));
         }
         let mut natives = lock(&self.natives);
-        let mut running = natives.running.iter().filter(|(_, it)| it.app == *app);
-        if native.one && running.any(|(instance, _)| processes.runs(instance)) {
+        if natives.running_one(processes, app, native, &user).is_some() {
             return Err(RuntimeError::RunsAlready(app.clone()));
         }
         let starting = Running {

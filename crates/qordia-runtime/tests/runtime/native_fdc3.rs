@@ -20,8 +20,8 @@ use crate::choosing::{
     answer, asked, desk_with_modules, listen as listen_choices, resolver, start, window,
 };
 use crate::layouts::CHANNEL;
-use crate::natives::{RISK, becomes, begun, begun_with, open, records, signed_in_to, started};
-use crate::support::{Desk, app, desk_for, fixture_with, sign_in, sign_out};
+use crate::natives::{RISK, becomes, begun, begun_with, has_run, open, records, started};
+use crate::support::{Desk, app, desk_for, fixture_with};
 
 /// Adds `risk`, of which one runs at a time and which speaks FDC3, and `charts`, which takes an
 /// instrument in its arguments.
@@ -68,7 +68,7 @@ fn told(desk: &Desk) -> Value {
 }
 
 /// How the program that the desk started as `instance` joins it.
-fn as_started(instance: &InstanceId) -> Joining<'_> {
+pub(crate) fn as_started(instance: &InstanceId) -> Joining<'_> {
     Joining {
         instance: Some(instance),
         ..AS_APP
@@ -247,9 +247,7 @@ fn a_program_joins_again_as_the_same_instance_on_the_channel_that_it_was_on() {
 fn programs_are_listed_in_the_order_that_they_joined() {
     let manifest = fixture_with(|manifest| {
         push_natives(manifest);
-        let apps = manifest["apps"].as_array_mut().unwrap();
-        let risk = apps.iter_mut().find(|app| app["appId"] == "risk").unwrap();
-        risk["native"]["instances"] = json!("many");
+        has_run(manifest, "risk", "instances", json!("many"));
     });
     let desk = desk_with_modules(manifest, &[picker("acme.picker", &["channels.manage"])]);
     desk.processes.open();
@@ -297,20 +295,6 @@ fn a_connected_program_that_ends_is_gone_from_the_desk() {
     desk.sent.take();
     raise(&desk, &blotter, "ViewRisk", "risk", &instrument());
     assert_ne!(begun(&desk), risk);
-}
-
-#[test]
-fn a_program_joins_only_for_the_user_that_the_desk_started_it_for() {
-    let (desk, chart) = signed_in_to(push_natives);
-    let risk = started(&desk, &chart, "risk");
-    join(&desk, "risk", &risk);
-    sign_out(&desk);
-    desk.user.set("bob");
-    sign_in(&desk);
-    let refused = desk
-        .runtime
-        .bridge_join(&app("risk"), as_started(&risk), |_| {});
-    assert_eq!(refused, Err(RuntimeError::AnotherUser(app("risk"))));
 }
 
 #[test]
